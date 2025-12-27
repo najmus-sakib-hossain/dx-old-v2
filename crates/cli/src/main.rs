@@ -20,8 +20,8 @@ use commands::{
 };
 
 // Internal crate imports
-use dx_www as www;
-use dx_style;
+use dx_compiler as www;
+use style as dx_style;
 
 #[derive(Parser)]
 #[command(name = "dx")]
@@ -168,6 +168,6 @@ fn print_version() {
     println!();
     println!("  Components:");
     println!("    Forge:      {}", dx_forge::VERSION);
-    println!("    Serializer: {}", dx_serializer::zero::VERSION);
+    println!("    Serializer: {}", serializer::zero::VERSION);
     println!();
 }

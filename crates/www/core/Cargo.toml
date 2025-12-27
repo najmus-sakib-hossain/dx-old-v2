@@ -1,5 +1,5 @@
 [package]
-name = "dx-www"
+name = "dx-www-compiler"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [features]
 default = []
 oxc = ["oxc_parser", "oxc_allocator", "oxc_ast", "oxc_span"]
-db-teleport = ["dx-db-teleport"]
+db-teleport = ["dx-www-db-teleport"]
 
 [dependencies]
 # CLI & Terminal
@@ -64,8 +64,8 @@ chrono = "0.4"
 dx-www-packet = { path = "../packet", features = ["std"] }
 
 # Binary Dawn - Cross-platform I/O reactor
-dx-reactor = { path = "../reactor" }
-dx-db-teleport = { path = "../db-teleport", optional = true }
+dx-www-reactor = { path = "../reactor" }
+dx-www-db-teleport = { path = "../db-teleport", optional = true }
 
 # Ecosystem crates (compile-time features)
 dx-www-form = { path = "../form" }

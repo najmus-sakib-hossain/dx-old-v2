@@ -2037,7 +2037,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dx"
+name = "dx-bin"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2093,7 +2093,7 @@ dependencies = [
  "dx-forge",
  "dx-serializer",
  "dx-style",
- "dx-www",
+ "dx-www-compiler",
  "num_cpus",
  "serde",
  "serde_json",
@@ -2116,22 +2116,6 @@ dependencies = [
  "thiserror 2.0.17",
  "toml 0.8.23",
  "walkdir",
-]
-
-[[package]]
-name = "dx-db-teleport"
-version = "0.1.0"
-dependencies = [
- "dashmap 6.1.0",
- "deadpool-postgres 0.14.1",
- "dx-reactor",
- "futures",
- "proptest",
- "thiserror 2.0.17",
- "tokio",
- "tokio-postgres",
- "tracing",
- "xxhash-rust",
 ]
 
 [[package]]
@@ -2440,23 +2424,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dx-reactor"
-version = "0.1.0"
-dependencies = [
- "bitflags 2.10.0",
- "crossbeam-deque",
- "futures",
- "io-uring 0.6.4",
- "libc",
- "num_cpus",
- "parking_lot",
- "proptest",
- "thiserror 2.0.17",
- "tracing",
- "windows-sys 0.52.0",
-]
-
-[[package]]
 name = "dx-serializer"
 version = "0.1.0"
 dependencies = [
@@ -2534,47 +2501,6 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
  "toml 0.8.23",
- "walkdir",
-]
-
-[[package]]
-name = "dx-www"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bincode 2.0.1",
- "blake3",
- "chrono",
- "clap",
- "console",
- "dx-db-teleport",
- "dx-reactor",
- "dx-www-a11y",
- "dx-www-db",
- "dx-www-form",
- "dx-www-packet",
- "dx-www-print",
- "dx-www-query",
- "dx-www-rtl",
- "dx-www-state",
- "flate2",
- "indicatif",
- "notify 6.1.1",
- "oxc_allocator 0.49.0",
- "oxc_ast 0.49.0",
- "oxc_parser 0.49.0",
- "oxc_span 0.49.0",
- "pathdiff",
- "proc-macro2",
- "proptest",
- "quote",
- "regex",
- "serde",
- "serde_json",
- "syn 2.0.111",
- "tempfile",
- "thiserror 1.0.69",
- "tokio",
  "walkdir",
 ]
 
@@ -2657,6 +2583,47 @@ name = "dx-www-client-tiny"
 version = "0.1.0"
 
 [[package]]
+name = "dx-www-compiler"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bincode 2.0.1",
+ "blake3",
+ "chrono",
+ "clap",
+ "console",
+ "dx-www-a11y",
+ "dx-www-db",
+ "dx-www-db-teleport",
+ "dx-www-form",
+ "dx-www-packet",
+ "dx-www-print",
+ "dx-www-query",
+ "dx-www-reactor",
+ "dx-www-rtl",
+ "dx-www-state",
+ "flate2",
+ "indicatif",
+ "notify 6.1.1",
+ "oxc_allocator 0.49.0",
+ "oxc_ast 0.49.0",
+ "oxc_parser 0.49.0",
+ "oxc_span 0.49.0",
+ "pathdiff",
+ "proc-macro2",
+ "proptest",
+ "quote",
+ "regex",
+ "serde",
+ "serde_json",
+ "syn 2.0.111",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "walkdir",
+]
+
+[[package]]
 name = "dx-www-core"
 version = "0.1.0"
 dependencies = [
@@ -2683,6 +2650,22 @@ dependencies = [
  "tokio",
  "tokio-postgres",
  "zerocopy 0.7.35",
+]
+
+[[package]]
+name = "dx-www-db-teleport"
+version = "0.1.0"
+dependencies = [
+ "dashmap 6.1.0",
+ "deadpool-postgres 0.14.1",
+ "dx-www-reactor",
+ "futures",
+ "proptest",
+ "thiserror 2.0.17",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -2803,6 +2786,23 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "xxhash-rust",
+]
+
+[[package]]
+name = "dx-www-reactor"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.10.0",
+ "crossbeam-deque",
+ "futures",
+ "io-uring 0.6.4",
+ "libc",
+ "num_cpus",
+ "parking_lot",
+ "proptest",
+ "thiserror 2.0.17",
+ "tracing",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

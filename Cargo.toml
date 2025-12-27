@@ -190,7 +190,7 @@ dx-www-core = { path = "crates/www/framework-core" }
 dx-www-dom = { path = "crates/www/dom" }
 dx-www-morph = { path = "crates/www/morph" }
 dx-www-sched = { path = "crates/www/sched" }
-dx-www = { path = "crates/www/core" }
+dx-www-compiler = { path = "crates/www/core" }
 dx-www-binary = { path = "crates/www/binary" }
 dx-www-packet = { path = "crates/www/packet" }
 dx-www-client = { path = "crates/www/client" }
@@ -212,8 +212,8 @@ dx-www-print = { path = "crates/www/print" }
 dx-www-rtl = { path = "crates/www/rtl" }
 
 # Binary Dawn
-dx-reactor = { path = "crates/www/reactor" }
-dx-db-teleport = { path = "crates/www/db-teleport" }
+dx-www-reactor = { path = "crates/www/reactor" }
+dx-www-db-teleport = { path = "crates/www/db-teleport" }
 
 
 # ============================================================================

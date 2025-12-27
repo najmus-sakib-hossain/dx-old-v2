@@ -1,5 +1,5 @@
 [package]
-name = "dx-db-teleport"
+name = "dx-www-db-teleport"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -39,7 +39,7 @@ thiserror = "2.0"
 tracing = "0.1"
 
 # Serialization (for binary responses)
-dx-reactor = { path = "../reactor" }
+dx-www-reactor = { path = "../reactor" }
 
 [features]
 default = ["postgres"]

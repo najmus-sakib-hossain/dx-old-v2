@@ -1,5 +1,5 @@
 [package]
-name = "dx-reactor"
+name = "dx-www-reactor"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

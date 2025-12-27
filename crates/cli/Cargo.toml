@@ -20,7 +20,7 @@ dirs = "5.0"
 num_cpus = "1.16"
 
 # Internal
-dx-www = { path = "../www/core" }
+dx-www-compiler = { path = "../www/core" }
 dx-forge = { path = "../forge" }
 dx-style = { path = "../style" }
 dx-serializer = { path = "../serializer" }

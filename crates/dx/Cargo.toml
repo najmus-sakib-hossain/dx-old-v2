@@ -1,5 +1,5 @@
 [package]
-name = "dx"
+name = "dx-bin"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
