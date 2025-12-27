@@ -42,6 +42,15 @@ pub enum DCPError {
     /// Memory bounds violation
     #[error("out of bounds")]
     OutOfBounds = 12,
+    /// Internal error
+    #[error("internal error")]
+    InternalError = 13,
+    /// Resource exhausted
+    #[error("resource exhausted")]
+    ResourceExhausted = 14,
+    /// Session not found
+    #[error("session not found")]
+    SessionNotFound = 15,
 }
 
 /// Security-specific errors

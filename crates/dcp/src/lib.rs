@@ -3,18 +3,25 @@
 //! A binary-first protocol designed to replace MCP (Model Context Protocol)
 //! with 10-1000x performance improvements while maintaining backward compatibility.
 
+pub mod bench;
 pub mod binary;
 pub mod capability;
+pub mod cli;
 pub mod compat;
 pub mod context;
 pub mod dispatch;
 pub mod error;
 pub mod protocol;
 pub mod security;
+pub mod server;
 pub mod stream;
 pub mod sync;
 
+pub use bench::{compare_sizes_auto, measure_dcp_size, measure_json_rpc_size, SizeComparison};
 pub use capability::CapabilityManifest;
-pub use compat::{McpAdapter, JsonRpcRequest, JsonRpcResponse, JsonRpcError, JsonRpcParser};
-pub use context::{DcpContext, ToolState, ContextLayout};
+pub use cli::{convert_mcp_to_dcp, DcpSchema, McpSchema};
+pub use compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter, SseTransport, StdioTransport};
+pub use context::{ContextLayout, DcpContext, ToolState};
+pub use dispatch::ServerCapabilities;
 pub use error::{DCPError, SecurityError};
+pub use server::{DcpServer, Metrics, MetricsSnapshot, ProtocolVersion, ServerConfig, ServerInfo, Session};

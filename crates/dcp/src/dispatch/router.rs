@@ -102,6 +102,25 @@ impl BinaryTrieRouter {
     pub fn tool_names(&self) -> impl Iterator<Item = &str> {
         self.name_to_id.keys().map(|s| s.as_str())
     }
+
+    /// Get server capabilities based on registered tools
+    pub fn capabilities(&self) -> ServerCapabilities {
+        ServerCapabilities {
+            tools: self.tool_count() > 0,
+            resources: false, // TODO: implement resource handlers
+            prompts: false,   // TODO: implement prompt handlers
+            logging: true,
+        }
+    }
+}
+
+/// Server capabilities
+#[derive(Debug, Clone, Default)]
+pub struct ServerCapabilities {
+    pub tools: bool,
+    pub resources: bool,
+    pub prompts: bool,
+    pub logging: bool,
 }
 
 impl Default for BinaryTrieRouter {

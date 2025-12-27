@@ -27,9 +27,10 @@ pub mod error;
 pub mod refs;
 pub mod parser;
 pub mod serializer;
+pub mod human_parser;
+pub mod binary;
 
 // Parser and serializer modules (to be implemented)
-// pub mod binary;
 // pub mod convert;
 // pub mod markdown;
 // pub mod token;
@@ -40,3 +41,5 @@ pub use error::*;
 pub use refs::*;
 pub use parser::DxmParser;
 pub use serializer::{LlmSerializer, HumanSerializer};
+pub use human_parser::HumanParser;
+pub use binary::{BinaryBuilder, BinaryReader};

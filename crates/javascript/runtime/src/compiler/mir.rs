@@ -157,6 +157,25 @@ pub enum TypedInstruction {
         dest: LocalId,
         properties: Vec<(String, LocalId)>,
     },
+
+    /// Throw an exception
+    Throw {
+        value: LocalId,
+    },
+
+    /// Set up exception handler (try block entry)
+    SetupExceptionHandler {
+        catch_block: BlockId,
+        finally_block: Option<BlockId>,
+    },
+
+    /// Clear exception handler (try block exit)
+    ClearExceptionHandler,
+
+    /// Get the caught exception value
+    GetException {
+        dest: LocalId,
+    },
 }
 
 #[derive(Debug, Clone)]

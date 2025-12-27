@@ -8,7 +8,7 @@ use crate::compiler::mir::{
 use crate::error::{DxError, DxResult};
 use crate::value::Value;
 use cranelift::prelude::*;
-use cranelift_codegen::ir::FuncRef;
+use cranelift_codegen::ir::{FuncRef, TrapCode};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use std::collections::HashMap;
@@ -519,6 +519,29 @@ impl CodeGenerator {
                 // Create object - for now, return property count as placeholder
                 let count = builder.ins().f64const(properties.len() as f64);
                 locals.insert(*dest, count);
+            }
+
+            TypedInstruction::Throw { .. } => {
+                // Throw exception - for now, just trap
+                // In a full implementation, this would unwind to the exception handler
+                if let Some(trap_code) = TrapCode::user(0) {
+                    builder.ins().trap(trap_code);
+                }
+            }
+
+            TypedInstruction::SetupExceptionHandler { .. } => {
+                // Set up exception handler - no-op for now
+                // In a full implementation, this would register the catch/finally blocks
+            }
+
+            TypedInstruction::ClearExceptionHandler => {
+                // Clear exception handler - no-op for now
+            }
+
+            TypedInstruction::GetException { dest } => {
+                // Get caught exception - return NaN for now
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
             }
         }
 

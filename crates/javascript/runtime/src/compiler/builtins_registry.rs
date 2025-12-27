@@ -84,6 +84,14 @@ impl BuiltinRegistry {
         self.register("parseFloat", builtin_parse_float);
         self.register("isNaN", builtin_is_nan);
         self.register("isFinite", builtin_is_finite);
+
+        // Promise methods
+        self.register("Promise.resolve", builtin_promise_resolve);
+        self.register("Promise.reject", builtin_promise_reject);
+        self.register("Promise.all", builtin_promise_all);
+        self.register("Promise.race", builtin_promise_race);
+        self.register("Promise.any", builtin_promise_any);
+        self.register("Promise.allSettled", builtin_promise_all_settled);
     }
 
     fn register(&mut self, name: &str, func: BuiltinFunction) {
@@ -546,6 +554,7 @@ fn value_to_json_string(val: &Value, visited: &mut HashSet<usize>) -> Option<Str
             Some(format!("{{{}}}", parts.join(",")))
         }
         Value::Function(_) => None, // Functions are not serializable
+        Value::Promise(_) => None, // Promises are not serializable
     }
 }
 
@@ -606,4 +615,220 @@ fn builtin_is_finite(args: &[Value]) -> Value {
     } else {
         Value::Boolean(false)
     }
+}
+
+
+// ============================================================================
+// Promise Methods
+// ============================================================================
+
+use crate::value::{PromiseState, PromiseValue};
+
+/// Promise.resolve - creates a resolved promise
+fn builtin_promise_resolve(args: &[Value]) -> Value {
+    let value = args.first().cloned().unwrap_or(Value::Undefined);
+    
+    // If the value is already a promise, return it
+    if let Value::Promise(_) = &value {
+        return value;
+    }
+    
+    // Create a fulfilled promise
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Fulfilled(Box::new(value)),
+    }))
+}
+
+/// Promise.reject - creates a rejected promise
+fn builtin_promise_reject(args: &[Value]) -> Value {
+    let reason = args.first().cloned().unwrap_or(Value::Undefined);
+    
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Rejected(Box::new(reason)),
+    }))
+}
+
+/// Promise.all - resolves when all promises resolve, rejects when any rejects
+fn builtin_promise_all(args: &[Value]) -> Value {
+    let promises = match args.first() {
+        Some(Value::Array(arr)) => arr,
+        _ => return builtin_promise_reject(&[Value::String("Promise.all requires an array".to_string())]),
+    };
+    
+    let mut results = Vec::with_capacity(promises.len());
+    
+    for promise in promises {
+        match promise {
+            Value::Promise(p) => match &p.state {
+                PromiseState::Fulfilled(value) => {
+                    results.push((**value).clone());
+                }
+                PromiseState::Rejected(reason) => {
+                    // If any promise rejects, return a rejected promise
+                    return Value::Promise(Box::new(PromiseValue {
+                        state: PromiseState::Rejected(reason.clone()),
+                    }));
+                }
+                PromiseState::Pending => {
+                    // For pending promises, we return a pending promise
+                    // In a real implementation, this would be async
+                    return Value::Promise(Box::new(PromiseValue {
+                        state: PromiseState::Pending,
+                    }));
+                }
+            },
+            // Non-promise values are treated as resolved
+            other => {
+                results.push(other.clone());
+            }
+        }
+    }
+    
+    // All promises resolved
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Fulfilled(Box::new(Value::Array(results))),
+    }))
+}
+
+/// Promise.race - settles with the first settled promise
+fn builtin_promise_race(args: &[Value]) -> Value {
+    let promises = match args.first() {
+        Some(Value::Array(arr)) => arr,
+        _ => return builtin_promise_reject(&[Value::String("Promise.race requires an array".to_string())]),
+    };
+    
+    // Find the first settled promise
+    for promise in promises {
+        match promise {
+            Value::Promise(p) => match &p.state {
+                PromiseState::Fulfilled(value) => {
+                    return Value::Promise(Box::new(PromiseValue {
+                        state: PromiseState::Fulfilled(value.clone()),
+                    }));
+                }
+                PromiseState::Rejected(reason) => {
+                    return Value::Promise(Box::new(PromiseValue {
+                        state: PromiseState::Rejected(reason.clone()),
+                    }));
+                }
+                PromiseState::Pending => {
+                    // Continue checking other promises
+                }
+            },
+            // Non-promise values are treated as immediately resolved
+            other => {
+                return Value::Promise(Box::new(PromiseValue {
+                    state: PromiseState::Fulfilled(Box::new(other.clone())),
+                }));
+            }
+        }
+    }
+    
+    // All promises are pending
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Pending,
+    }))
+}
+
+/// Promise.any - resolves with first fulfilled, rejects with AggregateError if all reject
+fn builtin_promise_any(args: &[Value]) -> Value {
+    let promises = match args.first() {
+        Some(Value::Array(arr)) => arr,
+        _ => return builtin_promise_reject(&[Value::String("Promise.any requires an array".to_string())]),
+    };
+    
+    let mut errors = Vec::new();
+    let mut has_pending = false;
+    
+    for promise in promises {
+        match promise {
+            Value::Promise(p) => match &p.state {
+                PromiseState::Fulfilled(value) => {
+                    // First fulfilled promise wins
+                    return Value::Promise(Box::new(PromiseValue {
+                        state: PromiseState::Fulfilled(value.clone()),
+                    }));
+                }
+                PromiseState::Rejected(reason) => {
+                    errors.push((**reason).clone());
+                }
+                PromiseState::Pending => {
+                    has_pending = true;
+                }
+            },
+            // Non-promise values are treated as immediately resolved
+            other => {
+                return Value::Promise(Box::new(PromiseValue {
+                    state: PromiseState::Fulfilled(Box::new(other.clone())),
+                }));
+            }
+        }
+    }
+    
+    if has_pending {
+        // Some promises are still pending
+        return Value::Promise(Box::new(PromiseValue {
+            state: PromiseState::Pending,
+        }));
+    }
+    
+    // All promises rejected - create AggregateError
+    // For simplicity, we use an array of errors
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Rejected(Box::new(Value::Array(errors))),
+    }))
+}
+
+/// Promise.allSettled - resolves with all settlement results
+fn builtin_promise_all_settled(args: &[Value]) -> Value {
+    use crate::value::object::Object;
+    
+    let promises = match args.first() {
+        Some(Value::Array(arr)) => arr,
+        _ => return builtin_promise_reject(&[Value::String("Promise.allSettled requires an array".to_string())]),
+    };
+    
+    let mut results = Vec::with_capacity(promises.len());
+    let mut has_pending = false;
+    
+    for promise in promises {
+        match promise {
+            Value::Promise(p) => match &p.state {
+                PromiseState::Fulfilled(value) => {
+                    let mut result = Object::new();
+                    result.set("status".to_string(), Value::String("fulfilled".to_string()));
+                    result.set("value".to_string(), (**value).clone());
+                    results.push(Value::Object(result));
+                }
+                PromiseState::Rejected(reason) => {
+                    let mut result = Object::new();
+                    result.set("status".to_string(), Value::String("rejected".to_string()));
+                    result.set("reason".to_string(), (**reason).clone());
+                    results.push(Value::Object(result));
+                }
+                PromiseState::Pending => {
+                    has_pending = true;
+                }
+            },
+            // Non-promise values are treated as immediately resolved
+            other => {
+                let mut result = Object::new();
+                result.set("status".to_string(), Value::String("fulfilled".to_string()));
+                result.set("value".to_string(), other.clone());
+                results.push(Value::Object(result));
+            }
+        }
+    }
+    
+    if has_pending {
+        // Some promises are still pending
+        return Value::Promise(Box::new(PromiseValue {
+            state: PromiseState::Pending,
+        }));
+    }
+    
+    // All promises settled
+    Value::Promise(Box::new(PromiseValue {
+        state: PromiseState::Fulfilled(Box::new(Value::Array(results))),
+    }))
 }

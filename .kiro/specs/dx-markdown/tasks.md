@@ -184,59 +184,59 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
     - Preserve reference IDs in comments or annotations
     - _Requirements: 4.5_
 
-- [-] 7. Human Format Parser
-  - [-] 7.1 Implement human format parser
+- [x] 7. Human Format Parser
+  - [x] 7.1 Implement human format parser
     - Parse TOML-like sections ([meta], [refs])
     - Parse Markdown-style headers and content
     - Parse Unicode tables
     - _Requirements: 11.2_
 
-- [ ] 8. Checkpoint - Text Formats Complete
+- [x] 8. Checkpoint - Text Formats Complete
   - Ensure all text format tests pass, ask the user if questions arise.
 
-- [ ] 9. Binary Format (Machine Format)
-  - [ ] 9.1 Implement binary builder in `src/binary.rs`
+- [x] 9. Binary Format (Machine Format)
+  - [x] 9.1 Implement binary builder in `src/binary.rs`
     - Create `BinaryBuilder` struct
     - Write DXMB magic header
     - Write meta section (token count, section count, ref count)
     - _Requirements: 5.1, 5.5_
 
-  - [ ] 9.2 Implement string inlining
+  - [x] 9.2 Implement string inlining
     - Inline strings ≤14 bytes
     - Use heap allocation for larger strings
     - Track heap offsets
     - _Requirements: 5.3, 5.4_
 
-  - [ ] 9.3 Write property test for string inlining
+  - [x] 9.3 Write property test for string inlining
     - **Property 14: String Inlining**
     - **Validates: Requirements 5.3**
 
-  - [ ] 9.4 Implement node serialization
+  - [x] 9.4 Implement node serialization
     - Write node type tags
     - Serialize node data
     - Handle nested structures
     - _Requirements: 5.1_
 
-  - [ ] 9.5 Implement binary reader
+  - [x] 9.5 Implement binary reader
     - Create `BinaryReader` struct
     - Validate magic header
     - Implement zero-copy field access
     - _Requirements: 5.2, 5.6_
 
-  - [ ] 9.6 Implement binary to document conversion
+  - [x] 9.6 Implement binary to document conversion
     - Parse binary format back to DxmDocument
     - Validate structure integrity
     - _Requirements: 5.7_
 
-  - [ ] 9.7 Write property test for binary round trip
+  - [x] 9.7 Write property test for binary round trip
     - **Property 2: Binary Format Round Trip**
     - **Validates: Requirements 5.7**
 
-- [ ] 10. Checkpoint - Binary Format Complete
+- [x] 10. Checkpoint - Binary Format Complete
   - Ensure all binary format tests pass, ask the user if questions arise.
 
-- [ ] 11. Markdown Compatibility
-  - [ ] 11.1 Implement Markdown parser in `src/markdown.rs`
+- [-] 11. Markdown Compatibility
+  - [x] 11.1 Implement Markdown parser in `src/markdown.rs`
     - Parse CommonMark headers, paragraphs, code blocks
     - Parse links, images, emphasis
     - Parse lists (ordered and unordered)

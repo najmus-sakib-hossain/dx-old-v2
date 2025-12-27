@@ -266,6 +266,10 @@ pub enum BinaryError {
     /// Invalid node type
     #[error("invalid node type tag: {0}")]
     InvalidNodeType(u8),
+
+    /// Invalid format
+    #[error("invalid format: {0}")]
+    InvalidFormat(String),
 }
 
 impl From<BinaryError> for ConvertError {

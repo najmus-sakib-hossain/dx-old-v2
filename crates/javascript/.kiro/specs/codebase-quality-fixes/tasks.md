@@ -136,81 +136,81 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - **Property 5: Object Literal Allocation**
     - **Validates: Requirements 5.1, 5.3, 5.4, 5.5**
 
-- [-] 10. Implement Control Flow Statements
-  - [-] 10.1 Implement for...in loop
+- [x] 10. Implement Control Flow Statements
+  - [x] 10.1 Implement for...in loop
     - Iterate over enumerable property names
     - Generate proper conditional branching
     - _Requirements: 6.1, 22.1_
-  - [ ] 10.2 Implement for...of loop
+  - [x] 10.2 Implement for...of loop
     - Iterate over iterable values
     - Support arrays, strings, Sets, Maps
     - _Requirements: 6.2_
-  - [ ] 10.3 Implement switch statement
+  - [x] 10.3 Implement switch statement
     - Match cases with strict equality
     - Support default case and fall-through
     - _Requirements: 6.3_
-  - [ ] 10.4 Implement while loop with proper condition
+  - [x] 10.4 Implement while loop with proper condition
     - Evaluate condition before each iteration
     - Generate conditional branch instruction
     - _Requirements: 22.2, 22.4_
-  - [ ] 10.5 Implement do...while loop
+  - [x] 10.5 Implement do...while loop
     - Execute body at least once
     - Evaluate condition after each iteration
     - _Requirements: 22.3_
-  - [ ] 10.6 Write property test for for-in iteration completeness
+  - [x] 10.6 Write property test for for-in iteration completeness
     - **Property 6: For-In Iteration Completeness**
     - **Validates: Requirements 6.1, 22.5**
-  - [ ] 10.7 Write property test for switch case matching
+  - [x] 10.7 Write property test for switch case matching
     - **Property 8: Switch Case Matching**
     - **Validates: Requirements 6.3**
-  - [ ] 10.8 Write property test for loop condition evaluation
+  - [x] 10.8 Write property test for loop condition evaluation
     - **Property 15: Loop Condition Evaluation**
     - **Validates: Requirements 22.1, 22.2, 22.3, 22.4, 22.5**
 
-- [ ] 11. Implement Exception Handling
-  - [ ] 11.1 Implement try-catch-finally lowering
+- [x] 11. Implement Exception Handling
+  - [x] 11.1 Implement try-catch-finally lowering
     - Set up exception handlers
     - Execute catch block on exception
     - Always execute finally block
     - _Requirements: 6.4, 6.5, 23.1, 23.3_
-  - [ ] 11.2 Implement throw statement
+  - [x] 11.2 Implement throw statement
     - Propagate exception to nearest catch
     - Pass thrown value to catch parameter
     - _Requirements: 6.6, 23.2, 23.4, 23.5_
-  - [ ] 11.3 Write property test for exception propagation
+  - [x] 11.3 Write property test for exception propagation
     - **Property 9: Exception Propagation**
     - **Validates: Requirements 6.4, 6.5, 6.6, 23.1, 23.2, 23.3, 23.4, 23.5**
-  - [ ] 11.4 Write property test for finally always executes
+  - [x] 11.4 Write property test for finally always executes
     - **Property 10: Finally Always Executes**
     - **Validates: Requirements 6.5, 23.3**
 
-- [ ] 12. Checkpoint - Verify control flow works
+- [x] 12. Checkpoint - Verify control flow works
   - Run tests for loops, switch, try-catch-finally
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 13. Implement Promise Methods
-  - [ ] 13.1 Implement Promise.all
+- [x] 13. Implement Promise Methods
+  - [x] 13.1 Implement Promise.all
     - Resolve when all promises resolve
     - Reject when any promise rejects
     - _Requirements: 7.1_
-  - [ ] 13.2 Implement Promise.race
+  - [x] 13.2 Implement Promise.race
     - Settle with first settled promise
     - _Requirements: 7.2_
-  - [ ] 13.3 Implement Promise.any
+  - [x] 13.3 Implement Promise.any
     - Resolve with first fulfilled promise
     - Reject with AggregateError if all reject
     - _Requirements: 7.3_
-  - [ ] 13.4 Implement Promise.allSettled
+  - [x] 13.4 Implement Promise.allSettled
     - Resolve with all settlement results
     - _Requirements: 7.4_
-  - [ ] 13.5 Implement timer callback execution
+  - [x] 13.5 Implement timer callback execution
     - Execute setTimeout/setInterval callbacks
     - Maintain proper timing order
     - _Requirements: 7.5_
-  - [ ] 13.6 Write property test for Promise.all semantics
+  - [x] 13.6 Write property test for Promise.all semantics
     - **Property 11: Promise.all Semantics**
     - **Validates: Requirements 7.1**
-  - [ ] 13.7 Write property test for Promise.race semantics
+  - [x] 13.7 Write property test for Promise.race semantics
     - **Property 12: Promise.race Semantics**
     - **Validates: Requirements 7.2**
 

@@ -23,7 +23,7 @@ parking_lot = "0.12"
 crossbeam-deque = "0.8"
 
 # Safety utilities
-dx-safety = { path = "../../dx-safety" }
+dx-safety = { path = "../../dx/dx-safety" }
 
 # Async
 futures = "0.3"

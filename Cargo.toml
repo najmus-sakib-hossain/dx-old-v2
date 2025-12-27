@@ -4,7 +4,7 @@ members = [
     # =========================================================================
     # DX SAFETY (foundational utilities)
     # =========================================================================
-    "crates/dx-safety",
+    "crates/dx/dx-safety",
 
     # =========================================================================
     # DX TOOLS (no dx- prefix)
@@ -28,12 +28,12 @@ members = [
     # =========================================================================
     "crates/dx",
     "crates/cli",
-    "crates/crate-lint",
+    "crates/dx/crate-lint",
 
     # =========================================================================
     # DX STACK - JavaScript/TypeScript (in javascript/ folder)
     # =========================================================================
-    "crates/javascript/runtime",
+    # "crates/javascript/runtime",  # Has own workspace, excluded
 
     # =========================================================================
     # DX WWW - Web Framework (in www/ folder)
@@ -83,7 +83,6 @@ members = [
     # Binary Dawn - Cross-platform I/O reactor
     "crates/www/reactor",
     "crates/www/db-teleport",
-    "crates/dcp/dcp",
 ]
 
 # Exclude nested workspaces (they manage their own internal crates)
@@ -92,7 +91,9 @@ exclude = [
     "crates/javascript/test-runner",     # Has own workspace
     "crates/javascript/package-manager", # Has 12 internal crates
     "crates/javascript/compatibility",   # Has 12 internal sub-crates
+    "crates/javascript/runtime",         # Has own workspace
     "crates/check",                      # Has own workspace with submodules
+    "crates/dcp",                        # Has own workspace
     "playground",                        # Experiments
     "benchmarks",                        # Performance tests
 ]
@@ -195,7 +196,7 @@ anyhow = "1.0"
 # =========================================================================
 # DX SAFETY
 # =========================================================================
-dx-safety = { path = "crates/dx-safety" }
+dx-safety = { path = "crates/dx/dx-safety" }
 
 # =========================================================================
 # DX TOOLS

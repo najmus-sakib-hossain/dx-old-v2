@@ -25,12 +25,28 @@ pub enum Value {
     Array(Vec<Value>),
     /// Function
     Function(FunctionValue),
+    /// Promise
+    Promise(Box<PromiseValue>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionValue {
     pub name: String,
     pub ptr: usize,
+}
+
+/// Promise state
+#[derive(Clone, Debug, PartialEq)]
+pub enum PromiseState {
+    Pending,
+    Fulfilled(Box<Value>),
+    Rejected(Box<Value>),
+}
+
+/// Promise value
+#[derive(Clone, Debug, PartialEq)]
+pub struct PromiseValue {
+    pub state: PromiseState,
 }
 
 impl fmt::Display for Value {
@@ -53,6 +69,11 @@ impl fmt::Display for Value {
                 write!(f, "]")
             }
             Value::Function(func) => write!(f, "[Function: {}]", func.name),
+            Value::Promise(p) => match &p.state {
+                PromiseState::Pending => write!(f, "Promise {{ <pending> }}"),
+                PromiseState::Fulfilled(v) => write!(f, "Promise {{ {} }}", v),
+                PromiseState::Rejected(e) => write!(f, "Promise {{ <rejected> {} }}", e),
+            },
         }
     }
 }

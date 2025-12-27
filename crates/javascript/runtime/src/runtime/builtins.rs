@@ -47,5 +47,6 @@ pub fn json_stringify(value: &Value) -> String {
         Value::Object(_) => "[object Object]".to_string(),
         Value::Array(_) => "[]".to_string(),
         Value::Function(_) => "[function]".to_string(),
+        Value::Promise(_) => "[object Promise]".to_string(),
     }
 }

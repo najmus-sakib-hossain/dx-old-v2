@@ -2,8 +2,6 @@
 //!
 //! Parses DXM LLM format text into a `DxmDocument` AST.
 
-use std::collections::HashMap;
-
 use crate::error::{ParseError, ParseErrorKind, ParseResult};
 use crate::refs::ReferenceGraph;
 use crate::types::*;
@@ -96,7 +94,7 @@ impl<'a> DxmParser<'a> {
     }
 
     /// Parse the input into a DxmDocument.
-    pub fn parse(input: &str) -> ParseResult<DxmDocument> {
+    pub fn parse(input: &'a str) -> ParseResult<DxmDocument> {
         let mut parser = Self::new(input)?;
         parser.parse_document()
     }

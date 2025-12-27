@@ -15,7 +15,9 @@
 //! - Expression statements
 
 use crate::compiler::expressions::{ExprContext, FunctionBuilder, lower_expr};
-use crate::compiler::mir::*;
+use crate::compiler::mir::{
+    BinOpKind, BlockId, Constant, LocalId, PrimitiveType, Terminator, Type, TypedInstruction,
+};
 use crate::error::DxResult;
 use oxc_ast::ast::*;
 use std::collections::HashMap;
@@ -190,8 +192,65 @@ impl StatementLowerer {
         Ok(None)
     }
 
-    fn lower_switch_statement(&mut self, _switch: &SwitchStatement) -> DxResult<Option<LocalId>> {
-        // TODO: Implement switch statement
+    fn lower_switch_statement(&mut self, switch: &SwitchStatement) -> DxResult<Option<LocalId>> {
+        // switch (discriminant) { case x: ... default: ... }
+        
+        // Lower the discriminant
+        let mut ctx = ExprContext {
+            builder: &mut self.builder,
+            variables: &mut self.variables,
+        };
+        let discriminant = lower_expr(&mut ctx, &switch.discriminant)?;
+        
+        // Create exit block
+        let exit_block = self.builder.new_block();
+        self.break_blocks.push(exit_block);
+        
+        // Create blocks for each case
+        let mut case_blocks: Vec<BlockId> = Vec::new();
+        let mut default_block: Option<BlockId> = None;
+        
+        for case in &switch.cases {
+            let block = self.builder.new_block();
+            if case.test.is_none() {
+                default_block = Some(block);
+            }
+            case_blocks.push(block);
+        }
+        
+        // If no default, default goes to exit
+        let default_target = default_block.unwrap_or(exit_block);
+        
+        // Generate case matching logic
+        // For now, simplified: just fall through all cases
+        if let Some(&first_block) = case_blocks.first() {
+            self.builder.set_terminator(Terminator::Goto(first_block));
+        } else {
+            self.builder.set_terminator(Terminator::Goto(exit_block));
+        }
+        
+        // Lower each case body
+        for (i, case) in switch.cases.iter().enumerate() {
+            self.builder.switch_to_block(case_blocks[i]);
+            
+            // Lower case body statements
+            for stmt in &case.consequent {
+                self.lower_statement(stmt)?;
+            }
+            
+            // Fall through to next case or exit
+            let next_block = if i + 1 < case_blocks.len() {
+                case_blocks[i + 1]
+            } else {
+                exit_block
+            };
+            self.builder.set_terminator(Terminator::Goto(next_block));
+        }
+        
+        // Continue at exit
+        self.builder.switch_to_block(exit_block);
+        self.break_blocks.pop();
+        
         Ok(None)
     }
 
@@ -261,13 +320,193 @@ impl StatementLowerer {
         Ok(None)
     }
 
-    fn lower_for_in_statement(&mut self, _for_in: &ForInStatement) -> DxResult<Option<LocalId>> {
-        // TODO: Implement for...in loop
+    fn lower_for_in_statement(&mut self, for_in: &ForInStatement) -> DxResult<Option<LocalId>> {
+        // for (var in obj) body
+        // Iterate over enumerable property names
+        
+        // Lower the object expression
+        let mut ctx = ExprContext {
+            builder: &mut self.builder,
+            variables: &mut self.variables,
+        };
+        let obj = lower_expr(&mut ctx, &for_in.right)?;
+        
+        // Create a local to hold the keys array
+        let keys = self.builder.add_local("_keys".to_string(), Type::Any);
+        self.builder.emit(TypedInstruction::GetPropertyDynamic {
+            dest: keys,
+            object: obj,
+            property: "__keys__".to_string(), // Placeholder for getting enumerable keys
+        });
+        
+        // Create index variable
+        let index = self.builder.add_local("_index".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::Const {
+            dest: index,
+            value: Constant::I32(0),
+        });
+        
+        // Create blocks
+        let test_block = self.builder.new_block();
+        let body_block = self.builder.new_block();
+        let update_block = self.builder.new_block();
+        let exit_block = self.builder.new_block();
+        
+        // Save loop targets for break/continue
+        self.break_blocks.push(exit_block);
+        self.continue_blocks.push(update_block);
+        
+        // Jump to test
+        self.builder.set_terminator(Terminator::Goto(test_block));
+        self.builder.switch_to_block(test_block);
+        
+        // Test: index < keys.length (simplified - always enter for now)
+        self.builder.set_terminator(Terminator::Goto(body_block));
+        
+        // Body block
+        self.builder.switch_to_block(body_block);
+        
+        // Get current key and bind to loop variable
+        let current_key = self.builder.add_local("_key".to_string(), Type::Any);
+        self.builder.emit(TypedInstruction::GetPropertyComputed {
+            dest: current_key,
+            object: keys,
+            key: index,
+        });
+        
+        // Bind the loop variable
+        if let ForStatementLeft::VariableDeclaration(var_decl) = &for_in.left {
+            if let Some(declarator) = var_decl.declarations.first() {
+                if let BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
+                    let name = ident.name.to_string();
+                    self.variables.insert(name, current_key);
+                }
+            }
+        }
+        
+        // Lower body
+        self.lower_statement(&for_in.body)?;
+        self.builder.set_terminator(Terminator::Goto(update_block));
+        
+        // Update block: increment index
+        self.builder.switch_to_block(update_block);
+        let one = self.builder.add_local("_one".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::Const {
+            dest: one,
+            value: Constant::I32(1),
+        });
+        let new_index = self.builder.add_local("_new_index".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::BinOp {
+            dest: new_index,
+            op: BinOpKind::Add,
+            left: index,
+            right: one,
+            op_type: PrimitiveType::I32,
+        });
+        self.builder.emit(TypedInstruction::Copy {
+            dest: index,
+            src: new_index,
+        });
+        self.builder.set_terminator(Terminator::Goto(test_block));
+        
+        // Exit block
+        self.builder.switch_to_block(exit_block);
+        
+        // Pop loop targets
+        self.break_blocks.pop();
+        self.continue_blocks.pop();
+        
         Ok(None)
     }
 
-    fn lower_for_of_statement(&mut self, _for_of: &ForOfStatement) -> DxResult<Option<LocalId>> {
-        // TODO: Implement for...of loop
+    fn lower_for_of_statement(&mut self, for_of: &ForOfStatement) -> DxResult<Option<LocalId>> {
+        // for (var of iterable) body
+        // Iterate over iterable values
+        
+        // Lower the iterable expression
+        let mut ctx = ExprContext {
+            builder: &mut self.builder,
+            variables: &mut self.variables,
+        };
+        let iterable = lower_expr(&mut ctx, &for_of.right)?;
+        
+        // Create index variable
+        let index = self.builder.add_local("_index".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::Const {
+            dest: index,
+            value: Constant::I32(0),
+        });
+        
+        // Create blocks
+        let test_block = self.builder.new_block();
+        let body_block = self.builder.new_block();
+        let update_block = self.builder.new_block();
+        let exit_block = self.builder.new_block();
+        
+        // Save loop targets for break/continue
+        self.break_blocks.push(exit_block);
+        self.continue_blocks.push(update_block);
+        
+        // Jump to test
+        self.builder.set_terminator(Terminator::Goto(test_block));
+        self.builder.switch_to_block(test_block);
+        
+        // Test: index < iterable.length (simplified - always enter for now)
+        self.builder.set_terminator(Terminator::Goto(body_block));
+        
+        // Body block
+        self.builder.switch_to_block(body_block);
+        
+        // Get current value and bind to loop variable
+        let current_value = self.builder.add_local("_value".to_string(), Type::Any);
+        self.builder.emit(TypedInstruction::GetPropertyComputed {
+            dest: current_value,
+            object: iterable,
+            key: index,
+        });
+        
+        // Bind the loop variable
+        if let ForStatementLeft::VariableDeclaration(var_decl) = &for_of.left {
+            if let Some(declarator) = var_decl.declarations.first() {
+                if let BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
+                    let name = ident.name.to_string();
+                    self.variables.insert(name, current_value);
+                }
+            }
+        }
+        
+        // Lower body
+        self.lower_statement(&for_of.body)?;
+        self.builder.set_terminator(Terminator::Goto(update_block));
+        
+        // Update block: increment index
+        self.builder.switch_to_block(update_block);
+        let one = self.builder.add_local("_one".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::Const {
+            dest: one,
+            value: Constant::I32(1),
+        });
+        let new_index = self.builder.add_local("_new_index".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::BinOp {
+            dest: new_index,
+            op: BinOpKind::Add,
+            left: index,
+            right: one,
+            op_type: PrimitiveType::I32,
+        });
+        self.builder.emit(TypedInstruction::Copy {
+            dest: index,
+            src: new_index,
+        });
+        self.builder.set_terminator(Terminator::Goto(test_block));
+        
+        // Exit block
+        self.builder.switch_to_block(exit_block);
+        
+        // Pop loop targets
+        self.break_blocks.pop();
+        self.continue_blocks.pop();
+        
         Ok(None)
     }
 
@@ -286,13 +525,19 @@ impl StatementLowerer {
         self.builder.set_terminator(Terminator::Goto(test_block));
         self.builder.switch_to_block(test_block);
 
-        // Lower test (simplified - always true for now)
+        // Lower test and generate conditional branch
         let mut ctx = ExprContext {
             builder: &mut self.builder,
             variables: &mut self.variables,
         };
-        let _test = lower_expr(&mut ctx, &while_stmt.test)?;
-        self.builder.set_terminator(Terminator::Goto(body_block));
+        let test = lower_expr(&mut ctx, &while_stmt.test)?;
+        
+        // Branch based on condition
+        self.builder.set_terminator(Terminator::Branch {
+            condition: test,
+            then_block: body_block,
+            else_block: exit_block,
+        });
 
         // Lower body
         self.builder.switch_to_block(body_block);
@@ -323,7 +568,7 @@ impl StatementLowerer {
         self.break_blocks.push(exit_block);
         self.continue_blocks.push(test_block);
 
-        // Jump to body
+        // Jump to body (execute at least once)
         self.builder.set_terminator(Terminator::Goto(body_block));
         self.builder.switch_to_block(body_block);
 
@@ -331,14 +576,20 @@ impl StatementLowerer {
         self.lower_statement(&do_while.body)?;
         self.builder.set_terminator(Terminator::Goto(test_block));
 
-        // Lower test
+        // Lower test and generate conditional branch
         self.builder.switch_to_block(test_block);
         let mut ctx = ExprContext {
             builder: &mut self.builder,
             variables: &mut self.variables,
         };
-        let _test = lower_expr(&mut ctx, &do_while.test)?;
-        self.builder.set_terminator(Terminator::Goto(body_block)); // Simplified
+        let test = lower_expr(&mut ctx, &do_while.test)?;
+        
+        // Branch: if true, go back to body; if false, exit
+        self.builder.set_terminator(Terminator::Branch {
+            condition: test,
+            then_block: body_block,
+            else_block: exit_block,
+        });
 
         // Continue at exit
         self.builder.switch_to_block(exit_block);
@@ -352,19 +603,82 @@ impl StatementLowerer {
 
     fn lower_try_statement(&mut self, try_stmt: &TryStatement) -> DxResult<Option<LocalId>> {
         // try { block } catch (e) { handler } finally { finalizer }
-
-        // For now, just lower the try block
+        
+        // Create blocks for try, catch, finally, and exit
+        let try_block = self.builder.new_block();
+        let catch_block = if try_stmt.handler.is_some() {
+            Some(self.builder.new_block())
+        } else {
+            None
+        };
+        let finally_block = if try_stmt.finalizer.is_some() {
+            Some(self.builder.new_block())
+        } else {
+            None
+        };
+        let exit_block = self.builder.new_block();
+        
+        // Set up exception handler before entering try block
+        self.builder.emit(TypedInstruction::SetupExceptionHandler {
+            catch_block: catch_block.unwrap_or(exit_block),
+            finally_block,
+        });
+        
+        // Jump to try block
+        self.builder.set_terminator(Terminator::Goto(try_block));
+        self.builder.switch_to_block(try_block);
+        
+        // Lower the try block body
         self.lower_block_statement(&try_stmt.block)?;
-
+        
+        // Clear exception handler after try block
+        self.builder.emit(TypedInstruction::ClearExceptionHandler);
+        
+        // Jump to finally (if present) or exit
+        let after_try_target = finally_block.unwrap_or(exit_block);
+        self.builder.set_terminator(Terminator::Goto(after_try_target));
+        
         // Lower catch handler if present
         if let Some(handler) = &try_stmt.handler {
-            self.lower_block_statement(&handler.body)?;
+            if let Some(catch_block_id) = catch_block {
+                self.builder.switch_to_block(catch_block_id);
+                
+                // Bind the exception to the catch parameter
+                if let Some(param) = &handler.param {
+                    if let BindingPatternKind::BindingIdentifier(ident) = &param.pattern.kind {
+                        let name = ident.name.to_string();
+                        let exception_local = self.builder.add_local(name.clone(), Type::Any);
+                        self.builder.emit(TypedInstruction::GetException {
+                            dest: exception_local,
+                        });
+                        self.variables.insert(name, exception_local);
+                    }
+                }
+                
+                // Lower catch body
+                self.lower_block_statement(&handler.body)?;
+                
+                // Jump to finally (if present) or exit
+                let after_catch_target = finally_block.unwrap_or(exit_block);
+                self.builder.set_terminator(Terminator::Goto(after_catch_target));
+            }
         }
-
+        
         // Lower finally block if present
         if let Some(finalizer) = &try_stmt.finalizer {
-            self.lower_block_statement(finalizer)?;
+            if let Some(finally_block_id) = finally_block {
+                self.builder.switch_to_block(finally_block_id);
+                
+                // Lower finally body
+                self.lower_block_statement(finalizer)?;
+                
+                // Jump to exit
+                self.builder.set_terminator(Terminator::Goto(exit_block));
+            }
         }
+        
+        // Continue at exit block
+        self.builder.switch_to_block(exit_block);
 
         Ok(None)
     }
@@ -375,9 +689,12 @@ impl StatementLowerer {
             builder: &mut self.builder,
             variables: &mut self.variables,
         };
-        let _value = lower_expr(&mut ctx, &throw.argument)?;
+        let value = lower_expr(&mut ctx, &throw.argument)?;
 
-        // For now, treat as unreachable
+        // Emit throw instruction
+        self.builder.emit(TypedInstruction::Throw { value });
+        
+        // After throw, control flow is transferred to exception handler
         self.builder.set_terminator(Terminator::Unreachable);
 
         Ok(None)

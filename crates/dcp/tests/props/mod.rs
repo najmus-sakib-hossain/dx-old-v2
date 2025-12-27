@@ -2,10 +2,12 @@
 
 pub mod binary_props;
 pub mod capability_props;
+pub mod cli_props;
 pub mod compat_props;
 pub mod context_props;
 pub mod dispatch_props;
 pub mod protocol_props;
 pub mod security_props;
+pub mod server_props;
 pub mod stream_props;
 pub mod sync_props;
