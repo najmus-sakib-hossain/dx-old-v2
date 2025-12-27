@@ -285,25 +285,25 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
     - **Property 8: Token Efficiency**
     - **Validates: Requirements 3.1, 3.3**
 
-- [-] 14. Priority-Based Filtering
-  - [-] 14.1 Implement priority filtering in serializer
+- [x] 14. Priority-Based Filtering
+  - [x] 14.1 Implement priority filtering in serializer
     - Filter by priority level
     - Collapse low-priority sections to summaries
     - Include full content for high-priority
     - _Requirements: 8.2, 8.3, 8.4_
 
-  - [ ] 14.2 Write property test for priority markers
+  - [x] 14.2 Write property test for priority markers
     - **Property 9: Priority Marker Attachment**
     - **Validates: Requirements 1.9, 8.1**
 
-- [ ] 15. SIMD Acceleration (Optional)
-  - [ ] 15.1 Implement SIMD-accelerated parsing
+- [x] 15. SIMD Acceleration (Optional)
+  - [x] 15.1 Implement SIMD-accelerated parsing
     - Use AVX2 for byte scanning on x86_64
     - Implement fallback for other platforms
     - _Requirements: 14.4_
 
-- [ ] 16. Security Limits
-  - [ ] 16.1 Implement input size limits
+- [-] 16. Security Limits
+  - [x] 16.1 Implement input size limits
     - Reject inputs > 100MB
     - Limit recursion depth to 1000
     - Limit table rows to 10 million

@@ -32,6 +32,7 @@ pub mod binary;
 pub mod markdown;
 pub mod convert;
 pub mod token;
+pub mod simd;
 
 // Re-export main types for convenience
 pub use types::*;

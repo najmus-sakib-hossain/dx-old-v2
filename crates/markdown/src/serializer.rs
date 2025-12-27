@@ -930,6 +930,119 @@ mod tests {
         assert!(output.contains("[!WARNING]"));
         assert!(output.contains("Be careful!"));
     }
+
+    #[test]
+    fn test_priority_filtering_includes_high_priority() {
+        // Create a document with mixed priorities
+        let doc = DxmDocument {
+            nodes: vec![
+                DxmNode::Header(HeaderNode {
+                    level: 1,
+                    content: vec![InlineNode::Text("Critical Section".to_string())],
+                    priority: Some(Priority::Critical),
+                }),
+                DxmNode::Header(HeaderNode {
+                    level: 2,
+                    content: vec![InlineNode::Text("Important Section".to_string())],
+                    priority: Some(Priority::Important),
+                }),
+                DxmNode::Header(HeaderNode {
+                    level: 3,
+                    content: vec![InlineNode::Text("Low Priority Section".to_string())],
+                    priority: Some(Priority::Low),
+                }),
+            ],
+            ..Default::default()
+        };
+
+        // Filter to Important and above
+        let serializer = LlmSerializer::new().with_priority_filter(Priority::Important);
+        let output = serializer.serialize(&doc);
+
+        // Critical and Important should be included in full
+        assert!(output.contains("1|Critical Section !!!"));
+        assert!(output.contains("2|Important Section !!"));
+        // Low priority should be collapsed
+        assert!(output.contains("[collapsed]"));
+    }
+
+    #[test]
+    fn test_priority_filtering_collapses_low_priority() {
+        let doc = DxmDocument {
+            nodes: vec![
+                DxmNode::Header(HeaderNode {
+                    level: 1,
+                    content: vec![InlineNode::Text("Low Priority Header".to_string())],
+                    priority: Some(Priority::Low),
+                }),
+                DxmNode::CodeBlock(CodeBlockNode {
+                    language: Some("rust".to_string()),
+                    content: "fn main() {\n    println!(\"Hello\");\n}".to_string(),
+                    priority: Some(Priority::Low),
+                }),
+            ],
+            ..Default::default()
+        };
+
+        // Filter to Critical only
+        let serializer = LlmSerializer::new().with_priority_filter(Priority::Critical);
+        let output = serializer.serialize(&doc);
+
+        // Both should be collapsed
+        assert!(output.contains("[collapsed]"));
+        assert!(output.contains("lines collapsed"));
+    }
+
+    #[test]
+    fn test_priority_filtering_no_filter_includes_all() {
+        let doc = DxmDocument {
+            nodes: vec![
+                DxmNode::Header(HeaderNode {
+                    level: 1,
+                    content: vec![InlineNode::Text("Critical".to_string())],
+                    priority: Some(Priority::Critical),
+                }),
+                DxmNode::Header(HeaderNode {
+                    level: 2,
+                    content: vec![InlineNode::Text("Low".to_string())],
+                    priority: Some(Priority::Low),
+                }),
+            ],
+            ..Default::default()
+        };
+
+        // No filter - should include all in full
+        let serializer = LlmSerializer::new();
+        let output = serializer.serialize(&doc);
+
+        assert!(output.contains("1|Critical !!!"));
+        assert!(output.contains("2|Low !"));
+        assert!(!output.contains("[collapsed]"));
+    }
+
+    #[test]
+    fn test_priority_filtering_no_priority_treated_as_normal() {
+        let doc = DxmDocument {
+            nodes: vec![
+                DxmNode::Header(HeaderNode {
+                    level: 1,
+                    content: vec![InlineNode::Text("No Priority".to_string())],
+                    priority: None,
+                }),
+                DxmNode::Paragraph(vec![InlineNode::Text("Regular paragraph".to_string())]),
+            ],
+            ..Default::default()
+        };
+
+        // Filter to Important - nodes without priority should be included
+        let serializer = LlmSerializer::new().with_priority_filter(Priority::Important);
+        let output = serializer.serialize(&doc);
+
+        // No priority = normal priority = included in full
+        assert!(output.contains("1|No Priority"));
+        assert!(output.contains("Regular paragraph"));
+        assert!(!output.contains("[collapsed]"));
+    }
 }
 
 
@@ -1030,6 +1143,146 @@ mod prop_tests {
             prop_assert!(
                 output.contains("@dxm|1.0"),
                 "Brain header should contain version"
+            );
+        }
+
+        /// **Feature: dx-markdown, Property 9: Priority Marker Attachment**
+        /// **Validates: Requirements 1.9, 8.1**
+        ///
+        /// *For any* node with a priority marker (!!!, !!, !), parsing SHALL attach
+        /// the correct Priority enum value to that node.
+        #[test]
+        fn prop_priority_marker_attachment(
+            level in 1u8..=6,
+            content in "[a-zA-Z]{3,15}",
+            priority in priority_strategy()
+        ) {
+            use crate::parser::DxmParser;
+
+            // Create input with priority marker
+            let marker = priority.to_marker();
+            let input = format!("{}|{} {}", level, content, marker);
+
+            // Parse the input
+            let doc = DxmParser::parse(&input).unwrap();
+
+            // Verify the header has the correct priority attached
+            prop_assert!(!doc.nodes.is_empty(), "Document should have at least one node");
+
+            if let DxmNode::Header(header) = &doc.nodes[0] {
+                prop_assert!(
+                    header.priority.is_some(),
+                    "Header should have priority attached"
+                );
+                prop_assert_eq!(
+                    header.priority.unwrap(),
+                    priority,
+                    "Priority should match: expected {:?}, got {:?}",
+                    priority,
+                    header.priority
+                );
+            } else {
+                prop_assert!(false, "First node should be a header");
+            }
+        }
+
+        /// Property: Priority markers are preserved through serialization round trip
+        #[test]
+        fn prop_priority_marker_roundtrip(
+            level in 1u8..=6,
+            content in "[a-zA-Z]{3,15}",
+            priority in priority_strategy()
+        ) {
+            use crate::parser::DxmParser;
+
+            // Create document with priority
+            let doc = DxmDocument {
+                meta: DxmMeta {
+                    version: "1.0".to_string(),
+                    ..Default::default()
+                },
+                refs: std::collections::HashMap::new(),
+                nodes: vec![DxmNode::Header(HeaderNode {
+                    level,
+                    content: vec![InlineNode::Text(content)],
+                    priority: Some(priority),
+                })],
+            };
+
+            // Serialize
+            let serializer = LlmSerializer::new();
+            let output = serializer.serialize(&doc);
+
+            // Parse back
+            let doc2 = DxmParser::parse(&output).unwrap();
+
+            // Verify priority is preserved
+            if let DxmNode::Header(h2) = &doc2.nodes[0] {
+                prop_assert_eq!(
+                    h2.priority,
+                    Some(priority),
+                    "Priority should be preserved through round trip"
+                );
+            }
+        }
+
+        /// Property: Priority filtering correctly includes high-priority content
+        #[test]
+        fn prop_priority_filtering_high_priority_included(
+            level in 1u8..=6,
+            content in "[a-zA-Z]{3,15}"
+        ) {
+            // Create document with Critical priority
+            let doc = DxmDocument {
+                meta: DxmMeta::default(),
+                refs: std::collections::HashMap::new(),
+                nodes: vec![DxmNode::Header(HeaderNode {
+                    level,
+                    content: vec![InlineNode::Text(content.clone())],
+                    priority: Some(Priority::Critical),
+                })],
+            };
+
+            // Filter to Important (Critical should still be included)
+            let serializer = LlmSerializer::new().with_priority_filter(Priority::Important);
+            let output = serializer.serialize(&doc);
+
+            // Critical content should be included in full (not collapsed)
+            prop_assert!(
+                !output.contains("[collapsed]"),
+                "Critical priority content should not be collapsed when filtering to Important"
+            );
+            prop_assert!(
+                output.contains(&content),
+                "Critical priority content should be included"
+            );
+        }
+
+        /// Property: Priority filtering correctly collapses low-priority content
+        #[test]
+        fn prop_priority_filtering_low_priority_collapsed(
+            level in 1u8..=6,
+            content in "[a-zA-Z]{3,15}"
+        ) {
+            // Create document with Low priority
+            let doc = DxmDocument {
+                meta: DxmMeta::default(),
+                refs: std::collections::HashMap::new(),
+                nodes: vec![DxmNode::Header(HeaderNode {
+                    level,
+                    content: vec![InlineNode::Text(content.clone())],
+                    priority: Some(Priority::Low),
+                })],
+            };
+
+            // Filter to Critical (Low should be collapsed)
+            let serializer = LlmSerializer::new().with_priority_filter(Priority::Critical);
+            let output = serializer.serialize(&doc);
+
+            // Low priority content should be collapsed
+            prop_assert!(
+                output.contains("[collapsed]"),
+                "Low priority content should be collapsed when filtering to Critical"
             );
         }
     }

@@ -240,18 +240,11 @@ impl<'a> DxmParser<'a> {
             (s[..s.len() - 3].trim_end().to_string(), Some(Priority::Critical))
         } else if s.ends_with("!!") {
             (s[..s.len() - 2].trim_end().to_string(), Some(Priority::Important))
-        } else if s.ends_with("!") && !s.ends_with("\\!") {
-            // Single ! at end, but not escaped
-            let trimmed = s[..s.len() - 1].trim_end();
-            // Check if this is actually a bold marker (text!)
-            // If there's content before it, it might be bold
-            if trimmed.is_empty() || trimmed.ends_with(' ') {
-                (s[..s.len() - 1].trim_end().to_string(), Some(Priority::Low))
-            } else {
-                // This is likely bold text, not priority
-                (s.to_string(), None)
-            }
+        } else if s.ends_with(" !") {
+            // Single ! at end with space before it - this is a priority marker
+            (s[..s.len() - 2].to_string(), Some(Priority::Low))
         } else {
+            // No priority marker (single ! without space is bold text)
             (s.to_string(), None)
         }
     }
