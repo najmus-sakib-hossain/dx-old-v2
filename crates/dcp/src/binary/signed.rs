@@ -36,7 +36,7 @@ pub struct SignedInvocation {
 
 impl SignedToolDef {
     /// Size of the struct in bytes
-    pub const SIZE: usize = 140; // 4 + 32 + 8 + 64 + 32
+    pub const SIZE: usize = 144; // 4 + 32 + 8 + 64 + 32 + padding
 
     /// Parse from bytes
     #[inline(always)]
@@ -64,7 +64,7 @@ impl SignedToolDef {
 
 impl SignedInvocation {
     /// Size of the struct in bytes
-    pub const SIZE: usize = 116; // 4 + 8 + 8 + 32 + 64
+    pub const SIZE: usize = 120; // 4 + 8 + 8 + 32 + 64 + padding
 
     /// Parse from bytes
     #[inline(always)]

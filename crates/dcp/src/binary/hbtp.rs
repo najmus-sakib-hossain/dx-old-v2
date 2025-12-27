@@ -102,12 +102,20 @@ mod tests {
         let bytes = header.as_bytes();
         let parsed = HbtpHeader::from_bytes(bytes).unwrap();
 
-        assert_eq!(parsed.magic, HBTP_MAGIC);
-        assert_eq!(parsed.version, 1);
-        assert_eq!(parsed.msg_type, 2);
-        assert_eq!(parsed.flags, 0x0100);
-        assert_eq!(parsed.stream_id, 12345);
-        assert_eq!(parsed.length, 4096);
+        // Copy values from packed struct before comparing
+        let magic = parsed.magic;
+        let version = parsed.version;
+        let msg_type = parsed.msg_type;
+        let flags = parsed.flags;
+        let stream_id = parsed.stream_id;
+        let length = parsed.length;
+
+        assert_eq!(magic, HBTP_MAGIC);
+        assert_eq!(version, 1);
+        assert_eq!(msg_type, 2);
+        assert_eq!(flags, 0x0100);
+        assert_eq!(stream_id, 12345);
+        assert_eq!(length, 4096);
         assert!(parsed.verify_checksum());
     }
 
@@ -125,7 +133,7 @@ mod tests {
 
     #[test]
     fn test_invalid_magic() {
-        let mut bytes = [0u8; 20];
+        let bytes = [0u8; 20];
         assert_eq!(HbtpHeader::from_bytes(&bytes), Err(DCPError::InvalidMagic));
     }
 

@@ -6,7 +6,7 @@ This implementation plan creates a Rust project called `dcp` that implements the
 
 ## Tasks
 
-- [-] 1. Initialize Rust project and core binary types
+- [x] 1. Initialize Rust project and core binary types
   - [x] 1.1 Create new Rust project with Cargo workspace structure
     - Run `cargo new dcp --lib` in workspace root
     - Configure Cargo.toml with workspace members and dependencies
@@ -20,7 +20,7 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Add MessageType enum and Flags constants
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-  - [-] 1.3 Write property test for BinaryMessageEnvelope round-trip
+  - [x] 1.3 Write property test for BinaryMessageEnvelope round-trip
     - **Property 1: Binary Struct Round-Trip (partial)**
     - **Validates: Requirements 1.1**
 
@@ -30,12 +30,12 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Implement CRC32 checksum calculation and verification
     - _Requirements: 8.2_
 
-  - [ ] 1.5 Write property test for HbtpHeader round-trip and checksum
+  - [x] 1.5 Write property test for HbtpHeader round-trip and checksum
     - **Property 1: Binary Struct Round-Trip (partial)**
     - **Property 11: HBTP Checksum Integrity**
     - **Validates: Requirements 8.2, 8.5**
 
-- [-] 2. Implement tool invocation and schema types
+- [x] 2. Implement tool invocation and schema types
   - [x] 2.1 Implement ToolInvocation struct
     - Create `src/binary/invocation.rs` with tool_id, arg_layout, args_offset, args_len
     - Implement ArgType enum for argument type encoding
@@ -53,14 +53,14 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Add nonce and timestamp for replay protection
     - _Requirements: 7.1, 7.3_
 
-  - [ ] 2.4 Write property test for all binary struct round-trips
+  - [x] 2.4 Write property test for all binary struct round-trips
     - **Property 1: Binary Struct Round-Trip (complete)**
     - **Validates: Requirements 1.1, 2.3, 5.3, 7.1, 7.3, 8.2**
 
-- [ ] 3. Checkpoint - Core binary types complete
+- [x] 3. Checkpoint - Core binary types complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 4. Implement protocol layer
+- [x] 4. Implement protocol layer
   - [x] 4.1 Implement DCPError enum
     - Create `src/error.rs` with all error variants
     - Add SecurityError enum for security-specific errors
@@ -73,7 +73,7 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Implement flag extraction helpers
     - _Requirements: 1.2, 1.3, 1.4_
 
-  - [ ] 4.3 Write property test for message parsing correctness
+  - [x] 4.3 Write property test for message parsing correctness
     - **Property 2: Message Parsing Correctness**
     - **Validates: Requirements 1.2, 1.3, 1.4**
 
@@ -83,28 +83,28 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Add range-based enum validation
     - _Requirements: 3.2, 3.3_
 
-  - [ ] 4.5 Write property test for schema validation
+  - [x] 4.5 Write property test for schema validation
     - **Property 5: Schema Validation Correctness**
     - **Validates: Requirements 3.2, 3.3**
 
-- [-] 5. Implement Binary Trie Router
-  - [-] 5.1 Implement BinaryTrieRouter struct
+- [x] 5. Implement Binary Trie Router
+  - [x] 5.1 Implement BinaryTrieRouter struct
     - Create `src/dispatch/router.rs` with handler array
     - Add name_to_id HashMap for MCP compatibility
     - Implement O(1) dispatch by tool_id
     - _Requirements: 4.2, 4.3, 4.4_
 
-  - [ ] 5.2 Implement ToolHandler trait
+  - [x] 5.2 Implement ToolHandler trait
     - Create `src/dispatch/handler.rs` with execute() and schema() methods
     - Add SharedArgs type for zero-copy argument access
     - Implement ToolResult type for responses
     - _Requirements: 2.2, 2.4_
 
-  - [ ] 5.3 Write property test for tool dispatch correctness
+  - [x] 5.3 Write property test for tool dispatch correctness
     - **Property 6: Tool Dispatch Correctness**
     - **Validates: Requirements 4.2, 4.3, 4.5**
 
-- [ ] 6. Checkpoint - Protocol and dispatch complete
+- [x] 6. Checkpoint - Protocol and dispatch complete
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Implement streaming and state sync

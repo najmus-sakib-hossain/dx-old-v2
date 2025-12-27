@@ -3,6 +3,7 @@
 use crate::DCPError;
 
 /// Chunk flag constants
+#[allow(non_snake_case)]
 pub mod ChunkFlags {
     pub const FIRST: u8 = 0b0001;
     pub const CONTINUE: u8 = 0b0010;
@@ -113,9 +114,14 @@ mod tests {
         let bytes = chunk.as_bytes();
         let parsed = StreamChunk::from_bytes(bytes).unwrap();
 
-        assert_eq!(parsed.sequence, 12345);
-        assert_eq!(parsed.flags, ChunkFlags::FIRST | ChunkFlags::LAST);
-        assert_eq!(parsed.len, 1024);
+        // Copy values from packed struct before comparing
+        let sequence = parsed.sequence;
+        let flags = parsed.flags;
+        let len = parsed.len;
+
+        assert_eq!(sequence, 12345);
+        assert_eq!(flags, ChunkFlags::FIRST | ChunkFlags::LAST);
+        assert_eq!(len, 1024);
     }
 
     #[test]
@@ -126,7 +132,7 @@ mod tests {
 
         let last = StreamChunk::last(1, 50);
         assert!(last.is_last());
-        assert!(!first.is_first() && last.is_first()); // last is not first
+        assert!(!last.is_first());
 
         let error = StreamChunk::error(2, 0);
         assert!(error.is_error());

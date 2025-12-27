@@ -4,7 +4,7 @@ use crate::binary::{BinaryMessageEnvelope, Flags, MessageType};
 use crate::DCPError;
 
 /// Parsed DCP message with envelope and payload reference
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct ParsedMessage<'a> {
     /// The message envelope
     pub envelope: &'a BinaryMessageEnvelope,

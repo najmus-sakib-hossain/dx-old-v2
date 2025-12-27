@@ -47,6 +47,7 @@ impl MessageType {
 }
 
 /// Flag bits
+#[allow(non_snake_case)]
 pub mod Flags {
     pub const STREAMING: u8 = 0b0000_0001;
     pub const COMPRESSED: u8 = 0b0000_0010;
@@ -147,10 +148,16 @@ mod tests {
         let bytes = envelope.as_bytes();
         let parsed = BinaryMessageEnvelope::from_bytes(bytes).unwrap();
 
-        assert_eq!(parsed.magic, DCP_MAGIC);
-        assert_eq!(parsed.message_type, MessageType::Tool as u8);
-        assert_eq!(parsed.flags, Flags::STREAMING | Flags::SIGNED);
-        assert_eq!(parsed.payload_len, 1024);
+        // Copy values from packed struct before comparing
+        let magic = parsed.magic;
+        let message_type = parsed.message_type;
+        let flags = parsed.flags;
+        let payload_len = parsed.payload_len;
+
+        assert_eq!(magic, DCP_MAGIC);
+        assert_eq!(message_type, MessageType::Tool as u8);
+        assert_eq!(flags, Flags::STREAMING | Flags::SIGNED);
+        assert_eq!(payload_len, 1024);
     }
 
     #[test]

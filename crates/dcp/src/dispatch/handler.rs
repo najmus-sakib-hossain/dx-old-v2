@@ -98,7 +98,7 @@ impl<'a> SharedArgs<'a> {
 }
 
 /// Result of tool execution
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum ToolResult {
     /// Success with binary payload
     Success(Vec<u8>),

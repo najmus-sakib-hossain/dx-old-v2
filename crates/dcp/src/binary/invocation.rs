@@ -51,7 +51,7 @@ impl ArgType {
 
 impl ToolInvocation {
     /// Size of the struct in bytes
-    pub const SIZE: usize = 20;
+    pub const SIZE: usize = 24; // 4 + 8 + 4 + 4 + padding
 
     /// Maximum number of arguments that can be encoded in arg_layout
     /// Each argument uses 4 bits for type, so 64 bits / 4 = 16 args
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_invocation_size() {
-        assert_eq!(std::mem::size_of::<ToolInvocation>(), 20);
+        assert_eq!(std::mem::size_of::<ToolInvocation>(), ToolInvocation::SIZE);
     }
 
     #[test]

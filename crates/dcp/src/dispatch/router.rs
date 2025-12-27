@@ -189,7 +189,8 @@ mod tests {
         let router = BinaryTrieRouter::new();
         let args = SharedArgs::new(&[], 0);
 
-        assert_eq!(router.execute(999, &args), Err(DCPError::ToolNotFound));
+        let result = router.execute(999, &args);
+        assert!(matches!(result, Err(DCPError::ToolNotFound)));
     }
 
     #[test]

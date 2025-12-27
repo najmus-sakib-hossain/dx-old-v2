@@ -1,0 +1,412 @@
+# Implementation Plan: DX JavaScript Tooling Quality Fixes
+
+## Overview
+
+This implementation plan addresses 24 critical weaknesses in the DX JavaScript tooling codebase. Tasks are organized to build incrementally, with foundational fixes first (configuration, shared types) followed by runtime implementations, then optimizations and testing.
+
+## Tasks
+
+- [ ] 1. Fix Configuration Issues
+  - [ ] 1.1 Fix Rust edition in bundler/Cargo.toml
+    - Change `edition = "2024"` to `edition = "2021"`
+    - _Requirements: 10.1_
+  - [ ] 1.2 Fix Rust edition in package-manager/Cargo.toml
+    - Change `edition = "2024"` to `edition = "2021"`
+    - _Requirements: 10.2_
+  - [ ] 1.3 Fix Rust edition in test-runner/Cargo.toml
+    - Change `edition = "2024"` to `edition = "2021"`
+    - _Requirements: 10.3_
+  - [ ] 1.4 Normalize thiserror dependency versions
+    - Use `thiserror = "1.0"` consistently across all workspaces
+    - _Requirements: 19.1_
+  - [ ] 1.5 Replace bincode RC with stable version
+    - Change `bincode = "2.0.0-rc.3"` to `bincode = "1.3"` (stable)
+    - _Requirements: 19.2_
+
+- [ ] 2. Checkpoint - Verify builds pass
+  - Run `cargo build` in each workspace to verify configuration fixes
+  - Ensure all tests pass, ask the user if questions arise
+
+- [ ] 3. Create Shared Constants Module
+  - [ ] 3.1 Create dx-core/src/constants.rs with named constants
+    - Define HASH_PREFIX_LEN, HASH_FULL_LEN, HASH_HEX_LEN
+    - Define buffer sizes: DEFAULT_READ_BUFFER_SIZE, MMAP_THRESHOLD_BYTES
+    - Define protocol magic: CACHE_MAGIC, PACKAGE_MAGIC
+    - Define timeouts: DEFAULT_NETWORK_TIMEOUT_MS, DEFAULT_COMPILE_TIMEOUT_MS
+    - Define proptest iterations: PROPTEST_MIN_ITERATIONS, PROPTEST_CRITICAL_ITERATIONS
+    - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5_
+  - [ ] 3.2 Replace magic numbers in runtime with constants
+    - Update runtime/src/snapshot/immortal.rs to use CACHE_MAGIC
+    - Update hash slice indices to use HASH_PREFIX_LEN
+    - _Requirements: 20.1, 20.3_
+
+- [ ] 4. Implement Object Methods in Builtins Registry
+  - [ ] 4.1 Implement Object.keys
+    - Return array of enumerable property names
+    - Throw TypeError for non-object arguments
+    - _Requirements: 1.1, 1.6_
+  - [ ] 4.2 Implement Object.values
+    - Return array of enumerable property values
+    - Throw TypeError for non-object arguments
+    - _Requirements: 1.2, 1.6_
+  - [ ] 4.3 Implement Object.entries
+    - Return array of [key, value] pairs
+    - Throw TypeError for non-object arguments
+    - _Requirements: 1.3, 1.6_
+  - [ ] 4.4 Implement Object.assign
+    - Copy enumerable properties from sources to target
+    - Return the target object
+    - _Requirements: 1.4_
+  - [ ] 4.5 Implement Object.freeze
+    - Prevent modifications to the object
+    - Return the frozen object
+    - _Requirements: 1.5_
+  - [ ] 4.6 Write property test for Object methods consistency
+    - **Property 1: Object Methods Consistency**
+    - **Validates: Requirements 1.1, 1.2, 1.3**
+
+- [ ] 5. Implement Array Methods in Builtins Registry
+  - [ ] 5.1 Implement Array.from
+    - Create array from iterable
+    - Throw TypeError for non-iterables
+    - _Requirements: 2.1, 2.5_
+  - [ ] 5.2 Implement Array.of
+    - Create array from arguments
+    - _Requirements: 2.2_
+  - [ ] 5.3 Implement Array.isArray
+    - Return true for arrays, false otherwise
+    - _Requirements: 2.3_
+  - [ ] 5.4 Write property test for Array.from preserves elements
+    - **Property 3: Array.from Preserves Elements**
+    - **Validates: Requirements 2.1, 2.2, 2.4**
+
+- [ ] 6. Implement JSON Methods
+  - [ ] 6.1 Implement JSON.parse with serde_json
+    - Parse valid JSON strings to JavaScript values
+    - Throw SyntaxError with line/column for invalid JSON
+    - _Requirements: 3.1, 3.3_
+  - [ ] 6.2 Implement JSON.stringify
+    - Serialize JavaScript values to JSON strings
+    - Detect and throw TypeError for circular references
+    - _Requirements: 3.2, 3.4_
+  - [ ] 6.3 Write property test for JSON round-trip
+    - **Property 2: JSON Round-Trip**
+    - **Validates: Requirements 3.1, 3.2, 3.5**
+
+- [ ] 7. Checkpoint - Verify builtins work
+  - Run unit tests for Object, Array, JSON methods
+  - Ensure all tests pass, ask the user if questions arise
+
+- [ ] 8. Implement Function Objects and Closures
+  - [ ] 8.1 Implement arrow function lowering
+    - Create callable function objects
+    - Capture variables from outer scope
+    - Preserve lexical `this` binding
+    - _Requirements: 4.1, 4.3, 4.4_
+  - [ ] 8.2 Implement function expression lowering
+    - Create callable function objects
+    - Support named and anonymous functions
+    - _Requirements: 4.2_
+  - [ ] 8.3 Implement function call expression
+    - Pass arguments correctly
+    - Throw TypeError for non-function callees
+    - _Requirements: 4.5, 4.6_
+  - [ ] 8.4 Write property test for closure variable capture
+    - **Property 4: Closure Variable Capture**
+    - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
+
+- [ ] 9. Implement Object and Array Allocation
+  - [ ] 9.1 Implement object literal lowering
+    - Allocate proper object with properties
+    - _Requirements: 5.1_
+  - [ ] 9.2 Implement new expression lowering
+    - Allocate object and call constructor
+    - _Requirements: 5.2_
+  - [ ] 9.3 Implement member access expressions
+    - Handle obj.prop and obj[expr] syntax
+    - Return undefined for missing properties
+    - _Requirements: 5.3, 5.5_
+  - [ ] 9.4 Implement member assignment
+    - Set property values
+    - _Requirements: 5.4_
+  - [ ] 9.5 Implement array literal lowering
+    - Allocate proper array with elements
+    - _Requirements: 2.4_
+  - [ ] 9.6 Write property test for object literal allocation
+    - **Property 5: Object Literal Allocation**
+    - **Validates: Requirements 5.1, 5.3, 5.4, 5.5**
+
+- [ ] 10. Implement Control Flow Statements
+  - [ ] 10.1 Implement for...in loop
+    - Iterate over enumerable property names
+    - Generate proper conditional branching
+    - _Requirements: 6.1, 22.1_
+  - [ ] 10.2 Implement for...of loop
+    - Iterate over iterable values
+    - Support arrays, strings, Sets, Maps
+    - _Requirements: 6.2_
+  - [ ] 10.3 Implement switch statement
+    - Match cases with strict equality
+    - Support default case and fall-through
+    - _Requirements: 6.3_
+  - [ ] 10.4 Implement while loop with proper condition
+    - Evaluate condition before each iteration
+    - Generate conditional branch instruction
+    - _Requirements: 22.2, 22.4_
+  - [ ] 10.5 Implement do...while loop
+    - Execute body at least once
+    - Evaluate condition after each iteration
+    - _Requirements: 22.3_
+  - [ ] 10.6 Write property test for for-in iteration completeness
+    - **Property 6: For-In Iteration Completeness**
+    - **Validates: Requirements 6.1, 22.5**
+  - [ ] 10.7 Write property test for switch case matching
+    - **Property 8: Switch Case Matching**
+    - **Validates: Requirements 6.3**
+  - [ ] 10.8 Write property test for loop condition evaluation
+    - **Property 15: Loop Condition Evaluation**
+    - **Validates: Requirements 22.1, 22.2, 22.3, 22.4, 22.5**
+
+- [ ] 11. Implement Exception Handling
+  - [ ] 11.1 Implement try-catch-finally lowering
+    - Set up exception handlers
+    - Execute catch block on exception
+    - Always execute finally block
+    - _Requirements: 6.4, 6.5, 23.1, 23.3_
+  - [ ] 11.2 Implement throw statement
+    - Propagate exception to nearest catch
+    - Pass thrown value to catch parameter
+    - _Requirements: 6.6, 23.2, 23.4, 23.5_
+  - [ ] 11.3 Write property test for exception propagation
+    - **Property 9: Exception Propagation**
+    - **Validates: Requirements 6.4, 6.5, 6.6, 23.1, 23.2, 23.3, 23.4, 23.5**
+  - [ ] 11.4 Write property test for finally always executes
+    - **Property 10: Finally Always Executes**
+    - **Validates: Requirements 6.5, 23.3**
+
+- [ ] 12. Checkpoint - Verify control flow works
+  - Run tests for loops, switch, try-catch-finally
+  - Ensure all tests pass, ask the user if questions arise
+
+- [ ] 13. Implement Promise Methods
+  - [ ] 13.1 Implement Promise.all
+    - Resolve when all promises resolve
+    - Reject when any promise rejects
+    - _Requirements: 7.1_
+  - [ ] 13.2 Implement Promise.race
+    - Settle with first settled promise
+    - _Requirements: 7.2_
+  - [ ] 13.3 Implement Promise.any
+    - Resolve with first fulfilled promise
+    - Reject with AggregateError if all reject
+    - _Requirements: 7.3_
+  - [ ] 13.4 Implement Promise.allSettled
+    - Resolve with all settlement results
+    - _Requirements: 7.4_
+  - [ ] 13.5 Implement timer callback execution
+    - Execute setTimeout/setInterval callbacks
+    - Maintain proper timing order
+    - _Requirements: 7.5_
+  - [ ] 13.6 Write property test for Promise.all semantics
+    - **Property 11: Promise.all Semantics**
+    - **Validates: Requirements 7.1**
+  - [ ] 13.7 Write property test for Promise.race semantics
+    - **Property 12: Promise.race Semantics**
+    - **Validates: Requirements 7.2**
+
+- [ ] 14. Fix Immortal Cache
+  - [ ] 14.1 Implement cache loading from disk
+    - Deserialize compiled modules from cache files
+    - Validate cache header before loading
+    - _Requirements: 8.1_
+  - [ ] 14.2 Implement cache invalidation on source change
+    - Detect source file changes via hash
+    - Recompile and update cache when changed
+    - _Requirements: 8.2_
+  - [ ] 14.3 Implement cache corruption recovery
+    - Detect corrupted cache entries
+    - Recompile and rebuild on corruption
+    - _Requirements: 8.3_
+  - [ ] 14.4 Add cache hit rate logging
+    - Log cache statistics in verbose mode
+    - _Requirements: 8.4_
+  - [ ] 14.5 Write property test for cache round-trip
+    - **Property 13: Cache Round-Trip**
+    - **Validates: Requirements 8.1, 8.2, 8.5**
+
+- [ ] 15. Implement Compiler Optimizations
+  - [ ] 15.1 Implement constant folding
+    - Evaluate constant expressions at compile time
+    - Replace with result constant
+    - _Requirements: 9.2_
+  - [ ] 15.2 Implement dead code elimination
+    - Build use-def chains
+    - Remove instructions defining unused locals
+    - _Requirements: 9.1_
+  - [ ] 15.3 Implement loop-invariant code motion
+    - Identify loop-invariant computations
+    - Hoist to loop preheader
+    - _Requirements: 9.3_
+  - [ ] 15.4 Implement escape analysis
+    - Track which allocations escape their scope
+    - Mark non-escaping for stack allocation
+    - _Requirements: 9.4_
+  - [ ] 15.5 Write property test for optimization semantics preservation
+    - **Property 14: Optimization Semantics Preservation**
+    - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
+
+- [ ] 16. Checkpoint - Verify optimizations work
+  - Run optimization tests
+  - Verify optimized code produces same results as unoptimized
+  - Ensure all tests pass, ask the user if questions arise
+
+- [ ] 17. Replace Unsafe Unwrap Calls
+  - [ ] 17.1 Audit and fix unwrap calls in runtime
+    - Replace .unwrap() with proper error handling
+    - Use Result propagation with ?
+    - _Requirements: 11.1_
+  - [ ] 17.2 Audit and fix expect calls in package-manager
+    - Replace .expect() with proper error handling
+    - Add descriptive error messages
+    - _Requirements: 11.2_
+  - [ ] 17.3 Implement graceful error logging and exit
+    - Log errors before exiting
+    - Return appropriate exit codes
+    - _Requirements: 11.4_
+
+- [ ] 18. Fix Property Test Failures
+  - [ ] 18.1 Fix prop_xor_patch_efficient_for_similar
+    - Analyze failing case from proptest-regressions
+    - Fix XOR patch efficiency calculation
+    - _Requirements: 12.1_
+  - [ ] 18.2 Fix prop_affected_transitive for chain_length=3
+    - Analyze failing case
+    - Fix transitive dependency tracking
+    - _Requirements: 12.2_
+  - [ ] 18.3 Clear proptest-regressions after fixes
+    - Remove regression file entries
+    - Verify all property tests pass
+    - _Requirements: 12.3, 12.4_
+
+- [ ] 19. Increase Property Test Iterations
+  - [ ] 19.1 Create shared proptest configuration module
+    - Define proptest_config() with 100 iterations
+    - Define proptest_critical_config() with 500 iterations
+    - Support PROPTEST_CASES environment variable
+    - _Requirements: 16.1, 16.2, 16.3, 16.5_
+  - [ ] 19.2 Update all property tests to use shared config
+    - Apply proptest_config() to standard tests
+    - Apply proptest_critical_config() to round-trip tests
+    - _Requirements: 16.1, 16.2_
+
+- [ ] 20. Implement Module Resolution with Proper JSON Parsing
+  - [ ] 20.1 Replace string searching with serde_json
+    - Parse package.json with serde_json
+    - Handle malformed JSON with descriptive errors
+    - _Requirements: 14.1, 14.4_
+  - [ ] 20.2 Implement "main" field resolution
+    - Resolve to main file when present
+    - _Requirements: 14.2_
+  - [ ] 20.3 Implement "exports" field resolution
+    - Follow Node.js export resolution algorithm
+    - _Requirements: 14.3_
+  - [ ] 20.4 Implement "type": "module" detection
+    - Treat .js files as ESM when type is module
+    - _Requirements: 14.5_
+  - [ ] 20.5 Write property test for module resolution correctness
+    - **Property 16: Module Resolution Correctness**
+    - **Validates: Requirements 14.2, 14.3, 14.5**
+
+- [ ] 21. Implement Zero-Copy File Reading
+  - [ ] 21.1 Implement memory-mapped file reading
+    - Use memmap2 for files > MMAP_THRESHOLD_BYTES
+    - Fall back to regular read for small files
+    - _Requirements: 15.1, 15.3_
+  - [ ] 21.2 Use mmap data directly without String copy
+    - Work with &[u8] instead of String where possible
+    - _Requirements: 15.2_
+  - [ ] 21.3 Implement fallback on mmap failure
+    - Gracefully fall back to regular read
+    - _Requirements: 15.4_
+
+- [ ] 22. Implement Workspace Regeneration
+  - [ ] 22.1 Detect package.json changes
+    - Watch for file modifications
+    - Trigger regeneration on change
+    - _Requirements: 21.1_
+  - [ ] 22.2 Detect added/removed packages
+    - Scan for new package.json files
+    - Remove entries for deleted packages
+    - _Requirements: 21.2_
+  - [ ] 22.3 Update dependency graphs
+    - Rebuild dependency graph on changes
+    - _Requirements: 21.3_
+  - [ ] 22.4 Implement incremental regeneration
+    - Only process changed files
+    - _Requirements: 21.5_
+  - [ ] 22.5 Write property test for workspace regeneration idempotence
+    - **Property 17: Workspace Regeneration Idempotence**
+    - **Validates: Requirements 21.1, 21.2, 21.3, 21.5**
+
+- [ ] 23. Complete Package Manager Implementation
+  - [ ] 23.1 Implement parallel fetching
+    - Fetch multiple packages concurrently
+    - _Requirements: 24.1_
+  - [ ] 23.2 Implement SIMD verification
+    - Use SIMD for hash verification
+    - _Requirements: 24.2_
+  - [ ] 23.3 Implement dependency resolution
+    - Resolve version constraints
+    - Handle conflicts
+    - _Requirements: 24.3_
+  - [ ] 23.4 Implement npm compatibility
+    - Support npm registry protocol
+    - Parse npm package metadata
+    - _Requirements: 24.4_
+  - [ ] 23.5 Implement instant linking
+    - Use reflinks/hardlinks where supported
+    - _Requirements: 24.5_
+  - [ ] 23.6 Implement CLI commands
+    - install, add, remove, update commands
+    - _Requirements: 24.6_
+  - [ ] 23.7 Implement version range OR syntax
+    - Parse || in version ranges
+    - _Requirements: 24.7_
+  - [ ] 23.8 Write property test for version range OR syntax
+    - **Property 18: Version Range OR Syntax**
+    - **Validates: Requirements 24.7**
+
+- [ ] 24. Add Reproducible Benchmarks
+  - [ ] 24.1 Create benchmark scripts
+    - Create benchmark.sh for Unix
+    - Create benchmark.ps1 for Windows
+    - _Requirements: 18.1_
+  - [ ] 24.2 Add comparison benchmarks
+    - Compare against npm, yarn, pnpm, Bun
+    - _Requirements: 18.2_
+  - [ ] 24.3 Document benchmark methodology
+    - Describe test environment requirements
+    - Explain measurement methodology
+    - _Requirements: 18.4_
+  - [ ] 24.4 Output results in standard format
+    - Generate JSON/CSV output
+    - _Requirements: 18.5_
+
+- [ ] 25. Final Checkpoint - Full Test Suite
+  - Run all unit tests across all workspaces
+  - Run all property tests with minimum 100 iterations
+  - Verify zero test failures
+  - Ensure all tests pass, ask the user if questions arise
+
+## Notes
+
+- All tasks are required (comprehensive testing from start)
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation
+- Property tests validate universal correctness properties
+- Unit tests validate specific examples and edge cases
+- Configuration fixes (Tasks 1-2) should be done first as they affect all subsequent work
+- The shared constants module (Task 3) provides foundation for consistent code
+- Builtins implementation (Tasks 4-6) enables basic JavaScript functionality
+- Control flow (Tasks 10-11) enables complex program logic
+- Optimizations (Task 15) should be done after basic functionality works
