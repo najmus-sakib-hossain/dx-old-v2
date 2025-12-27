@@ -80,17 +80,16 @@ pub struct SpeculativePipeline {
 }
 
 impl SpeculativePipeline {
-    pub fn new(index: Arc<RegistryIndex>) -> Self {
-        Self {
+    pub fn new(index: Arc<RegistryIndex>) -> Result<Self, PipelineError> {
+        Ok(Self {
             index,
             client: reqwest::Client::builder()
                 .pool_max_idle_per_host(64)
                 .http2_prior_knowledge() // Force HTTP/2 for better multiplexing
                 .tcp_keepalive(Some(std::time::Duration::from_secs(60)))
-                .build()
-                .unwrap(),
+                .build()?,
             max_concurrent: 64,
-        }
+        })
     }
 
     /// Run speculative resolution + download pipeline

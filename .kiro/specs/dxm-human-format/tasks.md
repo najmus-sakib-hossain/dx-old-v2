@@ -6,88 +6,88 @@ This implementation plan enhances the existing DXM human format with advanced au
 
 ## Tasks
 
-- [ ] 1. Enhanced Table Renderer
-  - [ ] 1.1 Create `src/table_renderer.rs` module
+- [x] 1. Enhanced Table Renderer
+  - [x] 1.1 Create `src/table_renderer.rs` module
     - Define `TableRenderer` struct with configuration
     - Define `box_chars` module with Unicode constants
     - Define `Alignment` enum (Left, Right, Center)
     - Implement `calculate_column_widths()` method
     - _Requirements: 4.2, 2.5_
 
-  - [ ] 1.2 Implement Unicode table rendering
+  - [x] 1.2 Implement Unicode table rendering
     - Implement `render_top_border()` with ┌─┬─┐ pattern
     - Implement `render_header_separator()` with ├─┼─┤ pattern
     - Implement `render_bottom_border()` with └─┴─┘ pattern
     - Implement `render_row()` with │ separators
     - _Requirements: 4.1, 2.4_
 
-  - [ ] 1.3 Write property test for Unicode table structure
+  - [x] 1.3 Write property test for Unicode table structure
     - **Property 11: Unicode Table Structure**
     - **Validates: Requirements 4.1, 2.4**
 
-  - [ ] 1.4 Implement type-based alignment
+  - [x] 1.4 Implement type-based alignment
     - Implement `get_cell_alignment()` to detect numeric vs text
     - Right-align numeric columns
     - Left-align text columns
     - _Requirements: 4.3, 4.4_
 
-  - [ ] 1.5 Write property test for table alignment
+  - [x] 1.5 Write property test for table alignment
     - **Property 5: Table Alignment by Type**
     - **Validates: Requirements 4.3, 4.4**
 
-  - [ ] 1.6 Implement ASCII fallback mode
+  - [x] 1.6 Implement ASCII fallback mode
     - Implement `render_ascii()` method using | and - characters
     - Support GFM-style pipe table output
     - _Requirements: 4.8_
 
-  - [ ] 1.7 Write property test for column width calculation
+  - [x] 1.7 Write property test for column width calculation
     - **Property 4: Table Column Width Calculation**
     - **Validates: Requirements 4.2, 2.5**
 
-- [ ] 2. Checkpoint - Table Renderer Complete
+- [x] 2. Checkpoint - Table Renderer Complete
   - Ensure all table renderer tests pass, ask the user if questions arise.
 
-- [ ] 3. Enhanced Human Formatter
-  - [ ] 3.1 Create `src/human_formatter.rs` module
+- [x] 3. Enhanced Human Formatter
+  - [x] 3.1 Create `src/human_formatter.rs` module
     - Define `HumanFormatter` struct
     - Define `FormatterConfig` with all options
     - Implement `new()` and `with_config()` constructors
     - _Requirements: 2.1-2.8_
 
-  - [ ] 3.2 Implement header formatting
+  - [x] 3.2 Implement header formatting
     - Format headers with # to ###### syntax
     - Include priority markers [!!!], [!!], [!]
     - Ensure consistent spacing after # markers
     - _Requirements: 2.1, 3.5_
 
-  - [ ] 3.3 Implement inline style formatting
+  - [x] 3.3 Implement inline style formatting
     - Format bold as **text**
     - Format italic as *text*
     - Format strikethrough as ~~text~~
     - Format inline code as `code`
     - _Requirements: 2.2_
 
-  - [ ] 3.4 Implement code block formatting
+  - [x] 3.4 Implement code block formatting
     - Format with triple backticks and language
     - Preserve content exactly
     - _Requirements: 2.3, 3.4_
 
-  - [ ] 3.5 Write property test for code block preservation
+  - [x] 3.5 Write property test for code block preservation
     - **Property 10: Code Block Content Preservation**
     - **Validates: Requirements 3.4, 1.4**
 
-  - [ ] 3.6 Integrate table renderer
+  - [x] 3.6 Integrate table renderer
     - Use TableRenderer for table formatting
     - Support both Unicode and ASCII modes via config
     - _Requirements: 2.4, 2.5_
 
-  - [ ] 3.7 Implement list formatting
+  - [x] 3.7 Implement list formatting
     - Format ordered lists with 1. 2. 3. markers
     - Format unordered lists with - markers
     - Normalize indentation
     - _Requirements: 2.6, 3.3_
 
-  - [ ] 3.8 Implement semantic block formatting
+  - [x] 3.8 Implement semantic block formatting
     - Format Warning as > [!WARNING]
     - Format Info as > [!INFO]
     - Format FAQ as > [!FAQ]
@@ -95,63 +95,63 @@ This implementation plan enhances the existing DXM human format with advanced au
     - Format Example as > [!EXAMPLE]
     - _Requirements: 2.7, 8.1-8.5_
 
-  - [ ] 3.9 Write property test for semantic block preservation
+  - [x] 3.9 Write property test for semantic block preservation
     - **Property 6: Semantic Block Type Preservation**
     - **Validates: Requirements 8.1-8.5, 1.7**
 
-  - [ ] 3.10 Implement reference formatting
+  - [x] 3.10 Implement reference formatting
     - Format references as [^key]
     - Output [refs] section with definitions
     - _Requirements: 2.8, 7.1, 7.3_
 
-  - [ ] 3.11 Implement full document formatting
+  - [x] 3.11 Implement full document formatting
     - Output [meta] section
     - Output [refs] section
     - Output content nodes
     - _Requirements: 2.1-2.8_
 
-- [ ] 4. Checkpoint - Human Formatter Complete
+- [x] 4. Checkpoint - Human Formatter Complete
   - Ensure all formatter tests pass, ask the user if questions arise.
 
-- [ ] 5. Format Detector
-  - [ ] 5.1 Create `src/format_detector.rs` module
+- [x] 5. Format Detector
+  - [x] 5.1 Create `src/format_detector.rs` module
     - Define `DxmFormat` enum (Llm, Human, Machine, Unknown)
     - Define `FormatDetector` struct
     - _Requirements: 6.1-6.3_
 
-  - [ ] 5.2 Implement format detection logic
+  - [x] 5.2 Implement format detection logic
     - Check for DXMB magic bytes (Machine format)
     - Check for @dxm| or N| patterns (LLM format)
     - Check for [meta] or # patterns (Human format)
     - _Requirements: 6.1, 6.2, 6.3_
 
-  - [ ] 5.3 Write property test for format detection
+  - [x] 5.3 Write property test for format detection
     - **Property 2: Format Detection Accuracy**
     - **Validates: Requirements 6.1, 6.2, 6.3**
 
-- [ ] 6. Auto-Formatter
-  - [ ] 6.1 Create `src/auto_formatter.rs` module
+- [x] 6. Auto-Formatter
+  - [x] 6.1 Create `src/auto_formatter.rs` module
     - Define `AutoFormatter` struct
     - Define `FormatError` enum
     - Implement `new()` and `with_config()` constructors
     - _Requirements: 3.1-3.7_
 
-  - [ ] 6.2 Implement auto-format logic
+  - [x] 6.2 Implement auto-format logic
     - Parse input to DxmDocument
     - Format using HumanFormatter
     - Return formatted output
     - _Requirements: 3.1, 3.6_
 
-  - [ ] 6.3 Write property test for auto-formatter idempotence
+  - [x] 6.3 Write property test for auto-formatter idempotence
     - **Property 9: Auto-Formatter Idempotence**
     - **Validates: Requirements 3.1, 3.6**
 
-- [ ] 7. Round-Trip Properties
-  - [ ] 7.1 Write property test for human format round trip
+- [-] 7. Round-Trip Properties
+  - [-] 7.1 Write property test for human format round trip
     - **Property 1: Human Format Parse-Format Round Trip**
     - **Validates: Requirements 2.9, 1.1-1.9**
 
-  - [ ] 7.2 Write property test for LLM-Human conversion round trip
+  - [x] 7.2 Write property test for LLM-Human conversion round trip
     - **Property 3: LLM-Human Format Conversion Round Trip**
     - **Validates: Requirements 6.4, 6.5, 6.6**
 

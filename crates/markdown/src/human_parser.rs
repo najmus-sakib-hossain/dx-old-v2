@@ -1138,4 +1138,29 @@ fn main() {}
         assert!(doc.refs.contains_key("doc"));
         assert!(doc.nodes.len() >= 4);
     }
+
+    #[test]
+    fn test_parse_meta_then_header() {
+        // This is the exact format produced by HumanFormatter
+        let input = "[meta]\nversion = 1.0\n\n# A\n";
+        let doc = HumanParser::parse(input).unwrap();
+
+        assert_eq!(doc.meta.version, "1.0");
+        assert_eq!(doc.nodes.len(), 1, "Expected 1 node, got {:?}", doc.nodes);
+        if let DxmNode::Header(h) = &doc.nodes[0] {
+            assert_eq!(h.level, 1);
+        } else {
+            panic!("Expected header, got {:?}", doc.nodes[0]);
+        }
+    }
+
+    #[test]
+    fn test_parse_meta_only_then_header() {
+        // Simpler case - meta section followed by header
+        let input = "[meta]\nversion = 1.0\n# Test\n";
+        let doc = HumanParser::parse(input).unwrap();
+
+        assert_eq!(doc.meta.version, "1.0");
+        assert_eq!(doc.nodes.len(), 1, "Expected 1 node, got {:?}", doc.nodes);
+    }
 }

@@ -33,6 +33,13 @@ pub mod markdown;
 pub mod convert;
 pub mod token;
 pub mod simd;
+pub mod table_renderer;
+pub mod human_formatter;
+pub mod format_detector;
+pub mod auto_formatter;
+
+#[cfg(test)]
+mod round_trip_tests;
 
 // Re-export main types for convenience
 pub use types::*;
@@ -51,3 +58,7 @@ pub use convert::{
     detect_format, auto_parse, FormatType,
 };
 pub use token::{TokenCounter, TokenEfficiency, TokenDistribution, compare_efficiency};
+pub use table_renderer::{TableRenderer, TableRendererConfig, Alignment, box_chars};
+pub use human_formatter::{HumanFormatter, FormatterConfig};
+pub use format_detector::{FormatDetector, DxmFormat, DXMB_MAGIC};
+pub use auto_formatter::{AutoFormatter, FormatError};

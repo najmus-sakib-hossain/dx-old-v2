@@ -23,7 +23,8 @@ impl Arena {
     /// Create a new arena with the given size
     pub fn new(size: usize) -> DxResult<Self> {
         // Use standard Rust allocation for cross-platform support
-        let layout = Layout::from_size_align(size, 4096).unwrap();
+        let layout = Layout::from_size_align(size, 4096)
+            .map_err(|_| crate::error::DxError::RuntimeError("Invalid arena layout".into()))?;
         let base = unsafe { alloc(layout) };
 
         if base.is_null() {

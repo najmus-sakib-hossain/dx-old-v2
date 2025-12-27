@@ -86,18 +86,18 @@ pub struct AbbreviatedVersion {
 
 impl NpmClient {
     /// Create new npm client with default registry
-    pub fn new() -> Self {
+    pub fn new() -> Result<Self> {
         Self::with_registry("https://registry.npmjs.org")
     }
 
     /// Create npm client with custom registry URL
-    pub fn with_registry(url: impl Into<String>) -> Self {
+    pub fn with_registry(url: impl Into<String>) -> Result<Self> {
         let client = Client::builder()
             .user_agent("dx-pkg/1.0.0")
             .timeout(Duration::from_secs(30))
             .pool_max_idle_per_host(32)
             .build()
-            .expect("Failed to build HTTP client");
+            .map_err(|e| Error::NetworkError(format!("Failed to build HTTP client: {}", e)))?;
 
         // Setup metadata cache directory
         let cache_dir = dirs::home_dir()
@@ -106,11 +106,11 @@ impl NpmClient {
             .join("metadata-cache");
         std::fs::create_dir_all(&cache_dir).ok();
 
-        Self {
+        Ok(Self {
             client,
             registry_url: url.into(),
             cache_dir,
-        }
+        })
     }
 
     /// Fetch full package metadata from registry

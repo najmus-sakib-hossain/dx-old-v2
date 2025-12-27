@@ -47,21 +47,29 @@ impl Default for StringInterner {
 
 /// Initialize the global interner
 pub fn init_interner() {
-    let mut guard = STRING_INTERNER.write().unwrap();
-    if guard.is_none() {
-        *guard = Some(StringInterner::new());
+    if let Ok(mut guard) = STRING_INTERNER.write() {
+        if guard.is_none() {
+            *guard = Some(StringInterner::new());
+        }
     }
 }
 
 /// Intern a string globally
 pub fn intern(s: &str) -> u32 {
     init_interner();
-    let mut guard = STRING_INTERNER.write().unwrap();
-    guard.as_mut().unwrap().intern(s)
+    if let Ok(mut guard) = STRING_INTERNER.write() {
+        if let Some(interner) = guard.as_mut() {
+            return interner.intern(s);
+        }
+    }
+    // Fallback: return 0 if lock poisoned (shouldn't happen in practice)
+    0
 }
 
 /// Get interned string
 pub fn get_interned(id: u32) -> Option<String> {
-    let guard = STRING_INTERNER.read().unwrap();
-    guard.as_ref().and_then(|i| i.get(id).map(|s| s.to_string()))
+    STRING_INTERNER
+        .read()
+        .ok()
+        .and_then(|guard| guard.as_ref().and_then(|i| i.get(id).map(|s| s.to_string())))
 }

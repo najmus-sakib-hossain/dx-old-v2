@@ -234,38 +234,38 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - **Property 13: Cache Round-Trip**
     - **Validates: Requirements 8.1, 8.2, 8.5**
 
-- [-] 15. Implement Compiler Optimizations
-  - [-] 15.1 Implement constant folding
+- [x] 15. Implement Compiler Optimizations
+  - [x] 15.1 Implement constant folding
     - Evaluate constant expressions at compile time
     - Replace with result constant
     - _Requirements: 9.2_
-  - [ ] 15.2 Implement dead code elimination
+  - [x] 15.2 Implement dead code elimination
     - Build use-def chains
     - Remove instructions defining unused locals
     - _Requirements: 9.1_
-  - [ ] 15.3 Implement loop-invariant code motion
+  - [x] 15.3 Implement loop-invariant code motion
     - Identify loop-invariant computations
     - Hoist to loop preheader
     - _Requirements: 9.3_
-  - [ ] 15.4 Implement escape analysis
+  - [x] 15.4 Implement escape analysis
     - Track which allocations escape their scope
     - Mark non-escaping for stack allocation
     - _Requirements: 9.4_
-  - [ ] 15.5 Write property test for optimization semantics preservation
+  - [x] 15.5 Write property test for optimization semantics preservation
     - **Property 14: Optimization Semantics Preservation**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
 
-- [ ] 16. Checkpoint - Verify optimizations work
+- [x] 16. Checkpoint - Verify optimizations work
   - Run optimization tests
   - Verify optimized code produces same results as unoptimized
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 17. Replace Unsafe Unwrap Calls
-  - [ ] 17.1 Audit and fix unwrap calls in runtime
+- [-] 17. Replace Unsafe Unwrap Calls
+  - [x] 17.1 Audit and fix unwrap calls in runtime
     - Replace .unwrap() with proper error handling
     - Use Result propagation with ?
     - _Requirements: 11.1_
-  - [ ] 17.2 Audit and fix expect calls in package-manager
+  - [x] 17.2 Audit and fix expect calls in package-manager
     - Replace .expect() with proper error handling
     - Add descriptive error messages
     - _Requirements: 11.2_

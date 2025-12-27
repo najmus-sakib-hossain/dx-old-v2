@@ -70,7 +70,10 @@ impl ReflinkLinker {
 
         for entry in WalkDir::new(source) {
             let entry = entry?;
-            let relative = entry.path().strip_prefix(source).unwrap();
+            let relative = entry
+                .path()
+                .strip_prefix(source)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
             let target_path = target.join(relative);
 
             if entry.file_type().is_dir() {

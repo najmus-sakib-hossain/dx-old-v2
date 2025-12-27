@@ -146,7 +146,9 @@ impl ModuleResolver {
             let module = self.compile_module(path)?;
             self.modules.insert(path.clone(), module);
         }
-        Ok(self.modules.get(path).unwrap())
+        self.modules
+            .get(path)
+            .ok_or_else(|| DxError::ModuleNotFound(path.display().to_string()))
     }
 
     /// Compile a module
@@ -245,10 +247,11 @@ impl CommonJSParser {
             if let Some(pos) = line.find("require(") {
                 let after = &line[pos + 8..];
                 if let Some(quote_start) = after.find(|c| c == '"' || c == '\'') {
-                    let quote_char = after.chars().nth(quote_start).unwrap();
-                    let after_quote = &after[quote_start + 1..];
-                    if let Some(quote_end) = after_quote.find(quote_char) {
-                        requires.push(after_quote[..quote_end].to_string());
+                    if let Some(quote_char) = after.chars().nth(quote_start) {
+                        let after_quote = &after[quote_start + 1..];
+                        if let Some(quote_end) = after_quote.find(quote_char) {
+                            requires.push(after_quote[..quote_end].to_string());
+                        }
                     }
                 }
             }

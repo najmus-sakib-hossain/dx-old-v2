@@ -1657,3 +1657,366 @@ mod cache_tests {
         assert_eq!(stats.modules_cached, 1, "Should have 1 module cached");
     }
 }
+
+// ============================================================================
+// Property 14: Optimization Semantics Preservation
+// For any valid JavaScript program, the optimized compiled code SHALL produce
+// the same observable results as the unoptimized code.
+// Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5
+// ============================================================================
+
+mod optimization_tests {
+    use dx_js_runtime::compiler::mir::{
+        BinOpKind, BlockId, Constant, FunctionId, LocalId, PrimitiveType, Terminator, Type,
+        TypedBlock, TypedFunction, TypedInstruction, TypedLocal, TypedMIR,
+    };
+    use dx_js_runtime::compiler::optimizations::OptimizationPipeline;
+    use proptest::prelude::*;
+    use std::collections::HashMap;
+
+    /// Generate a random arithmetic expression as MIR
+    fn arb_arithmetic_mir() -> impl Strategy<Value = TypedMIR> {
+        (
+            any::<i32>(),
+            any::<i32>(),
+            prop_oneof![
+                Just(BinOpKind::Add),
+                Just(BinOpKind::Sub),
+                Just(BinOpKind::Mul),
+            ],
+        )
+            .prop_map(|(a, b, op)| {
+                TypedMIR {
+                    functions: vec![TypedFunction {
+                        id: FunctionId(0),
+                        name: "test".to_string(),
+                        params: vec![],
+                        return_type: Type::Primitive(PrimitiveType::F64),
+                        blocks: vec![TypedBlock {
+                            id: BlockId(0),
+                            instructions: vec![
+                                TypedInstruction::Const {
+                                    dest: LocalId(0),
+                                    value: Constant::F64(a as f64),
+                                },
+                                TypedInstruction::Const {
+                                    dest: LocalId(1),
+                                    value: Constant::F64(b as f64),
+                                },
+                                TypedInstruction::BinOp {
+                                    dest: LocalId(2),
+                                    op,
+                                    left: LocalId(0),
+                                    right: LocalId(1),
+                                    op_type: PrimitiveType::F64,
+                                },
+                            ],
+                            terminator: Terminator::Return(Some(LocalId(2))),
+                        }],
+                        locals: vec![
+                            TypedLocal {
+                                name: "a".to_string(),
+                                ty: Type::Primitive(PrimitiveType::F64),
+                                index: 0,
+                            },
+                            TypedLocal {
+                                name: "b".to_string(),
+                                ty: Type::Primitive(PrimitiveType::F64),
+                                index: 1,
+                            },
+                            TypedLocal {
+                                name: "result".to_string(),
+                                ty: Type::Primitive(PrimitiveType::F64),
+                                index: 2,
+                            },
+                        ],
+                        is_pure: true,
+                    }],
+                    globals: vec![],
+                    entry_point: Some(FunctionId(0)),
+                    type_layouts: HashMap::new(),
+                }
+            })
+    }
+
+    /// Evaluate a constant-folded MIR to get the result
+    fn evaluate_mir_result(mir: &TypedMIR) -> Option<f64> {
+        let func = mir.functions.first()?;
+        let block = func.blocks.first()?;
+
+        // Find the return value
+        if let Terminator::Return(Some(local_id)) = &block.terminator {
+            // Find the instruction that defines this local
+            for instr in &block.instructions {
+                match instr {
+                    TypedInstruction::Const { dest, value } if dest == local_id => {
+                        if let Constant::F64(v) = value {
+                            return Some(*v);
+                        }
+                    }
+                    TypedInstruction::BinOp { dest, op, left, right, .. } if dest == local_id => {
+                        // Need to find the values of left and right
+                        let mut left_val = None;
+                        let mut right_val = None;
+
+                        for prev_instr in &block.instructions {
+                            if let TypedInstruction::Const { dest, value } = prev_instr {
+                                if dest == left {
+                                    if let Constant::F64(v) = value {
+                                        left_val = Some(*v);
+                                    }
+                                }
+                                if dest == right {
+                                    if let Constant::F64(v) = value {
+                                        right_val = Some(*v);
+                                    }
+                                }
+                            }
+                        }
+
+                        if let (Some(l), Some(r)) = (left_val, right_val) {
+                            let result = match op {
+                                BinOpKind::Add => l + r,
+                                BinOpKind::Sub => l - r,
+                                BinOpKind::Mul => l * r,
+                                BinOpKind::Div => l / r,
+                                BinOpKind::Mod => l % r,
+                                _ => return None,
+                            };
+                            return Some(result);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        None
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: codebase-quality-fixes, Property 14: Optimization Semantics Preservation
+        /// Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5
+        #[test]
+        fn prop_optimization_preserves_semantics(mir in arb_arithmetic_mir()) {
+            // Evaluate the original MIR
+            let original_result = evaluate_mir_result(&mir);
+
+            // Optimize the MIR
+            let mut pipeline = OptimizationPipeline::new();
+            let optimized = pipeline.optimize(mir.clone()).unwrap();
+
+            // Evaluate the optimized MIR
+            let optimized_result = evaluate_mir_result(&optimized);
+
+            // Property: Results should be equal (or both None)
+            match (original_result, optimized_result) {
+                (Some(orig), Some(opt)) => {
+                    // Allow for floating point precision differences
+                    let diff = (orig - opt).abs();
+                    prop_assert!(
+                        diff < 1e-10 || (orig.is_nan() && opt.is_nan()),
+                        "Results differ: original={}, optimized={}, diff={}",
+                        orig,
+                        opt,
+                        diff
+                    );
+                }
+                (None, None) => {
+                    // Both couldn't be evaluated - that's fine
+                }
+                (orig, opt) => {
+                    prop_assert!(
+                        false,
+                        "One result is None: original={:?}, optimized={:?}",
+                        orig,
+                        opt
+                    );
+                }
+            }
+        }
+
+        /// Test that constant folding produces correct results
+        #[test]
+        fn prop_constant_folding_correctness(
+            a in -1000i32..1000i32,
+            b in -1000i32..1000i32
+        ) {
+            let mir = TypedMIR {
+                functions: vec![TypedFunction {
+                    id: FunctionId(0),
+                    name: "test".to_string(),
+                    params: vec![],
+                    return_type: Type::Primitive(PrimitiveType::F64),
+                    blocks: vec![TypedBlock {
+                        id: BlockId(0),
+                        instructions: vec![
+                            TypedInstruction::Const {
+                                dest: LocalId(0),
+                                value: Constant::F64(a as f64),
+                            },
+                            TypedInstruction::Const {
+                                dest: LocalId(1),
+                                value: Constant::F64(b as f64),
+                            },
+                            TypedInstruction::BinOp {
+                                dest: LocalId(2),
+                                op: BinOpKind::Add,
+                                left: LocalId(0),
+                                right: LocalId(1),
+                                op_type: PrimitiveType::F64,
+                            },
+                        ],
+                        terminator: Terminator::Return(Some(LocalId(2))),
+                    }],
+                    locals: vec![
+                        TypedLocal { name: "a".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
+                        TypedLocal { name: "b".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
+                        TypedLocal { name: "result".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 2 },
+                    ],
+                    is_pure: true,
+                }],
+                globals: vec![],
+                entry_point: Some(FunctionId(0)),
+                type_layouts: HashMap::new(),
+            };
+
+            let mut pipeline = OptimizationPipeline::new();
+            let optimized = pipeline.optimize(mir).unwrap();
+
+            // After constant folding, the BinOp should be replaced with a Const
+            let block = &optimized.functions[0].blocks[0];
+
+            // Find the result instruction
+            let result_instr = block.instructions.iter().find(|i| {
+                matches!(i, TypedInstruction::Const { dest: LocalId(2), .. })
+            });
+
+            if let Some(TypedInstruction::Const { value: Constant::F64(v), .. }) = result_instr {
+                let expected = (a as f64) + (b as f64);
+                prop_assert!(
+                    (*v - expected).abs() < 1e-10,
+                    "Constant folding produced wrong result: expected {}, got {}",
+                    expected,
+                    v
+                );
+            }
+        }
+
+        /// Test that dead code elimination removes unused values
+        #[test]
+        fn prop_dead_code_elimination_removes_unused(
+            used_value in any::<i32>(),
+            unused_value in any::<i32>()
+        ) {
+            let mir = TypedMIR {
+                functions: vec![TypedFunction {
+                    id: FunctionId(0),
+                    name: "test".to_string(),
+                    params: vec![],
+                    return_type: Type::Primitive(PrimitiveType::F64),
+                    blocks: vec![TypedBlock {
+                        id: BlockId(0),
+                        instructions: vec![
+                            // Used value
+                            TypedInstruction::Const {
+                                dest: LocalId(0),
+                                value: Constant::F64(used_value as f64),
+                            },
+                            // Unused value (dead code)
+                            TypedInstruction::Const {
+                                dest: LocalId(1),
+                                value: Constant::F64(unused_value as f64),
+                            },
+                        ],
+                        terminator: Terminator::Return(Some(LocalId(0))),
+                    }],
+                    locals: vec![
+                        TypedLocal { name: "used".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
+                        TypedLocal { name: "unused".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
+                    ],
+                    is_pure: true,
+                }],
+                globals: vec![],
+                entry_point: Some(FunctionId(0)),
+                type_layouts: HashMap::new(),
+            };
+
+            let mut pipeline = OptimizationPipeline::new();
+            let optimized = pipeline.optimize(mir).unwrap();
+
+            // Property: Dead code should be eliminated
+            let block = &optimized.functions[0].blocks[0];
+            prop_assert_eq!(
+                block.instructions.len(),
+                1,
+                "Dead code should be eliminated, but {} instructions remain",
+                block.instructions.len()
+            );
+
+            // Property: The remaining instruction should be the used value
+            if let TypedInstruction::Const { dest, value: Constant::F64(v) } = &block.instructions[0] {
+                prop_assert_eq!(dest.0, 0, "Remaining instruction should define LocalId(0)");
+                prop_assert_eq!(*v as i32, used_value, "Remaining value should be the used value");
+            } else {
+                prop_assert!(false, "Remaining instruction should be a Const");
+            }
+        }
+    }
+
+    #[test]
+    fn test_optimization_pipeline_runs_all_phases() {
+        let mir = TypedMIR {
+            functions: vec![TypedFunction {
+                id: FunctionId(0),
+                name: "test".to_string(),
+                params: vec![],
+                return_type: Type::Primitive(PrimitiveType::F64),
+                blocks: vec![TypedBlock {
+                    id: BlockId(0),
+                    instructions: vec![
+                        TypedInstruction::Const {
+                            dest: LocalId(0),
+                            value: Constant::F64(10.0),
+                        },
+                        TypedInstruction::Const {
+                            dest: LocalId(1),
+                            value: Constant::F64(20.0),
+                        },
+                        TypedInstruction::BinOp {
+                            dest: LocalId(2),
+                            op: BinOpKind::Add,
+                            left: LocalId(0),
+                            right: LocalId(1),
+                            op_type: PrimitiveType::F64,
+                        },
+                    ],
+                    terminator: Terminator::Return(Some(LocalId(2))),
+                }],
+                locals: vec![
+                    TypedLocal { name: "a".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
+                    TypedLocal { name: "b".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
+                    TypedLocal { name: "c".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 2 },
+                ],
+                is_pure: true,
+            }],
+            globals: vec![],
+            entry_point: Some(FunctionId(0)),
+            type_layouts: HashMap::new(),
+        };
+
+        let mut pipeline = OptimizationPipeline::new();
+        let optimized = pipeline.optimize(mir).unwrap();
+
+        // After optimization, constant folding should have replaced the BinOp
+        let block = &optimized.functions[0].blocks[0];
+
+        // Find the result - should be a constant 30.0
+        let has_folded_constant = block.instructions.iter().any(|i| {
+            matches!(i, TypedInstruction::Const { dest: LocalId(2), value: Constant::F64(v) } if (*v - 30.0).abs() < 1e-10)
+        });
+
+        assert!(has_folded_constant, "Constant folding should produce 30.0");
+    }
+}

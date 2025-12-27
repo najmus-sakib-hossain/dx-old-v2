@@ -98,8 +98,8 @@ extern "C" fn builtin_math_random() -> f64 {
     // Simple random using system time
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     ((now as u64) % 1000000) as f64 / 1000000.0
 }
 

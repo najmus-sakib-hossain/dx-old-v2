@@ -8,10 +8,11 @@ pub struct DateTime {
 
 impl DateTime {
     pub fn now() -> Self {
-        let duration = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-        Self {
-            timestamp: duration.as_millis() as i64,
-        }
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        Self { timestamp }
     }
 
     pub fn from_timestamp(ts: i64) -> Self {
