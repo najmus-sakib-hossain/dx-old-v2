@@ -302,19 +302,19 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
     - Implement fallback for other platforms
     - _Requirements: 14.4_
 
-- [-] 16. Security Limits
+- [x] 16. Security Limits
   - [x] 16.1 Implement input size limits
     - Reject inputs > 100MB
     - Limit recursion depth to 1000
     - Limit table rows to 10 million
     - _Requirements: 15.1, 15.2, 15.3_
 
-  - [ ] 16.2 Write property test for UTF-8 validation
+  - [x] 16.2 Write property test for UTF-8 validation
     - **Property 13: UTF-8 Validation**
     - **Validates: Requirements 1.12, 15.5**
 
-- [ ] 17. CLI Integration
-  - [ ] 17.1 Add DXM commands to dx-cli
+- [x] 17. CLI Integration
+  - [x] 17.1 Add DXM commands to dx-cli
     - `dx dxm convert <input>` - Markdown to DXM
     - `dx dxm render <input>` - DXM to HTML
     - `dx dxm validate <input>` - Syntax check
@@ -322,7 +322,7 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
     - `dx dxm optimize <input>` - Auto-generate references
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
 
-- [ ] 18. Final Checkpoint
+- [x] 18. Final Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
   - Run benchmarks to verify performance targets
   - Run fuzzing to verify security

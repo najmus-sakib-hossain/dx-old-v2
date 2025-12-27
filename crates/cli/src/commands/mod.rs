@@ -5,5 +5,6 @@
 pub mod branch;
 pub mod cache;
 pub mod config;
+pub mod dxm;
 pub mod forge;
 pub mod tools;

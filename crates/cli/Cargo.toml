@@ -24,3 +24,4 @@ dx-www-compiler = { path = "../www/core" }
 dx-forge = { path = "../forge" }
 dx-style = { path = "../style" }
 dx-serializer = { path = "../serializer" }
+dx-markdown = { path = "../markdown" }

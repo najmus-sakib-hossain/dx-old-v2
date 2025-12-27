@@ -15,6 +15,7 @@ use commands::{
     branch::BranchCommands, 
     cache::CacheCommands,
     config::ConfigCommands, 
+    dxm::DxmCommands,
     forge::ForgeCommands, 
     tools::ToolsCommands
 };
@@ -53,6 +54,10 @@ enum Commands {
     /// Cache directory management (.dx folder)
     #[command(subcommand)]
     Cache(CacheCommands),
+
+    /// DX Markdown commands (convert, render, validate, tokens, optimize)
+    #[command(subcommand)]
+    Dxm(DxmCommands),
 
     /// Create a new DX project
     New {
@@ -122,6 +127,7 @@ async fn main() -> Result<()> {
         Commands::Branch(cmd) => cmd.execute().await,
         Commands::Config(cmd) => cmd.execute().await,
         Commands::Cache(cmd) => cmd.execute().await,
+        Commands::Dxm(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

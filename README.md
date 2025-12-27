@@ -1118,3 +1118,4 @@ Welcome to the future. Welcome to **Dx.**
 
 Good, now please complete 14 to 17 todos of codebase quility fixes spec!!!
 C:\Users\Computer\AppData\Roaming\Kiro\User\globalStorage
+Remove-Item -Path "C:\Users\Computer\AppData\Roaming\Kiro\User\globalStorage\kiro.kiroagent" -Recurse -Force

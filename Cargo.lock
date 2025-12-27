@@ -1875,6 +1875,7 @@ dependencies = [
  "console",
  "dirs",
  "dx-forge",
+ "dx-markdown",
  "dx-serializer",
  "dx-style",
  "dx-www-compiler",

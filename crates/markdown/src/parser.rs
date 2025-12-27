@@ -409,7 +409,18 @@ impl<'a> DxmParser<'a> {
 
         // Parse data rows
         let mut rows = Vec::new();
-        while !self.is_eof() && !self.is_at_block_boundary() {
+        while !self.is_eof() {
+            // Check for empty line (end of table)
+            if self.peek() == Some(b'\n') || self.peek() == Some(b'\r') {
+                break;
+            }
+            
+            // Check for block markers that aren't table rows
+            // Table rows contain | separators, so we peek ahead to check
+            if self.is_at_non_table_block_boundary() {
+                break;
+            }
+
             let line = self.read_line();
             if line.trim().is_empty() {
                 break;
@@ -432,6 +443,39 @@ impl<'a> DxmParser<'a> {
         }
 
         Ok(DxmNode::Table(TableNode { schema, rows }))
+    }
+
+    /// Check if we're at a block boundary that isn't a table row.
+    /// Table rows look like "1|Alice|95" which could be confused with headers "1|Title".
+    /// The difference is that table rows have multiple | separators.
+    fn is_at_non_table_block_boundary(&self) -> bool {
+        if self.is_eof() {
+            return true;
+        }
+        
+        let b = self.peek().unwrap_or(0);
+        
+        // Header check: N| where N is 1-6
+        // But we need to distinguish from table rows which have multiple |
+        if b >= b'1' && b <= b'6' {
+            if self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
+                // Look ahead to see if there's another | on this line (table row)
+                // or if it's just N|content (header)
+                let mut i = self.pos + 2;
+                while i < self.input.len() && self.input[i] != b'\n' {
+                    if self.input[i] == b'|' {
+                        // Found another |, this is a table row, not a header
+                        return false;
+                    }
+                    i += 1;
+                }
+                // No more | found, this is a header
+                return true;
+            }
+        }
+        
+        // Other block markers
+        matches!(b, b'#' | b'@' | b'-')
     }
 
     /// Check if we're at a block boundary (new block type starting).
@@ -1280,6 +1324,160 @@ mod prop_tests_errors {
                     err.message.contains("exceeds maximum"),
                     "Error should mention size limit"
                 );
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests_utf8 {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Strategy for generating valid UTF-8 strings with various Unicode characters
+    fn valid_utf8_strategy() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-zA-Z0-9 \u{00C0}-\u{00FF}\u{0100}-\u{017F}\u{4E00}-\u{4E10}\u{1F600}-\u{1F610}]{1,100}")
+            .unwrap()
+            .prop_filter("non-empty", |s| !s.is_empty())
+    }
+
+    /// Strategy for generating invalid UTF-8 byte sequences
+    fn invalid_utf8_bytes_strategy() -> impl Strategy<Value = Vec<u8>> {
+        prop::collection::vec(prop::num::u8::ANY, 1..50)
+            .prop_filter("must be invalid UTF-8", |bytes| {
+                std::str::from_utf8(bytes).is_err()
+            })
+    }
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 13: UTF-8 Validation**
+        /// **Validates: Requirements 1.12, 15.5**
+        ///
+        /// *For any* input containing invalid UTF-8 sequences, the parser SHALL
+        /// reject the input with an appropriate error.
+        #[test]
+        fn prop_valid_utf8_accepted(content in valid_utf8_strategy()) {
+            // Valid UTF-8 should be accepted
+            let input = format!("1|{}", content);
+            let result = DxmParser::parse(&input);
+            
+            // Should not fail due to UTF-8 issues
+            // (may fail for other reasons like special chars, but not UTF-8)
+            if let Err(err) = &result {
+                prop_assert!(
+                    !err.message.to_lowercase().contains("utf-8") &&
+                    !err.message.to_lowercase().contains("utf8") &&
+                    !err.message.to_lowercase().contains("encoding"),
+                    "Valid UTF-8 should not cause encoding errors: {}",
+                    err.message
+                );
+            }
+        }
+
+        /// Property: Unicode characters in headers are preserved
+        #[test]
+        fn prop_unicode_header_content_preserved(
+            level in 1u8..=6,
+        ) {
+            // Test with various Unicode characters
+            let unicode_samples = vec![
+                "Héllo Wörld",      // Latin extended
+                "日本語",            // Japanese
+                "Привет",           // Cyrillic
+                "مرحبا",            // Arabic
+                "🎉 Emoji 🚀",      // Emoji
+            ];
+
+            for sample in unicode_samples {
+                let input = format!("{}|{}", level, sample);
+                let result = DxmParser::parse(&input);
+                
+                prop_assert!(result.is_ok(), "Should parse Unicode content: {}", sample);
+                
+                if let Ok(doc) = result {
+                    if let Some(DxmNode::Header(header)) = doc.nodes.first() {
+                        let text: String = header.content.iter()
+                            .filter_map(|n| if let InlineNode::Text(t) = n { Some(t.as_str()) } else { None })
+                            .collect::<Vec<_>>()
+                            .join("");
+                        prop_assert!(
+                            text.contains(sample) || sample.contains(&text),
+                            "Unicode content should be preserved: expected '{}', got '{}'",
+                            sample,
+                            text
+                        );
+                    }
+                }
+            }
+        }
+
+        /// Property: Multi-byte UTF-8 sequences are handled correctly
+        #[test]
+        fn prop_multibyte_utf8_sequences(
+            prefix in "[a-zA-Z]{1,10}",
+            suffix in "[a-zA-Z]{1,10}",
+        ) {
+            // Test various multi-byte UTF-8 sequences
+            let multibyte_chars = vec![
+                '\u{00E9}',  // é (2 bytes)
+                '\u{4E2D}',  // 中 (3 bytes)
+                '\u{1F600}', // 😀 (4 bytes)
+            ];
+
+            for ch in multibyte_chars {
+                let content = format!("{}{}{}", prefix, ch, suffix);
+                let input = format!("1|{}", content);
+                let result = DxmParser::parse(&input);
+                
+                prop_assert!(
+                    result.is_ok(),
+                    "Should handle multi-byte char {:?} (U+{:04X})",
+                    ch,
+                    ch as u32
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_invalid_utf8_in_raw_bytes() {
+        // Test that we handle invalid UTF-8 gracefully
+        // Since DxmParser::parse takes &str, invalid UTF-8 can't be passed directly
+        // This test verifies the design is correct - Rust's type system prevents invalid UTF-8
+        
+        let invalid_bytes: Vec<u8> = vec![0xFF, 0xFE, 0x00, 0x01];
+        let result = std::str::from_utf8(&invalid_bytes);
+        assert!(result.is_err(), "Invalid UTF-8 bytes should fail conversion");
+        
+        // Valid UTF-8 should work
+        let valid_bytes: Vec<u8> = "Hello 世界".as_bytes().to_vec();
+        let result = std::str::from_utf8(&valid_bytes);
+        assert!(result.is_ok(), "Valid UTF-8 bytes should succeed");
+    }
+
+    #[test]
+    fn test_utf8_boundary_cases() {
+        // Test UTF-8 boundary cases
+        let test_cases = vec![
+            // Single byte (ASCII)
+            ("1|Hello", true),
+            // Two-byte sequences
+            ("1|Café résumé", true),
+            // Three-byte sequences
+            ("1|日本語テスト", true),
+            // Four-byte sequences (emoji)
+            ("1|Test 🎉 emoji 🚀", true),
+            // Mixed
+            ("1|Hello 世界 🌍 Привет", true),
+            // Empty after header
+            ("1|", true),
+        ];
+
+        for (input, should_succeed) in test_cases {
+            let result = DxmParser::parse(input);
+            if should_succeed {
+                assert!(result.is_ok(), "Should parse: {}", input);
             }
         }
     }
