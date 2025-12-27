@@ -66,10 +66,7 @@ impl BinaryTrieRouter {
     /// O(1) dispatch by tool ID
     #[inline(always)]
     pub fn dispatch(&self, tool_id: u16) -> Option<&dyn ToolHandler> {
-        self.handlers
-            .get(tool_id as usize)
-            .and_then(|h| h.as_ref())
-            .map(|h| h.as_ref())
+        self.handlers.get(tool_id as usize).and_then(|h| h.as_ref()).map(|h| h.as_ref())
     }
 
     /// Execute a tool by ID with arguments
@@ -181,9 +178,7 @@ mod tests {
     fn test_resolve_name() {
         let mut router = BinaryTrieRouter::new();
 
-        router
-            .register(Box::new(TestHandler::new(42, "my_tool")))
-            .unwrap();
+        router.register(Box::new(TestHandler::new(42, "my_tool"))).unwrap();
 
         assert_eq!(router.resolve_name("my_tool"), Some(42));
         assert_eq!(router.resolve_name("unknown"), None);
@@ -192,9 +187,7 @@ mod tests {
     #[test]
     fn test_execute() {
         let mut router = BinaryTrieRouter::new();
-        router
-            .register(Box::new(TestHandler::new(5, "exec_test")))
-            .unwrap();
+        router.register(Box::new(TestHandler::new(5, "exec_test"))).unwrap();
 
         let args = SharedArgs::new(&[], 0);
         let result = router.execute(5, &args).unwrap();
@@ -233,15 +226,9 @@ mod tests {
     fn test_sparse_registration() {
         let mut router = BinaryTrieRouter::new();
 
-        router
-            .register(Box::new(TestHandler::new(0, "first")))
-            .unwrap();
-        router
-            .register(Box::new(TestHandler::new(100, "hundredth")))
-            .unwrap();
-        router
-            .register(Box::new(TestHandler::new(1000, "thousandth")))
-            .unwrap();
+        router.register(Box::new(TestHandler::new(0, "first"))).unwrap();
+        router.register(Box::new(TestHandler::new(100, "hundredth"))).unwrap();
+        router.register(Box::new(TestHandler::new(1000, "thousandth"))).unwrap();
 
         assert_eq!(router.tool_count(), 3);
         assert!(router.has_tool(0));

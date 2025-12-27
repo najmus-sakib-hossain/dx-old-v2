@@ -3,8 +3,8 @@
 //! Implements a single-producer single-consumer (SPSC) ring buffer
 //! with atomic operations for thread-safe streaming.
 
-use std::sync::atomic::{AtomicU64, AtomicU32, Ordering};
 use crate::DCPError;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// Backpressure signal for flow control
 #[derive(Debug)]
@@ -60,9 +60,8 @@ impl Backpressure {
     }
 }
 
-
 /// Lock-free ring buffer for streaming
-/// 
+///
 /// Uses atomic operations for single-producer single-consumer (SPSC) pattern.
 /// The buffer is power-of-two sized for efficient modulo operations.
 pub struct StreamRingBuffer {
@@ -144,10 +143,7 @@ impl StreamRingBuffer {
 
         // Get mutable access to buffer (safe because we're single producer)
         let buffer = unsafe {
-            std::slice::from_raw_parts_mut(
-                self.buffer.as_ptr() as *mut u8,
-                self.capacity,
-            )
+            std::slice::from_raw_parts_mut(self.buffer.as_ptr() as *mut u8, self.capacity)
         };
 
         // Handle wrap-around
@@ -169,7 +165,7 @@ impl StreamRingBuffer {
     pub fn pop(&self, buf: &mut [u8]) -> usize {
         let available = self.len();
         let to_read = buf.len().min(available);
-        
+
         if to_read == 0 {
             return 0;
         }
@@ -198,7 +194,7 @@ impl StreamRingBuffer {
     pub fn peek(&self, buf: &mut [u8]) -> usize {
         let available = self.len();
         let to_read = buf.len().min(available);
-        
+
         if to_read == 0 {
             return 0;
         }
@@ -223,7 +219,7 @@ impl StreamRingBuffer {
         let write = self.write_pos.load(Ordering::Acquire);
         let read = self.read_pos.load(Ordering::Acquire);
         let consumed = (write - read) as u32;
-        
+
         self.read_pos.store(write, Ordering::Release);
         self.backpressure.release(consumed);
     }
@@ -268,17 +264,17 @@ mod tests {
     #[test]
     fn test_ring_buffer_wrap_around() {
         let rb = StreamRingBuffer::new(16);
-        
+
         // Fill most of the buffer
         rb.push(&[1u8; 12]).unwrap();
-        
+
         // Read some
         let mut buf = [0u8; 8];
         rb.pop(&mut buf);
-        
+
         // Write more (will wrap around)
         rb.push(&[2u8; 10]).unwrap();
-        
+
         // Read all
         let mut buf = [0u8; 14];
         let read = rb.pop(&mut buf);
@@ -290,17 +286,17 @@ mod tests {
     #[test]
     fn test_ring_buffer_backpressure() {
         let rb = StreamRingBuffer::new(16);
-        
+
         // Fill the buffer
         rb.push(&[0u8; 16]).unwrap();
-        
+
         // Should fail with backpressure
         assert_eq!(rb.push(&[0u8; 1]), Err(DCPError::Backpressure));
-        
+
         // Read some to make space
         let mut buf = [0u8; 8];
         rb.pop(&mut buf);
-        
+
         // Now should succeed
         rb.push(&[0u8; 8]).unwrap();
     }

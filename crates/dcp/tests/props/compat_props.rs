@@ -2,9 +2,11 @@
 //!
 //! Feature: dcp-protocol, Property 14: MCP Translation Round-Trip
 
-use dcp::compat::json_rpc::{JsonRpcParser, JsonRpcRequest, JsonRpcResponse, JsonRpcError, RequestId};
-use dcp::{McpAdapter, DCPError};
+use dcp::compat::json_rpc::{
+    JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, RequestId,
+};
 use dcp::dispatch::ToolResult;
+use dcp::{DCPError, McpAdapter};
 use proptest::prelude::*;
 use serde_json::Value;
 

@@ -81,8 +81,7 @@ impl MessageDispatcher {
         message: &ParsedMessage<'a>,
         handler: &H,
     ) -> Result<(), DCPError> {
-        let msg_type =
-            MessageParser::validate_message_type(message.envelope.message_type)?;
+        let msg_type = MessageParser::validate_message_type(message.envelope.message_type)?;
 
         match msg_type {
             MessageType::Tool => handler.handle_tool(message),
@@ -134,31 +133,16 @@ mod tests {
 
     #[test]
     fn test_validate_message_type() {
-        assert_eq!(
-            MessageParser::validate_message_type(1),
-            Ok(MessageType::Tool)
-        );
-        assert_eq!(
-            MessageParser::validate_message_type(6),
-            Ok(MessageType::Stream)
-        );
-        assert_eq!(
-            MessageParser::validate_message_type(0),
-            Err(DCPError::UnknownMessageType)
-        );
-        assert_eq!(
-            MessageParser::validate_message_type(7),
-            Err(DCPError::UnknownMessageType)
-        );
+        assert_eq!(MessageParser::validate_message_type(1), Ok(MessageType::Tool));
+        assert_eq!(MessageParser::validate_message_type(6), Ok(MessageType::Stream));
+        assert_eq!(MessageParser::validate_message_type(0), Err(DCPError::UnknownMessageType));
+        assert_eq!(MessageParser::validate_message_type(7), Err(DCPError::UnknownMessageType));
     }
 
     #[test]
     fn test_extract_flags() {
-        let envelope = BinaryMessageEnvelope::new(
-            MessageType::Tool,
-            Flags::STREAMING | Flags::SIGNED,
-            0,
-        );
+        let envelope =
+            BinaryMessageEnvelope::new(MessageType::Tool, Flags::STREAMING | Flags::SIGNED, 0);
         let flags = MessageParser::extract_flags(&envelope);
 
         assert!(flags.streaming);

@@ -5,9 +5,9 @@
 use proptest::prelude::*;
 use std::collections::HashMap;
 
-use dcp::server::{DcpServer, ProtocolVersion, ServerConfig, Session};
 use dcp::context::DcpContext;
 use dcp::dispatch::BinaryTrieRouter;
+use dcp::server::{DcpServer, ProtocolVersion, ServerConfig, Session};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]

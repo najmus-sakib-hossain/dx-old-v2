@@ -30,10 +30,10 @@ proptest! {
         for (expected_seq, expected_data) in chunks.iter().enumerate() {
             let result = stream.read_chunk();
             prop_assert!(result.is_ok(), "Failed to read chunk {}", expected_seq);
-            
+
             let chunk_opt = result.unwrap();
             prop_assert!(chunk_opt.is_some(), "No chunk available at seq {}", expected_seq);
-            
+
             let (chunk, data) = chunk_opt.unwrap();
             let seq = chunk.sequence;
             prop_assert_eq!(seq, expected_seq as u32, "Wrong sequence number");

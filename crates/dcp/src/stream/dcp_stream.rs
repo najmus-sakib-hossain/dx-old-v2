@@ -86,10 +86,10 @@ impl DcpStream {
 
         // Write chunk header + data to buffer
         let chunk = StreamChunk::new(seq, flags, data.len() as u16);
-        
+
         // Write header
         self.buffer.push(chunk.as_bytes())?;
-        
+
         // Write payload
         if !data.is_empty() {
             self.buffer.push(data)?;
@@ -114,7 +114,7 @@ impl DcpStream {
         // First peek at the header
         let mut header_buf = [0u8; StreamChunk::SIZE];
         let peeked = self.buffer.peek(&mut header_buf);
-        
+
         if peeked < StreamChunk::SIZE {
             return Ok(None);
         }
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn test_stream_basic() {
         let stream = DcpStream::new(1, 1024);
-        
+
         // Write first chunk
         let chunk1 = stream.write_chunk(b"hello", false).unwrap();
         assert!(chunk1.is_first());
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn test_stream_read_write() {
         let stream = DcpStream::new(1, 1024);
-        
+
         stream.write_chunk(b"test", false).unwrap();
         stream.write_chunk(b"data", true).unwrap();
 
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn test_stream_checksum() {
         let stream = DcpStream::new(1, 1024);
-        
+
         stream.write_chunk(b"hello", false).unwrap();
         let checksum1 = stream.checksum();
 
@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn test_stream_single_chunk() {
         let stream = DcpStream::new(1, 1024);
-        
+
         // Single chunk that is both first and last
         let chunk = stream.write_chunk(b"single", true).unwrap();
         assert!(chunk.is_first());
@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn test_retransmit_request() {
         let stream = DcpStream::new(1, 1024);
-        
+
         let req = stream.request_retransmit(5);
         assert_eq!(req.start_seq, 0);
         assert_eq!(req.count, 6);
@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn test_stream_reset() {
         let stream = DcpStream::new(1, 1024);
-        
+
         stream.write_chunk(b"data", true).unwrap();
         assert!(stream.is_complete());
         assert_eq!(stream.next_send_seq(), 1);

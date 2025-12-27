@@ -12,18 +12,13 @@ use crate::dispatch::{BinaryTrieRouter, ServerCapabilities, SharedArgs, ToolResu
 use crate::DCPError;
 
 /// Protocol version for DCP
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProtocolVersion {
     /// MCP JSON-RPC protocol
+    #[default]
     Mcp,
     /// DCP binary protocol v1
     DcpV1,
-}
-
-impl Default for ProtocolVersion {
-    fn default() -> Self {
-        Self::Mcp
-    }
 }
 
 /// Session state for a connected client
@@ -46,10 +41,7 @@ pub struct Session {
 impl Session {
     /// Create a new session
     pub fn new(id: u64) -> Self {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         Self {
             id,
@@ -63,10 +55,7 @@ impl Session {
 
     /// Update last activity timestamp
     pub fn touch(&self) {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         self.last_activity.store(now, Ordering::Release);
     }
 
@@ -302,20 +291,14 @@ impl DcpServer {
             self.metrics.record_invocation();
         }
 
-        let handler = self
-            .router
-            .dispatch(tool_id)
-            .ok_or(DCPError::ToolNotFound)?;
+        let handler = self.router.dispatch(tool_id).ok_or(DCPError::ToolNotFound)?;
 
         handler.execute(args)
     }
 
     /// Invoke a tool by name (for MCP compatibility)
     pub fn invoke_by_name(&self, name: &str, args: &SharedArgs) -> Result<ToolResult, DCPError> {
-        let tool_id = self
-            .router
-            .resolve_name(name)
-            .ok_or(DCPError::ToolNotFound)?;
+        let tool_id = self.router.resolve_name(name).ok_or(DCPError::ToolNotFound)?;
 
         self.invoke(tool_id, args)
     }
@@ -323,7 +306,7 @@ impl DcpServer {
     /// Upgrade a session from MCP to DCP
     pub fn upgrade_session(&self, session_id: u64) -> Result<(), DCPError> {
         let _session = self.get_session(session_id).ok_or(DCPError::SessionNotFound)?;
-        
+
         // Session data is preserved during upgrade
         // Only the protocol version changes
         let mut sessions = self.sessions.write().map_err(|_| DCPError::InternalError)?;
@@ -331,7 +314,7 @@ impl DcpServer {
             // Create new session with upgraded protocol
             let mut new_session = Session::new(session_id);
             new_session.protocol = ProtocolVersion::DcpV1;
-            
+
             // Copy over session data
             if let Ok(old_data) = session.data.read() {
                 if let Ok(mut new_data) = new_session.data.write() {
@@ -340,7 +323,7 @@ impl DcpServer {
                     }
                 }
             }
-            
+
             *session = Arc::new(new_session);
         }
 
@@ -349,10 +332,7 @@ impl DcpServer {
 
     /// Clean up expired sessions
     pub fn cleanup_expired_sessions(&self) -> usize {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         let mut sessions = match self.sessions.write() {
             Ok(s) => s,
@@ -451,11 +431,11 @@ mod tests {
     #[test]
     fn test_metrics() {
         let metrics = Metrics::default();
-        
+
         metrics.record_mcp(100, 1000);
         metrics.record_mcp(200, 2000);
         metrics.record_dcp(50, 500);
-        
+
         assert_eq!(metrics.mcp_messages.load(Ordering::Relaxed), 2);
         assert_eq!(metrics.dcp_messages.load(Ordering::Relaxed), 1);
         assert_eq!(metrics.avg_mcp_latency_us(), 1500);
@@ -498,7 +478,7 @@ mod tests {
 
         server.create_session().unwrap();
         server.create_session().unwrap();
-        
+
         let result = server.create_session();
         assert!(matches!(result, Err(DCPError::ResourceExhausted)));
     }

@@ -101,10 +101,7 @@ mod tests {
 
     #[test]
     fn test_signed_invocation_size() {
-        assert_eq!(
-            std::mem::size_of::<SignedInvocation>(),
-            SignedInvocation::SIZE
-        );
+        assert_eq!(std::mem::size_of::<SignedInvocation>(), SignedInvocation::SIZE);
     }
 
     #[test]

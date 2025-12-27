@@ -36,7 +36,7 @@ impl StdioTransport {
     /// Read a single JSON-RPC message from stdin
     pub fn read_message<R: BufRead>(&mut self, reader: &mut R) -> io::Result<Option<String>> {
         self.read_buffer.clear();
-        
+
         let bytes_read = reader.read_line(&mut self.read_buffer)?;
         if bytes_read == 0 {
             return Ok(None); // EOF
@@ -102,7 +102,7 @@ impl MessageFramer {
     /// Feed bytes into the framer and extract complete messages
     pub fn feed(&mut self, data: &[u8]) -> io::Result<Vec<String>> {
         let mut messages = Vec::new();
-        
+
         for &byte in data {
             if byte == b'\n' {
                 // Complete message
@@ -125,7 +125,7 @@ impl MessageFramer {
                 self.buffer.push(byte);
             }
         }
-        
+
         Ok(messages)
     }
 
@@ -166,19 +166,16 @@ mod tests {
         let input = r#"{"jsonrpc":"2.0","method":"test","id":1}
 "#;
         let mut reader = Cursor::new(input);
-        
+
         let message = transport.read_message(&mut reader).unwrap();
-        assert_eq!(
-            message,
-            Some(r#"{"jsonrpc":"2.0","method":"test","id":1}"#.to_string())
-        );
+        assert_eq!(message, Some(r#"{"jsonrpc":"2.0","method":"test","id":1}"#.to_string()));
     }
 
     #[test]
     fn test_stdio_transport_read_eof() {
         let mut transport = StdioTransport::new();
         let mut reader = Cursor::new("");
-        
+
         let message = transport.read_message(&mut reader).unwrap();
         assert_eq!(message, None);
     }
@@ -187,11 +184,11 @@ mod tests {
     fn test_stdio_transport_write_message() {
         let transport = StdioTransport::new();
         let mut output = Vec::new();
-        
+
         transport
             .write_message(&mut output, r#"{"jsonrpc":"2.0","result":{},"id":1}"#)
             .unwrap();
-        
+
         assert_eq!(
             String::from_utf8(output).unwrap(),
             "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":1}\n"
@@ -206,7 +203,7 @@ mod tests {
 {"id":3}
 "#;
         let mut reader = Cursor::new(input);
-        
+
         let messages = transport.read_all_messages(&mut reader).unwrap();
         assert_eq!(messages.len(), 3);
         assert_eq!(messages[0], r#"{"id":1}"#);
@@ -218,7 +215,7 @@ mod tests {
     fn test_message_framer_single() {
         let mut framer = MessageFramer::new();
         let messages = framer.feed(b"{\"test\":1}\n").unwrap();
-        
+
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0], "{\"test\":1}");
         assert!(!framer.has_partial());
@@ -228,7 +225,7 @@ mod tests {
     fn test_message_framer_multiple() {
         let mut framer = MessageFramer::new();
         let messages = framer.feed(b"{\"a\":1}\n{\"b\":2}\n").unwrap();
-        
+
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[0], "{\"a\":1}");
         assert_eq!(messages[1], "{\"b\":2}");
@@ -237,12 +234,12 @@ mod tests {
     #[test]
     fn test_message_framer_partial() {
         let mut framer = MessageFramer::new();
-        
+
         // First chunk - partial message
         let messages1 = framer.feed(b"{\"partial\":").unwrap();
         assert!(messages1.is_empty());
         assert!(framer.has_partial());
-        
+
         // Second chunk - complete message
         let messages2 = framer.feed(b"true}\n").unwrap();
         assert_eq!(messages2.len(), 1);
@@ -253,7 +250,7 @@ mod tests {
     #[test]
     fn test_message_framer_max_size() {
         let mut framer = MessageFramer::new().with_max_size(10);
-        
+
         let result = framer.feed(b"this is way too long");
         assert!(result.is_err());
     }
@@ -263,7 +260,7 @@ mod tests {
         let original = r#"{"jsonrpc":"2.0"}"#;
         let framed = frame_message(original);
         let unframed = unframe_message(&framed);
-        
+
         assert_eq!(unframed, original);
     }
 }

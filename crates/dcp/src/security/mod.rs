@@ -1,7 +1,7 @@
 //! Security layer for DCP protocol.
 
-pub mod signing;
 pub mod replay;
+pub mod signing;
 
-pub use signing::{Signer, Verifier};
 pub use replay::NonceStore;
+pub use signing::{Signer, Verifier};

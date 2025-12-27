@@ -130,13 +130,13 @@ impl DcpSchema {
         bytes.extend_from_slice(&[0xDC, 0x53]); // Magic "DCS" for DCP Schema
         bytes.push(1); // Version 1
         bytes.extend_from_slice(&self.tool_id.to_le_bytes());
-        
+
         let name_bytes = self.name.as_bytes();
         bytes.push(name_bytes.len() as u8);
-        
+
         let desc_bytes = self.description.as_bytes();
         bytes.extend_from_slice(&(desc_bytes.len() as u16).to_le_bytes());
-        
+
         bytes.push(self.fields.len() as u8);
         bytes.extend_from_slice(&self.required_mask.to_le_bytes());
 
@@ -180,8 +180,7 @@ impl DcpSchema {
         let desc_len = u16::from_le_bytes([bytes[6], bytes[7]]) as usize;
         let field_count = bytes[8] as usize;
         let required_mask = u64::from_le_bytes([
-            bytes[9], bytes[10], bytes[11], bytes[12],
-            bytes[13], bytes[14], bytes[15], bytes[16],
+            bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15], bytes[16],
         ]);
 
         let mut offset = 17;
@@ -313,7 +312,7 @@ pub fn convert_mcp_to_dcp(mcp: &McpSchema) -> Result<DcpSchema, String> {
 pub fn convert_dcp_to_mcp(dcp: &DcpSchema) -> McpSchema {
     let mut properties = HashMap::new();
 
-    for (_idx, field) in dcp.fields.iter().enumerate() {
+    for field in dcp.fields.iter() {
         let prop_type = match field.field_type {
             DcpFieldType::Null => "null",
             DcpFieldType::Bool => "boolean",
@@ -450,14 +449,12 @@ mod tests {
             name: "test".to_string(),
             tool_id: 1,
             description: "Test".to_string(),
-            fields: vec![
-                DcpField {
-                    name: "field1".to_string(),
-                    field_type: DcpFieldType::String,
-                    offset: 0,
-                    size: 8,
-                },
-            ],
+            fields: vec![DcpField {
+                name: "field1".to_string(),
+                field_type: DcpFieldType::String,
+                offset: 0,
+                size: 8,
+            }],
             required_mask: 1,
         };
 

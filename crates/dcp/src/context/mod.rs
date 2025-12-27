@@ -396,10 +396,7 @@ mod tests {
         let state = ToolState::new(1);
 
         assert!(ctx.get_tool_state(MAX_TOOL_STATES).is_none());
-        assert_eq!(
-            ctx.update_tool_state(MAX_TOOL_STATES, &state),
-            Err(DCPError::OutOfBounds)
-        );
+        assert_eq!(ctx.update_tool_state(MAX_TOOL_STATES, &state), Err(DCPError::OutOfBounds));
     }
 
     #[test]

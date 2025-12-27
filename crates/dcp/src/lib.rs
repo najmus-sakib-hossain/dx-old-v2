@@ -17,11 +17,19 @@ pub mod server;
 pub mod stream;
 pub mod sync;
 
-pub use bench::{compare_sizes_auto, measure_dcp_size, measure_json_rpc_size, SizeComparison};
+pub use bench::{
+    compare_sizes_auto, estimate_binary_size, measure_dcp_size, measure_json_rpc_size,
+    SizeComparison,
+};
 pub use capability::CapabilityManifest;
 pub use cli::{convert_mcp_to_dcp, DcpSchema, McpSchema};
-pub use compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter, SseTransport, StdioTransport};
+pub use compat::{
+    JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter, SseTransport,
+    StdioTransport,
+};
 pub use context::{ContextLayout, DcpContext, ToolState};
 pub use dispatch::ServerCapabilities;
 pub use error::{DCPError, SecurityError};
-pub use server::{DcpServer, Metrics, MetricsSnapshot, ProtocolVersion, ServerConfig, ServerInfo, Session};
+pub use server::{
+    DcpServer, Metrics, MetricsSnapshot, ProtocolVersion, ServerConfig, ServerInfo, Session,
+};

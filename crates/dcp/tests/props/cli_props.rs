@@ -48,7 +48,7 @@ proptest! {
         // Build MCP schema
         let mut properties = HashMap::new();
         let field_names: Vec<_> = field_names.into_iter().collect();
-        
+
         for (i, field_name) in field_names.iter().enumerate() {
             let field_type = &field_types[i % field_types.len()];
             properties.insert(
@@ -230,7 +230,7 @@ proptest! {
         // Verify required mask has correct number of bits set
         let expected_required_count = required.len();
         let actual_required_count = dcp.required_mask.count_ones() as usize;
-        
+
         // The count should match (accounting for deduplication)
         let unique_required: std::collections::HashSet<_> = required.iter().collect();
         prop_assert!(actual_required_count <= unique_required.len());

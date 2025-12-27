@@ -3,10 +3,12 @@
 //! Provides cryptographic signing for tool definitions and invocations
 //! using Ed25519 signatures.
 
-use ed25519_dalek::{Signature, SigningKey, VerifyingKey, Signer as DalekSigner, Verifier as DalekVerifier};
 use blake3;
+use ed25519_dalek::{
+    Signature, Signer as DalekSigner, SigningKey, Verifier as DalekVerifier, VerifyingKey,
+};
 
-use crate::binary::{SignedToolDef, SignedInvocation};
+use crate::binary::{SignedInvocation, SignedToolDef};
 use crate::SecurityError;
 
 /// Ed25519 signer for creating signatures
@@ -92,7 +94,6 @@ impl Signer {
     }
 }
 
-
 /// Ed25519 verifier for checking signatures
 pub struct Verifier;
 
@@ -131,8 +132,8 @@ impl Verifier {
         message.extend_from_slice(&inv.args_hash);
 
         // Parse the public key
-        let verifying_key = VerifyingKey::from_bytes(public_key)
-            .map_err(|_| SecurityError::InvalidSignature)?;
+        let verifying_key =
+            VerifyingKey::from_bytes(public_key).map_err(|_| SecurityError::InvalidSignature)?;
 
         // Parse the signature
         let signature = Signature::from_bytes(&inv.signature);
@@ -157,12 +158,8 @@ mod tests {
     #[test]
     fn test_sign_and_verify_tool_def() {
         let signer = Signer::from_seed(&[42u8; 32]);
-        
-        let def = signer.sign_tool_def(
-            123,
-            [0xAB; 32],
-            0x1234,
-        );
+
+        let def = signer.sign_tool_def(123, [0xAB; 32], 0x1234);
 
         assert_eq!(def.tool_id, 123);
         assert_eq!(def.schema_hash, [0xAB; 32]);
@@ -177,13 +174,8 @@ mod tests {
     fn test_sign_and_verify_invocation() {
         let signer = Signer::from_seed(&[42u8; 32]);
         let args = b"test arguments";
-        
-        let inv = signer.sign_invocation(
-            456,
-            0xDEADBEEF,
-            1234567890,
-            args,
-        );
+
+        let inv = signer.sign_invocation(456, 0xDEADBEEF, 1234567890, args);
 
         assert_eq!(inv.tool_id, 456);
         assert_eq!(inv.nonce, 0xDEADBEEF);
@@ -201,9 +193,9 @@ mod tests {
     #[test]
     fn test_tampered_tool_def_fails() {
         let signer = Signer::from_seed(&[42u8; 32]);
-        
+
         let mut def = signer.sign_tool_def(123, [0xAB; 32], 0x1234);
-        
+
         // Tamper with the tool_id
         def.tool_id = 999;
 
@@ -214,9 +206,9 @@ mod tests {
     #[test]
     fn test_tampered_invocation_fails() {
         let signer = Signer::from_seed(&[42u8; 32]);
-        
+
         let mut inv = signer.sign_invocation(456, 0xDEADBEEF, 1234567890, b"args");
-        
+
         // Tamper with the nonce
         inv.nonce = 0xCAFEBABE;
 
@@ -229,7 +221,7 @@ mod tests {
     fn test_wrong_public_key_fails() {
         let signer1 = Signer::from_seed(&[1u8; 32]);
         let signer2 = Signer::from_seed(&[2u8; 32]);
-        
+
         let inv = signer1.sign_invocation(456, 0xDEADBEEF, 1234567890, b"args");
 
         // Verify with wrong public key should fail

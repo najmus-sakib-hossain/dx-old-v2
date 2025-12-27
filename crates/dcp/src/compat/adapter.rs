@@ -83,13 +83,9 @@ impl McpAdapter {
             ToolResult::Success(data) => {
                 // Try to parse as JSON, otherwise return as string
                 serde_json::from_slice(data)
-                    .unwrap_or_else(|_| {
-                        Value::String(String::from_utf8_lossy(data).to_string())
-                    })
+                    .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(data).to_string()))
             }
-            ToolResult::Empty => {
-                Value::Null
-            }
+            ToolResult::Empty => Value::Null,
             ToolResult::Error(err) => {
                 serde_json::json!({
                     "error": {
@@ -151,7 +147,9 @@ impl McpAdapter {
 
     /// Handle an MCP tools/list request
     pub fn handle_tools_list(&self, request: &JsonRpcRequest) -> Result<String, AdapterError> {
-        let tools: Vec<Value> = self.tool_cache.keys()
+        let tools: Vec<Value> = self
+            .tool_cache
+            .keys()
             .map(|name| {
                 serde_json::json!({
                     "name": name,
@@ -178,25 +176,28 @@ impl McpAdapter {
         router: &BinaryTrieRouter,
     ) -> Result<String, AdapterError> {
         // Extract tool name and arguments from params
-        let params = request.params.as_ref()
-            .ok_or_else(|| AdapterError::ParseError(JsonRpcParseError::InvalidStructure))?;
+        let params = request
+            .params
+            .as_ref()
+            .ok_or(AdapterError::ParseError(JsonRpcParseError::InvalidStructure))?;
 
-        let tool_name = params.get("name")
+        let tool_name = params
+            .get("name")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| AdapterError::ParseError(JsonRpcParseError::InvalidStructure))?;
+            .ok_or(AdapterError::ParseError(JsonRpcParseError::InvalidStructure))?;
 
         let arguments = params.get("arguments").cloned();
 
         // Resolve tool name to ID
-        let tool_id = self.resolve_tool_name(tool_name)
+        let tool_id = self
+            .resolve_tool_name(tool_name)
             .ok_or_else(|| AdapterError::UnknownTool(tool_name.to_string()))?;
 
         // Execute via router
         let args_bytes = self.translate_params(&arguments);
         let shared_args = crate::dispatch::SharedArgs::new(&args_bytes, 0);
 
-        let result = router.execute(tool_id, &shared_args)
-            .map_err(AdapterError::DcpError)?;
+        let result = router.execute(tool_id, &shared_args).map_err(AdapterError::DcpError)?;
 
         // Translate result
         let result_value = self.translate_result(&result);
@@ -226,10 +227,7 @@ impl McpAdapter {
             "tools/call" => self.handle_tools_call(&request, router),
             _ => {
                 // Unknown method
-                self.format_error_response(
-                    request.id,
-                    JsonRpcError::method_not_found(),
-                )
+                self.format_error_response(request.id, JsonRpcError::method_not_found())
             }
         }
     }
@@ -351,10 +349,9 @@ mod tests {
     fn test_format_error_response() {
         let adapter = McpAdapter::new();
 
-        let response = adapter.format_error_response(
-            RequestId::Number(1),
-            JsonRpcError::method_not_found(),
-        ).unwrap();
+        let response = adapter
+            .format_error_response(RequestId::Number(1), JsonRpcError::method_not_found())
+            .unwrap();
 
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
         assert!(parsed.is_error());

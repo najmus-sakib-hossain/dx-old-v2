@@ -29,10 +29,10 @@ pub mod parser;
 pub mod serializer;
 pub mod human_parser;
 pub mod binary;
+pub mod markdown;
 
 // Parser and serializer modules (to be implemented)
 // pub mod convert;
-// pub mod markdown;
 // pub mod token;
 
 // Re-export main types for convenience
@@ -43,3 +43,4 @@ pub use parser::DxmParser;
 pub use serializer::{LlmSerializer, HumanSerializer};
 pub use human_parser::HumanParser;
 pub use binary::{BinaryBuilder, BinaryReader};
+pub use markdown::{MarkdownParser, to_markdown};

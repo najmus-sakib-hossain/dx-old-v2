@@ -1,7 +1,7 @@
 //! Streaming support for DCP protocol.
 
-pub mod ring_buffer;
 pub mod dcp_stream;
+pub mod ring_buffer;
 
-pub use ring_buffer::{StreamRingBuffer, Backpressure};
 pub use dcp_stream::DcpStream;
+pub use ring_buffer::{Backpressure, StreamRingBuffer};

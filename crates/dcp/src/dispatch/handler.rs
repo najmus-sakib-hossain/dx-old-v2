@@ -41,9 +41,8 @@ impl<'a> SharedArgs<'a> {
         if offset + 4 > self.data.len() {
             return Err(DCPError::OutOfBounds);
         }
-        let bytes: [u8; 4] = self.data[offset..offset + 4]
-            .try_into()
-            .map_err(|_| DCPError::OutOfBounds)?;
+        let bytes: [u8; 4] =
+            self.data[offset..offset + 4].try_into().map_err(|_| DCPError::OutOfBounds)?;
         Ok(i32::from_le_bytes(bytes))
     }
 
@@ -52,9 +51,8 @@ impl<'a> SharedArgs<'a> {
         if offset + 8 > self.data.len() {
             return Err(DCPError::OutOfBounds);
         }
-        let bytes: [u8; 8] = self.data[offset..offset + 8]
-            .try_into()
-            .map_err(|_| DCPError::OutOfBounds)?;
+        let bytes: [u8; 8] =
+            self.data[offset..offset + 8].try_into().map_err(|_| DCPError::OutOfBounds)?;
         Ok(i64::from_le_bytes(bytes))
     }
 
@@ -63,9 +61,8 @@ impl<'a> SharedArgs<'a> {
         if offset + 4 > self.data.len() {
             return Err(DCPError::OutOfBounds);
         }
-        let bytes: [u8; 4] = self.data[offset..offset + 4]
-            .try_into()
-            .map_err(|_| DCPError::OutOfBounds)?;
+        let bytes: [u8; 4] =
+            self.data[offset..offset + 4].try_into().map_err(|_| DCPError::OutOfBounds)?;
         Ok(u32::from_le_bytes(bytes))
     }
 
@@ -90,9 +87,8 @@ impl<'a> SharedArgs<'a> {
         if offset + 8 > self.data.len() {
             return Err(DCPError::OutOfBounds);
         }
-        let bytes: [u8; 8] = self.data[offset..offset + 8]
-            .try_into()
-            .map_err(|_| DCPError::OutOfBounds)?;
+        let bytes: [u8; 8] =
+            self.data[offset..offset + 8].try_into().map_err(|_| DCPError::OutOfBounds)?;
         Ok(f64::from_le_bytes(bytes))
     }
 }

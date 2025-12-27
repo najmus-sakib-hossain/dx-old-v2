@@ -100,9 +100,7 @@ impl BinaryMessageEnvelope {
     #[inline(always)]
     pub fn as_bytes(&self) -> &[u8] {
         // SAFETY: BinaryMessageEnvelope is repr(C, packed) and has no padding
-        unsafe {
-            std::slice::from_raw_parts(self as *const Self as *const u8, Self::SIZE)
-        }
+        unsafe { std::slice::from_raw_parts(self as *const Self as *const u8, Self::SIZE) }
     }
 
     /// Get the message type as enum
@@ -140,11 +138,8 @@ mod tests {
 
     #[test]
     fn test_envelope_round_trip() {
-        let envelope = BinaryMessageEnvelope::new(
-            MessageType::Tool,
-            Flags::STREAMING | Flags::SIGNED,
-            1024,
-        );
+        let envelope =
+            BinaryMessageEnvelope::new(MessageType::Tool, Flags::STREAMING | Flags::SIGNED, 1024);
         let bytes = envelope.as_bytes();
         let parsed = BinaryMessageEnvelope::from_bytes(bytes).unwrap();
 
@@ -165,19 +160,13 @@ mod tests {
         let mut bytes = [0u8; 8];
         bytes[0] = 0xFF;
         bytes[1] = 0xFF;
-        assert_eq!(
-            BinaryMessageEnvelope::from_bytes(&bytes),
-            Err(DCPError::InvalidMagic)
-        );
+        assert_eq!(BinaryMessageEnvelope::from_bytes(&bytes), Err(DCPError::InvalidMagic));
     }
 
     #[test]
     fn test_insufficient_data() {
         let bytes = [0u8; 4];
-        assert_eq!(
-            BinaryMessageEnvelope::from_bytes(&bytes),
-            Err(DCPError::InsufficientData)
-        );
+        assert_eq!(BinaryMessageEnvelope::from_bytes(&bytes), Err(DCPError::InsufficientData));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! Feature: dcp-protocol, Property 9: Ed25519 Signature Verification
 //! Feature: dcp-protocol, Property 10: Replay and Expiration Protection
 
-use dcp::security::{Signer, Verifier, NonceStore};
+use dcp::security::{NonceStore, Signer, Verifier};
 use proptest::prelude::*;
 
 proptest! {
@@ -147,7 +147,6 @@ proptest! {
     }
 }
 
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -184,7 +183,7 @@ proptest! {
     ) {
         let mut store = NonceStore::with_config(1000, expiration_secs);
         let now = NonceStore::current_timestamp();
-        
+
         // Timestamp older than expiration window
         let old_timestamp = now.saturating_sub(expiration_secs + extra_age);
 

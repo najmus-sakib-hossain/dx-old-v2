@@ -140,9 +140,6 @@ mod tests {
     #[test]
     fn test_insufficient_data() {
         let bytes = [0u8; 10];
-        assert_eq!(
-            HbtpHeader::from_bytes(&bytes),
-            Err(DCPError::InsufficientData)
-        );
+        assert_eq!(HbtpHeader::from_bytes(&bytes), Err(DCPError::InsufficientData));
     }
 }

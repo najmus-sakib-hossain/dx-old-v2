@@ -269,34 +269,28 @@ impl CapabilityManifest {
 
     /// Get an iterator over all supported resource IDs
     pub fn resource_ids(&self) -> impl Iterator<Item = u16> + '_ {
-        self.resources
-            .iter()
-            .enumerate()
-            .flat_map(|(word_idx, &word)| {
-                (0..64).filter_map(move |bit| {
-                    if word & (1u64 << bit) != 0 {
-                        Some((word_idx * 64 + bit) as u16)
-                    } else {
-                        None
-                    }
-                })
+        self.resources.iter().enumerate().flat_map(|(word_idx, &word)| {
+            (0..64).filter_map(move |bit| {
+                if word & (1u64 << bit) != 0 {
+                    Some((word_idx * 64 + bit) as u16)
+                } else {
+                    None
+                }
             })
+        })
     }
 
     /// Get an iterator over all supported prompt IDs
     pub fn prompt_ids(&self) -> impl Iterator<Item = u16> + '_ {
-        self.prompts
-            .iter()
-            .enumerate()
-            .flat_map(|(word_idx, &word)| {
-                (0..64).filter_map(move |bit| {
-                    if word & (1u64 << bit) != 0 {
-                        Some((word_idx * 64 + bit) as u16)
-                    } else {
-                        None
-                    }
-                })
+        self.prompts.iter().enumerate().flat_map(|(word_idx, &word)| {
+            (0..64).filter_map(move |bit| {
+                if word & (1u64 << bit) != 0 {
+                    Some((word_idx * 64 + bit) as u16)
+                } else {
+                    None
+                }
             })
+        })
     }
 }
 
@@ -312,10 +306,7 @@ mod tests {
 
     #[test]
     fn test_manifest_size() {
-        assert_eq!(
-            std::mem::size_of::<CapabilityManifest>(),
-            CapabilityManifest::SIZE
-        );
+        assert_eq!(std::mem::size_of::<CapabilityManifest>(), CapabilityManifest::SIZE);
     }
 
     #[test]

@@ -8,11 +8,11 @@ use proptest::prelude::*;
 /// Strategy to generate a random CapabilityManifest
 fn arb_manifest() -> impl Strategy<Value = CapabilityManifest> {
     (
-        any::<u16>(),                                    // version
-        prop::collection::vec(any::<u16>(), 0..100),     // tool_ids
-        prop::collection::vec(any::<u16>(), 0..50),      // resource_ids
-        prop::collection::vec(any::<u16>(), 0..30),      // prompt_ids
-        any::<u64>(),                                    // extensions
+        any::<u16>(),                                // version
+        prop::collection::vec(any::<u16>(), 0..100), // tool_ids
+        prop::collection::vec(any::<u16>(), 0..50),  // resource_ids
+        prop::collection::vec(any::<u16>(), 0..30),  // prompt_ids
+        any::<u64>(),                                // extensions
     )
         .prop_map(|(version, tools, resources, prompts, extensions)| {
             let mut manifest = CapabilityManifest::new(version);

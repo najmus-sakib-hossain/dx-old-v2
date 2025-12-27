@@ -520,3 +520,457 @@ impl<'a> MarkdownParser<'a> {
 
         Ok(nodes)
     }
+
+    // ========================================================================
+    // Low-level Scanner Methods
+    // ========================================================================
+
+    /// Check if we've reached the end of input.
+    fn is_eof(&self) -> bool {
+        self.pos >= self.input.len()
+    }
+
+    /// Peek at the current character without advancing.
+    fn peek(&self) -> Option<char> {
+        self.input[self.pos..].chars().next()
+    }
+
+    /// Peek at the character n positions ahead.
+    fn peek_n(&self, n: usize) -> Option<char> {
+        self.input[self.pos..].chars().nth(n)
+    }
+
+    /// Check if the input starts with the given string at current position.
+    fn peek_str(&self, s: &str) -> bool {
+        self.input[self.pos..].starts_with(s)
+    }
+
+    /// Peek at the current line without advancing.
+    fn peek_line(&self) -> &str {
+        self.input[self.pos..].lines().next().unwrap_or("")
+    }
+
+    /// Advance by one character.
+    fn advance(&mut self) {
+        if let Some(c) = self.peek() {
+            self.pos += c.len_utf8();
+            if c == '\n' {
+                self.line += 1;
+            }
+        }
+    }
+
+    /// Advance by n characters.
+    fn advance_n(&mut self, n: usize) {
+        for _ in 0..n {
+            self.advance();
+        }
+    }
+
+    /// Read the rest of the current line.
+    fn read_line(&mut self) -> String {
+        let start = self.pos;
+        while !self.is_eof() && self.peek() != Some('\n') {
+            self.advance();
+        }
+        let result = self.input[start..self.pos].to_string();
+        if self.peek() == Some('\n') {
+            self.advance();
+        }
+        result
+    }
+
+    /// Skip the current line entirely.
+    fn skip_line(&mut self) {
+        while !self.is_eof() && self.peek() != Some('\n') {
+            self.advance();
+        }
+        if self.peek() == Some('\n') {
+            self.advance();
+        }
+    }
+
+    /// Skip whitespace on the current line only (spaces, tabs).
+    fn skip_whitespace_inline(&mut self) {
+        while !self.is_eof() {
+            match self.peek() {
+                Some(' ') | Some('\t') | Some('\r') => self.advance(),
+                _ => break,
+            }
+        }
+    }
+
+    /// Skip empty lines.
+    fn skip_empty_lines(&mut self) {
+        while !self.is_eof() {
+            match self.peek() {
+                Some(' ') | Some('\t') | Some('\r') | Some('\n') => self.advance(),
+                _ => break,
+            }
+        }
+    }
+}
+
+// ============================================================================
+// DXM to Markdown Conversion
+// ============================================================================
+
+/// Convert a DXM document to CommonMark/GFM Markdown.
+pub fn to_markdown(doc: &DxmDocument) -> String {
+    let mut output = String::new();
+
+    for node in &doc.nodes {
+        output.push_str(&node_to_markdown(node, doc));
+        output.push('\n');
+    }
+
+    output
+}
+
+/// Convert a single node to Markdown.
+fn node_to_markdown(node: &DxmNode, doc: &DxmDocument) -> String {
+    match node {
+        DxmNode::Header(h) => {
+            let prefix = "#".repeat(h.level as usize);
+            let content = inlines_to_markdown(&h.content, doc);
+            format!("{} {}", prefix, content)
+        }
+        DxmNode::Paragraph(inlines) => inlines_to_markdown(inlines, doc),
+        DxmNode::CodeBlock(cb) => {
+            let lang = cb.language.as_deref().unwrap_or("");
+            format!("```{}\n{}\n```", lang, cb.content)
+        }
+        DxmNode::Table(t) => table_to_markdown(t),
+        DxmNode::List(l) => list_to_markdown(l, doc),
+        DxmNode::SemanticBlock(sb) => {
+            let content = inlines_to_markdown(&sb.content, doc);
+            match sb.block_type {
+                SemanticBlockType::Warning => format!("> **Warning:** {}", content),
+                SemanticBlockType::Info => format!("> **Note:** {}", content),
+                SemanticBlockType::FAQ => format!("> **FAQ:** {}", content),
+                SemanticBlockType::Quote => format!("> {}", content),
+                SemanticBlockType::Example => format!("> **Example:** {}", content),
+            }
+        }
+        DxmNode::HorizontalRule => "---".to_string(),
+        DxmNode::RefDef { .. } => String::new(), // Skip ref definitions
+    }
+}
+
+/// Convert inline nodes to Markdown.
+fn inlines_to_markdown(inlines: &[InlineNode], doc: &DxmDocument) -> String {
+    let mut output = String::new();
+    for inline in inlines {
+        output.push_str(&inline_to_markdown(inline, doc));
+    }
+    output
+}
+
+/// Convert a single inline node to Markdown.
+fn inline_to_markdown(inline: &InlineNode, doc: &DxmDocument) -> String {
+    match inline {
+        InlineNode::Text(t) => t.clone(),
+        InlineNode::Bold(inner) => format!("**{}**", inlines_to_markdown(inner, doc)),
+        InlineNode::Italic(inner) => format!("*{}*", inlines_to_markdown(inner, doc)),
+        InlineNode::Strikethrough(inner) => format!("~~{}~~", inlines_to_markdown(inner, doc)),
+        InlineNode::Code(c) => format!("`{}`", c),
+        InlineNode::Link { text, url, title } => {
+            let text_str = inlines_to_markdown(text, doc);
+            if let Some(t) = title {
+                format!("[{}]({} \"{}\")", text_str, url, t)
+            } else {
+                format!("[{}]({})", text_str, url)
+            }
+        }
+        InlineNode::Image { alt, url, title } => {
+            if let Some(t) = title {
+                format!("![{}]({} \"{}\")", alt, url, t)
+            } else {
+                format!("![{}]({})", alt, url)
+            }
+        }
+        InlineNode::Reference(key) => {
+            // Expand reference
+            doc.refs.get(key).cloned().unwrap_or_else(|| format!("[^{}]", key))
+        }
+    }
+}
+
+/// Convert a table to GFM Markdown.
+fn table_to_markdown(table: &TableNode) -> String {
+    let mut output = String::new();
+
+    // Header row
+    output.push('|');
+    for col in &table.schema {
+        output.push_str(&format!(" {} |", col.name));
+    }
+    output.push('\n');
+
+    // Separator row
+    output.push('|');
+    for _ in &table.schema {
+        output.push_str(" --- |");
+    }
+    output.push('\n');
+
+    // Data rows
+    for row in &table.rows {
+        output.push('|');
+        for cell in row {
+            let cell_str = match cell {
+                CellValue::Text(t) => t.clone(),
+                CellValue::Integer(i) => i.to_string(),
+                CellValue::Float(f) => f.to_string(),
+                CellValue::Boolean(b) => b.to_string(),
+                CellValue::Null => String::new(),
+            };
+            output.push_str(&format!(" {} |", cell_str));
+        }
+        output.push('\n');
+    }
+
+    output.trim_end().to_string()
+}
+
+/// Convert a list to Markdown.
+fn list_to_markdown(list: &ListNode, doc: &DxmDocument) -> String {
+    let mut output = String::new();
+    for (i, item) in list.items.iter().enumerate() {
+        let prefix = if list.ordered {
+            format!("{}. ", i + 1)
+        } else {
+            "- ".to_string()
+        };
+        let content = inlines_to_markdown(&item.content, doc);
+        output.push_str(&format!("{}{}\n", prefix, content));
+    }
+    output.trim_end().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_empty() {
+        let doc = MarkdownParser::parse("").unwrap();
+        assert!(doc.nodes.is_empty());
+    }
+
+    #[test]
+    fn test_parse_header() {
+        let doc = MarkdownParser::parse("# Hello World").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::Header(h) = &doc.nodes[0] {
+            assert_eq!(h.level, 1);
+        } else {
+            panic!("Expected header");
+        }
+    }
+
+    #[test]
+    fn test_parse_multiple_headers() {
+        let doc = MarkdownParser::parse("# H1\n## H2\n### H3").unwrap();
+        assert_eq!(doc.nodes.len(), 3);
+    }
+
+    #[test]
+    fn test_parse_code_block() {
+        let doc = MarkdownParser::parse("```rust\nfn main() {}\n```").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::CodeBlock(cb) = &doc.nodes[0] {
+            assert_eq!(cb.language, Some("rust".to_string()));
+            assert!(cb.content.contains("fn main()"));
+        } else {
+            panic!("Expected code block");
+        }
+    }
+
+    #[test]
+    fn test_parse_unordered_list() {
+        let doc = MarkdownParser::parse("- Item 1\n- Item 2\n- Item 3").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::List(l) = &doc.nodes[0] {
+            assert!(!l.ordered);
+            assert_eq!(l.items.len(), 3);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_parse_ordered_list() {
+        let doc = MarkdownParser::parse("1. First\n2. Second\n3. Third").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::List(l) = &doc.nodes[0] {
+            assert!(l.ordered);
+            assert_eq!(l.items.len(), 3);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_parse_blockquote() {
+        let doc = MarkdownParser::parse("> This is a quote").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+            assert_eq!(sb.block_type, SemanticBlockType::Quote);
+        } else {
+            panic!("Expected semantic block");
+        }
+    }
+
+    #[test]
+    fn test_parse_table() {
+        let input = "| Name | Age |\n|---|---|\n| Alice | 30 |";
+        let doc = MarkdownParser::parse(input).unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::Table(t) = &doc.nodes[0] {
+            assert_eq!(t.schema.len(), 2);
+            assert_eq!(t.rows.len(), 1);
+        } else {
+            panic!("Expected table");
+        }
+    }
+
+    #[test]
+    fn test_parse_inline_bold() {
+        let doc = MarkdownParser::parse("This is **bold** text").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_bold = inlines.iter().any(|n| matches!(n, InlineNode::Bold(_)));
+            assert!(has_bold);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_inline_italic() {
+        let doc = MarkdownParser::parse("This is *italic* text").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_italic = inlines.iter().any(|n| matches!(n, InlineNode::Italic(_)));
+            assert!(has_italic);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_inline_code() {
+        let doc = MarkdownParser::parse("Use `code` here").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_code = inlines.iter().any(|n| matches!(n, InlineNode::Code(_)));
+            assert!(has_code);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_link() {
+        let doc = MarkdownParser::parse("See [docs](https://example.com)").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_link = inlines.iter().any(|n| matches!(n, InlineNode::Link { .. }));
+            assert!(has_link);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_image() {
+        let doc = MarkdownParser::parse("![alt](https://example.com/img.png)").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_image = inlines.iter().any(|n| matches!(n, InlineNode::Image { .. }));
+            assert!(has_image);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_strikethrough() {
+        let doc = MarkdownParser::parse("This is ~~deleted~~ text").unwrap();
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_strike = inlines.iter().any(|n| matches!(n, InlineNode::Strikethrough(_)));
+            assert!(has_strike);
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_to_markdown_header() {
+        let mut doc = DxmDocument::default();
+        doc.nodes.push(DxmNode::Header(HeaderNode {
+            level: 2,
+            content: vec![InlineNode::Text("Test".to_string())],
+            priority: None,
+        }));
+        let md = to_markdown(&doc);
+        assert!(md.contains("## Test"));
+    }
+
+    #[test]
+    fn test_to_markdown_code_block() {
+        let mut doc = DxmDocument::default();
+        doc.nodes.push(DxmNode::CodeBlock(CodeBlockNode {
+            language: Some("rust".to_string()),
+            content: "fn main() {}".to_string(),
+            priority: None,
+        }));
+        let md = to_markdown(&doc);
+        assert!(md.contains("```rust"));
+        assert!(md.contains("fn main() {}"));
+    }
+
+    #[test]
+    fn test_to_markdown_table() {
+        let mut doc = DxmDocument::default();
+        doc.nodes.push(DxmNode::Table(TableNode {
+            schema: vec![
+                ColumnDef { name: "Name".to_string(), type_hint: None },
+                ColumnDef { name: "Age".to_string(), type_hint: None },
+            ],
+            rows: vec![vec![
+                CellValue::Text("Alice".to_string()),
+                CellValue::Integer(30),
+            ]],
+        }));
+        let md = to_markdown(&doc);
+        assert!(md.contains("| Name | Age |"));
+        assert!(md.contains("| Alice | 30 |"));
+    }
+
+    #[test]
+    fn test_round_trip_simple() {
+        let input = "# Hello\n\nThis is a paragraph.";
+        let doc = MarkdownParser::parse(input).unwrap();
+        let output = to_markdown(&doc);
+        assert!(output.contains("# Hello"));
+        assert!(output.contains("This is a paragraph"));
+    }
+
+    #[test]
+    fn test_task_list_parsing() {
+        // GFM task list
+        let doc = MarkdownParser::parse("- [ ] Todo\n- [x] Done").unwrap();
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::List(l) = &doc.nodes[0] {
+            assert_eq!(l.items.len(), 2);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_url_hoisting() {
+        // URLs used multiple times should be auto-referenced
+        let input = "See [link1](https://example.com) and [link2](https://example.com)";
+        let doc = MarkdownParser::parse(input).unwrap();
+        // Should have auto-generated reference for repeated URL
+        assert!(doc.refs.values().any(|v| v == "https://example.com"));
+    }
+}

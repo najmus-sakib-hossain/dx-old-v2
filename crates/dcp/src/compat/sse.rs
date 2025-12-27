@@ -221,7 +221,7 @@ mod tests {
     fn test_sse_event_format_message() {
         let event = SseEvent::message(r#"{"jsonrpc":"2.0","result":{},"id":1}"#.to_string());
         let formatted = event.format();
-        
+
         assert!(formatted.contains("event: message"));
         assert!(formatted.contains(r#"data: {"jsonrpc":"2.0","result":{},"id":1}"#));
         assert!(formatted.ends_with("\n\n"));
@@ -229,11 +229,10 @@ mod tests {
 
     #[test]
     fn test_sse_event_with_id_and_retry() {
-        let event = SseEvent::message("test".to_string())
-            .with_id("42".to_string())
-            .with_retry(5000);
+        let event =
+            SseEvent::message("test".to_string()).with_id("42".to_string()).with_retry(5000);
         let formatted = event.format();
-        
+
         assert!(formatted.contains("id: 42"));
         assert!(formatted.contains("retry: 5000"));
     }
@@ -242,7 +241,7 @@ mod tests {
     fn test_sse_event_multiline_data() {
         let event = SseEvent::message("line1\nline2\nline3".to_string());
         let formatted = event.format();
-        
+
         assert!(formatted.contains("data: line1"));
         assert!(formatted.contains("data: line2"));
         assert!(formatted.contains("data: line3"));
@@ -252,7 +251,7 @@ mod tests {
     fn test_sse_transport_format_response() {
         let mut transport = SseTransport::new();
         let response = transport.format_response(r#"{"result":"ok"}"#);
-        
+
         assert!(response.contains("event: message"));
         assert!(response.contains("id: 1"));
         assert!(response.contains("retry: 3000"));
@@ -263,7 +262,7 @@ mod tests {
     fn test_sse_transport_format_error() {
         let mut transport = SseTransport::new();
         let error = transport.format_error("Something went wrong");
-        
+
         assert!(error.contains("event: error"));
         assert!(error.contains("data: Something went wrong"));
     }
@@ -272,7 +271,7 @@ mod tests {
     fn test_sse_transport_format_ping() {
         let transport = SseTransport::new();
         let ping = transport.format_ping();
-        
+
         assert!(ping.contains("event: ping"));
         assert!(ping.contains("data:"));
     }
@@ -280,7 +279,7 @@ mod tests {
     #[test]
     fn test_sse_transport_headers() {
         let headers = SseTransport::headers();
-        
+
         assert!(headers.contains(&("Content-Type", "text/event-stream")));
         assert!(headers.contains(&("Cache-Control", "no-cache")));
         assert!(headers.contains(&("Connection", "keep-alive")));

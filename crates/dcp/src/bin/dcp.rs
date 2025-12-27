@@ -134,20 +134,20 @@ fn main() {
 
 /// Convert MCP JSON schema to DCP binary format
 fn convert_schema(input: &PathBuf, output: &PathBuf, validate: bool) -> Result<(), String> {
-    use dcp::cli::convert::{McpSchema, convert_mcp_to_dcp};
+    use dcp::cli::convert::{convert_mcp_to_dcp, McpSchema};
     use std::fs;
 
     // Read input file
-    let json_content = fs::read_to_string(input)
-        .map_err(|e| format!("Failed to read input file: {}", e))?;
+    let json_content =
+        fs::read_to_string(input).map_err(|e| format!("Failed to read input file: {}", e))?;
 
     // Parse MCP schema
     let mcp_schema: McpSchema = serde_json::from_str(&json_content)
         .map_err(|e| format!("Failed to parse MCP schema: {}", e))?;
 
     // Convert to DCP
-    let dcp_schema = convert_mcp_to_dcp(&mcp_schema)
-        .map_err(|e| format!("Conversion error: {}", e))?;
+    let dcp_schema =
+        convert_mcp_to_dcp(&mcp_schema).map_err(|e| format!("Conversion error: {}", e))?;
 
     // Serialize to binary
     let binary_data = dcp_schema.to_bytes();
@@ -159,12 +159,14 @@ fn convert_schema(input: &PathBuf, output: &PathBuf, validate: bool) -> Result<(
     }
 
     // Write output file
-    fs::write(output, &binary_data)
-        .map_err(|e| format!("Failed to write output file: {}", e))?;
+    fs::write(output, &binary_data).map_err(|e| format!("Failed to write output file: {}", e))?;
 
     println!("  Input size: {} bytes", json_content.len());
     println!("  Output size: {} bytes", binary_data.len());
-    println!("  Compression ratio: {:.1}x", json_content.len() as f64 / binary_data.len() as f64);
+    println!(
+        "  Compression ratio: {:.1}x",
+        json_content.len() as f64 / binary_data.len() as f64
+    );
 
     Ok(())
 }
@@ -173,8 +175,7 @@ fn convert_schema(input: &PathBuf, output: &PathBuf, validate: bool) -> Result<(
 fn validate_schema(schema_path: &PathBuf) -> Result<(), String> {
     use std::fs;
 
-    let data = fs::read(schema_path)
-        .map_err(|e| format!("Failed to read schema file: {}", e))?;
+    let data = fs::read(schema_path).map_err(|e| format!("Failed to read schema file: {}", e))?;
 
     let schema = dcp::cli::convert::DcpSchema::from_bytes(&data)
         .map_err(|e| format!("Invalid schema: {}", e))?;

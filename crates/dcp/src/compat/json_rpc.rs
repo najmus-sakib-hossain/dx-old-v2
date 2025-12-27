@@ -28,18 +28,13 @@ pub enum JsonRpcParseError {
 }
 
 /// JSON-RPC request ID (can be string, number, or null)
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(untagged)]
 pub enum RequestId {
     String(String),
     Number(i64),
+    #[default]
     Null,
-}
-
-impl Default for RequestId {
-    fn default() -> Self {
-        RequestId::Null
-    }
 }
 
 /// JSON-RPC 2.0 request
@@ -172,7 +167,7 @@ impl JsonRpcError {
     }
 
     // Standard JSON-RPC error codes
-    
+
     /// Parse error (-32700)
     pub fn parse_error() -> Self {
         Self::new(-32700, "Parse error")
@@ -213,20 +208,21 @@ impl JsonRpcParser {
 
     /// Parse a JSON-RPC request from a Value
     pub fn parse_request_value(value: &Value) -> Result<JsonRpcRequest, JsonRpcParseError> {
-        let obj = value.as_object()
-            .ok_or(JsonRpcParseError::InvalidStructure)?;
+        let obj = value.as_object().ok_or(JsonRpcParseError::InvalidStructure)?;
 
         // Check jsonrpc version
-        let version = obj.get("jsonrpc")
+        let version = obj
+            .get("jsonrpc")
             .and_then(|v| v.as_str())
             .ok_or(JsonRpcParseError::MissingVersion)?;
-        
+
         if version != JSONRPC_VERSION {
             return Err(JsonRpcParseError::InvalidVersion);
         }
 
         // Get method
-        let method = obj.get("method")
+        let method = obj
+            .get("method")
             .and_then(|v| v.as_str())
             .ok_or(JsonRpcParseError::MissingMethod)?
             .to_string();
@@ -266,14 +262,14 @@ impl JsonRpcParser {
 
     /// Parse a JSON-RPC response from a Value
     pub fn parse_response_value(value: &Value) -> Result<JsonRpcResponse, JsonRpcParseError> {
-        let obj = value.as_object()
-            .ok_or(JsonRpcParseError::InvalidStructure)?;
+        let obj = value.as_object().ok_or(JsonRpcParseError::InvalidStructure)?;
 
         // Check jsonrpc version
-        let version = obj.get("jsonrpc")
+        let version = obj
+            .get("jsonrpc")
             .and_then(|v| v.as_str())
             .ok_or(JsonRpcParseError::MissingVersion)?;
-        
+
         if version != JSONRPC_VERSION {
             return Err(JsonRpcParseError::InvalidVersion);
         }
@@ -294,8 +290,7 @@ impl JsonRpcParser {
 
         // Get result or error
         let result = obj.get("result").cloned();
-        let error = obj.get("error")
-            .and_then(|e| serde_json::from_value(e.clone()).ok());
+        let error = obj.get("error").and_then(|e| serde_json::from_value(e.clone()).ok());
 
         Ok(JsonRpcResponse {
             jsonrpc: JSONRPC_VERSION.to_string(),
@@ -307,14 +302,12 @@ impl JsonRpcParser {
 
     /// Format a request to JSON string
     pub fn format_request(request: &JsonRpcRequest) -> Result<String, JsonRpcParseError> {
-        serde_json::to_string(request)
-            .map_err(|e| JsonRpcParseError::InvalidJson(e.to_string()))
+        serde_json::to_string(request).map_err(|e| JsonRpcParseError::InvalidJson(e.to_string()))
     }
 
     /// Format a response to JSON string
     pub fn format_response(response: &JsonRpcResponse) -> Result<String, JsonRpcParseError> {
-        serde_json::to_string(response)
-            .map_err(|e| JsonRpcParseError::InvalidJson(e.to_string()))
+        serde_json::to_string(response).map_err(|e| JsonRpcParseError::InvalidJson(e.to_string()))
     }
 }
 
@@ -368,7 +361,8 @@ mod tests {
 
     #[test]
     fn test_format_request() {
-        let request = JsonRpcRequest::new("test", Some(serde_json::json!({"a": 1})), RequestId::Number(42));
+        let request =
+            JsonRpcRequest::new("test", Some(serde_json::json!({"a": 1})), RequestId::Number(42));
         let json = JsonRpcParser::format_request(&request).unwrap();
 
         // Parse it back
@@ -379,10 +373,8 @@ mod tests {
 
     #[test]
     fn test_success_response() {
-        let response = JsonRpcResponse::success(
-            RequestId::Number(1),
-            serde_json::json!({"result": "ok"}),
-        );
+        let response =
+            JsonRpcResponse::success(RequestId::Number(1), serde_json::json!({"result": "ok"}));
 
         assert!(response.is_success());
         assert!(!response.is_error());
@@ -396,10 +388,8 @@ mod tests {
 
     #[test]
     fn test_error_response() {
-        let response = JsonRpcResponse::error(
-            RequestId::Number(1),
-            JsonRpcError::method_not_found(),
-        );
+        let response =
+            JsonRpcResponse::error(RequestId::Number(1), JsonRpcError::method_not_found());
 
         assert!(response.is_error());
         assert!(!response.is_success());

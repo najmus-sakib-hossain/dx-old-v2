@@ -2,8 +2,8 @@
 //!
 //! Feature: dcp-protocol, Property 13: Context Memory Thread Safety
 
-use dcp::{DcpContext, ToolState, ContextLayout, DCPError};
-use dcp::context::{MAX_TOOL_STATES, CONTEXT_MAGIC};
+use dcp::context::{CONTEXT_MAGIC, MAX_TOOL_STATES};
+use dcp::{ContextLayout, DCPError, DcpContext, ToolState};
 use proptest::prelude::*;
 use std::sync::Arc;
 use std::thread;
@@ -11,10 +11,10 @@ use std::thread;
 /// Strategy to generate a random ToolState
 fn arb_tool_state() -> impl Strategy<Value = ToolState> {
     (
-        1u32..=65535,           // tool_id (non-zero)
-        any::<u32>(),           // flags
-        any::<u64>(),           // last_invoked
-        any::<[u8; 24]>(),      // data
+        1u32..=65535,      // tool_id (non-zero)
+        any::<u32>(),      // flags
+        any::<u64>(),      // last_invoked
+        any::<[u8; 24]>(), // data
     )
         .prop_map(|(tool_id, flags, last_invoked, data)| ToolState {
             tool_id,
@@ -298,8 +298,5 @@ fn test_concurrent_message_count() {
         handle.join().unwrap();
     }
 
-    assert_eq!(
-        ctx.message_count(),
-        (num_threads * increments_per_thread) as u64
-    );
+    assert_eq!(ctx.message_count(), (num_threads * increments_per_thread) as u64);
 }

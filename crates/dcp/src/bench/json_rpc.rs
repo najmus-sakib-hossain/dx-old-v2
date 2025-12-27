@@ -98,9 +98,7 @@ pub fn estimate_binary_size(value: &Value) -> usize {
         Value::Null => 0,
         Value::Bool(_) => 1,
         Value::Number(n) => {
-            if n.is_i64() {
-                8
-            } else if n.is_f64() {
+            if n.is_i64() || n.is_f64() {
                 8
             } else {
                 4
@@ -111,10 +109,7 @@ pub fn estimate_binary_size(value: &Value) -> usize {
             4 + arr.iter().map(estimate_binary_size).sum::<usize>() // length + elements
         }
         Value::Object(obj) => {
-            4 + obj
-                .iter()
-                .map(|(k, v)| 1 + k.len() + estimate_binary_size(v))
-                .sum::<usize>()
+            4 + obj.iter().map(|(k, v)| 1 + k.len() + estimate_binary_size(v)).sum::<usize>()
         }
     }
 }

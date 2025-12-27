@@ -140,13 +140,7 @@ impl FieldDef {
     }
 
     /// Create an enum field with valid range
-    pub fn new_enum(
-        name: &'static str,
-        offset: u16,
-        size: u16,
-        min: u8,
-        max: u8,
-    ) -> Self {
+    pub fn new_enum(name: &'static str, offset: u16, size: u16, min: u8, max: u8) -> Self {
         Self {
             name,
             field_type: ArgType::I32, // Enums are represented as integers
@@ -192,14 +186,8 @@ mod tests {
         assert!(SchemaValidator::validate_enum(&field, 3).is_ok());
         assert!(SchemaValidator::validate_enum(&field, 5).is_ok());
 
-        assert_eq!(
-            SchemaValidator::validate_enum(&field, 0),
-            Err(DCPError::ValidationFailed)
-        );
-        assert_eq!(
-            SchemaValidator::validate_enum(&field, 6),
-            Err(DCPError::ValidationFailed)
-        );
+        assert_eq!(SchemaValidator::validate_enum(&field, 0), Err(DCPError::ValidationFailed));
+        assert_eq!(SchemaValidator::validate_enum(&field, 6), Err(DCPError::ValidationFailed));
     }
 
     #[test]

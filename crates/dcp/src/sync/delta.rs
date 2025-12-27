@@ -3,8 +3,8 @@
 //! Provides efficient incremental state updates using XOR differences
 //! with run-length encoding for sparse changes.
 
-use blake3;
 use crate::DCPError;
+use blake3;
 
 /// XOR delta for state synchronization
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +25,7 @@ impl XorDelta {
         // Compute XOR difference
         let max_len = prev.len().max(new.len());
         let mut xor = Vec::with_capacity(max_len);
-        
+
         for i in 0..max_len {
             let prev_byte = prev.get(i).copied().unwrap_or(0);
             let new_byte = new.get(i).copied().unwrap_or(0);
@@ -87,7 +87,6 @@ impl XorDelta {
     }
 }
 
-
 /// Run-length encode a byte slice
 /// Format: [count, value] pairs where count is 1-255
 /// For runs > 255, multiple pairs are used
@@ -104,9 +103,9 @@ fn rle_compress(data: &[u8]) -> Vec<u8> {
         let mut count = 1u8;
 
         // Count consecutive identical bytes (max 255)
-        while i + (count as usize) < data.len() 
-            && data[i + (count as usize)] == value 
-            && count < 255 
+        while i + (count as usize) < data.len()
+            && data[i + (count as usize)] == value
+            && count < 255
         {
             count += 1;
         }
@@ -127,11 +126,11 @@ fn rle_decompress(data: &[u8]) -> Vec<u8> {
     while i + 1 < data.len() {
         let count = data[i] as usize;
         let value = data[i + 1];
-        
+
         for _ in 0..count {
             result.push(value);
         }
-        
+
         i += 2;
     }
 
@@ -197,10 +196,10 @@ mod tests {
         new[500] = 1; // Single byte change
 
         let delta = XorDelta::compute(&prev, &new);
-        
+
         // Delta should be smaller than full state
         assert!(delta.is_sparse(new.len()));
-        
+
         let result = delta.apply(&prev).unwrap();
         assert_eq!(result, new);
     }
@@ -211,11 +210,11 @@ mod tests {
         let new = b"world";
 
         let delta = XorDelta::compute(prev, new);
-        
+
         // Try to apply to wrong state
         let wrong_state = b"wrong";
         let result = delta.apply(wrong_state);
-        
+
         assert_eq!(result, Err(DCPError::HashMismatch));
     }
 
@@ -269,7 +268,7 @@ mod tests {
         let new = b"world";
 
         let delta = XorDelta::compute(prev, new);
-        
+
         assert!(delta.verify_prev_hash(prev));
         assert!(!delta.verify_prev_hash(new));
     }

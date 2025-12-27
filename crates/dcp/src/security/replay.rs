@@ -45,10 +45,7 @@ impl NonceStore {
 
     /// Get the current timestamp in seconds since UNIX epoch
     pub fn current_timestamp() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_secs()
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO).as_secs()
     }
 
     /// Check if a timestamp is expired
@@ -89,9 +86,7 @@ impl NonceStore {
     /// Remove expired nonces from the store
     pub fn cleanup_expired(&mut self) {
         let now = Self::current_timestamp();
-        self.nonces.retain(|_, &mut ts| {
-            now.saturating_sub(ts) <= self.expiration_secs
-        });
+        self.nonces.retain(|_, &mut ts| now.saturating_sub(ts) <= self.expiration_secs);
     }
 
     /// Get the number of tracked nonces
@@ -130,10 +125,7 @@ mod tests {
         assert_eq!(store.len(), 1);
 
         // Reuse should fail
-        assert_eq!(
-            store.check_nonce(12345, now),
-            Err(SecurityError::ReplayAttack)
-        );
+        assert_eq!(store.check_nonce(12345, now), Err(SecurityError::ReplayAttack));
 
         // Different nonce should succeed
         assert!(store.check_nonce(67890, now).is_ok());
@@ -150,10 +142,7 @@ mod tests {
 
         // Old timestamp should fail
         let old = now.saturating_sub(120); // 2 minutes ago
-        assert_eq!(
-            store.check_nonce(2, old),
-            Err(SecurityError::ExpiredTimestamp)
-        );
+        assert_eq!(store.check_nonce(2, old), Err(SecurityError::ExpiredTimestamp));
     }
 
     #[test]
@@ -182,10 +171,7 @@ mod tests {
         assert!(store.check_nonce(1, now + 30).is_ok());
 
         // Far in the future should fail
-        assert_eq!(
-            store.check_nonce(2, now + 120),
-            Err(SecurityError::ExpiredTimestamp)
-        );
+        assert_eq!(store.check_nonce(2, now + 120), Err(SecurityError::ExpiredTimestamp));
     }
 
     #[test]
