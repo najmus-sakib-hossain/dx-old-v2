@@ -4,9 +4,22 @@
 
 use std::path::PathBuf;
 
+// Export all modules
+pub mod binary;
+pub mod cache;
+pub mod config;
+pub mod core;
+pub mod datasource;
+pub mod generator;
+pub mod header;
+pub mod parser;
+pub mod platform;
+pub mod telemetry;
+pub mod watcher;
+
 /// Re-export commonly used items
 pub mod prelude {
-    // Add commonly used items here
+    pub use crate::binary::*;
 }
 
 /// Compile CSS from input to output (placeholder implementation)

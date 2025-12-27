@@ -1,7 +1,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use colored::*;
-use forge::{context, server, storage, watcher_legacy, daemon::{DaemonServer, DaemonConfig, ForgeDaemon}};
+use dx_forge::{context, server, storage, watcher_legacy, daemon::{DaemonServer, DaemonConfig, ForgeDaemon}};
 use std::path::PathBuf;
 use tracing_appender::rolling;
 use tracing_subscriber::prelude::*;
@@ -354,7 +354,7 @@ async fn main() -> Result<()> {
             component,
             force: _,
         } => {
-            use forge::context::ComponentStateManager;
+            use dx_forge::context::ComponentStateManager;
 
             let forge_dir = std::env::current_dir()?.join(".dx/forge");
             let state_mgr = ComponentStateManager::new(&forge_dir)?;
@@ -389,7 +389,7 @@ async fn main() -> Result<()> {
         }
 
         Commands::Components { verbose } => {
-            use forge::context::ComponentStateManager;
+            use dx_forge::context::ComponentStateManager;
 
             let forge_dir = std::env::current_dir()?.join(".dx/forge");
             let state_mgr = ComponentStateManager::new(&forge_dir)?;
@@ -445,7 +445,7 @@ async fn main() -> Result<()> {
             name,
             version,
         } => {
-            use forge::context::ComponentStateManager;
+            use dx_forge::context::ComponentStateManager;
 
             let forge_dir = std::env::current_dir()?.join(".dx/forge");
             let mut state_mgr = ComponentStateManager::new(&forge_dir)?;
@@ -478,8 +478,12 @@ async fn main() -> Result<()> {
                     }
 
                     // Set environment variables for ports
-                    std::env::set_var("DX_FORGE_WS_PORT", port.to_string());
-                    std::env::set_var("DX_FORGE_IPC_PORT", ipc_port.to_string());
+                    // SAFETY: We're setting environment variables before spawning any threads
+                    // and this is the main entry point of the CLI
+                    unsafe {
+                        std::env::set_var("DX_FORGE_WS_PORT", port.to_string());
+                        std::env::set_var("DX_FORGE_IPC_PORT", ipc_port.to_string());
+                    }
 
                     if foreground {
                         // Run in foreground

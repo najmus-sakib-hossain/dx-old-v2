@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 use std::time::{Duration, Instant};
 
-use dx_db_teleport::{QueryCache, RegisteredQuery, hash_params, hash_value};
+use dx_www_db_teleport::{QueryCache, RegisteredQuery, hash_params, hash_value};
 
 // ============================================================================
 // Property 18: Cache Consistency
