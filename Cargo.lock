@@ -2424,6 +2424,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dx-safety"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "dx-serializer"
 version = "0.1.0"
 dependencies = [
@@ -2431,6 +2438,7 @@ dependencies = [
  "bytes",
  "console_error_panic_hook",
  "criterion",
+ "dx-safety",
  "io-uring 0.7.11",
  "lz4_flex",
  "memchr",
@@ -2741,6 +2749,7 @@ dependencies = [
  "console_error_panic_hook",
  "dx-www-core",
  "dx-www-dom",
+ "proptest",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -2794,6 +2803,7 @@ version = "0.1.0"
 dependencies = [
  "bitflags 2.10.0",
  "crossbeam-deque",
+ "dx-safety",
  "futures",
  "io-uring 0.6.4",
  "libc",

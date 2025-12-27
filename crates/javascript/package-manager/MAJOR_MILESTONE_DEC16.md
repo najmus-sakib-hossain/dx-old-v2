@@ -193,7 +193,7 @@ bench-nested-math.js:   8.9ms vs 54.1ms = 6.1x faster ✅
 ### Remaining (13 tasks)
 - Task 10: dx-pkg-cache (intelligent caching)
 - Task 12: dx-pkg-install (installer orchestration)
-- Task 14: dx-pkg-workspace (monorepo support)
+- Task 14: dx-pkg-workspace (workspace support)
 - Task 15: dx-pkg-audit (security scanner)
 - Task 16: dx-pkg-build (build integration)
 - Task 17: dx-pkg-cli (commands: install, add, remove)
@@ -306,7 +306,7 @@ let results = verifier.verify_batch(packages);
 3. **Task 10:** dx-pkg-cache (intelligent caching)
 
 ### Medium Priority (Next Week)
-4. **Task 14:** dx-pkg-workspace (monorepo)
+4. **Task 14:** dx-pkg-workspace (workspace)
 5. **Task 15:** dx-pkg-audit (security)
 6. **Task 16:** dx-pkg-build (integration)
 

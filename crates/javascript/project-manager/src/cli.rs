@@ -1,6 +1,6 @@
 //! CLI Module
 //!
-//! Command-line interface for dx-monorepo workspace management.
+//! Command-line interface for dx-project-manager workspace management.
 
 use crate::affected::AffectedDetector;
 use crate::bag::AffectedGraphData;
@@ -189,13 +189,13 @@ impl Cli {
     /// Initialize workspace (Task 25.1)
     fn cmd_init(&mut self) -> CliResult {
         // Check if already initialized
-        let manifest_path = self.cwd.join(".dx-monorepo").join("workspace.bwm");
+        let manifest_path = self.cwd.join(".dx-project-manager").join("workspace.bwm");
         if manifest_path.exists() {
             return CliResult::error(1, "Workspace already initialized");
         }
 
         // Create workspace directory
-        let workspace_dir = self.cwd.join(".dx-monorepo");
+        let workspace_dir = self.cwd.join(".dx-project-manager");
         if let Err(e) = std::fs::create_dir_all(&workspace_dir) {
             return CliResult::error(1, format!("Failed to create workspace directory: {}", e));
         }
@@ -211,14 +211,14 @@ impl Cli {
     fn cmd_run(&mut self, task: &str, filter: Option<&str>) -> CliResult {
         // Load workspace if not loaded
         if !self.workspace.is_loaded() {
-            let manifest_path = self.cwd.join(".dx-monorepo").join("workspace.bwm");
+            let manifest_path = self.cwd.join(".dx-project-manager").join("workspace.bwm");
             if let Err(e) = self.workspace.load(&manifest_path) {
                 return CliResult::error(1, format!("Failed to load workspace: {}", e));
             }
         }
 
         // Load task graph
-        let graph_path = self.cwd.join(".dx-monorepo").join("tasks.btg");
+        let graph_path = self.cwd.join(".dx-project-manager").join("tasks.btg");
         if let Err(e) = self.executor.load(&graph_path) {
             return CliResult::error(1, format!("Failed to load task graph: {}", e));
         }
@@ -254,7 +254,7 @@ impl Cli {
     fn cmd_affected(&mut self, base: Option<&str>, head: Option<&str>) -> CliResult {
         // Load workspace if not loaded
         if !self.workspace.is_loaded() {
-            let manifest_path = self.cwd.join(".dx-monorepo").join("workspace.bwm");
+            let manifest_path = self.cwd.join(".dx-project-manager").join("workspace.bwm");
             if let Err(e) = self.workspace.load(&manifest_path) {
                 return CliResult::error(1, format!("Failed to load workspace: {}", e));
             }
@@ -289,7 +289,7 @@ impl Cli {
     fn cmd_ghost(&mut self) -> CliResult {
         // Load workspace if not loaded
         if !self.workspace.is_loaded() {
-            let manifest_path = self.cwd.join(".dx-monorepo").join("workspace.bwm");
+            let manifest_path = self.cwd.join(".dx-project-manager").join("workspace.bwm");
             if let Err(e) = self.workspace.load(&manifest_path) {
                 return CliResult::error(1, format!("Failed to load workspace: {}", e));
             }
@@ -322,7 +322,7 @@ impl Cli {
     fn cmd_watch(&mut self, task: &str) -> CliResult {
         // Load workspace if not loaded
         if !self.workspace.is_loaded() {
-            let manifest_path = self.cwd.join(".dx-monorepo").join("workspace.bwm");
+            let manifest_path = self.cwd.join(".dx-project-manager").join("workspace.bwm");
             if let Err(e) = self.workspace.load(&manifest_path) {
                 return CliResult::error(1, format!("Failed to load workspace: {}", e));
             }
@@ -354,7 +354,7 @@ impl Cli {
     fn cmd_cache(&mut self, subcommand: CacheSubcommand) -> CliResult {
         // Initialize cache if needed
         if self.cache.is_none() {
-            let cache_dir = self.cwd.join(".dx-monorepo").join("cache");
+            let cache_dir = self.cwd.join(".dx-project-manager").join("cache");
             self.cache = Some(CacheManager::new(cache_dir, 1024 * 1024 * 1024));
             // 1GB
         }
@@ -376,10 +376,10 @@ impl Cli {
 
     /// Show help
     fn cmd_help(&self) -> CliResult {
-        let help = r#"dx-monorepo - Binary-first monorepo management
+        let help = r#"dx-project-manager - Binary-first project management
 
 USAGE:
-    dx-monorepo <COMMAND> [OPTIONS]
+    dx-project-manager <COMMAND> [OPTIONS]
 
 COMMANDS:
     init                Initialize workspace
@@ -397,21 +397,21 @@ COMMANDS:
     version             Show version information
 
 EXAMPLES:
-    dx-monorepo init
-    dx-monorepo run build
-    dx-monorepo run test --filter=@myorg/*
-    dx-monorepo affected --base=main
-    dx-monorepo ghost
-    dx-monorepo watch build
-    dx-monorepo cache status
-    dx-monorepo cache clear
+    dx-project-manager init
+    dx-project-manager run build
+    dx-project-manager run test --filter=@myorg/*
+    dx-project-manager affected --base=main
+    dx-project-manager ghost
+    dx-project-manager watch build
+    dx-project-manager cache status
+    dx-project-manager cache clear
 "#;
         CliResult::success(help)
     }
 
     /// Show version
     fn cmd_version(&self) -> CliResult {
-        CliResult::success(format!("dx-monorepo {}", env!("CARGO_PKG_VERSION")))
+        CliResult::success(format!("dx-project-manager {}", env!("CARGO_PKG_VERSION")))
     }
 
     // Helper methods
@@ -754,7 +754,7 @@ mod tests {
         let cli = Cli::new();
         let result = cli.cmd_help();
         assert_eq!(result.exit_code, 0);
-        assert!(result.message.contains("dx-monorepo"));
+        assert!(result.message.contains("dx-project-manager"));
         assert!(result.message.contains("COMMANDS"));
     }
 
@@ -763,7 +763,7 @@ mod tests {
         let cli = Cli::new();
         let result = cli.cmd_version();
         assert_eq!(result.exit_code, 0);
-        assert!(result.message.contains("dx-monorepo"));
+        assert!(result.message.contains("dx-project-manager"));
     }
 
     #[test]

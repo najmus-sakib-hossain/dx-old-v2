@@ -37,7 +37,7 @@
 - [ ] Task 10: Test registry server
 - [ ] Task 12: Markov model training
 - [ ] Task 14: FUSE filesystem (optional)
-- [ ] Task 15: Workspace/monorepo support
+- [ ] Task 15: Workspace support
 - [ ] Task 16: Security audit scanner
 - [ ] Task 18-20: Testing & optimization
 - [ ] Task 21-24: Launch prep

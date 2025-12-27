@@ -1,4 +1,4 @@
-//! Property-based tests for dx-js-monorepo
+//! Property-based tests for dx-js-project-manager
 //!
 //! These tests validate universal correctness properties using proptest.
 

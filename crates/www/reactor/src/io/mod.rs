@@ -12,8 +12,14 @@ pub mod uring;
 #[cfg(target_os = "linux")]
 pub mod epoll;
 
+#[cfg(target_os = "linux")]
+pub mod safe_epoll;
+
 #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd"))]
 pub mod kqueue;
+
+#[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd"))]
+pub mod safe_kqueue;
 
 #[cfg(target_os = "windows")]
 pub mod iocp;

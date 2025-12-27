@@ -40,11 +40,11 @@ The `javascript` workspace contains a suite of Rust-based tools for JavaScript a
 |-------|-------------|
 | [compatibility](./compatibility) | Node.js and Bun API compatibility layers |
 
-### Monorepo
+### Project Manager
 
 | Crate | Description |
 |-------|-------------|
-| [monorepo](./monorepo) | Binary-first monorepo management system |
+| [project-manager](./project-manager) | Binary-first project management system |
 
 ## Features
 

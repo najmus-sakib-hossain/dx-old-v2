@@ -19,6 +19,9 @@ num_cpus = "1.16"
 parking_lot = "0.12"
 crossbeam-deque = "0.8"
 
+# Safety utilities
+dx-safety = { path = "../../dx-safety" }
+
 # Async
 futures = "0.3"
 

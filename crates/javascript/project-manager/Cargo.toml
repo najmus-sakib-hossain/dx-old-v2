@@ -1,23 +1,23 @@
 [package]
-name = "dx-js-monorepo"
+name = "dx-js-project-manager"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
-description = "Binary-first monorepo management system with 30-100x performance improvements"
+description = "Binary-first project management system with 30-100x performance improvements"
 repository.workspace = true
-documentation = "https://docs.rs/dx-js-monorepo"
-keywords = ["monorepo", "workspace", "binary", "performance", "task-runner"]
+documentation = "https://docs.rs/dx-js-project-manager"
+keywords = ["project-manager", "workspace", "binary", "performance", "task-runner"]
 categories = ["development-tools", "command-line-utilities"]
 readme = "README.md"
 license.workspace = true
 
 [lib]
-name = "dx_js_monorepo"
+name = "dx_js_project_manager"
 path = "src/lib.rs"
 
 [[bin]]
-name = "dx-monorepo"
-path = "src/bin/dx-monorepo.rs"
+name = "dx-project-manager"
+path = "src/bin/dx-project-manager.rs"
 
 [dependencies]
 # Zero-copy memory mapping

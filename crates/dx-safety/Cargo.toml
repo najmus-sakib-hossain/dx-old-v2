@@ -1,0 +1,19 @@
+[package]
+name = "dx-safety"
+version.workspace = true
+edition = "2021"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core safety validation utilities for zero-copy operations"
+keywords = ["safety", "validation", "bounds-checking", "alignment", "no_std"]
+categories = ["no-std", "memory-management"]
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1.4"

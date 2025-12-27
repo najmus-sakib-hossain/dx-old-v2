@@ -1,6 +1,6 @@
-//! # dx-js-monorepo
+//! # dx-js-project-manager
 //!
-//! Binary-first monorepo management system achieving 30-100x performance improvements
+//! Binary-first project management system achieving 30-100x performance improvements
 //! over traditional JSON-based tools (pnpm workspaces, Turborepo).
 //!
 //! ## Architecture

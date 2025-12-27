@@ -1,4 +1,4 @@
-//! Core types for dx-js-monorepo
+//! Core types for dx-js-project-manager
 //!
 //! Defines shared data structures used across all components.
 

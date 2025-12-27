@@ -250,7 +250,7 @@ impl BuildWatcher {
 }
 ```
 
-### Task 14: dx-pkg-workspace (Monorepo)
+### Task 14: dx-pkg-workspace (Workspace)
 **Impact:** Essential for large projects  
 **Effort:** 8 hours
 
@@ -344,7 +344,7 @@ impl SecurityAuditor {
 - **Cold install:** 30-40x faster
 - **Warm cache:** 100-150x faster ✅
 - **Incremental:** 200-500x faster ✅
-- **Large monorepos:** 50-80x faster ✅
+- **Large workspaces:** 50-80x faster ✅
 
 ---
 
@@ -371,7 +371,7 @@ impl SecurityAuditor {
 | Warm | 10s | **150ms** | **66x** ✅ |
 | Incremental | 5s | **50ms** | **100x** ✅ |
 
-### Monorepo (1000+ packages)
+### Workspace (1000+ packages)
 | Scenario | Bun | DX | Speedup |
 |----------|-----|-----|---------|
 | Cold | 120s | **3s** | **40x** ✅ |

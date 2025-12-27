@@ -21,6 +21,7 @@ path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+dx-safety = { path = "../dx-safety" }
 bytemuck = { version = "1.18", features = ["derive"] }
 bytes = "1.5"
 rustc-hash = "1.1"

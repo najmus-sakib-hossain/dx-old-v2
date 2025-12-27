@@ -1,4 +1,4 @@
-//! dx-pkg-workspace: Monorepo Support
+//! dx-pkg-workspace: Workspace Support
 //!
 //! Features:
 //! - Workspace detection

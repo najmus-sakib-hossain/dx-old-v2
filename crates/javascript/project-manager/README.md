@@ -1,6 +1,6 @@
-# dx-js-monorepo
+# dx-js-project-manager
 
-Binary-first monorepo management system achieving 30-100x performance improvements over traditional JSON-based tools.
+Binary-first project management system achieving 30-100x performance improvements over traditional JSON-based tools.
 
 ## Features
 
@@ -23,7 +23,7 @@ Binary-first monorepo management system achieving 30-100x performance improvemen
 ## Usage
 
 ```rust
-use dx_js_monorepo::{WorkspaceManager, TaskExecutor};
+use dx_js_project_manager::{WorkspaceManager, TaskExecutor};
 
 // Load workspace
 let mut workspace = WorkspaceManager::new();

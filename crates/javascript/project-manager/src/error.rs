@@ -1,6 +1,6 @@
-//! Error types for dx-js-monorepo
+//! Error types for dx-js-project-manager
 //!
-//! Defines all error types used throughout the monorepo management system.
+//! Defines all error types used throughout the project management system.
 
 use std::path::PathBuf;
 use thiserror::Error;

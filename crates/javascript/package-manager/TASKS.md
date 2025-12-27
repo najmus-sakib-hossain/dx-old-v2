@@ -24,7 +24,7 @@ Initialize Cargo workspace at `/crates/dx-package-manager` with 12 specialized c
 - `dx-pkg-verify` - SIMD integrity verification
 - `dx-pkg-link` - Instant linking (reflinks/CoW)
 - `dx-pkg-audit` - Security scanner
-- `dx-pkg-workspace` - Monorepo support
+- `dx-pkg-workspace` - Workspace support
 - `dx-pkg-compat` - npm compatibility layer
 - `dx-pkg-cli` - Command-line interface
 
@@ -737,12 +737,12 @@ Create FUSE filesystem that mounts packages as virtual `node_modules` for true z
 
 ---
 
-### ⏳ Task 15: Implement dx-pkg-workspace (monorepo support)
+### ⏳ Task 15: Implement dx-pkg-workspace (workspace support)
 **Status:** NOT STARTED  
 **Priority:** MEDIUM
 
 **Description:**
-Add monorepo/workspace support for multi-package projects (like npm workspaces, yarn workspaces).
+Add workspace support for multi-package projects (like npm workspaces, yarn workspaces).
 
 **Key Components:**
 1. **Workspace Detection:**

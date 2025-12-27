@@ -33,6 +33,7 @@ pub mod builder;
 pub mod deserialize;
 pub mod format;
 pub mod header;
+pub mod safe_deserialize;
 pub mod simd;
 pub mod slot;
 pub mod traits;
@@ -50,6 +51,8 @@ pub mod simd512;
 // Property tests
 #[cfg(test)]
 mod machine_props;
+#[cfg(test)]
+mod safe_deserialize_props;
 
 // Core exports
 pub use builder::DxZeroBuilder;
@@ -58,6 +61,7 @@ pub use format::{detect_format, parse_auto, DxFormat, FormatMode};
 pub use header::{
     DxZeroHeader, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE, FLAG_LITTLE_ENDIAN,
 };
+pub use safe_deserialize::{DeserializeError, SafeDeserializer};
 pub use slot::{DxZeroSlot, HEAP_MARKER, INLINE_MARKER, MAX_INLINE_SIZE};
 pub use traits::{DxZeroDeserialize, DxZeroSerialize};
 pub use types::DxZeroError;
