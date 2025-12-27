@@ -13,18 +13,18 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - Add dependencies: `bytemuck`, `blake3`, `ed25519-dalek`, `proptest`
     - _Requirements: 1.1, 8.2_
 
-  - [-] 1.2 Implement BinaryMessageEnvelope struct
+  - [x] 1.2 Implement BinaryMessageEnvelope struct
     - Create `src/binary/envelope.rs` with 8-byte packed struct
     - Implement `from_bytes()` with O(1) pointer casting
     - Implement `as_bytes()` for zero-copy serialization
     - Add MessageType enum and Flags constants
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-  - [ ] 1.3 Write property test for BinaryMessageEnvelope round-trip
+  - [-] 1.3 Write property test for BinaryMessageEnvelope round-trip
     - **Property 1: Binary Struct Round-Trip (partial)**
     - **Validates: Requirements 1.1**
 
-  - [ ] 1.4 Implement HbtpHeader struct
+  - [x] 1.4 Implement HbtpHeader struct
     - Create `src/binary/hbtp.rs` with 20-byte packed struct
     - Include magic, version, msg_type, flags, stream_id, length, checksum
     - Implement CRC32 checksum calculation and verification
@@ -35,19 +35,19 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - **Property 11: HBTP Checksum Integrity**
     - **Validates: Requirements 8.2, 8.5**
 
-- [ ] 2. Implement tool invocation and schema types
-  - [ ] 2.1 Implement ToolInvocation struct
+- [-] 2. Implement tool invocation and schema types
+  - [x] 2.1 Implement ToolInvocation struct
     - Create `src/binary/invocation.rs` with tool_id, arg_layout, args_offset, args_len
     - Implement ArgType enum for argument type encoding
     - Add argument layout bitfield encoding/decoding
     - _Requirements: 2.3_
 
-  - [ ] 2.2 Implement StreamChunk struct
+  - [x] 2.2 Implement StreamChunk struct
     - Create `src/binary/stream.rs` with sequence, flags, len
     - Add chunk flag constants (FIRST, CONTINUE, LAST, ERROR)
     - _Requirements: 5.3_
 
-  - [ ] 2.3 Implement SignedToolDef and SignedInvocation structs
+  - [x] 2.3 Implement SignedToolDef and SignedInvocation structs
     - Create `src/binary/signed.rs` with Ed25519 signature fields
     - Include tool_id, schema_hash, capabilities, signature, public_key
     - Add nonce and timestamp for replay protection
@@ -60,14 +60,14 @@ This implementation plan creates a Rust project called `dcp` that implements the
 - [ ] 3. Checkpoint - Core binary types complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Implement protocol layer
-  - [ ] 4.1 Implement DCPError enum
+- [-] 4. Implement protocol layer
+  - [x] 4.1 Implement DCPError enum
     - Create `src/error.rs` with all error variants
     - Add SecurityError enum for security-specific errors
     - Implement ErrorResponse binary format
     - _Requirements: 3.5, 4.5_
 
-  - [ ] 4.2 Implement message parsing and validation
+  - [x] 4.2 Implement message parsing and validation
     - Create `src/protocol/parser.rs` for envelope parsing
     - Add message type dispatch logic
     - Implement flag extraction helpers
@@ -77,7 +77,7 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - **Property 2: Message Parsing Correctness**
     - **Validates: Requirements 1.2, 1.3, 1.4**
 
-  - [ ] 4.4 Implement schema validation
+  - [x] 4.4 Implement schema validation
     - Create `src/protocol/schema.rs` with ToolSchema, InputSchema, FieldDef
     - Add bitmask-based required field validation
     - Add range-based enum validation
@@ -87,8 +87,8 @@ This implementation plan creates a Rust project called `dcp` that implements the
     - **Property 5: Schema Validation Correctness**
     - **Validates: Requirements 3.2, 3.3**
 
-- [ ] 5. Implement Binary Trie Router
-  - [ ] 5.1 Implement BinaryTrieRouter struct
+- [-] 5. Implement Binary Trie Router
+  - [-] 5.1 Implement BinaryTrieRouter struct
     - Create `src/dispatch/router.rs` with handler array
     - Add name_to_id HashMap for MCP compatibility
     - Implement O(1) dispatch by tool_id

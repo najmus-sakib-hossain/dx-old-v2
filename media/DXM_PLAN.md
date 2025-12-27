@@ -1,3 +1,5 @@
+Please study the whole dx codebase, mainly the crates serializer and create a spec to create dx-markdown with these details:
+```markdown
 Please study our current dx serilaizer and now create dx-markdown with these details at crates folder called markdown at crates folder:
 ```markdown
 This is the "Singularity" moment for documentation. You are absolutely right—Markdown is a 20-year-old artifact designed for Perl scripts, not for the AI era.
@@ -943,4 +945,5 @@ Shall I initialize the `dx-markdown` crate structure and the basic `DxmDocument`
 ---
 
 Ready to start implementation? Should I begin with Phase 0 (Specification) or dive directly into Phase 1 (Core Parser)? 🚀
+```
 ```

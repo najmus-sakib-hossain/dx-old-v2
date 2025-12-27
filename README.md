@@ -1116,9 +1116,3 @@ Welcome to the future. Welcome to **Dx.**
 **Star this repo if Dx excites you! ⭐**  
 **Follow our progress as we march toward the January 1, 2026 launch.**
 
-Please move crates crate-lint and dx-safety folder to crates/dx/ folder
-
-Please study the whole dx codebase, mainly the crates serializer and create a spec to create dx-markdown with these details:
-```markdown
-
-```
