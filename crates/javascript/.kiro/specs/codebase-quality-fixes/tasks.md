@@ -214,28 +214,28 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - **Property 12: Promise.race Semantics**
     - **Validates: Requirements 7.2**
 
-- [ ] 14. Fix Immortal Cache
-  - [ ] 14.1 Implement cache loading from disk
+- [x] 14. Fix Immortal Cache
+  - [x] 14.1 Implement cache loading from disk
     - Deserialize compiled modules from cache files
     - Validate cache header before loading
     - _Requirements: 8.1_
-  - [ ] 14.2 Implement cache invalidation on source change
+  - [x] 14.2 Implement cache invalidation on source change
     - Detect source file changes via hash
     - Recompile and update cache when changed
     - _Requirements: 8.2_
-  - [ ] 14.3 Implement cache corruption recovery
+  - [x] 14.3 Implement cache corruption recovery
     - Detect corrupted cache entries
     - Recompile and rebuild on corruption
     - _Requirements: 8.3_
-  - [ ] 14.4 Add cache hit rate logging
+  - [x] 14.4 Add cache hit rate logging
     - Log cache statistics in verbose mode
     - _Requirements: 8.4_
-  - [ ] 14.5 Write property test for cache round-trip
+  - [x] 14.5 Write property test for cache round-trip
     - **Property 13: Cache Round-Trip**
     - **Validates: Requirements 8.1, 8.2, 8.5**
 
-- [ ] 15. Implement Compiler Optimizations
-  - [ ] 15.1 Implement constant folding
+- [-] 15. Implement Compiler Optimizations
+  - [-] 15.1 Implement constant folding
     - Evaluate constant expressions at compile time
     - Replace with result constant
     - _Requirements: 9.2_

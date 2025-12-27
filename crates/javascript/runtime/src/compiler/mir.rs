@@ -2,10 +2,11 @@
 
 use crate::compiler::type_solver::TypedAST;
 use crate::error::DxResult;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// A complete typed MIR program
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedMIR {
     pub functions: Vec<TypedFunction>,
     pub globals: Vec<TypedGlobal>,
@@ -14,7 +15,7 @@ pub struct TypedMIR {
 }
 
 /// A function with all types resolved
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedFunction {
     pub id: FunctionId,
     pub name: String,
@@ -25,14 +26,14 @@ pub struct TypedFunction {
     pub is_pure: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedParam {
     pub name: String,
     pub ty: Type,
     pub index: u32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedLocal {
     pub name: String,
     pub ty: Type,
@@ -40,7 +41,7 @@ pub struct TypedLocal {
 }
 
 /// A basic block with typed instructions
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedBlock {
     pub id: BlockId,
     pub instructions: Vec<TypedInstruction>,
@@ -48,7 +49,7 @@ pub struct TypedBlock {
 }
 
 /// A typed instruction
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum TypedInstruction {
     /// Constant value
     Const { dest: LocalId, value: Constant },
@@ -178,7 +179,7 @@ pub enum TypedInstruction {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Terminator {
     Return(Option<LocalId>),
     Goto(BlockId),
@@ -190,7 +191,7 @@ pub enum Terminator {
     Unreachable,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Type {
     Primitive(PrimitiveType),
     Object(TypeId),
@@ -200,7 +201,7 @@ pub enum Type {
     Never,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PrimitiveType {
     I32,
     I64,
@@ -211,27 +212,27 @@ pub enum PrimitiveType {
     Undefined,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypeLayout {
     pub size: u32,
     pub alignment: u32,
     pub fields: Vec<FieldLayout>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FieldLayout {
     pub name: String,
     pub offset: u32,
     pub ty: Type,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionSignature {
     pub params: Vec<Type>,
     pub return_type: Box<Type>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Constant {
     I32(i32),
     I64(i64),
@@ -242,7 +243,7 @@ pub enum Constant {
     Undefined,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum BinOpKind {
     Add,
     Sub,
@@ -260,19 +261,19 @@ pub enum BinOpKind {
 }
 
 // ID types
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FunctionId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlockId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct LocalId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TypeId(pub u32);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedGlobal {
     pub name: String,
     pub ty: Type,

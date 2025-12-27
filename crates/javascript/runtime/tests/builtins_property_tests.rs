@@ -1396,3 +1396,264 @@ proptest! {
         }
     }
 }
+
+// ============================================================================
+// Property 13: Cache Round-Trip
+// For any source file, compiling and caching the result, then loading from
+// cache SHALL produce a MIR that is equivalent to fresh compilation.
+// Validates: Requirements 8.1, 8.2, 8.5
+// ============================================================================
+
+mod cache_tests {
+    use dx_js_runtime::compiler::mir::{
+        BlockId, Constant, FunctionId, PrimitiveType, Terminator, Type, TypedBlock, TypedFunction,
+        TypedInstruction, TypedMIR, LocalId,
+    };
+    use dx_js_runtime::snapshot::immortal::ImmortalCache;
+    use proptest::prelude::*;
+    use std::collections::HashMap;
+    use tempfile::TempDir;
+
+    /// Generate a random MIR function for testing
+    fn arb_typed_function() -> impl Strategy<Value = TypedFunction> {
+        (
+            0..100u32,                           // function id
+            "[a-z_][a-z0-9_]{0,20}",            // function name
+            prop::collection::vec(any::<i32>(), 0..5), // constants to use
+        )
+            .prop_map(|(id, name, constants)| {
+                let mut instructions = Vec::new();
+                let mut locals = Vec::new();
+
+                // Add some constant instructions
+                for (i, c) in constants.iter().enumerate() {
+                    let local_id = LocalId(i as u32);
+                    locals.push(dx_js_runtime::compiler::mir::TypedLocal {
+                        name: format!("local_{}", i),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: i as u32,
+                    });
+                    instructions.push(TypedInstruction::Const {
+                        dest: local_id,
+                        value: Constant::F64(*c as f64),
+                    });
+                }
+
+                TypedFunction {
+                    id: FunctionId(id),
+                    name,
+                    params: vec![],
+                    return_type: Type::Primitive(PrimitiveType::F64),
+                    blocks: vec![TypedBlock {
+                        id: BlockId(0),
+                        instructions,
+                        terminator: Terminator::Return(None),
+                    }],
+                    locals,
+                    is_pure: true,
+                }
+            })
+    }
+
+    /// Generate a random MIR for testing
+    fn arb_typed_mir() -> impl Strategy<Value = TypedMIR> {
+        prop::collection::vec(arb_typed_function(), 1..5).prop_map(|functions| TypedMIR {
+            functions,
+            globals: vec![],
+            entry_point: Some(FunctionId(0)),
+            type_layouts: HashMap::new(),
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: codebase-quality-fixes, Property 13: Cache Round-Trip
+        /// Validates: Requirements 8.1, 8.2, 8.5
+        #[test]
+        fn prop_cache_round_trip(mir in arb_typed_mir()) {
+            let temp_dir = TempDir::new().unwrap();
+            let mut cache = ImmortalCache::open_or_create(temp_dir.path()).unwrap();
+
+            // Generate a unique source for this MIR
+            let source = format!("// Generated source for test\nconst x = {};", mir.functions.len());
+            let hash = cache.hash_source(&source);
+
+            // Store the MIR
+            cache.store_mir(&hash, &mir).unwrap();
+
+            // Load the MIR back
+            let loaded = cache.get_mir(&hash).unwrap();
+            prop_assert!(loaded.is_some(), "Cache should return stored MIR");
+
+            let loaded_mir = loaded.unwrap();
+
+            // Property: Function count should match
+            prop_assert_eq!(
+                loaded_mir.functions.len(),
+                mir.functions.len(),
+                "Function count should match"
+            );
+
+            // Property: Entry point should match
+            prop_assert_eq!(
+                loaded_mir.entry_point,
+                mir.entry_point,
+                "Entry point should match"
+            );
+
+            // Property: Each function should match
+            for (orig, loaded) in mir.functions.iter().zip(loaded_mir.functions.iter()) {
+                prop_assert_eq!(orig.id, loaded.id, "Function ID should match");
+                prop_assert_eq!(&orig.name, &loaded.name, "Function name should match");
+                prop_assert_eq!(
+                    orig.blocks.len(),
+                    loaded.blocks.len(),
+                    "Block count should match"
+                );
+                prop_assert_eq!(
+                    orig.locals.len(),
+                    loaded.locals.len(),
+                    "Local count should match"
+                );
+            }
+        }
+
+        /// Test that cache invalidation works correctly
+        #[test]
+        fn prop_cache_invalidation_on_source_change(
+            original_value in any::<i32>(),
+            new_value in any::<i32>()
+        ) {
+            let temp_dir = TempDir::new().unwrap();
+            let mut cache = ImmortalCache::open_or_create(temp_dir.path()).unwrap();
+
+            // Create original MIR
+            let original_mir = TypedMIR {
+                functions: vec![TypedFunction {
+                    id: FunctionId(0),
+                    name: "test".to_string(),
+                    params: vec![],
+                    return_type: Type::Primitive(PrimitiveType::F64),
+                    blocks: vec![TypedBlock {
+                        id: BlockId(0),
+                        instructions: vec![TypedInstruction::Const {
+                            dest: LocalId(0),
+                            value: Constant::F64(original_value as f64),
+                        }],
+                        terminator: Terminator::Return(Some(LocalId(0))),
+                    }],
+                    locals: vec![dx_js_runtime::compiler::mir::TypedLocal {
+                        name: "result".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 0,
+                    }],
+                    is_pure: true,
+                }],
+                globals: vec![],
+                entry_point: Some(FunctionId(0)),
+                type_layouts: HashMap::new(),
+            };
+
+            let source1 = format!("const x = {};", original_value);
+            let hash1 = cache.hash_source(&source1);
+
+            // Store original
+            cache.store_mir(&hash1, &original_mir).unwrap();
+
+            // Verify it's cached
+            let loaded = cache.get_mir(&hash1).unwrap();
+            prop_assert!(loaded.is_some());
+
+            // Change source
+            let source2 = format!("const x = {};", new_value);
+            let hash2 = cache.hash_source(&source2);
+
+            // Property: Different source should have different hash (unless values are equal)
+            if original_value != new_value {
+                prop_assert_ne!(hash1.to_hex(), hash2.to_hex(), "Different source should have different hash");
+            }
+
+            // Property: New hash should not be in cache
+            let loaded2 = cache.get_mir(&hash2).unwrap();
+            prop_assert!(loaded2.is_none(), "New source should not be cached");
+        }
+    }
+
+    #[test]
+    fn test_cache_corruption_recovery() {
+        use std::fs;
+
+        let temp_dir = TempDir::new().unwrap();
+        let mut cache = ImmortalCache::open_or_create(temp_dir.path()).unwrap();
+
+        let mir = TypedMIR {
+            functions: vec![TypedFunction {
+                id: FunctionId(0),
+                name: "test".to_string(),
+                params: vec![],
+                return_type: Type::Primitive(PrimitiveType::F64),
+                blocks: vec![TypedBlock {
+                    id: BlockId(0),
+                    instructions: vec![],
+                    terminator: Terminator::Return(None),
+                }],
+                locals: vec![],
+                is_pure: true,
+            }],
+            globals: vec![],
+            entry_point: Some(FunctionId(0)),
+            type_layouts: HashMap::new(),
+        };
+
+        let source = "const x = 42;";
+        let hash = cache.hash_source(source);
+
+        // Store MIR
+        cache.store_mir(&hash, &mir).unwrap();
+
+        // Verify it's cached
+        assert!(cache.get_mir(&hash).unwrap().is_some());
+
+        // Corrupt the cache file
+        let cache_path = temp_dir.path().join(format!("{}.dxc", hash.to_hex()));
+        fs::write(&cache_path, b"corrupted data that is not valid bincode").unwrap();
+
+        // Property: Corrupted cache should return None (not error)
+        let result = cache.get_mir(&hash).unwrap();
+        assert!(result.is_none(), "Corrupted cache should return None");
+    }
+
+    #[test]
+    fn test_cache_stats_tracking() {
+        let temp_dir = TempDir::new().unwrap();
+        let mut cache = ImmortalCache::open_or_create(temp_dir.path()).unwrap();
+
+        let mir = TypedMIR {
+            functions: vec![],
+            globals: vec![],
+            entry_point: None,
+            type_layouts: HashMap::new(),
+        };
+
+        let source1 = "const a = 1;";
+        let source2 = "const b = 2;";
+        let hash1 = cache.hash_source(source1);
+        let hash2 = cache.hash_source(source2);
+
+        // Store one entry
+        cache.store_mir(&hash1, &mir).unwrap();
+
+        // Hit
+        let _ = cache.get_mir(&hash1);
+        // Miss
+        let _ = cache.get_mir(&hash2);
+        // Another hit
+        let _ = cache.get_mir(&hash1);
+
+        let stats = cache.stats();
+        assert_eq!(stats.hits, 2, "Should have 2 hits");
+        assert_eq!(stats.misses, 1, "Should have 1 miss");
+        assert_eq!(stats.modules_cached, 1, "Should have 1 module cached");
+    }
+}
