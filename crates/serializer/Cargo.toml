@@ -12,6 +12,9 @@ categories = ["encoding", "parser-implementations"]
 readme = "README.md"
 license.workspace = true
 
+[lints]
+workspace = true
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
 

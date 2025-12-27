@@ -9,6 +9,9 @@ repository.workspace = true
 keywords = ["reactor", "io_uring", "kqueue", "iocp", "async"]
 categories = ["asynchronous", "network-programming"]
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["rlib"]
 

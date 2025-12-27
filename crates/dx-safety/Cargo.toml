@@ -9,6 +9,9 @@ description = "Core safety validation utilities for zero-copy operations"
 keywords = ["safety", "validation", "bounds-checking", "alignment", "no_std"]
 categories = ["no-std", "memory-management"]
 
+[lints]
+workspace = true
+
 [features]
 default = ["std"]
 std = []

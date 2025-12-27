@@ -59,7 +59,12 @@ impl KqueueReactor {
             udata: user_data,
         };
         
-        self.pending_changes.lock().unwrap().push(change);
+        // Note: Mutex::lock() can only fail if the lock is poisoned (another thread panicked while holding it)
+        // In that case, we return an error rather than panicking
+        self.pending_changes
+            .lock()
+            .map_err(|_| io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned"))?
+            .push(change);
         Ok(())
     }
 
@@ -74,13 +79,19 @@ impl KqueueReactor {
             udata: user_data,
         };
         
-        self.pending_changes.lock().unwrap().push(change);
+        self.pending_changes
+            .lock()
+            .map_err(|_| io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned"))?
+            .push(change);
         Ok(())
     }
 
     /// Get the number of pending changes.
     pub fn pending_count(&self) -> usize {
-        self.pending_changes.lock().unwrap().len()
+        self.pending_changes
+            .lock()
+            .map(|guard| guard.len())
+            .unwrap_or(0)
     }
 }
 
@@ -88,6 +99,8 @@ impl Reactor for KqueueReactor {
     type Handle = KqueueHandle;
 
     fn new(config: ReactorConfig) -> io::Result<Self> {
+        // SAFETY: kqueue() is safe to call and returns a new file descriptor.
+        // Returns -1 on error, which we check below.
         let kq = unsafe { libc::kqueue() };
         if kq < 0 {
             return Err(io::Error::last_os_error());
@@ -116,7 +129,9 @@ impl Reactor for KqueueReactor {
 
     fn submit(&self) -> io::Result<usize> {
         let changes = {
-            let mut pending = self.pending_changes.lock().unwrap();
+            let mut pending = self.pending_changes
+                .lock()
+                .map_err(|_| io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned"))?;
             std::mem::take(&mut *pending)
         };
 
@@ -136,6 +151,13 @@ impl Reactor for KqueueReactor {
             })
             .collect();
 
+        // SAFETY: kevent is safe to call with:
+        // - A valid kqueue fd (created in new() and not yet closed)
+        // - A valid pointer to an array of kevent structs for changes
+        // - The correct count of changes
+        // - null for events (we're only submitting, not waiting)
+        // - 0 for nevents
+        // - null for timeout
         let result = unsafe {
             libc::kevent(
                 self.kq,
@@ -175,6 +197,13 @@ impl Reactor for KqueueReactor {
             self.config.entries as usize
         ];
 
+        // SAFETY: kevent is safe to call with:
+        // - A valid kqueue fd (created in new() and not yet closed)
+        // - null for changes (we're only waiting, not submitting)
+        // - 0 for nchanges
+        // - A valid pointer to a buffer of kevent structs
+        // - The correct length of that buffer
+        // - A timeout value (null for infinite, or pointer to timespec)
         let count = unsafe {
             libc::kevent(
                 self.kq,
@@ -229,6 +258,9 @@ impl Reactor for KqueueReactor {
 
 impl Drop for KqueueReactor {
     fn drop(&mut self) {
+        // SAFETY: close is safe to call on any file descriptor.
+        // self.kq was created in new() and is valid until this drop.
+        // After this call, self.kq is invalid and must not be used.
         unsafe {
             libc::close(self.kq);
         }

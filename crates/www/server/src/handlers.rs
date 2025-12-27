@@ -73,21 +73,27 @@ async fn serve_ssr(state: ServerState) -> impl IntoResponse {
 /// Serve SPA shell for humans (fast client-side hydration)
 fn serve_spa_shell(state: ServerState) -> impl IntoResponse {
     // Try to serve index.html from project directory
-    if let Some(project_dir) = state.project_dir.read().unwrap().as_ref() {
-        let index_path = project_dir.join("index.html");
-        if index_path.exists() {
-            match std::fs::read_to_string(&index_path) {
-                Ok(html) => {
-                    tracing::debug!("✅ Serving index.html from {}", index_path.display());
-                    return Html(html).into_response();
+    // Note: RwLock::read() can only fail if the lock is poisoned (another thread panicked while holding it)
+    // In that case, we fall back to demo HTML which is acceptable behavior
+    if let Ok(guard) = state.project_dir.read() {
+        if let Some(project_dir) = guard.as_ref() {
+            let index_path = project_dir.join("index.html");
+            if index_path.exists() {
+                match std::fs::read_to_string(&index_path) {
+                    Ok(html) => {
+                        tracing::debug!("✅ Serving index.html from {}", index_path.display());
+                        return Html(html).into_response();
+                    }
+                    Err(e) => {
+                        tracing::error!("Failed to read index.html: {}", e);
+                    }
                 }
-                Err(e) => {
-                    tracing::error!("Failed to read index.html: {}", e);
-                }
+            } else {
+                tracing::warn!("index.html not found at {}", index_path.display());
             }
-        } else {
-            tracing::warn!("index.html not found at {}", index_path.display());
         }
+    } else {
+        tracing::warn!("project_dir lock poisoned, using demo HTML");
     }
 
     // Fallback to demo HTML
@@ -164,12 +170,18 @@ pub async fn serve_binary_stream(
 
         // Case 2: Client has old version → Send Patch
         let patch_result = {
-            let store = state.version_store.lock().unwrap();
-            store.get(client_hash_str).and_then(|_| {
-                // Get new data
-                let new_data = state.binary_cache.get("app.wasm")?;
-                store.create_patch(client_hash_str, new_data.value())
-            })
+            // Note: Mutex::lock() can only fail if the lock is poisoned (another thread panicked)
+            // In that case, we skip patching and fall through to full stream
+            if let Ok(store) = state.version_store.lock() {
+                store.get(client_hash_str).and_then(|_| {
+                    // Get new data
+                    let new_data = state.binary_cache.get("app.wasm")?;
+                    store.create_patch(client_hash_str, new_data.value())
+                })
+            } else {
+                tracing::warn!("version_store lock poisoned, skipping patch");
+                None
+            }
         };
 
         if let Some(patch_data) = patch_result {

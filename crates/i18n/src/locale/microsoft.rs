@@ -81,11 +81,32 @@ impl Translator for MicrosoftTranslator {
         }
 
         let mut headers = reqwest::header::HeaderMap::new();
-        headers.insert("Ocp-Apim-Subscription-Key", self.api_key.parse().unwrap());
-        headers.insert("Content-Type", "application/json".parse().unwrap());
+        // Note: These header value parses should never fail for valid ASCII strings
+        // Using map_err to convert parse errors to I18nError for proper error handling
+        headers.insert(
+            "Ocp-Apim-Subscription-Key",
+            self.api_key
+                .parse()
+                .map_err(|_| I18nError::ServerError {
+                    code: 0,
+                    message: "Invalid API key format for header".to_string(),
+                })?,
+        );
+        headers.insert(
+            "Content-Type",
+            "application/json"
+                .parse()
+                .expect("static Content-Type header value is valid"),
+        );
 
         if let Some(ref region) = self.region {
-            headers.insert("Ocp-Apim-Subscription-Region", region.parse().unwrap());
+            headers.insert(
+                "Ocp-Apim-Subscription-Region",
+                region.parse().map_err(|_| I18nError::ServerError {
+                    code: 0,
+                    message: "Invalid region format for header".to_string(),
+                })?,
+            );
         }
 
         let body = vec![TranslationRequest {

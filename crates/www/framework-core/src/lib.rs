@@ -122,6 +122,11 @@ impl MemoryManager {
 
     /// Get the Capability Manifest from Static Region
     pub fn get_manifest(&self) -> Result<&CapabilityManifest, &'static str> {
+        // SAFETY:
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - CapabilityManifest is repr(C) and Pod, so any bit pattern is valid
+        // - The manifest is at offset 0, which is within the Static Region
+        // - We validate the manifest contents before returning
         unsafe {
             let manifest_ptr = self.base_ptr as *const CapabilityManifest;
             let manifest = &*manifest_ptr;
@@ -132,6 +137,10 @@ impl MemoryManager {
 
     /// Get a slice to the Static Region
     pub fn static_region(&self) -> &[u8] {
+        // SAFETY:
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - STATIC_REGION_START (0) + STATIC_REGION_SIZE (2MB) <= MEMORY_SIZE (16MB)
+        // - The returned slice lifetime is tied to &self, preventing use-after-free
         unsafe {
             std::slice::from_raw_parts(self.base_ptr.add(STATIC_REGION_START), STATIC_REGION_SIZE)
         }
@@ -139,6 +148,11 @@ impl MemoryManager {
 
     /// Get a mutable slice to the State Region
     pub fn state_region_mut(&mut self) -> &mut [u8] {
+        // SAFETY:
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - STATE_REGION_START (2MB) + STATE_REGION_SIZE (8MB) <= MEMORY_SIZE (16MB)
+        // - &mut self ensures exclusive access, preventing data races
+        // - The returned slice lifetime is tied to &mut self
         unsafe {
             std::slice::from_raw_parts_mut(self.base_ptr.add(STATE_REGION_START), STATE_REGION_SIZE)
         }
@@ -146,6 +160,11 @@ impl MemoryManager {
 
     /// Get a mutable slice to the Queue Region
     pub fn queue_region_mut(&mut self) -> &mut [u8] {
+        // SAFETY:
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - QUEUE_REGION_START (10MB) + QUEUE_REGION_SIZE (6MB) = MEMORY_SIZE (16MB)
+        // - &mut self ensures exclusive access, preventing data races
+        // - The returned slice lifetime is tied to &mut self
         unsafe {
             std::slice::from_raw_parts_mut(self.base_ptr.add(QUEUE_REGION_START), QUEUE_REGION_SIZE)
         }
@@ -165,6 +184,12 @@ impl MemoryManager {
     /// # Safety
     /// Caller must ensure offset + data.len() is within bounds
     pub unsafe fn write_state(&mut self, offset: u32, data: &[u8]) {
+        // SAFETY:
+        // - Caller guarantees offset + data.len() <= STATE_REGION_SIZE (precondition)
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - STATE_REGION_START + offset is within the State Region
+        // - &mut self ensures exclusive access, preventing data races
+        // - copy_nonoverlapping is safe because source (data) and dest don't overlap
         unsafe {
             let dest = self.base_ptr.add(STATE_REGION_START + offset as usize);
             std::ptr::copy_nonoverlapping(data.as_ptr(), dest, data.len());
@@ -176,6 +201,11 @@ impl MemoryManager {
     /// # Safety
     /// Caller must ensure offset + len is within bounds
     pub unsafe fn read_state(&self, offset: u32, len: usize) -> &[u8] {
+        // SAFETY:
+        // - Caller guarantees offset + len <= STATE_REGION_SIZE (precondition)
+        // - base_ptr is valid and points to at least MEMORY_SIZE bytes (invariant from new())
+        // - STATE_REGION_START + offset is within the State Region
+        // - The returned slice lifetime is tied to &self, preventing use-after-free
         unsafe {
             let src = self.base_ptr.add(STATE_REGION_START + offset as usize);
             std::slice::from_raw_parts(src, len)
@@ -282,9 +312,16 @@ pub static mut MEMORY: Option<MemoryManager> = None;
 /// Initialize the global memory manager
 ///
 /// # Safety
-/// Must be called exactly once at startup before any other operations
+/// Must be called exactly once at startup before any other operations.
+/// The caller must ensure that `buffer_ptr` points to valid memory
+/// of at least `MEMORY_SIZE` bytes that remains valid for the program lifetime.
 #[cfg(target_arch = "wasm32")]
 pub unsafe fn init_memory(buffer_ptr: *mut u8) {
+    // SAFETY:
+    // - Caller guarantees buffer_ptr points to valid memory of at least MEMORY_SIZE bytes
+    // - Caller guarantees this is called exactly once (single initialization)
+    // - In wasm32, this is typically called from JS with a WebAssembly.Memory buffer
+    // - The static mut MEMORY is only written once here and read thereafter
     unsafe {
         MEMORY = Some(MemoryManager::new(buffer_ptr));
     }

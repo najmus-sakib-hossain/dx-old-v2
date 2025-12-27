@@ -4,6 +4,12 @@
 
 use regex::Regex;
 use std::path::Path;
+use std::sync::LazyLock;
+
+// Pre-compiled regex pattern for kebab-case validation
+static KEBAB_CASE_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[a-z][a-z0-9-]*$").expect("KEBAB_CASE_PATTERN regex is valid")
+});
 
 /// Result of naming validation
 #[derive(Debug, Clone)]
@@ -69,8 +75,7 @@ pub fn validate_naming(dir_path: &Path, package_name: &str) -> NamingValidation 
 /// Check if a name follows kebab-case convention
 /// Valid: starts with lowercase letter, contains only lowercase letters, digits, and hyphens
 pub fn is_valid_kebab_case_name(name: &str) -> bool {
-    let kebab_case_pattern = Regex::new(r"^[a-z][a-z0-9-]*$").unwrap();
-    kebab_case_pattern.is_match(name)
+    KEBAB_CASE_PATTERN.is_match(name)
 }
 
 /// Normalize a name for comparison (convert underscores to hyphens, lowercase)

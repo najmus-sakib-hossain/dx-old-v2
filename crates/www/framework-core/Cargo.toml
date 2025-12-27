@@ -9,6 +9,9 @@ description = "Core WASM runtime for dx-www framework"
 keywords = ["wasm", "web", "runtime", "dx", "framework"]
 categories = ["wasm", "web-programming"]
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

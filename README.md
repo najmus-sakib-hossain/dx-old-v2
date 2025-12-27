@@ -1118,7 +1118,7 @@ Welcome to the future. Welcome to **Dx.**
 
 Please move crates crate-lint and dx-safety folder to crates/dx/ folder
 
-Please study the whole dx codebase, mainly the crates serializer and create dx-markdown with these details:
+Please study the whole dx codebase, mainly the crates serializer and create a spec to create dx-markdown with these details:
 ```markdown
 
 ```

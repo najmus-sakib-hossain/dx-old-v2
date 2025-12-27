@@ -33,7 +33,6 @@ members = [
     # DX STACK - JavaScript/TypeScript (in javascript/ folder)
     # =========================================================================
     "crates/javascript/runtime",
-    "crates/javascript/monorepo",
 
     # =========================================================================
     # DX WWW - Web Framework (in www/ folder)
@@ -82,7 +81,7 @@ members = [
 
     # Binary Dawn - Cross-platform I/O reactor
     "crates/www/reactor",
-    "crates/www/db-teleport",
+    "crates/www/db-teleport", "crates/dcp/dcp",
 ]
 
 # Exclude nested workspaces (they manage their own internal crates)
@@ -104,6 +103,25 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/dx-www/dx-www-runtime"
 homepage = "https://dx-www.dev"
 documentation = "https://docs.dx-www.dev"
+
+# ============================================================================
+# WORKSPACE LINTS - Safety and Quality
+# ============================================================================
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+# Safety lints - require documentation for unsafe blocks
+undocumented_unsafe_blocks = "warn"
+
+# Panic prevention - discourage unwrap/expect in production code
+# Note: Tests can use #[allow(clippy::unwrap_used)] as needed
+unwrap_used = "warn"
+expect_used = "warn"
+
+# Correctness and performance
+correctness = { level = "deny", priority = -1 }
+perf = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
 # WASM Interop - Latest Stable

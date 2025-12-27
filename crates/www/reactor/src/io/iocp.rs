@@ -52,6 +52,11 @@ pub struct IocpReactor {
 impl IocpReactor {
     /// Associate a handle with the completion port.
     pub fn associate(&self, handle: RawHandle, user_data: u64) -> io::Result<()> {
+        // SAFETY: CreateIoCompletionPort is safe to call with:
+        // - A valid file/socket handle
+        // - A valid IOCP handle (created in new())
+        // - A completion key (user_data)
+        // - 0 for NumberOfConcurrentThreads (use existing value)
         let result = unsafe {
             CreateIoCompletionPort(
                 handle as HANDLE,
@@ -94,6 +99,11 @@ impl Reactor for IocpReactor {
     type Handle = IocpHandle;
 
     fn new(config: ReactorConfig) -> io::Result<Self> {
+        // SAFETY: CreateIoCompletionPort is safe to call with:
+        // - INVALID_HANDLE_VALUE to create a new completion port
+        // - 0 for ExistingCompletionPort (creating new)
+        // - 0 for CompletionKey (not used when creating)
+        // - concurrency_hint for NumberOfConcurrentThreads
         let iocp = unsafe {
             CreateIoCompletionPort(
                 INVALID_HANDLE_VALUE,
@@ -142,6 +152,13 @@ impl Reactor for IocpReactor {
 
         let mut count = 0u32;
 
+        // SAFETY: GetQueuedCompletionStatusEx is safe to call with:
+        // - A valid IOCP handle (created in new())
+        // - A valid pointer to an array of OVERLAPPED_ENTRY structs
+        // - The correct count of entries in the array
+        // - A pointer to receive the number of entries dequeued
+        // - A timeout in milliseconds (u32::MAX for infinite)
+        // - 0 for fAlertable (don't use alertable waits)
         let result = unsafe {
             GetQueuedCompletionStatusEx(
                 self.iocp,
@@ -181,6 +198,9 @@ impl Reactor for IocpReactor {
 
 impl Drop for IocpReactor {
     fn drop(&mut self) {
+        // SAFETY: CloseHandle is safe to call on any valid handle.
+        // self.iocp was created in new() and is valid until this drop.
+        // After this call, self.iocp is invalid and must not be used.
         unsafe {
             CloseHandle(self.iocp);
         }

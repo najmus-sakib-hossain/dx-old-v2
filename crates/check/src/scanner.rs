@@ -113,6 +113,10 @@ impl PatternScanner {
     }
 
     /// AVX2 implementation (x86_64)
+    ///
+    /// # Safety
+    /// This function requires AVX2 support. The caller must verify
+    /// `is_x86_feature_detected!("avx2")` returns true before calling.
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2")]
     unsafe fn scan_avx2(&self, source: &[u8]) -> Vec<PatternMatch> {
@@ -125,8 +129,9 @@ impl PatternScanner {
         // We can check up to 32 positions at once with AVX2
 
         while offset + 32 <= source.len() {
-            // Load 32 bytes from source
-            // SAFETY: We verified offset + 32 <= source.len()
+            // SAFETY: We verified offset + 32 <= source.len() above.
+            // The pointer is valid for reading 32 bytes.
+            // _mm256_loadu_si256 handles unaligned loads safely.
             let chunk = unsafe { _mm256_loadu_si256(source[offset..].as_ptr() as *const __m256i) };
 
             // For each pattern's first byte, check if it exists in the chunk
@@ -137,10 +142,13 @@ impl PatternScanner {
 
                 let first_byte = pattern.bytes[0];
 
-                // Broadcast first byte to all positions
+                // SAFETY: _mm256_set1_epi8 is safe to call with any i8 value.
+                // It broadcasts the byte to all 32 positions in the vector.
                 let needle = unsafe { _mm256_set1_epi8(first_byte as i8) };
 
-                // Compare
+                // SAFETY: _mm256_cmpeq_epi8 compares two valid __m256i vectors.
+                // _mm256_movemask_epi8 extracts the high bit of each byte.
+                // Both operations are safe with valid AVX2 vectors.
                 let cmp = unsafe { _mm256_cmpeq_epi8(chunk, needle) };
                 let mask = unsafe { _mm256_movemask_epi8(cmp) } as u32;
 
@@ -274,6 +282,11 @@ impl PatternScanner {
         false
     }
 
+    /// Quick check using AVX2 if source has any banned patterns
+    ///
+    /// # Safety
+    /// This function requires AVX2 support. The caller must verify
+    /// `is_x86_feature_detected!("avx2")` returns true before calling.
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2")]
     unsafe fn has_any_match_avx2(&self, source: &[u8]) -> bool {
@@ -284,10 +297,16 @@ impl PatternScanner {
 
         let mut offset = 0;
         while offset + 32 <= source.len() {
-            // SAFETY: We verified offset + 32 <= source.len()
+            // SAFETY: We verified offset + 32 <= source.len() above.
+            // The pointer is valid for reading 32 bytes.
+            // _mm256_loadu_si256 handles unaligned loads safely.
             let chunk = unsafe { _mm256_loadu_si256(source[offset..].as_ptr() as *const __m256i) };
 
             for &first_byte in &first_bytes_set {
+                // SAFETY: These AVX2 intrinsics are safe to call with valid vectors.
+                // - _mm256_set1_epi8: broadcasts byte to all positions
+                // - _mm256_cmpeq_epi8: compares two vectors element-wise
+                // - _mm256_movemask_epi8: extracts high bits as a mask
                 let needle = unsafe { _mm256_set1_epi8(first_byte as i8) };
                 let cmp = unsafe { _mm256_cmpeq_epi8(chunk, needle) };
                 let mask = unsafe { _mm256_movemask_epi8(cmp) } as u32;

@@ -6,6 +6,16 @@
 use regex::Regex;
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
+
+// Pre-compiled regex patterns to avoid repeated compilation
+static H1_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^#\s+\S").expect("H1_PATTERN regex is valid")
+});
+
+static KEBAB_CASE_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[a-z][a-z0-9-]*$").expect("KEBAB_CASE_PATTERN regex is valid")
+});
 
 /// Analysis result for a README file
 #[derive(Debug, Clone, Default)]
@@ -91,8 +101,7 @@ pub fn analyze_readme_content(content: &str) -> ReadmeAnalysis {
 
 /// Detect if README has a title (H1 heading)
 fn detect_title(content: &str) -> bool {
-    let h1_pattern = Regex::new(r"^#\s+\S").unwrap();
-    content.lines().any(|line| h1_pattern.is_match(line))
+    content.lines().any(|line| H1_PATTERN.is_match(line))
 }
 
 /// Detect if README has a description paragraph after the title
@@ -134,19 +143,20 @@ fn detect_description(content: &str) -> bool {
 
 /// Detect if README has badges
 fn detect_badges(content: &str) -> bool {
-    let badge_patterns = [
-        r"\[!\[.*?\]\(.*?\)\]\(.*?\)",  // [![alt](img)](link) format
-        r"!\[.*?badge.*?\]",             // ![badge] format
-        r"shields\.io",                   // shields.io URLs
-        r"badgen\.net",                   // badgen.net URLs
-        r"img\.shields\.io",              // img.shields.io URLs
-    ];
+    static BADGE_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"\[!\[.*?\]\(.*?\)\]\(.*?\)",  // [![alt](img)](link) format
+            r"!\[.*?badge.*?\]",             // ![badge] format
+            r"shields\.io",                   // shields.io URLs
+            r"badgen\.net",                   // badgen.net URLs
+            r"img\.shields\.io",              // img.shields.io URLs
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    badge_patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    BADGE_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect badge format used
@@ -171,130 +181,137 @@ fn detect_badge_format(content: &str) -> Option<BadgeFormat> {
 
 /// Detect if README has an installation section
 fn detect_installation_section(content: &str) -> bool {
-    let patterns = [
-        r"(?i)##?\s*installation",
-        r"(?i)##?\s*getting\s*started",
-        r"(?i)##?\s*setup",
-        r"(?i)##?\s*quick\s*start",
-        r"\[dependencies\]",  // Cargo.toml snippet
-        r"cargo\s+add",       // cargo add command
-    ];
+    static INSTALLATION_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)##?\s*installation",
+            r"(?i)##?\s*getting\s*started",
+            r"(?i)##?\s*setup",
+            r"(?i)##?\s*quick\s*start",
+            r"\[dependencies\]",  // Cargo.toml snippet
+            r"cargo\s+add",       // cargo add command
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    INSTALLATION_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect if README has a usage/examples section
 fn detect_usage_section(content: &str) -> bool {
-    let patterns = [
-        r"(?i)##?\s*usage",
-        r"(?i)##?\s*examples?",
-        r"(?i)##?\s*how\s*to\s*use",
-        r"(?i)##?\s*api",
-        r"```rust",           // Rust code examples
-        r"```toml",           // TOML examples
-    ];
+    static USAGE_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)##?\s*usage",
+            r"(?i)##?\s*examples?",
+            r"(?i)##?\s*how\s*to\s*use",
+            r"(?i)##?\s*api",
+            r"```rust",           // Rust code examples
+            r"```toml",           // TOML examples
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    USAGE_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect if README has license information
 fn detect_license_section(content: &str) -> bool {
-    let patterns = [
-        r"(?i)##?\s*license",
-        r"(?i)MIT\s*(OR|/)\s*Apache",
-        r"(?i)licensed\s+under",
-        r"(?i)LICENSE",
-    ];
+    static LICENSE_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)##?\s*license",
+            r"(?i)MIT\s*(OR|/)\s*Apache",
+            r"(?i)licensed\s+under",
+            r"(?i)LICENSE",
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    LICENSE_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect if README has a subcrate table
 fn detect_subcrate_table(content: &str) -> bool {
-    let patterns = [
-        r"\|.*\|.*\|",        // Markdown table
-        r"(?i)subcrates?",
-        r"(?i)modules?.*table",
-        r"(?i)components?.*list",
-    ];
+    static SUBCRATE_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"\|.*\|.*\|",        // Markdown table
+            r"(?i)subcrates?",
+            r"(?i)modules?.*table",
+            r"(?i)components?.*list",
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    SUBCRATE_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect task instructions in README (inappropriate content)
 fn detect_task_instructions(content: &str) -> bool {
-    let patterns = [
-        r"(?i)please\s+(read|create|implement|write|add)",
-        r"(?i)step\s+\d+:",
-        r"(?i)task\s*\d*:",
-        r"(?i)todo:",
-        r"(?i)fixme:",
-        r"(?i)your\s+task\s+is",
-        r"(?i)you\s+should",
-        r"(?i)you\s+need\s+to",
-        r"(?i)implement\s+the\s+following",
-        r"(?i)create\s+a\s+tasklist",
-    ];
+    static TASK_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)please\s+(read|create|implement|write|add)",
+            r"(?i)step\s+\d+:",
+            r"(?i)task\s*\d*:",
+            r"(?i)todo:",
+            r"(?i)fixme:",
+            r"(?i)your\s+task\s+is",
+            r"(?i)you\s+should",
+            r"(?i)you\s+need\s+to",
+            r"(?i)implement\s+the\s+following",
+            r"(?i)create\s+a\s+tasklist",
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    TASK_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect raw AI prompts in README (inappropriate content)
 fn detect_raw_prompts(content: &str) -> bool {
-    let patterns = [
-        r"(?i)<prompt>",
-        r"(?i)</prompt>",
-        r"(?i)```prompt",
-        r"(?i)as\s+an?\s+(ai|assistant|llm)",
-        r"(?i)you\s+are\s+an?\s+(ai|assistant)",
-        r"(?i)generate\s+(code|documentation)",
-        r"(?i)write\s+me\s+a",
-    ];
+    static PROMPT_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)<prompt>",
+            r"(?i)</prompt>",
+            r"(?i)```prompt",
+            r"(?i)as\s+an?\s+(ai|assistant|llm)",
+            r"(?i)you\s+are\s+an?\s+(ai|assistant)",
+            r"(?i)generate\s+(code|documentation)",
+            r"(?i)write\s+me\s+a",
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    PROMPT_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 /// Detect development notes in README (should be moved)
 fn detect_dev_notes(content: &str) -> bool {
-    let patterns = [
-        r"(?i)##?\s*development\s*notes?",
-        r"(?i)##?\s*internal\s*notes?",
-        r"(?i)##?\s*wip",
-        r"(?i)##?\s*work\s*in\s*progress",
-        r"(?i)##?\s*draft",
-        r"(?i)\[wip\]",
-        r"(?i)\[draft\]",
-    ];
+    static DEV_NOTES_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"(?i)##?\s*development\s*notes?",
+            r"(?i)##?\s*internal\s*notes?",
+            r"(?i)##?\s*wip",
+            r"(?i)##?\s*work\s*in\s*progress",
+            r"(?i)##?\s*draft",
+            r"(?i)\[wip\]",
+            r"(?i)\[draft\]",
+        ]
+        .iter()
+        .filter_map(|p| Regex::new(p).ok())
+        .collect()
+    });
     
-    patterns.iter().any(|pattern| {
-        Regex::new(pattern)
-            .map(|re| re.is_match(content))
-            .unwrap_or(false)
-    })
+    DEV_NOTES_PATTERNS.iter().any(|re| re.is_match(content))
 }
 
 #[cfg(test)]

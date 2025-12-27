@@ -112,67 +112,67 @@ This implementation plan addresses critical memory safety and stability issues i
     - **Property 3: Pointer Bounds Safety**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.5**
 
-- [ ] 7. Checkpoint - Verify reactor fixes
+- [x] 7. Checkpoint - Verify reactor fixes
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Fix unwrap usage in production code
-  - [ ] 8.1 Fix regex unwrap in validate-crates
+- [x] 8. Fix unwrap usage in production code
+  - [x] 8.1 Fix regex unwrap in validate-crates
     - Update `scripts/validate-crates/src/readme.rs`
     - Replace `Regex::new(...).unwrap()` with `once_cell::sync::Lazy`
     - Update `scripts/validate-crates/src/naming.rs` similarly
     - _Requirements: 5.4_
 
-  - [ ] 8.2 Fix unwrap usage in www/server
+  - [x] 8.2 Fix unwrap usage in www/server
     - Update `crates/www/server/src/handlers.rs`
     - Replace `.unwrap()` on Response builders with `?` or `.expect()`
     - Replace mutex `.unwrap()` with proper error handling
     - _Requirements: 5.1, 5.5_
 
-  - [ ] 8.3 Fix unwrap usage in www/reactor kqueue
+  - [x] 8.3 Fix unwrap usage in www/reactor kqueue
     - Update `crates/www/reactor/src/io/kqueue.rs`
     - Replace mutex `.unwrap()` with `.expect()` or error propagation
     - _Requirements: 5.1, 5.3_
 
-  - [ ] 8.4 Fix unwrap usage in i18n translators
+  - [x] 8.4 Fix unwrap usage in i18n translators
     - Update `crates/i18n/src/locale/google.rs`
     - Update `crates/i18n/src/locale/microsoft.rs`
     - Replace header `.parse().unwrap()` with proper error handling
     - _Requirements: 5.1, 5.5_
 
-- [ ] 9. Add SAFETY documentation to unsafe blocks
-  - [ ] 9.1 Document serializer unsafe blocks
+- [x] 9. Add SAFETY documentation to unsafe blocks
+  - [x] 9.1 Document serializer unsafe blocks
     - Add SAFETY comments to `crates/serializer/src/zero/*.rs`
     - Explain invariants for each unsafe block
     - Reference where invariants are established
     - _Requirements: 6.1, 6.2, 6.3_
 
-  - [ ] 9.2 Document reactor unsafe blocks
+  - [x] 9.2 Document reactor unsafe blocks
     - Add SAFETY comments to `crates/www/reactor/src/io/*.rs`
     - Add SAFETY comments to `crates/www/reactor/src/memory/*.rs`
     - _Requirements: 6.1, 6.2, 6.3_
 
-  - [ ] 9.3 Document framework-core unsafe blocks
+  - [x] 9.3 Document framework-core unsafe blocks
     - Add SAFETY comments to `crates/www/framework-core/src/lib.rs`
     - Mark functions with caller requirements as `unsafe fn`
     - _Requirements: 6.1, 6.4_
 
-  - [ ] 9.4 Document check crate SIMD unsafe blocks
+  - [x] 9.4 Document check crate SIMD unsafe blocks
     - Add SAFETY comments to `crates/check/src/scanner.rs`
     - Explain SIMD intrinsic safety requirements
     - _Requirements: 6.1, 6.2_
 
-- [ ] 10. Enable clippy safety lints
-  - [ ] 10.1 Update .clippy.toml with safety lints
+- [x] 10. Enable clippy safety lints
+  - [x] 10.1 Update .clippy.toml with safety lints
     - Add `undocumented_unsafe_blocks` warning
     - Configure lint levels appropriately
     - _Requirements: 6.5_
 
-  - [ ] 10.2 Add deny attributes to production crates
+  - [x] 10.2 Add deny attributes to production crates
     - Add `#![deny(clippy::unwrap_used)]` to key crates
     - Add exceptions for test modules
     - _Requirements: 5.1, 5.2_
 
-- [ ] 11. Final checkpoint - Full test suite
+- [x] 11. Final checkpoint - Full test suite
   - Ensure all tests pass, ask the user if questions arise.
   - Run clippy with new lints enabled
   - Verify no new warnings introduced

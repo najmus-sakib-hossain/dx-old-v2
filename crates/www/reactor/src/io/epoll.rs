@@ -37,7 +37,9 @@ impl Reactor for EpollReactor {
     type Handle = EpollHandle;
 
     fn new(config: ReactorConfig) -> io::Result<Self> {
-        // Create epoll instance
+        // SAFETY: epoll_create1 is safe to call with valid flags.
+        // EPOLL_CLOEXEC ensures the fd is closed on exec, preventing fd leaks.
+        // Returns -1 on error, which we check below.
         let epoll_fd = unsafe { libc::epoll_create1(libc::EPOLL_CLOEXEC) };
         if epoll_fd < 0 {
             return Err(io::Error::last_os_error());
@@ -72,6 +74,11 @@ impl Reactor for EpollReactor {
             u64: user_data,
         };
 
+        // SAFETY: epoll_ctl is safe to call with:
+        // - A valid epoll_fd (created in new() and not yet closed)
+        // - A valid operation (EPOLL_CTL_ADD)
+        // - A valid fd to register
+        // - A pointer to a properly initialized epoll_event struct
         let result = unsafe {
             libc::epoll_ctl(self.epoll_fd, libc::EPOLL_CTL_ADD, fd, &mut event)
         };
@@ -95,6 +102,11 @@ impl Reactor for EpollReactor {
 
         let mut events = vec![libc::epoll_event { events: 0, u64: 0 }; self.config.entries as usize];
 
+        // SAFETY: epoll_wait is safe to call with:
+        // - A valid epoll_fd (created in new() and not yet closed)
+        // - A valid pointer to a buffer of epoll_event structs
+        // - The correct length of that buffer
+        // - A timeout value (-1 for infinite, or milliseconds)
         let count = unsafe {
             libc::epoll_wait(
                 self.epoll_fd,
@@ -147,6 +159,9 @@ impl Reactor for EpollReactor {
 
 impl Drop for EpollReactor {
     fn drop(&mut self) {
+        // SAFETY: close is safe to call on any file descriptor.
+        // epoll_fd was created in new() and is valid until this drop.
+        // After this call, epoll_fd is invalid and must not be used.
         unsafe {
             libc::close(self.epoll_fd);
         }

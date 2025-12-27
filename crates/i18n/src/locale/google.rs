@@ -99,7 +99,8 @@ impl Translator for GoogleTranslator {
         let document = Html::parse_document(&html);
 
         // Try primary selector
-        let selector = Selector::parse("div.t0").unwrap();
+        // Note: Selector::parse() only fails for invalid CSS selectors, which are compile-time constants here
+        let selector = Selector::parse("div.t0").expect("static CSS selector 'div.t0' is valid");
         if let Some(element) = document.select(&selector).next() {
             let translation = element.text().collect::<String>();
             if !translation.is_empty() {
@@ -108,7 +109,8 @@ impl Translator for GoogleTranslator {
         }
 
         // Try alternative selector
-        let alt_selector = Selector::parse("div.result-container").unwrap();
+        let alt_selector = Selector::parse("div.result-container")
+            .expect("static CSS selector 'div.result-container' is valid");
         if let Some(element) = document.select(&alt_selector).next() {
             let translation = element.text().collect::<String>();
             if !translation.is_empty() {
