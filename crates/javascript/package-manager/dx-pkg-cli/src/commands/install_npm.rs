@@ -218,7 +218,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
     // Initialize background converter
     init_background_converter(binary_dir.clone()).await;
 
-    let npm_client = NpmClient::new();
+    let npm_client = NpmClient::new()?;
     let converter = PackageConverter::new();
 
     // Setup progress tracking
@@ -249,7 +249,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
         let deps = dependencies.clone();
 
         tokio::spawn(async move {
-            let mut resolver = LocalResolver::new();
+            let mut resolver = LocalResolver::new()?;
 
             // Stream resolve (parallel BFS) - now returns packages for lock file
             match stream_resolve(&mut resolver, &deps, tx_resolved, &pb).await {

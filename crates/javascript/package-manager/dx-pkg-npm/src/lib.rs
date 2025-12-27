@@ -255,11 +255,8 @@ impl NpmClient {
     }
 }
 
-impl Default for NpmClient {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+// Note: Default implementation removed because NpmClient::new() returns Result
+// Use NpmClient::new()? instead
 
 #[cfg(test)]
 mod tests {
@@ -267,7 +264,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_fetch_lodash_metadata() {
-        let client = NpmClient::new();
+        let client = NpmClient::new().expect("Failed to create NpmClient for test");
         let metadata = client.get_metadata("lodash").await.unwrap();
 
         assert_eq!(metadata.name, "lodash");
@@ -277,7 +274,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_fetch_abbreviated() {
-        let client = NpmClient::new();
+        let client = NpmClient::new().expect("Failed to create NpmClient for test");
         let metadata = client.get_abbreviated("express").await.unwrap();
 
         assert_eq!(metadata.name, "express");
@@ -286,7 +283,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_bulk_fetch() {
-        let client = NpmClient::new();
+        let client = NpmClient::new().expect("Failed to create NpmClient for test");
         let names = vec!["lodash", "express", "react"];
         let results = client.get_abbreviated_bulk(&names).await;
 

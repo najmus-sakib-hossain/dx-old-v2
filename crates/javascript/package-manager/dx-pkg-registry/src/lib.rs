@@ -183,12 +183,26 @@ impl DxrpClient {
         }
 
         let version = dx_pkg_core::version::decode_version(u64::from_le_bytes(
-            payload[0..8].try_into().unwrap(),
+            payload[0..8]
+                .try_into()
+                .map_err(|_| Error::CorruptedData)?,
         ));
 
-        let content_hash = u128::from_le_bytes(payload[8..24].try_into().unwrap());
-        let size = u64::from_le_bytes(payload[24..32].try_into().unwrap());
-        let url_len = u16::from_le_bytes(payload[32..34].try_into().unwrap()) as usize;
+        let content_hash = u128::from_le_bytes(
+            payload[8..24]
+                .try_into()
+                .map_err(|_| Error::CorruptedData)?,
+        );
+        let size = u64::from_le_bytes(
+            payload[24..32]
+                .try_into()
+                .map_err(|_| Error::CorruptedData)?,
+        );
+        let url_len = u16::from_le_bytes(
+            payload[32..34]
+                .try_into()
+                .map_err(|_| Error::CorruptedData)?,
+        ) as usize;
 
         if payload.len() < 34 + url_len {
             return Err(Error::CorruptedData);

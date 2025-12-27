@@ -93,7 +93,7 @@ pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
     println!("🌐 Phase 2: Speculative resolution + parallel download...");
     let phase2_start = Instant::now();
 
-    let pipeline = SpeculativePipeline::new(index);
+    let pipeline = SpeculativePipeline::new(index)?;
     let downloaded = pipeline.run(manifest_deps).await.context("Pipeline failed")?;
 
     let phase2_time = phase2_start.elapsed();

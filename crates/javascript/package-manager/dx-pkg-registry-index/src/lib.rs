@@ -359,9 +359,14 @@ impl PackageInfo {
                 semver::Version::parse(&v.version).map(|ver| req.matches(&ver)).unwrap_or(false)
             })
             .max_by(|a, b| {
-                let va = semver::Version::parse(&a.version).unwrap();
-                let vb = semver::Version::parse(&b.version).unwrap();
-                va.cmp(&vb)
+                let va = semver::Version::parse(&a.version).ok();
+                let vb = semver::Version::parse(&b.version).ok();
+                match (va, vb) {
+                    (Some(va), Some(vb)) => va.cmp(&vb),
+                    (Some(_), None) => std::cmp::Ordering::Greater,
+                    (None, Some(_)) => std::cmp::Ordering::Less,
+                    (None, None) => std::cmp::Ordering::Equal,
+                }
             })
             .cloned()
     }
@@ -531,7 +536,10 @@ impl CpriBuilder {
             hash_table_offset: hash_table_offset as u64,
             entries_offset: entries_offset as u64,
             strings_offset: 0,
-            timestamp: SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs(),
+            timestamp: SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
         };
 
         // Write header

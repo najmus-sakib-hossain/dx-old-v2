@@ -96,19 +96,28 @@ impl HumanFormatter {
         }
 
         // Content nodes
-        let mut prev_was_header = false;
+        let mut _prev_node_type: Option<&str> = None;
         for (i, node) in doc.nodes.iter().enumerate() {
+            let node_type = match node {
+                DxmNode::Header(_) => "header",
+                DxmNode::Paragraph(_) => "paragraph",
+                DxmNode::CodeBlock(_) => "code",
+                DxmNode::Table(_) => "table",
+                DxmNode::List(_) => "list",
+                DxmNode::SemanticBlock(_) => "semantic",
+                DxmNode::HorizontalRule => "hr",
+            };
+
             // Add spacing between sections if configured
             if self.config.section_spacing && i > 0 {
-                let is_header = matches!(node, DxmNode::Header(_));
-                if is_header || prev_was_header {
-                    output.push('\n');
-                }
-                prev_was_header = is_header;
+                // Always add blank line between different block types
+                // or between blocks of the same type (to separate them)
+                output.push('\n');
             }
 
             output.push_str(&self.format_node(node));
             output.push('\n');
+            _prev_node_type = Some(node_type);
         }
 
         output

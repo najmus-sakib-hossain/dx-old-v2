@@ -493,8 +493,8 @@ impl<'a> DxmParser<'a> {
             }
         }
         
-        // Other block markers
-        matches!(b, b'#' | b'@' | b'-')
+        // Other block markers (including * for unordered lists)
+        matches!(b, b'#' | b'@' | b'-' | b'*')
     }
 
 
@@ -582,20 +582,50 @@ impl<'a> DxmParser<'a> {
                     self.advance();
                 }
                 self.advance(); // skip .
+                
+                let content_str = self.read_line();
+                let content = self.parse_inline_content(&content_str)?;
+
+                items.push(ListItem {
+                    content,
+                    nested: None,
+                });
             } else {
                 if self.peek() != Some(b'*') {
                     break;
                 }
                 self.advance(); // skip *
+
+                let content_str = self.read_line();
+                
+                // Check if this is compressed notation (comma-separated items on one line)
+                // Only use compressed notation if there's no newline after the first item
+                if !content_str.is_empty() && !items.is_empty() {
+                    // Multi-line format - each *item is separate
+                    let content = self.parse_inline_content(&content_str)?;
+                    items.push(ListItem {
+                        content,
+                        nested: None,
+                    });
+                } else if !content_str.is_empty() && content_str.contains(',') && !content_str.contains(' ') {
+                    // Compressed notation: *a,b,c (no spaces, comma-separated)
+                    for item_str in content_str.split(',') {
+                        let content = self.parse_inline_content(item_str)?;
+                        items.push(ListItem {
+                            content,
+                            nested: None,
+                        });
+                    }
+                    break; // Compressed notation is always a single line
+                } else {
+                    // Single item or multi-line format
+                    let content = self.parse_inline_content(&content_str)?;
+                    items.push(ListItem {
+                        content,
+                        nested: None,
+                    });
+                }
             }
-
-            let content_str = self.read_line();
-            let content = self.parse_inline_content(&content_str)?;
-
-            items.push(ListItem {
-                content,
-                nested: None,
-            });
         }
 
         Ok(DxmNode::List(ListNode { ordered, items }))

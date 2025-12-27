@@ -92,14 +92,21 @@ impl<'a> HumanParser<'a> {
     fn parse_meta_section(&mut self, doc: &mut DxmDocument) -> ParseResult<()> {
         self.skip_line(); // Skip [meta]
 
-        while !self.is_eof() && !self.peek_str("[") {
+        while !self.is_eof() && !self.peek_str("[") && !self.is_content_start() {
             self.skip_whitespace_inline();
 
-            if self.is_eof() || self.peek_str("[") || self.peek() == Some('\n') {
+            if self.is_eof() || self.peek_str("[") || self.is_content_start() || self.peek() == Some('\n') {
                 if self.peek() == Some('\n') {
                     self.advance();
                 }
                 continue;
+            }
+
+            // Check if this line looks like a key-value pair (contains =)
+            let line = self.peek_line();
+            if !line.contains('=') {
+                // Not a key-value pair, stop parsing meta section
+                break;
             }
 
             // Parse key = value
@@ -304,9 +311,23 @@ impl<'a> HumanParser<'a> {
 
         self.skip_line(); // Skip the type line
 
-        // Read content lines (lines starting with >)
+        // Read content lines (lines starting with >) but stop at new type markers
         let mut content_lines = Vec::new();
         while !self.is_eof() && self.peek() == Some('>') {
+            // Peek ahead to check if this is a new semantic block type marker
+            let line = self.peek_line();
+            let trimmed = line.trim_start_matches('>').trim_start();
+            if trimmed.starts_with("[!WARNING]")
+                || trimmed.starts_with("[!FAQ]")
+                || trimmed.starts_with("[?FAQ]")
+                || trimmed.starts_with("[!QUOTE]")
+                || trimmed.starts_with("[!INFO]")
+                || trimmed.starts_with("[!EXAMPLE]")
+            {
+                // This is a new semantic block, stop here
+                break;
+            }
+
             self.advance(); // skip >
             self.skip_whitespace_inline();
             let line = self.read_line();

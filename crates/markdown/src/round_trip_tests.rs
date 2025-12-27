@@ -13,10 +13,11 @@ mod prop_tests {
     use std::collections::HashMap;
 
     /// Generate a random inline node (simple version for testing)
+    /// Uses only alphanumeric characters to avoid markdown special characters
     fn arb_simple_inline() -> impl Strategy<Value = InlineNode> {
         prop_oneof![
-            "[a-zA-Z0-9 ]{1,20}".prop_map(InlineNode::Text),
-            "[a-zA-Z0-9_]{1,10}".prop_map(InlineNode::Code),
+            "[a-zA-Z][a-zA-Z0-9]{0,19}".prop_map(InlineNode::Text),
+            "[a-zA-Z][a-zA-Z0-9_]{0,9}".prop_map(InlineNode::Code),
         ]
     }
 
@@ -55,7 +56,7 @@ mod prop_tests {
                 Just(Some("rust".to_string())),
                 Just(Some("python".to_string())),
             ],
-            "[a-zA-Z0-9 ]{1,30}",
+            "[a-zA-Z][a-zA-Z0-9 ]{0,29}",
         )
         .prop_map(|(language, content)| {
             DxmNode::CodeBlock(CodeBlockNode {

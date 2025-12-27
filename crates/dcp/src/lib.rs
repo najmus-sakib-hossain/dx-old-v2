@@ -16,6 +16,7 @@ pub mod security;
 pub mod server;
 pub mod stream;
 pub mod sync;
+pub mod transport;
 
 pub use bench::{
     compare_sizes_auto, estimate_binary_size, measure_dcp_size, measure_json_rpc_size,
@@ -32,4 +33,8 @@ pub use dispatch::ServerCapabilities;
 pub use error::{DCPError, SecurityError};
 pub use server::{
     DcpServer, Metrics, MetricsSnapshot, ProtocolVersion, ServerConfig, ServerInfo, Session,
+};
+pub use transport::{
+    Connection, FrameCodec, FrameError, FrameHeader, ProtocolMode, TcpConfig, TcpServer,
+    TlsConfig, TlsVersion, MAX_MESSAGE_SIZE, PROTOCOL_VERSION,
 };

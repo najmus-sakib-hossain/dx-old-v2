@@ -94,5 +94,9 @@ impl PackageStorage {
 /// Hash package name using blake3
 pub fn hash_package_name(name: &str) -> u64 {
     let hash = blake3::hash(name.as_bytes());
-    u64::from_le_bytes(hash.as_bytes()[0..8].try_into().unwrap())
+    u64::from_le_bytes(
+        hash.as_bytes()[0..8]
+            .try_into()
+            .unwrap_or([0u8; 8]),
+    )
 }

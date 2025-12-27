@@ -58,10 +58,10 @@ pub struct LocalResolver {
 }
 
 impl LocalResolver {
-    pub fn new() -> Self {
-        Self {
-            npm: NpmClient::new(),
-        }
+    pub fn new() -> Result<Self> {
+        Ok(Self {
+            npm: NpmClient::new()?,
+        })
     }
 
     /// Resolve all dependencies from package.json manifest (PARALLEL!)
@@ -178,11 +178,8 @@ impl LocalResolver {
     }
 }
 
-impl Default for LocalResolver {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+// Note: Default implementation removed because LocalResolver::new() returns Result
+// Use LocalResolver::new()? instead
 
 // Keep old dependency graph types for compatibility
 /// Dependency constraint

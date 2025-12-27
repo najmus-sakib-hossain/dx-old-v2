@@ -146,8 +146,8 @@ This implementation plan enhances the existing DXM human format with advanced au
     - **Property 9: Auto-Formatter Idempotence**
     - **Validates: Requirements 3.1, 3.6**
 
-- [-] 7. Round-Trip Properties
-  - [-] 7.1 Write property test for human format round trip
+- [x] 7. Round-Trip Properties
+  - [x] 7.1 Write property test for human format round trip
     - **Property 1: Human Format Parse-Format Round Trip**
     - **Validates: Requirements 2.9, 1.1-1.9**
 
@@ -155,7 +155,7 @@ This implementation plan enhances the existing DXM human format with advanced au
     - **Property 3: LLM-Human Format Conversion Round Trip**
     - **Validates: Requirements 6.4, 6.5, 6.6**
 
-- [ ] 8. Checkpoint - Core Rust Implementation Complete
+- [-] 8. Checkpoint - Core Rust Implementation Complete
   - Ensure all Rust tests pass, ask the user if questions arise.
 
 - [ ] 9. Enhanced Human Parser

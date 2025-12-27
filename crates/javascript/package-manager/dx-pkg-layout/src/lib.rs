@@ -135,7 +135,10 @@ impl LayoutIndex {
     }
 
     pub fn add(&mut self, project_hash: u128, package_count: u32) -> io::Result<()> {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
 
         let entry = LayoutEntry {
             project_hash,

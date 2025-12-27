@@ -94,7 +94,10 @@ impl ReflinkLinker {
 
         for entry in WalkDir::new(source) {
             let entry = entry?;
-            let relative = entry.path().strip_prefix(source).unwrap();
+            let relative = entry
+                .path()
+                .strip_prefix(source)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
             let target_path = target.join(relative);
 
             if entry.file_type().is_dir() {
@@ -114,14 +117,20 @@ impl ReflinkLinker {
         // Create directories first (sequential)
         for entry in &entries {
             if entry.file_type().is_dir() {
-                let relative = entry.path().strip_prefix(source).unwrap();
+                let relative = entry
+                    .path()
+                    .strip_prefix(source)
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
                 fs::create_dir_all(target.join(relative))?;
             }
         }
 
         // Copy files in parallel
         entries.par_iter().filter(|e| e.file_type().is_file()).try_for_each(|entry| {
-            let relative = entry.path().strip_prefix(source).unwrap();
+            let relative = entry
+                .path()
+                .strip_prefix(source)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
             fs::copy(entry.path(), target.join(relative))?;
             Ok::<_, io::Error>(())
         })?;

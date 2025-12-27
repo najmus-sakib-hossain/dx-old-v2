@@ -101,7 +101,12 @@ impl ParallelFetcher {
 
                 tokio::spawn(async move {
                     // Acquire semaphore permit (limits to MAX_CONCURRENT)
-                    let _permit = semaphore.acquire().await.unwrap();
+                    let _permit = match semaphore.acquire().await {
+                        Ok(permit) => permit,
+                        Err(_) => {
+                            return Err(Error::Network("Semaphore closed".into()));
+                        }
+                    };
 
                     // Download with retry
                     Self::download_with_retry(client, stats, req).await

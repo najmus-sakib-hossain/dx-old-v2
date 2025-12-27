@@ -7,29 +7,29 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
 ## Tasks
 
 - [-] 1. Implement TCP Transport Layer
-  - [-] 1.1 Create TCP server with configurable bind address and connection limits
+  - [x] 1.1 Create TCP server with configurable bind address and connection limits
     - Implement `TcpConfig` and `TcpServer` structs
     - Add async accept loop with connection tracking
     - _Requirements: 1.1, 1.3_
 
-  - [ ] 1.2 Write property test for connection limit enforcement
+  - [x] 1.2 Write property test for connection limit enforcement
     - **Property 3: Connection Limit Enforcement**
     - **Validates: Requirements 1.3**
 
-  - [ ] 1.3 Implement protocol negotiation (MCP JSON vs DCP binary detection)
+  - [x] 1.3 Implement protocol negotiation (MCP JSON vs DCP binary detection)
     - Detect protocol from first bytes (`{` = JSON, magic = binary)
     - Route to appropriate handler
     - _Requirements: 1.2_
 
-  - [ ] 1.4 Write property test for protocol negotiation
+  - [x] 1.4 Write property test for protocol negotiation
     - **Property 2: Protocol Negotiation**
     - **Validates: Requirements 1.2**
 
-  - [ ] 1.5 Add TLS support with certificate configuration
+  - [x] 1.5 Add TLS support with certificate configuration
     - Implement `TlsConfig` and TLS handshake
     - _Requirements: 1.5_
 
-  - [ ] 1.6 Implement connection cleanup on unexpected disconnect
+  - [-] 1.6 Implement connection cleanup on unexpected disconnect
     - Handle TCP RST, timeout, EOF gracefully
     - Clean up session state without crashing
     - _Requirements: 1.4_
