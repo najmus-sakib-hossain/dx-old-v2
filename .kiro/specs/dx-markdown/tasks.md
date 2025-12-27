@@ -235,58 +235,58 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
 - [x] 10. Checkpoint - Binary Format Complete
   - Ensure all binary format tests pass, ask the user if questions arise.
 
-- [-] 11. Markdown Compatibility
+- [x] 11. Markdown Compatibility
   - [x] 11.1 Implement Markdown parser in `src/markdown.rs`
     - Parse CommonMark headers, paragraphs, code blocks
     - Parse links, images, emphasis
     - Parse lists (ordered and unordered)
     - _Requirements: 6.1_
 
-  - [ ] 11.2 Implement GFM extensions
+  - [x] 11.2 Implement GFM extensions
     - Parse GFM tables
     - Parse task lists
     - Parse strikethrough
     - _Requirements: 6.2_
 
-  - [ ] 11.3 Implement URL hoisting
+  - [x] 11.3 Implement URL hoisting
     - Detect repeated URLs
     - Auto-generate references
     - Replace inline URLs with references
     - _Requirements: 6.3_
 
-  - [ ] 11.4 Implement DXM to Markdown conversion
+  - [x] 11.4 Implement DXM to Markdown conversion
     - Convert DxmDocument to CommonMark
     - Expand all references
     - Convert tables to GFM format
     - _Requirements: 6.5_
 
-  - [ ] 11.5 Write property test for Markdown round trip
+  - [x] 11.5 Write property test for Markdown round trip
     - **Property 3: Markdown Conversion Round Trip**
     - **Validates: Requirements 6.6**
 
-- [ ] 12. Three-Format Conversion
-  - [ ] 12.1 Implement format conversion functions in `src/convert.rs`
+- [x] 12. Three-Format Conversion
+  - [x] 12.1 Implement format conversion functions in `src/convert.rs`
     - `llm_to_human()`, `human_to_llm()`
     - `llm_to_machine()`, `machine_to_llm()`
     - `human_to_machine()`, `machine_to_human()`
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
 
-  - [ ] 12.2 Write property test for three-format equivalence
+  - [x] 12.2 Write property test for three-format equivalence
     - **Property 4: Three-Format Equivalence**
     - **Validates: Requirements 11.7**
 
-- [ ] 13. Token Efficiency
-  - [ ] 13.1 Implement token counting in `src/token.rs`
+- [x] 13. Token Efficiency
+  - [x] 13.1 Implement token counting in `src/token.rs`
     - Count tokens using tiktoken-compatible algorithm
     - Compare DXM vs Markdown token counts
     - _Requirements: 3.1_
 
-  - [ ] 13.2 Write property test for token efficiency
+  - [x] 13.2 Write property test for token efficiency
     - **Property 8: Token Efficiency**
     - **Validates: Requirements 3.1, 3.3**
 
-- [ ] 14. Priority-Based Filtering
-  - [ ] 14.1 Implement priority filtering in serializer
+- [-] 14. Priority-Based Filtering
+  - [-] 14.1 Implement priority filtering in serializer
     - Filter by priority level
     - Collapse low-priority sections to summaries
     - Include full content for high-priority

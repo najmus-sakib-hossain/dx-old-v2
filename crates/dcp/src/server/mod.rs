@@ -379,6 +379,7 @@ pub struct ServerInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dispatch::ToolHandler;
     use crate::protocol::ToolSchema;
 
     struct TestHandler;
@@ -393,9 +394,9 @@ mod tests {
                 name: "test",
                 id: 1,
                 description: "Test tool",
-                input: &crate::protocol::InputSchema {
+                input: crate::protocol::InputSchema {
                     required: 0,
-                    fields: &[],
+                    fields: Vec::new(),
                 },
             };
             &SCHEMA

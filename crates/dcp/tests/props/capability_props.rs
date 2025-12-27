@@ -286,8 +286,9 @@ proptest! {
     /// **Validates: Requirements 9.3, 9.4**
     #[test]
     fn prop_clear_removes_capability(
-        tool_ids in prop::collection::vec(0u16..8192, 1..20),
+        tool_ids in prop::collection::hash_set(0u16..8192, 1..20),
     ) {
+        let tool_ids: Vec<_> = tool_ids.into_iter().collect();
         let mut manifest = CapabilityManifest::new(1);
 
         // Set all IDs
@@ -295,8 +296,12 @@ proptest! {
             manifest.set_tool(id);
         }
 
-        // Clear half of them
-        let to_clear: Vec<_> = tool_ids.iter().step_by(2).copied().collect();
+        // Clear half of them (using indices to avoid duplicates)
+        let to_clear: Vec<_> = tool_ids.iter().enumerate()
+            .filter(|(i, _)| i % 2 == 0)
+            .map(|(_, &id)| id)
+            .collect();
+        
         for &id in &to_clear {
             manifest.clear_tool(id);
         }
@@ -307,7 +312,11 @@ proptest! {
         }
 
         // Verify non-cleared IDs are still present
-        let kept: Vec<_> = tool_ids.iter().skip(1).step_by(2).copied().collect();
+        let kept: Vec<_> = tool_ids.iter().enumerate()
+            .filter(|(i, _)| i % 2 != 0)
+            .map(|(_, &id)| id)
+            .collect();
+        
         for &id in &kept {
             prop_assert!(manifest.has_tool(id), "Tool {} should still be set", id);
         }

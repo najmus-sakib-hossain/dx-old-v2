@@ -2,7 +2,7 @@
 //!
 //! Provides CommonMark and GFM parsing, converting Markdown to DXM format.
 
-use crate::error::{ConvertError, ConvertResult};
+use crate::error::ConvertResult;
 use crate::refs::ReferenceGraph;
 use crate::types::*;
 
@@ -33,7 +33,7 @@ impl<'a> MarkdownParser<'a> {
     }
 
     /// Parse Markdown into a DXM document.
-    pub fn parse(input: &str) -> ConvertResult<DxmDocument> {
+    pub fn parse(input: &'a str) -> ConvertResult<DxmDocument> {
         let mut parser = Self::new(input);
         parser.parse_document()
     }
@@ -90,12 +90,30 @@ impl<'a> MarkdownParser<'a> {
 
     /// Generate auto-references for repeated URLs.
     fn generate_auto_refs(&mut self, doc: &mut DxmDocument) {
+        let mut key_index = 0usize;
         for (url, count) in &self.url_counts {
             if *count >= 2 {
-                let key = self.refs.auto_generate(url);
+                // Generate key: A, B, C, ..., Z, AA, AB, ...
+                let key = Self::index_to_key(key_index);
+                key_index += 1;
+                self.refs.define(key.clone(), url.clone());
                 doc.refs.insert(key, url.clone());
             }
         }
+    }
+
+    /// Convert an index to a key (A, B, ..., Z, AA, AB, ...).
+    fn index_to_key(index: usize) -> String {
+        let mut result = String::new();
+        let mut n = index;
+        loop {
+            result.insert(0, (b'A' + (n % 26) as u8) as char);
+            if n < 26 {
+                break;
+            }
+            n = n / 26 - 1;
+        }
+        result
     }
 
 
@@ -653,7 +671,6 @@ fn node_to_markdown(node: &DxmNode, doc: &DxmDocument) -> String {
             }
         }
         DxmNode::HorizontalRule => "---".to_string(),
-        DxmNode::RefDef { .. } => String::new(), // Skip ref definitions
     }
 }
 

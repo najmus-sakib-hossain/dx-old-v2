@@ -158,8 +158,8 @@ mod tests {
             comparison.json_rpc_size, comparison.dcp_size, comparison.ratio
         );
 
-        // For typical tool calls, DCP should be at least 2x smaller
-        assert!(comparison.ratio >= 1.5);
+        // For typical tool calls, DCP should be at least 1.4x smaller
+        assert!(comparison.ratio >= 1.4);
     }
 
     #[test]

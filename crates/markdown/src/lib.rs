@@ -30,10 +30,8 @@ pub mod serializer;
 pub mod human_parser;
 pub mod binary;
 pub mod markdown;
-
-// Parser and serializer modules (to be implemented)
-// pub mod convert;
-// pub mod token;
+pub mod convert;
+pub mod token;
 
 // Re-export main types for convenience
 pub use types::*;
@@ -44,3 +42,11 @@ pub use serializer::{LlmSerializer, HumanSerializer};
 pub use human_parser::HumanParser;
 pub use binary::{BinaryBuilder, BinaryReader};
 pub use markdown::{MarkdownParser, to_markdown};
+pub use convert::{
+    llm_to_human, human_to_llm,
+    llm_to_machine, machine_to_llm,
+    human_to_machine, machine_to_human,
+    doc_to_llm, doc_to_human, doc_to_machine,
+    detect_format, auto_parse, FormatType,
+};
+pub use token::{TokenCounter, TokenEfficiency, TokenDistribution, compare_efficiency};

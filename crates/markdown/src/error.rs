@@ -221,6 +221,18 @@ pub enum ConvertError {
     /// Invalid format specification
     #[error("invalid format: {0}")]
     InvalidFormat(String),
+
+    /// Invalid UTF-8 encoding
+    #[error("invalid UTF-8: {0}")]
+    InvalidUtf8(String),
+
+    /// Unknown format
+    #[error("unknown format: could not detect input format")]
+    UnknownFormat,
+
+    /// Generic parse error string
+    #[error("parse error: {0}")]
+    ParseError(String),
 }
 
 impl ConvertError {

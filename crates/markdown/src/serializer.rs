@@ -60,15 +60,114 @@ impl LlmSerializer {
             output.push('\n');
         }
 
-        // Content nodes
+        // Content nodes with priority filtering
         for node in &doc.nodes {
-            if let Some(serialized) = self.serialize_node(node) {
+            if let Some(serialized) = self.serialize_node_with_priority(node) {
                 output.push_str(&serialized);
                 output.push('\n');
             }
         }
 
         output
+    }
+
+    /// Serialize a node with priority filtering applied.
+    ///
+    /// If priority filtering is enabled:
+    /// - High-priority content (at or above filter level) is included in full
+    /// - Low-priority content (below filter level) is collapsed to one-line summaries
+    fn serialize_node_with_priority(&self, node: &DxmNode) -> Option<String> {
+        let node_priority = self.get_node_priority(node);
+
+        // If no priority filter is set, serialize normally
+        let Some(filter_priority) = &self.priority_filter else {
+            return self.serialize_node(node);
+        };
+
+        // Check if node should be included based on priority
+        match node_priority {
+            Some(priority) if priority >= *filter_priority => {
+                // High priority: include full content
+                self.serialize_node(node)
+            }
+            Some(_) => {
+                // Low priority: collapse to summary
+                self.serialize_node_summary(node)
+            }
+            None => {
+                // No priority marker: treat as normal priority (include full)
+                self.serialize_node(node)
+            }
+        }
+    }
+
+    /// Get the priority of a node, if any.
+    fn get_node_priority(&self, node: &DxmNode) -> Option<Priority> {
+        match node {
+            DxmNode::Header(h) => h.priority,
+            DxmNode::CodeBlock(cb) => cb.priority,
+            DxmNode::SemanticBlock(sb) => sb.priority,
+            _ => None,
+        }
+    }
+
+    /// Serialize a node as a one-line summary (for low-priority content).
+    fn serialize_node_summary(&self, node: &DxmNode) -> Option<String> {
+        match node {
+            DxmNode::Header(h) => {
+                // Include header with [collapsed] marker
+                let content = self.serialize_inlines(&h.content);
+                let truncated = if content.len() > 50 {
+                    format!("{}...", &content[..47])
+                } else {
+                    content
+                };
+                Some(format!("{}|{} [collapsed]", h.level, truncated))
+            }
+            DxmNode::Paragraph(inlines) => {
+                // Collapse paragraph to first 50 chars
+                let content = self.serialize_inlines(inlines);
+                if content.len() > 50 {
+                    Some(format!("{}...", &content[..47]))
+                } else {
+                    Some(content)
+                }
+            }
+            DxmNode::CodeBlock(cb) => {
+                // Show language and line count only
+                let line_count = cb.content.lines().count();
+                let lang = cb.language.as_deref().unwrap_or("code");
+                Some(format!("@{} [{} lines collapsed]@", lang, line_count))
+            }
+            DxmNode::Table(t) => {
+                // Show schema and row count only
+                let schema: Vec<&str> = t.schema.iter().map(|c| c.name.as_str()).collect();
+                Some(format!("#t({}) [{} rows collapsed]", schema.join("|"), t.rows.len()))
+            }
+            DxmNode::List(l) => {
+                // Show item count only
+                let list_type = if l.ordered { "ordered" } else { "unordered" };
+                Some(format!("[{} {} items collapsed]", l.items.len(), list_type))
+            }
+            DxmNode::SemanticBlock(sb) => {
+                // Show type and collapsed marker
+                let prefix = match sb.block_type {
+                    SemanticBlockType::Warning => "#!",
+                    SemanticBlockType::FAQ => "#?",
+                    SemanticBlockType::Quote => "#>",
+                    SemanticBlockType::Info => "#i",
+                    SemanticBlockType::Example => "#x",
+                };
+                let content = self.serialize_inlines(&sb.content);
+                let truncated = if content.len() > 40 {
+                    format!("{}...", &content[..37])
+                } else {
+                    content
+                };
+                Some(format!("{}[collapsed] {}", prefix, truncated))
+            }
+            DxmNode::HorizontalRule => Some("---".to_string()),
+        }
     }
 
     /// Serialize with token counting.
