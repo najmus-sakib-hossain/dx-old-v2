@@ -31,7 +31,6 @@
   "icon": "media/logo.png",
   "activationEvents": [
     "onFileSystem:dxlens",
-    "onLanguage:dx",
     "onLanguage:typescript",
     "onLanguage:javascript",
     "onLanguage:typescriptreact",

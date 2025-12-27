@@ -25,7 +25,6 @@
     "binary"
   ],
   "activationEvents": [
-    "onLanguage:dx"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -57,11 +56,6 @@
       }
     ],
     "configurationDefaults": {
-      "workbench.editor.customLabels": {
-        "patterns": {
-          "**/.dx/cache/dx.human": "${dirname}/../../dx"
-        }
-      },
       "files.exclude": {
         "**/.dx": true
       }
