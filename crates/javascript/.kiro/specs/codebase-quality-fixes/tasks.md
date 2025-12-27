@@ -6,133 +6,133 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
 
 ## Tasks
 
-- [ ] 1. Fix Configuration Issues
-  - [ ] 1.1 Fix Rust edition in bundler/Cargo.toml
+- [x] 1. Fix Configuration Issues
+  - [x] 1.1 Fix Rust edition in bundler/Cargo.toml
     - Change `edition = "2024"` to `edition = "2021"`
     - _Requirements: 10.1_
-  - [ ] 1.2 Fix Rust edition in package-manager/Cargo.toml
+  - [x] 1.2 Fix Rust edition in package-manager/Cargo.toml
     - Change `edition = "2024"` to `edition = "2021"`
     - _Requirements: 10.2_
-  - [ ] 1.3 Fix Rust edition in test-runner/Cargo.toml
+  - [x] 1.3 Fix Rust edition in test-runner/Cargo.toml
     - Change `edition = "2024"` to `edition = "2021"`
     - _Requirements: 10.3_
-  - [ ] 1.4 Normalize thiserror dependency versions
+  - [x] 1.4 Normalize thiserror dependency versions
     - Use `thiserror = "1.0"` consistently across all workspaces
     - _Requirements: 19.1_
-  - [ ] 1.5 Replace bincode RC with stable version
+  - [x] 1.5 Replace bincode RC with stable version
     - Change `bincode = "2.0.0-rc.3"` to `bincode = "1.3"` (stable)
     - _Requirements: 19.2_
 
-- [ ] 2. Checkpoint - Verify builds pass
+- [x] 2. Checkpoint - Verify builds pass
   - Run `cargo build` in each workspace to verify configuration fixes
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 3. Create Shared Constants Module
-  - [ ] 3.1 Create dx-core/src/constants.rs with named constants
+- [x] 3. Create Shared Constants Module
+  - [x] 3.1 Create dx-core/src/constants.rs with named constants
     - Define HASH_PREFIX_LEN, HASH_FULL_LEN, HASH_HEX_LEN
     - Define buffer sizes: DEFAULT_READ_BUFFER_SIZE, MMAP_THRESHOLD_BYTES
     - Define protocol magic: CACHE_MAGIC, PACKAGE_MAGIC
     - Define timeouts: DEFAULT_NETWORK_TIMEOUT_MS, DEFAULT_COMPILE_TIMEOUT_MS
     - Define proptest iterations: PROPTEST_MIN_ITERATIONS, PROPTEST_CRITICAL_ITERATIONS
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5_
-  - [ ] 3.2 Replace magic numbers in runtime with constants
+  - [x] 3.2 Replace magic numbers in runtime with constants
     - Update runtime/src/snapshot/immortal.rs to use CACHE_MAGIC
     - Update hash slice indices to use HASH_PREFIX_LEN
     - _Requirements: 20.1, 20.3_
 
-- [ ] 4. Implement Object Methods in Builtins Registry
-  - [ ] 4.1 Implement Object.keys
+- [x] 4. Implement Object Methods in Builtins Registry
+  - [x] 4.1 Implement Object.keys
     - Return array of enumerable property names
     - Throw TypeError for non-object arguments
     - _Requirements: 1.1, 1.6_
-  - [ ] 4.2 Implement Object.values
+  - [x] 4.2 Implement Object.values
     - Return array of enumerable property values
     - Throw TypeError for non-object arguments
     - _Requirements: 1.2, 1.6_
-  - [ ] 4.3 Implement Object.entries
+  - [x] 4.3 Implement Object.entries
     - Return array of [key, value] pairs
     - Throw TypeError for non-object arguments
     - _Requirements: 1.3, 1.6_
-  - [ ] 4.4 Implement Object.assign
+  - [x] 4.4 Implement Object.assign
     - Copy enumerable properties from sources to target
     - Return the target object
     - _Requirements: 1.4_
-  - [ ] 4.5 Implement Object.freeze
+  - [x] 4.5 Implement Object.freeze
     - Prevent modifications to the object
     - Return the frozen object
     - _Requirements: 1.5_
-  - [ ] 4.6 Write property test for Object methods consistency
+  - [x] 4.6 Write property test for Object methods consistency
     - **Property 1: Object Methods Consistency**
     - **Validates: Requirements 1.1, 1.2, 1.3**
 
-- [ ] 5. Implement Array Methods in Builtins Registry
-  - [ ] 5.1 Implement Array.from
+- [x] 5. Implement Array Methods in Builtins Registry
+  - [x] 5.1 Implement Array.from
     - Create array from iterable
     - Throw TypeError for non-iterables
     - _Requirements: 2.1, 2.5_
-  - [ ] 5.2 Implement Array.of
+  - [x] 5.2 Implement Array.of
     - Create array from arguments
     - _Requirements: 2.2_
-  - [ ] 5.3 Implement Array.isArray
+  - [x] 5.3 Implement Array.isArray
     - Return true for arrays, false otherwise
     - _Requirements: 2.3_
-  - [ ] 5.4 Write property test for Array.from preserves elements
+  - [x] 5.4 Write property test for Array.from preserves elements
     - **Property 3: Array.from Preserves Elements**
     - **Validates: Requirements 2.1, 2.2, 2.4**
 
-- [ ] 6. Implement JSON Methods
-  - [ ] 6.1 Implement JSON.parse with serde_json
+- [x] 6. Implement JSON Methods
+  - [x] 6.1 Implement JSON.parse with serde_json
     - Parse valid JSON strings to JavaScript values
     - Throw SyntaxError with line/column for invalid JSON
     - _Requirements: 3.1, 3.3_
-  - [ ] 6.2 Implement JSON.stringify
+  - [x] 6.2 Implement JSON.stringify
     - Serialize JavaScript values to JSON strings
     - Detect and throw TypeError for circular references
     - _Requirements: 3.2, 3.4_
-  - [ ] 6.3 Write property test for JSON round-trip
+  - [x] 6.3 Write property test for JSON round-trip
     - **Property 2: JSON Round-Trip**
     - **Validates: Requirements 3.1, 3.2, 3.5**
 
-- [ ] 7. Checkpoint - Verify builtins work
+- [x] 7. Checkpoint - Verify builtins work
   - Run unit tests for Object, Array, JSON methods
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 8. Implement Function Objects and Closures
-  - [ ] 8.1 Implement arrow function lowering
+- [x] 8. Implement Function Objects and Closures
+  - [x] 8.1 Implement arrow function lowering
     - Create callable function objects
     - Capture variables from outer scope
     - Preserve lexical `this` binding
     - _Requirements: 4.1, 4.3, 4.4_
-  - [ ] 8.2 Implement function expression lowering
+  - [x] 8.2 Implement function expression lowering
     - Create callable function objects
     - Support named and anonymous functions
     - _Requirements: 4.2_
-  - [ ] 8.3 Implement function call expression
+  - [x] 8.3 Implement function call expression
     - Pass arguments correctly
     - Throw TypeError for non-function callees
     - _Requirements: 4.5, 4.6_
-  - [ ] 8.4 Write property test for closure variable capture
+  - [x] 8.4 Write property test for closure variable capture
     - **Property 4: Closure Variable Capture**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-- [ ] 9. Implement Object and Array Allocation
-  - [ ] 9.1 Implement object literal lowering
+- [-] 9. Implement Object and Array Allocation
+  - [x] 9.1 Implement object literal lowering
     - Allocate proper object with properties
     - _Requirements: 5.1_
-  - [ ] 9.2 Implement new expression lowering
+  - [x] 9.2 Implement new expression lowering
     - Allocate object and call constructor
     - _Requirements: 5.2_
-  - [ ] 9.3 Implement member access expressions
+  - [x] 9.3 Implement member access expressions
     - Handle obj.prop and obj[expr] syntax
     - Return undefined for missing properties
     - _Requirements: 5.3, 5.5_
-  - [ ] 9.4 Implement member assignment
+  - [x] 9.4 Implement member assignment
     - Set property values
     - _Requirements: 5.4_
-  - [ ] 9.5 Implement array literal lowering
+  - [x] 9.5 Implement array literal lowering
     - Allocate proper array with elements
     - _Requirements: 2.4_
-  - [ ] 9.6 Write property test for object literal allocation
+  - [-] 9.6 Write property test for object literal allocation
     - **Property 5: Object Literal Allocation**
     - **Validates: Requirements 5.1, 5.3, 5.4, 5.5**
 

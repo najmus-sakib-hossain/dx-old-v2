@@ -11,7 +11,7 @@
 //! - Date, RegExp, Map, Set, etc.
 
 use crate::value::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Built-in function registry
 pub struct BuiltinRegistry {
@@ -256,53 +256,143 @@ fn builtin_math_random(_args: &[Value]) -> Value {
 // Object Methods
 // ============================================================================
 
-fn builtin_object_keys(_args: &[Value]) -> Value {
-    // TODO: Implement Object.keys
-    Value::Undefined
+fn builtin_object_keys(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Object(obj)) => {
+            let keys: Vec<Value> = obj.keys_owned()
+                .into_iter()
+                .map(Value::String)
+                .collect();
+            Value::Array(keys)
+        }
+        Some(_) => {
+            // TypeError: Object.keys called on non-object
+            // For now, return empty array (TODO: proper error handling)
+            Value::Array(vec![])
+        }
+        None => Value::Array(vec![]),
+    }
 }
 
-fn builtin_object_values(_args: &[Value]) -> Value {
-    // TODO: Implement Object.values
-    Value::Undefined
+fn builtin_object_values(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Object(obj)) => {
+            let values = obj.values_cloned();
+            Value::Array(values)
+        }
+        Some(_) => {
+            // TypeError: Object.values called on non-object
+            Value::Array(vec![])
+        }
+        None => Value::Array(vec![]),
+    }
 }
 
-fn builtin_object_entries(_args: &[Value]) -> Value {
-    // TODO: Implement Object.entries
-    Value::Undefined
+fn builtin_object_entries(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Object(obj)) => {
+            let entries: Vec<Value> = obj.entries_cloned()
+                .into_iter()
+                .map(|(k, v)| Value::Array(vec![Value::String(k), v]))
+                .collect();
+            Value::Array(entries)
+        }
+        Some(_) => {
+            // TypeError: Object.entries called on non-object
+            Value::Array(vec![])
+        }
+        None => Value::Array(vec![]),
+    }
 }
 
-fn builtin_object_assign(_args: &[Value]) -> Value {
-    // TODO: Implement Object.assign
-    Value::Undefined
+fn builtin_object_assign(args: &[Value]) -> Value {
+    if args.is_empty() {
+        return Value::Undefined;
+    }
+    
+    // Get target object
+    let mut target = match &args[0] {
+        Value::Object(obj) => obj.clone(),
+        _ => return Value::Undefined, // TypeError
+    };
+    
+    // Copy properties from all source objects
+    for source in args.iter().skip(1) {
+        if let Value::Object(src_obj) = source {
+            target.assign_from(src_obj);
+        }
+    }
+    
+    Value::Object(target)
 }
 
-fn builtin_object_freeze(_args: &[Value]) -> Value {
-    // TODO: Implement Object.freeze
-    Value::Undefined
+fn builtin_object_freeze(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Object(obj)) => {
+            let mut frozen_obj = obj.clone();
+            frozen_obj.freeze();
+            Value::Object(frozen_obj)
+        }
+        Some(other) => other.clone(), // Non-objects are returned as-is
+        None => Value::Undefined,
+    }
 }
 
-fn builtin_object_seal(_args: &[Value]) -> Value {
-    // TODO: Implement Object.seal
-    Value::Undefined
+fn builtin_object_seal(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Object(obj)) => {
+            let mut sealed_obj = obj.clone();
+            sealed_obj.seal();
+            Value::Object(sealed_obj)
+        }
+        Some(other) => other.clone(), // Non-objects are returned as-is
+        None => Value::Undefined,
+    }
 }
 
 // ============================================================================
 // Array Methods
 // ============================================================================
 
-fn builtin_array_is_array(_args: &[Value]) -> Value {
-    // TODO: Implement Array.isArray
-    Value::Boolean(false)
+fn builtin_array_is_array(args: &[Value]) -> Value {
+    match args.first() {
+        Some(Value::Array(_)) => Value::Boolean(true),
+        _ => Value::Boolean(false),
+    }
 }
 
-fn builtin_array_from(_args: &[Value]) -> Value {
-    // TODO: Implement Array.from
-    Value::Undefined
+fn builtin_array_from(args: &[Value]) -> Value {
+    match args.first() {
+        // Array from array - return a copy
+        Some(Value::Array(arr)) => Value::Array(arr.clone()),
+        // Array from string - split into characters
+        Some(Value::String(s)) => {
+            let chars: Vec<Value> = s.chars().map(|c| Value::String(c.to_string())).collect();
+            Value::Array(chars)
+        }
+        // Array from object with length property (array-like)
+        Some(Value::Object(obj)) => {
+            if let Some(Value::Number(len)) = obj.get("length") {
+                let len = *len as usize;
+                let mut result = Vec::with_capacity(len);
+                for i in 0..len {
+                    let key = i.to_string();
+                    let value = obj.get(&key).cloned().unwrap_or(Value::Undefined);
+                    result.push(value);
+                }
+                Value::Array(result)
+            } else {
+                Value::Array(vec![])
+            }
+        }
+        // Non-iterable types return empty array (TypeError in strict mode)
+        _ => Value::Array(vec![]),
+    }
 }
 
-fn builtin_array_of(_args: &[Value]) -> Value {
-    // TODO: Implement Array.of
-    Value::Undefined
+fn builtin_array_of(args: &[Value]) -> Value {
+    // Array.of creates an array from all arguments
+    Value::Array(args.to_vec())
 }
 
 // ============================================================================
@@ -354,23 +444,128 @@ fn builtin_number_parse_float(args: &[Value]) -> Value {
 // ============================================================================
 
 fn builtin_json_parse(args: &[Value]) -> Value {
-    if let Some(Value::String(s)) = args.first() {
-        // TODO: Implement proper JSON parsing
-        // For now, just return undefined
-        let _ = s;
-        Value::Undefined
-    } else {
-        Value::Undefined
+    let json_str = match args.first() {
+        Some(Value::String(s)) => s,
+        _ => return Value::Undefined, // SyntaxError in strict mode
+    };
+    
+    // Parse using serde_json
+    match serde_json::from_str::<serde_json::Value>(json_str) {
+        Ok(json_value) => json_to_value(json_value),
+        Err(_) => Value::Undefined, // SyntaxError with line/column in strict mode
+    }
+}
+
+/// Convert serde_json::Value to our Value type
+fn json_to_value(json: serde_json::Value) -> Value {
+    use crate::value::object::Object;
+    
+    match json {
+        serde_json::Value::Null => Value::Null,
+        serde_json::Value::Bool(b) => Value::Boolean(b),
+        serde_json::Value::Number(n) => {
+            Value::Number(n.as_f64().unwrap_or(f64::NAN))
+        }
+        serde_json::Value::String(s) => Value::String(s),
+        serde_json::Value::Array(arr) => {
+            let values: Vec<Value> = arr.into_iter().map(json_to_value).collect();
+            Value::Array(values)
+        }
+        serde_json::Value::Object(map) => {
+            let mut obj = Object::new();
+            for (key, val) in map {
+                obj.set(key, json_to_value(val));
+            }
+            Value::Object(obj)
+        }
     }
 }
 
 fn builtin_json_stringify(args: &[Value]) -> Value {
-    if let Some(val) = args.first() {
-        // Simple stringification
-        Value::String(val.to_string())
-    } else {
-        Value::Undefined
+    use std::collections::HashSet;
+    
+    let val = match args.first() {
+        Some(v) => v,
+        None => return Value::Undefined,
+    };
+    
+    // Track visited objects for circular reference detection
+    let mut visited = HashSet::new();
+    
+    match value_to_json_string(val, &mut visited) {
+        Some(s) => Value::String(s),
+        None => Value::Undefined, // TypeError for circular references
     }
+}
+
+/// Convert Value to JSON string with circular reference detection
+fn value_to_json_string(val: &Value, visited: &mut HashSet<usize>) -> Option<String> {
+    match val {
+        Value::Undefined => None, // undefined is not valid JSON
+        Value::Null => Some("null".to_string()),
+        Value::Boolean(b) => Some(if *b { "true" } else { "false" }.to_string()),
+        Value::Number(n) => {
+            if n.is_nan() || n.is_infinite() {
+                Some("null".to_string()) // JSON spec: NaN/Infinity become null
+            } else {
+                Some(n.to_string())
+            }
+        }
+        Value::String(s) => Some(format!("\"{}\"", escape_json_string(s))),
+        Value::Array(arr) => {
+            let ptr = arr.as_ptr() as usize;
+            if visited.contains(&ptr) {
+                return None; // Circular reference detected
+            }
+            visited.insert(ptr);
+            
+            let mut parts = Vec::new();
+            for item in arr {
+                let json_item = value_to_json_string(item, visited).unwrap_or("null".to_string());
+                parts.push(json_item);
+            }
+            
+            visited.remove(&ptr);
+            Some(format!("[{}]", parts.join(",")))
+        }
+        Value::Object(obj) => {
+            let ptr = obj as *const _ as usize;
+            if visited.contains(&ptr) {
+                return None; // Circular reference detected
+            }
+            visited.insert(ptr);
+            
+            let mut parts = Vec::new();
+            for (key, value) in obj.entries() {
+                if let Some(json_value) = value_to_json_string(value, visited) {
+                    parts.push(format!("\"{}\":{}", escape_json_string(key), json_value));
+                }
+            }
+            
+            visited.remove(&ptr);
+            Some(format!("{{{}}}", parts.join(",")))
+        }
+        Value::Function(_) => None, // Functions are not serializable
+    }
+}
+
+/// Escape special characters in JSON strings
+fn escape_json_string(s: &str) -> String {
+    let mut result = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => result.push_str("\\\""),
+            '\\' => result.push_str("\\\\"),
+            '\n' => result.push_str("\\n"),
+            '\r' => result.push_str("\\r"),
+            '\t' => result.push_str("\\t"),
+            c if c.is_control() => {
+                result.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => result.push(c),
+        }
+    }
+    result
 }
 
 // ============================================================================

@@ -6,180 +6,180 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
 
 ## Tasks
 
-- [ ] 1. Project Setup and Core Types
-  - [ ] 1.1 Create crate structure at `crates/markdown/`
+- [x] 1. Project Setup and Core Types
+  - [x] 1.1 Create crate structure at `crates/markdown/`
     - Create `Cargo.toml` with dependencies (dx-serializer, memchr, thiserror, proptest)
     - Add crate to workspace `Cargo.toml`
     - Create `src/lib.rs` with module declarations
     - _Requirements: 1.1, 14.1_
 
-  - [ ] 1.2 Implement core AST types in `src/types.rs`
+  - [x] 1.2 Implement core AST types in `src/types.rs`
     - Define `DxmDocument`, `DxmMeta`, `DxmNode` enum
     - Define `HeaderNode`, `InlineNode`, `CodeBlockNode`, `TableNode`, `ListNode`
     - Define `SemanticBlockType`, `Priority`, `ColumnDef`, `CellValue`
     - Implement `Default`, `Clone`, `Debug`, `PartialEq` traits
     - _Requirements: 1.2, 1.3, 1.6, 1.7, 1.8, 1.9, 1.10_
 
-  - [ ] 1.3 Implement error types in `src/error.rs`
+  - [x] 1.3 Implement error types in `src/error.rs`
     - Define `ParseError` with line, column, snippet, suggestions
     - Define `ConvertError` for format conversion errors
     - Define `BinaryError` for binary format errors
     - Implement `std::error::Error` and `Display` traits
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
 
-- [ ] 2. Reference Graph System
-  - [ ] 2.1 Implement reference graph in `src/refs.rs`
+- [x] 2. Reference Graph System
+  - [x] 2.1 Implement reference graph in `src/refs.rs`
     - Create `ReferenceGraph` struct with HashMap storage
     - Implement `define()`, `resolve()`, `contains()` methods
     - Implement `auto_generate()` for repeated content detection
     - Implement sequential key generation (A, B, C, ..., AA, AB, ...)
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-  - [ ] 2.2 Write property test for reference resolution
+  - [x] 2.2 Write property test for reference resolution
     - **Property 7: Reference Resolution**
     - **Validates: Requirements 7.1, 7.2, 7.3**
 
-- [ ] 3. DXM Text Parser
-  - [ ] 3.1 Implement tokenizer in `src/parser.rs`
+- [x] 3. DXM Text Parser
+  - [x] 3.1 Implement tokenizer in `src/parser.rs`
     - Create `Token` enum for all syntax elements
     - Implement byte-level scanner with position tracking
     - Handle UTF-8 validation using dx-serializer utilities
     - _Requirements: 1.12, 15.5_
 
-  - [ ] 3.2 Implement header parsing
+  - [x] 3.2 Implement header parsing
     - Parse level syntax (`1|` to `6|`)
     - Parse priority markers (`!!!`, `!!`, `!`)
     - Create `HeaderNode` with correct level and priority
     - _Requirements: 1.2, 1.9_
 
-  - [ ] 3.3 Write property test for header parsing
+  - [x] 3.3 Write property test for header parsing
     - **Property 5: Header Level Preservation**
     - **Validates: Requirements 1.2**
 
-  - [ ] 3.4 Implement inline style parsing
+  - [x] 3.4 Implement inline style parsing
     - Parse bold (`text!`), italic (`text/`), strikethrough (`text~`), code (`text@`)
     - Handle nested styles
     - Create appropriate `InlineNode` variants
     - _Requirements: 1.3_
 
-  - [ ] 3.5 Write property test for inline styles
+  - [x] 3.5 Write property test for inline styles
     - **Property 6: Inline Style Preservation**
     - **Validates: Requirements 1.3**
 
-  - [ ] 3.6 Implement reference parsing
+  - [x] 3.6 Implement reference parsing
     - Parse reference definitions (`#:key|value`)
     - Parse reference usages (`^key`)
     - Integrate with `ReferenceGraph`
     - Report errors for undefined references
     - _Requirements: 1.4, 1.5, 7.1, 7.2, 7.3_
 
-  - [ ] 3.7 Implement code block parsing
+  - [x] 3.7 Implement code block parsing
     - Parse `@lang ... @` syntax
     - Extract language annotation
     - Preserve code content exactly
     - _Requirements: 1.6_
 
-  - [ ] 3.8 Implement table parsing
+  - [x] 3.8 Implement table parsing
     - Parse schema line `#t(col1|col2|...)`
     - Parse data rows with `|` separator
     - Validate column count matches schema
     - _Requirements: 1.7_
 
-  - [ ] 3.9 Write property test for table parsing
+  - [x] 3.9 Write property test for table parsing
     - **Property 11: Table Schema Preservation**
     - **Validates: Requirements 1.7**
 
-  - [ ] 3.10 Implement semantic block parsing
+  - [x] 3.10 Implement semantic block parsing
     - Parse `#!` (Warning), `#?` (FAQ), `#>` (Quote), `#i` (Info), `#x` (Example)
     - Create `SemanticBlockNode` with correct type
     - _Requirements: 1.8, 9.1, 9.2, 9.3, 9.4, 9.5_
 
-  - [ ] 3.11 Write property test for semantic blocks
+  - [x] 3.11 Write property test for semantic blocks
     - **Property 10: Semantic Block Type Parsing**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
 
-  - [ ] 3.12 Implement list parsing
+  - [x] 3.12 Implement list parsing
     - Parse unordered lists (`*item`)
     - Parse ordered lists (`1.item`)
     - Handle nested lists
     - _Requirements: 1.10_
 
-  - [ ] 3.13 Implement error recovery and diagnostics
+  - [x] 3.13 Implement error recovery and diagnostics
     - Collect all errors (not just first)
     - Include line, column, snippet in errors
     - Suggest defined references for undefined usage
     - _Requirements: 1.11, 13.1, 13.2, 13.3, 13.4, 13.5_
 
-  - [ ] 3.14 Write property test for error locations
+  - [x] 3.14 Write property test for error locations
     - **Property 12: Error Location Accuracy**
     - **Validates: Requirements 13.1, 13.2**
 
-- [ ] 4. Checkpoint - Parser Complete
+- [x] 4. Checkpoint - Parser Complete
   - Ensure all parser tests pass, ask the user if questions arise.
 
-- [ ] 5. DXM Pretty Printer (LLM Format Serializer)
-  - [ ] 5.1 Implement LLM serializer in `src/serializer.rs`
+- [x] 5. DXM Pretty Printer (LLM Format Serializer)
+  - [x] 5.1 Implement LLM serializer in `src/serializer.rs`
     - Create `LlmSerializer` struct with configuration
     - Implement `serialize()` method
     - Output headers as `N|content`
     - Output inline styles with postfix notation
     - _Requirements: 3.2, 3.4_
 
-  - [ ] 5.2 Implement reference serialization
+  - [x] 5.2 Implement reference serialization
     - Output definitions before usages
     - Use `#:key|value` syntax
     - Replace inline content with `^key` references
     - _Requirements: 2.5, 3.3, 7.4_
 
-  - [ ] 5.3 Implement table serialization
+  - [x] 5.3 Implement table serialization
     - Output schema as `#t(col1|col2|...)`
     - Output rows with `|` separator
     - _Requirements: 3.5_
 
-  - [ ] 5.4 Implement list serialization
+  - [x] 5.4 Implement list serialization
     - Use compressed array notation for simple lists (`*a,b,c`)
     - Use multi-line for complex lists
     - _Requirements: 3.6_
 
-  - [ ] 5.5 Implement priority and semantic block serialization
+  - [x] 5.5 Implement priority and semantic block serialization
     - Preserve priority markers
     - Preserve semantic block prefixes
     - _Requirements: 3.7, 9.6_
 
-  - [ ] 5.6 Implement brain header generation
+  - [x] 5.6 Implement brain header generation
     - Calculate token count
     - Build section hierarchy with offsets
     - Include reference list
     - Include priority distribution
     - _Requirements: 3.8, 10.1, 10.2, 10.3, 10.4_
 
-  - [ ] 5.7 Write property test for brain header
+  - [x] 5.7 Write property test for brain header
     - **Property 15: Brain Header Completeness**
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
 
-  - [ ] 5.8 Write property test for parse-print round trip
+  - [x] 5.8 Write property test for parse-print round trip
     - **Property 1: DXM Parse-Print Round Trip**
     - **Validates: Requirements 2.2**
 
-- [ ] 6. Human Format Serializer
-  - [ ] 6.1 Implement human serializer in `src/serializer.rs`
+- [x] 6. Human Format Serializer
+  - [x] 6.1 Implement human serializer in `src/serializer.rs`
     - Create `HumanSerializer` struct
     - Output readable format with indentation
     - Use Markdown-like syntax for headers
     - _Requirements: 4.1_
 
-  - [ ] 6.2 Implement Unicode table rendering
+  - [x] 6.2 Implement Unicode table rendering
     - Use box-drawing characters (┌, │, ├, └, ─, etc.)
     - Calculate column widths
     - Align content
     - _Requirements: 4.2_
 
-  - [ ] 6.3 Implement semantic block rendering
+  - [x] 6.3 Implement semantic block rendering
     - Use descriptive labels (Warning, FAQ, Quote, Info, Example)
     - Use blockquote syntax with type markers
     - _Requirements: 4.3, 4.4_
 
-  - [ ] 6.4 Implement reference expansion
+  - [x] 6.4 Implement reference expansion
     - Expand references inline for readability
     - Preserve reference IDs in comments or annotations
     - _Requirements: 4.5_

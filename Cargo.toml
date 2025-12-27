@@ -21,6 +21,7 @@ members = [
     "crates/www/error",
     "crates/i18n",
     "crates/serializer",
+    "crates/markdown",
 
     # =========================================================================
     # DX CLI (main entry points)
@@ -81,7 +82,8 @@ members = [
 
     # Binary Dawn - Cross-platform I/O reactor
     "crates/www/reactor",
-    "crates/www/db-teleport", "crates/dcp/dcp",
+    "crates/www/db-teleport",
+    "crates/dcp/dcp",
 ]
 
 # Exclude nested workspaces (they manage their own internal crates)

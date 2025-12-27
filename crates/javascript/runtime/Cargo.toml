@@ -1,13 +1,16 @@
 [package]
 name = "dx-js-runtime"
-version.workspace = true
-edition.workspace = true
-authors.workspace = true
-license.workspace = true
-repository.workspace = true
+version = "0.1.0"
+edition = "2021"
+authors = ["Dx Team"]
+license = "MIT"
+repository = "https://github.com/example/dx"
 description = "The fastest JavaScript/TypeScript runtime - targeting 10x faster than Bun"
 keywords = ["javascript", "typescript", "runtime", "jit", "compiler"]
 categories = ["compilers", "development-tools"]
+
+# Make this crate its own workspace root
+[workspace]
 
 [features]
 default = ["simd"]
@@ -78,6 +81,7 @@ hex = "0.4"
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
 tempfile = "3.15"
+proptest = "1.4"
 
 [[bench]]
 name = "runtime"

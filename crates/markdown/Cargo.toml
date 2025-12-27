@@ -1,0 +1,22 @@
+[package]
+name = "dx-markdown"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "DX Markdown (DXM) - Next-generation documentation format optimized for AI, machines, and humans"
+
+[dependencies]
+# Internal dependencies
+dx-serializer = { path = "../serializer" }
+
+# Core dependencies
+thiserror = { workspace = true }
+memchr = "2.7"
+
+[dev-dependencies]
+proptest = "1.4"
+
+[lints]
+workspace = true

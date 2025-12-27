@@ -454,6 +454,72 @@ impl CodeGenerator {
                 let zero = builder.ins().f64const(0.0);
                 locals.insert(*dest, zero);
             }
+
+            // New instructions for function objects and closures
+            TypedInstruction::CreateFunction { dest, .. } => {
+                // Function object creation - for now, return a placeholder
+                // In a full implementation, this would allocate a closure object
+                let func_ptr = builder.ins().f64const(1.0); // Placeholder
+                locals.insert(*dest, func_ptr);
+            }
+
+            TypedInstruction::CallFunction { dest, callee, args, .. } => {
+                // Call a function object
+                // For now, just return NaN as we don't have full closure support
+                let _callee_val = locals[callee];
+                let _arg_values: Vec<cranelift::prelude::Value> =
+                    args.iter().map(|a| locals[a]).collect();
+                
+                if let Some(dest) = dest {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
+            }
+
+            TypedInstruction::GetCaptured { dest, .. } => {
+                // Get captured variable from closure environment
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
+            }
+
+            TypedInstruction::SetCaptured { .. } => {
+                // Set captured variable in closure environment
+                // No-op for now
+            }
+
+            TypedInstruction::GetPropertyDynamic { dest, .. } => {
+                // Dynamic property access
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
+            }
+
+            TypedInstruction::SetPropertyDynamic { .. } => {
+                // Dynamic property write
+                // No-op for now
+            }
+
+            TypedInstruction::GetPropertyComputed { dest, .. } => {
+                // Computed property access
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
+            }
+
+            TypedInstruction::SetPropertyComputed { .. } => {
+                // Computed property write
+                // No-op for now
+            }
+
+            TypedInstruction::CreateArray { dest, elements } => {
+                // Create array - for now, return element count as placeholder
+                let count = builder.ins().f64const(elements.len() as f64);
+                locals.insert(*dest, count);
+            }
+
+            TypedInstruction::CreateObject { dest, properties } => {
+                // Create object - for now, return property count as placeholder
+                let count = builder.ins().f64const(properties.len() as f64);
+                locals.insert(*dest, count);
+            }
         }
 
         Ok(())

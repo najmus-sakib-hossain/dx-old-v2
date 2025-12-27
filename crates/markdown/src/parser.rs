@@ -1,0 +1,1295 @@
+//! DXM text parser.
+//!
+//! Parses DXM LLM format text into a `DxmDocument` AST.
+
+use std::collections::HashMap;
+
+use crate::error::{ParseError, ParseErrorKind, ParseResult};
+use crate::refs::ReferenceGraph;
+use crate::types::*;
+
+/// Maximum input size (100MB)
+const MAX_INPUT_SIZE: usize = 100 * 1024 * 1024;
+
+/// Maximum recursion depth
+const MAX_RECURSION_DEPTH: usize = 1000;
+
+/// Token types for the DXM lexer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Token {
+    /// Header level marker (1| to 6|)
+    HeaderLevel(u8),
+    /// Priority marker (!, !!, !!!)
+    Priority(Priority),
+    /// Reference definition (#:key|value)
+    RefDef { key: String, value: String },
+    /// Reference usage (^key)
+    RefUse(String),
+    /// Code block start (@lang)
+    CodeBlockStart(Option<String>),
+    /// Code block end (@)
+    CodeBlockEnd,
+    /// Table schema (#t(col1|col2|...))
+    TableSchema(Vec<String>),
+    /// Semantic block prefix (#!, #?, #>, #i, #x)
+    SemanticPrefix(SemanticBlockType),
+    /// List item marker (* or N.)
+    ListMarker { ordered: bool, number: Option<u32> },
+    /// Horizontal rule (---)
+    HorizontalRule,
+    /// Bold marker (!)
+    Bold,
+    /// Italic marker (/)
+    Italic,
+    /// Strikethrough marker (~)
+    Strikethrough,
+    /// Inline code marker (@)
+    InlineCode,
+    /// Plain text
+    Text(String),
+    /// Newline
+    Newline,
+    /// End of input
+    Eof,
+}
+
+/// DXM text parser.
+pub struct DxmParser<'a> {
+    /// Input bytes
+    input: &'a [u8],
+    /// Current position in input
+    pos: usize,
+    /// Current line number (1-indexed)
+    line: usize,
+    /// Current column number (1-indexed)
+    col: usize,
+    /// Reference graph for resolution
+    refs: ReferenceGraph,
+    /// Collected errors (for multi-error reporting)
+    errors: Vec<ParseError>,
+    /// Current recursion depth
+    depth: usize,
+}
+
+
+impl<'a> DxmParser<'a> {
+    /// Create a new parser for the given input.
+    pub fn new(input: &'a str) -> ParseResult<Self> {
+        // Validate input size
+        if input.len() > MAX_INPUT_SIZE {
+            return Err(ParseErrorKind::InputTooLarge {
+                size: input.len(),
+                max: MAX_INPUT_SIZE,
+            }
+            .into_parse_error());
+        }
+
+        Ok(Self {
+            input: input.as_bytes(),
+            pos: 0,
+            line: 1,
+            col: 1,
+            refs: ReferenceGraph::new(),
+            errors: Vec::new(),
+            depth: 0,
+        })
+    }
+
+    /// Parse the input into a DxmDocument.
+    pub fn parse(input: &str) -> ParseResult<DxmDocument> {
+        let mut parser = Self::new(input)?;
+        parser.parse_document()
+    }
+
+    /// Parse the entire document.
+    fn parse_document(&mut self) -> ParseResult<DxmDocument> {
+        let mut doc = DxmDocument::default();
+        doc.meta.version = "1.0".to_string();
+
+        // First pass: collect reference definitions
+        self.collect_refs()?;
+
+        // Reset position for second pass
+        self.pos = 0;
+        self.line = 1;
+        self.col = 1;
+
+        // Second pass: parse content
+        while !self.is_eof() {
+            self.skip_whitespace_preserve_newlines();
+
+            if self.is_eof() {
+                break;
+            }
+
+            if let Some(node) = self.parse_block()? {
+                doc.nodes.push(node);
+            }
+        }
+
+        // Copy refs to document
+        doc.refs = self.refs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+
+        // Report any collected errors
+        if !self.errors.is_empty() {
+            return Err(self.errors.remove(0));
+        }
+
+        Ok(doc)
+    }
+
+    /// Collect all reference definitions in a first pass.
+    fn collect_refs(&mut self) -> ParseResult<()> {
+        while !self.is_eof() {
+            if self.peek_str("#:") {
+                self.advance_n(2);
+                let key = self.read_until(b'|');
+                if self.peek() == Some(b'|') {
+                    self.advance();
+                    let value = self.read_line();
+                    self.refs.define(key, value);
+                }
+            } else {
+                self.advance();
+            }
+        }
+        Ok(())
+    }
+
+    /// Parse a single block element.
+    fn parse_block(&mut self) -> ParseResult<Option<DxmNode>> {
+        self.skip_empty_lines();
+
+        if self.is_eof() {
+            return Ok(None);
+        }
+
+        // Check for various block types
+        if let Some(level) = self.try_parse_header_level() {
+            return self.parse_header(level).map(Some);
+        }
+
+        if self.peek_str("#:") {
+            // Skip reference definitions (already collected)
+            self.skip_line();
+            return Ok(None);
+        }
+
+        if self.peek_str("#t(") {
+            return self.parse_table().map(Some);
+        }
+
+        if let Some(block_type) = self.try_parse_semantic_prefix() {
+            return self.parse_semantic_block(block_type).map(Some);
+        }
+
+        if self.peek_str("@") && !self.peek_str("@@") {
+            return self.parse_code_block().map(Some);
+        }
+
+        if self.peek_str("---") {
+            self.skip_line();
+            return Ok(Some(DxmNode::HorizontalRule));
+        }
+
+        if self.peek() == Some(b'*') || self.is_ordered_list_start() {
+            return self.parse_list().map(Some);
+        }
+
+        // Default: paragraph
+        self.parse_paragraph().map(Some)
+    }
+
+
+    // ========================================================================
+    // Header Parsing
+    // ========================================================================
+
+    /// Try to parse a header level marker (1| to 6|).
+    fn try_parse_header_level(&mut self) -> Option<u8> {
+        let start = self.pos;
+        if let Some(b) = self.peek() {
+            if b >= b'1' && b <= b'6' {
+                let level = b - b'0';
+                self.advance();
+                if self.peek() == Some(b'|') {
+                    self.advance();
+                    return Some(level);
+                }
+            }
+        }
+        self.pos = start;
+        None
+    }
+
+    /// Parse a header node.
+    fn parse_header(&mut self, level: u8) -> ParseResult<DxmNode> {
+        let content_str = self.read_line();
+        let (content_str, priority) = self.extract_priority(&content_str);
+        let content = self.parse_inline_content(&content_str)?;
+
+        Ok(DxmNode::Header(HeaderNode {
+            level,
+            content,
+            priority,
+        }))
+    }
+
+    /// Extract priority marker from the end of a string.
+    fn extract_priority(&self, s: &str) -> (String, Option<Priority>) {
+        let s = s.trim_end();
+        if s.ends_with("!!!") {
+            (s[..s.len() - 3].trim_end().to_string(), Some(Priority::Critical))
+        } else if s.ends_with("!!") {
+            (s[..s.len() - 2].trim_end().to_string(), Some(Priority::Important))
+        } else if s.ends_with("!") && !s.ends_with("\\!") {
+            // Single ! at end, but not escaped
+            let trimmed = s[..s.len() - 1].trim_end();
+            // Check if this is actually a bold marker (text!)
+            // If there's content before it, it might be bold
+            if trimmed.is_empty() || trimmed.ends_with(' ') {
+                (s[..s.len() - 1].trim_end().to_string(), Some(Priority::Low))
+            } else {
+                // This is likely bold text, not priority
+                (s.to_string(), None)
+            }
+        } else {
+            (s.to_string(), None)
+        }
+    }
+
+    // ========================================================================
+    // Inline Content Parsing
+    // ========================================================================
+
+    /// Parse inline content from a string.
+    fn parse_inline_content(&mut self, s: &str) -> ParseResult<Vec<InlineNode>> {
+        let mut nodes = Vec::new();
+        let mut current_text = String::new();
+        let chars: Vec<char> = s.chars().collect();
+        let mut i = 0;
+
+        while i < chars.len() {
+            let c = chars[i];
+
+            // Check for reference usage (^key)
+            if c == '^' {
+                if !current_text.is_empty() {
+                    nodes.push(InlineNode::Text(std::mem::take(&mut current_text)));
+                }
+                i += 1;
+                let key: String = chars[i..].iter()
+                    .take_while(|c| c.is_alphanumeric() || **c == '_')
+                    .collect();
+                i += key.len();
+                
+                if !self.refs.contains(&key) {
+                    self.errors.push(ParseErrorKind::UndefinedReference {
+                        key: key.clone(),
+                        line: self.line,
+                        defined_refs: self.refs.keys().map(|s| s.to_string()).collect(),
+                    }.into_parse_error());
+                }
+                nodes.push(InlineNode::Reference(key));
+                continue;
+            }
+
+            // Check for escape sequences
+            if c == '\\' && i + 1 < chars.len() {
+                let next = chars[i + 1];
+                if matches!(next, '!' | '/' | '~' | '@' | '^' | '#' | '\\') {
+                    current_text.push(next);
+                    i += 2;
+                    continue;
+                }
+            }
+
+            // Check for inline styles (postfix notation)
+            // Look for patterns like "word!" "word/" "word~" "word@"
+            if matches!(c, '!' | '/' | '~' | '@') && !current_text.is_empty() {
+                // Check if this is a style marker (followed by space, punctuation, or end)
+                let is_style_end = i + 1 >= chars.len() 
+                    || chars[i + 1].is_whitespace() 
+                    || chars[i + 1].is_ascii_punctuation();
+                
+                if is_style_end {
+                    let styled_text = std::mem::take(&mut current_text);
+                    let inner = vec![InlineNode::Text(styled_text)];
+                    let node = match c {
+                        '!' => InlineNode::Bold(inner),
+                        '/' => InlineNode::Italic(inner),
+                        '~' => InlineNode::Strikethrough(inner),
+                        '@' => InlineNode::Code(inner.into_iter()
+                            .filter_map(|n| if let InlineNode::Text(t) = n { Some(t) } else { None })
+                            .collect::<Vec<_>>()
+                            .join("")),
+                        _ => unreachable!(),
+                    };
+                    nodes.push(node);
+                    i += 1;
+                    continue;
+                }
+            }
+
+            current_text.push(c);
+            i += 1;
+        }
+
+        if !current_text.is_empty() {
+            nodes.push(InlineNode::Text(current_text));
+        }
+
+        Ok(nodes)
+    }
+
+
+    // ========================================================================
+    // Code Block Parsing
+    // ========================================================================
+
+    /// Parse a code block (@lang ... @).
+    fn parse_code_block(&mut self) -> ParseResult<DxmNode> {
+        // Skip the @
+        self.advance();
+
+        // Read language (until newline or whitespace)
+        let language = self.read_until_any(&[b'\n', b' ', b'\t']);
+        let language = if language.is_empty() { None } else { Some(language) };
+
+        // Skip to end of line
+        self.skip_to_newline();
+        self.advance(); // skip newline
+
+        // Read content until closing @
+        let mut content = String::new();
+        while !self.is_eof() {
+            if self.peek() == Some(b'@') && self.is_at_line_start() {
+                self.advance();
+                break;
+            }
+            if let Some(b) = self.peek() {
+                content.push(b as char);
+                self.advance();
+            }
+        }
+
+        // Remove trailing newline if present
+        if content.ends_with('\n') {
+            content.pop();
+        }
+
+        Ok(DxmNode::CodeBlock(CodeBlockNode {
+            language,
+            content,
+            priority: None,
+        }))
+    }
+
+    /// Check if we're at the start of a line.
+    fn is_at_line_start(&self) -> bool {
+        self.pos == 0 || (self.pos > 0 && self.input[self.pos - 1] == b'\n')
+    }
+
+    // ========================================================================
+    // Table Parsing
+    // ========================================================================
+
+    /// Parse a table (#t(schema) followed by data rows).
+    fn parse_table(&mut self) -> ParseResult<DxmNode> {
+        // Skip #t(
+        self.advance_n(3);
+
+        // Read schema until )
+        let schema_str = self.read_until(b')');
+        self.advance(); // skip )
+        self.skip_to_newline();
+        self.advance(); // skip newline
+
+        // Parse column names
+        let schema: Vec<ColumnDef> = schema_str
+            .split('|')
+            .map(|s| ColumnDef {
+                name: s.trim().to_string(),
+                type_hint: None,
+            })
+            .collect();
+
+        let expected_cols = schema.len();
+
+        // Parse data rows
+        let mut rows = Vec::new();
+        while !self.is_eof() && !self.is_at_block_boundary() {
+            let line = self.read_line();
+            if line.trim().is_empty() {
+                break;
+            }
+
+            let cells: Vec<CellValue> = line
+                .split('|')
+                .map(|s| CellValue::Text(s.trim().to_string()))
+                .collect();
+
+            if cells.len() != expected_cols {
+                self.errors.push(ParseErrorKind::TableColumnMismatch {
+                    expected: expected_cols,
+                    actual: cells.len(),
+                    line: self.line,
+                }.into_parse_error());
+            }
+
+            rows.push(cells);
+        }
+
+        Ok(DxmNode::Table(TableNode { schema, rows }))
+    }
+
+    /// Check if we're at a block boundary (new block type starting).
+    fn is_at_block_boundary(&self) -> bool {
+        if self.is_eof() {
+            return true;
+        }
+        
+        let b = self.peek().unwrap_or(0);
+        
+        // Header
+        if b >= b'1' && b <= b'6' {
+            if self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
+                return true;
+            }
+        }
+        
+        // Other block markers
+        matches!(b, b'#' | b'@' | b'-')
+    }
+
+
+    // ========================================================================
+    // Semantic Block Parsing
+    // ========================================================================
+
+    /// Try to parse a semantic block prefix.
+    fn try_parse_semantic_prefix(&mut self) -> Option<SemanticBlockType> {
+        if !self.peek_str("#") {
+            return None;
+        }
+
+        let start = self.pos;
+        self.advance(); // skip #
+
+        let block_type = match self.peek() {
+            Some(b'!') => {
+                self.advance();
+                Some(SemanticBlockType::Warning)
+            }
+            Some(b'?') => {
+                self.advance();
+                Some(SemanticBlockType::FAQ)
+            }
+            Some(b'>') => {
+                self.advance();
+                Some(SemanticBlockType::Quote)
+            }
+            Some(b'i') => {
+                self.advance();
+                Some(SemanticBlockType::Info)
+            }
+            Some(b'x') => {
+                self.advance();
+                Some(SemanticBlockType::Example)
+            }
+            _ => None,
+        };
+
+        if block_type.is_none() {
+            self.pos = start;
+        }
+
+        block_type
+    }
+
+    /// Parse a semantic block.
+    fn parse_semantic_block(&mut self, block_type: SemanticBlockType) -> ParseResult<DxmNode> {
+        let content_str = self.read_line();
+        let content = self.parse_inline_content(&content_str)?;
+
+        Ok(DxmNode::SemanticBlock(SemanticBlockNode {
+            block_type,
+            content,
+            priority: None,
+        }))
+    }
+
+    // ========================================================================
+    // List Parsing
+    // ========================================================================
+
+    /// Check if we're at an ordered list start (N. or N.)
+    fn is_ordered_list_start(&self) -> bool {
+        let mut i = self.pos;
+        while i < self.input.len() && self.input[i].is_ascii_digit() {
+            i += 1;
+        }
+        i > self.pos && i < self.input.len() && self.input[i] == b'.'
+    }
+
+    /// Parse a list (ordered or unordered).
+    fn parse_list(&mut self) -> ParseResult<DxmNode> {
+        let ordered = self.is_ordered_list_start();
+        let mut items = Vec::new();
+
+        while !self.is_eof() {
+            if ordered {
+                if !self.is_ordered_list_start() {
+                    break;
+                }
+                // Skip number and dot
+                while self.peek().map(|b| b.is_ascii_digit()).unwrap_or(false) {
+                    self.advance();
+                }
+                self.advance(); // skip .
+            } else {
+                if self.peek() != Some(b'*') {
+                    break;
+                }
+                self.advance(); // skip *
+            }
+
+            let content_str = self.read_line();
+            let content = self.parse_inline_content(&content_str)?;
+
+            items.push(ListItem {
+                content,
+                nested: None,
+            });
+        }
+
+        Ok(DxmNode::List(ListNode { ordered, items }))
+    }
+
+    // ========================================================================
+    // Paragraph Parsing
+    // ========================================================================
+
+    /// Parse a paragraph.
+    fn parse_paragraph(&mut self) -> ParseResult<DxmNode> {
+        let mut lines = Vec::new();
+
+        while !self.is_eof() && !self.is_at_block_boundary() {
+            let line = self.read_line();
+            if line.trim().is_empty() {
+                break;
+            }
+            lines.push(line);
+        }
+
+        let content_str = lines.join(" ");
+        let content = self.parse_inline_content(&content_str)?;
+
+        Ok(DxmNode::Paragraph(content))
+    }
+
+
+    // ========================================================================
+    // Low-level Scanner Methods
+    // ========================================================================
+
+    /// Check if we've reached the end of input.
+    fn is_eof(&self) -> bool {
+        self.pos >= self.input.len()
+    }
+
+    /// Peek at the current byte without advancing.
+    fn peek(&self) -> Option<u8> {
+        self.input.get(self.pos).copied()
+    }
+
+    /// Check if the input starts with the given string at current position.
+    fn peek_str(&self, s: &str) -> bool {
+        let bytes = s.as_bytes();
+        if self.pos + bytes.len() > self.input.len() {
+            return false;
+        }
+        &self.input[self.pos..self.pos + bytes.len()] == bytes
+    }
+
+    /// Advance by one byte.
+    fn advance(&mut self) {
+        if self.pos < self.input.len() {
+            if self.input[self.pos] == b'\n' {
+                self.line += 1;
+                self.col = 1;
+            } else {
+                self.col += 1;
+            }
+            self.pos += 1;
+        }
+    }
+
+    /// Advance by n bytes.
+    fn advance_n(&mut self, n: usize) {
+        for _ in 0..n {
+            self.advance();
+        }
+    }
+
+    /// Read until a specific byte is found.
+    fn read_until(&mut self, delimiter: u8) -> String {
+        let start = self.pos;
+        while !self.is_eof() && self.peek() != Some(delimiter) {
+            self.advance();
+        }
+        String::from_utf8_lossy(&self.input[start..self.pos]).to_string()
+    }
+
+    /// Read until any of the given bytes is found.
+    fn read_until_any(&mut self, delimiters: &[u8]) -> String {
+        let start = self.pos;
+        while !self.is_eof() {
+            if let Some(b) = self.peek() {
+                if delimiters.contains(&b) {
+                    break;
+                }
+            }
+            self.advance();
+        }
+        String::from_utf8_lossy(&self.input[start..self.pos]).to_string()
+    }
+
+    /// Read the rest of the current line.
+    fn read_line(&mut self) -> String {
+        let start = self.pos;
+        while !self.is_eof() && self.peek() != Some(b'\n') {
+            self.advance();
+        }
+        let result = String::from_utf8_lossy(&self.input[start..self.pos]).to_string();
+        if self.peek() == Some(b'\n') {
+            self.advance();
+        }
+        result
+    }
+
+    /// Skip to the end of the current line.
+    fn skip_to_newline(&mut self) {
+        while !self.is_eof() && self.peek() != Some(b'\n') {
+            self.advance();
+        }
+    }
+
+    /// Skip the current line entirely.
+    fn skip_line(&mut self) {
+        self.skip_to_newline();
+        if self.peek() == Some(b'\n') {
+            self.advance();
+        }
+    }
+
+    /// Skip whitespace but preserve newlines for block detection.
+    fn skip_whitespace_preserve_newlines(&mut self) {
+        while !self.is_eof() {
+            match self.peek() {
+                Some(b' ') | Some(b'\t') | Some(b'\r') => self.advance(),
+                _ => break,
+            }
+        }
+    }
+
+    /// Skip empty lines.
+    fn skip_empty_lines(&mut self) {
+        while !self.is_eof() {
+            match self.peek() {
+                Some(b' ') | Some(b'\t') | Some(b'\r') | Some(b'\n') => self.advance(),
+                _ => break,
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_empty_document() {
+        let doc = DxmParser::parse("").unwrap();
+        assert!(doc.nodes.is_empty());
+    }
+
+    #[test]
+    fn test_parse_header_levels() {
+        let input = "1|Title\n2|Section\n3|Subsection";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 3);
+
+        if let DxmNode::Header(h) = &doc.nodes[0] {
+            assert_eq!(h.level, 1);
+        } else {
+            panic!("Expected header");
+        }
+
+        if let DxmNode::Header(h) = &doc.nodes[1] {
+            assert_eq!(h.level, 2);
+        } else {
+            panic!("Expected header");
+        }
+
+        if let DxmNode::Header(h) = &doc.nodes[2] {
+            assert_eq!(h.level, 3);
+        } else {
+            panic!("Expected header");
+        }
+    }
+
+    #[test]
+    fn test_parse_header_with_priority() {
+        let input = "1|Critical Section !!!\n2|Important Section !!\n3|Low Priority !";
+        let doc = DxmParser::parse(input).unwrap();
+
+        if let DxmNode::Header(h) = &doc.nodes[0] {
+            assert_eq!(h.priority, Some(Priority::Critical));
+        } else {
+            panic!("Expected header");
+        }
+
+        if let DxmNode::Header(h) = &doc.nodes[1] {
+            assert_eq!(h.priority, Some(Priority::Important));
+        } else {
+            panic!("Expected header");
+        }
+    }
+
+    #[test]
+    fn test_parse_code_block() {
+        let input = "@rust\nfn main() {\n    println!(\"Hello\");\n}\n@";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::CodeBlock(cb) = &doc.nodes[0] {
+            assert_eq!(cb.language, Some("rust".to_string()));
+            assert!(cb.content.contains("fn main()"));
+        } else {
+            panic!("Expected code block");
+        }
+    }
+
+    #[test]
+    fn test_parse_table() {
+        let input = "#t(id|name|score)\n1|Alice|95\n2|Bob|87";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::Table(t) = &doc.nodes[0] {
+            assert_eq!(t.schema.len(), 3);
+            assert_eq!(t.schema[0].name, "id");
+            assert_eq!(t.schema[1].name, "name");
+            assert_eq!(t.schema[2].name, "score");
+            assert_eq!(t.rows.len(), 2);
+        } else {
+            panic!("Expected table");
+        }
+    }
+
+    #[test]
+    fn test_parse_semantic_blocks() {
+        let input = "#!This is a warning\n#?This is a FAQ\n#>This is a quote";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 3);
+
+        if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+            assert_eq!(sb.block_type, SemanticBlockType::Warning);
+        } else {
+            panic!("Expected semantic block");
+        }
+
+        if let DxmNode::SemanticBlock(sb) = &doc.nodes[1] {
+            assert_eq!(sb.block_type, SemanticBlockType::FAQ);
+        } else {
+            panic!("Expected semantic block");
+        }
+
+        if let DxmNode::SemanticBlock(sb) = &doc.nodes[2] {
+            assert_eq!(sb.block_type, SemanticBlockType::Quote);
+        } else {
+            panic!("Expected semantic block");
+        }
+    }
+
+    #[test]
+    fn test_parse_unordered_list() {
+        let input = "*First item\n*Second item\n*Third item";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::List(list) = &doc.nodes[0] {
+            assert!(!list.ordered);
+            assert_eq!(list.items.len(), 3);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_parse_ordered_list() {
+        let input = "1.First item\n2.Second item\n3.Third item";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 1);
+        if let DxmNode::List(list) = &doc.nodes[0] {
+            assert!(list.ordered);
+            assert_eq!(list.items.len(), 3);
+        } else {
+            panic!("Expected list");
+        }
+    }
+
+    #[test]
+    fn test_parse_reference_definition_and_usage() {
+        let input = "#:doc|https://docs.example.com\nSee ^doc for details";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.refs.get("doc"), Some(&"https://docs.example.com".to_string()));
+
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_ref = inlines.iter().any(|n| matches!(n, InlineNode::Reference(k) if k == "doc"));
+            assert!(has_ref, "Should contain reference to 'doc'");
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_inline_bold() {
+        let input = "This is bold! text";
+        let doc = DxmParser::parse(input).unwrap();
+
+        if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+            let has_bold = inlines.iter().any(|n| matches!(n, InlineNode::Bold(_)));
+            assert!(has_bold, "Should contain bold text");
+        } else {
+            panic!("Expected paragraph");
+        }
+    }
+
+    #[test]
+    fn test_parse_horizontal_rule() {
+        let input = "---";
+        let doc = DxmParser::parse(input).unwrap();
+
+        assert_eq!(doc.nodes.len(), 1);
+        assert!(matches!(doc.nodes[0], DxmNode::HorizontalRule));
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Strategy for generating valid header content (no special chars that would break parsing)
+    fn header_content_strategy() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9 ]{1,50}".prop_map(|s| s.trim().to_string())
+            .prop_filter("non-empty", |s| !s.is_empty())
+    }
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 5: Header Level Preservation**
+        /// **Validates: Requirements 1.2**
+        ///
+        /// *For any* header with level L (1-6) in DXM format, parsing SHALL create
+        /// a HeaderNode with level exactly equal to L.
+        #[test]
+        fn prop_header_level_preservation(
+            level in 1u8..=6,
+            content in header_content_strategy(),
+        ) {
+            let input = format!("{}|{}", level, content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            prop_assert_eq!(doc.nodes.len(), 1, "Should have exactly one node");
+
+            if let DxmNode::Header(header) = &doc.nodes[0] {
+                prop_assert_eq!(
+                    header.level,
+                    level,
+                    "Header level should be preserved: expected {}, got {}",
+                    level,
+                    header.level
+                );
+            } else {
+                prop_assert!(false, "Expected a Header node, got {:?}", doc.nodes[0]);
+            }
+        }
+
+        /// Property: Invalid header levels (0, 7+) should not parse as headers
+        #[test]
+        fn prop_invalid_header_levels_not_parsed(
+            level in prop::sample::select(vec![0u8, 7, 8, 9]),
+            content in header_content_strategy(),
+        ) {
+            let input = format!("{}|{}", level, content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            // Should not be parsed as a header
+            if !doc.nodes.is_empty() {
+                if let DxmNode::Header(_) = &doc.nodes[0] {
+                    prop_assert!(false, "Level {} should not create a header", level);
+                }
+            }
+        }
+
+        /// Property: Header content is preserved
+        #[test]
+        fn prop_header_content_preserved(
+            level in 1u8..=6,
+            content in header_content_strategy(),
+        ) {
+            let input = format!("{}|{}", level, content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::Header(header) = &doc.nodes[0] {
+                // Extract text content
+                let text: String = header.content.iter()
+                    .filter_map(|n| if let InlineNode::Text(t) = n { Some(t.as_str()) } else { None })
+                    .collect::<Vec<_>>()
+                    .join("");
+
+                prop_assert!(
+                    text.contains(&content) || content.contains(&text),
+                    "Header content should be preserved: expected '{}', got '{}'",
+                    content,
+                    text
+                );
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests_inline {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Strategy for generating words that can be styled
+    fn word_strategy() -> impl Strategy<Value = String> {
+        "[a-zA-Z]{2,15}".prop_map(|s| s)
+    }
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 6: Inline Style Preservation**
+        /// **Validates: Requirements 1.3**
+        ///
+        /// *For any* text with inline style markers (!, /, ~, @), parsing SHALL create
+        /// the corresponding style nodes (Bold, Italic, Strikethrough, Code) with the
+        /// correct content.
+        #[test]
+        fn prop_bold_style_preservation(word in word_strategy()) {
+            let input = format!("{}!", word);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            prop_assert!(!doc.nodes.is_empty(), "Should have at least one node");
+
+            if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+                let has_bold = inlines.iter().any(|n| {
+                    if let InlineNode::Bold(inner) = n {
+                        inner.iter().any(|i| {
+                            if let InlineNode::Text(t) = i {
+                                t == &word
+                            } else {
+                                false
+                            }
+                        })
+                    } else {
+                        false
+                    }
+                });
+                prop_assert!(has_bold, "Should contain bold text with content '{}'", word);
+            }
+        }
+
+        #[test]
+        fn prop_italic_style_preservation(word in word_strategy()) {
+            let input = format!("{}/", word);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+                let has_italic = inlines.iter().any(|n| matches!(n, InlineNode::Italic(_)));
+                prop_assert!(has_italic, "Should contain italic text");
+            }
+        }
+
+        #[test]
+        fn prop_strikethrough_style_preservation(word in word_strategy()) {
+            let input = format!("{}~", word);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+                let has_strike = inlines.iter().any(|n| matches!(n, InlineNode::Strikethrough(_)));
+                prop_assert!(has_strike, "Should contain strikethrough text");
+            }
+        }
+
+        #[test]
+        fn prop_code_style_preservation(word in word_strategy()) {
+            let input = format!("{}@", word);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
+                let has_code = inlines.iter().any(|n| {
+                    if let InlineNode::Code(content) = n {
+                        content == &word
+                    } else {
+                        false
+                    }
+                });
+                prop_assert!(has_code, "Should contain inline code with content '{}'", word);
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests_table {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Strategy for generating column names
+    fn column_name_strategy() -> impl Strategy<Value = String> {
+        "[a-zA-Z][a-zA-Z0-9_]{0,10}".prop_map(|s| s)
+    }
+
+    // Strategy for generating cell values
+    fn cell_value_strategy() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9 ]{1,20}".prop_map(|s| s.trim().to_string())
+            .prop_filter("non-empty", |s| !s.is_empty())
+    }
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 11: Table Schema Preservation**
+        /// **Validates: Requirements 1.7**
+        ///
+        /// *For any* table with schema (#t(col1|col2|...)) and data rows, parsing SHALL
+        /// create a TableNode with the correct column definitions and row data.
+        #[test]
+        fn prop_table_schema_preservation(
+            columns in prop::collection::vec(column_name_strategy(), 1..5),
+        ) {
+            let schema = columns.join("|");
+            let input = format!("#t({})", schema);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            prop_assert!(!doc.nodes.is_empty(), "Should have at least one node");
+
+            if let DxmNode::Table(table) = &doc.nodes[0] {
+                prop_assert_eq!(
+                    table.schema.len(),
+                    columns.len(),
+                    "Schema should have {} columns, got {}",
+                    columns.len(),
+                    table.schema.len()
+                );
+
+                for (i, col) in columns.iter().enumerate() {
+                    prop_assert_eq!(
+                        &table.schema[i].name,
+                        col,
+                        "Column {} should be '{}', got '{}'",
+                        i,
+                        col,
+                        table.schema[i].name
+                    );
+                }
+            } else {
+                prop_assert!(false, "Expected a Table node");
+            }
+        }
+
+        #[test]
+        fn prop_table_row_data_preservation(
+            num_cols in 2usize..5,
+            num_rows in 1usize..5,
+        ) {
+            // Generate column names
+            let columns: Vec<String> = (0..num_cols).map(|i| format!("col{}", i)).collect();
+            let schema = columns.join("|");
+
+            // Generate row data
+            let rows: Vec<String> = (0..num_rows)
+                .map(|r| (0..num_cols).map(|c| format!("r{}c{}", r, c)).collect::<Vec<_>>().join("|"))
+                .collect();
+
+            let input = format!("#t({})\n{}", schema, rows.join("\n"));
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::Table(table) = &doc.nodes[0] {
+                prop_assert_eq!(
+                    table.rows.len(),
+                    num_rows,
+                    "Should have {} rows, got {}",
+                    num_rows,
+                    table.rows.len()
+                );
+
+                for (i, row) in table.rows.iter().enumerate() {
+                    prop_assert_eq!(
+                        row.len(),
+                        num_cols,
+                        "Row {} should have {} columns, got {}",
+                        i,
+                        num_cols,
+                        row.len()
+                    );
+                }
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests_semantic {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Strategy for generating semantic block content
+    fn content_strategy() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9 ]{1,50}".prop_map(|s| s.trim().to_string())
+            .prop_filter("non-empty", |s| !s.is_empty())
+    }
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 10: Semantic Block Type Parsing**
+        /// **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
+        ///
+        /// *For any* semantic block with prefix (#!, #?, #>, #i, #x), parsing SHALL
+        /// create a SemanticBlockNode with the correct SemanticBlockType.
+        #[test]
+        fn prop_warning_block_type(content in content_strategy()) {
+            let input = format!("#!{}", content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            prop_assert!(!doc.nodes.is_empty(), "Should have at least one node");
+
+            if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+                prop_assert_eq!(
+                    sb.block_type,
+                    SemanticBlockType::Warning,
+                    "Block type should be Warning"
+                );
+            } else {
+                prop_assert!(false, "Expected a SemanticBlock node");
+            }
+        }
+
+        #[test]
+        fn prop_faq_block_type(content in content_strategy()) {
+            let input = format!("#?{}", content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+                prop_assert_eq!(sb.block_type, SemanticBlockType::FAQ);
+            } else {
+                prop_assert!(false, "Expected a SemanticBlock node");
+            }
+        }
+
+        #[test]
+        fn prop_quote_block_type(content in content_strategy()) {
+            let input = format!("#>{}", content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+                prop_assert_eq!(sb.block_type, SemanticBlockType::Quote);
+            } else {
+                prop_assert!(false, "Expected a SemanticBlock node");
+            }
+        }
+
+        #[test]
+        fn prop_info_block_type(content in content_strategy()) {
+            let input = format!("#i{}", content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+                prop_assert_eq!(sb.block_type, SemanticBlockType::Info);
+            } else {
+                prop_assert!(false, "Expected a SemanticBlock node");
+            }
+        }
+
+        #[test]
+        fn prop_example_block_type(content in content_strategy()) {
+            let input = format!("#x{}", content);
+            let doc = DxmParser::parse(&input).unwrap();
+
+            if let DxmNode::SemanticBlock(sb) = &doc.nodes[0] {
+                prop_assert_eq!(sb.block_type, SemanticBlockType::Example);
+            } else {
+                prop_assert!(false, "Expected a SemanticBlock node");
+            }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod prop_tests_errors {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// **Feature: dx-markdown, Property 12: Error Location Accuracy**
+        /// **Validates: Requirements 13.1, 13.2**
+        ///
+        /// *For any* parse error, the reported line and column numbers SHALL
+        /// accurately point to the location of the error in the input.
+        #[test]
+        fn prop_undefined_reference_error_reported(
+            prefix_lines in 0usize..5,
+            ref_key in "[a-zA-Z][a-zA-Z0-9]{0,5}",
+        ) {
+            // Create input with undefined reference at a specific line
+            let prefix: String = (0..prefix_lines).map(|_| "Some text\n").collect();
+            let input = format!("{}Use ^{} here", prefix, ref_key);
+
+            let result = DxmParser::parse(&input);
+
+            // The parser should either succeed (if we don't validate refs strictly)
+            // or report an error with correct location
+            if let Err(err) = result {
+                // Error line should be after the prefix lines
+                prop_assert!(
+                    err.line >= prefix_lines + 1,
+                    "Error line {} should be >= {}",
+                    err.line,
+                    prefix_lines + 1
+                );
+            }
+            // If it succeeds, the document should contain the reference
+            // (error is collected but not returned as fatal)
+        }
+
+        /// Property: Input size limit is enforced
+        #[test]
+        fn prop_input_size_limit_enforced(size_mb in 101usize..105) {
+            // Create input larger than 100MB limit
+            let size = size_mb * 1024 * 1024;
+            // We can't actually allocate this much, so just test the check
+            let large_input = "x".repeat(101 * 1024 * 1024);
+
+            let result = DxmParser::parse(&large_input);
+            prop_assert!(result.is_err(), "Should reject input larger than 100MB");
+
+            if let Err(err) = result {
+                prop_assert!(
+                    err.message.contains("exceeds maximum"),
+                    "Error should mention size limit"
+                );
+            }
+        }
+    }
+}

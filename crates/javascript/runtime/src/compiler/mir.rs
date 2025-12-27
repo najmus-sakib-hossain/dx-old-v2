@@ -89,6 +89,74 @@ pub enum TypedInstruction {
 
     /// Copy value
     Copy { dest: LocalId, src: LocalId },
+
+    /// Create a function object (closure)
+    CreateFunction {
+        dest: LocalId,
+        function_id: FunctionId,
+        captured_vars: Vec<LocalId>,
+        is_arrow: bool,
+    },
+
+    /// Call a function object (closure)
+    CallFunction {
+        dest: Option<LocalId>,
+        callee: LocalId,
+        args: Vec<LocalId>,
+        this_arg: Option<LocalId>,
+    },
+
+    /// Get captured variable from closure environment
+    GetCaptured {
+        dest: LocalId,
+        env_index: u32,
+    },
+
+    /// Set captured variable in closure environment
+    SetCaptured {
+        env_index: u32,
+        value: LocalId,
+    },
+
+    /// Get property by name (dynamic)
+    GetPropertyDynamic {
+        dest: LocalId,
+        object: LocalId,
+        property: String,
+    },
+
+    /// Set property by name (dynamic)
+    SetPropertyDynamic {
+        object: LocalId,
+        property: String,
+        value: LocalId,
+    },
+
+    /// Get property by computed key
+    GetPropertyComputed {
+        dest: LocalId,
+        object: LocalId,
+        key: LocalId,
+    },
+
+    /// Set property by computed key
+    SetPropertyComputed {
+        object: LocalId,
+        key: LocalId,
+        value: LocalId,
+    },
+
+    /// Create array
+    CreateArray {
+        dest: LocalId,
+        elements: Vec<LocalId>,
+    },
+
+    /// Create object
+    CreateObject {
+        dest: LocalId,
+        properties: Vec<(String, LocalId)>,
+    },
 }
 
 #[derive(Debug, Clone)]

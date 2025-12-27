@@ -107,95 +107,95 @@ This implementation plan creates a Rust project called `dcp` that implements the
 - [x] 6. Checkpoint - Protocol and dispatch complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Implement streaming and state sync
-  - [ ] 7.1 Implement StreamRingBuffer
+- [x] 7. Implement streaming and state sync
+  - [x] 7.1 Implement StreamRingBuffer
     - Create `src/stream/ring_buffer.rs` with lock-free ring buffer
     - Add AtomicU64 for write_pos and read_pos
     - Implement push/pop with backpressure signaling
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 7.2 Implement DcpStream with Blake3 checksum
+  - [x] 7.2 Implement DcpStream with Blake3 checksum
     - Create `src/stream/dcp_stream.rs` wrapping ring buffer
     - Add running Blake3 hasher for integrity
     - Implement chunk sequencing and retransmission requests
     - _Requirements: 5.4, 5.5_
 
-  - [ ] 7.3 Write property test for stream ordering and integrity
+  - [x] 7.3 Write property test for stream ordering and integrity
     - **Property 7: Stream Ordering and Integrity**
     - **Validates: Requirements 5.1, 5.2, 5.4, 5.5**
 
-  - [ ] 7.4 Implement XorDelta for state sync
+  - [x] 7.4 Implement XorDelta for state sync
     - Create `src/sync/delta.rs` with XOR computation
     - Add run-length encoding for sparse changes
     - Implement delta application with hash verification
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-  - [ ] 7.5 Write property test for XOR delta round-trip
+  - [x] 7.5 Write property test for XOR delta round-trip
     - **Property 8: XOR Delta Round-Trip**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4**
 
-- [ ] 8. Implement security layer
-  - [ ] 8.1 Implement Ed25519 signing and verification
+- [x] 8. Implement security layer
+  - [x] 8.1 Implement Ed25519 signing and verification
     - Create `src/security/signing.rs` using ed25519-dalek
     - Add sign() and verify() for SignedToolDef
     - Add sign() and verify() for SignedInvocation
     - _Requirements: 7.2_
 
-  - [ ] 8.2 Write property test for signature verification
+  - [x] 8.2 Write property test for signature verification
     - **Property 9: Ed25519 Signature Verification**
     - **Validates: Requirements 7.2**
 
-  - [ ] 8.3 Implement replay protection
+  - [x] 8.3 Implement replay protection
     - Create `src/security/replay.rs` with nonce tracking
     - Add timestamp expiration checking
     - Implement NonceStore with LRU eviction
     - _Requirements: 7.4, 7.5_
 
-  - [ ] 8.4 Write property test for replay and expiration protection
+  - [x] 8.4 Write property test for replay and expiration protection
     - **Property 10: Replay and Expiration Protection**
     - **Validates: Requirements 7.4, 7.5**
 
-- [ ] 9. Checkpoint - Streaming and security complete
+- [x] 9. Checkpoint - Streaming and security complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 10. Implement capability manifest
-  - [ ] 10.1 Implement CapabilityManifest struct
+- [x] 10. Implement capability manifest
+  - [x] 10.1 Implement CapabilityManifest struct
     - Create `src/capability/manifest.rs` with bitset fields
     - Add tools, resources, prompts bitsets (u64 arrays)
     - Implement Ed25519 signing for manifest
     - _Requirements: 9.2, 9.5_
 
-  - [ ] 10.2 Implement capability intersection
+  - [x] 10.2 Implement capability intersection
     - Add intersect() method using bitwise AND
     - Implement has_tool(), has_resource(), has_prompt() helpers
     - _Requirements: 9.3, 9.4_
 
-  - [ ] 10.3 Write property test for capability intersection
+  - [x] 10.3 Write property test for capability intersection
     - **Property 12: Capability Intersection Correctness**
     - **Validates: Requirements 9.3, 9.4**
 
-- [ ] 11. Implement shared memory context
-  - [ ] 11.1 Implement DcpContext with SharedArrayBuffer
+- [x] 11. Implement shared memory context
+  - [x] 11.1 Implement DcpContext with SharedArrayBuffer
     - Create `src/context/mod.rs` with shared memory wrapper
     - Define ContextLayout with header, conversation_id, message_count, tool_states
     - Implement get_tool_state() with pointer arithmetic
     - _Requirements: 10.1, 10.2, 10.3_
 
-  - [ ] 11.2 Implement atomic updates and memory fencing
+  - [x] 11.2 Implement atomic updates and memory fencing
     - Add update_tool_state() with atomic operations
     - Implement memory fencing for cross-thread visibility
     - Add ToolState struct with tool_id, flags, last_invoked, data
     - _Requirements: 10.4, 10.5_
 
-  - [ ] 11.3 Write property test for context memory thread safety
+  - [x] 11.3 Write property test for context memory thread safety
     - **Property 13: Context Memory Thread Safety**
     - **Validates: Requirements 10.1, 10.3, 10.4, 10.5**
 
-- [ ] 12. Checkpoint - Core DCP implementation complete
+- [x] 12. Checkpoint - Core DCP implementation complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Implement MCP compatibility layer
-  - [ ] 13.1 Implement JSON-RPC parser
+- [-] 13. Implement MCP compatibility layer
+  - [-] 13.1 Implement JSON-RPC parser
     - Create `src/compat/json_rpc.rs` with JsonRpcRequest/Response types
     - Add parse() for JSON-RPC 2.0 messages
     - Implement format_response() for JSON-RPC output

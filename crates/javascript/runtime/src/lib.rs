@@ -23,6 +23,7 @@
 #![allow(unused_variables)]
 
 pub mod compiler;
+pub mod constants;
 pub mod crystallized;
 pub mod debugger;
 pub mod deploy;

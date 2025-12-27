@@ -69,28 +69,40 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
         // MemberExpression is now a separate type, match multiple variants
         Expression::StaticMemberExpression(member) => {
             // obj.prop
+            let obj = lower_expr(ctx, &member.object)?;
+            let prop = member.property.name.to_string();
+            
             let dest = ctx.builder.add_local("_member".to_string(), Type::Any);
-            ctx.builder.emit(TypedInstruction::Const {
+            ctx.builder.emit(TypedInstruction::GetPropertyDynamic {
                 dest,
-                value: Constant::Undefined,
+                object: obj,
+                property: prop,
             });
             Ok(dest)
         }
         Expression::ComputedMemberExpression(member) => {
             // obj[expr]
+            let obj = lower_expr(ctx, &member.object)?;
+            let key = lower_expr(ctx, &member.expression)?;
+            
             let dest = ctx.builder.add_local("_member".to_string(), Type::Any);
-            ctx.builder.emit(TypedInstruction::Const {
+            ctx.builder.emit(TypedInstruction::GetPropertyComputed {
                 dest,
-                value: Constant::Undefined,
+                object: obj,
+                key,
             });
             Ok(dest)
         }
         Expression::PrivateFieldExpression(member) => {
             // obj.#field
+            let obj = lower_expr(ctx, &member.object)?;
+            let prop = format!("#{}", member.field.name);
+            
             let dest = ctx.builder.add_local("_member".to_string(), Type::Any);
-            ctx.builder.emit(TypedInstruction::Const {
+            ctx.builder.emit(TypedInstruction::GetPropertyDynamic {
                 dest,
-                value: Constant::Undefined,
+                object: obj,
+                property: prop,
             });
             Ok(dest)
         }
@@ -349,8 +361,44 @@ fn lower_assignment_expression(
             ctx.variables.insert(name.clone(), value);
             Ok(value)
         }
+        AssignmentTarget::StaticMemberExpression(member) => {
+            // obj.prop = value
+            let obj = lower_expr(ctx, &member.object)?;
+            let prop = member.property.name.to_string();
+            
+            ctx.builder.emit(TypedInstruction::SetPropertyDynamic {
+                object: obj,
+                property: prop,
+                value,
+            });
+            Ok(value)
+        }
+        AssignmentTarget::ComputedMemberExpression(member) => {
+            // obj[expr] = value
+            let obj = lower_expr(ctx, &member.object)?;
+            let key = lower_expr(ctx, &member.expression)?;
+            
+            ctx.builder.emit(TypedInstruction::SetPropertyComputed {
+                object: obj,
+                key,
+                value,
+            });
+            Ok(value)
+        }
+        AssignmentTarget::PrivateFieldExpression(member) => {
+            // obj.#field = value
+            let obj = lower_expr(ctx, &member.object)?;
+            let prop = format!("#{}", member.field.name);
+            
+            ctx.builder.emit(TypedInstruction::SetPropertyDynamic {
+                object: obj,
+                property: prop,
+                value,
+            });
+            Ok(value)
+        }
         _ => {
-            // Unsupported assignment target
+            // Unsupported assignment target (destructuring, etc.)
             Ok(value)
         }
     }
@@ -411,16 +459,26 @@ fn lower_update_expression(ctx: &mut ExprContext, update: &UpdateExpression) -> 
 }
 
 fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResult<LocalId> {
+    // Lower the callee
+    let callee = lower_expr(ctx, &call.callee)?;
+    
     // Lower arguments
-    let _args: Result<Vec<_>, _> =
-        call.arguments.iter().map(|arg| lower_argument(ctx, arg)).collect();
+    let args: Vec<LocalId> = call.arguments
+        .iter()
+        .filter_map(|arg| lower_argument(ctx, arg).ok())
+        .collect();
 
-    // For now, return undefined
+    // Create result local
     let dest = ctx.builder.add_local("_call_result".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
-        dest,
-        value: Constant::Undefined,
+    
+    // Emit call instruction
+    ctx.builder.emit(TypedInstruction::CallFunction {
+        dest: Some(dest),
+        callee,
+        args,
+        this_arg: None, // TODO: Handle method calls with proper `this`
     });
+    
     Ok(dest)
 }
 
@@ -453,90 +511,230 @@ fn lower_member_expression(ctx: &mut ExprContext, _member: &MemberExpression) ->
     Ok(dest)
 }
 
-fn lower_new_expression(ctx: &mut ExprContext, _new_expr: &NewExpression) -> DxResult<LocalId> {
-    // new Constructor()
-    // For now, return empty object (TODO: implement object allocation)
-    let dest = ctx.builder.add_local("_new".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
-        dest,
-        value: Constant::Undefined,
+fn lower_new_expression(ctx: &mut ExprContext, new_expr: &NewExpression) -> DxResult<LocalId> {
+    // new Constructor(args)
+    // Lower the callee (constructor)
+    let callee = lower_expr(ctx, &new_expr.callee)?;
+    
+    // Lower arguments
+    let args: Vec<LocalId> = new_expr.arguments
+        .iter()
+        .filter_map(|arg| lower_argument(ctx, arg).ok())
+        .collect();
+    
+    // Create a new object
+    let obj = ctx.builder.add_local("_new_obj".to_string(), Type::Any);
+    ctx.builder.emit(TypedInstruction::CreateObject {
+        dest: obj,
+        properties: vec![],
     });
-    Ok(dest)
+    
+    // Call the constructor with the new object as `this`
+    let result = ctx.builder.add_local("_new_result".to_string(), Type::Any);
+    ctx.builder.emit(TypedInstruction::CallFunction {
+        dest: Some(result),
+        callee,
+        args,
+        this_arg: Some(obj),
+    });
+    
+    // Return the object (or constructor result if it returns an object)
+    Ok(obj)
 }
 
 fn lower_array_expression(ctx: &mut ExprContext, arr: &ArrayExpression) -> DxResult<LocalId> {
     // [1, 2, 3]
-    // Lower all elements
-    // In OXC 0.49, ArrayExpressionElement is now an enum that inherits from Expression
+    // Lower all elements and create array
+    let mut elements = Vec::new();
+    
     for elem in &arr.elements {
         match elem {
             ArrayExpressionElement::SpreadElement(spread) => {
-                let _ = lower_expr(ctx, &spread.argument)?;
+                // For spread, we'd need to expand the iterable
+                // For now, just lower the argument
+                let elem_local = lower_expr(ctx, &spread.argument)?;
+                elements.push(elem_local);
             }
             ArrayExpressionElement::Elision(_) => {
-                // Skip elisions (empty slots)
+                // Empty slot - create undefined
+                let undef = ctx.builder.add_local("_elision".to_string(), Type::Any);
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: undef,
+                    value: Constant::Undefined,
+                });
+                elements.push(undef);
+            }
+            // Handle literal elements directly
+            ArrayExpressionElement::BooleanLiteral(lit) => {
+                let elem_local = ctx.builder.add_local("_elem".to_string(), Type::Primitive(PrimitiveType::Bool));
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: elem_local,
+                    value: Constant::Bool(lit.value),
+                });
+                elements.push(elem_local);
+            }
+            ArrayExpressionElement::NullLiteral(_) => {
+                let elem_local = ctx.builder.add_local("_elem".to_string(), Type::Primitive(PrimitiveType::Null));
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: elem_local,
+                    value: Constant::Null,
+                });
+                elements.push(elem_local);
+            }
+            ArrayExpressionElement::NumericLiteral(lit) => {
+                let elem_local = ctx.builder.add_local("_elem".to_string(), Type::Primitive(PrimitiveType::F64));
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: elem_local,
+                    value: Constant::F64(lit.value),
+                });
+                elements.push(elem_local);
+            }
+            ArrayExpressionElement::StringLiteral(lit) => {
+                let elem_local = ctx.builder.add_local("_elem".to_string(), Type::Primitive(PrimitiveType::String));
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: elem_local,
+                    value: Constant::String(lit.value.to_string()),
+                });
+                elements.push(elem_local);
+            }
+            ArrayExpressionElement::Identifier(ident) => {
+                // Variable reference
+                let name = ident.name.to_string();
+                if let Some(&local_id) = ctx.variables.get(&name) {
+                    elements.push(local_id);
+                } else {
+                    let undef = ctx.builder.add_local("_undef".to_string(), Type::Any);
+                    ctx.builder.emit(TypedInstruction::Const {
+                        dest: undef,
+                        value: Constant::Undefined,
+                    });
+                    elements.push(undef);
+                }
             }
             _ => {
-                // Other element types - for now, skip
-                // TODO: handle all element types properly
+                // For other complex expressions, create undefined placeholder
+                let undef = ctx.builder.add_local("_elem".to_string(), Type::Any);
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest: undef,
+                    value: Constant::Undefined,
+                });
+                elements.push(undef);
             }
         }
     }
 
-    // For now, return undefined (TODO: implement array allocation)
+    // Create array with elements
     let dest = ctx.builder.add_local("_array".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
+    ctx.builder.emit(TypedInstruction::CreateArray {
         dest,
-        value: Constant::Undefined,
+        elements,
     });
+    
     Ok(dest)
 }
 
 fn lower_object_expression(ctx: &mut ExprContext, obj: &ObjectExpression) -> DxResult<LocalId> {
     // {a: 1, b: 2}
-    // Lower all properties
+    // Lower all properties and create object
+    let mut properties = Vec::new();
+    
     for prop in &obj.properties {
         match prop {
             ObjectPropertyKind::ObjectProperty(prop) => {
-                let _ = lower_expr(ctx, &prop.value)?;
+                // Get property key
+                let key = match &prop.key {
+                    PropertyKey::StaticIdentifier(ident) => ident.name.to_string(),
+                    PropertyKey::StringLiteral(lit) => lit.value.to_string(),
+                    PropertyKey::NumericLiteral(lit) => lit.value.to_string(),
+                    _ => continue, // Skip computed keys for now
+                };
+                
+                // Lower property value
+                let value = lower_expr(ctx, &prop.value)?;
+                properties.push((key, value));
             }
             ObjectPropertyKind::SpreadProperty(spread) => {
+                // For spread, we'd need to copy all properties from the source
+                // For now, just lower the argument
                 let _ = lower_expr(ctx, &spread.argument)?;
             }
         }
     }
 
-    // For now, return undefined (TODO: implement object allocation)
+    // Create object with properties
     let dest = ctx.builder.add_local("_object".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
+    ctx.builder.emit(TypedInstruction::CreateObject {
         dest,
-        value: Constant::Undefined,
+        properties,
     });
+    
     Ok(dest)
 }
 
 fn lower_arrow_function(
     ctx: &mut ExprContext,
-    _arrow: &ArrowFunctionExpression,
+    arrow: &ArrowFunctionExpression,
 ) -> DxResult<LocalId> {
     // () => expr or () => { statements }
-    // For now, return undefined (TODO: implement function objects)
-    let dest = ctx.builder.add_local("_arrow".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
+    // Create a function object that captures variables from outer scope
+    
+    // Find free variables that need to be captured
+    let captured_vars = find_captured_variables(ctx, arrow);
+    
+    // Create a new function ID for this arrow function
+    let func_id = FunctionId(ctx.builder.id.0 + 1000); // Offset to avoid conflicts
+    
+    // Create the function object
+    let dest = ctx.builder.add_local("_arrow".to_string(), Type::Function(FunctionSignature {
+        params: arrow.params.items.iter().map(|_| Type::Any).collect(),
+        return_type: Box::new(Type::Any),
+    }));
+    
+    ctx.builder.emit(TypedInstruction::CreateFunction {
         dest,
-        value: Constant::Undefined,
+        function_id: func_id,
+        captured_vars,
+        is_arrow: true, // Arrow functions preserve lexical `this`
     });
+    
     Ok(dest)
 }
 
-fn lower_function_expression(ctx: &mut ExprContext, _func: &Function) -> DxResult<LocalId> {
-    // function() { ... }
-    // For now, return undefined (TODO: implement function objects)
-    let dest = ctx.builder.add_local("_func".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
+/// Find variables that need to be captured from outer scope
+fn find_captured_variables(ctx: &ExprContext, _arrow: &ArrowFunctionExpression) -> Vec<LocalId> {
+    // For now, capture all variables in scope
+    // TODO: Implement proper free variable analysis
+    ctx.variables.values().copied().collect()
+}
+
+fn lower_function_expression(ctx: &mut ExprContext, func: &Function) -> DxResult<LocalId> {
+    // function() { ... } or function name() { ... }
+    // Create a function object that captures variables from outer scope
+    
+    // Find free variables that need to be captured
+    let captured_vars: Vec<LocalId> = ctx.variables.values().copied().collect();
+    
+    // Create a new function ID for this function expression
+    let func_id = FunctionId(ctx.builder.id.0 + 2000); // Offset to avoid conflicts
+    
+    // Get function name if it exists
+    let func_name = func.id.as_ref()
+        .map(|id| id.name.to_string())
+        .unwrap_or_else(|| "_anon".to_string());
+    
+    // Create the function object
+    let dest = ctx.builder.add_local(func_name, Type::Function(FunctionSignature {
+        params: func.params.items.iter().map(|_| Type::Any).collect(),
+        return_type: Box::new(Type::Any),
+    }));
+    
+    ctx.builder.emit(TypedInstruction::CreateFunction {
         dest,
-        value: Constant::Undefined,
+        function_id: func_id,
+        captured_vars,
+        is_arrow: false, // Regular functions have their own `this`
     });
+    
     Ok(dest)
 }
 

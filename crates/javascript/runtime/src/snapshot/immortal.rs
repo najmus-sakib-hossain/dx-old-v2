@@ -1,5 +1,6 @@
 //! Persistent code cache
 
+use crate::constants::{CACHE_FILE_EXTENSION, CACHE_MAGIC, HASH_FULL_LEN};
 use crate::CacheStats;
 use crate::compiler::CompiledModule;
 use crate::error::DxResult;
@@ -12,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Hash of source code
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SourceHash([u8; 32]);
+pub struct SourceHash([u8; HASH_FULL_LEN]);
 
 impl SourceHash {
     pub fn to_hex(&self) -> String {
@@ -46,12 +47,12 @@ impl ImmortalCache {
         if let Ok(entries) = fs::read_dir(cache_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().is_some_and(|e| e == "dxc") {
+                if path.extension().is_some_and(|e| e == CACHE_FILE_EXTENSION) {
                     if let Some(stem) = path.file_stem() {
                         let hex_str = stem.to_string_lossy();
                         if let Ok(bytes) = hex::decode(&*hex_str) {
-                            if bytes.len() == 32 {
-                                let mut hash = [0u8; 32];
+                            if bytes.len() == HASH_FULL_LEN {
+                                let mut hash = [0u8; HASH_FULL_LEN];
                                 hash.copy_from_slice(&bytes);
                                 if let Ok(meta) = entry.metadata() {
                                     index.insert(
@@ -105,7 +106,7 @@ impl ImmortalCache {
 
         // Write a cache marker file
         let mut file = File::create(&path)?;
-        file.write_all(b"DXCACHE\x00")?;
+        file.write_all(CACHE_MAGIC)?;
         file.write_all(env!("CARGO_PKG_VERSION").as_bytes())?;
         // TODO: Serialize the actual compiled code
 
@@ -116,7 +117,7 @@ impl ImmortalCache {
     }
 
     fn cache_path(&self, hash: &SourceHash) -> PathBuf {
-        self.cache_dir.join(format!("{}.dxc", hash.to_hex()))
+        self.cache_dir.join(format!("{}.{}", hash.to_hex(), CACHE_FILE_EXTENSION))
     }
 
     /// Get cache statistics
