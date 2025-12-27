@@ -115,7 +115,7 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - **Property 4: Closure Variable Capture**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-- [-] 9. Implement Object and Array Allocation
+- [x] 9. Implement Object and Array Allocation
   - [x] 9.1 Implement object literal lowering
     - Allocate proper object with properties
     - _Requirements: 5.1_
@@ -132,12 +132,12 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
   - [x] 9.5 Implement array literal lowering
     - Allocate proper array with elements
     - _Requirements: 2.4_
-  - [-] 9.6 Write property test for object literal allocation
+  - [x] 9.6 Write property test for object literal allocation
     - **Property 5: Object Literal Allocation**
     - **Validates: Requirements 5.1, 5.3, 5.4, 5.5**
 
-- [ ] 10. Implement Control Flow Statements
-  - [ ] 10.1 Implement for...in loop
+- [-] 10. Implement Control Flow Statements
+  - [-] 10.1 Implement for...in loop
     - Iterate over enumerable property names
     - Generate proper conditional branching
     - _Requirements: 6.1, 22.1_

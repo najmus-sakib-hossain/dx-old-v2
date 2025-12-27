@@ -195,19 +195,19 @@ This implementation plan creates a Rust project called `dcp` that implements the
   - Ensure all tests pass, ask the user if questions arise.
 
 - [-] 13. Implement MCP compatibility layer
-  - [-] 13.1 Implement JSON-RPC parser
+  - [x] 13.1 Implement JSON-RPC parser
     - Create `src/compat/json_rpc.rs` with JsonRpcRequest/Response types
     - Add parse() for JSON-RPC 2.0 messages
     - Implement format_response() for JSON-RPC output
     - _Requirements: 11.1_
 
-  - [ ] 13.2 Implement McpAdapter
+  - [x] 13.2 Implement McpAdapter
     - Create `src/compat/adapter.rs` with DCP server reference
     - Add tool name to ID resolution cache
     - Implement handle_mcp_request() for translation
     - _Requirements: 11.1, 11.3, 11.4_
 
-  - [ ] 13.3 Write property test for MCP translation round-trip
+  - [-] 13.3 Write property test for MCP translation round-trip
     - **Property 14: MCP Translation Round-Trip**
     - **Validates: Requirements 11.1, 11.3, 11.4**
 

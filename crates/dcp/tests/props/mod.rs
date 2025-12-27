@@ -2,6 +2,7 @@
 
 pub mod binary_props;
 pub mod capability_props;
+pub mod compat_props;
 pub mod context_props;
 pub mod dispatch_props;
 pub mod protocol_props;

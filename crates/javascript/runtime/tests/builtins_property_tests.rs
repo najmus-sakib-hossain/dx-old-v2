@@ -457,6 +457,7 @@ proptest! {
 // Property 11: Object Literal Allocation
 // For any object literal {k1: v1, k2: v2, ...}, the resulting object SHALL
 // have obj[ki] === vi for all specified key-value pairs.
+// Note: When duplicate keys exist, the last value wins (JavaScript semantics)
 // Validates: Requirements 5.1, 5.3, 5.4, 5.5
 // ============================================================================
 
@@ -470,17 +471,21 @@ proptest! {
         let mut obj = Object::new();
         let len = keys.len().min(values.len());
         
+        // Track the last value for each key (JavaScript semantics: last wins)
+        let mut expected_values: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+        
         for i in 0..len {
             obj.set(keys[i].clone(), Value::Number(values[i] as f64));
+            expected_values.insert(keys[i].clone(), values[i]);
         }
         
-        // Property: All key-value pairs should be accessible
-        for i in 0..len {
-            let retrieved = obj.get(&keys[i]);
-            prop_assert!(retrieved.is_some(), "Key {} should exist", keys[i]);
+        // Property: All key-value pairs should be accessible with last-wins semantics
+        for (key, expected_value) in &expected_values {
+            let retrieved = obj.get(key);
+            prop_assert!(retrieved.is_some(), "Key {} should exist", key);
             
             if let Some(Value::Number(n)) = retrieved {
-                prop_assert_eq!(*n as i32, values[i], "Value for key {} should match", keys[i]);
+                prop_assert_eq!(*n as i32, *expected_value, "Value for key {} should match", key);
             }
         }
     }

@@ -184,8 +184,8 @@ This implementation plan breaks down the DXM crate into discrete, incremental ta
     - Preserve reference IDs in comments or annotations
     - _Requirements: 4.5_
 
-- [ ] 7. Human Format Parser
-  - [ ] 7.1 Implement human format parser
+- [-] 7. Human Format Parser
+  - [-] 7.1 Implement human format parser
     - Parse TOML-like sections ([meta], [refs])
     - Parse Markdown-style headers and content
     - Parse Unicode tables
