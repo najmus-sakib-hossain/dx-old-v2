@@ -170,11 +170,11 @@ This implementation plan addresses 24 requirements to achieve production readine
     - Remove from package.json
     - Remove from node_modules
     - _Requirements: 7.2_
-  - [-] 7.3 Implement dx update command
+  - [x] 7.3 Implement dx update command
     - Check for newer compatible versions
     - Update package.json and reinstall
     - _Requirements: 7.3_
-  - [ ] 7.4 Implement dx list command
+  - [-] 7.4 Implement dx list command
     - Display installed packages with versions
     - _Requirements: 7.6_
   - [ ] 7.5 Implement dx outdated command

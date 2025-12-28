@@ -61,6 +61,11 @@ enum Commands {
         /// Package name
         package: String,
     },
+    /// Update packages to latest compatible versions
+    Update {
+        /// Specific package to update (updates all if not specified)
+        package: Option<String>,
+    },
     /// Run benchmark
     Benchmark {
         /// Number of runs
@@ -111,6 +116,9 @@ async fn main() -> Result<()> {
         }
         Commands::Remove { package } => {
             commands::remove::run(&package, cli.verbose).await?;
+        }
+        Commands::Update { package } => {
+            commands::update::run(package.as_deref(), cli.verbose).await?;
         }
         Commands::Version => {
             println!("dx v3.0.0 (Binary Dawn Edition)");
