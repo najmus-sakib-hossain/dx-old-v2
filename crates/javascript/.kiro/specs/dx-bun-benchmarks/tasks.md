@@ -52,7 +52,7 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
   - Ensure statistics and reporter tests pass
   - Verify runner can detect tools and build DX
 
-- [-] 4. Implement runtime benchmark suite
+- [x] 4. Implement runtime benchmark suite
   - [x] 4.1 Create runtime fixtures
     - Create `fibonacci.js` for CPU-intensive benchmark
     - Create `json-parse.js` for JSON operations
@@ -68,12 +68,12 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
     - Implement JSON parsing benchmark
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.6, 3.1, 3.2, 3.3, 3.5_
 
-  - [ ] 4.3 Write property tests for runtime benchmarks
+  - [x] 4.3 Write property tests for runtime benchmarks
     - **Property 4: Speedup Calculation Correctness**
     - **Validates: Requirements 7.2**
 
 - [ ] 5. Implement package manager benchmark suite
-  - [ ] 5.1 Create package manager fixtures
+  - [x] 5.1 Create package manager fixtures
     - Create small project fixture (3 deps: lodash, axios, express)
     - Create large project fixture (50+ deps)
     - Pin all dependency versions

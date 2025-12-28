@@ -227,15 +227,27 @@ impl EntangledObject {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
     
-    fn create_test_region() -> Arc<SharedMemoryRegion> {
-        let name = format!("test_obj_{}", std::process::id());
-        Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap())
+    // Global counter for unique test names
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+    
+    fn create_test_region() -> (Arc<SharedMemoryRegion>, String) {
+        let counter = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let name = format!("test_obj_{}_{}", std::process::id(), counter);
+        let region = Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap());
+        (region, name)
+    }
+    
+    fn cleanup_region(name: &str) {
+        let temp_dir = std::env::temp_dir();
+        let path = temp_dir.join("dx-py-entangled").join(format!("{}.shm", name));
+        let _ = std::fs::remove_file(path);
     }
     
     #[test]
     fn test_create_object() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = b"Hello, World!";
         
         let obj = EntangledObject::create(
@@ -248,11 +260,15 @@ mod tests {
         assert_eq!(obj.size(), data.len());
         assert_eq!(obj.version(), 1);
         assert_eq!(obj.read(), data);
+        
+        drop(obj);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_write_with_version() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![0u8; 100];
         
         let obj = EntangledObject::create(
@@ -266,11 +282,15 @@ mod tests {
         
         assert_eq!(new_version, 2);
         assert_eq!(obj.read(), &new_data[..]);
+        
+        drop(obj);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_version_conflict() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![0u8; 50];
         
         let obj = EntangledObject::create(
@@ -285,11 +305,15 @@ mod tests {
         // Second write with old version fails
         let result = obj.write(&vec![2u8; 50], 1);
         assert!(matches!(result, Err(EntangledError::ConcurrencyConflict)));
+        
+        drop(obj);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_cas_write() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![0u8; 20];
         
         let obj = EntangledObject::create(
@@ -305,11 +329,15 @@ mod tests {
         // CAS with wrong expected value
         let success = obj.cas_write(&data, &vec![2u8; 20]).unwrap();
         assert!(!success);
+        
+        drop(obj);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_open_existing() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = b"test data";
         
         let obj1 = EntangledObject::create(
@@ -325,5 +353,10 @@ mod tests {
         assert_eq!(obj2.id(), obj1.id());
         assert_eq!(obj2.type_info(), obj1.type_info());
         assert_eq!(obj2.read(), data);
+        
+        drop(obj1);
+        drop(obj2);
+        drop(region);
+        cleanup_region(&name);
     }
 }
