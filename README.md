@@ -1116,8 +1116,9 @@ Welcome to the future. Welcome to **Dx.**
 **Star this repo if Dx excites you! ⭐**  
 **Follow our progress as we march toward the January 1, 2026 launch.**
 
+<!-- 
 Good, now please complete 14 to 17 todos of codebase quility fixes spec!!!
 C:\Users\Computer\AppData\Roaming\Kiro\User\globalStorage
 Remove-Item -Path "C:\Users\Computer\AppData\Roaming\Kiro\User\globalStorage\kiro.kiroagent" -Recurse -Force
 
-Good, now as we completed the #codebase-quality-fixes spec - Now is this codebase professional and do you its a game changer against bun, npm, pnpm and yarn??
+Good, now as we completed the #codebase-quality-fixes spec - Now is this codebase professional and do you its a game changer against bun, npm, pnpm and yarn?? -->
