@@ -149,12 +149,12 @@ impl PyGenerator {
     }
     
     /// Mark the generator as yielded with a value
-    pub fn yield_value(&self, value: PyValue) {
+    pub fn yield_value(&self, _value: PyValue) {
         *self.state.lock() = GeneratorState::Suspended;
     }
     
     /// Mark the generator as completed
-    pub fn complete(&self, value: PyValue) {
+    pub fn complete(&self, _value: PyValue) {
         *self.state.lock() = GeneratorState::Completed;
     }
     

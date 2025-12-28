@@ -3,9 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::fs::{self, File};
 use std::io::{Read, Write, BufReader, BufWriter};
-use std::time::{SystemTime, UNIX_EPOCH};
 use dashmap::DashMap;
-use parking_lot::RwLock;
 
 use crate::{
     FunctionSignature, CachedArtifact, CompilationTier,
@@ -173,13 +171,11 @@ impl PersistentCompilationCache {
         entries.sort_by_key(|(_, last_accessed, _)| *last_accessed);
         
         // Remove oldest entries until we're under target
-        let mut removed = 0;
         for (key, _, _) in entries {
             if self.code_storage.current_offset() <= target_size {
                 break;
             }
             self.index.remove(&key);
-            removed += 1;
         }
         
         // Note: This doesn't actually reclaim space in the code storage

@@ -140,7 +140,7 @@ impl DecoratorInliner {
         &self,
         class_info: Option<&DataclassInfo>,
         frozen: bool,
-        slots: bool,
+        _slots: bool,
         eq: bool,
         order: bool,
         hash: bool,

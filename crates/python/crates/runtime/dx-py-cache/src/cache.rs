@@ -29,16 +29,6 @@ pub enum CacheError {
     InvalidPath,
 }
 
-/// Cache header structure
-#[repr(C)]
-struct CacheHeader {
-    magic: [u8; 8],
-    version: u32,
-    entry_count: u32,
-    data_offset: u64,
-    data_size: u64,
-}
-
 const CACHE_MAGIC: [u8; 8] = *b"DXPYCACH";
 const CACHE_VERSION: u32 = 1;
 const HEADER_SIZE: usize = 32;
@@ -46,7 +36,8 @@ const INDEX_ENTRY_SIZE: usize = CacheEntry::serialized_size() + 256; // entry + 
 
 /// Reactive bytecode cache with O(1) lookup
 pub struct ReactiveCache {
-    /// Cache file path
+    /// Cache file path (unused but kept for future use)
+    #[allow(dead_code)]
     path: PathBuf,
     /// Index mapping path hash to cache entry
     index: DashMap<u64, (String, CacheEntry)>,

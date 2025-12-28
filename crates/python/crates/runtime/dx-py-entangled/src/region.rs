@@ -1,14 +1,11 @@
 //! Shared memory region for cross-process access
 
 use std::fs::{File, OpenOptions};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use memmap2::{MmapMut, MmapOptions};
 use parking_lot::Mutex;
 use crate::EntangledError;
-
-/// Default region size (16MB)
-const DEFAULT_SIZE: usize = 16 * 1024 * 1024;
 
 /// Region header size
 const HEADER_SIZE: usize = 64;
@@ -38,7 +35,8 @@ pub struct SharedMemoryRegion {
     mmap: MmapMut,
     /// File handle
     _file: File,
-    /// Path to the backing file
+    /// Path to the backing file (kept for cleanup/debugging)
+    #[allow(dead_code)]
     path: PathBuf,
     /// Allocation mutex
     alloc_mutex: Mutex<()>,

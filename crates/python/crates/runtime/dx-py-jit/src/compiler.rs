@@ -3,7 +3,6 @@
 use crate::tier::CompilationTier;
 use crate::profile::{FunctionProfile, PyType};
 use dashmap::DashMap;
-use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::Arc;
 
 /// Unique identifier for a function
@@ -169,7 +168,7 @@ impl TieredJit {
         // 4. Compile with optimizations
         
         // Check type feedback for specialization opportunities
-        for (i, feedback) in profile.type_feedback.iter().enumerate() {
+        for feedback in profile.type_feedback.iter() {
             if feedback.is_monomorphic() {
                 let types = feedback.get_types();
                 if let Some(PyType::Int) = types.first() {
@@ -192,10 +191,9 @@ impl TieredJit {
         // 4. Save to persistent cache
         
         // Use branch probabilities
-        for (i, _) in profile.branch_counts.iter().enumerate() {
-            if let Some(prob) = profile.get_branch_probability(i) {
+        for i in 0..profile.branch_counts.len() {
+            if let Some(_prob) = profile.get_branch_probability(i) {
                 // Could use probability for code layout
-                let _ = prob;
             }
         }
         
@@ -226,7 +224,7 @@ impl TieredJit {
     }
     
     /// Enable or disable JIT
-    pub fn set_enabled(&self, enabled: bool) {
+    pub fn set_enabled(&self, _enabled: bool) {
         // Note: This is not thread-safe for the enabled flag
         // In production, we'd use an atomic
     }

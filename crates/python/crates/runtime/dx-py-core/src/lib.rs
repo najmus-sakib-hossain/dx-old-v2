@@ -48,6 +48,7 @@ pub use error::{RuntimeError, RuntimeResult};
 /// Legacy error types (deprecated, use RuntimeError instead)
 #[derive(Debug, thiserror::Error)]
 #[deprecated(since = "0.2.0", note = "Use RuntimeError instead")]
+#[allow(dead_code)]
 pub enum CoreError {
     #[error("Type error: {0}")]
     TypeError(String),

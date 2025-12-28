@@ -2,8 +2,6 @@
 //!
 //! Provides cross-process shared memory for large array transfers.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use parking_lot::Mutex;
 use memmap2::{MmapMut, MmapOptions};
 use std::fs::{File, OpenOptions};

@@ -163,7 +163,8 @@ impl<K: Eq + std::hash::Hash + Clone, V: Clone> SwissDict<K, V> {
         }
     }
     
-    /// Match control bytes using SIMD
+    /// Match control bytes using SIMD (kept for potential future use)
+    #[allow(dead_code)]
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     fn match_byte(&self, pos: usize, h2: u8) -> Vec<usize> {
         use std::arch::x86_64::*;
@@ -186,11 +187,13 @@ impl<K: Eq + std::hash::Hash + Clone, V: Clone> SwissDict<K, V> {
         }
     }
     
+    #[allow(dead_code)]
     #[cfg(not(all(target_arch = "x86_64", target_feature = "sse2")))]
     fn match_byte(&self, pos: usize, h2: u8) -> Vec<usize> {
         self.match_byte_scalar(pos, h2)
     }
     
+    #[allow(dead_code)]
     fn match_byte_scalar(&self, pos: usize, h2: u8) -> Vec<usize> {
         let mut matches = Vec::new();
         for i in 0..16 {
@@ -202,7 +205,8 @@ impl<K: Eq + std::hash::Hash + Clone, V: Clone> SwissDict<K, V> {
         matches
     }
     
-    /// Match empty slots using SIMD
+    /// Match empty slots using SIMD (kept for potential future use)
+    #[allow(dead_code)]
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     fn match_empty(&self, pos: usize) -> Vec<usize> {
         use std::arch::x86_64::*;
@@ -225,11 +229,13 @@ impl<K: Eq + std::hash::Hash + Clone, V: Clone> SwissDict<K, V> {
         }
     }
     
+    #[allow(dead_code)]
     #[cfg(not(all(target_arch = "x86_64", target_feature = "sse2")))]
     fn match_empty(&self, pos: usize) -> Vec<usize> {
         self.match_empty_scalar(pos)
     }
     
+    #[allow(dead_code)]
     fn match_empty_scalar(&self, pos: usize) -> Vec<usize> {
         let mut matches = Vec::new();
         for i in 0..16 {

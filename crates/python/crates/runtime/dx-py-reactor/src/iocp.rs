@@ -21,7 +21,7 @@ use crate::reactor::{Reactor, ReactorFeature, ReactorStats};
 
 use std::collections::HashMap;
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
@@ -70,8 +70,6 @@ pub struct IocpReactor {
     pending_ops: HashMap<u64, PendingIocpOp>,
     /// Completion entry buffer
     entries: Vec<OVERLAPPED_ENTRY>,
-    /// Next user_data ID
-    next_id: AtomicU64,
 }
 
 /// Operation type for tracking
@@ -89,10 +87,12 @@ enum IocpOpType {
 /// Metadata for a pending IOCP operation
 struct PendingIocpOp {
     /// Handle associated with this operation
+    #[allow(dead_code)]
     handle: HANDLE,
     /// OVERLAPPED structure for this operation (heap-allocated for safety)
     overlapped: *mut OVERLAPPED,
     /// Buffer for read/write operations
+    #[allow(dead_code)]
     buf: Option<IoBuffer>,
     /// Operation type
     op_type: IocpOpType,
@@ -112,7 +112,6 @@ impl IocpReactor {
         Ok(Self {
             iocp,
             pending: AtomicUsize::new(0),
-            next_id: AtomicU64::new(1),
             shutdown: AtomicBool::new(false),
             stats: ReactorStats::default(),
             pending_ops: HashMap::new(),
@@ -131,11 +130,6 @@ impl IocpReactor {
         }
 
         Ok(())
-    }
-
-    /// Get the next user_data ID.
-    fn next_user_data(&self) -> u64 {
-        self.next_id.fetch_add(1, Ordering::Relaxed)
     }
 
     /// Create an OVERLAPPED structure for an operation.

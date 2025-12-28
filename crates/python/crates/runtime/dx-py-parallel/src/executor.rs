@@ -14,7 +14,8 @@ pub struct ParallelExecutor {
     workers: Vec<Worker>,
     /// Global task queue
     global_queue: Arc<Injector<Task>>,
-    /// Stealers for work-stealing
+    /// Stealers for work-stealing (kept for potential future use)
+    #[allow(dead_code)]
     stealers: Vec<Stealer<Task>>,
     /// Parker for waking workers
     parker: Arc<(Mutex<bool>, Condvar)>,
@@ -22,8 +23,6 @@ pub struct ParallelExecutor {
     shutdown: Arc<AtomicBool>,
     /// Number of active tasks
     active_tasks: Arc<AtomicUsize>,
-    /// Next worker for round-robin submission
-    next_worker: AtomicUsize,
 }
 
 impl ParallelExecutor {
@@ -75,7 +74,6 @@ impl ParallelExecutor {
             parker,
             shutdown,
             active_tasks: Arc::new(AtomicUsize::new(0)),
-            next_worker: AtomicUsize::new(0),
         }
     }
     

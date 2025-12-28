@@ -3,10 +3,15 @@
 //! Implements PyObject_* functions, buffer protocol, and GIL compatibility API
 //! for running C extensions like NumPy.
 
-use std::ffi::{c_char, c_int, c_void, CStr};
+// Allow non-standard naming conventions to match CPython's C API
+#![allow(non_upper_case_globals)]
+#![allow(non_camel_case_types)]
+#![allow(non_snake_case)]
+
+use std::ffi::{c_char, c_int, c_void};
 use std::ptr;
 use std::sync::atomic::{AtomicI64, AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::Mutex;
 use thiserror::Error;
 
 /// Errors from C extension operations

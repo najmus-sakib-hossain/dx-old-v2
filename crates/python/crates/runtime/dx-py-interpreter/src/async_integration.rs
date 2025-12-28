@@ -3,7 +3,7 @@
 //! This module wires the interpreter to the async reactor, enabling
 //! async/await support in Python code.
 
-use dx_py_reactor::{ReactorPool, ReactorStats, IoOperation, IoBuffer};
+use dx_py_reactor::{ReactorPool, ReactorStats, IoOperation};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use parking_lot::Mutex;
@@ -30,7 +30,8 @@ struct PendingOperation {
     user_data: u64,
     /// Core ID where the operation was submitted
     core_id: usize,
-    /// Callback to invoke on completion
+    /// Callback to invoke on completion (reserved for future use)
+    #[allow(dead_code)]
     callback: Option<Box<dyn FnOnce(FutureResult) + Send>>,
 }
 

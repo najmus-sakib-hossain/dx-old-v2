@@ -72,28 +72,28 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
     - **Property 4: Speedup Calculation Correctness**
     - **Validates: Requirements 7.2**
 
-- [ ] 5. Implement package manager benchmark suite
+- [x] 5. Implement package manager benchmark suite
   - [x] 5.1 Create package manager fixtures
     - Create small project fixture (3 deps: lodash, axios, express)
     - Create large project fixture (50+ deps)
     - Pin all dependency versions
     - _Requirements: 4.3, 4.4, 8.6_
 
-  - [ ] 5.2 Implement package manager benchmark script (`suites/package-manager/bench.ps1`)
+  - [x] 5.2 Implement package manager benchmark script (`suites/package-manager/bench.ps1`)
     - Implement cold install benchmark
     - Implement warm install benchmark
     - Measure download vs extraction time separately
     - _Requirements: 4.1, 4.2, 4.5_
 
-- [ ] 6. Implement bundler benchmark suite
-  - [ ] 6.1 Create bundler fixtures
+- [x] 6. Implement bundler benchmark suite
+  - [x] 6.1 Create bundler fixtures
     - Create small project (5 files)
     - Create medium project (50 files)
     - Create large project (150 files)
     - Include tree-shaking test case
     - _Requirements: 5.1, 5.2, 5.3, 5.5_
 
-  - [ ] 6.2 Implement bundler benchmark script (`suites/bundler/bench.ps1`)
+  - [x] 6.2 Implement bundler benchmark script (`suites/bundler/bench.ps1`)
     - Implement cold bundle benchmark
     - Implement warm bundle benchmark
     - Measure output bundle sizes

@@ -29,8 +29,6 @@ pub struct ExportTable {
     seed: u32,
     /// Export entries (indexed by perfect hash)
     entries: Vec<Option<ExportEntry>>,
-    /// Name strings for verification
-    names: Vec<String>,
 }
 
 impl ExportTable {
@@ -86,7 +84,6 @@ impl ExportTable {
                 return Ok(Self {
                     seed,
                     entries,
-                    names: exports.iter().map(|(n, _, _)| n.clone()).collect(),
                 });
             }
         }

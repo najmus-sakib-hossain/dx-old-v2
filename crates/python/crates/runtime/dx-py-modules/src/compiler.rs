@@ -1,11 +1,9 @@
 //! DPM Compiler - Compiles Python modules to DPM format
 
 use std::collections::HashMap;
-use std::io::Write;
 
 use crate::format::{
     DpmHeader, DpmFlags, DpmError, ExportEntry, ExportKind, ImportEntry, ImportFlags,
-    DPM_MAGIC, DPM_VERSION,
 };
 use crate::export_table::ExportTable;
 

@@ -6,6 +6,8 @@
 //! - Other: Scalar fallback
 
 use crate::simd_storage::{SimdStorage, PyObjectRef};
+
+#[cfg(target_arch = "aarch64")]
 use crate::neon_ops;
 
 /// A list with SIMD-accelerated operations for homogeneous data

@@ -122,7 +122,6 @@ impl VirtualMachine {
     ) -> InterpreterResult<Vec<PyValue>> {
         let mut locals = vec![PyValue::None; func.code.num_locals as usize];
         let mut args_iter = args.iter();
-        let mut positional_idx = 0;
         let mut varargs: Vec<PyValue> = Vec::new();
         let mut kwdict: HashMap<String, PyValue> = HashMap::new();
         
@@ -133,7 +132,6 @@ impl VirtualMachine {
                     // Try to get from positional args first
                     if let Some(value) = args_iter.next() {
                         locals[i] = value.clone();
-                        positional_idx += 1;
                     } else if let Some(kw) = kwargs {
                         // Try keyword argument
                         if let Some(value) = kw.get(&param.name) {

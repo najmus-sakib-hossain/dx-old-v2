@@ -25,7 +25,8 @@ pub struct EpochGc {
 pub struct GarbageItem {
     /// Pointer to the object
     ptr: *mut u8,
-    /// Size of the object in bytes
+    /// Size of the object in bytes (kept for potential future use)
+    #[allow(dead_code)]
     size: usize,
     /// Drop function to call
     drop_fn: unsafe fn(*mut u8),

@@ -6,7 +6,6 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use crossbeam::channel::{self, Sender, Receiver};
 use notify::{Watcher, RecursiveMode, Event, EventKind};
-use parking_lot::Mutex as ParkingMutex;
 
 use crate::cache::ReactiveCache;
 

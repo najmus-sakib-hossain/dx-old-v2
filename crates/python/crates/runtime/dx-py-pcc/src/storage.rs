@@ -1,15 +1,11 @@
 //! Code storage with memory-mapped pages
 
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use memmap2::{MmapMut, MmapOptions};
 use parking_lot::RwLock;
 use crate::PccError;
-
-/// Page size for code allocation (4KB)
-const PAGE_SIZE: usize = 4096;
 
 /// Initial code cache size (1MB)
 const INITIAL_SIZE: usize = 1024 * 1024;
@@ -29,7 +25,8 @@ pub struct CodeStorage {
     capacity: AtomicU64,
     /// File backing the mmap
     file: RwLock<Option<File>>,
-    /// Path to the cache file
+    /// Path to the cache file (unused but kept for future use)
+    #[allow(dead_code)]
     path: Option<std::path::PathBuf>,
 }
 
@@ -125,7 +122,7 @@ impl CodeStorage {
         // Check if we're using mmap or in-memory
         let mut mmap_guard = self.mmap.write();
         let mut memory_guard = self.memory.write();
-        let mut file_guard = self.file.write();
+        let file_guard = self.file.write();
         
         if let Some(ref file) = *file_guard {
             file.set_len(new_capacity as u64)?;
