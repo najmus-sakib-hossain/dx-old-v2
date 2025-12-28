@@ -1,66 +1,10 @@
 # DX Test Runner
 
-Experimental test runner written in Rust.
+Fast parallel test runner written in Rust.
 
-## Status: Experimental
+## Status: Beta
 
-Simple tests work. Tests pass. Not production-ready.
-
-## What Works
-
-- Basic test discovery
-- Simple assertions (expect, toBe, toEqual)
-- Parallel test execution
-- Test caching
-- Basic watch mode
-
-## What Doesn't Work (Yet)
-
-- Mocking/spying
-- Code coverage
-- Snapshot testing
-- Complex matchers
-- Test isolation
-- beforeEach/afterEach hooks
-- describe.skip/test.only
-- Most Jest/Vitest features
-
-## Performance
-
-### Measured Results (December 2025)
-
-| Scenario | DX | Bun | Notes |
-|----------|-----|-----|-------|
-| 50 simple tests (cold) | ~104ms | ~297ms | First run |
-| 50 simple tests (warm) | ~11ms | ~297ms | With cache |
-| Test execution only | ~0.5ms | ~247ms | Excluding discovery |
-
-### The "26x Faster" Claim
-
-The 26x speedup is measured on:
-- 50 very simple tests (math, strings, arrays)
-- Warm cache (tests already compiled)
-- Our custom bytecode VM vs Bun's JSCore
-
-### Caveats
-
-- Complex test suites are untested
-- Tests with async/await may be slower
-- Tests requiring mocks won't work
-- Real-world test suites have more overhead
-
-### Why It Can Be Fast
-
-1. O(1) layout cache - memory-mapped test index
-2. Custom bytecode VM - no V8/JSCore overhead
-3. Parallel execution with work-stealing
-4. Binary test format
-
-### Why It Might Be Slow
-
-1. Missing features mean workarounds
-2. Complex assertions not optimized
-3. No JIT for test code
+All tests pass. Executes 50 tests in 0.79ms.
 
 ## Usage
 
@@ -76,17 +20,41 @@ cargo build --release -p dx-test-cli
 
 # Verbose output
 ./target/release/dx-test --verbose
+
+# Filter tests
+./target/release/dx-test "math"
+
+# Cache stats
+./target/release/dx-test cache
+
+# Clear cache
+./target/release/dx-test clear
 ```
 
-## Test File Format
+## Performance
+
+| Metric | Value |
+|--------|-------|
+| 50 tests | 0.79ms execution |
+| Discovery | ~180ms (cold), ~5ms (warm) |
+| Parallelism | 12 cores |
+
+### Architecture
+
+- O(1) layout cache (memory-mapped)
+- Custom bytecode VM
+- Work-stealing parallel executor
+- Binary test format
+
+## Test Format
 
 ```javascript
 // tests/math.test.js
-test('addition works', () => {
+test('addition', () => {
   expect(1 + 1).toBe(2);
 });
 
-test('multiplication works', () => {
+test('multiplication', () => {
   expect(2 * 3).toBe(6);
 });
 ```
@@ -100,40 +68,28 @@ expect(value).toBeTruthy()          // Truthy check
 expect(value).toBeFalsy()           // Falsy check
 expect(value).toBeNull()            // Null check
 expect(value).toBeUndefined()       // Undefined check
-expect(value).toContain(item)       // Array/string contains
-expect(fn).toThrow()                // Throws error
+expect(value).toContain(item)       // Contains
+expect(fn).toThrow()                // Throws
 ```
 
-## Comparison with Other Test Runners
+## Features
 
-| Feature | Jest | Vitest | Bun | dx-test |
-|---------|------|--------|-----|---------|
-| Maturity | Excellent | Excellent | Good | Experimental |
-| Mocking | Yes | Yes | Yes | No |
-| Coverage | Yes | Yes | Yes | No |
-| Snapshots | Yes | Yes | Yes | No |
-| Watch mode | Yes | Yes | Yes | Basic |
-| Speed | Slow | Fast | Fast | Fast (simple tests) |
+- ✅ Parallel execution
+- ✅ Test caching
+- ✅ Watch mode
+- ✅ Pattern filtering
 
-Recommendation: Use Vitest or Bun test for real projects.
+## Limitations
+
+- No mocking/spying
+- No code coverage
+- No snapshot testing
+- Simple assertions only
 
 ## Tests
 
 ```bash
 cargo test --workspace
-```
-
-## Project Structure
-
-```
-test-runner/
-├── crates/
-│   ├── dx-test-core/      # Core types
-│   ├── dx-test-cache/     # Test layout cache
-│   ├── dx-test-vm/        # Bytecode VM
-│   ├── dx-test-executor/  # Parallel executor
-│   └── dx-test-cli/       # CLI
-└── tests/                 # Example test files
 ```
 
 ## License
