@@ -394,6 +394,7 @@ impl RegistryIndex {
         bytemuck::from_bytes(&self.mmap[0..64])
     }
 
+    #[allow(dead_code)]
     fn package_count(&self) -> u32 {
         self.header().package_count
     }
@@ -712,6 +713,7 @@ struct PackageMetadata {
     latest: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 struct VersionMetadata {
     version: String,
@@ -719,6 +721,7 @@ struct VersionMetadata {
     dependencies: HashMap<String, String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 struct DistMetadata {
     tarball: String,

@@ -25,7 +25,7 @@ impl TaggedValue {
     /// Create a tagged value from a small integer
     #[inline]
     pub fn from_small_int(value: i64) -> Option<Self> {
-        if value >= Self::MIN_SMALL_INT && value <= Self::MAX_SMALL_INT {
+        if (Self::MIN_SMALL_INT..=Self::MAX_SMALL_INT).contains(&value) {
             // Shift left by 1 and set the tag bit
             let tagged = ((value as u64) << 1) | Self::INT_TAG;
             Some(Self(tagged))

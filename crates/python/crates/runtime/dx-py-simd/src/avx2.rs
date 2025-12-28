@@ -61,10 +61,10 @@ impl Avx2StringEngine {
                     let pos = bit.trailing_zeros() as usize;
                     let candidate_pos = i + pos;
 
-                    if candidate_pos + needle.len() <= haystack.len() {
-                        if &haystack[candidate_pos..candidate_pos + needle.len()] == needle {
-                            return Some(candidate_pos);
-                        }
+                    if candidate_pos + needle.len() <= haystack.len()
+                        && &haystack[candidate_pos..candidate_pos + needle.len()] == needle
+                    {
+                        return Some(candidate_pos);
                     }
                     bit &= bit - 1;
                 }
@@ -73,13 +73,7 @@ impl Avx2StringEngine {
         }
 
         // Scalar fallback for remainder
-        for j in i..haystack.len() - needle.len() + 1 {
-            if &haystack[j..j + needle.len()] == needle {
-                return Some(j);
-            }
-        }
-
-        None
+        (i..haystack.len() - needle.len() + 1).find(|&j| &haystack[j..j + needle.len()] == needle)
     }
 
     /// SIMD string equality - compares 32 bytes at a time

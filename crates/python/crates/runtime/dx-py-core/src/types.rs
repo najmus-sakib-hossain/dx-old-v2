@@ -102,10 +102,7 @@ impl PropertyDescriptor {
 
 impl Descriptor for PropertyDescriptor {
     fn get(&self, obj: Option<&PyValue>, _objtype: Option<&Arc<PyType>>) -> Option<PyValue> {
-        if obj.is_none() {
-            // Accessed from class, return the property itself
-            return None;
-        }
+        obj?;
         // Would call fget here - for now just return None
         self.fget.clone()
     }

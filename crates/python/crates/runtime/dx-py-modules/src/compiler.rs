@@ -280,7 +280,7 @@ impl DpmCompiler {
         for line in source.lines() {
             let line = line.trim();
             if line.starts_with("import ") {
-                let module = line[7..].trim().split_whitespace().next().unwrap_or("");
+                let module = line[7..].split_whitespace().next().unwrap_or("");
                 if !module.is_empty() {
                     imports.push(ImportDef {
                         module_name: module.to_string(),

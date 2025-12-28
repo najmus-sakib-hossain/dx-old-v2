@@ -439,7 +439,7 @@ mod tests {
             } else {
                 CompilationTier::Optimized
             };
-            cache.save(sig, tier, &vec![0x90; 100], vec![]).unwrap();
+            cache.save(sig, tier, &[0x90; 100], vec![]).unwrap();
         }
 
         let stats = cache.stats();

@@ -103,10 +103,7 @@ impl TypePredictor {
 
     /// Record a type observation
     pub fn record(&self, func_id: FunctionId, bc_offset: usize, py_type: PyType) {
-        self.type_stats
-            .entry((func_id, bc_offset))
-            .or_insert_with(TypeStats::new)
-            .record(py_type);
+        self.type_stats.entry((func_id, bc_offset)).or_default().record(py_type);
     }
 
     /// Predict the most likely type for a bytecode location

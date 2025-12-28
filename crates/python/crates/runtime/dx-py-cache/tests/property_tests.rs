@@ -80,7 +80,7 @@ mod invalidation_tests {
 
             // Verify unique entries are retrievable with their last stored mtime
             for (path, (expected_mtime, _)) in unique_entries.iter() {
-                let entry = cache.get(*path);
+                let entry = cache.get(path);
                 prop_assert!(entry.is_some(), "Entry {} not found", path);
                 prop_assert_eq!(entry.unwrap().source_mtime, *expected_mtime as u64);
             }

@@ -73,7 +73,7 @@ fn bench_type_feedback(c: &mut Criterion) {
 
     group.bench_function("record_new_type", |b| {
         b.iter_batched(
-            || TypeFeedback::new(),
+            TypeFeedback::new,
             |feedback| {
                 feedback.record(PyType::Int);
                 black_box(feedback)

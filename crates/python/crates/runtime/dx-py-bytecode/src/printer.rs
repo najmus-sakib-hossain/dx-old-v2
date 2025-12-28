@@ -246,7 +246,7 @@ impl TypeAnnotations {
 
     /// Add a type annotation at an offset
     pub fn add(&mut self, offset: usize, type_name: String) {
-        self.annotations.entry(offset).or_insert_with(Vec::new).push(type_name);
+        self.annotations.entry(offset).or_default().push(type_name);
     }
 
     /// Get type annotations at an offset

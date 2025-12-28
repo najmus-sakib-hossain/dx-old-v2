@@ -118,7 +118,7 @@ pub fn create_reactor(_core_id: usize) -> Result<Box<dyn Reactor>> {
 
     #[cfg(target_os = "windows")]
     {
-        return Ok(Box::new(iocp::IocpReactor::new()?));
+        Ok(Box::new(iocp::IocpReactor::new()?))
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
@@ -145,7 +145,7 @@ pub fn create_basic_reactor() -> Result<Box<dyn Reactor>> {
 
     #[cfg(target_os = "windows")]
     {
-        return Ok(Box::new(iocp::IocpReactor::new()?));
+        Ok(Box::new(iocp::IocpReactor::new()?))
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]

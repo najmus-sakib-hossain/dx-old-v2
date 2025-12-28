@@ -167,11 +167,6 @@ impl PyInt {
     pub fn to_float(&self) -> f64 {
         self.value as f64
     }
-
-    /// Convert to string
-    pub fn to_string(&self) -> String {
-        self.value.to_string()
-    }
 }
 
 impl std::fmt::Display for PyInt {

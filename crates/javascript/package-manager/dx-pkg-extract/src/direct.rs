@@ -10,7 +10,7 @@
 
 use flate2::read::GzDecoder;
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use tar::Archive;
 use thiserror::Error;

@@ -188,13 +188,10 @@ impl CycleDetector {
                                 continue;
                             }
 
-                            match stealer.steal() {
-                                Steal::Success(_obj_addr) => {
-                                    // In real impl: unsafe { self.scan_object(obj_addr) };
-                                    stolen = true;
-                                    break;
-                                }
-                                _ => {}
+                            if let Steal::Success(_obj_addr) = stealer.steal() {
+                                // In real impl: unsafe { self.scan_object(obj_addr) };
+                                stolen = true;
+                                break;
                             }
                         }
 

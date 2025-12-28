@@ -105,13 +105,8 @@ impl Avx512StringEngine {
         }
 
         // Scalar fallback for remainder
-        for j in i..=haystack.len().saturating_sub(needle.len()) {
-            if &haystack[j..j + needle.len()] == needle {
-                return Some(j);
-            }
-        }
-
-        None
+        (i..=haystack.len().saturating_sub(needle.len()))
+            .find(|&j| &haystack[j..j + needle.len()] == needle)
     }
 
     /// SIMD string equality - compares 64 bytes at a time

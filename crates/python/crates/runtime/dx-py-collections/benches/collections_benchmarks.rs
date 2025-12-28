@@ -26,7 +26,7 @@ fn bench_simd_list_filter(c: &mut Criterion) {
     for size in [100, 1000, 10000].iter() {
         let values: Vec<i64> = (0..*size).collect();
         let list = SimdList::from_ints(values);
-        let threshold = (*size / 2) as i64;
+        let threshold = (*size / 2);
 
         group.bench_with_input(BenchmarkId::from_parameter(size), size, |b, _| {
             b.iter(|| black_box(list.filter_gt_int(threshold)))
@@ -57,7 +57,7 @@ fn bench_simd_list_index(c: &mut Criterion) {
     for size in [100, 1000, 10000].iter() {
         let values: Vec<i64> = (0..*size).collect();
         let list = SimdList::from_ints(values);
-        let target = (*size / 2) as i64;
+        let target = (*size / 2);
 
         group.bench_with_input(BenchmarkId::from_parameter(size), size, |b, _| {
             b.iter(|| black_box(list.index_int(target)))

@@ -280,10 +280,10 @@ mod tests {
         let obj = EntangledObject::create(region.clone(), TypeInfo::Bytes, &data).unwrap();
 
         // First write succeeds
-        obj.write(&vec![1u8; 50], 1).unwrap();
+        obj.write(&[1u8; 50], 1).unwrap();
 
         // Second write with old version fails
-        let result = obj.write(&vec![2u8; 50], 1);
+        let result = obj.write(&[2u8; 50], 1);
         assert!(matches!(result, Err(EntangledError::ConcurrencyConflict)));
 
         drop(obj);
@@ -299,11 +299,11 @@ mod tests {
         let obj = EntangledObject::create(region.clone(), TypeInfo::Bytes, &data).unwrap();
 
         // CAS with correct expected value
-        let success = obj.cas_write(&data, &vec![1u8; 20]).unwrap();
+        let success = obj.cas_write(&data, &[1u8; 20]).unwrap();
         assert!(success);
 
         // CAS with wrong expected value
-        let success = obj.cas_write(&data, &vec![2u8; 20]).unwrap();
+        let success = obj.cas_write(&data, &[2u8; 20]).unwrap();
         assert!(!success);
 
         drop(obj);

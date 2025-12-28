@@ -113,7 +113,7 @@ impl PyGenerator {
             GeneratorState::Running => GeneratorResult::Error("generator already executing".into()),
             GeneratorState::Completed | GeneratorState::Failed => {
                 // Re-raise the exception
-                GeneratorResult::Error(format!("exception thrown into completed generator"))
+                GeneratorResult::Error("exception thrown into completed generator".to_string())
             }
         }
     }

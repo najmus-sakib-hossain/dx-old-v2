@@ -107,7 +107,7 @@ impl ReactiveCache {
             return Err(CacheError::Corrupted);
         }
 
-        if &mmap[0..8] != &CACHE_MAGIC {
+        if mmap[0..8] != CACHE_MAGIC {
             return Err(CacheError::Corrupted);
         }
 

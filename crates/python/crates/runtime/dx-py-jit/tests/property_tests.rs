@@ -131,7 +131,7 @@ proptest! {
         }
 
         if let Some(prob) = profile.get_branch_probability(0) {
-            prop_assert!(prob >= 0.0 && prob <= 1.0);
+            prop_assert!((0.0..=1.0).contains(&prob));
 
             if taken + not_taken > 0 {
                 let expected = taken as f64 / (taken + not_taken) as f64;

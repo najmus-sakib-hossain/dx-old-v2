@@ -8,7 +8,7 @@ use std::sync::Arc;
 /// Create the print builtin
 pub fn builtin_print() -> PyBuiltinFunction {
     PyBuiltinFunction::new("print", |args| {
-        let output: Vec<String> = args.iter().map(|v| format_value(v)).collect();
+        let output: Vec<String> = args.iter().map(format_value).collect();
         println!("{}", output.join(" "));
         Ok(PyValue::None)
     })

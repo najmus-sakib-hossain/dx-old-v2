@@ -104,7 +104,7 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
 - [x] 5. Checkpoint - Font commands complete
   - Ensure all font tests pass, ask the user if questions arise.
 
-- [-] 6. Implement Media CLI commands
+- [x] 6. Implement Media CLI commands
   - [x] 6.1 Implement media search command
     - Use dx_media::DxMedia for provider queries
     - Support --type, --provider, --limit, --format flags
@@ -144,7 +144,7 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
     - Support --type, --depth, --limit flags
     - _Requirements: 3.8_
 
-- [ ] 7. Checkpoint - Media commands complete
+- [-] 7. Checkpoint - Media commands complete
   - Ensure all media tests pass, ask the user if questions arise.
 
 - [ ] 8. Implement shared output formatting

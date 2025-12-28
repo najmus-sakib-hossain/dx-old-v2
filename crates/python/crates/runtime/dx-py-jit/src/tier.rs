@@ -3,8 +3,10 @@
 /// Compilation tiers for the JIT
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum CompilationTier {
     /// Tier 0: Interpreter with profiling (all code starts here)
+    #[default]
     Interpreter = 0,
     /// Tier 1: Baseline JIT - fast compile, moderate speedup (100 calls)
     BaselineJit = 1,
@@ -58,12 +60,6 @@ impl CompilationTier {
             Self::OptimizingJit => "Optimizing JIT",
             Self::AotOptimized => "AOT Optimized",
         }
-    }
-}
-
-impl Default for CompilationTier {
-    fn default() -> Self {
-        Self::Interpreter
     }
 }
 

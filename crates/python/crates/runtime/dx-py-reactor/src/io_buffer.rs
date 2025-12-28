@@ -31,8 +31,7 @@ unsafe impl Sync for IoBuffer {}
 impl IoBuffer {
     /// Create a new owned buffer with the specified capacity.
     pub fn new(capacity: usize) -> Self {
-        let mut vec = Vec::with_capacity(capacity);
-        vec.resize(capacity, 0);
+        let mut vec = vec![0; capacity];
         let ptr = vec.as_mut_ptr();
         let len = vec.len();
         std::mem::forget(vec); // We'll manage this memory ourselves

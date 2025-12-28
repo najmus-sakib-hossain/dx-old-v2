@@ -185,7 +185,7 @@ impl TypeFeedback {
     /// Check if this site is polymorphic (2-4 types)
     pub fn is_polymorphic(&self) -> bool {
         let count = self.type_count.load(Ordering::Relaxed);
-        count >= 2 && count <= 4
+        (2..=4).contains(&count)
     }
 
     /// Check if this site is megamorphic (too many types)

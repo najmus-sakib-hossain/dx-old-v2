@@ -205,6 +205,7 @@ impl ParallelExtractor {
 struct TarEntry {
     path: String,
     size: usize,
+    #[allow(dead_code)]
     mode: u32,
     is_dir: bool,
     data_offset: usize,

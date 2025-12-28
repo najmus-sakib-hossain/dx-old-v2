@@ -157,8 +157,8 @@ proptest! {
         let int_conf = predictor.get_confidence(func_id, 0, PyType::Int);
         let float_conf = predictor.get_confidence(func_id, 0, PyType::Float);
 
-        prop_assert!(int_conf >= 0.0 && int_conf <= 1.0);
-        prop_assert!(float_conf >= 0.0 && float_conf <= 1.0);
+        prop_assert!((0.0..=1.0).contains(&int_conf));
+        prop_assert!((0.0..=1.0).contains(&float_conf));
 
         // Confidences should sum to <= 1.0 (may be less due to other types)
         prop_assert!(int_conf + float_conf <= 1.001); // Small epsilon for float errors

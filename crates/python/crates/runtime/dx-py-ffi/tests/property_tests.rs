@@ -204,7 +204,7 @@ mod unit_tests {
 
     #[test]
     fn test_array_readonly() {
-        let data = vec![1.0f64, 2.0, 3.0];
+        let data = [1.0f64, 2.0, 3.0];
         let shape = vec![3];
 
         // Create readonly array

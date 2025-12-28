@@ -336,9 +336,10 @@ mod specific_tests {
     use super::*;
 
     fn test_round_trip(source: &str) {
-        let module = parse_module(source).expect(&format!("Failed to parse: {}", source));
+        let module = parse_module(source).unwrap_or_else(|_| panic!("Failed to parse: {}", source));
         let printed = print_module(&module);
-        let reparsed = parse_module(&printed).expect(&format!("Failed to reparse: {}", printed));
+        let reparsed =
+            parse_module(&printed).unwrap_or_else(|_| panic!("Failed to reparse: {}", printed));
         let printed_again = print_module(&reparsed);
         assert_eq!(
             printed, printed_again,

@@ -37,9 +37,9 @@ pub fn async_read_file<R: Reactor + ?Sized>(
     reactor: &mut R,
     path: &Path,
 ) -> Result<PyFuture<Vec<u8>>> {
-    let file = std::fs::File::open(path).map_err(|e| ReactorError::Io(e))?;
+    let file = std::fs::File::open(path).map_err(ReactorError::Io)?;
 
-    let metadata = file.metadata().map_err(|e| ReactorError::Io(e))?;
+    let metadata = file.metadata().map_err(ReactorError::Io)?;
 
     let size = metadata.len() as usize;
 
@@ -82,7 +82,7 @@ pub fn async_write_file<R: Reactor + ?Sized>(
         .create(true)
         .truncate(true)
         .open(path)
-        .map_err(|e| ReactorError::Io(e))?;
+        .map_err(ReactorError::Io)?;
 
     #[cfg(unix)]
     let fd = std::os::unix::io::AsRawFd::as_raw_fd(&file);
@@ -119,9 +119,9 @@ pub fn async_read_files_batch<R: Reactor + ?Sized>(
     let mut ops = Vec::with_capacity(paths.len());
 
     for (i, path) in paths.iter().enumerate() {
-        let file = std::fs::File::open(path).map_err(|e| ReactorError::Io(e))?;
+        let file = std::fs::File::open(path).map_err(ReactorError::Io)?;
 
-        let metadata = file.metadata().map_err(|e| ReactorError::Io(e))?;
+        let metadata = file.metadata().map_err(ReactorError::Io)?;
 
         let size = metadata.len() as usize;
 
