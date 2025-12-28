@@ -2,137 +2,150 @@
 
 ## Introduction
 
-This specification addresses the remaining production readiness requirements for the `dx-media` crate to be published on crates.io as a stable, production-grade library. The tech debt cleanup (documentation, clippy, dead code) has been completed. This spec focuses on API stability, comprehensive error handling, security hardening, performance validation, and release preparation.
+This specification defines the requirements for making the dx-media crate fully production-ready. Building on the completed tech debt cleanup (zero clippy warnings, full documentation, 400+ passing tests), this spec addresses the remaining production concerns: API stability, error handling consistency, performance benchmarks, security hardening, rate limiting improvements, and caching strategies.
 
 ## Glossary
 
-- **dx-media**: The Universal Digital Asset Acquisition Engine crate providing media search and download capabilities
-- **SemVer**: Semantic Versioning - a versioning scheme that conveys meaning about the underlying changes
-- **SSRF**: Server-Side Request Forgery - a security vulnerability where an attacker can make the server perform requests to unintended locations
-- **Circuit_Breaker**: A design pattern that prevents cascading failures by temporarily disabling failing services
-- **Rate_Limiter**: A mechanism that controls the rate of requests to prevent overwhelming APIs
-- **API_Stability**: The guarantee that public APIs will not change in breaking ways within a major version
+- **DxMedia**: The main facade struct providing the unified API for media operations
+- **Provider**: An external media source (e.g., Openverse, NASA, Pixabay) implementing the Provider trait
+- **SearchEngine**: The component responsible for parallel provider queries and result aggregation
+- **CircuitBreaker**: A resilience pattern that prevents cascading failures by temporarily disabling failing providers
+- **RateLimiter**: A component that controls request frequency to respect provider API limits
+- **MediaAsset**: A struct representing a downloadable media item with metadata
+- **SearchQuery**: A struct representing search parameters and filters
+- **SearchResult**: A struct containing aggregated results from multiple providers
 
 ## Requirements
 
-### Requirement 1: API Stability and Public Interface Review
+### Requirement 1: API Stability and Validation
 
-**User Story:** As a library consumer, I want a stable public API with clear versioning guarantees, so that I can depend on dx-media without unexpected breaking changes.
-
-#### Acceptance Criteria
-
-1. THE Library SHALL export only intentionally public items through `lib.rs` re-exports
-2. THE Library SHALL mark all public structs, enums, and traits with appropriate visibility modifiers
-3. THE Library SHALL use `#[non_exhaustive]` on public enums that may gain variants in the future
-4. THE Library SHALL document breaking change policy in README and CHANGELOG
-5. WHEN a public function signature changes, THE Library SHALL increment the major version number
-
-### Requirement 2: Comprehensive Error Handling
-
-**User Story:** As a library consumer, I want all errors to be properly typed and documented, so that I can handle failures gracefully in my application.
+**User Story:** As a library consumer, I want consistent and predictable API behavior, so that I can build reliable applications on top of dx-media.
 
 #### Acceptance Criteria
 
-1. THE DxError enum SHALL cover all possible failure modes with specific variants
-2. WHEN an error occurs, THE Error SHALL include sufficient context for debugging (provider name, URL, operation)
-3. THE DxError SHALL implement `std::error::Error` with proper `source()` chaining
-4. WHEN a provider API returns an error, THE Error SHALL include the HTTP status code and response body
-5. THE Library SHALL NOT panic in any public function - all failures SHALL return Result types
+1. WHEN a MediaAssetBuilder is missing required fields, THE Builder SHALL return `Err(DxError::BuilderValidation)` with the name of the missing field
+2. WHEN a SearchQuery is constructed with invalid parameters, THE SearchQuery SHALL validate and return descriptive errors
+3. WHEN public API methods receive invalid input, THE DxMedia facade SHALL return typed errors with actionable messages
+4. WHEN parsing string inputs to enums (MediaType, SearchMode), THE Parser SHALL return errors containing the invalid input value
 
-### Requirement 3: Security Hardening
+### Requirement 2: Error Handling Consistency
 
-**User Story:** As a security-conscious developer, I want the library to protect against common vulnerabilities, so that I can use it safely in production environments.
-
-#### Acceptance Criteria
-
-1. WHEN downloading files, THE Downloader SHALL validate URLs against SSRF attacks (no private IPs, localhost)
-2. WHEN saving files, THE FileManager SHALL sanitize filenames to prevent path traversal attacks
-3. WHEN parsing API responses, THE Parser SHALL limit response sizes to prevent memory exhaustion
-4. THE Library SHALL NOT log sensitive data (API keys, tokens) at any log level
-5. WHEN making HTTP requests, THE Client SHALL validate TLS certificates (no insecure connections)
-6. THE Library SHALL use constant-time comparison for any security-sensitive string comparisons
-
-### Requirement 4: Rate Limiting and Resilience
-
-**User Story:** As a library consumer, I want the library to respect API rate limits and handle failures gracefully, so that my application remains stable under load.
+**User Story:** As a developer, I want consistent error types across all operations, so that I can handle failures uniformly in my application.
 
 #### Acceptance Criteria
 
-1. WHEN a provider returns HTTP 429 (Too Many Requests), THE Client SHALL wait for the retry-after period before retrying
-2. THE Circuit_Breaker SHALL open after 3 consecutive failures to a provider
-3. WHEN the Circuit_Breaker is open, THE Library SHALL return a specific error without making network requests
-4. THE Rate_Limiter SHALL enforce per-provider rate limits as documented in provider configurations
-5. WHEN a provider is temporarily unavailable, THE Library SHALL continue serving results from other providers
+1. WHEN a provider API returns an error, THE Provider SHALL wrap it in `DxError::ProviderApi` with provider name, message, and status code
+2. WHEN a network request fails, THE HttpClient SHALL wrap it in `DxError::Http` with descriptive message and optional status code
+3. WHEN a rate limit is exceeded, THE Provider SHALL return `DxError::RateLimited` with provider name and retry-after duration
+4. WHEN a required dependency is missing, THE Tool SHALL return `DxError::MissingDependency` with dependency name and installation hint
+5. WHEN an error is retryable, THE DxError SHALL correctly report `is_retryable()` as true
 
-### Requirement 5: Configuration Validation
+### Requirement 3: Provider Resilience
 
-**User Story:** As a library consumer, I want configuration errors to be caught early with clear messages, so that I can fix issues before runtime.
-
-#### Acceptance Criteria
-
-1. WHEN loading configuration, THE Config SHALL validate all values are within acceptable ranges
-2. IF a required directory does not exist, THE Config SHALL create it with appropriate permissions
-3. WHEN an API key format is invalid, THE Config SHALL return a descriptive error
-4. THE Config SHALL support loading from environment variables, .env files, and TOML config files
-5. THE Config SHALL provide sensible defaults for all optional settings
-
-### Requirement 6: Logging and Observability
-
-**User Story:** As an operations engineer, I want comprehensive logging and metrics, so that I can monitor and debug the library in production.
+**User Story:** As a user, I want the system to gracefully handle provider failures, so that one failing provider doesn't break my entire search.
 
 #### Acceptance Criteria
 
-1. THE Library SHALL use the `tracing` crate for structured logging
-2. WHEN making HTTP requests, THE Logger SHALL log request URL, method, and response status at DEBUG level
-3. WHEN an error occurs, THE Logger SHALL log the full error chain at ERROR level
-4. THE Library SHALL NOT log at INFO level or higher during normal operation (quiet by default)
-5. WHEN a circuit breaker state changes, THE Logger SHALL log the transition at WARN level
+1. WHEN a provider fails repeatedly, THE CircuitBreaker SHALL open after the configured failure threshold
+2. WHEN the circuit breaker is open, THE Provider SHALL be skipped and return `DxError::CircuitBreakerOpen`
+3. WHEN the reset timeout passes, THE CircuitBreaker SHALL transition to half-open and allow a test request
+4. WHEN a test request succeeds in half-open state, THE CircuitBreaker SHALL close and resume normal operation
+5. WHEN a test request fails in half-open state, THE CircuitBreaker SHALL reopen
 
-### Requirement 7: Documentation Completeness
+### Requirement 4: Rate Limiting
 
-**User Story:** As a library consumer, I want comprehensive documentation with examples, so that I can quickly understand how to use the library.
-
-#### Acceptance Criteria
-
-1. THE Library SHALL have a top-level crate documentation with quick start example
-2. WHEN a public function has complex behavior, THE Documentation SHALL include usage examples
-3. THE Documentation SHALL include a "Common Patterns" section showing typical use cases
-4. THE README SHALL include installation instructions, feature flags, and minimum Rust version
-5. THE Library SHALL pass `cargo doc --no-deps` without warnings
-
-### Requirement 8: Test Coverage and Quality
-
-**User Story:** As a maintainer, I want comprehensive test coverage, so that I can refactor with confidence.
+**User Story:** As a library consumer, I want automatic rate limiting per provider, so that I don't accidentally exceed API quotas.
 
 #### Acceptance Criteria
 
-1. THE Library SHALL have unit tests for all public functions
-2. THE Library SHALL have integration tests for provider search functionality
-3. THE Library SHALL have property-based tests for data transformation functions
-4. WHEN running `cargo test`, THE Test_Suite SHALL complete without failures
-5. THE Library SHALL have tests for error conditions and edge cases
+1. WHEN multiple requests are made to the same provider, THE RateLimiter SHALL enforce the configured delay between requests
+2. WHEN a provider returns HTTP 429 (Too Many Requests), THE HttpClient SHALL wait for the retry-after duration before retrying
+3. WHEN rate limit configuration is provided, THE Provider SHALL respect the requests-per-second limit
+4. WHEN no rate limit is configured, THE Provider SHALL use sensible defaults (10 requests/second)
 
-### Requirement 9: Release Preparation
+### Requirement 5: Data Serialization
 
-**User Story:** As a library publisher, I want all release artifacts to be complete and correct, so that the crates.io publication is successful.
-
-#### Acceptance Criteria
-
-1. THE Cargo.toml SHALL have all required metadata (description, license, repository, keywords, categories)
-2. THE Library SHALL include a LICENSE file in the package
-3. THE Library SHALL include a CHANGELOG.md documenting all changes
-4. WHEN running `cargo publish --dry-run`, THE Command SHALL complete without errors
-5. THE Library SHALL have a minimum supported Rust version (MSRV) documented and tested
-
-### Requirement 10: Performance Baseline
-
-**User Story:** As a library consumer, I want predictable performance characteristics, so that I can plan capacity appropriately.
+**User Story:** As a developer, I want to serialize and deserialize media assets reliably, so that I can cache results and transfer data between systems.
 
 #### Acceptance Criteria
 
-1. THE Library SHALL complete a single-provider search in under 2 seconds (excluding network latency)
-2. THE Library SHALL support concurrent downloads without blocking the async runtime
-3. WHEN downloading large files, THE Downloader SHALL use streaming to avoid memory exhaustion
-4. THE Library SHALL document expected memory usage for common operations
-5. THE HTTP_Client SHALL reuse connections via connection pooling
+1. FOR ALL valid MediaAsset instances, serializing to JSON and deserializing back SHALL produce an equivalent object
+2. FOR ALL valid SearchResult instances, serializing to JSON and deserializing back SHALL produce an equivalent object
+3. WHEN deserializing invalid JSON, THE Parser SHALL return `DxError::JsonParse` with descriptive message
 
+### Requirement 6: Search Query Validation
+
+**User Story:** As a developer, I want search queries to be validated before execution, so that I catch configuration errors early.
+
+#### Acceptance Criteria
+
+1. WHEN a SearchQuery has an empty query string, THE SearchQuery SHALL return a validation error
+2. WHEN a SearchQuery requests more than 100 results per page, THE SearchQuery SHALL cap at 100 or return an error
+3. WHEN a SearchQuery specifies an invalid provider name, THE SearchEngine SHALL return `DxError::ProviderUnavailable`
+4. FOR ALL valid SearchQuery configurations, THE SearchQuery SHALL produce consistent search behavior
+
+### Requirement 7: Circuit Breaker Configuration
+
+**User Story:** As a system administrator, I want to configure circuit breaker behavior, so that I can tune resilience for my deployment.
+
+#### Acceptance Criteria
+
+1. WHEN configuring a CircuitBreaker, THE CircuitBreaker SHALL accept failure threshold and reset timeout parameters
+2. WHEN the failure count reaches the threshold, THE CircuitBreaker SHALL transition from Closed to Open state
+3. WHEN recording a success, THE CircuitBreaker SHALL reset the failure count to zero
+4. WHEN the circuit is Open and timeout has passed, THE CircuitBreaker SHALL transition to HalfOpen on next request
+
+### Requirement 8: HTTP Client Security
+
+**User Story:** As a security-conscious developer, I want the HTTP client to prevent common attacks, so that my application is not vulnerable to SSRF or injection.
+
+#### Acceptance Criteria
+
+1. WHEN a URL points to a private IP address (10.x.x.x, 192.168.x.x, 172.16-31.x.x), THE HttpClient SHALL reject it with `DxError::InvalidUrl`
+2. WHEN a URL points to localhost (127.0.0.1, ::1, localhost), THE HttpClient SHALL reject it with `DxError::InvalidUrl`
+3. WHEN a URL uses a non-HTTP(S) scheme (file://, ftp://), THE HttpClient SHALL reject it with `DxError::InvalidUrl`
+4. WHEN downloading a file, THE HttpClient SHALL verify the content-type matches the expected media type
+
+### Requirement 9: Filename Sanitization
+
+**User Story:** As a user, I want downloaded files to have safe filenames, so that malicious filenames cannot cause security issues.
+
+#### Acceptance Criteria
+
+1. WHEN a filename contains path traversal sequences (../, ..\), THE Sanitizer SHALL remove them
+2. WHEN a filename contains special characters (<>:"|?*), THE Sanitizer SHALL replace them with safe characters
+3. FOR ALL input strings, THE Sanitizer SHALL produce a non-empty filename of at most 255 characters
+4. WHEN a filename starts with a period, THE Sanitizer SHALL remove the leading period to prevent hidden files
+
+### Requirement 10: Performance Benchmarks
+
+**User Story:** As a performance engineer, I want documented performance characteristics, so that I can make informed decisions about using dx-media.
+
+#### Acceptance Criteria
+
+1. THE Documentation SHALL include benchmark results for single-provider search latency
+2. THE Documentation SHALL include benchmark results for multi-provider parallel search
+3. THE Documentation SHALL include benchmark results for file download throughput
+4. WHEN running benchmarks, THE Benchmark Suite SHALL produce reproducible results with statistical significance
+
+### Requirement 11: Logging and Observability
+
+**User Story:** As an operator, I want structured logging, so that I can monitor and debug dx-media in production.
+
+#### Acceptance Criteria
+
+1. WHEN a search is initiated, THE SearchEngine SHALL log the query parameters at INFO level
+2. WHEN a provider fails, THE Provider SHALL log the error details at WARN level
+3. WHEN a circuit breaker state changes, THE CircuitBreaker SHALL log the transition at INFO level
+4. WHEN debug logging is enabled, THE HttpClient SHALL log request/response details at DEBUG level
+
+### Requirement 12: Graceful Degradation
+
+**User Story:** As a user, I want partial results when some providers fail, so that I still get useful output.
+
+#### Acceptance Criteria
+
+1. WHEN some providers fail during a multi-provider search, THE SearchEngine SHALL return results from successful providers
+2. WHEN all providers fail, THE SearchEngine SHALL return `DxError::NoResults` with aggregated error information
+3. WHEN a provider times out, THE SearchEngine SHALL continue with other providers and include timeout in metadata
+4. WHEN returning partial results, THE SearchResult SHALL indicate which providers succeeded and which failed

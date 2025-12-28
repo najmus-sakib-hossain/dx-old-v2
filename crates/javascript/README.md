@@ -1,118 +1,150 @@
-# dx-javascript
+# DX JavaScript Tooling
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-beta-yellow.svg)]()
+[![Status](https://img.shields.io/badge/status-experimental-orange.svg)]()
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange.svg)]()
 
-High-performance JavaScript/TypeScript tooling written in Rust, targeting 10-100x performance improvements over existing tools.
+Experimental JavaScript/TypeScript tooling written in Rust. This is a research project exploring performance optimizations through binary-first architecture.
 
-## Overview
+## Honest Status
 
-The `javascript` workspace contains a suite of Rust-based tools for JavaScript and TypeScript development, including a runtime, bundler, package manager, test runner, and more.
+**This is experimental software.** While all tests pass and the architecture is sound, this is not production-ready. Use at your own risk.
 
-## Subcrates
+| Component | Status | Tests | Notes |
+|-----------|--------|-------|-------|
+| Runtime | Experimental | ✅ Pass | Basic JS/TS execution works |
+| Package Manager | Experimental | ✅ Pass | npm compatibility incomplete |
+| Bundler | Experimental | ✅ Pass | Basic bundling works |
+| Test Runner | Experimental | ✅ Pass | Simple tests only |
+| Compatibility | Experimental | ✅ Pass | Partial Node.js API coverage |
 
-### Runtime
+## Performance Reality Check
 
-| Crate | Description |
-|-------|-------------|
-| [runtime](./runtime) | High-performance JS/TS runtime with JIT compilation |
+**We make no performance guarantees.** The benchmarks in this repo were run under specific conditions and may not reflect your experience.
 
-### Bundler
+### What We've Measured (December 2025)
 
-| Crate | Description |
-|-------|-------------|
-| [bundler](./bundler) | Fast JavaScript bundler with parallel processing |
+| Claim | Measured | Conditions | Caveat |
+|-------|----------|------------|--------|
+| Runtime faster than Bun | ~6-10x on simple scripts | Single-threaded, simple math | Complex apps untested |
+| Package manager warm install | ~125x faster | Pre-cached, single package | Cold install is ~2x |
+| Bundler faster than Bun | ~3x on small projects | <1000 modules | Large projects untested |
+| Test runner | ~26x faster | 50 simple tests, warm cache | Complex test suites untested |
 
-### Package Manager
+**Your mileage will vary.** Run your own benchmarks.
 
-| Crate | Description |
-|-------|-------------|
-| [package-manager](./package-manager) | Binary-first package manager with 30-100x faster installs |
+## Components
 
-### Test Runner
+### [Runtime](./runtime)
+JavaScript/TypeScript execution using OXC parser and Cranelift JIT.
 
-| Crate | Description |
-|-------|-------------|
-| [test-runner](./test-runner) | Parallel test execution with smart caching |
+### [Package Manager](./package-manager)
+Binary-first package manager with content-addressable storage.
 
-### Compatibility
+### [Bundler](./bundler)
+JavaScript bundler with parallel processing.
 
-| Crate | Description |
-|-------|-------------|
-| [compatibility](./compatibility) | Node.js and Bun API compatibility layers |
+### [Test Runner](./test-runner)
+Parallel test execution with caching.
 
-### Project Manager
+### [Compatibility](./compatibility)
+Partial Node.js and Bun API compatibility.
 
-| Crate | Description |
-|-------|-------------|
-| [project-manager](./project-manager) | Binary-first project management system |
-
-## Features
-
-- 10x faster JavaScript runtime with Cranelift JIT*
-- Parallel bundling with incremental compilation
-- Binary package format for instant installs*
-- Smart test caching and parallel execution
-- Full Node.js and Bun API compatibility
-
-*Performance varies by workload. See [benchmarks](./docs/BENCHMARKS.md) for methodology.
+### [Project Manager](./project-manager)
+Workspace and task management.
 
 ## Installation
 
-Each subcrate can be installed independently:
-
 ```bash
-# Build from source (recommended)
+# Build from source
 cargo build --release
 
-# Or install individual tools
-cargo install --path runtime           # dx-js
-cargo install --path package-manager/dx-pkg-cli  # dx
-cargo install --path test-runner/crates/dx-test-cli  # dx-test
-cargo install --path bundler/crates/dx-bundle-cli    # dx-bundle
+# Individual tools
+cargo build --release -p dx-js-runtime      # Runtime
+cargo build --release -p dx-pkg-cli         # Package manager
+cargo build --release -p dx-bundle-cli      # Bundler
+cargo build --release -p dx-test-cli        # Test runner
 ```
 
-## Usage
+## Quick Start
 
 ```bash
 # Run JavaScript/TypeScript
-dx-js script.ts
+./target/release/dx-js script.ts
 
 # Install packages
-dx install
-
-# Run tests
-dx-test
+./target/release/dx install
 
 # Bundle a project
-dx-bundle entry.js -o dist/bundle.js
+./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js
+
+# Run tests
+./target/release/dx-test
 ```
-
-## License
-
-This project is dual-licensed under MIT OR Apache-2.0.
 
 ## Known Limitations
 
 ### Runtime
-- Not all Node.js APIs are implemented (see [compatibility](./compatibility) for supported APIs)
-- Some edge cases in TypeScript type inference may not be handled
+- Not all Node.js APIs implemented
+- Some TypeScript edge cases not handled
 - WebAssembly support is experimental
+- No debugger support
 
 ### Package Manager
-- Version constraint `||` (OR) syntax has limited support
-- Some npm lifecycle scripts may not execute correctly
-- Private registry authentication is not yet implemented
+- `||` (OR) version constraints not fully supported
+- Some npm lifecycle scripts may fail
+- Private registry auth not implemented
+- Workspaces partially supported
 
 ### Bundler
-- Dynamic imports with non-literal paths are not supported
-- Some CSS-in-JS libraries may require additional configuration
-- Source maps for minified code may have reduced accuracy
+- Dynamic imports with variables not supported
+- Some CSS-in-JS libraries may not work
+- Source maps may be incomplete
+- Tree shaking is basic
+
+### Test Runner
+- Only simple assertion patterns supported
+- No mocking framework
+- No code coverage
+- Watch mode is basic
 
 ### Platform-Specific
-- Windows: Junction points require appropriate permissions
-- macOS: Reflinks only work on APFS volumes
-- Linux: io_uring optimizations require kernel 5.1+
+- Windows: Requires appropriate permissions for junctions
+- macOS: Reflinks only on APFS
+- Linux: Some optimizations require kernel 5.1+
 
-For the latest status, see the individual component READMEs.
+## Running Tests
+
+```bash
+# All tests
+cargo test --workspace
+
+# Individual components
+cargo test -p dx-js-runtime
+cargo test -p dx-pkg-cli
+cargo test -p dx-bundle-core
+```
+
+## Benchmarks
+
+See [docs/BENCHMARKS.md](./docs/BENCHMARKS.md) for methodology and reproduction steps.
+
+**Important:** Benchmark results are highly dependent on:
+- Hardware (CPU, SSD vs HDD, RAM)
+- Operating system and filesystem
+- Cache state (warm vs cold)
+- Project size and complexity
+
+Always run your own benchmarks before making decisions.
+
+## Contributing
+
+This is a research project. Contributions welcome, but expect breaking changes.
+
+## License
+
+MIT OR Apache-2.0
+
+## Disclaimer
+
+This software is provided "as is" without warranty of any kind. The performance claims are based on specific test conditions and may not reflect real-world usage. Do not use in production without thorough testing.

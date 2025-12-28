@@ -1,470 +1,218 @@
 # DX JavaScript Tooling API Reference
 
-This document provides a comprehensive API reference for all DX tools.
-
-## Table of Contents
-
-- [Runtime API](#runtime-api)
-- [Package Manager API](#package-manager-api)
-- [Bundler API](#bundler-api)
-- [Core Types](#core-types)
-
----
+API documentation for DX tools. Note: These are experimental APIs subject to change.
 
 ## Runtime API
 
-### DxRuntime
-
-The main runtime entry point for executing JavaScript/TypeScript code.
+### Basic Usage
 
 ```rust
-use dx_js_runtime::{DxRuntime, DxConfig, DxResult, Value};
+use dx_js_runtime::{DxRuntime, DxConfig};
 
-// Create runtime with default config
+// Create runtime with defaults
 let mut runtime = DxRuntime::new()?;
 
-// Create runtime with custom config
+// Run a file
+let result = runtime.run_file("script.js")?;
+
+// Run source code
+let result = runtime.run_sync("console.log('hello')", "inline.js")?;
+```
+
+### Configuration
+
+```rust
 let config = DxConfig {
     cache_dir: PathBuf::from(".dx/cache"),
-    type_check: true,
-    speculation: false,
+    type_check: false,  // Types are stripped, not checked
     workers: 4,
     arena_size: 256 * 1024 * 1024,
 };
-let mut runtime = DxRuntime::with_config(config)?;
+let runtime = DxRuntime::with_config(config)?;
 ```
 
-#### Methods
+### Supported Builtins
 
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `new()` | Create runtime with defaults | `DxResult<DxRuntime>` |
-| `with_config(config)` | Create with custom config | `DxResult<DxRuntime>` |
-| `run_file(path)` | Execute a file | `DxResult<Value>` |
-| `run_sync(source, filename)` | Execute source code | `DxResult<Value>` |
-| `compile(source, filename)` | Compile without executing | `DxResult<CompiledModule>` |
-| `cache_stats()` | Get cache statistics | `CacheStats` |
-
-### DxConfig
-
-Configuration options for the runtime.
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `cache_dir` | `PathBuf` | `.dx/cache` | Directory for compiled code cache |
-| `type_check` | `bool` | `true` | Enable TypeScript type checking |
-| `speculation` | `bool` | `false` | Enable speculative execution |
-| `workers` | `usize` | CPU count | Number of worker threads |
-| `arena_size` | `usize` | 256MB | Arena size per worker |
-
-### Value
-
-JavaScript values in Rust.
-
-```rust
-use dx_js_runtime::Value;
-
-// Create values
-let num = Value::Number(42.0);
-let str = Value::String("hello".to_string());
-let arr = Value::Array(vec![Value::Number(1.0), Value::Number(2.0)]);
-let obj = Value::Object(Object::new());
-
-// Check types
-value.is_number();
-value.is_string();
-value.is_array();
-value.is_object();
-value.is_null();
-value.is_undefined();
-```
-
-### Console API
-
-Complete console implementation.
-
-```rust
-use dx_js_runtime::runtime::console::*;
-
-// Timers
-console_time("label");
-let elapsed = console_time_end("label");  // Returns Option<f64> (ms)
-console_time_log("label", &[]);
-
-// Counters
-let count = console_count("label");  // Returns u32
-console_count_reset("label");
-
-// Groups
-console_group(Some("Group Name"));
-console_group_end();
-
-// Assertions
-console_assert(condition, &[Value::String("message".into())]);
-
-// Logging
-console_log(&[Value::String("message".into())]);
-console_warn(&[Value::String("warning".into())]);
-console_error(&[Value::String("error".into())]);
-console_info(&[Value::String("info".into())]);
-console_debug(&[Value::String("debug".into())]);
-console_table(&Value::Array(vec![]));
-```
-
-### Promise API
-
-Promise combinators for async operations.
-
-```rust
-use dx_js_runtime::runtime::async_runtime::{Promise, PromiseAPI};
-
-// Create promises
-let resolved = PromiseAPI::resolve(Value::Number(42.0));
-let rejected = PromiseAPI::reject(Value::String("error".into()));
-
-// Combinators
-let all = PromiseAPI::all(vec![p1, p2, p3]);
-let race = PromiseAPI::race(vec![p1, p2, p3]);
-let all_settled = PromiseAPI::all_settled(vec![p1, p2, p3]);
-let any = PromiseAPI::any(vec![p1, p2, p3]);
-
-// Check state
-promise.is_settled();
-promise.is_fulfilled();
-promise.is_rejected();
-promise.get_value();   // Option<&Value>
-promise.get_reason();  // Option<&Value>
-```
-
-### Timer API
-
-setTimeout/setInterval implementation.
-
-```rust
-use dx_js_runtime::runtime::async_runtime::{EventLoop, TimerAPI};
-
-let mut event_loop = EventLoop::new();
-
-// Set timers
-let timeout_id = TimerAPI::set_timeout(&mut event_loop, callback, 1000);
-let interval_id = TimerAPI::set_interval(&mut event_loop, callback, 500);
-
-// Clear timers
-TimerAPI::clear_timeout(&mut event_loop, timeout_id);
-TimerAPI::clear_interval(&mut event_loop, interval_id);
-
-// Run event loop
-event_loop.run();
-```
-
----
+| Builtin | Status | Notes |
+|---------|--------|-------|
+| console.log/warn/error | ✅ Working | |
+| console.time/timeEnd | ✅ Working | |
+| JSON.parse/stringify | ✅ Working | |
+| Math.* | ✅ Working | |
+| String methods | ⚠️ Partial | |
+| Array methods | ⚠️ Partial | |
+| Object methods | ⚠️ Partial | |
+| Promise | ⚠️ Partial | |
+| setTimeout/setInterval | ⚠️ Partial | |
 
 ## Package Manager API
 
-### Version
+### CLI Commands
 
-Semantic version handling.
+```bash
+# Install all dependencies
+dx install
 
-```rust
-use dx_pkg_core::version::{Version, VersionConstraint};
+# Add a package
+dx add <package>
+dx add <package>@<version>
+dx add <package> --dev
 
-// Create versions
-let v = Version::new(1, 2, 3);
-let v = Version::parse("1.2.3")?;
-let v = Version::parse("v4.17.21")?;
+# Remove a package
+dx remove <package>
 
-// Compare versions
-assert!(Version::new(1, 0, 0) < Version::new(2, 0, 0));
-
-// Encode/decode for storage
-let encoded = encode_version(&v);  // u64
-let decoded = decode_version(encoded);
+# Update packages
+dx update
 ```
 
-### VersionConstraint
+### Version Constraints
 
-Version constraint parsing and matching.
-
-```rust
-use dx_pkg_core::version::{Version, VersionConstraint};
-
-// Parse constraints
-let exact = VersionConstraint::parse("1.2.3")?;
-let caret = VersionConstraint::parse("^1.2.3")?;
-let tilde = VersionConstraint::parse("~1.2.3")?;
-let range = VersionConstraint::parse(">=1.0.0 <2.0.0")?;
-let or = VersionConstraint::parse("^1.0.0 || ^2.0.0")?;
-let any = VersionConstraint::parse("*")?;
-
-// Check if version matches
-constraint.matches(&Version::new(1, 5, 0));  // bool
-```
-
-#### Constraint Types
-
-| Syntax | Example | Matches |
-|--------|---------|---------|
-| Exact | `1.2.3` | Only 1.2.3 |
-| Caret | `^1.2.3` | >=1.2.3 <2.0.0 |
-| Tilde | `~1.2.3` | >=1.2.3 <1.3.0 |
-| Range | `>=1.0.0` | >=1.0.0 |
-| Hyphen | `1.0.0 - 2.0.0` | >=1.0.0 <=2.0.0 |
-| OR | `^1.0.0 \|\| ^2.0.0` | Either range |
-| Any | `*` or `latest` | Any version |
-
-### Hash Functions
-
-Fast content hashing.
-
-```rust
-use dx_pkg_core::hash::{xxhash64, xxhash128, ContentHash};
-
-// Hash data
-let hash64 = xxhash64(data);   // u64
-let hash128 = xxhash128(data); // u128
-
-// Content hash for packages
-let content_hash = ContentHash::compute(data);
-```
-
-### Platform Utilities
-
-Cross-platform path and symlink handling.
-
-```rust
-use dx_pkg_core::platform::*;
-
-// Path normalization
-let normalized = normalize_path(path);
-let unix_path = to_unix_path(path);
-
-// Safety check
-if is_safe_path(path) {
-    // Path doesn't escape root
-}
-
-// Symlinks
-create_symlink(source, target)?;  // Unix symlink
-create_junction(source, target)?; // Windows junction
-```
-
----
+| Syntax | Supported | Notes |
+|--------|-----------|-------|
+| `1.2.3` | ✅ | Exact version |
+| `^1.2.3` | ✅ | Compatible with |
+| `~1.2.3` | ✅ | Approximately |
+| `>=1.0.0` | ✅ | Range |
+| `1.0.0 - 2.0.0` | ✅ | Hyphen range |
+| `^1.0.0 \|\| ^2.0.0` | ⚠️ Partial | OR syntax |
+| `*` | ✅ | Any version |
 
 ## Bundler API
 
-### BundleConfig
+### CLI Commands
 
-Configuration for bundling.
+```bash
+# Basic bundle
+dx-bundle bundle <entry> -o <output>
 
-```rust
-use dx_bundle_core::{BundleConfig, ModuleFormat, Target};
-
-let config = BundleConfig {
-    entry: PathBuf::from("src/index.ts"),
-    output: PathBuf::from("dist/bundle.js"),
-    format: ModuleFormat::ESM,
-    target: Target::ES2020,
-    minify: true,
-    sourcemap: true,
-    ..Default::default()
-};
+# With options
+dx-bundle bundle src/index.ts \
+  --output dist/bundle.js \
+  --format esm \
+  --minify \
+  --sourcemap
 ```
 
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `entry` | `PathBuf` | required | Entry point file |
-| `output` | `PathBuf` | required | Output file path |
-| `format` | `ModuleFormat` | `ESM` | Output format |
-| `target` | `Target` | `ESNext` | Target environment |
-| `minify` | `bool` | `false` | Enable minification |
-| `sourcemap` | `bool` | `true` | Generate source maps |
+### Options
 
-### ModuleFormat
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--output, -o` | `dist/bundle.js` | Output file |
+| `--format, -f` | `esm` | esm, cjs, or iife |
+| `--minify, -m` | `false` | Minify output |
+| `--sourcemap` | `true` | Generate source map |
+| `--watch, -w` | `false` | Watch mode |
+| `--target, -t` | `esnext` | Target environment |
 
-Output module formats.
+### Supported Features
 
-| Format | Description |
-|--------|-------------|
-| `ESM` | ES Modules (import/export) |
-| `CJS` | CommonJS (require/exports) |
-| `IIFE` | Immediately Invoked Function Expression |
-| `UMD` | Universal Module Definition |
+| Feature | Status | Notes |
+|---------|--------|-------|
+| ES modules | ✅ Working | |
+| CommonJS | ✅ Working | |
+| TypeScript | ✅ Working | Types stripped |
+| JSX | ✅ Working | |
+| JSON imports | ✅ Working | |
+| Dynamic imports | ⚠️ Partial | Literal paths only |
+| Code splitting | ❌ Not implemented | |
+| Tree shaking | ⚠️ Basic | |
 
-### FileWatcher
+## Test Runner API
 
-File system watching for development.
+### CLI Commands
 
-```rust
-use dx_bundle_core::{FileWatcher, WatchConfig};
+```bash
+# Run all tests
+dx-test
 
-// Create watcher
-let config = WatchConfig {
-    debounce_ms: 100,
-    extensions: vec!["js", "ts", "tsx"].into_iter().map(String::from).collect(),
-    ignore_dirs: vec!["node_modules", ".git"].into_iter().map(String::from).collect(),
-};
-let mut watcher = FileWatcher::new(config)?;
+# Watch mode
+dx-test --watch
 
-// Watch directories
-watcher.watch(Path::new("src"))?;
-
-// Wait for changes
-let changed_files = watcher.wait_for_changes();
+# Verbose output
+dx-test --verbose
 ```
 
-### HmrServer
+### Test File Format
 
-Hot Module Replacement server.
-
-```rust
-use dx_bundle_core::{HmrServer, HmrUpdate};
-
-let mut server = HmrServer::new();
-
-// Register client
-let rx = server.register_client();
-
-// Notify clients of update
-server.notify(HmrUpdate {
-    module_id: "src/app.tsx".to_string(),
-    hash: "abc123".to_string(),
-    full_reload: false,
-    changed_files: vec![PathBuf::from("src/app.tsx")],
-}).await;
-
-// Get client count
-let count = server.client_count();
+```javascript
+// tests/example.test.js
+test('description', () => {
+  expect(value).toBe(expected);
+});
 ```
 
-### Module Resolution
+### Supported Matchers
 
-AST-based module resolution.
-
-```rust
-use dx_bundle_core::resolve::{ModuleResolver, ResolveConditions, parse_module};
-
-// Parse module for imports/exports
-let result = parse_module(source, filename)?;
-for import in result.imports {
-    println!("Import: {} from {}", import.name, import.source);
-}
-
-// Resolve module paths
-let resolver = ModuleResolver::new(root_dir);
-let resolved = resolver.resolve("./utils", "src/index.ts", &conditions)?;
+```javascript
+expect(value).toBe(expected)        // Strict equality (===)
+expect(value).toEqual(expected)     // Deep equality
+expect(value).toBeTruthy()          // Truthy check
+expect(value).toBeFalsy()           // Falsy check
+expect(value).toBeNull()            // === null
+expect(value).toBeUndefined()       // === undefined
+expect(value).toContain(item)       // Array/string contains
+expect(fn).toThrow()                // Function throws
 ```
 
----
+### Not Supported
 
-## Core Types
+- `describe()` blocks (tests are flat)
+- `beforeEach`/`afterEach` hooks
+- `test.skip`/`test.only`
+- Mocking/spying
+- Snapshots
+- Code coverage
 
-### Error Types
-
-Unified error handling across all tools.
+## Error Types
 
 ```rust
-use dx_js_runtime::error::{DxError, DxResult};
+use dx_js_runtime::error::DxError;
 
-// Error variants
+// Common error variants
 DxError::ParseError(message)
 DxError::TypeError { message }
 DxError::ReferenceError { name }
-DxError::SyntaxError { message, line, column }
 DxError::ModuleNotFound(specifier)
 DxError::PackageInstallError { package, version, reason, suggestion }
-DxError::NetworkError { message, url }
-
-// Helper constructors
-DxError::not_a_function("undefined")
-DxError::cannot_read_property("foo", "null")
-DxError::json_parse_error("Unexpected token", 5, 10)
-DxError::module_not_found_detailed("lodash", "./src/index.js", &searched_paths)
-
-// User-friendly messages
-let message = error.user_message();
 ```
 
-### ContentHash
+## Platform Support
 
-Content-addressable hashing for caching.
+| Platform | Status | Notes |
+|----------|--------|-------|
+| Linux x86_64 | ✅ Tested | |
+| macOS x86_64 | ⚠️ Should work | Less tested |
+| macOS ARM64 | ⚠️ Should work | Less tested |
+| Windows x86_64 | ✅ Tested | |
 
-```rust
-use dx_bundle_core::ContentHash;
+## Limitations Summary
 
-// Compute hash
-let hash = ContentHash::compute(data);
+### Runtime
+- Not all Node.js APIs
+- No debugger
+- No source maps in errors
+- Limited async support
 
-// Compare hashes
-if hash1 == hash2 {
-    // Content is identical
-}
+### Package Manager
+- No lifecycle scripts
+- No private registries
+- Partial workspace support
+- Some version constraints unsupported
 
-// Use as cache key
-cache.get(&hash);
-cache.store(&hash, data);
-```
+### Bundler
+- No code splitting
+- No CSS
+- No assets
+- Basic tree shaking
 
----
-
-## CLI Reference
-
-### dx-js (Runtime)
-
-```bash
-dx-js [OPTIONS] <FILE>
-
-Arguments:
-  <FILE>  JavaScript/TypeScript file to run
-
-Options:
-  -v, --verbose  Enable verbose output
-  --version      Show version
-  -h, --help     Show help
-```
-
-### dx (Package Manager)
-
-```bash
-dx <COMMAND>
-
-Commands:
-  install   Install dependencies from package.json
-  add       Add a package to dependencies
-  remove    Remove a package
-  update    Update packages to latest compatible versions
-  list      List installed packages
-  outdated  Show packages with newer versions available
-  audit     Check for security vulnerabilities
-  version   Show version
-
-Global Options:
-  -v, --verbose  Enable verbose output
-```
-
-### dx-bundle (Bundler)
-
-```bash
-dx-bundle bundle <ENTRY> [OPTIONS]
-
-Arguments:
-  <ENTRY>  Entry point file
-
-Options:
-  -o, --output <FILE>    Output file [default: dist/bundle.js]
-  -f, --format <FORMAT>  Module format (esm/cjs/iife/umd) [default: esm]
-  -t, --target <TARGET>  Target environment [default: esnext]
-  -m, --minify           Enable minification
-  --sourcemap            Generate source maps [default: true]
-  -w, --watch            Watch for changes
-  --cache                Enable cache [default: true]
-  --cache-dir <DIR>      Cache directory [default: .dx-cache]
-  -j, --threads <N>      Number of threads [default: auto]
-```
-
----
+### Test Runner
+- No mocking
+- No coverage
+- No snapshots
+- Simple assertions only
 
 ## See Also
 
-- [Getting Started Guide](./GETTING_STARTED.md)
-- [Architecture Overview](./ARCHITECTURE.md)
-- [Performance Benchmarks](./BENCHMARKS.md)
+- [Getting Started](./GETTING_STARTED.md)
+- [Benchmarks](./BENCHMARKS.md)
+- Component READMEs for detailed information

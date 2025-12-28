@@ -2,286 +2,189 @@
 
 ## Overview
 
-This design document outlines the changes required to make dx-media production-ready for crates.io publication. The focus is on API stability, security hardening, resilience patterns, and release preparation. The existing architecture is sound; this spec addresses polish and hardening.
+This design document specifies the enhancements needed to make dx-media fully production-ready. Building on the existing architecture (30+ providers, 60+ tools, comprehensive test suite), this design focuses on API stability, error handling consistency, resilience patterns, security hardening, and observability.
+
+The dx-media crate already has solid foundations:
+- Circuit breaker pattern implemented in `engine/circuit_breaker.rs`
+- Rate limiting in `http.rs`
+- URL validation and SSRF prevention
+- Filename sanitization
+- Builder pattern for `MediaAsset`
+
+This design formalizes and extends these patterns to ensure production-grade reliability.
 
 ## Architecture
 
-The dx-media crate follows a layered architecture:
-
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      Public API (lib.rs)                     │
-│  DxMedia, SearchQuery, MediaAsset, DxError, Config          │
-├─────────────────────────────────────────────────────────────┤
-│                     Engine Layer                             │
-│  SearchEngine, Downloader, Scraper, FileManager             │
-├─────────────────────────────────────────────────────────────┤
-│                   Resilience Layer                           │
-│  CircuitBreaker, RateLimiter, HttpClient (retry logic)      │
-├─────────────────────────────────────────────────────────────┤
-│                    Provider Layer                            │
-│  30+ providers implementing Provider trait                   │
-├─────────────────────────────────────────────────────────────┤
-│                     Tools Layer                              │
-│  Image, Audio, Video, Document, Archive, Utility tools      │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                         DxMedia Facade                          │
+│  (Public API - search, download, scrape)                        │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        ▼                     ▼                     ▼
+┌───────────────┐    ┌───────────────┐    ┌───────────────┐
+│ SearchEngine  │    │  Downloader   │    │   Scraper     │
+│               │    │               │    │               │
+│ - Query valid │    │ - URL valid   │    │ - URL valid   │
+│ - Parallel    │    │ - Content-type│    │ - Depth limit │
+│ - Aggregation │    │ - Sanitize    │    │ - Rate limit  │
+└───────────────┘    └───────────────┘    └───────────────┘
+        │                     │                     │
+        └─────────────────────┼─────────────────────┘
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      ProviderRegistry                           │
+│  - Provider lookup                                              │
+│  - Circuit breaker per provider                                 │
+│  - Health monitoring                                            │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        ▼                     ▼                     ▼
+┌───────────────┐    ┌───────────────┐    ┌───────────────┐
+│   Provider    │    │   Provider    │    │   Provider    │
+│  (Openverse)  │    │    (NASA)     │    │   (Pixabay)   │
+│               │    │               │    │               │
+│ CircuitBreaker│    │ CircuitBreaker│    │ CircuitBreaker│
+│ RateLimiter   │    │ RateLimiter   │    │ RateLimiter   │
+└───────────────┘    └───────────────┘    └───────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                        HttpClient                               │
+│  - Connection pooling (10 per host)                             │
+│  - Retry with exponential backoff                               │
+│  - Rate limiting                                                │
+│  - SSRF prevention                                              │
+│  - Content-type verification                                    │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ## Components and Interfaces
 
-### 1. API Stability Enhancements
+### 1. MediaAssetBuilder (Existing - Validation Enhancement)
 
-#### Non-Exhaustive Enums
-
-Add `#[non_exhaustive]` to enums that may gain variants:
+The builder pattern is already implemented. The design ensures consistent validation:
 
 ```rust
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MediaType {
-    Image,
-    Video,
-    Audio,
-    // Future variants won't break downstream
-}
-
-#[non_exhaustive]
-#[derive(Error, Debug)]
-pub enum DxError {
-    // Variants...
-}
-```
-
-#### Public API Audit
-
-Review and consolidate `lib.rs` exports:
-- Remove internal types from public API
-- Group related exports with documentation
-- Add `#[doc(hidden)]` to implementation details that must be public
-
-### 2. Error Handling Enhancements
-
-#### Error Context Builder
-
-```rust
-impl DxError {
-    /// Create a provider API error with full context
-    pub fn provider_api(
-        provider: impl Into<String>,
-        message: impl Into<String>,
-        status_code: u16,
-        response_body: Option<String>,
-    ) -> Self {
-        Self::ProviderApi {
-            provider: provider.into(),
-            message: message.into(),
-            status_code,
-            response_body,
-        }
+impl MediaAssetBuilder {
+    /// Build the media asset with validation.
+    ///
+    /// Required fields: id, provider, media_type, title, download_url, source_url
+    ///
+    /// # Errors
+    /// Returns `DxError::BuilderValidation { field }` for the first missing required field.
+    pub fn build(self) -> Result<MediaAsset, DxError> {
+        Ok(MediaAsset {
+            id: self.id.ok_or(DxError::builder_validation("id"))?,
+            provider: self.provider.ok_or(DxError::builder_validation("provider"))?,
+            media_type: self.media_type.ok_or(DxError::builder_validation("media_type"))?,
+            title: self.title.ok_or(DxError::builder_validation("title"))?,
+            download_url: self.download_url.ok_or(DxError::builder_validation("download_url"))?,
+            source_url: self.source_url.ok_or(DxError::builder_validation("source_url"))?,
+            // ... optional fields
+        })
     }
 }
 ```
 
-#### Error Chain Verification
+### 2. CircuitBreaker (Existing - Already Production Ready)
 
-Ensure all error variants with `#[source]` properly implement the chain:
-
-```rust
-#[derive(Error, Debug)]
-pub enum DxError {
-    #[error("HTTP request failed: {message}")]
-    Http {
-        message: String,
-        status_code: Option<u16>,
-        #[source]
-        source: Option<reqwest::Error>,
-    },
-    // All variants with underlying errors have #[source]
-}
-```
-
-### 3. Security Hardening
-
-#### URL Validation (Already Implemented)
-
-The `validate_url()` function in `http.rs` already provides SSRF protection:
-- Blocks private IP ranges (10.x, 172.16-31.x, 192.168.x)
-- Blocks localhost and loopback addresses
-- Blocks non-HTTP(S) schemes
-- Validates URL structure
-
-#### Filename Sanitization (Already Implemented)
-
-The `sanitize_filename()` function in `http.rs` already provides:
-- Path traversal prevention (removes `../`, `..\\`)
-- Special character replacement
-- Length limiting (255 chars)
-- Hidden file prevention (removes leading dots)
-
-#### Response Size Limiting
-
-Add maximum response size configuration:
-
-```rust
-pub struct HttpClient {
-    // ...
-    max_response_size: usize, // Default: 100MB
-}
-
-impl HttpClient {
-    pub async fn get_with_limit(&self, url: &str) -> Result<Response> {
-        let response = self.get(url).await?;
-        
-        if let Some(len) = response.content_length() {
-            if len > self.max_response_size as u64 {
-                return Err(DxError::http("Response too large"));
-            }
-        }
-        
-        Ok(response)
-    }
-}
-```
-
-### 4. Resilience Patterns
-
-#### Circuit Breaker (Already Implemented)
-
-The `CircuitBreaker` in `engine/circuit_breaker.rs` provides:
-- Configurable failure threshold (default: 3)
-- Configurable reset timeout (default: 60s)
-- State transitions: Closed → Open → HalfOpen → Closed
+The circuit breaker is fully implemented with:
+- Configurable failure threshold
+- Configurable reset timeout
+- Three states: Closed, Open, HalfOpen
 - Thread-safe atomic operations
 
-#### Rate Limiter Enhancement
-
-Add per-provider rate limit tracking:
-
 ```rust
-pub struct ProviderRateLimiter {
-    limiters: HashMap<String, RateLimiter>,
-}
-
-impl ProviderRateLimiter {
-    pub async fn acquire(&self, provider: &str) {
-        if let Some(limiter) = self.limiters.get(provider) {
-            limiter.acquire().await;
-        }
-    }
+pub struct CircuitBreaker {
+    failure_count: AtomicU32,
+    last_failure: AtomicU64,
+    state: RwLock<CircuitState>,
+    failure_threshold: u32,
+    reset_timeout_secs: u64,
 }
 ```
 
-### 5. Configuration Validation
+### 3. HttpClient (Existing - Security Hardened)
 
-#### Config Validation
+The HTTP client already includes:
+- SSRF prevention via `validate_url()`
+- Content-type verification via `verify_content_type()`
+- Filename sanitization via `sanitize_filename()`
+- Rate limiting via `RateLimiter`
+- Retry with exponential backoff
 
-```rust
-impl Config {
-    pub fn validate(&self) -> Result<()> {
-        // Validate timeout ranges
-        if self.timeout_secs == 0 || self.timeout_secs > 3600 {
-            return Err(DxError::config("timeout_secs must be between 1 and 3600"));
-        }
-        
-        // Validate concurrent downloads
-        if self.concurrent_downloads == 0 || self.concurrent_downloads > 100 {
-            return Err(DxError::config("concurrent_downloads must be between 1 and 100"));
-        }
-        
-        // Validate retry attempts
-        if self.retry_attempts > 10 {
-            return Err(DxError::config("retry_attempts must be at most 10"));
-        }
-        
-        Ok(())
-    }
-}
-```
+### 4. DxError (Existing - Comprehensive)
 
-### 6. Logging Strategy
+The error type hierarchy is well-designed:
+- `BuilderValidation` - Missing required fields
+- `ProviderApi` - Provider-specific errors
+- `Http` - Network errors
+- `RateLimited` - Rate limit exceeded
+- `MissingDependency` - External tool not found
+- `InvalidUrl` - SSRF prevention
+- `ContentTypeMismatch` - Security validation
+- `CircuitBreakerOpen` - Resilience
 
-#### Log Levels
+### 5. SearchResult (Enhancement - Provider Status)
 
-| Level | Usage |
-|-------|-------|
-| ERROR | Unrecoverable errors, failed operations |
-| WARN  | Circuit breaker state changes, rate limiting, retries |
-| INFO  | (Not used in normal operation) |
-| DEBUG | HTTP requests/responses, provider queries |
-| TRACE | Detailed internal state, parsing |
+The `SearchResult` already tracks:
+- `providers_searched: Vec<String>`
+- `provider_errors: Vec<(String, String)>`
+- `provider_timings: HashMap<String, u64>`
 
-#### Structured Logging
-
-```rust
-use tracing::{debug, warn, error, instrument};
-
-#[instrument(skip(self), fields(provider = %self.name()))]
-async fn search(&self, query: &SearchQuery) -> Result<SearchResult> {
-    debug!(query = %query.query, count = query.count, "Starting search");
-    
-    let result = self.execute_search(query).await;
-    
-    match &result {
-        Ok(r) => debug!(count = r.assets.len(), "Search completed"),
-        Err(e) => error!(error = %e, "Search failed"),
-    }
-    
-    result
-}
-```
+This provides full visibility into partial results.
 
 ## Data Models
 
-### Enhanced DxError
+### MediaAsset (Existing)
 
 ```rust
-#[non_exhaustive]
-#[derive(Error, Debug)]
-pub enum DxError {
-    // Configuration
-    #[error("Configuration error: {message}")]
-    Config {
-        message: String,
-        #[source]
-        source: Option<Box<dyn std::error::Error + Send + Sync>>,
-    },
+pub struct MediaAsset {
+    pub id: String,           // Required
+    pub provider: String,     // Required
+    pub media_type: MediaType,// Required
+    pub title: String,        // Required
+    pub download_url: String, // Required
+    pub source_url: String,   // Required
+    pub preview_url: Option<String>,
+    pub author: Option<String>,
+    pub author_url: Option<String>,
+    pub license: License,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub file_size: Option<u64>,
+    pub mime_type: Option<String>,
+    pub tags: Vec<String>,
+    pub indexed_at: DateTime<Utc>,
+}
+```
 
-    // API/Network (enhanced with response body)
-    #[error("Provider '{provider}' returned error: {message}")]
-    ProviderApi {
-        provider: String,
-        message: String,
-        status_code: u16,
-        response_body: Option<String>,
-    },
+### SearchQuery (Existing)
 
-    // Rate limiting (enhanced with provider context)
-    #[error("Rate limit exceeded for '{provider}'. Retry after {retry_after_secs}s")]
-    RateLimited {
-        provider: String,
-        retry_after_secs: u64,
-    },
+```rust
+pub struct SearchQuery {
+    pub query: String,
+    pub media_type: Option<MediaType>,
+    pub count: usize,
+    pub page: usize,
+    pub providers: Vec<String>,
+    pub min_width: Option<u32>,
+    pub min_height: Option<u32>,
+    pub orientation: Option<Orientation>,
+    pub color: Option<String>,
+    pub mode: SearchMode,
+}
+```
 
-    // Circuit breaker
-    #[error("Provider '{provider}' temporarily disabled (circuit breaker open)")]
-    CircuitBreakerOpen {
-        provider: String,
-    },
+### RateLimitConfig (Existing)
 
-    // Security
-    #[error("Invalid URL '{url}': {reason}")]
-    InvalidUrl {
-        url: String,
-        reason: String,
-    },
-
-    #[error("Response too large: {size} bytes exceeds limit of {limit} bytes")]
-    ResponseTooLarge {
-        size: u64,
-        limit: u64,
-    },
-
-    // ... other variants
+```rust
+pub struct RateLimitConfig {
+    pub requests: u32,
+    pub period_secs: u64,
 }
 ```
 
@@ -289,106 +192,115 @@ pub enum DxError {
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-### Property 1: Error Context Completeness
+### Property 1: Builder Validation Returns Errors for Missing Fields
 
-*For any* error returned by a provider operation, the error SHALL contain the provider name and sufficient context (URL, status code, or operation description) to identify the failure source.
+*For any* `MediaAssetBuilder` with one or more required fields unset, calling `build()` SHALL return `Err(DxError::BuilderValidation)` with the name of the first missing field.
 
-**Validates: Requirements 2.2, 2.4**
+**Validates: Requirements 1.1**
 
-### Property 2: Error Source Chaining
+### Property 2: FromStr Error Messages Are Descriptive
 
-*For any* DxError variant that wraps an underlying error, calling `source()` SHALL return the underlying error, enabling full error chain traversal.
+*For any* invalid string input to `MediaType::from_str()` or `SearchMode::from_str()`, the returned error SHALL indicate the input was invalid.
 
-**Validates: Requirements 2.3**
+**Validates: Requirements 1.4**
 
-### Property 3: No Panics on Any Input
+### Property 3: MediaAsset Serialization Round-Trip
 
-*For any* valid or invalid input to public functions, the function SHALL return a Result type without panicking.
-
-**Validates: Requirements 2.5**
-
-### Property 4: SSRF URL Validation
-
-*For any* URL containing a private IP address (10.x.x.x, 172.16-31.x.x, 192.168.x.x), localhost, or non-HTTP(S) scheme, the `validate_url()` function SHALL return an error.
-
-**Validates: Requirements 3.1**
-
-### Property 5: Filename Sanitization Safety
-
-*For any* input string containing path traversal sequences (`../`, `..\\`), the `sanitize_filename()` function SHALL return a string that does not contain these sequences.
-
-**Validates: Requirements 3.2**
-
-### Property 6: Circuit Breaker Opens After Threshold
-
-*For any* sequence of N consecutive failures where N >= failure_threshold, the circuit breaker SHALL transition to the Open state.
-
-**Validates: Requirements 4.2**
-
-### Property 7: Circuit Breaker Blocks When Open
-
-*For any* request made while the circuit breaker is in the Open state (and reset timeout has not elapsed), the request SHALL be rejected without making a network call.
-
-**Validates: Requirements 4.3**
-
-### Property 8: Rate Limiter Enforces Delays
-
-*For any* sequence of requests to a rate-limited provider, the time between consecutive requests SHALL be at least the configured delay.
-
-**Validates: Requirements 4.4**
-
-### Property 9: Config Validation Rejects Invalid Ranges
-
-*For any* configuration value outside the acceptable range (e.g., timeout_secs = 0, concurrent_downloads = 0), the Config::validate() function SHALL return an error.
+*For any* valid `MediaAsset`, serializing to JSON and deserializing back SHALL produce an equivalent `MediaAsset` (all fields equal).
 
 **Validates: Requirements 5.1**
 
-### Property 10: Invalid API Key Format Rejection
+### Property 4: SearchQuery Builder Produces Valid Queries
 
-*For any* API key that does not match the expected format for a provider, the configuration SHALL return a descriptive error indicating the format issue.
+*For any* valid combination of query string, media type, count, and providers, the `SearchQueryBuilder` SHALL produce a `SearchQuery` that can be executed without validation errors.
 
-**Validates: Requirements 5.3**
+**Validates: Requirements 6.4**
+
+### Property 5: Filename Sanitization Produces Safe Output
+
+*For any* input string, the sanitized filename SHALL:
+- Contain only alphanumeric characters, underscores, hyphens, and periods
+- Not start with a period (hidden file)
+- Not be empty
+- Be at most 255 characters
+
+**Validates: Requirements 9.1, 9.2, 9.3, 9.4**
+
+### Property 6: Circuit Breaker Opens After Threshold Failures
+
+*For any* sequence of N consecutive failures where N >= failure_threshold, the circuit breaker SHALL transition to Open state and reject subsequent requests until the reset timeout passes.
+
+**Validates: Requirements 3.1, 3.2, 7.2**
+
+### Property 7: Circuit Breaker Half-Open Behavior
+
+*For any* circuit breaker in Open state, after the reset timeout passes:
+- The next `allow_request()` call SHALL return true and transition to HalfOpen
+- A success in HalfOpen SHALL close the circuit
+- A failure in HalfOpen SHALL reopen the circuit
+
+**Validates: Requirements 3.3, 3.4, 3.5, 7.4**
+
+### Property 8: URL Validation Rejects Invalid URLs
+
+*For any* string that is not a valid HTTP/HTTPS URL or points to a private/local address, `validate_url()` SHALL return `Err(DxError::InvalidUrl)`.
+
+**Validates: Requirements 8.1, 8.2, 8.3**
+
+### Property 9: Content-Type Verification Rejects Mismatches
+
+*For any* content-type string that does not match the expected `MediaType`, `verify_content_type()` SHALL return `Err(DxError::ContentTypeMismatch)`.
+
+**Validates: Requirements 8.4**
+
+### Property 10: Rate Limiter Enforces Delay
+
+*For any* `RateLimitConfig` with requests > 0 and period_secs > 0, the calculated delay_ms SHALL be `(period_secs * 1000) / requests`.
+
+**Validates: Requirements 4.1, 4.3**
+
+### Property 11: SearchResult Tracks Provider Status
+
+*For any* multi-provider search, the `SearchResult` SHALL contain:
+- All providers that were queried in `providers_searched`
+- All provider failures in `provider_errors`
+- Results from successful providers in `assets`
+
+**Validates: Requirements 12.1, 12.4**
+
+### Property 12: Error Retryability Classification
+
+*For any* `DxError::RateLimited` or `DxError::Http` with status code 500-599, `is_retryable()` SHALL return true.
+
+**Validates: Requirements 2.5**
 
 ## Error Handling
 
-### Error Categories
+### Error Wrapping Strategy
 
-1. **Recoverable Errors** - Can be retried
-   - `RateLimited` - Wait and retry
-   - `Http` with 5xx status - Exponential backoff
-   - `CircuitBreakerOpen` - Wait for reset timeout
+All errors are wrapped in the appropriate `DxError` variant:
 
-2. **Non-Recoverable Errors** - Fail immediately
-   - `InvalidUrl` - Security violation
-   - `Config` - Configuration error
-   - `MissingDependency` - External tool not installed
+| Source | DxError Variant | Fields |
+|--------|-----------------|--------|
+| Provider API error | `ProviderApi` | provider, message, status_code |
+| Network failure | `Http` | message, status_code, source |
+| Rate limit (429) | `RateLimited` | provider, retry_after_secs |
+| Missing dependency | `MissingDependency` | name, hint |
+| Invalid URL | `InvalidUrl` | url, reason |
+| Content mismatch | `ContentTypeMismatch` | expected, actual |
+| Circuit open | `CircuitBreakerOpen` | provider |
+| Builder missing field | `BuilderValidation` | field |
 
-3. **Partial Success** - Continue with available data
-   - One provider fails, others succeed
-   - Some downloads fail, others complete
-
-### Error Recovery Strategy
+### Retryable Errors
 
 ```rust
 impl DxError {
-    /// Check if this error is retryable
     pub fn is_retryable(&self) -> bool {
         matches!(
             self,
             Self::RateLimited { .. }
                 | Self::Http { status_code: Some(500..=599), .. }
-                | Self::CircuitBreakerOpen { .. }
         )
-    }
-
-    /// Get suggested retry delay in seconds
-    pub fn retry_after(&self) -> Option<u64> {
-        match self {
-            Self::RateLimited { retry_after_secs, .. } => Some(*retry_after_secs),
-            Self::CircuitBreakerOpen { .. } => Some(60), // Default circuit breaker timeout
-            Self::Http { status_code: Some(500..=599), .. } => Some(5), // Exponential backoff start
-            _ => None,
-        }
     }
 }
 ```
@@ -397,58 +309,69 @@ impl DxError {
 
 ### Unit Tests
 
-- Test each error variant construction and display
-- Test URL validation with various inputs
-- Test filename sanitization edge cases
-- Test circuit breaker state transitions
-- Test rate limiter timing
+Unit tests verify specific examples and edge cases:
+- Builder with all fields succeeds
+- Builder with each missing field fails with correct error
+- URL validation accepts valid public URLs
+- URL validation rejects localhost, private IPs, non-HTTP schemes
+- Content-type verification accepts matching types
+- Filename sanitization handles path traversal, special chars, empty input
 
 ### Property-Based Tests
 
-Using `proptest` crate for property-based testing:
+Property-based tests verify universal properties using `proptest`:
 
-```rust
-use proptest::prelude::*;
+1. **Builder Validation** (100 iterations)
+   - Generate random valid builders → build succeeds
+   - Generate builders missing each field → correct error
 
-proptest! {
-    #[test]
-    fn sanitize_filename_removes_path_traversal(s in ".*") {
-        let sanitized = sanitize_filename(&s);
-        assert!(!sanitized.contains("../"));
-        assert!(!sanitized.contains("..\\"));
-    }
+2. **Serialization Round-Trip** (50 iterations)
+   - Generate random MediaAsset → serialize → deserialize → equal
 
-    #[test]
-    fn validate_url_rejects_private_ips(
-        a in 10u8..=10u8,
-        b in 0u8..=255u8,
-        c in 0u8..=255u8,
-        d in 0u8..=255u8,
-    ) {
-        let url = format!("http://{}.{}.{}.{}/path", a, b, c, d);
-        assert!(validate_url(&url).is_err());
-    }
+3. **Filename Sanitization** (200 iterations)
+   - Generate arbitrary strings → sanitize → verify safety properties
 
-    #[test]
-    fn circuit_breaker_opens_after_threshold(failures in 3usize..=10usize) {
-        let cb = CircuitBreaker::new(3, Duration::from_secs(60));
-        for _ in 0..failures {
-            cb.record_failure();
-        }
-        assert_eq!(cb.state(), CircuitState::Open);
-    }
-}
-```
+4. **URL Validation** (100 iterations)
+   - Generate valid public URLs → accepted
+   - Generate private IPs, localhost → rejected
 
-### Integration Tests
+5. **Circuit Breaker** (50 iterations)
+   - Generate failure sequences → verify state transitions
 
-- Test provider search with mocked HTTP responses
-- Test download flow with temporary files
-- Test configuration loading from various sources
+6. **Content-Type Verification** (100 iterations)
+   - Generate matching types → accepted
+   - Generate mismatched types → rejected
 
 ### Test Configuration
 
-- Minimum 100 iterations per property test
-- Each property test tagged with design document reference
-- Tag format: **Feature: dx-media-production-ready, Property N: [property_text]**
+- Minimum 100 iterations per property test (configurable via `ProptestConfig`)
+- Each test tagged with: `Feature: dx-media-production-ready, Property N: {description}`
+- Tests reference design document properties via `**Validates: Requirements X.Y**`
 
+### Existing Test Coverage
+
+The crate already has comprehensive tests:
+- `tests/property_tests.rs` - Property-based tests for core types
+- `tests/provider_parsing_tests.rs` - Provider response parsing
+- `tests/image_tests.rs`, `video_tests.rs`, etc. - Tool tests
+- Unit tests in each module
+
+## Notes
+
+### What's Already Production Ready
+
+1. **Circuit Breaker** - Fully implemented with configurable threshold and timeout
+2. **Rate Limiting** - Token bucket implementation with per-provider config
+3. **SSRF Prevention** - URL validation blocks private IPs and non-HTTP schemes
+4. **Content-Type Verification** - Prevents content-type confusion attacks
+5. **Filename Sanitization** - Removes path traversal and special characters
+6. **Error Hierarchy** - Comprehensive typed errors with `is_retryable()`
+7. **Builder Pattern** - Validates required fields with descriptive errors
+8. **Serialization** - Serde derive for JSON round-trip
+
+### Enhancements in This Spec
+
+1. **Property Tests** - Formalize correctness properties with proptest
+2. **Documentation** - Ensure all public APIs have doc comments
+3. **Benchmark Suite** - Add criterion benchmarks for performance tracking
+4. **Logging** - Ensure structured logging at appropriate levels

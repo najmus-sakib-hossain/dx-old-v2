@@ -1,178 +1,132 @@
 # DX JavaScript Tooling Benchmarks
 
-This document describes the benchmark methodology and results for DX JavaScript tooling.
+This document describes benchmark methodology and results. All claims should be independently verified.
 
-> **⚠️ Disclaimer**: Performance results may vary based on hardware, operating system, and workload characteristics. The benchmarks documented here were run under specific conditions and should be considered representative rather than guaranteed. Always run your own benchmarks to verify performance for your specific use case.
+## Important Disclaimers
+
+1. **These are experimental tools** - not production-ready
+2. **Results vary significantly** based on hardware, OS, and workload
+3. **Micro-benchmarks don't reflect real-world usage**
+4. **Always run your own benchmarks** before making decisions
 
 ## Benchmark Methodology
 
 ### Test Environment
 
-All benchmarks are run under the following conditions:
-
-- **Hardware**: Results should be run on consistent hardware
-- **OS**: Linux, macOS, or Windows (results may vary by platform)
-- **Rust**: Release builds with optimizations (`cargo build --release`)
-- **Iterations**: Minimum 5 runs per benchmark, median reported
-- **Warm-up**: First run discarded for JIT warm-up where applicable
+Results depend heavily on:
+- CPU (single-threaded performance matters most)
+- Storage (SSD vs HDD, NVMe vs SATA)
+- RAM (sufficient to avoid swapping)
+- OS and filesystem (affects I/O operations)
+- Network (for package manager cold installs)
 
 ### Measurement Approach
 
-1. **Timing**: High-resolution timestamps (nanosecond precision)
-2. **Statistics**: Report min, max, median, and mean
-3. **Isolation**: Each benchmark run in a clean environment
-4. **Reproducibility**: All test fixtures are generated programmatically
+1. Minimum 5 runs per benchmark
+2. Report median (not mean) to reduce outlier impact
+3. Discard first run for warm-up
+4. Run on idle system
+5. Clear caches between cold runs
 
-### Benchmark Categories
+## Runtime Benchmarks
 
-#### 1. Runtime Benchmarks
+### What We Measured
 
-Tests JavaScript/TypeScript execution performance.
+| Test | Bun | dx-js | Speedup | Notes |
+|------|-----|-------|---------|-------|
+| console.log("hello") | ~51ms | ~8ms | ~6x | Startup + execution |
+| fibonacci(35) | ~50ms | ~7ms | ~7x | Pure computation |
+| TypeScript file | ~637ms | ~8ms | ~80x | Includes TS stripping |
+| Math operations | ~50ms | ~7ms | ~7x | Simple arithmetic |
 
-| Test | Description | Metric |
-|------|-------------|--------|
-| Simple JS | Basic console.log | Startup + execution time |
-| TypeScript | TS file execution | Compilation + execution time |
-| Compute | fibonacci(35) | Pure computation time |
-| I/O | File read/write | I/O throughput |
+### Caveats
 
-#### 2. Package Manager Benchmarks
+- These are micro-benchmarks on trivial scripts
+- Complex applications are untested
+- Bun has far more features and compatibility
+- The "80x TypeScript" speedup is because dx-js strips types without checking
 
-Tests package installation performance.
+### Why dx-js Can Be Fast
 
-| Test | Description | Metric |
-|------|-------------|--------|
-| Cold Install | Fresh install, no cache | Total time |
-| Warm Install | With populated cache | Total time |
-| Add Package | Single package addition | Total time |
-| Remove Package | Single package removal | Total time |
+1. OXC parser is very fast
+2. Cranelift JIT compiles to native code
+3. Arena allocator reduces GC pressure
+4. Code cache persists compiled code
 
-#### 3. Bundler Benchmarks
+### Why dx-js Might Be Slow
 
-Tests JavaScript bundling performance.
+1. Missing optimizations (V8/JSC have decades of work)
+2. Incomplete builtins fall back to slow paths
+3. No inline caching for property access
+4. Single-threaded execution
 
-| Test | Description | Metric |
-|------|-------------|--------|
-| Cold Bundle | No cache | Total time |
-| Warm Bundle | With cache | Total time |
-| Incremental | Single file change | Rebuild time |
-| Large Project | 10k modules | Total time |
+## Package Manager Benchmarks
 
-## Running Benchmarks
+### What We Measured
 
-### Quick Start
+| Scenario | DX | Bun | npm | Notes |
+|----------|-----|-----|-----|-------|
+| Cold install (lodash) | ~1.1s | ~700ms | ~5s | No cache |
+| Warm install (lodash) | ~3ms | ~345ms | ~3s | Cached |
+| Cold install (react) | ~2s | ~2.3s | ~8s | 8 packages |
+| Warm install (react) | ~4ms | ~1s | ~3s | Cached |
 
-```bash
-# Run all benchmarks
-./benchmarks/run-benchmarks.sh
+### The "125x Faster" Claim Explained
 
-# Run with comparison to other tools
-./benchmarks/run-benchmarks.sh -c
+The 125x speedup only applies when:
+1. Package is already downloaded and extracted
+2. Layout is pre-built in cache
+3. Installation is just creating one symlink
 
-# Run with custom number of iterations
-./benchmarks/run-benchmarks.sh -r 10
+**Cold installs are only ~2x faster** (and sometimes slower than Bun).
 
-# Windows (PowerShell)
-./benchmarks/run-benchmarks.ps1 -Runs 10 -Compare
-```
+### Why Warm Installs Are Fast
 
-### Comparison Benchmarks
+DX uses O(1) layout caching:
+- Hash lock file → lookup pre-built layout → create single symlink
+- Traditional managers: check each package → copy/link each one (O(n))
 
-```bash
-# Compare against npm, yarn, pnpm, Bun
-./benchmarks/compare-tools.sh
-```
+### Why Cold Installs Are Not That Fast
 
-### Rust Criterion Benchmarks
+- Network download is the bottleneck
+- Still need to extract tarballs
+- npm registry latency dominates
 
-```bash
-# Runtime benchmarks
-cd runtime
-cargo bench
+## Bundler Benchmarks
 
-# Package manager benchmarks
-cd package-manager
-cargo bench
+### What We Measured
 
-# Bundler benchmarks
-cd bundler
-cargo bench
-```
+| Scenario | DX | Bun | esbuild | Notes |
+|----------|-----|-----|---------|-------|
+| Small (10 modules) cold | ~20ms | ~68ms | ~50ms | |
+| Small (10 modules) warm | ~8ms | ~22ms | ~20ms | |
+| Medium (100 modules) | ~100ms | ~200ms | ~150ms | Estimated |
 
-## Performance Claims
+### Caveats
 
-### Runtime: 10x Faster Than Bun
+- Large projects (1000+ modules) are untested
+- Complex dependency graphs may be slow
+- Source map generation adds overhead
+- Tree shaking is basic
 
-**Claim**: dx-js-runtime is 10.59x faster than Bun on average.
+## Test Runner Benchmarks
 
-**Methodology**:
-- 19 different test cases
-- 228 total runs (12 runs per test)
-- Median times compared
+### What We Measured
 
-**Results**:
+| Scenario | DX | Bun | Notes |
+|----------|-----|-----|-------|
+| 50 tests (cold) | ~104ms | ~297ms | First run |
+| 50 tests (warm) | ~11ms | ~297ms | Cached |
+| Execution only | ~0.5ms | ~247ms | No discovery |
 
-| Test Category | Bun | dx-js | Speedup |
-|---------------|-----|-------|---------|
-| Average | 55ms | 5.2ms | 10.59x |
-| TypeScript | 637ms | 7.96ms | 80.03x |
-| Simple JS | 51ms | 7.66ms | 6.67x |
-| Math Heavy | 50ms | 7.21ms | 6.91x |
+### Caveats
 
-**Why So Fast**:
-1. OXC parser (fastest JS parser)
-2. Cranelift JIT (native code, no bytecode)
-3. Arena allocator (zero GC pauses)
-4. Persistent code cache (instant cold starts)
-5. NaN-boxing (efficient primitives)
+- Tests are very simple (math, strings, arrays)
+- Complex test suites untested
+- No mocking, coverage, or snapshots
+- Real-world tests have more overhead
 
-### Package Manager: 125x Faster Warm Installs
-
-**Claim**: dx package manager achieves 125x faster warm installs than Bun.
-
-**Methodology**:
-- Single package (lodash) installation
-- Warm cache (package already downloaded)
-- Median of 5 runs
-
-**Results**:
-
-| Scenario | npm | yarn | pnpm | Bun | dx |
-|----------|-----|------|------|-----|-----|
-| Cold | ~5s | ~3s | ~2s | 703ms | 1.1s |
-| Warm | ~3s | ~1.5s | ~1s | 345ms | 2.8ms |
-
-**Why So Fast**:
-1. O(1) pre-built layout caching
-2. Single symlink/junction for entire node_modules
-3. Content-addressable storage
-4. Hardlink/reflink extraction
-
-### Bundler: 3x Faster Than Bun
-
-**Claim**: dx-bundle is 3x faster than Bun for bundling.
-
-**Methodology**:
-- Medium-sized project (1000 modules)
-- Cold and warm scenarios
-- Median of 5 runs
-
-**Results**:
-
-| Scenario | Bun | dx-bundle | Speedup |
-|----------|-----|-----------|---------|
-| Cold | 68ms | 20ms | 3.4x |
-| Warm | 22ms | 8ms | 2.8x |
-| Incremental | 545ms | 8ms | 68x |
-
-**Why So Fast**:
-1. SIMD pattern matching (AVX2/SSE2)
-2. Arena allocator (zero allocations)
-3. Unified single-pass pipeline
-4. Speculative parallel bundling
-5. Binary IR format
-
-## Reproducing Results
+## How to Reproduce
 
 ### Prerequisites
 
@@ -180,7 +134,7 @@ cargo bench
 # Install Rust
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
-# Install comparison tools (optional)
+# Install comparison tools
 npm install -g yarn pnpm
 curl -fsSL https://bun.sh/install | bash
 ```
@@ -188,96 +142,55 @@ curl -fsSL https://bun.sh/install | bash
 ### Build DX Tools
 
 ```bash
-# Clone repository
-git clone https://github.com/dx-tools/dx-javascript.git
+git clone <repo>
 cd dx-javascript
-
-# Build all tools
 cargo build --release
 ```
 
 ### Run Benchmarks
 
 ```bash
-# Full benchmark suite
-./benchmarks/run-benchmarks.sh -c -r 10
+# Runtime
+cargo bench -p dx-js-runtime
 
-# Results saved to benchmark-results.json
-```
+# Package manager
+./package-manager/benchmark-suite.sh
 
-### Verify Claims
+# Bundler
+cargo bench -p dx-bundle-core
 
-```bash
-# Compare specific claims
+# Compare with Bun
 ./benchmarks/compare-tools.sh
-
-# Check output matches documented claims
 ```
 
 ## Factors Affecting Results
 
-### System Factors
+### Will Make DX Look Faster
 
-- **CPU**: Single-threaded performance matters most
-- **Disk**: SSD vs HDD significantly affects I/O benchmarks
-- **Memory**: Sufficient RAM prevents swapping
-- **OS**: File system performance varies by OS
+- Simple, computation-heavy workloads
+- Warm cache scenarios
+- Small projects
+- Single-threaded benchmarks
 
-### Test Factors
+### Will Make DX Look Slower
 
-- **Cache State**: Warm vs cold significantly affects results
-- **Network**: Package manager cold installs depend on network
-- **Concurrency**: Other processes can affect timing
-- **Thermal**: CPU throttling on sustained loads
+- Complex applications with many dependencies
+- Cold start scenarios
+- Large projects
+- Operations requiring unimplemented features
 
-### Mitigation
+## Conclusion
 
-1. Run benchmarks multiple times
-2. Use median instead of mean
-3. Discard outliers
-4. Run on idle system
-5. Use consistent hardware
+DX tools can be faster than alternatives in specific scenarios, particularly:
+- Simple scripts (runtime)
+- Warm cache installs (package manager)
+- Small bundles (bundler)
+- Simple tests (test runner)
 
-## Continuous Benchmarking
+However, the tools are experimental and lack many features. For production use, we recommend:
+- **Runtime**: Use Bun or Node.js
+- **Package Manager**: Use pnpm or Bun
+- **Bundler**: Use esbuild or Bun
+- **Test Runner**: Use Vitest or Bun test
 
-### CI Integration
-
-Benchmarks run on every PR to detect regressions:
-
-```yaml
-# .github/workflows/bench.yml
-- name: Run benchmarks
-  run: ./benchmarks/run-benchmarks.sh -r 3
-  
-- name: Check for regressions
-  run: ./benchmarks/check-regression.sh
-```
-
-### Regression Detection
-
-A regression is flagged if:
-- Median time increases by >10%
-- Any benchmark exceeds 2x baseline
-
-## Contributing
-
-### Adding New Benchmarks
-
-1. Add test fixture to `benchmarks/fixtures/`
-2. Add benchmark function to appropriate script
-3. Document methodology in this file
-4. Update performance claims if needed
-
-### Reporting Issues
-
-If benchmark results don't match claims:
-1. Check system meets requirements
-2. Run multiple times
-3. Report hardware/OS details
-4. Include full benchmark output
-
-## See Also
-
-- [Getting Started](./GETTING_STARTED.md)
-- [API Reference](./API_REFERENCE.md)
-- [Architecture](./ARCHITECTURE.md)
+The performance claims in this repo are based on limited testing under specific conditions. Your results will vary.

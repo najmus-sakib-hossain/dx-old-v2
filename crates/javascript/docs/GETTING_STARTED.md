@@ -1,53 +1,37 @@
 # Getting Started with DX JavaScript Tooling
 
-Welcome to DX - a high-performance JavaScript/TypeScript tooling suite written in Rust. This guide will help you get up and running quickly.
+DX is an experimental JavaScript/TypeScript tooling suite written in Rust. This guide helps you try it out.
 
-## Overview
+## Warning
 
-DX provides a complete JavaScript development toolkit:
+**This is experimental software.** It's not production-ready. Use for learning and experimentation only.
 
-| Tool | Description | Performance |
-|------|-------------|-------------|
-| **dx-js** | JavaScript/TypeScript runtime | 10x faster than Bun |
-| **dx** | Package manager | 125x faster warm installs |
-| **dx-bundle** | JavaScript bundler | 3x faster than Bun |
-| **dx-test** | Test runner | Parallel execution with caching |
+## What You Get
+
+| Tool | What It Does | Status |
+|------|--------------|--------|
+| dx-js | Run JS/TS files | Experimental |
+| dx | Install npm packages | Experimental |
+| dx-bundle | Bundle JS projects | Experimental |
+| dx-test | Run tests | Experimental |
 
 ## Prerequisites
 
-- **Rust 1.70+** - Install from [rustup.rs](https://rustup.rs)
-- **Git** - For cloning the repository
+- Rust 1.70+ ([rustup.rs](https://rustup.rs))
+- Git
 
 ## Installation
 
-### From Source (Recommended)
-
 ```bash
 # Clone the repository
-git clone https://github.com/dx-tools/dx-javascript.git
+git clone <repo-url>
 cd dx-javascript
 
-# Build all tools in release mode
+# Build all tools (takes a few minutes)
 cargo build --release
-
-# The binaries will be in target/release/
 ```
 
-### Individual Tools
-
-```bash
-# Runtime only
-cargo build --release -p dx-js-runtime
-
-# Package manager only
-cargo build --release -p dx-pkg-cli
-
-# Bundler only
-cargo build --release -p dx-bundle-cli
-
-# Test runner only
-cargo build --release -p dx-test-cli
-```
+Binaries will be in `target/release/`.
 
 ## Quick Start
 
@@ -57,186 +41,142 @@ cargo build --release -p dx-test-cli
 # Run a JavaScript file
 ./target/release/dx-js script.js
 
-# Run a TypeScript file (no separate compilation needed!)
+# Run a TypeScript file (types are stripped, not checked)
 ./target/release/dx-js app.ts
-
-# Run with verbose output
-./target/release/dx-js --verbose script.ts
 ```
 
-### Managing Packages
+**Limitations:**
+- Not all Node.js APIs work
+- Complex TypeScript may fail
+- No debugger support
+
+### Installing Packages
 
 ```bash
-# Initialize a new project (creates package.json)
-./target/release/dx init
-
-# Install all dependencies from package.json
+# Install dependencies from package.json
 ./target/release/dx install
 
 # Add a package
-./target/release/dx add react
-./target/release/dx add typescript --dev
-
-# Remove a package
-./target/release/dx remove lodash
-
-# Update packages
-./target/release/dx update
-
-# Check for security vulnerabilities
-./target/release/dx audit
+./target/release/dx add lodash
 ```
+
+**Limitations:**
+- Some packages won't work (postinstall scripts, etc.)
+- Private registries not supported
+- Version constraints with `||` not fully supported
 
 ### Bundling
 
 ```bash
-# Basic bundle
+# Bundle a project
 ./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js
 
 # With minification
 ./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js --minify
-
-# Watch mode for development
-./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js --watch
-
-# Different output formats
-./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js --format cjs
-./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js --format esm
 ```
+
+**Limitations:**
+- No code splitting
+- Basic tree shaking only
+- Some npm packages won't bundle correctly
 
 ### Running Tests
 
 ```bash
-# Run all tests
-./target/release/dx-test run
-
-# Run specific test file
-./target/release/dx-test run tests/math.test.js
-
-# Watch mode
-./target/release/dx-test run --watch
+# Run tests
+./target/release/dx-test
 ```
+
+**Limitations:**
+- Simple assertions only
+- No mocking
+- No code coverage
 
 ## Project Structure
 
-A typical DX project looks like this:
+A typical project:
 
 ```
 my-project/
-├── package.json        # Dependencies and scripts
-├── dx.lock            # Lockfile (auto-generated)
+├── package.json
+├── dx.lock          # Generated lock file
 ├── src/
-│   ├── index.ts       # Entry point
-│   └── utils.ts       # Utilities
+│   └── index.ts
 ├── tests/
-│   └── index.test.ts  # Tests
-├── dist/              # Build output
-└── node_modules/      # Dependencies
+│   └── index.test.js
+└── node_modules/    # Installed packages
 ```
 
-## Configuration
+## When to Use DX
 
-### package.json
+**Good for:**
+- Learning how JS tooling works
+- Experimenting with Rust-based tools
+- Simple scripts and projects
+- Benchmarking specific operations
 
-DX is fully compatible with npm's package.json format:
+**Not good for:**
+- Production applications
+- Projects with complex dependencies
+- Anything requiring full Node.js compatibility
 
-```json
-{
-  "name": "my-project",
-  "version": "1.0.0",
-  "main": "dist/index.js",
-  "scripts": {
-    "build": "dx-bundle bundle src/index.ts -o dist/index.js",
-    "dev": "dx-bundle bundle src/index.ts -o dist/index.js --watch",
-    "test": "dx-test run"
-  },
-  "dependencies": {
-    "react": "^18.0.0"
-  },
-  "devDependencies": {
-    "typescript": "^5.0.0"
-  }
-}
-```
+## Comparison with Alternatives
 
-### TypeScript Support
-
-DX has built-in TypeScript support - no configuration needed! Just use `.ts` or `.tsx` files directly.
-
-For custom TypeScript configuration, create a `tsconfig.json`:
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2020",
-    "module": "ESNext",
-    "strict": true,
-    "jsx": "react-jsx"
-  }
-}
-```
-
-## Performance Tips
-
-### Package Manager
-
-1. **Use warm cache**: After the first install, subsequent installs are nearly instant
-2. **Use lockfile**: Always commit `dx.lock` for reproducible builds
-3. **Frozen installs in CI**: Use `dx install --frozen` in CI pipelines
-
-### Bundler
-
-1. **Enable caching**: Use `--cache` flag (enabled by default)
-2. **Use watch mode**: For development, `--watch` provides instant rebuilds
-3. **Target modern browsers**: Use `--target esnext` for smaller bundles
-
-### Runtime
-
-1. **Use TypeScript**: The type information enables better optimization
-2. **Avoid dynamic imports**: Static imports are faster to resolve
-3. **Use the immortal cache**: Compiled code is cached for instant cold starts
+| Need | Use This Instead |
+|------|------------------|
+| Production runtime | Bun or Node.js |
+| Package management | pnpm or Bun |
+| Bundling | esbuild or Bun |
+| Testing | Vitest or Bun test |
 
 ## Troubleshooting
 
-### Common Issues
+### "Module not found"
 
-**"Module not found" errors**
 ```bash
-# Ensure dependencies are installed
-dx install
-
-# Check if the module exists
-dx list
+# Make sure packages are installed
+./target/release/dx install
 ```
 
-**Slow first install**
-```bash
-# First install builds the cache - this is normal
-# Subsequent installs will be instant
-dx install  # First: ~1s
-dx install  # After: ~3ms
-```
+### TypeScript errors
 
-**TypeScript errors**
+DX strips types without checking them. For type checking:
 ```bash
-# DX strips types by default for speed
-# For type checking, use:
 npx tsc --noEmit
 ```
 
-## Next Steps
+### Package won't install
 
-- Read the [API Reference](./API_REFERENCE.md) for detailed documentation
-- Check out [Examples](./examples/) for real-world usage patterns
-- See [Architecture](./ARCHITECTURE.md) for how DX works internally
-- Join our [Discord](https://discord.gg/dx-tools) for community support
+Some packages require:
+- Lifecycle scripts (not supported)
+- Native modules (not supported)
+- Specific Node.js APIs (may not be implemented)
+
+Try using npm/pnpm instead.
+
+### Build fails
+
+```bash
+# Make sure Rust is up to date
+rustup update
+
+# Clean and rebuild
+cargo clean
+cargo build --release
+```
 
 ## Getting Help
 
-- **GitHub Issues**: Report bugs and request features
-- **Documentation**: Full API docs at [docs.dx-tools.dev](https://docs.dx-tools.dev)
-- **Discord**: Real-time community support
+- Check the component READMEs for specific limitations
+- Look at the tests for usage examples
+- File issues on GitHub for bugs
 
----
+## Next Steps
 
-**Happy coding with DX! 🚀**
+- Read [BENCHMARKS.md](./BENCHMARKS.md) for performance details
+- Read [API_REFERENCE.md](./API_REFERENCE.md) for API documentation
+- Check individual component READMEs for details
+
+## License
+
+MIT OR Apache-2.0

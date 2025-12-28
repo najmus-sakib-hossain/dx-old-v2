@@ -1,136 +1,95 @@
-# DX JavaScript Package Manager v2.0 🚀
+# DX Package Manager
 
-**The World's Fastest Package Manager - 125x Faster Than Bun**
+Experimental package manager written in Rust with binary-first architecture.
 
-[![Status](https://img.shields.io/badge/status-production--ready-brightgreen)]()
-[![Performance](https://img.shields.io/badge/warm-125x%20faster-gold)]()
-[![License](https://img.shields.io/badge/license-MIT-orange)]()
+## Status: Experimental
 
-## 🎯 Performance Revolution
+Tests pass, but npm compatibility is incomplete. Not recommended for production use.
 
-**DX v2.0 achieves 125x faster installs** through O(1) pre-built layout caching.
+## What Works
 
-### Benchmarks (December 16, 2025)
-```
-Single Package Warm:  2.8ms   vs  Bun 345ms   = 125x faster! ✅✅✅
-Multi-Package Warm:   3.9ms   vs  Bun 2,280ms = 88x faster!  ✅✅
-Cold Install:         1.1s    vs  Bun 2.3s    = 2.1x faster  ✅
-```
+- Installing packages from npm registry
+- Basic dependency resolution
+- Lock file generation (dx.lock)
+- Content-addressable storage
+- Symlink/junction-based node_modules
 
-**Key Innovation:** O(1) installation via single symlink/junction to pre-built layout.
+## What Doesn't Work (Yet)
 
-## ✅ Production Ready
+- `||` (OR) version constraints
+- npm lifecycle scripts (postinstall, etc.)
+- Private registry authentication
+- Workspaces (partial)
+- Peer dependencies (partial)
+- Optional dependencies
+- Many edge cases in version resolution
 
-**Status:** ✅ **PRODUCTION READY**  
-**Date:** December 16, 2025  
-**Platform:** Cross-platform (Windows, Linux, macOS)  
-**See:** [Production Documentation](../../docs/DX_PKG_MANAGER_PRODUCTION_READY.md)
+## Performance Reality
 
-## 🚀 Quick Start
+### Measured Results (December 2025)
 
-### Installation
+| Scenario | DX | Bun | npm | Notes |
+|----------|-----|-----|-----|-------|
+| Cold install (lodash) | ~1.1s | ~700ms | ~5s | First install, no cache |
+| Warm install (lodash) | ~3ms | ~345ms | ~3s | Package already cached |
+| Cold install (react) | ~2s | ~2.3s | ~8s | 8 packages |
+| Warm install (react) | ~4ms | ~1s | ~3s | All cached |
+
+### The "125x Faster" Claim
+
+The 125x speedup is real but only applies to warm cache scenarios where:
+1. The package is already downloaded and extracted
+2. The layout is pre-built in the cache
+3. Installation is just creating a single symlink/junction
+
+Cold installs are only ~2x faster than Bun, and sometimes slower.
+
+### Why Warm Installs Are Fast
+
+Traditional package managers (npm/yarn/pnpm/Bun) check each package and copy/link individually - O(n) time.
+
+DX with warm cache hashes the lock file, looks up the pre-built layout, and creates a single symlink - O(1) time.
+
+### Why Cold Installs Are Not That Fast
+
+- Still need to download from npm registry
+- Still need to extract tarballs
+- Network is the bottleneck, not the package manager
+
+## Usage
+
 ```bash
-# Build from source
-cd crates/dx-js-package-manager
+# Build
 cargo build --release -p dx-pkg-cli
 
-# Binary at: target/release/dx
+# Install dependencies
+./target/release/dx install
+
+# Add a package
+./target/release/dx add lodash
+
+# Remove a package
+./target/release/dx remove lodash
 ```
 
-### Usage
-```bash
-# Install dependencies (instant on warm!)
-dx install
+## Comparison with Other Package Managers
 
-# First install: ~1s (builds cache)
-# Subsequent: ~3ms (O(1) symlink!)
+| Feature | npm | pnpm | Bun | dx |
+|---------|-----|------|-----|-----|
+| Maturity | Excellent | Excellent | Good | Experimental |
+| npm compat | 100% | 99% | 95% | ~70% |
+| Workspaces | Yes | Yes | Yes | Partial |
+| Lifecycle scripts | Yes | Yes | Yes | No |
+| Private registries | Yes | Yes | Yes | No |
 
-# Add/remove packages
-dx add react
-dx remove lodash
-```
+Recommendation: Use pnpm or Bun for real projects.
 
-## 🏗️ Architecture
-
-### O(1) Pre-Built Layout System
-```
-~/.dx/
-├── extracted/           # Packages extracted ONCE
-│   ├── lodash-4.17.21/ # 1054 files, never touched again
-│   └── axios-1.6.0/
-│
-├── layouts/             # Pre-built node_modules
-│   └── {project-hash}/ # One junction per unique lock file
-│       ├── lodash → ../../extracted/lodash-4.17.21
-│       └── axios → ../../extracted/axios-1.6.0
-│
-└── layouts.dxc          # Binary index (O(1) lookup)
-```
-
-**Install Flow:**
-1. Hash lock file → project hash
-2. Check layouts cache → O(1) lookup
-3. If cached: `junction(layout, node_modules)` → DONE in 3ms!
-4. If not: Extract → Build layout → Junction → Done
-
-### Project Structure
-```
-dx-js-package-manager/
-├── dx-pkg-cli/          # CLI binary (production-ready)
-├── dx-pkg-layout/       # O(1) layout cache (NEW v2.0)
-├── dx-pkg-install/      # Instant installer
-├── dx-pkg-core/         # Core types & utilities
-├── dx-pkg-npm/          # npm registry client
-├── dx-pkg-resolve/      # Dependency resolution
-├── dx-pkg-fetch/        # HTTP/2 fetcher
-├── dx-pkg-store/        # Content-addressable store
-├── dx-pkg-link/         # Symlink/reflink manager
-├── dx-pkg-lock/         # Lockfile generator
-├── dx-pkg-registry/     # Registry API
-├── dx-pkg-cache/        # Persistent cache
-└── dx-pkg-install/      # Installation coordinator
-```
-
-## 📊 Performance Comparison
-
-| Tool | Cold Start | Warm Start | Cache Hit |
-|------|-----------|------------|-----------|
-| npm | ~5s | ~3s | ~1s |
-| yarn | ~3s | ~1.5s | ~500ms |
-| pnpm | ~2s | ~1s | ~300ms |
-| Bun | 703ms | 1,074ms | 278ms |
-| **DX v1.6** | **194ms** ✅ | **202ms** ✅ | **~13ms** ✅ |
-
-## 📚 Documentation
-
-- [Production Certification](../../docs/PRODUCTION_READY_CERTIFICATION.md)
-- [Benchmark Results](../../docs/PRODUCTION_BENCHMARK_RESULTS.md)
-- [Production Summary](../../docs/PRODUCTION_SUMMARY.md)
-- [Package Manager Vision](../../docs/DX_PACKAGE_MANAGER_VISION.md)
-
-## Building
-
-```bash
-cd crates/dx-js-package-manager
-cargo build --release
-```
-
-## ⚠️ Known Limitations
-
-- Version parser does not support `||` (OR) syntax
-- Fix coming in v1.7
-
-## 🎯 Status
-
-✅ **PRODUCTION READY - SHIP IT!** 🚀
-
-
-## Testing
+## Tests
 
 ```bash
 cargo test --workspace
 ```
 
----
+## License
 
-**Target:** January 1, 2026 Beta Launch
+MIT OR Apache-2.0

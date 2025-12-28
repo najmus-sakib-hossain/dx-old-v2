@@ -966,3 +966,92 @@ proptest! {
         }
     }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 3b: SearchResult Serialization Round-Trip
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(50))]
+
+    /// Feature: dx-media-production-ready, Property 3b: SearchResult Serialization Round-Trip
+    ///
+    /// *For any* valid SearchResult, serializing to JSON and deserializing back SHALL produce
+    /// an equivalent SearchResult (all fields equal).
+    ///
+    /// **Validates: Requirements 5.2**
+    #[test]
+    fn prop_search_result_serialization_roundtrip(
+        query in "[a-zA-Z0-9 ]{1,50}",
+        media_type in proptest::option::of(arb_media_type()),
+        total_count in 0usize..1000usize,
+        duration_ms in 0u64..10000u64,
+        providers_searched in proptest::collection::vec("[a-z]{3,10}", 0..5),
+        provider_errors in proptest::collection::vec(
+            ("[a-z]{3,10}", "[a-zA-Z0-9 ]{1,50}"),
+            0..3
+        ),
+        num_assets in 0usize..5usize,
+    ) {
+        use dx_media::types::SearchResult;
+        use std::collections::HashMap;
+
+        // Build a SearchResult with random data
+        let mut result = if let Some(mt) = media_type {
+            SearchResult::for_type(&query, mt)
+        } else {
+            SearchResult::new(&query)
+        };
+
+        result.total_count = total_count;
+        result.duration_ms = duration_ms;
+        result.providers_searched = providers_searched.clone();
+        result.provider_errors = provider_errors.clone();
+
+        // Add provider timings
+        let mut timings: HashMap<String, u64> = HashMap::new();
+        for (i, provider) in providers_searched.iter().enumerate() {
+            timings.insert(provider.clone(), (i as u64 + 1) * 100);
+        }
+        result.provider_timings = timings.clone();
+
+        // Add some assets
+        for i in 0..num_assets {
+            if let Ok(asset) = MediaAsset::builder()
+                .id(format!("asset-{}", i))
+                .provider("test-provider")
+                .media_type(MediaType::Image)
+                .title(format!("Test Asset {}", i))
+                .download_url(format!("https://example.com/asset/{}", i))
+                .source_url("https://example.com")
+                .build()
+            {
+                result.assets.push(asset);
+            }
+        }
+
+        // Serialize to JSON
+        let json = serde_json::to_string(&result).expect("Serialization should succeed");
+
+        // Deserialize back
+        let deserialized: SearchResult = serde_json::from_str(&json).expect("Deserialization should succeed");
+
+        // Verify all fields match
+        prop_assert_eq!(&result.query, &deserialized.query, "Query should match");
+        prop_assert_eq!(result.media_type, deserialized.media_type, "MediaType should match");
+        prop_assert_eq!(result.total_count, deserialized.total_count, "Total count should match");
+        prop_assert_eq!(result.duration_ms, deserialized.duration_ms, "Duration should match");
+        prop_assert_eq!(result.providers_searched, deserialized.providers_searched, "Providers searched should match");
+        prop_assert_eq!(result.provider_errors, deserialized.provider_errors, "Provider errors should match");
+        prop_assert_eq!(result.provider_timings, deserialized.provider_timings, "Provider timings should match");
+        prop_assert_eq!(result.assets.len(), deserialized.assets.len(), "Assets count should match");
+
+        // Verify each asset matches
+        for (original, deser) in result.assets.iter().zip(deserialized.assets.iter()) {
+            prop_assert_eq!(&original.id, &deser.id, "Asset ID should match");
+            prop_assert_eq!(&original.provider, &deser.provider, "Asset provider should match");
+            prop_assert_eq!(&original.title, &deser.title, "Asset title should match");
+        }
+    }
+}

@@ -1,74 +1,141 @@
-# 🧪 DX Test Runner — 50x Faster Than Bun
+# DX Test Runner
 
-**The Binary Dawn Test Architecture**
+Experimental test runner written in Rust.
 
-A revolutionary test runner that applies Binary Dawn principles to testing, achieving 50-80x faster performance than Bun's test runner.
+## Status: Experimental
 
-## 🚀 Key Innovations
+Simple tests work. Tests pass. Not production-ready.
 
-1. **O(1) Layout Cache** - Memory-mapped pre-built test index (2500x faster discovery)
-2. **Custom Bytecode VM** - Purpose-built VM for tests (33x faster execution)
-3. **Batch SIMD Assertions** - Compare 8 values at once (20x faster assertions)
-4. **Hash-Only Snapshots** - O(1) hash comparison (250x faster snapshots)
-5. **Test Prediction** - Skip unchanged tests (25x fewer tests to run)
-6. **Work-Stealing Executor** - Dynamic load balancing (8x parallelism)
-7. **Warm State Persistence** - Keep runtime hot (10x faster watch mode)
+## What Works
 
-## 📊 Performance
+- Basic test discovery
+- Simple assertions (expect, toBe, toEqual)
+- Parallel test execution
+- Test caching
+- Basic watch mode
 
-```
-Benchmark: 50 tests (Real Results - December 17, 2025)
+## What Doesn't Work (Yet)
 
-Bun 1.3.3:     297ms
-DX (warm):     11.48ms
+- Mocking/spying
+- Code coverage
+- Snapshot testing
+- Complex matchers
+- Test isolation
+- beforeEach/afterEach hooks
+- describe.skip/test.only
+- Most Jest/Vitest features
 
-Speedup:       26x faster! ✓
+## Performance
 
-Test Execution Only:
-Bun:           247ms
-DX:            0.51ms
-Speedup:       484x faster! ✓✓
-```
+### Measured Results (December 2025)
 
-**See [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md) for detailed analysis.**
+| Scenario | DX | Bun | Notes |
+|----------|-----|-----|-------|
+| 50 simple tests (cold) | ~104ms | ~297ms | First run |
+| 50 simple tests (warm) | ~11ms | ~297ms | With cache |
+| Test execution only | ~0.5ms | ~247ms | Excluding discovery |
 
-## 🔧 Usage
+### The "26x Faster" Claim
+
+The 26x speedup is measured on:
+- 50 very simple tests (math, strings, arrays)
+- Warm cache (tests already compiled)
+- Our custom bytecode VM vs Bun's JSCore
+
+### Caveats
+
+- Complex test suites are untested
+- Tests with async/await may be slower
+- Tests requiring mocks won't work
+- Real-world test suites have more overhead
+
+### Why It Can Be Fast
+
+1. O(1) layout cache - memory-mapped test index
+2. Custom bytecode VM - no V8/JSCore overhead
+3. Parallel execution with work-stealing
+4. Binary test format
+
+### Why It Might Be Slow
+
+1. Missing features mean workarounds
+2. Complex assertions not optimized
+3. No JIT for test code
+
+## Usage
 
 ```bash
+# Build
+cargo build --release -p dx-test-cli
+
 # Run tests
-dx test
+./target/release/dx-test
 
 # Watch mode
-dx test --watch
-
-# With coverage
-dx test --coverage
-
-# Update snapshots
-dx test --update-snapshots
+./target/release/dx-test --watch
 
 # Verbose output
-dx test --verbose
+./target/release/dx-test --verbose
 ```
 
-## 🏗️ Architecture
+## Test File Format
+
+```javascript
+// tests/math.test.js
+test('addition works', () => {
+  expect(1 + 1).toBe(2);
+});
+
+test('multiplication works', () => {
+  expect(2 * 3).toBe(6);
+});
+```
+
+## Supported Assertions
+
+```javascript
+expect(value).toBe(expected)        // Strict equality
+expect(value).toEqual(expected)     // Deep equality
+expect(value).toBeTruthy()          // Truthy check
+expect(value).toBeFalsy()           // Falsy check
+expect(value).toBeNull()            // Null check
+expect(value).toBeUndefined()       // Undefined check
+expect(value).toContain(item)       // Array/string contains
+expect(fn).toThrow()                // Throws error
+```
+
+## Comparison with Other Test Runners
+
+| Feature | Jest | Vitest | Bun | dx-test |
+|---------|------|--------|-----|---------|
+| Maturity | Excellent | Excellent | Good | Experimental |
+| Mocking | Yes | Yes | Yes | No |
+| Coverage | Yes | Yes | Yes | No |
+| Snapshots | Yes | Yes | Yes | No |
+| Watch mode | Yes | Yes | Yes | Basic |
+| Speed | Slow | Fast | Fast | Fast (simple tests) |
+
+Recommendation: Use Vitest or Bun test for real projects.
+
+## Tests
+
+```bash
+cargo test --workspace
+```
+
+## Project Structure
 
 ```
-dx-js-test-runner/
+test-runner/
 ├── crates/
-│   ├── dx-test-core/        # Core types & binary formats
-│   ├── dx-test-cache/       # O(1) layout cache
-│   ├── dx-test-compiler/    # Test → DXT bytecode compiler
-│   ├── dx-test-vm/          # Custom bytecode VM
-│   ├── dx-test-executor/    # Work-stealing parallel executor
-│   └── dx-test-cli/         # CLI interface
+│   ├── dx-test-core/      # Core types
+│   ├── dx-test-cache/     # Test layout cache
+│   ├── dx-test-vm/        # Bytecode VM
+│   ├── dx-test-executor/  # Parallel executor
+│   └── dx-test-cli/       # CLI
+└── tests/                 # Example test files
 ```
 
-## 🎯 Philosophy
+## License
 
-**Same as dx-package-manager: O(1) instead of O(n)**
-
-- Bun: Parse → Compile → Execute (every time)
-- DX: Memory-map → Execute (instant)
-
-**The Binary Dawn: Compile once, cache forever, execute instantly.** ⚡
+MIT OR Apache-2.0
