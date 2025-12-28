@@ -49,67 +49,67 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
     - **Property 4: Roots Change Notification**
     - **Validates: Requirements 1.3**
 
-- [ ] 3. Checkpoint - Version Negotiation and Roots
+- [x] 3. Checkpoint - Version Negotiation and Roots
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Implement Elicitation Support
-  - [ ] 4.1 Create ElicitationRequest and ElicitationSchema types
+- [x] 4. Implement Elicitation Support
+  - [x] 4.1 Create ElicitationRequest and ElicitationSchema types
     - Support message and requestedSchema fields
     - Schema supports string, number, boolean, enum types
     - _Requirements: 2.3, 2.4_
 
-  - [ ] 4.2 Create ElicitationResponse with three-action model
+  - [x] 4.2 Create ElicitationResponse with three-action model
     - Accept, Decline, Cancel actions
     - Content field for accept responses
     - _Requirements: 2.5, 2.6_
 
-  - [ ] 4.3 Implement ElicitationHandler with schema validation
+  - [x] 4.3 Implement ElicitationHandler with schema validation
     - Validate responses against provided schema
     - Handle timeout and cancellation
     - _Requirements: 2.2, 2.7_
 
-  - [ ] 4.4 Implement elicitation/create method handler
+  - [x] 4.4 Implement elicitation/create method handler
     - Gate behind version check (2025-06-18+)
     - _Requirements: 2.2_
 
-  - [ ] 4.5 Write property test for elicitation request handling
+  - [x] 4.5 Write property test for elicitation request handling
     - **Property 5: Elicitation Request Handling**
     - **Validates: Requirements 2.2, 2.3, 2.4, 2.5, 2.6, 2.7**
 
-- [ ] 5. Implement Resource Templates
-  - [ ] 5.1 Create ResourceTemplate struct with URI pattern support
+- [x] 5. Implement Resource Templates
+  - [x] 5.1 Create ResourceTemplate struct with URI pattern support
     - Support placeholder syntax {param}
     - Include metadata fields (uriTemplate, name, description, mimeType)
     - _Requirements: 3.2, 3.4_
 
-  - [ ] 5.2 Create ResourceTemplateRegistry with pattern matching
+  - [x] 5.2 Create ResourceTemplateRegistry with pattern matching
     - Register templates with handlers
     - Match URIs to templates and extract parameters
     - _Requirements: 3.1, 3.5_
 
-  - [ ] 5.3 Update resources/list to include templates
+  - [x] 5.3 Update resources/list to include templates
     - Include templates in resource listing
     - _Requirements: 3.3_
 
-  - [ ] 5.4 Write property test for resource template registration and matching
+  - [x] 5.4 Write property test for resource template registration and matching
     - **Property 6: Resource Template Registration and Matching**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5**
 
-- [ ] 6. Implement Resource Unsubscribe
-  - [ ] 6.1 Implement resources/unsubscribe method handler
+- [x] 6. Implement Resource Unsubscribe
+  - [x] 6.1 Implement resources/unsubscribe method handler
     - Remove subscription for specified URI
     - Return success even if subscription doesn't exist (idempotent)
     - _Requirements: 4.1, 4.2, 4.4_
 
-  - [ ] 6.2 Update subscription tracking to support unsubscribe
+  - [x] 6.2 Update subscription tracking to support unsubscribe
     - Stop notifications after unsubscribe
     - _Requirements: 4.3_
 
-  - [ ] 6.3 Write property test for unsubscribe idempotence
+  - [x] 6.3 Write property test for unsubscribe idempotence
     - **Property 7: Unsubscribe Idempotence**
     - **Validates: Requirements 4.1, 4.2, 4.3**
 
-- [ ] 7. Checkpoint - Elicitation and Resources
+- [x] 7. Checkpoint - Elicitation and Resources
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Implement Enhanced Structured Output
