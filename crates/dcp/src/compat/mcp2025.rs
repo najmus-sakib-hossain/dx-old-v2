@@ -1199,6 +1199,287 @@ impl Default for SubscriptionTracker {
 
 
 // ============================================================================
+// Cancellation Support
+// ============================================================================
+
+/// Cancellation state for a request
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CancellationState {
+    /// Request is active
+    Active,
+    /// Request was cancelled
+    Cancelled,
+    /// Request completed before cancellation
+    Completed,
+}
+
+/// Cancellation token for tracking request cancellation
+#[derive(Debug)]
+pub struct CancellationToken {
+    /// Request ID
+    request_id: RequestId,
+    /// Cancellation state
+    state: std::sync::atomic::AtomicU8,
+    /// Optional reason for cancellation
+    reason: RwLock<Option<String>>,
+}
+
+impl CancellationToken {
+    /// Create a new cancellation token
+    pub fn new(request_id: RequestId) -> Self {
+        Self {
+            request_id,
+            state: std::sync::atomic::AtomicU8::new(0), // Active
+            reason: RwLock::new(None),
+        }
+    }
+
+    /// Get the request ID
+    pub fn request_id(&self) -> &RequestId {
+        &self.request_id
+    }
+
+    /// Check if cancelled
+    pub fn is_cancelled(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == 1
+    }
+
+    /// Check if completed
+    pub fn is_completed(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == 2
+    }
+
+    /// Get the current state
+    pub fn state(&self) -> CancellationState {
+        match self.state.load(Ordering::SeqCst) {
+            1 => CancellationState::Cancelled,
+            2 => CancellationState::Completed,
+            _ => CancellationState::Active,
+        }
+    }
+
+    /// Cancel the request
+    pub async fn cancel(&self, reason: Option<String>) -> bool {
+        // Only cancel if still active
+        let result = self.state.compare_exchange(
+            0, // Active
+            1, // Cancelled
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
+        if result.is_ok() {
+            *self.reason.write().await = reason;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Mark the request as completed
+    pub fn complete(&self) -> bool {
+        // Only complete if still active
+        self.state.compare_exchange(
+            0, // Active
+            2, // Completed
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ).is_ok()
+    }
+
+    /// Get the cancellation reason
+    pub async fn reason(&self) -> Option<String> {
+        self.reason.read().await.clone()
+    }
+}
+
+/// Cancellation manager - tracks cancellation state for requests
+pub struct CancellationManager {
+    /// Active tokens: request ID -> token
+    tokens: RwLock<HashMap<String, Arc<CancellationToken>>>,
+}
+
+impl CancellationManager {
+    /// Create a new cancellation manager
+    pub fn new() -> Self {
+        Self {
+            tokens: RwLock::new(HashMap::new()),
+        }
+    }
+
+    /// Create a cancellation token for a request
+    pub async fn create_token(&self, request_id: RequestId) -> Arc<CancellationToken> {
+        let token = Arc::new(CancellationToken::new(request_id.clone()));
+        let key = Self::request_id_to_key(&request_id);
+        self.tokens.write().await.insert(key, Arc::clone(&token));
+        token
+    }
+
+    /// Get a token by request ID
+    pub async fn get_token(&self, request_id: &RequestId) -> Option<Arc<CancellationToken>> {
+        let key = Self::request_id_to_key(request_id);
+        self.tokens.read().await.get(&key).cloned()
+    }
+
+    /// Cancel a request by ID
+    pub async fn cancel(&self, request_id: &RequestId, reason: Option<String>) -> bool {
+        if let Some(token) = self.get_token(request_id).await {
+            token.cancel(reason).await
+        } else {
+            // Request not found - might have already completed
+            false
+        }
+    }
+
+    /// Remove a token (called when request completes)
+    pub async fn remove_token(&self, request_id: &RequestId) {
+        let key = Self::request_id_to_key(request_id);
+        self.tokens.write().await.remove(&key);
+    }
+
+    /// Check if a request is cancelled
+    pub async fn is_cancelled(&self, request_id: &RequestId) -> bool {
+        if let Some(token) = self.get_token(request_id).await {
+            token.is_cancelled()
+        } else {
+            false
+        }
+    }
+
+    /// Get the number of active tokens
+    pub async fn active_count(&self) -> usize {
+        self.tokens.read().await.len()
+    }
+
+    fn request_id_to_key(request_id: &RequestId) -> String {
+        match request_id {
+            RequestId::Number(n) => format!("n:{}", n),
+            RequestId::String(s) => format!("s:{}", s),
+        }
+    }
+}
+
+impl Default for CancellationManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+
+// ============================================================================
+// Progress Tracking
+// ============================================================================
+
+/// Progress state for a request
+#[derive(Debug, Clone)]
+pub struct ProgressState {
+    /// Progress token
+    pub token: String,
+    /// Current progress (0.0 to 1.0)
+    pub progress: f64,
+    /// Optional total for absolute progress
+    pub total: Option<u64>,
+    /// Whether progress tracking is complete
+    pub completed: bool,
+}
+
+/// Progress tracker - tracks progress for requests with progressToken
+pub struct ProgressTracker {
+    /// Active progress states: token -> state
+    states: RwLock<HashMap<String, ProgressState>>,
+    /// Notification sender
+    notification_tx: broadcast::Sender<ProgressNotification>,
+}
+
+impl ProgressTracker {
+    /// Create a new progress tracker
+    pub fn new() -> Self {
+        let (notification_tx, _) = broadcast::channel(256);
+        Self {
+            states: RwLock::new(HashMap::new()),
+            notification_tx,
+        }
+    }
+
+    /// Start tracking progress for a token
+    pub async fn start(&self, token: impl Into<String>, total: Option<u64>) {
+        let token = token.into();
+        self.states.write().await.insert(token.clone(), ProgressState {
+            token,
+            progress: 0.0,
+            total,
+            completed: false,
+        });
+    }
+
+    /// Update progress for a token
+    pub async fn update(&self, token: &str, progress: f64) -> bool {
+        let mut states = self.states.write().await;
+        if let Some(state) = states.get_mut(token) {
+            if !state.completed {
+                state.progress = progress.clamp(0.0, 1.0);
+                let _ = self.notification_tx.send(ProgressNotification {
+                    progress_token: token.to_string(),
+                    progress: state.progress,
+                    total: state.total,
+                });
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Complete progress tracking for a token
+    pub async fn complete(&self, token: &str) -> bool {
+        let mut states = self.states.write().await;
+        if let Some(state) = states.get_mut(token) {
+            if !state.completed {
+                state.progress = 1.0;
+                state.completed = true;
+                let _ = self.notification_tx.send(ProgressNotification {
+                    progress_token: token.to_string(),
+                    progress: 1.0,
+                    total: state.total,
+                });
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Get progress state for a token
+    pub async fn get(&self, token: &str) -> Option<ProgressState> {
+        self.states.read().await.get(token).cloned()
+    }
+
+    /// Remove progress tracking for a token
+    pub async fn remove(&self, token: &str) {
+        self.states.write().await.remove(token);
+    }
+
+    /// Subscribe to progress notifications
+    pub fn subscribe(&self) -> broadcast::Receiver<ProgressNotification> {
+        self.notification_tx.subscribe()
+    }
+
+    /// Check if a token is being tracked
+    pub async fn is_tracking(&self, token: &str) -> bool {
+        self.states.read().await.contains_key(token)
+    }
+
+    /// Get the number of active progress trackers
+    pub async fn active_count(&self) -> usize {
+        self.states.read().await.len()
+    }
+}
+
+impl Default for ProgressTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+
+// ============================================================================
 // Tests
 // ============================================================================
 

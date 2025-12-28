@@ -158,6 +158,12 @@ pub struct CompleteMcpAdapter {
     elicitation: Arc<super::mcp2025::ElicitationHandler>,
     /// Resource template registry
     resource_templates: Arc<super::mcp2025::ResourceTemplateRegistry>,
+    /// Notification manager
+    notifications: Arc<super::mcp2025::NotificationManager>,
+    /// Cancellation manager
+    cancellation: Arc<super::mcp2025::CancellationManager>,
+    /// Progress tracker
+    progress: Arc<super::mcp2025::ProgressTracker>,
 }
 
 impl CompleteMcpAdapter {
@@ -177,6 +183,9 @@ impl CompleteMcpAdapter {
             subscriptions: Arc::new(super::mcp2025::SubscriptionTracker::new()),
             elicitation: Arc::new(super::mcp2025::ElicitationHandler::new()),
             resource_templates: Arc::new(super::mcp2025::ResourceTemplateRegistry::new()),
+            notifications: Arc::new(super::mcp2025::NotificationManager::new()),
+            cancellation: Arc::new(super::mcp2025::CancellationManager::new()),
+            progress: Arc::new(super::mcp2025::ProgressTracker::new()),
         }
     }
 
@@ -391,6 +400,73 @@ impl CompleteMcpAdapter {
     /// Get the resource template registry for configuration
     pub fn resource_templates(&self) -> Arc<super::mcp2025::ResourceTemplateRegistry> {
         Arc::clone(&self.resource_templates)
+    }
+
+    /// Get the notification manager
+    pub fn notifications(&self) -> Arc<super::mcp2025::NotificationManager> {
+        Arc::clone(&self.notifications)
+    }
+
+    /// Get the cancellation manager
+    pub fn cancellation(&self) -> Arc<super::mcp2025::CancellationManager> {
+        Arc::clone(&self.cancellation)
+    }
+
+    /// Get the progress tracker
+    pub fn progress(&self) -> Arc<super::mcp2025::ProgressTracker> {
+        Arc::clone(&self.progress)
+    }
+
+    // ========================================================================
+    // Cancellation Methods
+    // ========================================================================
+
+    /// Handle notifications/cancelled
+    pub async fn handle_cancelled(&self, request: &JsonRpcRequest) -> Result<Option<String>, CompleteAdapterError> {
+        let params = request.params.as_ref()
+            .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
+
+        let request_id = params.get("requestId")
+            .ok_or(CompleteAdapterError::InvalidParams("missing requestId".into()))?;
+
+        let request_id = if let Some(n) = request_id.as_i64() {
+            RequestId::Number(n)
+        } else if let Some(s) = request_id.as_str() {
+            RequestId::String(s.to_string())
+        } else {
+            return Err(CompleteAdapterError::InvalidParams("invalid requestId".into()));
+        };
+
+        let reason = params.get("reason").and_then(|v| v.as_str()).map(|s| s.to_string());
+
+        // Cancel the request - this is idempotent
+        self.cancellation.cancel(&request_id, reason).await;
+
+        // Notifications don't return a response
+        Ok(None)
+    }
+
+    // ========================================================================
+    // Progress Methods
+    // ========================================================================
+
+    /// Extract progressToken from request _meta
+    pub fn extract_progress_token(request: &JsonRpcRequest) -> Option<String> {
+        request.params.as_ref()
+            .and_then(|p| p.get("_meta"))
+            .and_then(|m| m.get("progressToken"))
+            .and_then(|t| t.as_str())
+            .map(|s| s.to_string())
+    }
+
+    // ========================================================================
+    // Ping/Pong Methods
+    // ========================================================================
+
+    /// Handle ping method
+    pub fn handle_ping(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+        // Return empty result object
+        self.format_success(request.id.clone(), serde_json::json!({}))
     }
 
     // ========================================================================
@@ -653,6 +729,9 @@ impl CompleteMcpAdapter {
             "initialize" => Some(self.handle_initialize(&request).await?),
             "initialized" => self.handle_initialized(&request)?,
             
+            // Ping/Pong
+            "ping" => Some(self.handle_ping(&request)?),
+            
             // Roots (MCP 2025-03-26+)
             "roots/list" => Some(self.handle_roots_list(&request).await?),
             
@@ -681,6 +760,9 @@ impl CompleteMcpAdapter {
             
             // Completion
             "completion/complete" => Some(self.handle_completion_complete(&request)?),
+            
+            // Notifications (no response)
+            "notifications/cancelled" => self.handle_cancelled(&request).await?,
             
             // Unknown method
             _ => Some(self.format_error(request.id.clone(), JsonRpcError::method_not_found())?),

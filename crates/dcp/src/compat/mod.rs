@@ -20,6 +20,8 @@ pub use mcp2025::{
     Annotations, Content, AnnotatedContent, EnhancedToolResult,
     ProgressNotification, CancellationNotification, Notification, NotificationManager,
     SubscriptionTracker,
+    CancellationState, CancellationToken, CancellationManager,
+    ProgressState, ProgressTracker,
 };
 pub use sse::{SseEvent, SseEventType, SseTransport};
 pub use stdio::{MessageFramer, StdioTransport};

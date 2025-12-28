@@ -112,7 +112,7 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
 - [x] 7. Checkpoint - Elicitation and Resources
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Implement Enhanced Structured Output
+- [-] 8. Implement Enhanced Structured Output
   - [ ] 8.1 Create Annotations struct with audience and priority fields
     - Audience as list of role strings
     - Priority as 0.0-1.0 float
@@ -134,7 +134,7 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
     - **Property 8: Annotation Preservation**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4**
 
-- [ ] 9. Implement List Changed Notifications
+- [x] 9. Implement List Changed Notifications
   - [ ] 9.1 Create NotificationManager with broadcast support
     - Support tools, resources, prompts list_changed
     - _Requirements: 7.1, 7.2, 7.3_

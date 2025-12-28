@@ -154,23 +154,23 @@ This implementation plan addresses 24 requirements to achieve production readine
     - **Property 13: For-In Enumeration Completeness**
     - **Validates: Requirements 4.3**
 
-- [ ] 6. Checkpoint - Verify expression/statement lowering
+- [x] 6. Checkpoint - Verify expression/statement lowering
   - Run compiler tests
   - Ensure all tests pass, ask the user if questions arise
 
 
-- [ ] 7. Implement Package Manager CLI Commands
-  - [ ] 7.1 Implement dx add command
+- [-] 7. Implement Package Manager CLI Commands
+  - [x] 7.1 Implement dx add command
     - Parse package@version spec
     - Resolve version from registry
     - Add to package.json
     - Fetch and install package
     - _Requirements: 7.1_
-  - [ ] 7.2 Implement dx remove command
+  - [x] 7.2 Implement dx remove command
     - Remove from package.json
     - Remove from node_modules
     - _Requirements: 7.2_
-  - [ ] 7.3 Implement dx update command
+  - [-] 7.3 Implement dx update command
     - Check for newer compatible versions
     - Update package.json and reinstall
     - _Requirements: 7.3_

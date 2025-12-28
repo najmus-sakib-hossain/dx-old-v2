@@ -479,3 +479,128 @@ Key abbreviations:
 - `ti` = total icons
 - `#s` = sets section
 
+
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+### Property 1: DX Format Round-Trip Consistency
+
+*For any* valid IconSet, converting to DX LLM format and back SHALL produce an equivalent IconSet with identical prefix, info, and icons.
+
+**Validates: Requirements 2.1, 2.2, 5.4**
+
+### Property 2: SVG Body Preservation
+
+*For any* icon with an SVG body, the body content SHALL be preserved exactly through the conversion pipeline (JSON → DxDocument → DX LLM → DxDocument → Icon).
+
+**Validates: Requirements 2.6**
+
+### Property 3: Size Reduction
+
+*For any* icon set, the DX LLM format output size SHALL be less than 50% of the original JSON size.
+
+**Validates: Requirements 2.3**
+
+### Property 4: Abbreviated Keys in Output
+
+*For any* icon set converted to DX LLM format, the output SHALL contain abbreviated keys (`px`, `nm`, `t`, `v`, `h`, `cat`, `pal`, `b`, `w`) instead of full key names.
+
+**Validates: Requirements 2.5**
+
+### Property 5: Registry Completeness
+
+*For any* set of processed icon sets, the generated registry SHALL contain an entry for each icon set with all required fields (prefix, name, total, version, category).
+
+**Validates: Requirements 3.1, 3.3**
+
+### Property 6: Icon Lookup Correctness
+
+*For any* icon that exists in a loaded icon set, `reader.get(prefix, id)` SHALL return that exact icon. *For any* prefix/id pair that does not exist, `reader.get(prefix, id)` SHALL return None.
+
+**Validates: Requirements 4.4**
+
+### Property 7: List Sets Completeness
+
+*For any* initialized IconReader, `reader.list_sets()` SHALL return exactly the set of prefixes present in the registry.
+
+**Validates: Requirements 4.5**
+
+### Property 8: Search Result Validity
+
+*For any* search query, all icons returned by `reader.search(query)` SHALL have an ID that contains the query string (case-insensitive).
+
+**Validates: Requirements 4.6**
+
+### Property 9: Framework Component Body Inclusion
+
+*For any* icon, all framework component outputs (`to_svg()`, `to_react()`, `to_vue()`, `to_svelte()`, `to_solid()`, `to_qwik()`, `to_astro()`) SHALL contain the icon's SVG body.
+
+**Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7**
+
+### Property 10: Special Character Escaping
+
+*For any* SVG body containing special characters (`<`, `>`, `&`, `"`, `'`), the generated framework components SHALL properly escape or handle these characters according to framework conventions.
+
+**Validates: Requirements 7.8**
+
+## Error Handling
+
+### Error Types
+
+| Error | Condition | Information Included |
+|-------|-----------|---------------------|
+| `SetNotFound` | Icon set prefix not in registry | Requested prefix |
+| `IconNotFound` | Icon ID not in set | Prefix and ID |
+| `MissingField` | Required field missing in DX document | Field name |
+| `ParseError` | Failed to parse JSON or DX format | File path, parse error |
+| `ConversionError` | Failed to convert to DX format | Conversion details |
+| `IoError` | File system operation failed | IO error details |
+| `DxError` | DX Serializer error | Serializer error |
+
+### Error Recovery
+
+- Build script continues processing other files on individual file failures
+- Reader returns `None` for missing icons instead of panicking
+- All public APIs return `Result<T, IconError>` for fallible operations
+
+## Testing Strategy
+
+### Unit Tests
+
+Unit tests verify specific examples and edge cases:
+
+1. **Parse known icon set** - Verify ant-design.json parses correctly
+2. **Empty icon set** - Handle icon set with zero icons
+3. **Missing optional fields** - Handle icons without width/height
+4. **Unicode in icon names** - Handle non-ASCII characters
+5. **Large SVG bodies** - Handle icons with complex paths
+
+### Property-Based Tests
+
+Property-based tests verify universal properties across generated inputs:
+
+1. **Round-trip test** - Generate random IconSets, convert to DX and back
+2. **Size reduction test** - Verify DX output is smaller than JSON for all sets
+3. **Search correctness** - Generate random queries, verify all results match
+4. **Lookup correctness** - Generate random prefix/id pairs, verify correct behavior
+
+### Integration Tests
+
+1. **Full build pipeline** - Run build.rs and verify all outputs generated
+2. **Reader initialization** - Verify IconReader loads all embedded data
+3. **Framework generation** - Generate components for sample icons
+
+### Performance Benchmarks
+
+1. **Lookup latency** - Measure time for `reader.get()` calls
+2. **Search latency** - Measure time for `reader.search()` calls
+3. **Initialization time** - Measure `IconReader::new()` time
+4. **Memory usage** - Measure embedded binary size
+
+### Test Configuration
+
+- Property tests: minimum 100 iterations per property
+- Use `proptest` crate for property-based testing
+- Tag format: **Feature: dx-icon-production, Property {number}: {property_text}**
