@@ -145,6 +145,7 @@ impl Provider for RoboHashProvider {
             providers_searched: vec!["robohash".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

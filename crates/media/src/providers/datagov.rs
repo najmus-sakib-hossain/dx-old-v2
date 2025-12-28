@@ -200,6 +200,7 @@ impl Provider for DataGovProvider {
             providers_searched: vec!["datagov".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

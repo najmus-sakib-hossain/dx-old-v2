@@ -152,6 +152,7 @@ impl SearchEngine {
             providers_searched,
             provider_errors,
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 

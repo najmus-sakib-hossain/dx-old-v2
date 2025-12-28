@@ -152,6 +152,7 @@ impl Provider for FreesoundProvider {
             providers_searched: vec!["freesound".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

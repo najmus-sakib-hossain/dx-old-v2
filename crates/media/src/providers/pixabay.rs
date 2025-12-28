@@ -150,6 +150,7 @@ impl Provider for PixabayProvider {
             providers_searched: vec!["pixabay".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }
@@ -229,6 +230,7 @@ impl PixabayProvider {
             providers_searched: vec!["pixabay".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

@@ -2,12 +2,16 @@
 //!
 //! Supports both FREE providers (no API keys) and PREMIUM providers (optional API keys).
 //! Premium providers gracefully degrade when API keys are not configured.
+//!
+//! Includes circuit breaker integration for provider resilience.
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::config::Config;
-use crate::error::Result;
+use crate::engine::{CircuitBreaker, CircuitState};
+use crate::error::{DxError, Result};
 use crate::providers::traits::Provider;
 use crate::providers::{
     // FREE providers (no API key required)
@@ -76,6 +80,7 @@ use crate::types::{MediaType, SearchQuery, SearchResult};
 /// - DPLA: 40M+ American cultural heritage items (free API key)
 pub struct ProviderRegistry {
     providers: HashMap<String, Arc<dyn Provider>>,
+    circuit_breakers: HashMap<String, CircuitBreaker>,
 }
 
 impl std::fmt::Debug for ProviderRegistry {
@@ -91,150 +96,130 @@ impl ProviderRegistry {
     #[must_use]
     pub fn new(config: &Config) -> Self {
         let mut providers: HashMap<String, Arc<dyn Provider>> = HashMap::new();
+        let mut circuit_breakers: HashMap<String, CircuitBreaker> = HashMap::new();
+
+        // Helper to register a provider with its circuit breaker
+        let mut register = |provider: Arc<dyn Provider>| {
+            let name = provider.name().to_string();
+            circuit_breakers.insert(name.clone(), CircuitBreaker::default());
+            providers.insert(name, provider);
+        };
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 1: High-Volume Providers (700M+ assets) - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Openverse - 700M+ images and audio (no API key required)
-        let openverse = OpenverseProvider::new(config);
-        providers.insert(openverse.name().to_string(), Arc::new(openverse));
+        register(Arc::new(OpenverseProvider::new(config)));
 
         // Wikimedia Commons - 92M+ files (no API key required)
-        let wikimedia = WikimediaCommonsProvider::new(config);
-        providers.insert(wikimedia.name().to_string(), Arc::new(wikimedia));
+        register(Arc::new(WikimediaCommonsProvider::new(config)));
 
         // Europeana - 50M+ European cultural heritage items
-        let europeana = EuropeanaProvider::new(config);
-        providers.insert(europeana.name().to_string(), Arc::new(europeana));
+        register(Arc::new(EuropeanaProvider::new(config)));
 
         // DPLA - 40M+ American cultural heritage items (requires API key now)
-        let dpla = DplaProvider::new(config);
-        providers.insert(dpla.name().to_string(), Arc::new(dpla));
+        register(Arc::new(DplaProvider::new(config)));
 
         // Library of Congress - 3M+ public domain images
-        let loc = LibraryOfCongressProvider::new(config);
-        providers.insert(loc.name().to_string(), Arc::new(loc));
+        register(Arc::new(LibraryOfCongressProvider::new(config)));
 
         // Internet Archive - 26M+ media items (images, video, audio, docs)
-        let archive = InternetArchiveProvider::new(config);
-        providers.insert(archive.name().to_string(), Arc::new(archive));
+        register(Arc::new(InternetArchiveProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 2: Museum Providers - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Rijksmuseum - 700K+ Dutch masterpieces (CC0)
-        let rijksmuseum = RijksmuseumProvider::new(config);
-        providers.insert(rijksmuseum.name().to_string(), Arc::new(rijksmuseum));
+        register(Arc::new(RijksmuseumProvider::new(config)));
 
         // Met Museum - 500K+ artworks (no API key required)
-        let met = MetMuseumProvider::new(config);
-        providers.insert(met.name().to_string(), Arc::new(met));
+        register(Arc::new(MetMuseumProvider::new(config)));
 
         // NASA Images - 140K+ space images (no API key required)
-        let nasa = NasaImagesProvider::new(config);
-        providers.insert(nasa.name().to_string(), Arc::new(nasa));
+        register(Arc::new(NasaImagesProvider::new(config)));
 
         // Cleveland Museum - 61K+ artworks (CC0)
-        let cleveland = ClevelandMuseumProvider::new(config);
-        providers.insert(cleveland.name().to_string(), Arc::new(cleveland));
+        register(Arc::new(ClevelandMuseumProvider::new(config)));
 
         // Art Institute of Chicago - 50K+ artworks (CC0)
-        let artic = ArtInstituteChicagoProvider::new(config);
-        providers.insert(artic.name().to_string(), Arc::new(artic));
+        register(Arc::new(ArtInstituteChicagoProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3: 3D & Utility Providers - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Poly Haven - 3.7K+ 3D models, textures, HDRIs (CC0)
-        let polyhaven = PolyHavenProvider::new(config);
-        providers.insert(polyhaven.name().to_string(), Arc::new(polyhaven));
+        register(Arc::new(PolyHavenProvider::new(config)));
 
         // Lorem Picsum - Unlimited placeholder images (no API key required)
-        let picsum = LoremPicsumProvider::new(config);
-        providers.insert(picsum.name().to_string(), Arc::new(picsum));
+        register(Arc::new(LoremPicsumProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3.5: Animal & Avatar Providers - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Dog CEO - 20K+ dog images
-        let dogceo = DogCeoProvider::new(config);
-        providers.insert(dogceo.name().to_string(), Arc::new(dogceo));
+        register(Arc::new(DogCeoProvider::new(config)));
 
         // Cat API - 60K+ cat images
-        let catapi = CatApiProvider::new(config);
-        providers.insert(catapi.name().to_string(), Arc::new(catapi));
+        register(Arc::new(CatApiProvider::new(config)));
 
         // Random Fox - Unlimited fox images
-        let randomfox = RandomFoxProvider::new(config);
-        providers.insert(randomfox.name().to_string(), Arc::new(randomfox));
+        register(Arc::new(RandomFoxProvider::new(config)));
 
         // DiceBear - Unlimited avatar generation (25+ styles)
-        let dicebear = DiceBearProvider::new(config);
-        providers.insert(dicebear.name().to_string(), Arc::new(dicebear));
+        register(Arc::new(DiceBearProvider::new(config)));
 
         // RoboHash - Unlimited robot/monster avatars
-        let robohash = RoboHashProvider::new(config);
-        providers.insert(robohash.name().to_string(), Arc::new(robohash));
+        register(Arc::new(RoboHashProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3.6: Additional Museums - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // V&A Museum - 1.2M+ art and design objects
-        let vanda = VandAMuseumProvider::new(config);
-        providers.insert(vanda.name().to_string(), Arc::new(vanda));
+        register(Arc::new(VandAMuseumProvider::new(config)));
 
         // Walters Art Museum - 25K+ artworks (CC0)
-        let walters = WaltersArtMuseumProvider::new(config);
-        providers.insert(walters.name().to_string(), Arc::new(walters));
+        register(Arc::new(WaltersArtMuseumProvider::new(config)));
 
         // Open Library - 30M+ book covers
-        let openlibrary = OpenLibraryProvider::new(config);
-        providers.insert(openlibrary.name().to_string(), Arc::new(openlibrary));
+        register(Arc::new(OpenLibraryProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3.7: Anime & GIFs - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Waifu.pics - Unlimited anime images and GIFs
-        let waifupics = WaifuPicsProvider::new(config);
-        providers.insert(waifupics.name().to_string(), Arc::new(waifupics));
+        register(Arc::new(WaifuPicsProvider::new(config)));
 
         // Nekos.best - High-quality anime images and GIFs
-        let nekosbest = NekosBestProvider::new(config);
-        providers.insert(nekosbest.name().to_string(), Arc::new(nekosbest));
+        register(Arc::new(NekosBestProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3.8: Cards, Comics & Special - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Scryfall - 80K+ Magic: The Gathering cards
-        let scryfall = ScryfallProvider::new(config);
-        providers.insert(scryfall.name().to_string(), Arc::new(scryfall));
+        register(Arc::new(ScryfallProvider::new(config)));
 
         // xkcd - 2,900+ webcomics
-        let xkcd = XkcdProvider::new(config);
-        providers.insert(xkcd.name().to_string(), Arc::new(xkcd));
+        register(Arc::new(XkcdProvider::new(config)));
 
         // LoremFlickr - Unlimited Flickr CC photos by keyword
-        let loremflickr = LoremFlickrProvider::new(config);
-        providers.insert(loremflickr.name().to_string(), Arc::new(loremflickr));
+        register(Arc::new(LoremFlickrProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 3.9: Data & Document Providers - NO API KEY REQUIRED
         // ═══════════════════════════════════════════════════════════════════
 
         // Data.gov - 300K+ US Government datasets (JSON, CSV, XML)
-        let datagov = DataGovProvider::new(config);
-        providers.insert(datagov.name().to_string(), Arc::new(datagov));
+        register(Arc::new(DataGovProvider::new(config)));
 
         // GitHub - Data files (JSON, CSV, PDF, Excel) from public repos
-        let github = GitHubProvider::new(config);
-        providers.insert(github.name().to_string(), Arc::new(github));
+        register(Arc::new(GitHubProvider::new(config)));
 
         // ═══════════════════════════════════════════════════════════════════
         // TIER 4: PREMIUM Providers - OPTIONAL API KEY (Graceful Degradation)
@@ -243,30 +228,27 @@ impl ProviderRegistry {
         // ═══════════════════════════════════════════════════════════════════
 
         // Unsplash - 5M+ high-quality photos (free API key at unsplash.com/developers)
-        let unsplash = UnsplashProvider::new(config);
-        providers.insert(unsplash.name().to_string(), Arc::new(unsplash));
+        register(Arc::new(UnsplashProvider::new(config)));
 
         // Pexels - 3.5M+ photos & videos (free API key at pexels.com/api)
-        let pexels = PexelsProvider::new(config);
-        providers.insert(pexels.name().to_string(), Arc::new(pexels));
+        register(Arc::new(PexelsProvider::new(config)));
 
         // Pixabay - 4.2M+ images, videos, music (free API key at pixabay.com/api/docs)
-        let pixabay = PixabayProvider::new(config);
-        providers.insert(pixabay.name().to_string(), Arc::new(pixabay));
+        register(Arc::new(PixabayProvider::new(config)));
 
         // Freesound - 600K+ sound effects (free API key at freesound.org/apiv2/apply)
-        let freesound = FreesoundProvider::new(config);
-        providers.insert(freesound.name().to_string(), Arc::new(freesound));
+        register(Arc::new(FreesoundProvider::new(config)));
 
         // Giphy - Millions of GIFs (free API key at developers.giphy.com)
-        let giphy = GiphyProvider::new(config);
-        providers.insert(giphy.name().to_string(), Arc::new(giphy));
+        register(Arc::new(GiphyProvider::new(config)));
 
         // Smithsonian - 4.5M+ CC0 images (free API key at api.si.edu)
-        let smithsonian = SmithsonianProvider::new(config);
-        providers.insert(smithsonian.name().to_string(), Arc::new(smithsonian));
+        register(Arc::new(SmithsonianProvider::new(config)));
 
-        Self { providers }
+        Self {
+            providers,
+            circuit_breakers,
+        }
     }
 
     /// Get a provider by name.
@@ -319,20 +301,72 @@ impl ProviderRegistry {
         self.providers.contains_key(name)
     }
 
-    /// Search a specific provider.
+    /// Get the circuit breaker for a provider.
+    #[must_use]
+    pub fn get_circuit_breaker(&self, name: &str) -> Option<&CircuitBreaker> {
+        self.circuit_breakers.get(name)
+    }
+
+    /// Check if a provider's circuit breaker is open.
+    #[must_use]
+    pub fn is_circuit_open(&self, name: &str) -> bool {
+        self.circuit_breakers
+            .get(name)
+            .map(|cb| cb.state() == CircuitState::Open && !cb.allow_request())
+            .unwrap_or(false)
+    }
+
+    /// Get available providers, excluding those with open circuit breakers.
+    #[must_use]
+    pub fn available_with_circuit_check(&self) -> Vec<Arc<dyn Provider>> {
+        self.providers
+            .iter()
+            .filter(|(name, p)| {
+                p.is_available()
+                    && self
+                        .circuit_breakers
+                        .get(*name)
+                        .map(|cb| cb.allow_request())
+                        .unwrap_or(true)
+            })
+            .map(|(_, p)| p.clone())
+            .collect()
+    }
+
+    /// Search a specific provider with circuit breaker protection.
+    ///
+    /// Returns `DxError::CircuitBreakerOpen` if the provider's circuit is open.
     pub async fn search_provider(
         &self,
         provider_name: &str,
         query: &SearchQuery,
     ) -> Result<SearchResult> {
         let provider =
-            self.get(provider_name).ok_or_else(|| crate::error::DxError::ProviderApi {
+            self.get(provider_name).ok_or_else(|| DxError::ProviderApi {
                 provider: provider_name.to_string(),
                 message: "Provider not found".to_string(),
                 status_code: 404,
             })?;
 
-        provider.search(query).await
+        // Check circuit breaker before making request
+        if let Some(cb) = self.circuit_breakers.get(provider_name) {
+            if !cb.allow_request() {
+                return Err(DxError::circuit_breaker_open(provider_name));
+            }
+        }
+
+        // Execute the search
+        let result = provider.search(query).await;
+
+        // Record success/failure in circuit breaker
+        if let Some(cb) = self.circuit_breakers.get(provider_name) {
+            match &result {
+                Ok(_) => cb.record_success(),
+                Err(_) => cb.record_failure(),
+            }
+        }
+
+        result
     }
 
     /// Search all available providers and aggregate results.
@@ -341,13 +375,15 @@ impl ProviderRegistry {
     /// Uses `FuturesUnordered` for optimal performance - results are processed
     /// as they arrive, and slow providers are timed out after 5 seconds.
     ///
+    /// Circuit breakers are checked before each provider request, and
+    /// success/failure is recorded to manage provider health.
+    ///
     /// # Search Modes
     /// - **Quantity** (default): Early exit after 3x results - FAST but may skip slow providers
     /// - **Quality**: Waits for ALL providers to respond - thorough but slower
     pub async fn search_all(&self, query: &SearchQuery) -> Result<SearchResult> {
         use crate::types::SearchMode;
         use futures::stream::{FuturesUnordered, StreamExt};
-        use std::time::Duration;
 
         let providers = match query.media_type {
             Some(media_type) => self.for_media_type(media_type),
@@ -355,7 +391,7 @@ impl ProviderRegistry {
         };
 
         if providers.is_empty() {
-            return Err(crate::error::DxError::NoResults {
+            return Err(DxError::NoResults {
                 query: query.query.clone(),
             });
         }
@@ -371,29 +407,57 @@ impl ProviderRegistry {
         let early_exit_threshold = query.count * 3;
         let use_early_exit = query.mode.is_quantity();
 
-        // Create a FuturesUnordered for concurrent execution with early returns
-        let mut futures: FuturesUnordered<_> = providers
+        // Filter out providers with open circuit breakers
+        let providers_with_cb: Vec<_> = providers
             .iter()
-            .map(|provider| {
-                let provider = Arc::clone(provider);
+            .filter_map(|p| {
+                let name = p.name();
+                let cb = self.circuit_breakers.get(name)?;
+                if cb.allow_request() {
+                    Some((Arc::clone(p), name.to_string()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        // Track providers skipped due to open circuits
+        let circuit_open_providers: Vec<_> = providers
+            .iter()
+            .filter(|p| {
+                self.circuit_breakers
+                    .get(p.name())
+                    .map(|cb| !cb.allow_request())
+                    .unwrap_or(false)
+            })
+            .map(|p| p.name().to_string())
+            .collect();
+
+        // Create a FuturesUnordered for concurrent execution with early returns
+        let circuit_breakers = &self.circuit_breakers;
+        let mut futures: FuturesUnordered<_> = providers_with_cb
+            .into_iter()
+            .map(|(provider, name)| {
                 let query = query.clone();
                 async move {
-                    let name = provider.name().to_string();
+                    let start = std::time::Instant::now();
                     // Wrap each provider search in a timeout
                     let result =
                         tokio::time::timeout(provider_timeout, provider.search(&query)).await;
 
+                    let elapsed_ms = start.elapsed().as_millis() as u64;
                     let timeout_msg =
                         format!("Provider timed out (>{}s)", provider_timeout.as_secs());
                     match result {
-                        Ok(search_result) => (name, search_result),
+                        Ok(search_result) => (name, search_result, elapsed_ms),
                         Err(_) => (
                             name.clone(),
-                            Err(crate::error::DxError::ProviderApi {
+                            Err(DxError::ProviderApi {
                                 provider: name,
                                 message: timeout_msg,
                                 status_code: 408,
                             }),
+                            elapsed_ms,
                         ),
                     }
                 }
@@ -404,11 +468,29 @@ impl ProviderRegistry {
         let mut all_assets = Vec::new();
         let mut providers_searched = Vec::new();
         let mut provider_errors = Vec::new();
+        let mut provider_timings = std::collections::HashMap::new();
         let mut total_count = 0;
         let mut skipped_slow_providers = 0;
 
-        while let Some((provider_name, result)) = futures.next().await {
+        // Add circuit breaker open errors
+        for name in circuit_open_providers {
+            provider_errors.push((
+                name.clone(),
+                format!("Circuit breaker open - provider temporarily disabled"),
+            ));
+        }
+
+        while let Some((provider_name, result, elapsed_ms)) = futures.next().await {
             providers_searched.push(provider_name.clone());
+            provider_timings.insert(provider_name.clone(), elapsed_ms);
+
+            // Record success/failure in circuit breaker
+            if let Some(cb) = circuit_breakers.get(&provider_name) {
+                match &result {
+                    Ok(_) => cb.record_success(),
+                    Err(_) => cb.record_failure(),
+                }
+            }
 
             match result {
                 Ok(search_result) => {
@@ -448,6 +530,7 @@ impl ProviderRegistry {
             providers_searched,
             provider_errors,
             duration_ms: 0,
+            provider_timings,
         })
     }
 

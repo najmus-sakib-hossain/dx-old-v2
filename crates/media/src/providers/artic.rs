@@ -124,6 +124,7 @@ impl Provider for ArtInstituteChicagoProvider {
             providers_searched: vec!["artic".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

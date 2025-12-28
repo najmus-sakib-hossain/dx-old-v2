@@ -130,6 +130,7 @@ impl Provider for OpenLibraryProvider {
             providers_searched: vec!["openlibrary".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

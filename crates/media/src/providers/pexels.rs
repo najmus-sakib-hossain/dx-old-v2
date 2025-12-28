@@ -134,6 +134,7 @@ impl Provider for PexelsProvider {
             providers_searched: vec!["pexels".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }
@@ -200,6 +201,7 @@ impl PexelsProvider {
             providers_searched: vec!["pexels".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

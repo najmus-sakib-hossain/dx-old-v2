@@ -144,6 +144,7 @@ impl Provider for PolyHavenProvider {
             providers_searched: vec!["polyhaven".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

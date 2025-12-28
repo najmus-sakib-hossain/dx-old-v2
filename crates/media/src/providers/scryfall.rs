@@ -226,6 +226,7 @@ impl Provider for ScryfallProvider {
                 providers_searched: vec![self.name().to_string()],
                 provider_errors: vec![],
                 duration_ms: 0,
+            provider_timings: Default::default(),
             });
         }
 
@@ -246,6 +247,7 @@ impl Provider for ScryfallProvider {
             providers_searched: vec![self.name().to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

@@ -175,6 +175,7 @@ impl Provider for InternetArchiveProvider {
             providers_searched: vec!["archive".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

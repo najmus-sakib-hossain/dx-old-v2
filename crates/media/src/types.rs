@@ -580,22 +580,32 @@ pub enum Orientation {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// Results from a search operation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SearchResult {
     /// The original query.
+    #[serde(default)]
     pub query: String,
     /// Media type searched (None if all types).
+    #[serde(default)]
     pub media_type: Option<MediaType>,
     /// Total results available (across all pages).
+    #[serde(default)]
     pub total_count: usize,
     /// Assets returned in this page.
+    #[serde(default)]
     pub assets: Vec<MediaAsset>,
     /// Providers that were searched.
+    #[serde(default)]
     pub providers_searched: Vec<String>,
     /// Providers that failed (with error messages).
+    #[serde(default)]
     pub provider_errors: Vec<(String, String)>,
     /// Search duration in milliseconds.
+    #[serde(default)]
     pub duration_ms: u64,
+    /// Per-provider timing in milliseconds for debugging.
+    #[serde(default)]
+    pub provider_timings: std::collections::HashMap<String, u64>,
 }
 
 impl SearchResult {
@@ -610,6 +620,7 @@ impl SearchResult {
             providers_searched: Vec::new(),
             provider_errors: Vec::new(),
             duration_ms: 0,
+            provider_timings: std::collections::HashMap::new(),
         }
     }
 
@@ -624,6 +635,7 @@ impl SearchResult {
             providers_searched: Vec::new(),
             provider_errors: Vec::new(),
             duration_ms: 0,
+            provider_timings: std::collections::HashMap::new(),
         }
     }
 
@@ -711,5 +723,120 @@ impl RateLimitConfig {
 impl Default for RateLimitConfig {
     fn default() -> Self {
         Self::new(100, 60) // 100 requests per minute
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// HEALTH CHECK
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Result of a health check for a single provider.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthCheckResult {
+    /// Provider name.
+    pub provider: String,
+    /// Whether the provider is available and responding.
+    pub available: bool,
+    /// Response latency in milliseconds (if available).
+    pub latency_ms: Option<u64>,
+    /// Error message if the check failed.
+    pub error: Option<String>,
+    /// Circuit breaker state.
+    pub circuit_state: String,
+}
+
+impl HealthCheckResult {
+    /// Create a successful health check result.
+    #[must_use]
+    pub fn success(provider: impl Into<String>, latency_ms: u64, circuit_state: &str) -> Self {
+        Self {
+            provider: provider.into(),
+            available: true,
+            latency_ms: Some(latency_ms),
+            error: None,
+            circuit_state: circuit_state.to_string(),
+        }
+    }
+
+    /// Create a failed health check result.
+    #[must_use]
+    pub fn failure(provider: impl Into<String>, error: impl Into<String>, circuit_state: &str) -> Self {
+        Self {
+            provider: provider.into(),
+            available: false,
+            latency_ms: None,
+            error: Some(error.into()),
+            circuit_state: circuit_state.to_string(),
+        }
+    }
+}
+
+/// Comprehensive health report for all providers.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthReport {
+    /// Health check results for each provider.
+    pub providers: Vec<HealthCheckResult>,
+    /// Timestamp when the health check was performed.
+    pub timestamp: DateTime<Utc>,
+    /// Total number of providers checked.
+    pub total_providers: usize,
+    /// Number of healthy providers.
+    pub healthy_count: usize,
+    /// Number of unhealthy providers.
+    pub unhealthy_count: usize,
+    /// Overall health check duration in milliseconds.
+    pub duration_ms: u64,
+}
+
+impl HealthReport {
+    /// Create a new health report.
+    #[must_use]
+    pub fn new(providers: Vec<HealthCheckResult>, duration_ms: u64) -> Self {
+        let total_providers = providers.len();
+        let healthy_count = providers.iter().filter(|p| p.available).count();
+        let unhealthy_count = total_providers - healthy_count;
+
+        Self {
+            providers,
+            timestamp: Utc::now(),
+            total_providers,
+            healthy_count,
+            unhealthy_count,
+            duration_ms,
+        }
+    }
+
+    /// Check if all providers are healthy.
+    #[must_use]
+    pub fn all_healthy(&self) -> bool {
+        self.unhealthy_count == 0
+    }
+
+    /// Get the list of unhealthy providers.
+    #[must_use]
+    pub fn unhealthy_providers(&self) -> Vec<&HealthCheckResult> {
+        self.providers.iter().filter(|p| !p.available).collect()
+    }
+
+    /// Get the list of healthy providers.
+    #[must_use]
+    pub fn healthy_providers(&self) -> Vec<&HealthCheckResult> {
+        self.providers.iter().filter(|p| p.available).collect()
+    }
+
+    /// Get the average latency of healthy providers.
+    #[must_use]
+    pub fn average_latency_ms(&self) -> Option<u64> {
+        let latencies: Vec<u64> = self
+            .providers
+            .iter()
+            .filter_map(|p| p.latency_ms)
+            .collect();
+
+        if latencies.is_empty() {
+            None
+        } else {
+            Some(latencies.iter().sum::<u64>() / latencies.len() as u64)
+        }
     }
 }

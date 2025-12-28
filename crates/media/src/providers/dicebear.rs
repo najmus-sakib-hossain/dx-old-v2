@@ -149,6 +149,7 @@ impl Provider for DiceBearProvider {
             providers_searched: vec!["dicebear".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

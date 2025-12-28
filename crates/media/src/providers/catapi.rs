@@ -117,6 +117,7 @@ impl Provider for CatApiProvider {
             providers_searched: vec!["catapi".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

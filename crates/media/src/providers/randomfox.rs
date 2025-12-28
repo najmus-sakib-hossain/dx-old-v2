@@ -111,6 +111,7 @@ impl Provider for RandomFoxProvider {
             providers_searched: vec!["randomfox".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

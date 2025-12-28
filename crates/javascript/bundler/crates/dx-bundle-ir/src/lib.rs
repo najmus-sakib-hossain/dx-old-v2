@@ -13,12 +13,14 @@ pub struct BinaryIRHeader {
     pub magic: [u8; 4],
     /// Version
     pub version: u32,
-    /// Node count
-    pub node_count: u32,
     /// Nodes offset
     pub nodes_offset: u64,
     /// Strings offset
     pub strings_offset: u64,
+    /// Node count
+    pub node_count: u32,
+    /// Padding for alignment
+    _pad: u32,
 }
 
 impl BinaryIRHeader {
@@ -28,9 +30,10 @@ impl BinaryIRHeader {
         Self {
             magic: Self::MAGIC,
             version: 1,
-            node_count,
             nodes_offset,
             strings_offset,
+            node_count,
+            _pad: 0,
         }
     }
     

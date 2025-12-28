@@ -183,6 +183,7 @@ impl Provider for WikimediaCommonsProvider {
             providers_searched: vec!["wikimedia".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

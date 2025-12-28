@@ -62,19 +62,6 @@ impl PreparedStatement {
     }
 }
 
-impl Value {
-    /// Convert to rusqlite value.
-    pub(crate) fn to_rusqlite(&self) -> rusqlite::types::Value {
-        match self {
-            Value::Null => rusqlite::types::Value::Null,
-            Value::Integer(i) => rusqlite::types::Value::Integer(*i),
-            Value::Real(f) => rusqlite::types::Value::Real(*f),
-            Value::Text(s) => rusqlite::types::Value::Text(s.clone()),
-            Value::Blob(b) => rusqlite::types::Value::Blob(b.clone()),
-        }
-    }
-}
-
 fn row_to_value(row: &Row, idx: usize) -> rusqlite::Result<Value> {
     use rusqlite::types::ValueRef;
 

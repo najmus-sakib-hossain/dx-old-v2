@@ -136,6 +136,7 @@ impl Provider for GiphyProvider {
             providers_searched: vec!["giphy".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

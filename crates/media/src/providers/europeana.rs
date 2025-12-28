@@ -154,6 +154,7 @@ impl Provider for EuropeanaProvider {
             providers_searched: vec!["europeana".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

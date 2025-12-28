@@ -142,6 +142,7 @@ impl Provider for NasaImagesProvider {
             providers_searched: vec!["nasa".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

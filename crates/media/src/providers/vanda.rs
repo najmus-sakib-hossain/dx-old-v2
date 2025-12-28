@@ -122,6 +122,7 @@ impl Provider for VandAMuseumProvider {
             providers_searched: vec!["vanda".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

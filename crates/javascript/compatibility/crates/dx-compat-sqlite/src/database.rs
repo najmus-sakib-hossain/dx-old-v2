@@ -251,7 +251,7 @@ pub enum Value {
 
 impl Value {
     /// Convert to rusqlite value reference.
-    fn to_rusqlite(&self) -> rusqlite::types::Value {
+    pub(crate) fn to_rusqlite(&self) -> rusqlite::types::Value {
         match self {
             Value::Null => rusqlite::types::Value::Null,
             Value::Integer(i) => rusqlite::types::Value::Integer(*i),

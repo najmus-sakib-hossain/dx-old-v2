@@ -108,25 +108,25 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
     - **Property 6: Circuit Breaker Opens After Threshold Failures**
     - **Validates: Requirements 7.1**
 
-  - [ ] 7.3 Integrate CircuitBreaker into ProviderRegistry
+  - [x] 7.3 Integrate CircuitBreaker into ProviderRegistry
     - Wrap each provider with a CircuitBreaker
     - Check circuit before making provider requests
     - Record success/failure after each request
     - Return `DxError::CircuitBreakerOpen` when circuit is open
     - _Requirements: 7.1_
 
-  - [ ] 7.4 Implement health_check() method
+  - [x] 7.4 Implement health_check() method
     - Add `health_check()` to DxMedia facade
     - Test connectivity to each provider with timeout
     - Return `HealthReport` with per-provider status and latency
     - _Requirements: 7.2_
 
-  - [ ] 7.5 Add per-provider timing to SearchResult
+  - [x] 7.5 Add per-provider timing to SearchResult
     - Add `provider_timings: HashMap<String, u64>` field to SearchResult
     - Record timing for each provider during search
     - _Requirements: 7.4_
 
-  - [ ] 7.6 Write property test for timeout resilience
+  - [x] 7.6 Write property test for timeout resilience
     - **Property 7: Timeout Does Not Block Other Providers**
     - **Validates: Requirements 7.3**
 

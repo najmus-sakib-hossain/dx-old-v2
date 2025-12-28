@@ -149,6 +149,7 @@ impl Provider for SmithsonianProvider {
             providers_searched: vec!["smithsonian".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

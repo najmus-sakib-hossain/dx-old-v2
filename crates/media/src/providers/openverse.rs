@@ -88,6 +88,7 @@ impl OpenverseProvider {
             providers_searched: vec!["openverse".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 
@@ -139,6 +140,7 @@ impl OpenverseProvider {
             providers_searched: vec!["openverse".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 

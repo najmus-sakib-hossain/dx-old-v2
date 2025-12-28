@@ -160,6 +160,97 @@ impl DxMedia {
         self.downloader.download_dir()
     }
 
+    /// Perform a health check on all providers.
+    ///
+    /// Tests connectivity to each provider with a timeout and returns
+    /// a comprehensive health report including latency and circuit breaker state.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use dx_media::DxMedia;
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let dx = DxMedia::new()?;
+    /// let report = dx.health_check().await;
+    /// println!("Healthy: {}/{}", report.healthy_count, report.total_providers);
+    /// for provider in report.unhealthy_providers() {
+    ///     println!("  {} - {}", provider.provider, provider.error.as_deref().unwrap_or("unknown"));
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn health_check(&self) -> crate::types::HealthReport {
+        use crate::engine::CircuitState;
+        use crate::types::{HealthCheckResult, HealthReport, SearchQuery};
+        use futures::stream::{FuturesUnordered, StreamExt};
+        use std::time::{Duration, Instant};
+
+        let start = Instant::now();
+        let timeout = Duration::from_secs(5);
+
+        // Get all registered providers
+        let providers = self.registry.all();
+
+        // Create health check futures for each provider
+        let mut futures: FuturesUnordered<_> = providers
+            .iter()
+            .map(|provider| {
+                let provider = std::sync::Arc::clone(provider);
+                let registry = std::sync::Arc::clone(&self.registry);
+                async move {
+                    let name = provider.name().to_string();
+                    let provider_start = Instant::now();
+
+                    // Get circuit breaker state
+                    let circuit_state = registry
+                        .get_circuit_breaker(&name)
+                        .map(|cb| match cb.state() {
+                            CircuitState::Closed => "closed",
+                            CircuitState::Open => "open",
+                            CircuitState::HalfOpen => "half-open",
+                        })
+                        .unwrap_or("unknown");
+
+                    // Check if provider is available (has API key, etc.)
+                    if !provider.is_available() {
+                        return HealthCheckResult::failure(
+                            &name,
+                            "Provider not available (missing API key or disabled)",
+                            circuit_state,
+                        );
+                    }
+
+                    // Try a minimal search to test connectivity
+                    let test_query = SearchQuery::new("test").count(1);
+                    let result = tokio::time::timeout(timeout, provider.search(&test_query)).await;
+
+                    let latency = provider_start.elapsed().as_millis() as u64;
+
+                    match result {
+                        Ok(Ok(_)) => HealthCheckResult::success(&name, latency, circuit_state),
+                        Ok(Err(e)) => HealthCheckResult::failure(&name, e.to_string(), circuit_state),
+                        Err(_) => HealthCheckResult::failure(
+                            &name,
+                            format!("Timeout after {}ms", timeout.as_millis()),
+                            circuit_state,
+                        ),
+                    }
+                }
+            })
+            .collect();
+
+        // Collect all results
+        let mut results = Vec::new();
+        while let Some(result) = futures.next().await {
+            results.push(result);
+        }
+
+        // Sort by provider name for consistent output
+        results.sort_by(|a, b| a.provider.cmp(&b.provider));
+
+        HealthReport::new(results, start.elapsed().as_millis() as u64)
+    }
+
     /// Search all providers AND scrapers concurrently.
     ///
     /// This is the main unified search function that:

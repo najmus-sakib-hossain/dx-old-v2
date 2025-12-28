@@ -136,6 +136,7 @@ impl Provider for UnsplashProvider {
             providers_searched: vec!["unsplash".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }

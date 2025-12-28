@@ -120,6 +120,7 @@ impl Provider for RijksmuseumProvider {
             providers_searched: vec!["rijksmuseum".to_string()],
             provider_errors: vec![],
             duration_ms: 0,
+            provider_timings: Default::default(),
         })
     }
 }
