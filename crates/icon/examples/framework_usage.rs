@@ -1,117 +1,150 @@
-use dx_icon::converters::iconsets::IconSetJson;
-use dx_icon::converters::svgl::SvgIcon;
-use std::path::PathBuf;
+//! Example demonstrating framework component generation with the new Icon API.
+//!
+//! This example shows how to generate framework-specific components
+//! for React, Vue, Svelte, Solid, Qwik, and Astro from icons.
+
+use dx_icon::{icons, Icon};
 
 fn main() {
-    println!("=== Framework Code Generation Test ===\n");
+    println!("=== Framework Code Generation Example ===\n");
 
-    // 1. Test SVGL Conversion
-    println!("1. Testing SVGL Conversion...");
-    let svgl_path = PathBuf::from("inspirations/svgl/static/library/react_light.svg");
-    if svgl_path.exists() {
-        match SvgIcon::from_file(&svgl_path) {
-            Ok(icon) => {
-                println!("   ✓ Loaded SVGL icon: {}", icon.filename);
+    // Initialize the icon reader
+    let mut reader = icons();
 
-                // React
-                let react = icon.to_react_component(true);
-                println!("\n   [React Component Preview]");
-                println!("   {}", react.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    // Get an icon to demonstrate component generation
+    let icon = get_home_icon(&mut reader);
 
-                // Vue
-                let vue = icon.to_vue_component(true);
-                println!("\n   [Vue Component Preview]");
-                println!("   {}", vue.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    println!("📦 Using icon: {}", icon.id);
+    println!("   Body length: {} chars", icon.body.len());
+    println!();
 
-                // Svelte
-                let svelte = icon.to_svelte_component(true);
-                println!("\n   [Svelte Component Preview]");
-                println!("   {}", svelte.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    // 1. Generate SVG
+    println!("1. SVG Output");
+    println!("   -----------");
+    let svg = icon.to_svg(24);
+    print_preview(&svg, 3);
 
-                // React Native
-                let rn = icon.to_react_native_component(true);
-                println!("\n   [React Native Component Preview]");
-                println!("   {}", rn.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    // 2. Generate React Component (TypeScript)
+    println!("\n2. React Component (TypeScript)");
+    println!("   -----------------------------");
+    let react_ts = icon.to_react("HomeIcon", true);
+    print_preview(&react_ts, 10);
 
-                // Qwik
-                let qwik = icon.to_qwik_component(true);
-                println!("\n   [Qwik Component Preview]");
-                println!("   {}", qwik.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    // 3. Generate React Component (JavaScript)
+    println!("\n3. React Component (JavaScript)");
+    println!("   -----------------------------");
+    let react_js = icon.to_react("HomeIcon", false);
+    print_preview(&react_js, 8);
 
-                // Solid
-                let solid = icon.to_solid_component(true);
-                println!("\n   [Solid Component Preview]");
-                println!("   {}", solid.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
+    // 4. Generate Vue Component (TypeScript)
+    println!("\n4. Vue Component (TypeScript)");
+    println!("   ---------------------------");
+    let vue_ts = icon.to_vue(true);
+    print_preview(&vue_ts, 10);
 
-                // Astro
-                let astro = icon.to_astro_component();
-                println!("\n   [Astro Component Preview]");
-                println!("   {}", astro.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                println!("   ...");
-            }
-            Err(e) => println!("   ✗ Failed to load SVGL icon: {}", e),
-        }
-    } else {
-        println!("   ⚠ SVGL test file not found at {:?}", svgl_path);
+    // 5. Generate Vue Component (JavaScript)
+    println!("\n5. Vue Component (JavaScript)");
+    println!("   ---------------------------");
+    let vue_js = icon.to_vue(false);
+    print_preview(&vue_js, 10);
+
+    // 6. Generate Svelte Component
+    println!("\n6. Svelte Component");
+    println!("   -----------------");
+    let svelte = icon.to_svelte();
+    print_preview(&svelte, 8);
+
+    // 7. Generate Solid Component
+    println!("\n7. Solid Component");
+    println!("   ----------------");
+    let solid = icon.to_solid("HomeIcon");
+    print_preview(&solid, 10);
+
+    // 8. Generate Qwik Component
+    println!("\n8. Qwik Component");
+    println!("   ---------------");
+    let qwik = icon.to_qwik("HomeIcon");
+    print_preview(&qwik, 10);
+
+    // 9. Generate Astro Component
+    println!("\n9. Astro Component");
+    println!("   ----------------");
+    let astro = icon.to_astro();
+    print_preview(&astro, 8);
+
+    // Demonstrate with a different icon
+    println!("\n=== Additional Example: Arrow Icon ===\n");
+    
+    if let Some(arrow_icon) = get_arrow_icon(&mut reader) {
+        println!("📦 Using icon: {}", arrow_icon.id);
+        
+        // Show React component
+        println!("\n   React Component:");
+        let arrow_react = arrow_icon.to_react("ArrowRightIcon", true);
+        print_preview(&arrow_react, 8);
     }
 
-    // 2. Test IconSet Conversion
-    println!("\n2. Testing IconSet Conversion...");
-    let json_path = PathBuf::from("inspirations/icon-sets/json/ant-design.json");
-    if json_path.exists() {
-        match IconSetJson::from_file(&json_path) {
-            Ok(iconset) => {
-                println!("   ✓ Loaded IconSet: {}", iconset.info.name);
+    // Demonstrate creating an Icon manually
+    println!("\n=== Manual Icon Creation ===\n");
+    
+    let custom_icon = Icon {
+        id: "custom-star".to_string(),
+        body: r#"<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>"#.to_string(),
+        width: Some(24),
+        height: Some(24),
+    };
 
-                if let Some((name, data)) = iconset.icons.iter().next() {
-                    println!("   ✓ Testing icon: {}", name);
+    println!("📦 Custom icon: {}", custom_icon.id);
+    println!("\n   SVG:");
+    let custom_svg = custom_icon.to_svg(24);
+    print_preview(&custom_svg, 2);
+    
+    println!("\n   React Component:");
+    let custom_react = custom_icon.to_react("StarIcon", true);
+    print_preview(&custom_react, 8);
 
-                    // React
-                    let react = data.to_react_component(name, 32, 32, true);
-                    println!("\n   [React Component Preview]");
-                    println!("   {}", react.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
+    println!("\n✅ Framework generation example complete!");
+}
 
-                    // Vue
-                    let vue = data.to_vue_component(32, 32, true);
-                    println!("\n   [Vue Component Preview]");
-                    println!("   {}", vue.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
+/// Get a home icon from available icon sets
+fn get_home_icon(reader: &mut dx_icon::IconReader) -> Icon {
+    // Try heroicons first, then mdi, then create a fallback
+    if let Some(icon) = reader.get("heroicons", "home") {
+        return icon.clone();
+    }
+    if let Some(icon) = reader.get("mdi", "home") {
+        return icon.clone();
+    }
+    // Fallback icon
+    Icon {
+        id: "home".to_string(),
+        body: r#"<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>"#.to_string(),
+        width: Some(24),
+        height: Some(24),
+    }
+}
 
-                    // React Native
-                    let rn = data.to_react_native_component(name, 32, 32, true);
-                    println!("\n   [React Native Component Preview]");
-                    println!("   {}", rn.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
+/// Get an arrow icon from available icon sets
+fn get_arrow_icon(reader: &mut dx_icon::IconReader) -> Option<Icon> {
+    if let Some(icon) = reader.get("heroicons", "arrow-right") {
+        return Some(icon.clone());
+    }
+    if let Some(icon) = reader.get("mdi", "arrow-right") {
+        return Some(icon.clone());
+    }
+    None
+}
 
-                    // Qwik
-                    let qwik = data.to_qwik_component(name, 32, 32, true);
-                    println!("\n   [Qwik Component Preview]");
-                    println!("   {}", qwik.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
-
-                    // Solid
-                    let solid = data.to_solid_component(name, 32, 32, true);
-                    println!("\n   [Solid Component Preview]");
-                    println!("   {}", solid.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
-
-                    // Astro
-                    let astro = data.to_astro_component(32, 32);
-                    println!("\n   [Astro Component Preview]");
-                    println!("   {}", astro.lines().take(10).collect::<Vec<_>>().join("\n   "));
-                    println!("   ...");
-                }
-            }
-            Err(e) => println!("   ✗ Failed to load IconSet: {}", e),
-        }
-    } else {
-        println!("   ⚠ IconSet test file not found at {:?}", json_path);
+/// Print a preview of the generated code (first N lines)
+fn print_preview(code: &str, max_lines: usize) {
+    let lines: Vec<&str> = code.lines().collect();
+    let show_lines = lines.len().min(max_lines);
+    
+    for line in lines.iter().take(show_lines) {
+        println!("   {}", line);
+    }
+    
+    if lines.len() > max_lines {
+        println!("   ... ({} more lines)", lines.len() - max_lines);
     }
 }

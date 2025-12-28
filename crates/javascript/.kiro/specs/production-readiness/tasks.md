@@ -340,22 +340,22 @@ This implementation plan addresses 24 requirements to achieve production readine
 
 
 - [-] 16. Implement Module Resolution
-  - [-] 16.1 Implement AST-based import parsing
+  - [x] 16.1 Implement AST-based import parsing
     - Use proper parser, not string search
     - _Requirements: 15.1_
-  - [ ] 16.2 Implement actual module compilation
+  - [x] 16.2 Implement actual module compilation
     - Compile modules, not placeholder
     - _Requirements: 15.2_
-  - [ ] 16.3 Implement relative import resolution
+  - [x] 16.3 Implement relative import resolution
     - Resolve ./foo and ../bar correctly
     - _Requirements: 15.3_
-  - [ ] 16.4 Implement package import resolution
+  - [x] 16.4 Implement package import resolution
     - Follow Node.js resolution algorithm
     - _Requirements: 15.4_
-  - [ ] 16.5 Implement conditional exports
+  - [x] 16.5 Implement conditional exports
     - Parse and follow exports field
     - _Requirements: 15.5_
-  - [ ] 16.6 Write property test for module resolution
+  - [-] 16.6 Write property test for module resolution
     - **Property 21: Module Resolution Correctness**
     - **Validates: Requirements 15.3, 15.4, 15.5**
 

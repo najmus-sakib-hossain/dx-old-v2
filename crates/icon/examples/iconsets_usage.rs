@@ -1,103 +1,128 @@
-use dx_icon::converters::iconsets::IconSetJson;
-use std::path::PathBuf;
-use walkdir::WalkDir;
+//! Example demonstrating the new IconReader API for accessing icon sets.
+//!
+//! This example shows how to:
+//! - Initialize the IconReader
+//! - List available icon sets
+//! - Get specific icons by prefix and ID
+//! - Search for icons by name
+//! - Generate framework components
+
+use dx_icon::{icons, Icon};
 
 fn main() {
-    println!("=== Icon-Sets Example ===\n");
+    println!("=== DX Icon Library - IconReader Example ===\n");
 
-    let iconsets_path = PathBuf::from("inspirations/icon-sets/json");
+    // Initialize the icon reader
+    let mut reader = icons();
 
-    println!("Loading icon-sets from: {}\n", iconsets_path.display());
+    // Display statistics
+    println!("📊 Library Statistics:");
+    println!("   Total icon sets: {}", reader.total_sets());
+    println!("   Total icons: {}", reader.total_icons());
+    println!();
 
-    let mut total_sets = 0;
-    let mut total_icons = 0;
-    let mut example_sets = Vec::new();
-
-    // Load all icon-sets
-    for entry in WalkDir::new(&iconsets_path)
-        .max_depth(1)
-        .into_iter()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
-    {
-        match IconSetJson::from_file(entry.path()) {
-            Ok(iconset) => {
-                total_sets += 1;
-                total_icons += iconset.icons.len();
-
-                if example_sets.len() < 5 {
-                    example_sets.push((
-                        iconset.info.name.clone(),
-                        iconset.prefix.clone(),
-                        iconset.icons.len(),
-                        iconset.info.version.clone(),
-                    ));
-                }
-            }
-            Err(e) => {
-                eprintln!("Warning: Failed to parse {}: {}", entry.path().display(), e);
-            }
-        }
-    }
-
-    println!("✓ Loaded {} icon sets with {} total icons\n", total_sets, total_icons);
-
-    // Show example sets
-    println!("Example Icon Sets:");
-    for (i, (name, prefix, count, version)) in example_sets.iter().enumerate() {
+    // List available icon sets
+    println!("📦 Available Icon Sets (first 10):");
+    let sets = reader.list_sets();
+    for (i, entry) in sets.iter().take(10).enumerate() {
         println!(
-            "  {}. {} (prefix: {}, icons: {}, version: {})",
+            "   {}. {} ({}) - {} icons",
             i + 1,
-            name,
-            prefix,
-            count,
-            version.as_deref().unwrap_or("N/A")
+            entry.name,
+            entry.prefix,
+            entry.total
         );
     }
+    if sets.len() > 10 {
+        println!("   ... and {} more sets", sets.len() - 10);
+    }
+    println!();
 
-    // Show detailed example from one specific set
-    println!("\n--- Detailed Example: ant-design.json ---");
-    let antd_path = iconsets_path.join("ant-design.json");
-
-    if let Ok(iconset) = IconSetJson::from_file(&antd_path) {
-        println!("Name: {}", iconset.info.name);
-        println!("Prefix: {}", iconset.prefix);
-        println!("Total Icons: {}", iconset.info.total);
-        println!("Version: {}", iconset.info.version.as_deref().unwrap_or("N/A"));
-
-        if let Some(author) = &iconset.info.author {
-            println!("Author: {}", author.name);
-        }
-
-        if let Some(license) = &iconset.info.license {
-            println!("License: {} ({})", license.title, license.spdx);
-        }
-
-        // Show first few icons
-        println!("\nFirst 5 icons:");
-        let mut icon_names: Vec<_> = iconset.icons.keys().collect();
-        icon_names.sort();
-
-        for (i, icon_name) in icon_names.iter().take(5).enumerate() {
-            if let Some(icon_data) = iconset.icons.get(*icon_name) {
-                println!("  {}. {}", i + 1, icon_name);
-                println!("     Body length: {} chars", icon_data.body.len());
-                if let Some(width) = icon_data.width {
-                    println!("     Width: {}px", width);
-                }
-                if let Some(height) = icon_data.height {
-                    println!("     Height: {}px", height);
-                }
-            }
-        }
+    // Get a specific icon
+    println!("🔍 Getting specific icons:");
+    
+    // Try to get an icon from mdi (Material Design Icons)
+    if let Some(icon) = reader.get("mdi", "home") {
+        println!("   Found mdi:home");
+        println!("   Body length: {} chars", icon.body.len());
+        print_icon_preview(icon);
     } else {
-        println!("Could not load ant-design.json for detailed example");
+        // Try heroicons as fallback
+        if let Some(icon) = reader.get("heroicons", "home") {
+            println!("   Found heroicons:home");
+            println!("   Body length: {} chars", icon.body.len());
+            print_icon_preview(icon);
+        }
+    }
+    println!();
+
+    // Search for icons
+    println!("🔎 Searching for 'arrow' icons:");
+    let results = reader.search("arrow");
+    println!("   Found {} matching icons", results.len());
+    
+    // Show first 5 results
+    for (prefix, icon) in results.iter().take(5) {
+        println!("   - {}:{}", prefix, icon.id);
+    }
+    if results.len() > 5 {
+        println!("   ... and {} more results", results.len() - 5);
+    }
+    println!();
+
+    // Search within a specific set
+    println!("🔎 Searching for 'user' in heroicons:");
+    let heroicons_results = reader.search_in_set("heroicons", "user");
+    println!("   Found {} matching icons", heroicons_results.len());
+    for icon in heroicons_results.iter().take(5) {
+        println!("   - {}", icon.id);
+    }
+    println!();
+
+    // Get a full icon set
+    println!("📁 Loading full icon set:");
+    if let Some(set) = reader.get_set("heroicons") {
+        println!("   Set: {} ({})", set.info.name, set.prefix);
+        println!("   Total icons: {}", set.info.total);
+        println!("   Version: {}", set.info.version.as_deref().unwrap_or("N/A"));
+        println!("   Default height: {}px", set.info.height);
+        
+        // Show first 5 icons
+        println!("   First 5 icons:");
+        for icon in set.icons.iter().take(5) {
+            println!("      - {}", icon.id);
+        }
+    }
+    println!();
+
+    // Generate framework components
+    println!("🎨 Framework Component Generation:");
+    if let Some(icon) = reader.get("heroicons", "home") {
+        // Generate SVG
+        let svg = icon.to_svg(24);
+        println!("   SVG ({} chars):", svg.len());
+        println!("   {}", &svg[..svg.len().min(80)]);
+        println!("   ...");
+        println!();
+
+        // Generate React component
+        let react = icon.to_react("HomeIcon", true);
+        println!("   React TypeScript component ({} chars):", react.len());
+        for line in react.lines().take(5) {
+            println!("   {}", line);
+        }
+        println!("   ...");
     }
 
-    println!("\n--- Statistics ---");
-    println!("Total icon sets: {}", total_sets);
-    println!("Total icons across all sets: {}", total_icons);
-    if total_sets > 0 {
-        println!("Average icons per set: {}", total_icons / total_sets);
-    }
+    println!("\n✅ Example complete!");
+}
+
+fn print_icon_preview(icon: &Icon) {
+    let svg = icon.to_svg(24);
+    let preview = if svg.len() > 60 {
+        format!("{}...", &svg[..60])
+    } else {
+        svg
+    };
+    println!("   SVG preview: {}", preview);
 }

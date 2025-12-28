@@ -4,11 +4,13 @@ pub mod unified;
 pub mod jsx;
 pub mod typescript;
 pub mod es6;
+pub mod compile;
 
 use dx_bundle_core::{ImportMap, ModuleId};
 use dx_bundle_core::error::BundleResult;
 
 pub use unified::UnifiedPipeline;
+pub use compile::{compile_module, CompiledModule, CompileOptions, ModuleFormat};
 
 /// Public transform API
 pub fn transform(

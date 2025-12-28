@@ -9,3 +9,8 @@ license.workspace = true
 dx-bundle-core = { path = "../dx-bundle-core" }
 dx-bundle-scanner = { path = "../dx-bundle-scanner" }
 thiserror.workspace = true
+oxc_allocator.workspace = true
+oxc_parser.workspace = true
+oxc_span.workspace = true
+oxc_ast.workspace = true
+regex-lite = "0.1"

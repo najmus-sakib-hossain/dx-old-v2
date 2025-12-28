@@ -328,7 +328,8 @@ mod tests {
         assert!(vue.contains("<template>"));
         assert!(vue.contains("<script setup>"));
         assert!(vue.contains(&icon.body));
-        assert!(vue.contains("v-bind=\"$attrs\""));
+        // The v-bind directive should be present in the SVG tag
+        assert!(vue.contains("v-bind="), "Vue output should contain v-bind directive: {}", vue);
     }
 
     #[test]

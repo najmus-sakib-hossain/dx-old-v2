@@ -47,7 +47,16 @@ impl BundleError {
         Self::ModuleNotFound { path: path.into() }
     }
     
-    pub fn parse_error(file: impl Into<PathBuf>, line: u32, column: u32, message: impl Into<String>) -> Self {
+    pub fn parse_error(message: impl Into<String>) -> Self {
+        Self::ParseError {
+            file: PathBuf::new(),
+            line: 0,
+            column: 0,
+            message: message.into(),
+        }
+    }
+    
+    pub fn parse_error_at(file: impl Into<PathBuf>, line: u32, column: u32, message: impl Into<String>) -> Self {
         Self::ParseError {
             file: file.into(),
             line,
@@ -66,6 +75,13 @@ impl BundleError {
     
     pub fn cache_corruption(message: impl Into<String>) -> Self {
         Self::CacheCorruption { message: message.into() }
+    }
+    
+    pub fn resolution_failed(specifier: impl Into<String>, from: impl Into<PathBuf>) -> Self {
+        Self::ResolutionFailed {
+            specifier: specifier.into(),
+            from: from.into(),
+        }
     }
 }
 
