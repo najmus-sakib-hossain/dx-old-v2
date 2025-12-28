@@ -19,21 +19,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::core::color::{color::Argb, format_argb_as_oklch, theme::ThemeBuilder};
-
-#[allow(dead_code)]
-mod style_generated {
-    #![allow(
-        dead_code,
-        unused_imports,
-        non_snake_case,
-        clippy::all,
-        unsafe_op_in_unsafe_fn,
-        mismatched_lifetime_syntaxes
-    )]
-    include!(concat!(env!("OUT_DIR"), "/style_generated.rs"));
-}
-// NOTE: Temporarily commented for binary module testing
-// use style_generated::style_schema;
+use crate::serializer::StyleConfig;
 
 const DX_FONT_TOKENS: &[(&str, &str)] = &[
     ("font-sans", "Geist, sans-serif"),
@@ -90,93 +76,80 @@ pub struct ThemeDefinition {
 
 impl StyleEngine {
     pub fn load_from_disk() -> Result<Self, Box<dyn std::error::Error>> {
-        let override_path = std::env::var("DX_STYLE_BIN").ok();
+        let override_path = std::env::var("DX_STYLE_DXM").ok();
         let path_buf;
         let path = if let Some(p) = override_path.as_deref() {
             path_buf = std::path::PathBuf::from(p);
             &path_buf
         } else {
-            Path::new(".dx/style/style.bin")
+            Path::new(".dx/style/style.dxm")
         };
-        let _ = path; // Suppress unused warning
-        // Temporarily disabled - requires generated flatbuffer schema
-        return Err("FlatBuffer schema not available - use binary modules directly".into());
 
-        /* COMMENTED OUT - Requires style_schema from flatbuffer
+        // Read the DX Machine format file
         let file = File::open(path)?;
         let mmap = unsafe { Mmap::map(&file)? };
-        let config = flatbuffers::root::<style_schema::Config>(&mmap)
-            .map_err(|e| format!("Failed to parse style.bin: {}", e))?;
+        
+        // Deserialize using DX Serializer
+        let config = StyleConfig::from_binary(&mmap)
+            .map_err(|e| format!("Failed to parse style.dxm: {}", e))?;
+
+        // Build precompiled styles from static styles
         let mut precompiled = AHashMap::new();
-        if let Some(styles) = config.styles() {
-            for style in styles {
-                let name = style.name();
-                let css = style.css();
-                if name.is_empty() || css.is_empty() {
-                    continue;
-                }
-                precompiled.insert(
-                    name.to_string(),
-                    css.trim_end().trim_end_matches(';').to_string(),
-                );
+        for (name, css) in &config.static_styles {
+            if name.is_empty() || css.is_empty() {
+                continue;
             }
+            precompiled.insert(
+                name.clone(),
+                css.trim_end().trim_end_matches(';').to_string(),
+            );
         }
-        if let Some(dynamics) = config.dynamics() {
-            for dynamic in dynamics {
-                if let Some(values) = dynamic.values() {
-                    for value in values {
-                        let key = dynamic.key();
-                        let suffix = value.suffix();
-                        let property = dynamic.property();
-                        let value_str = value.value();
-                        let name = if suffix.is_empty() {
-                            key.to_string()
-                        } else {
-                            format!("{}-{}", key, suffix)
-                        };
-                        if !name.is_empty() {
-                            let css = format!(
-                                "{}: {}",
-                                property,
-                                value_str.trim_end().trim_end_matches(';')
-                            );
-                            precompiled.insert(name, css);
-                        }
-                    }
+
+        // Add dynamic styles to precompiled
+        for (key, entry) in &config.dynamic_styles {
+            for (suffix, value) in &entry.values {
+                let name = if suffix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{}-{}", key, suffix)
+                };
+                if !name.is_empty() {
+                    let css = format!(
+                        "{}: {}",
+                        entry.property,
+                        value.trim_end().trim_end_matches(';')
+                    );
+                    precompiled.insert(name, css);
                 }
             }
         }
-        let screens = config.screens().map_or_else(AHashMap::new, |s| {
-            s.iter()
-                .map(|scr| (scr.name().to_string(), scr.value().to_string()))
-                .collect()
-        });
-        let states = config.states().map_or_else(AHashMap::new, |s| {
-            s.iter()
-                .map(|st| (st.name().to_string(), st.value().to_string()))
-                .collect()
-        });
-        let container_queries = config.container_queries().map_or_else(AHashMap::new, |c| {
-            c.iter()
-                .map(|cq| (cq.name().to_string(), cq.value().to_string()))
-                .collect()
-        });
-        let colors = config.colors().map_or_else(AHashMap::new, |c| {
-            c.iter()
-                .map(|col| (col.name().to_string(), col.value().to_string()))
-                .collect()
-        });
-        let generators: Option<Vec<GeneratorMeta>> = config.generators().map(|gen_list| {
-            gen_list
-                .iter()
-                .map(|g| GeneratorMeta {
-                    prefix: g.prefix().to_string(),
-                    property: g.property().to_string(),
-                    multiplier: g.multiplier(),
-                    unit: g.unit().to_string(),
-                })
-                .collect()
-        });
+
+        // Convert screens
+        let screens: AHashMap<String, String> = config.screens.into_iter().collect();
+
+        // Convert states
+        let states: AHashMap<String, String> = config.states.into_iter().collect();
+
+        // Convert container queries
+        let container_queries: AHashMap<String, String> = config.container_queries.into_iter().collect();
+
+        // Convert colors
+        let colors: AHashMap<String, String> = config.colors.into_iter().collect();
+
+        // Convert generators
+        let generators: Option<Vec<GeneratorMeta>> = if config.generators.is_empty() {
+            None
+        } else {
+            Some(
+                config.generators.iter().map(|g| GeneratorMeta {
+                    prefix: g.prefix.clone(),
+                    property: g.property.clone(),
+                    multiplier: g.multiplier,
+                    unit: g.unit.clone(),
+                }).collect()
+            )
+        };
+
         let generator_map = generators.as_ref().map(|vec| {
             let mut m = AHashMap::new();
             for (i, g) in vec.iter().enumerate() {
@@ -184,63 +157,28 @@ impl StyleEngine {
             }
             m
         });
-        let properties = config.properties().map_or_else(Vec::new, |plist| {
-            plist
-                .iter()
-                .map(|p| PropertyMeta {
-                    name: p.name().to_string(),
-                    syntax: p.syntax().unwrap_or("").to_string(),
-                    inherits: p.inherits(),
-                    initial: p.initial().unwrap_or("").to_string(),
-                })
-                .collect()
-        });
-        let themes = config.themes().map_or_else(Vec::new, |tlist| {
-            tlist
-                .iter()
-                .map(|theme| {
-                    let name = theme.name().to_string();
-                    let tokens = theme.tokens().map_or_else(Vec::new, |tok_list| {
-                        tok_list
-                            .iter()
-                            .map(|token| (token.name().to_string(), token.value().to_string()))
-                            .collect()
-                    });
-                    ThemeDefinition { name, tokens }
-                })
-                .collect()
-        });
-        let theme_lookup = themes
-            .iter()
-            .enumerate()
-            .map(|(idx, theme)| (theme.name.clone(), idx))
-            .collect();
-        let property_css = {
-            if properties.is_empty() {
-                String::new()
-            } else {
-                let mut out = String::new();
-                for p in &properties {
-                    use std::fmt::Write as _;
-                    let _ = writeln!(out, "@property {} {{", p.name);
-                    if !p.syntax.is_empty() {
-                        let _ = writeln!(out, "  syntax: \"{}\";", p.syntax);
-                    }
-                    let _ = writeln!(
-                        out,
-                        "  inherits: {};",
-                        if p.inherits { "true" } else { "false" }
-                    );
-                    if !p.initial.is_empty() {
-                        let _ = writeln!(out, "  initial-value: {};", p.initial);
-                    }
-                    let _ = writeln!(out, "}}\n");
-                }
-                out
-            }
+
+        // Properties and themes are not yet stored in StyleConfig
+        // These will be added in a future iteration
+        let properties: Vec<PropertyMeta> = Vec::new();
+        let themes: Vec<ThemeDefinition> = Vec::new();
+        let theme_lookup: AHashMap<String, usize> = AHashMap::new();
+
+        // Generate property CSS (empty for now since properties aren't loaded)
+        let property_css = String::new();
+
+        let base_layer_raw = if config.base_css.is_empty() {
+            None
+        } else {
+            Some(config.base_css.clone())
         };
-        let base_layer_raw = config.base_css().map(|s| s.to_string());
-        let property_layer_raw = config.property_css().map(|s| s.to_string());
+
+        let property_layer_raw = if config.property_css.is_empty() {
+            None
+        } else {
+            Some(config.property_css.clone())
+        };
+
         Ok(Self {
             precompiled,
             _mmap: Arc::new(mmap),
@@ -257,12 +195,11 @@ impl StyleEngine {
             base_layer_raw,
             property_layer_raw,
         })
-        */ // End of commented flatbuffer code
     }
 
     pub fn empty() -> Self {
-        let override_path = std::env::var("DX_STYLE_BIN").ok();
-        let default_path = override_path.as_deref().unwrap_or(".dx/style/style.bin");
+        let override_path = std::env::var("DX_STYLE_DXM").ok();
+        let default_path = override_path.as_deref().unwrap_or(".dx/style/style.dxm");
         let file = File::options().read(true).write(false).create(true).open(default_path).ok();
         let mmap = file.and_then(|f| unsafe { Mmap::map(&f).ok() });
         fn anon_read_only_mmap() -> Mmap {

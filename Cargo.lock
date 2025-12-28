@@ -2206,8 +2206,7 @@ dependencies = [
  "colored 3.0.0",
  "criterion",
  "cssparser 0.35.0",
- "flatbuffers",
- "flatc-rust",
+ "dx-serializer",
  "float-cmp 0.9.0",
  "image",
  "indexmap",
@@ -2220,6 +2219,7 @@ dependencies = [
  "notify 8.2.0",
  "notify-debouncer-full",
  "once_cell",
+ "proptest",
  "rayon",
  "regex",
  "reqwest 0.12.25",
@@ -2920,25 +2920,6 @@ name = "find-msvc-tools"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3076410a55c90011c298b04d0cfa770b00fa04e1e3c97d3f6c9de105a03844"
-
-[[package]]
-name = "flatbuffers"
-version = "25.9.23"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09b6620799e7340ebd9968d2e0708eb82cf1971e9a16821e2091b6d6e475eed5"
-dependencies = [
- "bitflags 2.10.0",
- "rustc_version",
-]
-
-[[package]]
-name = "flatc-rust"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57e61227926ef5b237af48bee74394cc4a5a221ebd10c5147a98e612f207851d"
-dependencies = [
- "log",
-]
 
 [[package]]
 name = "flate2"

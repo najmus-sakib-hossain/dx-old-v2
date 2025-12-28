@@ -185,109 +185,367 @@ fn lower_binary_expression(ctx: &mut ExprContext, bin: &BinaryExpression) -> DxR
     let left = lower_expr(ctx, &bin.left)?;
     let right = lower_expr(ctx, &bin.right)?;
 
-    let op_kind = match bin.operator {
-        BinaryOperator::Addition => BinOpKind::Add,
-        BinaryOperator::Subtraction => BinOpKind::Sub,
-        BinaryOperator::Multiplication => BinOpKind::Mul,
-        BinaryOperator::Division => BinOpKind::Div,
-        BinaryOperator::Remainder => BinOpKind::Mod,
-        BinaryOperator::Equality => BinOpKind::Eq,
-        BinaryOperator::Inequality => BinOpKind::Ne,
-        BinaryOperator::LessThan => BinOpKind::Lt,
-        BinaryOperator::LessEqualThan => BinOpKind::Le,
-        BinaryOperator::GreaterThan => BinOpKind::Gt,
-        BinaryOperator::GreaterEqualThan => BinOpKind::Ge,
-        BinaryOperator::StrictEquality => BinOpKind::Eq,
-        BinaryOperator::StrictInequality => BinOpKind::Ne,
-        _ => {
-            // Unsupported operator - return left operand
-            return Ok(left);
-        }
-    };
-
-    let dest = ctx.builder.add_local("_binop".to_string(), Type::Primitive(PrimitiveType::F64));
-    ctx.builder.emit(TypedInstruction::BinOp {
-        dest,
-        op: op_kind,
-        left,
-        right,
-        op_type: PrimitiveType::F64,
-    });
-    Ok(dest)
-}
-
-fn lower_unary_expression(ctx: &mut ExprContext, unary: &UnaryExpression) -> DxResult<LocalId> {
-    let operand = lower_expr(ctx, &unary.argument)?;
-
-    match unary.operator {
-        UnaryOperator::UnaryNegation => {
-            // -x => 0 - x
-            let zero =
-                ctx.builder.add_local("_zero".to_string(), Type::Primitive(PrimitiveType::F64));
-            ctx.builder.emit(TypedInstruction::Const {
-                dest: zero,
-                value: Constant::F64(0.0),
-            });
-
-            let dest =
-                ctx.builder.add_local("_neg".to_string(), Type::Primitive(PrimitiveType::F64));
+    match bin.operator {
+        // Arithmetic operators
+        BinaryOperator::Addition => {
+            let dest = ctx.builder.add_local("_add".to_string(), Type::Any);
             ctx.builder.emit(TypedInstruction::BinOp {
                 dest,
-                op: BinOpKind::Sub,
-                left: zero,
-                right: operand,
+                op: BinOpKind::Add,
+                left,
+                right,
                 op_type: PrimitiveType::F64,
             });
             Ok(dest)
         }
-        UnaryOperator::UnaryPlus => {
-            // +x => just return x (numeric conversion)
-            Ok(operand)
-        }
-        UnaryOperator::LogicalNot => {
-            // !x => x == false
-            let false_val = ctx
-                .builder
-                .add_local("_false".to_string(), Type::Primitive(PrimitiveType::Bool));
-            ctx.builder.emit(TypedInstruction::Const {
-                dest: false_val,
-                value: Constant::Bool(false),
-            });
-
-            let dest =
-                ctx.builder.add_local("_not".to_string(), Type::Primitive(PrimitiveType::Bool));
+        BinaryOperator::Subtraction => {
+            let dest = ctx.builder.add_local("_sub".to_string(), Type::Primitive(PrimitiveType::F64));
             ctx.builder.emit(TypedInstruction::BinOp {
                 dest,
-                op: BinOpKind::Eq,
-                left: operand,
-                right: false_val,
-                op_type: PrimitiveType::Bool,
+                op: BinOpKind::Sub,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
             });
             Ok(dest)
         }
-        UnaryOperator::Typeof => {
-            // typeof x => return string "number", "string", etc.
-            let dest = ctx
-                .builder
-                .add_local("_typeof".to_string(), Type::Primitive(PrimitiveType::String));
-            ctx.builder.emit(TypedInstruction::TypeOf {
+        BinaryOperator::Multiplication => {
+            let dest = ctx.builder.add_local("_mul".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::BinOp {
                 dest,
-                operand,
+                op: BinOpKind::Mul,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
             });
             Ok(dest)
         }
-        UnaryOperator::Void => {
-            // void x => always undefined
-            let dest = ctx.builder.add_local("_void".to_string(), Type::Any);
-            ctx.builder.emit(TypedInstruction::Const {
+        BinaryOperator::Division => {
+            let dest = ctx.builder.add_local("_div".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::BinOp {
                 dest,
-                value: Constant::Undefined,
+                op: BinOpKind::Div,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
             });
             Ok(dest)
+        }
+        BinaryOperator::Remainder => {
+            let dest = ctx.builder.add_local("_mod".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::BinOp {
+                dest,
+                op: BinOpKind::Mod,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::Exponential => {
+            let dest = ctx.builder.add_local("_exp".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::Exponentiate {
+                dest,
+                base: left,
+                exponent: right,
+            });
+            Ok(dest)
+        }
+
+        // Comparison operators (loose equality)
+        BinaryOperator::Equality => {
+            let dest = ctx.builder.add_local("_eq".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::LooseEqual {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::Inequality => {
+            let dest = ctx.builder.add_local("_ne".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::LooseNotEqual {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+
+        // Comparison operators (strict equality)
+        BinaryOperator::StrictEquality => {
+            let dest = ctx.builder.add_local("_seq".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::StrictEqual {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::StrictInequality => {
+            let dest = ctx.builder.add_local("_sne".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::StrictNotEqual {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+
+        // Relational operators
+        BinaryOperator::LessThan => {
+            let dest = ctx.builder.add_local("_lt".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::BinOp {
+                dest,
+                op: BinOpKind::Lt,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::LessEqualThan => {
+            let dest = ctx.builder.add_local("_le".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::BinOp {
+                dest,
+                op: BinOpKind::Le,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::GreaterThan => {
+            let dest = ctx.builder.add_local("_gt".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::BinOp {
+                dest,
+                op: BinOpKind::Gt,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::GreaterEqualThan => {
+            let dest = ctx.builder.add_local("_ge".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::BinOp {
+                dest,
+                op: BinOpKind::Ge,
+                left,
+                right,
+                op_type: PrimitiveType::F64,
+            });
+            Ok(dest)
+        }
+
+        // Bitwise operators
+        BinaryOperator::BitwiseAnd => {
+            let dest = ctx.builder.add_local("_band".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::BitwiseAnd {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::BitwiseOR => {
+            let dest = ctx.builder.add_local("_bor".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::BitwiseOr {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::BitwiseXOR => {
+            let dest = ctx.builder.add_local("_bxor".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::BitwiseXor {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::ShiftLeft => {
+            let dest = ctx.builder.add_local("_shl".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::ShiftLeft {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::ShiftRight => {
+            let dest = ctx.builder.add_local("_shr".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::ShiftRight {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::ShiftRightZeroFill => {
+            let dest = ctx.builder.add_local("_shru".to_string(), Type::Primitive(PrimitiveType::I32));
+            ctx.builder.emit(TypedInstruction::ShiftRightUnsigned {
+                dest,
+                left,
+                right,
+            });
+            Ok(dest)
+        }
+
+        // instanceof and in operators
+        BinaryOperator::Instanceof => {
+            let dest = ctx.builder.add_local("_instanceof".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::InstanceOf {
+                dest,
+                object: left,
+                constructor: right,
+            });
+            Ok(dest)
+        }
+        BinaryOperator::In => {
+            let dest = ctx.builder.add_local("_in".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::In {
+                dest,
+                property: left,
+                object: right,
+            });
+            Ok(dest)
+        }
+    }
+}
+
+fn lower_unary_expression(ctx: &mut ExprContext, unary: &UnaryExpression) -> DxResult<LocalId> {
+    match unary.operator {
+        UnaryOperator::Delete => {
+            // delete obj.prop or delete obj[key]
+            // Need to handle the argument specially
+            match &unary.argument {
+                Expression::StaticMemberExpression(member) => {
+                    let obj = lower_expr(ctx, &member.object)?;
+                    let prop = member.property.name.to_string();
+                    let dest = ctx.builder.add_local("_delete".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::Delete {
+                        dest,
+                        object: obj,
+                        property: prop,
+                    });
+                    Ok(dest)
+                }
+                Expression::ComputedMemberExpression(member) => {
+                    let obj = lower_expr(ctx, &member.object)?;
+                    let key = lower_expr(ctx, &member.expression)?;
+                    let dest = ctx.builder.add_local("_delete".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::DeleteComputed {
+                        dest,
+                        object: obj,
+                        key,
+                    });
+                    Ok(dest)
+                }
+                _ => {
+                    // delete on non-member expression always returns true
+                    let dest = ctx.builder.add_local("_delete".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::Const {
+                        dest,
+                        value: Constant::Bool(true),
+                    });
+                    Ok(dest)
+                }
+            }
         }
         _ => {
-            // Unsupported unary operator
-            Ok(operand)
+            // For other unary operators, evaluate the operand first
+            let operand = lower_expr(ctx, &unary.argument)?;
+
+            match unary.operator {
+                UnaryOperator::UnaryNegation => {
+                    // -x => 0 - x
+                    let zero =
+                        ctx.builder.add_local("_zero".to_string(), Type::Primitive(PrimitiveType::F64));
+                    ctx.builder.emit(TypedInstruction::Const {
+                        dest: zero,
+                        value: Constant::F64(0.0),
+                    });
+
+                    let dest =
+                        ctx.builder.add_local("_neg".to_string(), Type::Primitive(PrimitiveType::F64));
+                    ctx.builder.emit(TypedInstruction::BinOp {
+                        dest,
+                        op: BinOpKind::Sub,
+                        left: zero,
+                        right: operand,
+                        op_type: PrimitiveType::F64,
+                    });
+                    Ok(dest)
+                }
+                UnaryOperator::UnaryPlus => {
+                    // +x => convert to number
+                    // For now, just return x (numeric conversion happens at runtime)
+                    Ok(operand)
+                }
+                UnaryOperator::LogicalNot => {
+                    // !x => convert to boolean and negate
+                    // First convert to boolean
+                    let bool_val = ctx.builder.add_local("_tobool".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::ToBool {
+                        dest: bool_val,
+                        src: operand,
+                    });
+                    
+                    // Then negate: !bool_val is equivalent to bool_val == false
+                    let false_val = ctx
+                        .builder
+                        .add_local("_false".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::Const {
+                        dest: false_val,
+                        value: Constant::Bool(false),
+                    });
+
+                    let dest =
+                        ctx.builder.add_local("_not".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    ctx.builder.emit(TypedInstruction::StrictEqual {
+                        dest,
+                        left: bool_val,
+                        right: false_val,
+                    });
+                    Ok(dest)
+                }
+                UnaryOperator::BitwiseNot => {
+                    // ~x => bitwise NOT
+                    let dest = ctx.builder.add_local("_bnot".to_string(), Type::Primitive(PrimitiveType::I32));
+                    ctx.builder.emit(TypedInstruction::BitwiseNot {
+                        dest,
+                        operand,
+                    });
+                    Ok(dest)
+                }
+                UnaryOperator::Typeof => {
+                    // typeof x => return string "number", "string", etc.
+                    let dest = ctx
+                        .builder
+                        .add_local("_typeof".to_string(), Type::Primitive(PrimitiveType::String));
+                    ctx.builder.emit(TypedInstruction::TypeOf {
+                        dest,
+                        operand,
+                    });
+                    Ok(dest)
+                }
+                UnaryOperator::Void => {
+                    // void x => always undefined (but still evaluate x for side effects)
+                    let dest = ctx.builder.add_local("_void".to_string(), Type::Any);
+                    ctx.builder.emit(TypedInstruction::Const {
+                        dest,
+                        value: Constant::Undefined,
+                    });
+                    Ok(dest)
+                }
+                UnaryOperator::Delete => {
+                    // Already handled above
+                    unreachable!()
+                }
+            }
         }
     }
 }
@@ -296,41 +554,128 @@ fn lower_logical_expression(
     ctx: &mut ExprContext,
     logical: &LogicalExpression,
 ) -> DxResult<LocalId> {
+    // Evaluate left operand first
     let left = lower_expr(ctx, &logical.left)?;
 
     match logical.operator {
         LogicalOperator::And => {
-            // left && right
-            let right = lower_expr(ctx, &logical.right)?;
-            let dest =
-                ctx.builder.add_local("_and".to_string(), Type::Primitive(PrimitiveType::Bool));
-            ctx.builder.emit(TypedInstruction::BinOp {
-                dest,
-                op: BinOpKind::And,
-                left,
-                right,
-                op_type: PrimitiveType::Bool,
+            // Short-circuit AND: left && right
+            // If left is falsy, return left without evaluating right
+            // If left is truthy, evaluate and return right
+            
+            // Create result local to hold the final value
+            let result = ctx.builder.add_local("_and_result".to_string(), Type::Any);
+            
+            // Create blocks for short-circuit evaluation
+            let eval_right_block = ctx.builder.new_block();
+            let merge_block = ctx.builder.new_block();
+            
+            // Convert left to boolean for branching
+            let left_bool = ctx.builder.add_local("_left_bool".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::ToBool {
+                dest: left_bool,
+                src: left,
             });
-            Ok(dest)
+            
+            // Copy left to result (in case we short-circuit)
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: left });
+            
+            // Branch: if left is truthy, evaluate right; otherwise skip to merge
+            ctx.builder.set_terminator(Terminator::Branch {
+                condition: left_bool,
+                then_block: eval_right_block,
+                else_block: merge_block,
+            });
+            
+            // Eval right block - evaluate right operand and store in result
+            ctx.builder.switch_to_block(eval_right_block);
+            let right = lower_expr(ctx, &logical.right)?;
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: right });
+            ctx.builder.set_terminator(Terminator::Goto(merge_block));
+            
+            // Continue from merge block
+            ctx.builder.switch_to_block(merge_block);
+            
+            Ok(result)
         }
         LogicalOperator::Or => {
-            // left || right
-            let right = lower_expr(ctx, &logical.right)?;
-            let dest =
-                ctx.builder.add_local("_or".to_string(), Type::Primitive(PrimitiveType::Bool));
-            ctx.builder.emit(TypedInstruction::BinOp {
-                dest,
-                op: BinOpKind::Or,
-                left,
-                right,
-                op_type: PrimitiveType::Bool,
+            // Short-circuit OR: left || right
+            // If left is truthy, return left without evaluating right
+            // If left is falsy, evaluate and return right
+            
+            // Create result local to hold the final value
+            let result = ctx.builder.add_local("_or_result".to_string(), Type::Any);
+            
+            // Create blocks for short-circuit evaluation
+            let eval_right_block = ctx.builder.new_block();
+            let merge_block = ctx.builder.new_block();
+            
+            // Convert left to boolean for branching
+            let left_bool = ctx.builder.add_local("_left_bool".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::ToBool {
+                dest: left_bool,
+                src: left,
             });
-            Ok(dest)
+            
+            // Copy left to result (in case we short-circuit)
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: left });
+            
+            // Branch: if left is truthy, skip to merge; otherwise evaluate right
+            ctx.builder.set_terminator(Terminator::Branch {
+                condition: left_bool,
+                then_block: merge_block,
+                else_block: eval_right_block,
+            });
+            
+            // Eval right block - evaluate right operand and store in result
+            ctx.builder.switch_to_block(eval_right_block);
+            let right = lower_expr(ctx, &logical.right)?;
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: right });
+            ctx.builder.set_terminator(Terminator::Goto(merge_block));
+            
+            // Continue from merge block
+            ctx.builder.switch_to_block(merge_block);
+            
+            Ok(result)
         }
         LogicalOperator::Coalesce => {
-            // left ?? right (nullish coalescing)
-            // For now, just return left
-            Ok(left)
+            // Nullish coalescing: left ?? right
+            // If left is null or undefined, return right; otherwise return left
+            
+            // Create result local to hold the final value
+            let result = ctx.builder.add_local("_coalesce_result".to_string(), Type::Any);
+            
+            // Create blocks for nullish coalescing
+            let eval_right_block = ctx.builder.new_block();
+            let merge_block = ctx.builder.new_block();
+            
+            // Check if left is nullish (null or undefined)
+            let is_nullish = ctx.builder.add_local("_is_nullish".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::IsNullish {
+                dest: is_nullish,
+                src: left,
+            });
+            
+            // Copy left to result (in case left is not nullish)
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: left });
+            
+            // Branch: if left is nullish, evaluate right; otherwise skip to merge
+            ctx.builder.set_terminator(Terminator::Branch {
+                condition: is_nullish,
+                then_block: eval_right_block,
+                else_block: merge_block,
+            });
+            
+            // Eval right block - evaluate right operand and store in result
+            ctx.builder.switch_to_block(eval_right_block);
+            let right = lower_expr(ctx, &logical.right)?;
+            ctx.builder.emit(TypedInstruction::Copy { dest: result, src: right });
+            ctx.builder.set_terminator(Terminator::Goto(merge_block));
+            
+            // Continue from merge block
+            ctx.builder.switch_to_block(merge_block);
+            
+            Ok(result)
         }
     }
 }

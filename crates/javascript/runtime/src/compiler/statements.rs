@@ -283,7 +283,7 @@ impl StatementLowerer {
             builder: &mut self.builder,
             variables: &mut self.variables,
         };
-        let _condition = lower_expr(&mut ctx, &if_stmt.test)?;
+        let condition = lower_expr(&mut ctx, &if_stmt.test)?;
 
         // Create blocks
         let then_block = self.builder.new_block();
@@ -294,10 +294,15 @@ impl StatementLowerer {
         };
         let merge_block = self.builder.new_block();
 
-        // Emit branch (simplified - always takes then for now)
-        self.builder.switch_to_block(then_block);
+        // Emit conditional branch based on condition
+        self.builder.set_terminator(Terminator::Branch {
+            condition,
+            then_block,
+            else_block: else_block.unwrap_or(merge_block),
+        });
 
         // Lower then branch
+        self.builder.switch_to_block(then_block);
         self.lower_statement(&if_stmt.consequent)?;
         self.builder.set_terminator(Terminator::Goto(merge_block));
 
@@ -330,41 +335,88 @@ impl StatementLowerer {
         let exit_block = self.builder.new_block();
         self.break_blocks.push(exit_block);
         
-        // Create blocks for each case
-        let mut case_blocks: Vec<BlockId> = Vec::new();
-        let mut default_block: Option<BlockId> = None;
+        // Create blocks for each case body and case test
+        let mut case_body_blocks: Vec<BlockId> = Vec::new();
+        let mut case_test_blocks: Vec<BlockId> = Vec::new();
+        let mut default_body_block: Option<BlockId> = None;
         
-        for case in &switch.cases {
-            let block = self.builder.new_block();
+        for (i, case) in switch.cases.iter().enumerate() {
+            let body_block = self.builder.new_block();
+            let test_block = self.builder.new_block();
             if case.test.is_none() {
-                default_block = Some(block);
+                default_body_block = Some(body_block);
             }
-            case_blocks.push(block);
+            case_body_blocks.push(body_block);
+            case_test_blocks.push(test_block);
         }
         
         // If no default, default goes to exit
-        let default_target = default_block.unwrap_or(exit_block);
+        let default_target = default_body_block.unwrap_or(exit_block);
         
-        // Generate case matching logic
-        // For now, simplified: just fall through all cases
-        if let Some(&first_block) = case_blocks.first() {
-            self.builder.set_terminator(Terminator::Goto(first_block));
+        // Generate case matching logic with proper comparisons
+        if !switch.cases.is_empty() {
+            // Jump to first case test
+            self.builder.set_terminator(Terminator::Goto(case_test_blocks[0]));
+            
+            // Generate test blocks for each case
+            for (i, case) in switch.cases.iter().enumerate() {
+                self.builder.switch_to_block(case_test_blocks[i]);
+                
+                if let Some(test_expr) = &case.test {
+                    // Compare discriminant with case value
+                    let mut ctx = ExprContext {
+                        builder: &mut self.builder,
+                        variables: &mut self.variables,
+                    };
+                    let case_value = lower_expr(&mut ctx, test_expr)?;
+                    
+                    // Strict equality comparison (===)
+                    let matches = self.builder.add_local("_case_match".to_string(), Type::Primitive(PrimitiveType::Bool));
+                    self.builder.emit(TypedInstruction::StrictEqual {
+                        dest: matches,
+                        left: discriminant,
+                        right: case_value,
+                    });
+                    
+                    // If matches, go to body; otherwise go to next test or default
+                    let next_test = if i + 1 < case_test_blocks.len() {
+                        case_test_blocks[i + 1]
+                    } else {
+                        default_target
+                    };
+                    
+                    self.builder.set_terminator(Terminator::Branch {
+                        condition: matches,
+                        then_block: case_body_blocks[i],
+                        else_block: next_test,
+                    });
+                } else {
+                    // This is the default case - skip to next test or exit
+                    // Default is handled after all other cases are tested
+                    let next_test = if i + 1 < case_test_blocks.len() {
+                        case_test_blocks[i + 1]
+                    } else {
+                        exit_block
+                    };
+                    self.builder.set_terminator(Terminator::Goto(next_test));
+                }
+            }
         } else {
             self.builder.set_terminator(Terminator::Goto(exit_block));
         }
         
         // Lower each case body
         for (i, case) in switch.cases.iter().enumerate() {
-            self.builder.switch_to_block(case_blocks[i]);
+            self.builder.switch_to_block(case_body_blocks[i]);
             
             // Lower case body statements
             for stmt in &case.consequent {
                 self.lower_statement(stmt)?;
             }
             
-            // Fall through to next case or exit
-            let next_block = if i + 1 < case_blocks.len() {
-                case_blocks[i + 1]
+            // Fall through to next case body or exit (unless break is encountered)
+            let next_block = if i + 1 < case_body_blocks.len() {
+                case_body_blocks[i + 1]
             } else {
                 exit_block
             };
@@ -596,6 +648,14 @@ impl StatementLowerer {
         };
         let iterable = lower_expr(&mut ctx, &for_of.right)?;
         
+        // Get the length of the iterable
+        let iterable_length = self.builder.add_local("_iterable_length".to_string(), Type::Primitive(PrimitiveType::I32));
+        self.builder.emit(TypedInstruction::GetPropertyDynamic {
+            dest: iterable_length,
+            object: iterable,
+            property: "length".to_string(),
+        });
+        
         // Create index variable
         let index = self.builder.add_local("_index".to_string(), Type::Primitive(PrimitiveType::I32));
         self.builder.emit(TypedInstruction::Const {
@@ -617,8 +677,20 @@ impl StatementLowerer {
         self.builder.set_terminator(Terminator::Goto(test_block));
         self.builder.switch_to_block(test_block);
         
-        // Test: index < iterable.length (simplified - always enter for now)
-        self.builder.set_terminator(Terminator::Goto(body_block));
+        // Test: index < iterable.length
+        let condition = self.builder.add_local("_for_of_cond".to_string(), Type::Primitive(PrimitiveType::Bool));
+        self.builder.emit(TypedInstruction::BinOp {
+            dest: condition,
+            op: BinOpKind::Lt,
+            left: index,
+            right: iterable_length,
+            op_type: PrimitiveType::I32,
+        });
+        self.builder.set_terminator(Terminator::Branch {
+            condition,
+            then_block: body_block,
+            else_block: exit_block,
+        });
         
         // Body block
         self.builder.switch_to_block(body_block);

@@ -265,6 +265,129 @@ pub enum TypedInstruction {
         function_id: FunctionId,
         captured_vars: Vec<LocalId>,
     },
+
+    /// Convert a value to boolean (for short-circuit evaluation)
+    ToBool {
+        dest: LocalId,
+        src: LocalId,
+    },
+
+    /// Check if a value is nullish (null or undefined)
+    IsNullish {
+        dest: LocalId,
+        src: LocalId,
+    },
+
+    /// Bitwise NOT operator (~)
+    BitwiseNot {
+        dest: LocalId,
+        operand: LocalId,
+    },
+
+    /// Bitwise AND operator (&)
+    BitwiseAnd {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Bitwise OR operator (|)
+    BitwiseOr {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Bitwise XOR operator (^)
+    BitwiseXor {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Left shift operator (<<)
+    ShiftLeft {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Right shift operator (>>)
+    ShiftRight {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Unsigned right shift operator (>>>)
+    ShiftRightUnsigned {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Exponentiation operator (**)
+    Exponentiate {
+        dest: LocalId,
+        base: LocalId,
+        exponent: LocalId,
+    },
+
+    /// Strict equality check (===)
+    StrictEqual {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Strict inequality check (!==)
+    StrictNotEqual {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Loose equality check (==)
+    LooseEqual {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// Loose inequality check (!=)
+    LooseNotEqual {
+        dest: LocalId,
+        left: LocalId,
+        right: LocalId,
+    },
+
+    /// instanceof operator
+    InstanceOf {
+        dest: LocalId,
+        object: LocalId,
+        constructor: LocalId,
+    },
+
+    /// in operator
+    In {
+        dest: LocalId,
+        property: LocalId,
+        object: LocalId,
+    },
+
+    /// delete operator
+    Delete {
+        dest: LocalId,
+        object: LocalId,
+        property: String,
+    },
+
+    /// delete with computed property
+    DeleteComputed {
+        dest: LocalId,
+        object: LocalId,
+        key: LocalId,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

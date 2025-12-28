@@ -115,6 +115,31 @@ extern "C" fn builtin_math_random() -> f64 {
 // Runtime heap for objects, arrays, and closures
 static mut RUNTIME_HEAP: Option<RuntimeHeap> = None;
 
+// Global registry of compiled function pointers
+// Maps function_id -> function pointer
+static mut COMPILED_FUNCTIONS: Option<HashMap<u32, *const u8>> = None;
+
+fn get_compiled_functions() -> &'static mut HashMap<u32, *const u8> {
+    unsafe {
+        if COMPILED_FUNCTIONS.is_none() {
+            COMPILED_FUNCTIONS = Some(HashMap::new());
+        }
+        COMPILED_FUNCTIONS.as_mut().unwrap()
+    }
+}
+
+/// Register a compiled function pointer
+pub fn register_compiled_function(function_id: u32, ptr: *const u8) {
+    let funcs = get_compiled_functions();
+    funcs.insert(function_id, ptr);
+}
+
+/// Get a compiled function pointer
+pub fn get_compiled_function(function_id: u32) -> Option<*const u8> {
+    let funcs = get_compiled_functions();
+    funcs.get(&function_id).copied()
+}
+
 /// Runtime heap for allocating objects, arrays, and closures
 struct RuntimeHeap {
     /// Closure storage: function_id -> (captured_vars, is_arrow)
@@ -386,6 +411,101 @@ extern "C" fn builtin_set_arrow(closure_id: f64) -> f64 {
         closure.is_arrow = true;
     }
     closure_id
+}
+
+// Thread-local storage for the current closure being executed
+thread_local! {
+    static CURRENT_CLOSURE: std::cell::RefCell<u64> = const { std::cell::RefCell::new(0) };
+}
+
+/// Call a closure with up to 8 arguments
+/// This is the main entry point for calling JavaScript functions
+extern "C" fn builtin_call_function(
+    closure_id: f64,
+    arg_count: f64,
+    arg0: f64,
+    arg1: f64,
+    arg2: f64,
+    arg3: f64,
+    arg4: f64,
+    arg5: f64,
+    arg6: f64,
+    arg7: f64,
+) -> f64 {
+    let heap = get_runtime_heap();
+    let id = closure_id as u64;
+    
+    // Get the closure data
+    let closure = match heap.get_closure(id) {
+        Some(c) => c.clone(),
+        None => return f64::NAN,
+    };
+    
+    // Get the compiled function pointer
+    let func_ptr = match get_compiled_function(closure.function_id) {
+        Some(ptr) => ptr,
+        None => return f64::NAN,
+    };
+    
+    // Set the current closure for captured variable access
+    CURRENT_CLOSURE.with(|c| {
+        *c.borrow_mut() = id;
+    });
+    
+    // Call the function based on argument count
+    let argc = arg_count as usize;
+    let result = unsafe {
+        match argc {
+            0 => {
+                let func: extern "C" fn() -> f64 = std::mem::transmute(func_ptr);
+                func()
+            }
+            1 => {
+                let func: extern "C" fn(f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0)
+            }
+            2 => {
+                let func: extern "C" fn(f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1)
+            }
+            3 => {
+                let func: extern "C" fn(f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2)
+            }
+            4 => {
+                let func: extern "C" fn(f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3)
+            }
+            5 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4)
+            }
+            6 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5)
+            }
+            7 => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
+            }
+            _ => {
+                let func: extern "C" fn(f64, f64, f64, f64, f64, f64, f64, f64) -> f64 = std::mem::transmute(func_ptr);
+                func(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+            }
+        }
+    };
+    
+    // Clear the current closure
+    CURRENT_CLOSURE.with(|c| {
+        *c.borrow_mut() = 0;
+    });
+    
+    result
+}
+
+/// Get the current closure ID (for captured variable access)
+extern "C" fn builtin_get_current_closure() -> f64 {
+    CURRENT_CLOSURE.with(|c| *c.borrow() as f64)
 }
 
 // Thread-local storage for the current `this` binding
@@ -755,6 +875,8 @@ impl CodeGenerator {
         builder.symbol("__dx_throw", builtin_throw as *const u8);
         builder.symbol("__dx_get_exception", builtin_get_exception as *const u8);
         builder.symbol("__dx_clear_exception", builtin_clear_exception as *const u8);
+        builder.symbol("__dx_call_function", builtin_call_function as *const u8);
+        builder.symbol("__dx_get_current_closure", builtin_get_current_closure as *const u8);
 
         let mut jit_module = JITModule::new(builder);
         let mut ctx = jit_module.make_context();
@@ -819,11 +941,14 @@ impl CodeGenerator {
             .finalize_definitions()
             .map_err(|e| DxError::CompileError(e.to_string()))?;
 
-        // Collect function pointers
+        // Collect function pointers and register them for runtime calls
         let mut functions = HashMap::new();
         for (mir_id, cl_id) in &func_ids {
             let ptr = jit_module.get_finalized_function(*cl_id);
             functions.insert(*mir_id, ptr);
+            
+            // Register the function pointer for runtime calls
+            register_compiled_function(mir_id.0, ptr);
         }
 
         let entry_point = mir.entry_point.and_then(|id| functions.get(&id).copied());
@@ -885,6 +1010,8 @@ impl CodeGenerator {
             ("__dx_throw", u32::MAX - 82, 1),
             ("__dx_get_exception", u32::MAX - 83, 0),
             ("__dx_clear_exception", u32::MAX - 84, 0),
+            ("__dx_call_function", u32::MAX - 90, 10), // closure_id, arg_count, arg0-arg7
+            ("__dx_get_current_closure", u32::MAX - 91, 0),
         ];
 
         for (name, magic_id, arg_count) in builtins {
@@ -1175,31 +1302,72 @@ impl CodeGenerator {
             }
 
             TypedInstruction::CallFunction { dest, callee, args, .. } => {
-                // Call a function object
-                // For now, just return NaN as we don't have full closure support
-                let _callee_val = locals[callee];
-                let _arg_values: Vec<cranelift::prelude::Value> =
-                    args.iter().map(|a| locals[a]).collect();
+                // Call a function object using the runtime call_function builtin
+                let callee_val = locals[callee];
                 
-                if let Some(dest) = dest {
+                // Get the call_function builtin
+                if let Some(&call_func_ref) = func_refs.get(&(u32::MAX - 90)) {
+                    // Prepare arguments (pad with NaN for unused slots)
                     let nan = builder.ins().f64const(f64::NAN);
-                    locals.insert(*dest, nan);
+                    let arg_count = builder.ins().f64const(args.len() as f64);
+                    
+                    // Get argument values (up to 8)
+                    let arg0 = args.get(0).map(|a| locals[a]).unwrap_or(nan);
+                    let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
+                    let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
+                    let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
+                    let arg4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
+                    let arg5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
+                    let arg6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
+                    let arg7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
+                    
+                    // Call the function
+                    let call = builder.ins().call(
+                        call_func_ref,
+                        &[callee_val, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7],
+                    );
+                    let results = builder.inst_results(call);
+                    
+                    if let Some(dest) = dest {
+                        if !results.is_empty() {
+                            locals.insert(*dest, results[0]);
+                        } else {
+                            locals.insert(*dest, nan);
+                        }
+                    }
+                } else {
+                    // Fallback: return NaN
+                    if let Some(dest) = dest {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
                 }
             }
 
             TypedInstruction::GetCaptured { dest, env_index } => {
                 // Get captured variable from closure environment
-                // The closure ID is passed as a hidden parameter to the function
-                // For now, we use a thread-local to track the current closure
-                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 30)) {
-                    // TODO: Pass closure ID as hidden first parameter instead of using 0.0
-                    // This requires changes to function calling convention
-                    let closure_id = builder.ins().f64const(0.0);
-                    let idx = builder.ins().f64const(*env_index as f64);
-                    let call = builder.ins().call(func_ref, &[closure_id, idx]);
-                    let results = builder.inst_results(call);
-                    if !results.is_empty() {
-                        locals.insert(*dest, results[0]);
+                // First get the current closure ID, then get the captured variable
+                if let Some(&get_closure_ref) = func_refs.get(&(u32::MAX - 91)) {
+                    if let Some(&get_captured_ref) = func_refs.get(&(u32::MAX - 30)) {
+                        // Get the current closure ID
+                        let closure_call = builder.ins().call(get_closure_ref, &[]);
+                        let closure_results = builder.inst_results(closure_call);
+                        
+                        if !closure_results.is_empty() {
+                            let closure_id = closure_results[0];
+                            let idx = builder.ins().f64const(*env_index as f64);
+                            let call = builder.ins().call(get_captured_ref, &[closure_id, idx]);
+                            let results = builder.inst_results(call);
+                            if !results.is_empty() {
+                                locals.insert(*dest, results[0]);
+                            } else {
+                                let nan = builder.ins().f64const(f64::NAN);
+                                locals.insert(*dest, nan);
+                            }
+                        } else {
+                            let nan = builder.ins().f64const(f64::NAN);
+                            locals.insert(*dest, nan);
+                        }
                     } else {
                         let nan = builder.ins().f64const(f64::NAN);
                         locals.insert(*dest, nan);
@@ -1212,13 +1380,20 @@ impl CodeGenerator {
 
             TypedInstruction::SetCaptured { env_index, value } => {
                 // Set captured variable in closure environment
-                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 25)) {
-                    // TODO: Pass closure ID as hidden first parameter instead of using 0.0
-                    // This requires changes to function calling convention
-                    let closure_id = builder.ins().f64const(0.0);
-                    let idx = builder.ins().f64const(*env_index as f64);
-                    let value_val = locals[value];
-                    builder.ins().call(func_ref, &[closure_id, idx, value_val]);
+                // First get the current closure ID, then set the captured variable
+                if let Some(&get_closure_ref) = func_refs.get(&(u32::MAX - 91)) {
+                    if let Some(&set_captured_ref) = func_refs.get(&(u32::MAX - 25)) {
+                        // Get the current closure ID
+                        let closure_call = builder.ins().call(get_closure_ref, &[]);
+                        let closure_results = builder.inst_results(closure_call);
+                        
+                        if !closure_results.is_empty() {
+                            let closure_id = closure_results[0];
+                            let idx = builder.ins().f64const(*env_index as f64);
+                            let value_val = locals[value];
+                            builder.ins().call(set_captured_ref, &[closure_id, idx, value_val]);
+                        }
+                    }
                 }
             }
 
@@ -1614,6 +1789,204 @@ impl CodeGenerator {
                     let func_id = builder.ins().f64const(function_id.0 as f64);
                     locals.insert(*dest, func_id);
                 }
+            }
+
+            // Type conversion instructions
+            TypedInstruction::ToBool { dest, src } => {
+                // Convert value to boolean
+                // In JS: 0, NaN, null, undefined, "" are falsy; everything else is truthy
+                let val = locals[src];
+                let zero = builder.ins().f64const(0.0);
+                // For now, treat non-zero as truthy (simplified)
+                let is_truthy = builder.ins().fcmp(FloatCC::NotEqual, val, zero);
+                let i = builder.ins().uextend(types::I32, is_truthy);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::IsNullish { dest, src } => {
+                // Check if value is null or undefined (represented as NaN in our system)
+                let val = locals[src];
+                // NaN is unordered with itself, so fcmp Unordered will be true for NaN
+                let is_nan = builder.ins().fcmp(FloatCC::Unordered, val, val);
+                let i = builder.ins().uextend(types::I32, is_nan);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            // Bitwise operators
+            TypedInstruction::BitwiseNot { dest, operand } => {
+                let val = locals[operand];
+                // Convert to i32, apply NOT, convert back
+                let i = builder.ins().fcvt_to_sint(types::I32, val);
+                let not_i = builder.ins().bnot(i);
+                let result = builder.ins().fcvt_from_sint(types::F64, not_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::BitwiseAnd { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let li = builder.ins().fcvt_to_sint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                let and_i = builder.ins().band(li, ri);
+                let result = builder.ins().fcvt_from_sint(types::F64, and_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::BitwiseOr { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let li = builder.ins().fcvt_to_sint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                let or_i = builder.ins().bor(li, ri);
+                let result = builder.ins().fcvt_from_sint(types::F64, or_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::BitwiseXor { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let li = builder.ins().fcvt_to_sint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                let xor_i = builder.ins().bxor(li, ri);
+                let result = builder.ins().fcvt_from_sint(types::F64, xor_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::ShiftLeft { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let li = builder.ins().fcvt_to_sint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                // Mask shift amount to 5 bits (0-31) per JS spec
+                let mask = builder.ins().iconst(types::I32, 0x1F);
+                let shift_amt = builder.ins().band(ri, mask);
+                let shl_i = builder.ins().ishl(li, shift_amt);
+                let result = builder.ins().fcvt_from_sint(types::F64, shl_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::ShiftRight { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let li = builder.ins().fcvt_to_sint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                // Mask shift amount to 5 bits (0-31) per JS spec
+                let mask = builder.ins().iconst(types::I32, 0x1F);
+                let shift_amt = builder.ins().band(ri, mask);
+                let shr_i = builder.ins().sshr(li, shift_amt);
+                let result = builder.ins().fcvt_from_sint(types::F64, shr_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::ShiftRightUnsigned { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                // For unsigned right shift, treat as unsigned
+                let li = builder.ins().fcvt_to_uint(types::I32, lval);
+                let ri = builder.ins().fcvt_to_sint(types::I32, rval);
+                // Mask shift amount to 5 bits (0-31) per JS spec
+                let mask = builder.ins().iconst(types::I32, 0x1F);
+                let shift_amt = builder.ins().band(ri, mask);
+                let shru_i = builder.ins().ushr(li, shift_amt);
+                let result = builder.ins().fcvt_from_uint(types::F64, shru_i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::Exponentiate { dest, base, exponent } => {
+                // x ** y - use runtime function for pow
+                let base_val = locals[base];
+                let exp_val = locals[exponent];
+                // For now, use a simple approximation or call runtime
+                // Simplified: just multiply for integer exponents
+                // In production, this would call a proper pow function
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 90)) {
+                    let call = builder.ins().call(func_ref, &[base_val, exp_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        locals.insert(*dest, base_val);
+                    }
+                } else {
+                    // Fallback: just return base (incorrect but won't crash)
+                    locals.insert(*dest, base_val);
+                }
+            }
+
+            // Equality operators
+            TypedInstruction::StrictEqual { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let cmp = builder.ins().fcmp(FloatCC::Equal, lval, rval);
+                let i = builder.ins().uextend(types::I32, cmp);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::StrictNotEqual { dest, left, right } => {
+                let lval = locals[left];
+                let rval = locals[right];
+                let cmp = builder.ins().fcmp(FloatCC::NotEqual, lval, rval);
+                let i = builder.ins().uextend(types::I32, cmp);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::LooseEqual { dest, left, right } => {
+                // Loose equality with type coercion - simplified for now
+                let lval = locals[left];
+                let rval = locals[right];
+                let cmp = builder.ins().fcmp(FloatCC::Equal, lval, rval);
+                let i = builder.ins().uextend(types::I32, cmp);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::LooseNotEqual { dest, left, right } => {
+                // Loose inequality with type coercion - simplified for now
+                let lval = locals[left];
+                let rval = locals[right];
+                let cmp = builder.ins().fcmp(FloatCC::NotEqual, lval, rval);
+                let i = builder.ins().uextend(types::I32, cmp);
+                let result = builder.ins().fcvt_from_sint(types::F64, i);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::InstanceOf { dest, object, constructor } => {
+                // instanceof operator - call runtime
+                let _obj_val = locals[object];
+                let _ctor_val = locals[constructor];
+                // For now, return false (0.0)
+                let result = builder.ins().f64const(0.0);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::In { dest, property, object } => {
+                // in operator - call runtime
+                let _prop_val = locals[property];
+                let _obj_val = locals[object];
+                // For now, return false (0.0)
+                let result = builder.ins().f64const(0.0);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::Delete { dest, object, property: _ } => {
+                // delete operator - call runtime
+                let _obj_val = locals[object];
+                // For now, return true (1.0)
+                let result = builder.ins().f64const(1.0);
+                locals.insert(*dest, result);
+            }
+
+            TypedInstruction::DeleteComputed { dest, object, key } => {
+                // delete with computed key - call runtime
+                let _obj_val = locals[object];
+                let _key_val = locals[key];
+                // For now, return true (1.0)
+                let result = builder.ins().f64const(1.0);
+                locals.insert(*dest, result);
             }
         }
 

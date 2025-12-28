@@ -1,4 +1,4 @@
-//! Binary-first CSS engine with zero-copy parsing and FlatBuffers output
+//! Binary-first CSS engine with zero-copy parsing and DX Serializer output
 //!
 //! This crate is part of the DX ecosystem.
 
@@ -14,12 +14,14 @@ pub mod generator;
 pub mod header;
 pub mod parser;
 pub mod platform;
+pub mod serializer;
 pub mod telemetry;
 pub mod watcher;
 
 /// Re-export commonly used items
 pub mod prelude {
     pub use crate::binary::*;
+    pub use crate::serializer::*;
 }
 
 /// Compile CSS from input to output (placeholder implementation)

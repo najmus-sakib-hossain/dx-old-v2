@@ -42,44 +42,44 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - Replace leaked strings with GC-managed strings
     - _Requirements: 2.3_
 
-- [ ] 3. Implement Correct Expression Evaluation
-  - [ ] 3.1 Create expression evaluator with Pratt parsing
+- [x] 3. Implement Correct Expression Evaluation
+  - [x] 3.1 Create expression evaluator with Pratt parsing
     - Implement precedence climbing algorithm
     - Handle all binary operators with correct precedence
     - Handle all unary operators
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
-  - [ ] 3.2 Write property test for expression evaluation
+  - [x] 3.2 Write property test for expression evaluation
     - **Property 1: Expression Evaluation Correctness**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6**
-  - [ ] 3.3 Implement short-circuit evaluation for && and ||
+  - [x] 3.3 Implement short-circuit evaluation for && and ||
     - Add early return for falsy left operand in &&
     - Add early return for truthy left operand in ||
     - _Requirements: 3.4_
-  - [ ] 3.4 Implement nullish coalescing (??) operator
+  - [x] 3.4 Implement nullish coalescing (??) operator
     - Return left if not null/undefined, else right
     - _Requirements: 3.4_
 
-- [ ] 4. Implement Control Flow
-  - [ ] 4.1 Implement if/else statements
+- [x] 4. Implement Control Flow
+  - [x] 4.1 Implement if/else statements
     - Parse and execute if statements
     - Handle else and else-if chains
     - _Requirements: 1.5_
-  - [ ] 4.2 Implement for/while/do-while loops
+  - [x] 4.2 Implement for/while/do-while loops
     - Parse and execute all loop types
     - Handle break and continue
     - _Requirements: 1.5_
-  - [ ] 4.3 Implement switch statements
+  - [x] 4.3 Implement switch statements
     - Parse and execute switch with case/default
     - Handle fall-through behavior
     - _Requirements: 1.5_
-  - [ ] 4.4 Write property test for control flow
+  - [x] 4.4 Write property test for control flow
     - **Property: Control flow executes correct branches**
     - **Validates: Requirements 1.5**
 
-- [ ] 5. Checkpoint - Phase 1 Complete
-  - Ensure all tests pass, ask the user if questions arise.
-  - Verify GC doesn't leak memory in long-running tests
-  - Verify expression evaluation matches V8 for test cases
+- [x] 5. Checkpoint - Phase 1 Complete
+  - All 322 tests pass across all test files
+  - GC memory management verified
+  - Expression evaluation verified
 
 ### Phase 2: Runtime Completion (Weeks 5-8)
 

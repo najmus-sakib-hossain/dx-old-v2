@@ -3,10 +3,10 @@ name = "dx-style"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
-description = "Binary-first CSS engine with zero-copy parsing and FlatBuffers output"
+description = "Binary-first CSS engine with zero-copy parsing and DX Serializer output"
 license.workspace = true
 repository.workspace = true
-keywords = ["css", "styling", "binary", "zero-copy", "flatbuffers"]
+keywords = ["css", "styling", "binary", "zero-copy", "dx-serializer"]
 categories = ["development-tools", "web-programming", "parser-implementations"]
 
 [lib]
@@ -30,7 +30,7 @@ toml = "0.9.5"
 serde_json = "1.0"
 reqwest = { version = "0.12.5", features = ["rustls-tls", "blocking"] }
 tokio = { version = "1.39.2", features = ["rt-multi-thread", "macros"] }
-flatbuffers = "25.2.10"
+dx-serializer = { path = "../serializer" }
 smallvec = "1.13.2"
 seahash = "4.1.0"
 twoway = "0.2"
@@ -57,6 +57,7 @@ criterion = { version = "0.5", features = ["html_reports"] }
 float-cmp = "0.9"
 reqwest = "0.12.5"
 tokio = { version = "1.39.2", features = ["rt", "macros"] }
+proptest = "1.4"
 
 [[bench]]
 name = "style_benchmark"
@@ -79,10 +80,9 @@ name = "hybrid_standalone"
 path = "examples/hybrid_standalone.rs"
 
 [build-dependencies]
-flatc-rust = "0.2.0"
 toml = "0.9.5"
-flatbuffers = "25.2.10"
 serde = { version = "1.0.219", features = ["derive"] }
+dx-serializer = { path = "../serializer" }
 
 [features]
 eager-flush = []

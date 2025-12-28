@@ -93,7 +93,25 @@ impl OptimizationPipeline {
                         | TypedInstruction::GeneratorNext { dest, .. }
                         | TypedInstruction::CreatePromise { dest, .. }
                         | TypedInstruction::CreateAsyncFunction { dest, .. }
-                        | TypedInstruction::Allocate { dest, .. } => used_locals.contains(dest),
+                        | TypedInstruction::Allocate { dest, .. }
+                        | TypedInstruction::ToBool { dest, .. }
+                        | TypedInstruction::IsNullish { dest, .. }
+                        | TypedInstruction::BitwiseNot { dest, .. }
+                        | TypedInstruction::BitwiseAnd { dest, .. }
+                        | TypedInstruction::BitwiseOr { dest, .. }
+                        | TypedInstruction::BitwiseXor { dest, .. }
+                        | TypedInstruction::ShiftLeft { dest, .. }
+                        | TypedInstruction::ShiftRight { dest, .. }
+                        | TypedInstruction::ShiftRightUnsigned { dest, .. }
+                        | TypedInstruction::Exponentiate { dest, .. }
+                        | TypedInstruction::StrictEqual { dest, .. }
+                        | TypedInstruction::StrictNotEqual { dest, .. }
+                        | TypedInstruction::LooseEqual { dest, .. }
+                        | TypedInstruction::LooseNotEqual { dest, .. }
+                        | TypedInstruction::InstanceOf { dest, .. }
+                        | TypedInstruction::In { dest, .. }
+                        | TypedInstruction::Delete { dest, .. }
+                        | TypedInstruction::DeleteComputed { dest, .. } => used_locals.contains(dest),
 
                         // Generator/async instructions that define locals
                         TypedInstruction::GeneratorYield { dest, .. }
