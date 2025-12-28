@@ -28,8 +28,6 @@ rayon = "1.11.0"
 serde = { version = "1.0.219", features = ["derive"] }
 toml = "0.9.5"
 serde_json = "1.0"
-reqwest = { version = "0.12.5", features = ["rustls-tls", "blocking"] }
-tokio = { version = "1.39.2", features = ["rt-multi-thread", "macros"] }
 dx-serializer = { path = "../serializer" }
 smallvec = "1.13.2"
 seahash = "4.1.0"

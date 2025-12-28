@@ -23,27 +23,44 @@ fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let bytes = html.as_bytes();
     let mut i = 0usize;
+    
     while i < bytes.len() {
+        // Look for "class" keyword (ASCII, so byte indexing is safe here)
         if i + 5 <= bytes.len() && bytes[i..i + 5].eq_ignore_ascii_case(b"class") {
             let mut j = i + 5;
+            // Skip whitespace (ASCII)
             while j < bytes.len() && bytes[j].is_ascii_whitespace() {
                 j += 1;
             }
             if j < bytes.len() && bytes[j] == b'=' {
                 j += 1;
+                // Skip whitespace (ASCII)
                 while j < bytes.len() && bytes[j].is_ascii_whitespace() {
                     j += 1;
                 }
-                if j < bytes.len() && bytes[j] == b'"' {
+                // Handle both double and single quotes
+                if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
+                    let quote = bytes[j];
                     let val_start = j + 1;
                     let mut val_end = val_start;
-                    while val_end < bytes.len() && bytes[val_end] != b'"' {
+                    
+                    // Find closing quote, handling escaped quotes
+                    while val_end < bytes.len() {
+                        if bytes[val_end] == quote {
+                            // Check if it's escaped
+                            if val_end > val_start && bytes[val_end - 1] == b'\\' {
+                                val_end += 1;
+                                continue;
+                            }
+                            break;
+                        }
                         val_end += 1;
                     }
+                    
                     if val_end < bytes.len() {
+                        // Use from_utf8_lossy to safely handle UTF-8
                         let full = String::from_utf8_lossy(&bytes[i..=val_end]).to_string();
-                        let classes =
-                            String::from_utf8_lossy(&bytes[val_start..val_end]).to_string();
+                        let classes = String::from_utf8_lossy(&bytes[val_start..val_end]).to_string();
                         out.push((full, classes));
                         i = val_end + 1;
                         continue;
@@ -1597,4 +1614,123 @@ pub fn rebuild_styles(
     }
 
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_iter_class_attributes_basic() {
+        let html = r#"<div class="flex p-4">Hello</div>"#;
+        let attrs = iter_class_attributes(html);
+        assert_eq!(attrs.len(), 1);
+        assert_eq!(attrs[0].1, "flex p-4");
+    }
+
+    #[test]
+    fn test_iter_class_attributes_single_quotes() {
+        let html = r#"<div class='bg-white text-black'>Hello</div>"#;
+        let attrs = iter_class_attributes(html);
+        assert_eq!(attrs.len(), 1);
+        assert_eq!(attrs[0].1, "bg-white text-black");
+    }
+
+    #[test]
+    fn test_iter_class_attributes_multiline() {
+        let html = r#"<div class="flex
+            p-4
+            bg-white">Hello</div>"#;
+        let attrs = iter_class_attributes(html);
+        assert_eq!(attrs.len(), 1);
+        assert!(attrs[0].1.contains("flex"));
+        assert!(attrs[0].1.contains("p-4"));
+        assert!(attrs[0].1.contains("bg-white"));
+    }
+
+    #[test]
+    fn test_iter_class_attributes_utf8() {
+        let html = r#"<div class="日本語 中文 한국어">Hello</div>"#;
+        let attrs = iter_class_attributes(html);
+        assert_eq!(attrs.len(), 1);
+        assert!(attrs[0].1.contains("日本語"));
+        assert!(attrs[0].1.contains("中文"));
+        assert!(attrs[0].1.contains("한국어"));
+    }
+
+    #[test]
+    fn test_iter_class_attributes_escaped_quotes() {
+        let html = r#"<div class="test \"escaped\" class">Hello</div>"#;
+        let attrs = iter_class_attributes(html);
+        assert_eq!(attrs.len(), 1);
+        assert!(attrs[0].1.contains("escaped"));
+    }
+}
+
+#[cfg(test)]
+mod prop_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Generate valid UTF-8 class names including international characters
+    fn arb_utf8_classname() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-zA-Z\u{3040}-\u{309F}\u{4E00}-\u{9FFF}][a-zA-Z0-9_-\u{3040}-\u{309F}\u{4E00}-\u{9FFF}]{0,10}")
+            .unwrap()
+    }
+
+    // Generate a list of class names
+    fn arb_class_list() -> impl Strategy<Value = Vec<String>> {
+        prop::collection::vec(arb_utf8_classname(), 1..5)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Feature: dx-style-extension-enhancements, Property 10: UTF-8 Preservation
+        /// *For any* HTML string containing UTF-8 characters in class attributes,
+        /// the HTML rewriter SHALL preserve all UTF-8 characters correctly.
+        /// **Validates: Requirements 8.1, 8.2**
+        #[test]
+        fn prop_utf8_preservation(classes in arb_class_list()) {
+            let class_str = classes.join(" ");
+            let html = format!(r#"<div class="{}">"#, class_str);
+            
+            let attrs = iter_class_attributes(&html);
+            
+            // Should find exactly one class attribute
+            prop_assert_eq!(attrs.len(), 1, "Should find exactly one class attribute");
+            
+            // All original classes should be preserved
+            for class in &classes {
+                prop_assert!(
+                    attrs[0].1.contains(class),
+                    "Class '{}' should be preserved in output '{}'",
+                    class,
+                    attrs[0].1
+                );
+            }
+        }
+
+        /// Property: Multi-line class attributes are handled correctly
+        /// *For any* class list, when spread across multiple lines, all classes should be preserved.
+        #[test]
+        fn prop_multiline_preservation(classes in arb_class_list()) {
+            let class_str = classes.join("\n            ");
+            let html = format!(r#"<div class="{}">"#, class_str);
+            
+            let attrs = iter_class_attributes(&html);
+            
+            prop_assert_eq!(attrs.len(), 1, "Should find exactly one class attribute");
+            
+            // All original classes should be preserved (whitespace normalized)
+            for class in &classes {
+                prop_assert!(
+                    attrs[0].1.contains(class),
+                    "Class '{}' should be preserved in multiline output",
+                    class
+                );
+            }
+        }
+    }
 }

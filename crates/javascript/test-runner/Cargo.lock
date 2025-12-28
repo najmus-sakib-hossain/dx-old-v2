@@ -286,6 +286,7 @@ dependencies = [
  "bytemuck",
  "proptest",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

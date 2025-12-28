@@ -13,6 +13,7 @@ use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::sync::{Mutex, OnceLock};
 
 /// Simple string hash function for property keys
 fn hash_string(s: &str) -> u64 {
@@ -113,31 +114,27 @@ extern "C" fn builtin_math_random() -> f64 {
 }
 
 // Runtime heap for objects, arrays, and closures
-static mut RUNTIME_HEAP: Option<RuntimeHeap> = None;
+// Using OnceLock + Mutex for thread-safe lazy initialization
+static RUNTIME_HEAP: OnceLock<Mutex<RuntimeHeap>> = OnceLock::new();
 
 // Global registry of compiled function pointers
 // Maps function_id -> function pointer
-static mut COMPILED_FUNCTIONS: Option<HashMap<u32, *const u8>> = None;
+static COMPILED_FUNCTIONS: OnceLock<Mutex<HashMap<u32, *const u8>>> = OnceLock::new();
 
-fn get_compiled_functions() -> &'static mut HashMap<u32, *const u8> {
-    unsafe {
-        if COMPILED_FUNCTIONS.is_none() {
-            COMPILED_FUNCTIONS = Some(HashMap::new());
-        }
-        COMPILED_FUNCTIONS.as_mut().unwrap()
-    }
+fn get_compiled_functions_lock() -> &'static Mutex<HashMap<u32, *const u8>> {
+    COMPILED_FUNCTIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// Register a compiled function pointer
 pub fn register_compiled_function(function_id: u32, ptr: *const u8) {
-    let funcs = get_compiled_functions();
-    funcs.insert(function_id, ptr);
+    let funcs = get_compiled_functions_lock();
+    funcs.lock().unwrap().insert(function_id, ptr);
 }
 
 /// Get a compiled function pointer
 pub fn get_compiled_function(function_id: u32) -> Option<*const u8> {
-    let funcs = get_compiled_functions();
-    funcs.get(&function_id).copied()
+    let funcs = get_compiled_functions_lock();
+    funcs.lock().unwrap().get(&function_id).copied()
 }
 
 /// Runtime heap for allocating objects, arrays, and closures
@@ -293,32 +290,30 @@ impl RuntimeHeap {
     }
 }
 
-fn get_runtime_heap() -> &'static mut RuntimeHeap {
-    unsafe {
-        if RUNTIME_HEAP.is_none() {
-            RUNTIME_HEAP = Some(RuntimeHeap::new());
-        }
-        RUNTIME_HEAP.as_mut().unwrap()
-    }
+fn get_runtime_heap_lock() -> &'static Mutex<RuntimeHeap> {
+    RUNTIME_HEAP.get_or_init(|| Mutex::new(RuntimeHeap::new()))
 }
 
 // Runtime functions for closure/array/object operations
 extern "C" fn builtin_create_closure(function_id: f64, captured_count: f64) -> f64 {
-    let heap = get_runtime_heap();
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
     let captured_vars = vec![f64::NAN; captured_count as usize];
     let id = heap.allocate_closure(function_id as u32, captured_vars, false);
     id as f64
 }
 
 extern "C" fn builtin_create_array(element_count: f64) -> f64 {
-    let heap = get_runtime_heap();
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
     let elements = vec![f64::NAN; element_count as usize];
     let id = heap.allocate_array(elements);
     id as f64
 }
 
 extern "C" fn builtin_array_push(array_id: f64, value: f64) -> f64 {
-    let heap = get_runtime_heap();
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
     if let Some(arr) = heap.get_array_mut(array_id as u64) {
         arr.push(value);
         arr.len() as f64
@@ -328,7 +323,8 @@ extern "C" fn builtin_array_push(array_id: f64, value: f64) -> f64 {
 }
 
 extern "C" fn builtin_array_get(array_id: f64, index: f64) -> f64 {
-    let heap = get_runtime_heap();
+    let heap = get_runtime_heap_lock();
+    let heap = heap.lock().unwrap();
     if let Some(arr) = heap.get_array(array_id as u64) {
         arr.get(index as usize).copied().unwrap_or(f64::NAN)
     } else {
@@ -337,7 +333,8 @@ extern "C" fn builtin_array_get(array_id: f64, index: f64) -> f64 {
 }
 
 extern "C" fn builtin_array_set(array_id: f64, index: f64, value: f64) -> f64 {
-    let heap = get_runtime_heap();
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
     if let Some(arr) = heap.get_array_mut(array_id as u64) {
         let idx = index as usize;
         if idx < arr.len() {

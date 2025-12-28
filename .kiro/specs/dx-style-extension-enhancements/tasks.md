@@ -30,7 +30,7 @@ This implementation plan covers the enhancement of the DX VS Code extension with
   - Verify crates/style/fonts no longer exists
   - Ask the user if questions arise
 
-- [-] 3. Fix BinaryDawnReader Binary Search
+- [x] 3. Fix BinaryDawnReader Binary Search
   - [x] 3.1 Update BinaryDawnWriter to sort entries by ID before building
     - Modify `build()` method to sort entries by ID
     - Ensure deterministic output for same input
@@ -46,53 +46,53 @@ This implementation plan covers the enhancement of the DX VS Code extension with
     - **Property 9: Entry Sorting Guarantee**
     - **Validates: Requirements 7.3, 7.4**
 
-- [ ] 4. Fix UTF-8 Handling in HTML Rewriter
-  - [ ] 4.1 Update iter_class_attributes to use char_indices instead of byte indexing
+- [x] 4. Fix UTF-8 Handling in HTML Rewriter
+  - [x] 4.1 Update iter_class_attributes to use char_indices instead of byte indexing
     - Replace `bytes[pos] as char` with proper UTF-8 iteration
     - Handle multi-byte characters correctly
     - _Requirements: 8.1, 8.2_
-  - [ ] 4.2 Add support for escaped quotes in class attributes
+  - [x] 4.2 Add support for escaped quotes in class attributes
     - Handle `\"` within attribute values
     - _Requirements: 8.3_
-  - [ ] 4.3 Add support for multi-line class attributes
+  - [x] 4.3 Add support for multi-line class attributes
     - Handle newlines within class attribute values
     - _Requirements: 8.4_
-  - [ ] 4.4 Write property test for UTF-8 preservation
+  - [x] 4.4 Write property test for UTF-8 preservation
     - **Property 10: UTF-8 Preservation**
     - **Validates: Requirements 8.1, 8.2**
 
-- [ ] 5. Checkpoint - Verify Rust fixes
+- [x] 5. Checkpoint - Verify Rust fixes
   - Run `cargo test -p dx-style`
   - Ensure all existing tests pass
   - Ensure new property tests pass
   - Ask the user if questions arise
 
-- [ ] 6. Clean Up dx-style Dependencies
-  - [ ] 6.1 Analyze reqwest usage and remove if not needed for core functionality
+- [x] 6. Clean Up dx-style Dependencies
+  - [x] 6.1 Analyze reqwest usage and remove if not needed for core functionality
     - Check if reqwest is used in core style generation
     - Move to optional feature if only used for specific features
     - _Requirements: 9.1_
-  - [ ] 6.2 Analyze tokio usage and make optional if not needed for core functionality
+  - [x] 6.2 Analyze tokio usage and make optional if not needed for core functionality
     - Check if tokio is used in core style generation
     - Move to optional feature if only used for async operations
     - _Requirements: 9.2_
-  - [ ] 6.3 Document which features require async runtime
+  - [x] 6.3 Document which features require async runtime
     - Update README.md with feature documentation
     - _Requirements: 9.3_
-  - [ ] 6.4 Write test verifying core functionality works without async runtime
+  - [x] 6.4 Write test verifying core functionality works without async runtime
     - Test compile() function without tokio runtime
     - _Requirements: 9.4_
 
-- [ ] 7. Add Integration Tests for Full Pipeline
-  - [ ] 7.1 Create integration test for HTML → CSS compilation
+- [-] 7. Add Integration Tests for Full Pipeline
+  - [x] 7.1 Create integration test for HTML → CSS compilation
     - Test with real HTML containing dx-style classnames
     - Verify CSS output is correct
     - _Requirements: 10.1_
-  - [ ] 7.2 Create integration test for Binary Dawn round-trip
+  - [x] 7.2 Create integration test for Binary Dawn round-trip
     - Write CSS to Binary Dawn format
     - Read back and verify all entries
     - _Requirements: 10.2_
-  - [ ] 7.3 Write property test for pipeline round-trip
+  - [-] 7.3 Write property test for pipeline round-trip
     - **Property 11: Pipeline Round-Trip**
     - **Validates: Requirements 10.3**
   - [ ] 7.4 Create integration test for auto-grouping HTML output

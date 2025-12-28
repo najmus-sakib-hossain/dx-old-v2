@@ -7,8 +7,19 @@ use bytemuck::{Pod, Zeroable};
 use std::time::Duration;
 
 pub mod mock;
+pub mod coverage;
+pub mod snapshot;
 
 pub use mock::{Jest, MockFunction, MockValue, MockCall, Spy, FakeTimers, ModuleMockRegistry};
+pub use coverage::{
+    FileCoverage, StatementCoverage, BranchCoverage, BranchType, FunctionCoverage,
+    CodeInstrumenter, CoverageCollector, CoverageSummary, FileCoverageSummary,
+    CoverageReporter, CoverageThresholds, ThresholdResult, ThresholdFailure,
+};
+pub use snapshot::{
+    SnapshotFile, Snapshot, SnapshotResult, SnapshotSerializer, SnapshotValue,
+    SnapshotManager, InlineSnapshot, generate_diff,
+};
 
 /// Magic bytes for DX Test Layout format
 pub const DXTL_MAGIC: [u8; 4] = *b"DXTL";

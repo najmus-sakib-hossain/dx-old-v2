@@ -373,7 +373,7 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
 
 ### Phase 6: Test Runner Improvements (Weeks 15-16)
 
-- [-] 26. Implement Mocking and Spying
+- [x] 26. Implement Mocking and Spying
   - [x] 26.1 Implement jest.fn() mock functions
     - Track calls with arguments
     - Support mockReturnValue, mockImplementation
@@ -395,53 +395,53 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - jest.runAllTimers()
     - _Requirements: 11.4_
 
-- [ ] 27. Implement Code Coverage
-  - [ ] 27.1 Implement code instrumentation
+- [x] 27. Implement Code Coverage
+  - [x] 27.1 Implement code instrumentation
     - Insert counters at statement boundaries
     - Track branch coverage
     - _Requirements: 12.1_
-  - [ ] 27.2 Write property test for coverage accuracy
+  - [x] 27.2 Write property test for coverage accuracy
     - **Property 10: Coverage Accuracy**
     - **Validates: Requirements 12.2, 12.3, 12.4**
-  - [ ] 27.3 Generate coverage reports
+  - [x] 27.3 Generate coverage reports
     - Calculate line, branch, function percentages
     - Generate HTML, JSON, LCOV formats
     - _Requirements: 12.2, 12.3, 12.4, 12.6_
-  - [ ] 27.4 Implement coverage thresholds
+  - [x] 27.4 Implement coverage thresholds
     - Parse --coverage-threshold option
     - Fail if below threshold
     - _Requirements: 12.5_
 
-- [ ] 28. Implement Snapshot Testing
-  - [ ] 28.1 Implement toMatchSnapshot()
+- [x] 28. Implement Snapshot Testing
+  - [x] 28.1 Implement toMatchSnapshot()
     - Serialize value to snapshot format
     - Compare with stored snapshot
     - _Requirements: 13.1_
-  - [ ] 28.2 Write property test for snapshot determinism
+  - [x] 28.2 Write property test for snapshot determinism
     - **Property 11: Snapshot Determinism**
     - **Validates: Requirements 13.1, 13.2**
-  - [ ] 28.3 Implement snapshot storage
+  - [x] 28.3 Implement snapshot storage
     - Store in __snapshots__ directory
     - Name files based on test file
     - _Requirements: 13.5_
-  - [ ] 28.4 Implement snapshot updating
+  - [x] 28.4 Implement snapshot updating
     - --updateSnapshot flag
     - Interactive update mode
     - _Requirements: 13.4_
-  - [ ] 28.5 Implement snapshot diff display
+  - [x] 28.5 Implement snapshot diff display
     - Show diff on mismatch
     - Colorized output
     - _Requirements: 13.3_
 
-- [ ] 29. Checkpoint - Phase 6 Complete
+- [x] 29. Checkpoint - Phase 6 Complete
   - Ensure all tests pass, ask the user if questions arise.
   - Verify mocking works for real test suites
   - Verify coverage reports are accurate
 
 ### Phase 7: Polish and Documentation (Weeks 17-18)
 
-- [ ] 30. Remove Unsafe Code Patterns
-  - [ ] 30.1 Replace all static mut with proper synchronization
+- [-] 30. Remove Unsafe Code Patterns
+  - [-] 30.1 Replace all static mut with proper synchronization
     - Use Mutex, RwLock, or atomic types
     - Remove RUNTIME_HEAP static mut
     - _Requirements: 15.1, 32.1_

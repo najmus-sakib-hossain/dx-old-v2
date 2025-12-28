@@ -1,9 +1,10 @@
 //! Work-stealing parallel executor
 //!
 //! This crate implements a work-stealing executor that distributes
-//! tests across workers with dynamic load balancing.
+//! tests across workers with dynamic load balancing and real Python execution.
 
 pub use dx_py_core::{ExecutionError, TestCase, TestResult, TestId, TestStatus, AssertionStats};
+pub use dx_py_daemon::{DaemonPool, DaemonConfig, DaemonError};
 
 use crossbeam::deque::{Injector, Stealer, Worker};
 use std::collections::HashMap;
@@ -19,6 +20,10 @@ pub struct ExecutorConfig {
     pub num_workers: usize,
     /// Whether to continue on worker panic
     pub fault_tolerant: bool,
+    /// Python executable path
+    pub python_path: String,
+    /// Timeout for test execution
+    pub timeout: Duration,
 }
 
 impl Default for ExecutorConfig {
@@ -26,6 +31,8 @@ impl Default for ExecutorConfig {
         Self {
             num_workers: num_cpus::get(),
             fault_tolerant: true,
+            python_path: "python".to_string(),
+            timeout: Duration::from_secs(60),
         }
     }
 }
@@ -40,9 +47,19 @@ impl ExecutorConfig {
         self.fault_tolerant = enabled;
         self
     }
+
+    pub fn with_python(mut self, path: impl Into<String>) -> Self {
+        self.python_path = path.into();
+        self
+    }
+
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
 }
 
-/// Work-stealing executor for parallel test execution
+/// Work-stealing executor for parallel test execution with real Python execution
 pub struct WorkStealingExecutor {
     config: ExecutorConfig,
     global_queue: Arc<Injector<TestCase>>,
@@ -105,6 +122,31 @@ impl WorkStealingExecutor {
         let num_workers = self.config.num_workers;
         let fault_tolerant = self.config.fault_tolerant;
 
+        // Create daemon pool for Python execution
+        let daemon_config = DaemonConfig::default()
+            .with_pool_size(num_workers)
+            .with_python(self.config.python_path.clone())
+            .with_timeout(self.config.timeout);
+
+        let daemon_pool = match DaemonPool::new(daemon_config) {
+            Ok(pool) => Arc::new(pool),
+            Err(e) => {
+                // If we can't create the daemon pool, return error results for all tests
+                eprintln!("Failed to create daemon pool: {}", e);
+                let mut results = Vec::new();
+                loop {
+                    match self.global_queue.steal() {
+                        crossbeam::deque::Steal::Success(test) => {
+                            results.push(TestResult::error(test.id, format!("Daemon pool creation failed: {}", e)));
+                        }
+                        crossbeam::deque::Steal::Empty => break,
+                        crossbeam::deque::Steal::Retry => continue,
+                    }
+                }
+                return results;
+            }
+        };
+
         // Create per-worker local queues
         let workers: Vec<Worker<TestCase>> = (0..num_workers)
             .map(|_| Worker::new_fifo())
@@ -129,6 +171,8 @@ impl WorkStealingExecutor {
                 let shutdown = Arc::clone(&self.shutdown);
                 let panics = Arc::clone(&self.worker_panics);
                 let shutdown_on_panic = Arc::clone(&self.shutdown);
+                let daemon_pool = Arc::clone(&daemon_pool);
+                let timeout = self.config.timeout;
 
                 thread::spawn(move || {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -141,6 +185,8 @@ impl WorkStealingExecutor {
                             pending,
                             completed,
                             shutdown,
+                            daemon_pool,
+                            timeout,
                         )
                     }));
 
@@ -182,7 +228,7 @@ impl WorkStealingExecutor {
 }
 
 fn worker_loop(
-    _id: usize,
+    id: usize,
     local: Worker<TestCase>,
     global: Arc<Injector<TestCase>>,
     stealers: Arc<Vec<Stealer<TestCase>>>,
@@ -190,6 +236,8 @@ fn worker_loop(
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicUsize>,
     shutdown: Arc<AtomicBool>,
+    daemon_pool: Arc<DaemonPool>,
+    timeout: Duration,
 ) {
     loop {
         if shutdown.load(Ordering::Acquire) {
@@ -223,8 +271,8 @@ fn worker_loop(
 
         match test {
             Some(test) => {
-                // Execute the test (simulated for now)
-                let result = execute_test(test);
+                // Execute the test using the daemon pool
+                let result = execute_test_with_daemon(&daemon_pool, &test, id, timeout);
                 
                 let test_id = result.test_id;
                 {
@@ -247,23 +295,80 @@ fn worker_loop(
     }
 }
 
-/// Execute a single test (placeholder implementation)
-fn execute_test(test: TestCase) -> TestResult {
+/// Execute a single test using the daemon pool
+fn execute_test_with_daemon(
+    daemon_pool: &DaemonPool,
+    test: &TestCase,
+    _worker_id: usize,
+    _timeout: Duration,
+) -> TestResult {
     let start = Instant::now();
-    
-    // Simulated test execution
-    // In real implementation, this would communicate with the daemon pool
-    let duration = start.elapsed();
 
-    TestResult {
-        test_id: test.id,
-        status: TestStatus::Pass,
-        duration,
-        stdout: String::new(),
-        stderr: String::new(),
-        traceback: None,
-        assertions: AssertionStats::default(),
-    }
+    // Try to acquire a worker from the daemon pool
+    let daemon_worker_id = match daemon_pool.acquire_worker() {
+        Ok(id) => id,
+        Err(DaemonError::NoWorkerAvailable) => {
+            // Wait and retry
+            for _ in 0..10 {
+                thread::sleep(Duration::from_millis(100));
+                if let Ok(_id) = daemon_pool.acquire_worker() {
+                    break;
+                }
+            }
+            match daemon_pool.acquire_worker() {
+                Ok(id) => id,
+                Err(e) => {
+                    return TestResult::error(test.id, format!("Failed to acquire worker: {}", e));
+                }
+            }
+        }
+        Err(e) => {
+            return TestResult::error(test.id, format!("Failed to acquire worker: {}", e));
+        }
+    };
+
+    // Execute the test
+    let result = match daemon_pool.execute_test(daemon_worker_id, test) {
+        Ok(result) => result,
+        Err(DaemonError::Timeout(duration)) => {
+            // Handle timeout - restart the worker
+            let _ = daemon_pool.handle_worker_crash(daemon_worker_id);
+            TestResult {
+                test_id: test.id,
+                status: TestStatus::Error {
+                    message: format!("Test timed out after {:?}", duration),
+                },
+                duration: start.elapsed(),
+                stdout: String::new(),
+                stderr: String::new(),
+                traceback: None,
+                assertions: AssertionStats::default(),
+            }
+        }
+        Err(DaemonError::WorkerCrash(msg)) => {
+            // Handle crash - restart the worker
+            let _ = daemon_pool.handle_worker_crash(daemon_worker_id);
+            TestResult {
+                test_id: test.id,
+                status: TestStatus::Error {
+                    message: format!("Worker crashed: {}", msg),
+                },
+                duration: start.elapsed(),
+                stdout: String::new(),
+                stderr: String::new(),
+                traceback: None,
+                assertions: AssertionStats::default(),
+            }
+        }
+        Err(e) => {
+            TestResult::error(test.id, format!("Execution error: {}", e))
+        }
+    };
+
+    // Release the worker back to the pool
+    let _ = daemon_pool.release_worker(daemon_worker_id);
+
+    result
 }
 
 /// Summary of execution results
@@ -306,4 +411,3 @@ impl ExecutionSummary {
 
 #[cfg(test)]
 mod tests;
-

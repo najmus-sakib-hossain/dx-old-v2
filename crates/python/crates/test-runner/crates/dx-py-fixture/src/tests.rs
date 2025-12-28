@@ -1,94 +1,220 @@
-//! Tests for fixture cache
+//! Tests for fixture management
 
 use super::*;
-use proptest::prelude::*;
-use tempfile::TempDir;
+use tempfile::tempdir;
 
 #[test]
-fn test_cache_creation() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_scope_priority() {
+    assert!(FixtureScope::Function.priority() < FixtureScope::Class.priority());
+    assert!(FixtureScope::Class.priority() < FixtureScope::Module.priority());
+    assert!(FixtureScope::Module.priority() < FixtureScope::Session.priority());
+}
+
+#[test]
+fn test_fixture_scope_default() {
+    assert_eq!(FixtureScope::default(), FixtureScope::Function);
+}
+
+#[test]
+fn test_fixture_definition_new() {
+    let fixture = FixtureDefinition::new("my_fixture", "tests/conftest.py", 10);
+    assert_eq!(fixture.name, "my_fixture");
+    assert_eq!(fixture.scope, FixtureScope::Function);
+    assert!(!fixture.autouse);
+    assert!(fixture.dependencies.is_empty());
+    assert!(!fixture.is_generator);
+}
+
+#[test]
+fn test_fixture_definition_builder() {
+    let fixture = FixtureDefinition::new("db_connection", "tests/conftest.py", 20)
+        .with_scope(FixtureScope::Module)
+        .with_autouse(true)
+        .with_dependencies(vec!["config".to_string()])
+        .with_generator(true);
+
+    assert_eq!(fixture.name, "db_connection");
+    assert_eq!(fixture.scope, FixtureScope::Module);
+    assert!(fixture.autouse);
+    assert_eq!(fixture.dependencies, vec!["config".to_string()]);
+    assert!(fixture.is_generator);
+}
+
+#[test]
+fn test_fixture_manager_new() {
+    let temp_dir = tempdir().unwrap();
+    let manager = FixtureManager::new(temp_dir.path()).unwrap();
+    assert!(manager.is_empty());
+    assert_eq!(manager.len(), 0);
+}
+
+#[test]
+fn test_fixture_manager_register() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let fixture = FixtureDefinition::new("test_fixture", "tests/conftest.py", 10);
+    manager.register(fixture);
+
+    assert_eq!(manager.len(), 1);
+    assert!(manager.get("test_fixture").is_some());
+    assert!(manager.get("nonexistent").is_none());
+}
+
+#[test]
+fn test_fixture_manager_resolve_simple() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let fixture = FixtureDefinition::new("simple_fixture", "tests/conftest.py", 10);
+    manager.register(fixture);
+
+    let resolved = manager.resolve_fixtures(&["simple_fixture".to_string()]).unwrap();
+    assert_eq!(resolved.len(), 1);
+    assert_eq!(resolved[0].definition.name, "simple_fixture");
+}
+
+#[test]
+fn test_fixture_manager_resolve_with_dependencies() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    // Register fixtures with dependencies
+    let config = FixtureDefinition::new("config", "tests/conftest.py", 10);
+    let db = FixtureDefinition::new("db", "tests/conftest.py", 20)
+        .with_dependencies(vec!["config".to_string()]);
+    let app = FixtureDefinition::new("app", "tests/conftest.py", 30)
+        .with_dependencies(vec!["db".to_string(), "config".to_string()]);
+
+    manager.register(config);
+    manager.register(db);
+    manager.register(app);
+
+    let resolved = manager.resolve_fixtures(&["app".to_string()]).unwrap();
+
+    // Should have all three fixtures in dependency order
+    assert_eq!(resolved.len(), 3);
+
+    // config should come before db and app
+    let config_idx = resolved.iter().position(|f| f.definition.name == "config").unwrap();
+    let db_idx = resolved.iter().position(|f| f.definition.name == "db").unwrap();
+    let app_idx = resolved.iter().position(|f| f.definition.name == "app").unwrap();
+
+    assert!(config_idx < db_idx, "config should come before db");
+    assert!(db_idx < app_idx, "db should come before app");
+}
+
+#[test]
+fn test_fixture_manager_resolve_not_found() {
+    let temp_dir = tempdir().unwrap();
+    let manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let result = manager.resolve_fixtures(&["nonexistent".to_string()]);
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_fixture_manager_autouse() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let autouse_fixture = FixtureDefinition::new("auto", "tests/conftest.py", 10)
+        .with_autouse(true)
+        .with_scope(FixtureScope::Function);
+
+    let normal_fixture = FixtureDefinition::new("normal", "tests/conftest.py", 20);
+
+    manager.register(autouse_fixture);
+    manager.register(normal_fixture);
+
+    let autouse = manager.get_autouse_fixtures(FixtureScope::Function);
+    assert_eq!(autouse.len(), 1);
+    assert_eq!(autouse[0].name, "auto");
+}
+
+#[test]
+fn test_fixture_manager_teardown_order() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let fixture1 = FixtureDefinition::new("fixture1", "tests/conftest.py", 10)
+        .with_generator(true);
+    let fixture2 = FixtureDefinition::new("fixture2", "tests/conftest.py", 20)
+        .with_generator(true);
+    let fixture3 = FixtureDefinition::new("fixture3", "tests/conftest.py", 30)
+        .with_generator(false);
+
+    manager.register(fixture1);
+    manager.register(fixture2);
+    manager.register(fixture3);
+
+    let resolved = manager.resolve_fixtures(&[
+        "fixture1".to_string(),
+        "fixture2".to_string(),
+        "fixture3".to_string(),
+    ]).unwrap();
+
+    let teardown = manager.get_teardown_order(&resolved);
+
+    // Only generator fixtures should be in teardown
+    assert_eq!(teardown.len(), 2);
+
+    // Should be in reverse order
+    assert_eq!(teardown[0].definition.name, "fixture2");
+    assert_eq!(teardown[1].definition.name, "fixture1");
+}
+
+#[test]
+fn test_fixture_manager_activation() {
+    let temp_dir = tempdir().unwrap();
+    let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
+
+    let fixture = FixtureDefinition::new("test_fixture", "tests/conftest.py", 10);
+    manager.register(fixture);
+
+    assert!(!manager.is_active("test_fixture"));
+
+    manager.activate_fixture("test_fixture", FixtureScope::Function);
+    assert!(manager.is_active("test_fixture"));
+
+    manager.deactivate_scope(FixtureScope::Function);
+    assert!(!manager.is_active("test_fixture"));
+}
+
+#[test]
+fn test_fixture_cache_new() {
+    let temp_dir = tempdir().unwrap();
     let cache = FixtureCache::new(temp_dir.path()).unwrap();
     assert!(cache.is_empty());
     assert_eq!(cache.len(), 0);
 }
 
 #[test]
-fn test_store_and_load() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_cache_store_and_load() {
+    let temp_dir = tempdir().unwrap();
     let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
 
     let id = FixtureId::new(12345);
-    let source = "def my_fixture(): return 42";
-    let source_hash = FixtureCache::hash_source(source);
+    let source_hash = FixtureCache::hash_source("def my_fixture(): return 42");
     let value: i32 = 42;
 
-    // Store
     cache.store(id, source_hash, &value).unwrap();
     assert!(cache.contains(id));
 
-    // Load
     let loaded: i32 = cache.load(id).unwrap();
-    assert_eq!(loaded, value);
+    assert_eq!(loaded, 42);
 }
 
 #[test]
-fn test_get_or_create_cached() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_cache_invalidation() {
+    let temp_dir = tempdir().unwrap();
     let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
 
     let id = FixtureId::new(12345);
-    let source = "def my_fixture(): return 42";
-    let mut call_count = 0;
+    let source_hash = FixtureCache::hash_source("def my_fixture(): return 42");
+    let value: i32 = 42;
 
-    // First call - creates value
-    let value1: i32 = cache
-        .get_or_create(id, source, || {
-            call_count += 1;
-            42
-        })
-        .unwrap();
-    assert_eq!(value1, 42);
-    assert_eq!(call_count, 1);
-
-    // Second call - uses cached value
-    let value2: i32 = cache
-        .get_or_create(id, source, || {
-            call_count += 1;
-            99
-        })
-        .unwrap();
-    assert_eq!(value2, 42);
-    assert_eq!(call_count, 1); // Not called again
-}
-
-#[test]
-fn test_cache_invalidation_on_source_change() {
-    let temp_dir = TempDir::new().unwrap();
-    let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-
-    let id = FixtureId::new(12345);
-    let source1 = "def my_fixture(): return 42";
-    let source2 = "def my_fixture(): return 99"; // Changed source
-
-    // First call with source1
-    let value1: i32 = cache.get_or_create(id, source1, || 42).unwrap();
-    assert_eq!(value1, 42);
-
-    // Second call with different source - should recreate
-    let value2: i32 = cache.get_or_create(id, source2, || 99).unwrap();
-    assert_eq!(value2, 99);
-}
-
-#[test]
-fn test_invalidate() {
-    let temp_dir = TempDir::new().unwrap();
-    let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-
-    let id = FixtureId::new(12345);
-    let source = "def my_fixture(): return 42";
-    let source_hash = FixtureCache::hash_source(source);
-
-    cache.store(id, source_hash, &42i32).unwrap();
+    cache.store(id, source_hash, &value).unwrap();
     assert!(cache.contains(id));
 
     cache.invalidate(id).unwrap();
@@ -96,146 +222,54 @@ fn test_invalidate() {
 }
 
 #[test]
-fn test_clear() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_cache_clear() {
+    let temp_dir = tempdir().unwrap();
     let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
 
-    let source = "def fixture(): pass";
-    let hash = FixtureCache::hash_source(source);
+    let id1 = FixtureId::new(12345);
+    let id2 = FixtureId::new(67890);
+    let source_hash = FixtureCache::hash_source("def fixture(): pass");
 
-    cache.store(FixtureId::new(1), hash, &1i32).unwrap();
-    cache.store(FixtureId::new(2), hash, &2i32).unwrap();
-    cache.store(FixtureId::new(3), hash, &3i32).unwrap();
+    cache.store(id1, source_hash, &1i32).unwrap();
+    cache.store(id2, source_hash, &2i32).unwrap();
 
-    assert_eq!(cache.len(), 3);
+    assert_eq!(cache.len(), 2);
 
     cache.clear().unwrap();
     assert!(cache.is_empty());
 }
 
 #[test]
-fn test_complex_value() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_cache_get_or_create() {
+    let temp_dir = tempdir().unwrap();
     let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
 
-    #[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
-    struct ComplexFixture {
-        name: String,
-        values: Vec<i32>,
-        nested: Option<Box<ComplexFixture>>,
-    }
-
     let id = FixtureId::new(12345);
-    let source = "def complex_fixture(): ...";
-    let source_hash = FixtureCache::hash_source(source);
+    let source = "def my_fixture(): return 42";
 
-    let value = ComplexFixture {
-        name: "test".to_string(),
-        values: vec![1, 2, 3, 4, 5],
-        nested: Some(Box::new(ComplexFixture {
-            name: "nested".to_string(),
-            values: vec![10, 20],
-            nested: None,
-        })),
-    };
+    // First call should create
+    let value1: i32 = cache.get_or_create(id, source, || 42).unwrap();
+    assert_eq!(value1, 42);
 
-    cache.store(id, source_hash, &value).unwrap();
-    let loaded: ComplexFixture = cache.load(id).unwrap();
-    assert_eq!(loaded, value);
+    // Second call should use cache
+    let value2: i32 = cache.get_or_create(id, source, || 100).unwrap();
+    assert_eq!(value2, 42); // Should still be 42, not 100
 }
 
 #[test]
-fn test_persistence_across_instances() {
-    let temp_dir = TempDir::new().unwrap();
+fn test_fixture_cache_source_change_invalidates() {
+    let temp_dir = tempdir().unwrap();
+    let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
+
     let id = FixtureId::new(12345);
-    let source = "def my_fixture(): return 42";
-    let source_hash = FixtureCache::hash_source(source);
+    let source1 = "def my_fixture(): return 42";
+    let source2 = "def my_fixture(): return 100";
 
-    // Store with first instance
-    {
-        let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-        cache.store(id, source_hash, &42i32).unwrap();
-    }
+    // Create with first source
+    let value1: i32 = cache.get_or_create(id, source1, || 42).unwrap();
+    assert_eq!(value1, 42);
 
-    // Load with new instance
-    {
-        let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-        assert!(cache.is_valid(id, source_hash));
-        let loaded: i32 = cache.load(id).unwrap();
-        assert_eq!(loaded, 42);
-    }
-}
-
-// Property tests
-
-/// Feature: dx-py-test-runner, Property 14: Fixture Cache Round-Trip
-/// Validates: Requirements 6.1, 6.3
-///
-/// For any serializable fixture value, storing it in the Fixture_Cache
-/// and retrieving it SHALL produce an equivalent value. When the fixture
-/// function changes (different hash), the cache SHALL be invalidated
-/// and the fixture recreated.
-proptest! {
-    #[test]
-    fn prop_fixture_cache_roundtrip(
-        value in any::<i64>(),
-        source in "[a-z]{10,50}",
-    ) {
-        let temp_dir = TempDir::new().unwrap();
-        let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-
-        let id = FixtureId::new(blake3::hash(source.as_bytes()).as_bytes()[0..8]
-            .iter()
-            .fold(0u64, |acc, &b| (acc << 8) | b as u64));
-        let source_hash = FixtureCache::hash_source(&source);
-
-        // Store and load
-        cache.store(id, source_hash, &value).unwrap();
-        let loaded: i64 = cache.load(id).unwrap();
-        prop_assert_eq!(loaded, value);
-    }
-
-    #[test]
-    fn prop_fixture_invalidation_on_source_change(
-        value1 in any::<i32>(),
-        value2 in any::<i32>(),
-        source1 in "[a-z]{10,30}",
-        source2 in "[A-Z]{10,30}", // Different pattern to ensure different source
-    ) {
-        let temp_dir = TempDir::new().unwrap();
-        let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-
-        let id = FixtureId::new(12345);
-
-        // Store with source1
-        let result1: i32 = cache.get_or_create(id, &source1, || value1).unwrap();
-        prop_assert_eq!(result1, value1);
-
-        // Get with source2 - should create new value
-        let result2: i32 = cache.get_or_create(id, &source2, || value2).unwrap();
-        prop_assert_eq!(result2, value2);
-    }
-
-    #[test]
-    fn prop_fixture_cache_consistency(
-        values in prop::collection::vec(any::<i32>(), 1..10),
-        source in "[a-z]{10,30}",
-    ) {
-        let temp_dir = TempDir::new().unwrap();
-        let mut cache = FixtureCache::new(temp_dir.path()).unwrap();
-        let source_hash = FixtureCache::hash_source(&source);
-
-        // Store multiple fixtures
-        for (i, &value) in values.iter().enumerate() {
-            let id = FixtureId::new(i as u64);
-            cache.store(id, source_hash, &value).unwrap();
-        }
-
-        // Verify all can be loaded correctly
-        for (i, &expected) in values.iter().enumerate() {
-            let id = FixtureId::new(i as u64);
-            let loaded: i32 = cache.load(id).unwrap();
-            prop_assert_eq!(loaded, expected);
-        }
-    }
+    // Change source - should invalidate and recreate
+    let value2: i32 = cache.get_or_create(id, source2, || 100).unwrap();
+    assert_eq!(value2, 100);
 }

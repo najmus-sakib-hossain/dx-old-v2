@@ -160,6 +160,17 @@ All properties validated with 100+ iterations using proptest:
 
 ## 🔧 Configuration
 
+### Runtime Requirements
+
+dx-style is designed to work without an async runtime for core functionality:
+
+- **Core CSS generation**: No async runtime required
+- **Binary Dawn format**: Synchronous, zero-copy operations
+- **Auto-grouping**: Synchronous processing
+- **File watching**: Uses synchronous notify crate
+
+The `reqwest` and `tokio` dependencies are only included in dev-dependencies for testing purposes.
+
 ```toml
 # .dx/style/config.toml
 

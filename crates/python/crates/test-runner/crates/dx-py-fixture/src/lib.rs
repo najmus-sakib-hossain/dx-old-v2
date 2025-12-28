@@ -1,18 +1,319 @@
-//! Memory-mapped fixture cache
+//! Fixture management for pytest-compatible test execution
 //!
-//! This crate implements caching for expensive test fixtures
-//! using memory-mapped files and Blake3 hashing for invalidation.
+//! This crate implements:
+//! - FixtureManager with dependency resolution
+//! - Fixture scopes (function, class, module, session)
+//! - Yield-based fixture teardown
+//! - Memory-mapped fixture caching with Blake3 hashing
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use blake3::Hash;
 use memmap2::Mmap;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 pub use dx_py_core::{FixtureError, FixtureId};
+
+/// Fixture scope determines when fixtures are set up and torn down
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FixtureScope {
+    /// Created and destroyed for each test function
+    Function,
+    /// Created once per test class, destroyed after all class tests
+    Class,
+    /// Created once per module, destroyed after all module tests
+    Module,
+    /// Created once per session, destroyed at session end
+    Session,
+}
+
+impl Default for FixtureScope {
+    fn default() -> Self {
+        FixtureScope::Function
+    }
+}
+
+impl FixtureScope {
+    /// Get the priority of the scope (higher = longer lived)
+    pub fn priority(&self) -> u8 {
+        match self {
+            FixtureScope::Function => 0,
+            FixtureScope::Class => 1,
+            FixtureScope::Module => 2,
+            FixtureScope::Session => 3,
+        }
+    }
+}
+
+/// Definition of a fixture
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FixtureDefinition {
+    /// Unique identifier for the fixture
+    pub id: FixtureId,
+    /// Name of the fixture
+    pub name: String,
+    /// Scope of the fixture
+    pub scope: FixtureScope,
+    /// Whether the fixture is automatically used
+    pub autouse: bool,
+    /// Names of fixtures this fixture depends on
+    pub dependencies: Vec<String>,
+    /// Whether the fixture uses yield (has teardown)
+    pub is_generator: bool,
+    /// Module path where the fixture is defined
+    pub module_path: PathBuf,
+    /// Line number where the fixture is defined
+    pub line_number: u32,
+}
+
+impl FixtureDefinition {
+    /// Create a new fixture definition
+    pub fn new(name: impl Into<String>, module_path: impl Into<PathBuf>, line_number: u32) -> Self {
+        let name = name.into();
+        let module_path = module_path.into();
+        let name_hash = blake3::hash(name.as_bytes())
+            .as_bytes()[0..8]
+            .iter()
+            .fold(0u64, |acc, &b| (acc << 8) | b as u64);
+
+        Self {
+            id: FixtureId::new(name_hash),
+            name,
+            scope: FixtureScope::Function,
+            autouse: false,
+            dependencies: Vec::new(),
+            is_generator: false,
+            module_path,
+            line_number,
+        }
+    }
+
+    /// Set the scope of the fixture
+    pub fn with_scope(mut self, scope: FixtureScope) -> Self {
+        self.scope = scope;
+        self
+    }
+
+    /// Set whether the fixture is automatically used
+    pub fn with_autouse(mut self, autouse: bool) -> Self {
+        self.autouse = autouse;
+        self
+    }
+
+    /// Add dependencies to the fixture
+    pub fn with_dependencies(mut self, deps: Vec<String>) -> Self {
+        self.dependencies = deps;
+        self
+    }
+
+    /// Set whether the fixture is a generator (has teardown)
+    pub fn with_generator(mut self, is_generator: bool) -> Self {
+        self.is_generator = is_generator;
+        self
+    }
+}
+
+/// A resolved fixture ready for execution
+#[derive(Debug, Clone)]
+pub struct ResolvedFixture {
+    /// The fixture definition
+    pub definition: FixtureDefinition,
+    /// Cached value if available
+    pub cached_value: Option<Vec<u8>>,
+    /// Whether this fixture needs setup
+    pub needs_setup: bool,
+}
+
+/// Manages fixture definitions, resolution, and lifecycle
+pub struct FixtureManager {
+    /// All registered fixtures by name
+    fixtures: HashMap<String, FixtureDefinition>,
+    /// Fixture cache for scoped fixtures
+    cache: FixtureCache,
+    /// Currently active fixtures by scope
+    active_fixtures: HashMap<FixtureScope, HashSet<String>>,
+}
+
+impl FixtureManager {
+    /// Create a new fixture manager
+    pub fn new(cache_dir: impl Into<PathBuf>) -> Result<Self, FixtureError> {
+        Ok(Self {
+            fixtures: HashMap::new(),
+            cache: FixtureCache::new(cache_dir)?,
+            active_fixtures: HashMap::new(),
+        })
+    }
+
+    /// Register a fixture definition
+    pub fn register(&mut self, fixture: FixtureDefinition) {
+        self.fixtures.insert(fixture.name.clone(), fixture);
+    }
+
+    /// Get a fixture by name
+    pub fn get(&self, name: &str) -> Option<&FixtureDefinition> {
+        self.fixtures.get(name)
+    }
+
+    /// Get all autouse fixtures for a given scope
+    pub fn get_autouse_fixtures(&self, scope: FixtureScope) -> Vec<&FixtureDefinition> {
+        self.fixtures
+            .values()
+            .filter(|f| f.autouse && f.scope.priority() >= scope.priority())
+            .collect()
+    }
+
+    /// Resolve fixtures for a test, returning them in dependency order
+    pub fn resolve_fixtures(&self, fixture_names: &[String]) -> Result<Vec<ResolvedFixture>, FixtureError> {
+        let mut resolved = Vec::new();
+        let mut to_resolve: VecDeque<String> = fixture_names.iter().cloned().collect();
+        let mut seen = HashSet::new();
+        let mut resolution_order = Vec::new();
+
+        // First pass: collect all fixtures and their dependencies
+        while let Some(name) = to_resolve.pop_front() {
+            if seen.contains(&name) {
+                continue;
+            }
+            seen.insert(name.clone());
+
+            let fixture = self.fixtures.get(&name)
+                .ok_or_else(|| FixtureError::NotFound(format!("Fixture '{}' not found", name)))?;
+
+            // Add dependencies to the queue
+            for dep in &fixture.dependencies {
+                if !seen.contains(dep) {
+                    to_resolve.push_back(dep.clone());
+                }
+            }
+
+            resolution_order.push(name);
+        }
+
+        // Second pass: topological sort
+        let sorted = self.topological_sort(&resolution_order)?;
+
+        // Third pass: create resolved fixtures
+        for name in sorted {
+            let fixture = self.fixtures.get(&name).unwrap();
+            let cached_value = self.cache.get_cached_bytes(fixture.id);
+            let needs_setup = cached_value.is_none() || fixture.scope == FixtureScope::Function;
+
+            resolved.push(ResolvedFixture {
+                definition: fixture.clone(),
+                cached_value,
+                needs_setup,
+            });
+        }
+
+        Ok(resolved)
+    }
+
+    /// Topologically sort fixtures by dependencies
+    fn topological_sort(&self, names: &[String]) -> Result<Vec<String>, FixtureError> {
+        let mut in_degree: HashMap<&str, usize> = HashMap::new();
+        let mut graph: HashMap<&str, Vec<&str>> = HashMap::new();
+
+        // Initialize
+        for name in names {
+            in_degree.entry(name.as_str()).or_insert(0);
+            graph.entry(name.as_str()).or_insert_with(Vec::new);
+        }
+
+        // Build graph
+        for name in names {
+            if let Some(fixture) = self.fixtures.get(name) {
+                for dep in &fixture.dependencies {
+                    if names.iter().any(|n| n == dep) {
+                        graph.entry(dep.as_str()).or_insert_with(Vec::new).push(name.as_str());
+                        *in_degree.entry(name.as_str()).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+
+        // Kahn's algorithm
+        let mut queue: VecDeque<&str> = in_degree
+            .iter()
+            .filter(|(_, &deg)| deg == 0)
+            .map(|(&name, _)| name)
+            .collect();
+
+        let mut result = Vec::new();
+
+        while let Some(name) = queue.pop_front() {
+            result.push(name.to_string());
+
+            if let Some(dependents) = graph.get(name) {
+                for &dependent in dependents {
+                    if let Some(deg) = in_degree.get_mut(dependent) {
+                        *deg -= 1;
+                        if *deg == 0 {
+                            queue.push_back(dependent);
+                        }
+                    }
+                }
+            }
+        }
+
+        if result.len() != names.len() {
+            return Err(FixtureError::NotFound("Circular dependency detected in fixtures".to_string()));
+        }
+
+        Ok(result)
+    }
+
+    /// Get fixtures that need teardown in reverse order
+    pub fn get_teardown_order<'a>(&self, fixtures: &'a [ResolvedFixture]) -> Vec<&'a ResolvedFixture> {
+        fixtures
+            .iter()
+            .filter(|f| f.definition.is_generator)
+            .rev()
+            .collect()
+    }
+
+    /// Mark a fixture as active for its scope
+    pub fn activate_fixture(&mut self, name: &str, scope: FixtureScope) {
+        self.active_fixtures
+            .entry(scope)
+            .or_insert_with(HashSet::new)
+            .insert(name.to_string());
+    }
+
+    /// Deactivate all fixtures for a scope
+    pub fn deactivate_scope(&mut self, scope: FixtureScope) {
+        self.active_fixtures.remove(&scope);
+    }
+
+    /// Check if a fixture is currently active
+    pub fn is_active(&self, name: &str) -> bool {
+        self.active_fixtures
+            .values()
+            .any(|fixtures| fixtures.contains(name))
+    }
+
+    /// Get the fixture cache
+    pub fn cache(&self) -> &FixtureCache {
+        &self.cache
+    }
+
+    /// Get mutable access to the fixture cache
+    pub fn cache_mut(&mut self) -> &mut FixtureCache {
+        &mut self.cache
+    }
+
+    /// Get the number of registered fixtures
+    pub fn len(&self) -> usize {
+        self.fixtures.len()
+    }
+
+    /// Check if no fixtures are registered
+    pub fn is_empty(&self) -> bool {
+        self.fixtures.is_empty()
+    }
+}
 
 /// Cached fixture entry with hash for invalidation
 #[derive(Debug)]
@@ -22,7 +323,10 @@ struct CacheEntry {
     /// Memory-mapped file containing serialized fixture
     mmap: Option<Mmap>,
     /// Path to the cache file
+    #[allow(dead_code)]
     path: PathBuf,
+    /// Cached bytes for quick access
+    bytes: Option<Vec<u8>>,
 }
 
 /// Memory-mapped fixture cache
@@ -95,6 +399,11 @@ impl FixtureCache {
         Ok(())
     }
 
+    /// Get cached bytes for a fixture
+    pub fn get_cached_bytes(&self, id: FixtureId) -> Option<Vec<u8>> {
+        self.entries.get(&id).and_then(|e| e.bytes.clone())
+    }
+
     /// Get a cached fixture value, or create it if not cached/invalid
     ///
     /// The `source` parameter should be the fixture function's source code,
@@ -144,13 +453,14 @@ impl FixtureCache {
         // Store hash
         self.store_hash(id, source_hash)?;
 
-        // Update in-memory entry (without mmap for now)
+        // Update in-memory entry
         self.entries.insert(
             id,
             CacheEntry {
                 source_hash,
                 mmap: None,
                 path: cache_path,
+                bytes: Some(bytes),
             },
         );
 
@@ -173,9 +483,11 @@ impl FixtureCache {
         let value: T = bincode::deserialize(&mmap)
             .map_err(|e| FixtureError::DeserializationFailed(e.to_string()))?;
 
-        // Update entry with mmap
+        // Update entry with mmap and bytes
+        let bytes = mmap.to_vec();
         if let Some(entry) = self.entries.get_mut(&id) {
             entry.mmap = Some(mmap);
+            entry.bytes = Some(bytes);
         }
 
         Ok(value)
