@@ -14,3 +14,7 @@ dashmap.workspace = true
 thiserror.workspace = true
 bincode.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile = "3.14"

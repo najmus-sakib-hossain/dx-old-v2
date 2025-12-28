@@ -8,8 +8,7 @@ pub mod persistent;
 pub use warm::WarmCache;
 pub use persistent::PersistentCache;
 
-use dx_bundle_core::{ContentHash, ModuleId, TransformedModule};
-use dx_bundle_core::error::BundleResult;
+use dx_bundle_core::ContentHash;
 use std::path::Path;
 
 /// Cached transform data
@@ -20,7 +19,7 @@ pub struct CachedTransform {
     /// Transformed output
     pub transformed: Vec<u8>,
     /// Import dependencies
-    pub imports: Vec<ModuleId>,
+    pub imports: Vec<u64>,
     /// Last modified time
     pub mtime: u64,
 }

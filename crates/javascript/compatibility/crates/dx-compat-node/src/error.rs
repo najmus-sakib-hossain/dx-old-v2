@@ -37,6 +37,8 @@ pub enum ErrorCode {
     ECONNABORTED = -103,
     /// Connection reset
     ECONNRESET = -104,
+    /// Address already in use
+    EADDRINUSE = -98,
     /// Cross-device link
     EXDEV = -18,
     /// Unknown error
@@ -62,6 +64,7 @@ impl ErrorCode {
             ErrorCode::ECHILD => "ECHILD",
             ErrorCode::ECONNABORTED => "ECONNABORTED",
             ErrorCode::ECONNRESET => "ECONNRESET",
+            ErrorCode::EADDRINUSE => "EADDRINUSE",
             ErrorCode::EXDEV => "EXDEV",
             ErrorCode::UNKNOWN => "UNKNOWN",
         }
@@ -85,6 +88,7 @@ impl ErrorCode {
             ErrorCode::ECHILD => "no child processes",
             ErrorCode::ECONNABORTED => "connection aborted",
             ErrorCode::ECONNRESET => "connection reset by peer",
+            ErrorCode::EADDRINUSE => "address already in use",
             ErrorCode::EXDEV => "cross-device link not permitted",
             ErrorCode::UNKNOWN => "unknown error",
         }

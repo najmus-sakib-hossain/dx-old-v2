@@ -45,6 +45,7 @@ getrandom = "0.2"
 
 # HTTP (for node:http)
 http = "1.1"
+http-body-util = "0.1"
 hyper = { version = "1.5", features = ["full"] }
 hyper-util = { version = "0.1", features = ["full"] }
 # TLS support - using ring backend for better portability (v0.21 uses ring exclusively)

@@ -6,8 +6,8 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
 
 ## Tasks
 
-- [ ] 1. Phase 1: Runtime Core Completion
-  - [ ] 1.1 Complete Parser for Python 3.12+
+- [-] 1. Phase 1: Runtime Core Completion
+  - [-] 1.1 Complete Parser for Python 3.12+
     - Implement full match statement parsing with all pattern types (wildcard, capture, literal, sequence, mapping, class, or, as)
     - Add pattern guard support
     - Update AST with Pattern enum variants
