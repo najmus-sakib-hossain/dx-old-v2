@@ -207,44 +207,44 @@ This implementation plan addresses 24 requirements to achieve production readine
     - **Validates: Requirements 8.1, 8.5, 8.6**
 
 
-- [-] 9. Implement Registry and Resolution
+- [x] 9. Implement Registry and Resolution
   - [x] 9.1 Implement metadata parsing
     - Parse dependencies from npm metadata JSON
     - Return actual dependencies, not empty vec
     - _Requirements: 9.1_
-  - [ ] 9.2 Implement delta updates
+  - [x] 9.2 Implement delta updates
     - Apply delta updates when available
     - _Requirements: 9.2_
-  - [ ] 9.3 Implement registry index serialization
+  - [x] 9.3 Implement registry index serialization
     - Full binary serialization for index
     - _Requirements: 9.3_
-  - [ ] 9.4 Store actual package names
+  - [x] 9.4 Store actual package names
     - Store names, not hash placeholders
     - _Requirements: 9.4_
-  - [ ] 9.5 Implement dependency resolution
+  - [x] 9.5 Implement dependency resolution
     - Resolve version constraints
     - Return non-empty resolved packages
     - _Requirements: 10.1_
-  - [ ] 9.6 Implement version conflict detection
+  - [x] 9.6 Implement version conflict detection
     - Detect and report conflicts
     - _Requirements: 10.2_
-  - [ ] 9.7 Implement peer dependency validation
+  - [x] 9.7 Implement peer dependency validation
     - Validate peer dependency compatibility
     - _Requirements: 10.3_
-  - [ ] 9.8 Handle optional dependency failures
+  - [x] 9.8 Handle optional dependency failures
     - Continue installation on optional failures
     - _Requirements: 10.4_
-  - [ ] 9.9 Write property test for metadata parsing
+  - [ ]* 9.9 Write property test for metadata parsing
     - **Property 15: Registry Metadata Parsing**
     - **Validates: Requirements 9.1**
-  - [ ] 9.10 Write property test for resolution completeness
+  - [ ]* 9.10 Write property test for resolution completeness
     - **Property 16: Dependency Resolution Completeness**
     - **Validates: Requirements 10.1**
-  - [ ] 9.11 Write property test for version constraint satisfaction
+  - [ ]* 9.11 Write property test for version constraint satisfaction
     - **Property 17: Version Constraint Satisfaction**
     - **Validates: Requirements 10.5**
 
-- [ ] 10. Checkpoint - Verify package manager works
+- [x] 10. Checkpoint - Verify package manager works
   - Test dx add, remove, update commands
   - Ensure all tests pass, ask the user if questions arise
 

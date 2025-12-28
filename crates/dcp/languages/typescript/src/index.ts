@@ -4,7 +4,7 @@
  * A Promise-based client for the Development Context Protocol (DCP).
  */
 
-export { DcpClient } from "./client";
+export { DcpClient, DcpClientConfig } from "./client";
 export {
     TcpTransport,
     StdioTransport,
@@ -16,7 +16,10 @@ export {
     ConnectionError,
     ProtocolError,
 } from "./errors";
-export type {
+export {
+    // Protocol version
+    ProtocolVersion,
+    ProtocolVersionUtils,
     // JSON-RPC types
     JsonRpcRequest,
     JsonRpcResponse,
@@ -25,8 +28,16 @@ export type {
     Tool,
     ToolCallResult,
     ContentItem,
+    Annotations,
     Resource,
     ResourceContent,
+    ResourceTemplate,
+    Root,
+    ElicitationRequest,
+    ElicitationSchema,
+    PropertySchema,
+    ElicitationAction,
+    ElicitationResponse,
     Prompt,
     PromptArgument,
     PromptMessage,
@@ -40,6 +51,7 @@ export type {
     // List results
     ToolsListResult,
     ResourcesListResult,
+    RootsListResult,
     PromptsListResult,
     PromptGetResult,
     // Sampling types

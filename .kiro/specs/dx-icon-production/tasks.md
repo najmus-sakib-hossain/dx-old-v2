@@ -39,8 +39,8 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Define `Result<T>` type alias
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [-] 4. Implement DX Serializer Integration
-  - [-] 4.1 Create `src/dx_format.rs` with conversion functions
+- [x] 4. Implement DX Serializer Integration
+  - [x] 4.1 Create `src/dx_format.rs` with conversion functions
     - Implement `iconset_to_document()` - convert IconSet to DxDocument
     - Implement `document_to_iconset()` - convert DxDocument to IconSet
     - Implement `iconset_to_llm()` - serialize to DX LLM text format
@@ -50,11 +50,11 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Use abbreviated keys: px, nm, t, v, h, cat, pal, b, w
     - _Requirements: 2.1, 2.2, 2.5, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
 
-  - [ ] 4.2 Write property test for SVG body preservation
+  - [x] 4.2 Write property test for SVG body preservation
     - **Property 2: SVG Body Preservation**
     - **Validates: Requirements 2.6**
 
-  - [ ] 4.3 Write property test for abbreviated keys
+  - [x] 4.3 Write property test for abbreviated keys
     - **Property 4: Abbreviated Keys in Output**
     - **Validates: Requirements 2.5**
 

@@ -530,13 +530,25 @@ impl CpriBuilder {
         let hash_table_offset = result.len();
         result.resize(hash_table_offset + hash_table_bytes, 0);
 
+        // Clone package data to avoid borrow issues
+        let packages: Vec<_> = self.packages.iter().cloned().collect();
+
+        // First pass: intern all strings and collect metadata
+        let mut package_data: Vec<(u32, u16, u32, u16, u64, u16)> = Vec::new();
+        for pkg in &packages {
+            let name_hash = xxhash_rust::xxh64::xxh64(pkg.name.as_bytes(), 0);
+            let (name_offset, name_len) = self.intern_string(&pkg.name);
+            let (latest_offset, latest_len) = self.intern_string(&pkg.latest);
+            let version_count = pkg.versions.len() as u16;
+            package_data.push((name_offset, name_len, latest_offset, latest_len, name_hash, version_count));
+        }
+
         // Build package entries and populate hash table
         let entries_offset = result.len();
         let mut hash_table: Vec<u64> = vec![0; hash_table_size];
 
-        for pkg in &self.packages {
+        for (name_offset, name_len, latest_offset, latest_len, name_hash, version_count) in package_data {
             let entry_offset = result.len() as u64;
-            let name_hash = xxhash_rust::xxh64::xxh64(pkg.name.as_bytes(), 0);
             let bucket_idx = (name_hash as usize) & (hash_table_size - 1);
 
             // Store entry offset in hash table (simple linear probing for collisions)
@@ -545,21 +557,13 @@ impl CpriBuilder {
             }
             // Note: In production, handle collisions with chaining or probing
 
-            // Intern strings
-            let (name_offset, name_len) = self.intern_string(&pkg.name);
-            let (latest_offset, latest_len) = self.intern_string(&pkg.latest);
-
-            // Build version entries
-            let versions_offset = 0u64; // Will be filled after versions are written
-            let version_count = pkg.versions.len() as u16;
-
             // Create package entry
             let entry = PackageEntry {
                 name_hash,
                 name_offset,
                 name_len,
                 version_count,
-                versions_offset,
+                versions_offset: 0, // Will be filled after versions are written
                 latest_version_offset: latest_offset,
                 latest_version_len: latest_len,
                 deprecated: 0,
@@ -583,7 +587,7 @@ impl CpriBuilder {
         let header = CpriHeader {
             magic: *b"CPRI",
             version: 1,
-            package_count: self.packages.len() as u32,
+            package_count: packages.len() as u32,
             hash_table_size: hash_table_size as u32,
             hash_table_offset: hash_table_offset as u64,
             entries_offset: entries_offset as u64,

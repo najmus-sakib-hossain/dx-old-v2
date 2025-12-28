@@ -6,6 +6,10 @@ pub mod readers;
 
 #[cfg(test)]
 mod model_props;
+#[cfg(test)]
+mod dx_format_props;
+#[cfg(test)]
+mod debug_test;
 
 // Re-export commonly used types
 pub use error::{IconError, Result};

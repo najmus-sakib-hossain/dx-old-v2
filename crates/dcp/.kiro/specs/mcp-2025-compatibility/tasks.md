@@ -217,43 +217,43 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
     - Maintain backward compatibility
     - _Requirements: All_
 
-- [ ] 15. Update Python SDK
-  - [ ] 15.1 Add roots support to Python client
+- [x] 15. Update Python SDK
+  - [x] 15.1 Add roots support to Python client
     - list_roots() method
     - roots_changed callback
     - _Requirements: 1.2, 1.3_
 
-  - [ ] 15.2 Add elicitation support to Python client
+  - [x] 15.2 Add elicitation support to Python client
     - Handle elicitation requests
     - _Requirements: 2.2_
 
-  - [ ] 15.3 Add resource template support to Python client
+  - [x] 15.3 Add resource template support to Python client
     - Template parameter substitution
     - _Requirements: 3.5_
 
-  - [ ] 15.4 Update Python client version negotiation
+  - [x] 15.4 Update Python client version negotiation
     - Support all protocol versions
     - _Requirements: 6.1, 6.2_
 
-- [ ] 16. Update TypeScript SDK
-  - [ ] 16.1 Add roots support to TypeScript client
+- [x] 16. Update TypeScript SDK
+  - [x] 16.1 Add roots support to TypeScript client
     - listRoots() method
     - onRootsChanged callback
     - _Requirements: 1.2, 1.3_
 
-  - [ ] 16.2 Add elicitation support to TypeScript client
+  - [x] 16.2 Add elicitation support to TypeScript client
     - Handle elicitation requests
     - _Requirements: 2.2_
 
-  - [ ] 16.3 Add resource template support to TypeScript client
+  - [x] 16.3 Add resource template support to TypeScript client
     - Template parameter substitution
     - _Requirements: 3.5_
 
-  - [ ] 16.4 Update TypeScript client version negotiation
+  - [x] 16.4 Update TypeScript client version negotiation
     - Support all protocol versions
     - _Requirements: 6.1, 6.2_
 
-- [ ] 17. Final Checkpoint - MCP 2025 Compatibility Complete
+- [x] 17. Final Checkpoint - MCP 2025 Compatibility Complete
   - Ensure all tests pass, ask the user if questions arise.
   - Run full conformance suite with all MCP versions
   - Verify all 12 correctness properties pass

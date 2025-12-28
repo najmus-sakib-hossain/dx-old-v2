@@ -88,6 +88,15 @@ pub fn iconset_to_document(iconset: &IconSet) -> DxDocument {
 }
 
 
+/// Resolve a DxLlmValue, dereferencing if it's a Ref type.
+fn resolve_value<'a>(value: &'a DxLlmValue, refs: &'a std::collections::HashMap<String, String>) -> Option<&'a str> {
+    match value {
+        DxLlmValue::Str(s) => Some(s.as_str()),
+        DxLlmValue::Ref(key) => refs.get(key).map(|s| s.as_str()),
+        _ => None,
+    }
+}
+
 /// Convert a DxDocument back to an IconSet.
 pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
     // Parse prefix
@@ -151,7 +160,10 @@ pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
         for row in &section.rows {
             if row.len() >= 4 {
                 let id = row[0].as_str().unwrap_or("").to_string();
-                let body = row[1].as_str().unwrap_or("").to_string();
+                // Resolve body - it may be a reference (^A) to a value in refs
+                let body = resolve_value(&row[1], &doc.refs)
+                    .unwrap_or("")
+                    .to_string();
                 let w = row[2].as_num().map(|n| n as u32).filter(|&n| n > 0);
                 let h = row[3].as_num().map(|n| n as u32).filter(|&n| n > 0);
 
@@ -292,7 +304,7 @@ pub fn registry_to_llm(registry: &IconRegistry) -> String {
 /// Serialize an IconRegistry to DX Machine format.
 pub fn registry_to_machine(registry: &IconRegistry) -> Vec<u8> {
     let doc = registry_to_document(registry);
-    document_to_machine(&doc)
+    document_to_machine(&doc).data
 }
 
 /// Parse an IconRegistry from DX LLM format.
@@ -303,7 +315,8 @@ pub fn llm_to_registry(input: &str) -> Result<IconRegistry> {
 
 /// Parse an IconRegistry from DX Machine format.
 pub fn machine_to_registry(input: &[u8]) -> Result<IconRegistry> {
-    let doc = machine_to_document(input).map_err(|e| IconError::DxError(e.to_string()))?;
+    let machine = serializer::MachineFormat { data: input.to_vec() };
+    let doc = machine_to_document(&machine).map_err(|e| IconError::DxError(e.to_string()))?;
     document_to_registry(&doc)
 }
 

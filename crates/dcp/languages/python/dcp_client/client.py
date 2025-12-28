@@ -3,76 +3,186 @@
 import asyncio
 import json
 from typing import Any, Callable, Dict, List, Optional, Union
+from dataclasses import dataclass
+from enum import Enum
 
 from .transport import Transport, TcpTransport, StdioTransport, SseTransport
 from .errors import DcpError, ConnectionError, TimeoutError, ProtocolError
 
 
+class ProtocolVersion(Enum):
+    """Supported MCP protocol versions."""
+    V2024_11_05 = "2024-11-05"
+    V2025_03_26 = "2025-03-26"
+    V2025_06_18 = "2025-06-18"
+    
+    @classmethod
+    def from_str(cls, version: str) -> Optional["ProtocolVersion"]:
+        """Parse version string to enum."""
+        for v in cls:
+            if v.value == version:
+                return v
+        return None
+    
+    def supports_roots(self) -> bool:
+        """Check if version supports roots capability."""
+        return self in (ProtocolVersion.V2025_03_26, ProtocolVersion.V2025_06_18)
+    
+    def supports_elicitation(self) -> bool:
+        """Check if version supports elicitation capability."""
+        return self == ProtocolVersion.V2025_06_18
+
+
+@dataclass
+class Root:
+    """Root definition for filesystem boundaries."""
+    uri: str
+    name: Optional[str] = None
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
+        result = {"uri": self.uri}
+        if self.name is not None:
+            result["name"] = self.name
+        return result
+    
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Root":
+        """Create Root from dictionary."""
+        return cls(uri=data["uri"], name=data.get("name"))
+
+
+@dataclass
+class ElicitationRequest:
+    """Elicitation request for server-initiated user input."""
+    message: str
+    requested_schema: Optional[Dict[str, Any]] = None
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
+        result = {"message": self.message}
+        if self.requested_schema is not None:
+            result["requestedSchema"] = self.requested_schema
+        return result
+
+
+@dataclass
+class ElicitationResponse:
+    """Elicitation response with action and optional content."""
+    action: str  # "accept", "decline", or "cancel"
+    content: Optional[Dict[str, Any]] = None
+    
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ElicitationResponse":
+        """Create ElicitationResponse from dictionary."""
+        return cls(action=data["action"], content=data.get("content"))
+
+
+@dataclass
+class ResourceTemplate:
+    """Resource template with URI pattern."""
+    uri_template: str
+    name: str
+    description: Optional[str] = None
+    mime_type: Optional[str] = None
+    
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ResourceTemplate":
+        """Create ResourceTemplate from dictionary."""
+        return cls(
+            uri_template=data["uriTemplate"],
+            name=data["name"],
+            description=data.get("description"),
+            mime_type=data.get("mimeType")
+        )
+    
+    def substitute(self, params: Dict[str, str]) -> str:
+        """Substitute template parameters to get concrete URI."""
+        result = self.uri_template
+        for key, value in params.items():
+            result = result.replace(f"{{{key}}}", value)
+        return result
+
+
 class DcpClient:
     """DCP client with async/await support for all MCP operations."""
     
-    def __init__(self, transport: Transport, timeout: float = 30.0):
+    # Default to latest protocol version
+    DEFAULT_PROTOCOL_VERSION = ProtocolVersion.V2025_06_18
+    
+    def __init__(self, transport: Transport, timeout: float = 30.0, 
+                 protocol_version: Optional[ProtocolVersion] = None):
         """Initialize DCP client with a transport.
         
         Args:
             transport: The transport to use for communication
             timeout: Default timeout for requests in seconds
+            protocol_version: Preferred protocol version (defaults to latest)
         """
         self.transport = transport
         self.timeout = timeout
+        self._preferred_version = protocol_version or self.DEFAULT_PROTOCOL_VERSION
+        self._negotiated_version: Optional[ProtocolVersion] = None
         self._request_id = 0
         self._pending: Dict[int, asyncio.Future] = {}
         self._notification_handlers: Dict[str, Callable] = {}
         self._receive_task: Optional[asyncio.Task] = None
         self._initialized = False
         self._server_capabilities: Dict[str, Any] = {}
+        self._roots_changed_callback: Optional[Callable[[List[Root]], Any]] = None
     
     @classmethod
-    async def connect_tcp(cls, host: str, port: int, timeout: float = 30.0) -> "DcpClient":
+    async def connect_tcp(cls, host: str, port: int, timeout: float = 30.0,
+                          protocol_version: Optional[ProtocolVersion] = None) -> "DcpClient":
         """Connect via TCP.
         
         Args:
             host: Server hostname
             port: Server port
             timeout: Connection timeout
+            protocol_version: Preferred protocol version
             
         Returns:
             Connected DcpClient instance
         """
         transport = await TcpTransport.connect_to(host, port, timeout)
-        client = cls(transport, timeout)
+        client = cls(transport, timeout, protocol_version)
         client._start_receive_loop()
         return client
 
     @classmethod
-    async def connect_stdio(cls, command: List[str], timeout: float = 30.0) -> "DcpClient":
+    async def connect_stdio(cls, command: List[str], timeout: float = 30.0,
+                            protocol_version: Optional[ProtocolVersion] = None) -> "DcpClient":
         """Connect via stdio to a subprocess.
         
         Args:
             command: Command and arguments to spawn
             timeout: Request timeout
+            protocol_version: Preferred protocol version
             
         Returns:
             Connected DcpClient instance
         """
         transport = await StdioTransport.spawn(command)
-        client = cls(transport, timeout)
+        client = cls(transport, timeout, protocol_version)
         client._start_receive_loop()
         return client
     
     @classmethod
-    async def connect_sse(cls, url: str, timeout: float = 30.0) -> "DcpClient":
+    async def connect_sse(cls, url: str, timeout: float = 30.0,
+                          protocol_version: Optional[ProtocolVersion] = None) -> "DcpClient":
         """Connect via Server-Sent Events.
         
         Args:
             url: SSE endpoint URL
             timeout: Request timeout
+            protocol_version: Preferred protocol version
             
         Returns:
             Connected DcpClient instance
         """
         transport = await SseTransport.connect_to(url, timeout)
-        client = cls(transport, timeout)
+        client = cls(transport, timeout, protocol_version)
         client._start_receive_loop()
         return client
     
@@ -190,22 +300,46 @@ class DcpClient:
         Returns:
             Server capabilities and info
         """
+        # Build capabilities based on preferred version
+        capabilities: Dict[str, Any] = {}
+        if self._preferred_version.supports_roots():
+            capabilities["roots"] = {"listChanged": True}
+        
         result = await self._request("initialize", {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
+            "protocolVersion": self._preferred_version.value,
+            "capabilities": capabilities,
             "clientInfo": {
                 "name": "dcp-python",
                 "version": "0.1.0"
             }
         })
         
+        # Parse negotiated version
+        negotiated_str = result.get("protocolVersion", "2024-11-05")
+        self._negotiated_version = ProtocolVersion.from_str(negotiated_str) or ProtocolVersion.V2024_11_05
+        
         self._server_capabilities = result.get("capabilities", {})
         self._initialized = True
+        
+        # Register internal notification handlers for roots changes
+        if self._negotiated_version.supports_roots():
+            self.on_notification("notifications/roots/list_changed", self._handle_roots_changed)
         
         # Send initialized notification
         await self._notify("notifications/initialized")
         
         return result
+    
+    async def _handle_roots_changed(self, params: Dict[str, Any]) -> None:
+        """Handle roots list changed notification."""
+        if self._roots_changed_callback:
+            roots = await self.list_roots()
+            await self._roots_changed_callback(roots)
+    
+    @property
+    def negotiated_version(self) -> Optional[ProtocolVersion]:
+        """Get the negotiated protocol version."""
+        return self._negotiated_version
     
     @property
     def server_capabilities(self) -> Dict[str, Any]:
@@ -312,6 +446,115 @@ class DcpClient:
         if arguments is not None:
             params["arguments"] = arguments
         return await self._request("prompts/get", params)
+
+    # =========================================================================
+    # Roots Methods (MCP 2025-03-26+)
+    # =========================================================================
+    
+    async def list_roots(self) -> List[Root]:
+        """List configured roots (filesystem boundaries).
+        
+        Requires protocol version 2025-03-26 or later.
+        
+        Returns:
+            List of Root objects
+            
+        Raises:
+            DcpError: If roots capability is not supported
+        """
+        if self._negotiated_version and not self._negotiated_version.supports_roots():
+            raise DcpError(
+                "Roots not supported in negotiated protocol version",
+                code=-32601,
+                data={"requiredVersion": "2025-03-26", 
+                      "negotiatedVersion": self._negotiated_version.value}
+            )
+        
+        result = await self._request("roots/list", {})
+        roots_data = result.get("roots", [])
+        return [Root.from_dict(r) for r in roots_data]
+    
+    def on_roots_changed(self, callback: Callable[[List[Root]], Any]) -> None:
+        """Register a callback for roots list changes.
+        
+        The callback will be invoked when the server emits a
+        notifications/roots/list_changed notification.
+        
+        Args:
+            callback: Async function to call with updated roots list
+        """
+        self._roots_changed_callback = callback
+    
+    # =========================================================================
+    # Elicitation Methods (MCP 2025-06-18+)
+    # =========================================================================
+    
+    async def handle_elicitation(
+        self,
+        handler: Callable[[ElicitationRequest], ElicitationResponse]
+    ) -> None:
+        """Register a handler for elicitation requests from the server.
+        
+        Requires protocol version 2025-06-18 or later.
+        
+        Args:
+            handler: Function that receives ElicitationRequest and returns ElicitationResponse
+        """
+        if self._negotiated_version and not self._negotiated_version.supports_elicitation():
+            raise DcpError(
+                "Elicitation not supported in negotiated protocol version",
+                code=-32601,
+                data={"requiredVersion": "2025-06-18",
+                      "negotiatedVersion": self._negotiated_version.value if self._negotiated_version else None}
+            )
+        
+        async def elicitation_notification_handler(params: Dict[str, Any]) -> None:
+            request = ElicitationRequest(
+                message=params.get("message", ""),
+                requested_schema=params.get("requestedSchema")
+            )
+            response = handler(request)
+            # Send response back via notification
+            await self._notify("elicitation/respond", {
+                "action": response.action,
+                "content": response.content
+            })
+        
+        self.on_notification("elicitation/create", elicitation_notification_handler)
+    
+    # =========================================================================
+    # Resource Template Methods (MCP 2025-03-26+)
+    # =========================================================================
+    
+    async def list_resource_templates(self) -> List[ResourceTemplate]:
+        """List available resource templates.
+        
+        Resource templates are included in the resources/list response
+        for protocol versions 2025-03-26 and later.
+        
+        Returns:
+            List of ResourceTemplate objects
+        """
+        result = await self._request("resources/list", {})
+        templates_data = result.get("resourceTemplates", [])
+        return [ResourceTemplate.from_dict(t) for t in templates_data]
+    
+    async def read_resource_template(
+        self, 
+        template: ResourceTemplate, 
+        params: Dict[str, str]
+    ) -> Dict[str, Any]:
+        """Read a resource by substituting template parameters.
+        
+        Args:
+            template: The resource template to use
+            params: Parameters to substitute into the template
+            
+        Returns:
+            Resource content
+        """
+        uri = template.substitute(params)
+        return await self.read_resource(uri)
 
     # =========================================================================
     # Logging Methods

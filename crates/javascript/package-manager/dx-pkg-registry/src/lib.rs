@@ -130,7 +130,95 @@ impl DxrpClient {
         Ok(response.status == 0x01) // 0x01 = exists
     }
 
-    // Internal helpers
+    /// Request delta update for a package
+    /// Returns the delta bytes if available, or None if full download needed
+    pub async fn delta_update(
+        &self,
+        name: &str,
+        from_version: &Version,
+        to_version: &Version,
+    ) -> Result<Option<DeltaUpdate>> {
+        let name_hash = dx_pkg_core::hash::xxhash64(name.as_bytes());
+        let from_encoded = dx_pkg_core::version::encode_version(from_version);
+        let to_encoded = dx_pkg_core::version::encode_version(to_version);
+
+        // Encode both versions: from in lower 32 bits, to in upper 32 bits
+        let version_range = ((to_encoded & 0xFFFFFFFF) << 32) | (from_encoded & 0xFFFFFFFF);
+
+        let request = DxrpRequest {
+            magic: *dx_pkg_core::DXRP_REQUEST_MAGIC,
+            op: DxrpOp::DeltaUpdate as u8,
+            _padding: [0; 3],
+            name_hash,
+            version_range,
+            checksum: 0,
+        };
+
+        let response = self.send_request(&request).await?;
+
+        // Status 0x02 means delta not available, need full download
+        if response.status == 0x02 {
+            return Ok(None);
+        }
+
+        if response.status != 0x00 {
+            return Err(Error::PackageNotFound(name.to_string()));
+        }
+
+        let payload = self.read_payload(response).await?;
+
+        // Parse delta header (first 16 bytes)
+        if payload.len() < 16 {
+            return Err(Error::CorruptedData);
+        }
+
+        let delta_type = payload[0];
+        let _reserved = &payload[1..8];
+        let original_size = u64::from_le_bytes(
+            payload[8..16].try_into().map_err(|_| Error::CorruptedData)?
+        );
+
+        let delta_data = payload[16..].to_vec();
+
+        Ok(Some(DeltaUpdate {
+            delta_type: DeltaType::from_u8(delta_type),
+            original_size,
+            delta_data,
+        }))
+    }
+}
+
+/// Delta update information
+#[derive(Debug, Clone)]
+pub struct DeltaUpdate {
+    pub delta_type: DeltaType,
+    pub original_size: u64,
+    pub delta_data: Vec<u8>,
+}
+
+/// Type of delta encoding
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeltaType {
+    /// Binary diff (bsdiff-style)
+    BinaryDiff,
+    /// VCDIFF format
+    Vcdiff,
+    /// zstd dictionary compression
+    ZstdDict,
+}
+
+impl DeltaType {
+    fn from_u8(val: u8) -> Self {
+        match val {
+            0x01 => Self::BinaryDiff,
+            0x02 => Self::Vcdiff,
+            0x03 => Self::ZstdDict,
+            _ => Self::BinaryDiff,
+        }
+    }
+}
+
+impl DxrpClient {
 
     async fn send_request(&self, request: &DxrpRequest) -> Result<DxrpResponse> {
         let addr = format!("{}:{}", self.host, self.port);

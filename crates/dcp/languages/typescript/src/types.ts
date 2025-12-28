@@ -2,6 +2,34 @@
  * DCP Client type definitions.
  */
 
+// Protocol version enum
+export enum ProtocolVersion {
+    V2024_11_05 = "2024-11-05",
+    V2025_03_26 = "2025-03-26",
+    V2025_06_18 = "2025-06-18",
+}
+
+// Protocol version utilities
+export const ProtocolVersionUtils = {
+    fromString(version: string): ProtocolVersion | undefined {
+        const versions: Record<string, ProtocolVersion> = {
+            "2024-11-05": ProtocolVersion.V2024_11_05,
+            "2025-03-26": ProtocolVersion.V2025_03_26,
+            "2025-06-18": ProtocolVersion.V2025_06_18,
+        };
+        return versions[version];
+    },
+
+    supportsRoots(version: ProtocolVersion): boolean {
+        return version === ProtocolVersion.V2025_03_26 ||
+            version === ProtocolVersion.V2025_06_18;
+    },
+
+    supportsElicitation(version: ProtocolVersion): boolean {
+        return version === ProtocolVersion.V2025_06_18;
+    },
+};
+
 // JSON-RPC types
 export interface JsonRpcRequest {
     jsonrpc: "2.0";
@@ -41,6 +69,13 @@ export interface ContentItem {
     data?: string;
     mimeType?: string;
     uri?: string;
+    annotations?: Annotations;
+}
+
+// Annotations for enhanced structured output (MCP 2025-06-18+)
+export interface Annotations {
+    audience?: string[];
+    priority?: number;
 }
 
 export interface Resource {
@@ -55,6 +90,48 @@ export interface ResourceContent {
     mimeType?: string;
     text?: string;
     blob?: string;
+}
+
+// Resource Template (MCP 2025-03-26+)
+export interface ResourceTemplate {
+    uriTemplate: string;
+    name: string;
+    description?: string;
+    mimeType?: string;
+}
+
+// Root definition (MCP 2025-03-26+)
+export interface Root {
+    uri: string;
+    name?: string;
+}
+
+// Elicitation types (MCP 2025-06-18+)
+export interface ElicitationRequest {
+    message: string;
+    requestedSchema?: ElicitationSchema;
+}
+
+export interface ElicitationSchema {
+    type: string;
+    properties?: Record<string, PropertySchema>;
+    required?: string[];
+}
+
+export interface PropertySchema {
+    type: string;
+    description?: string;
+    format?: string;
+    minimum?: number;
+    maximum?: number;
+    enum?: string[];
+}
+
+export type ElicitationAction = "accept" | "decline" | "cancel";
+
+export interface ElicitationResponse {
+    action: ElicitationAction;
+    content?: Record<string, unknown>;
 }
 
 export interface Prompt {
@@ -91,6 +168,7 @@ export interface InitializeResult {
 export interface ClientCapabilities {
     roots?: { listChanged?: boolean };
     sampling?: Record<string, unknown>;
+    elicitation?: Record<string, unknown>;
 }
 
 export interface ServerCapabilities {
@@ -98,6 +176,8 @@ export interface ServerCapabilities {
     resources?: { subscribe?: boolean; listChanged?: boolean };
     prompts?: { listChanged?: boolean };
     logging?: Record<string, unknown>;
+    roots?: { listChanged?: boolean };
+    elicitation?: Record<string, unknown>;
 }
 
 export interface ClientInfo {
@@ -117,7 +197,12 @@ export interface ToolsListResult {
 
 export interface ResourcesListResult {
     resources: Resource[];
+    resourceTemplates?: ResourceTemplate[];
     nextCursor?: string;
+}
+
+export interface RootsListResult {
+    roots: Root[];
 }
 
 export interface PromptsListResult {

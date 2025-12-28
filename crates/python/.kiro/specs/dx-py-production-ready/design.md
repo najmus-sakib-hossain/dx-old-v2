@@ -906,3 +906,540 @@ impl MarkerEvaluator {
     fn get_value(&self, var: &MarkerVar, extras: &[String]) -> Result<String> {
         match var {
             MarkerVar::OsName => Ok(self.environment.os_name.clone()),
+            MarkerVar::SysPlatform => Ok(self.environment.sys_platform.clone()),
+            MarkerVar::PlatformMachine => Ok(self.environment.platform_machine.clone()),
+            MarkerVar::PythonVersion => Ok(self.environment.python_version.clone()),
+            MarkerVar::ImplementationName => Ok(self.environment.implementation_name.clone()),
+            MarkerVar::Extra => Ok(extras.join(",")),
+            MarkerVar::Literal(s) => Ok(s.clone()),
+        }
+    }
+}
+
+impl MarkerEnvironment {
+    pub fn detect() -> Self {
+        Self {
+            os_name: if cfg!(windows) { "nt" } else { "posix" }.to_string(),
+            sys_platform: std::env::consts::OS.to_string(),
+            platform_machine: std::env::consts::ARCH.to_string(),
+            platform_release: "".to_string(),
+            platform_system: if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "Darwin" } else { "Linux" }.to_string(),
+            platform_version: "".to_string(),
+            python_version: "3.12".to_string(),
+            python_full_version: "3.12.0".to_string(),
+            implementation_name: "dx-py".to_string(),
+            implementation_version: env!("CARGO_PKG_VERSION").to_string(),
+        }
+    }
+}
+```
+
+#### 5.3 pip Command Compatibility
+
+```rust
+// crates/package-manager/dx-py-cli/src/commands/pip.rs
+
+pub async fn handle_pip_command(args: &[String]) -> Result<()> {
+    if args.is_empty() { return print_pip_help(); }
+    
+    match args[0].as_str() {
+        "install" => pip_install(&args[1..]).await,
+        "uninstall" => pip_uninstall(&args[1..]).await,
+        "freeze" => pip_freeze().await,
+        "list" => pip_list(&args[1..]).await,
+        "show" => pip_show(&args[1..]).await,
+        "download" => pip_download(&args[1..]).await,
+        "wheel" => pip_wheel(&args[1..]).await,
+        "check" => pip_check().await,
+        _ => Err(Error::UnknownCommand(args[0].clone())),
+    }
+}
+
+async fn pip_install(args: &[String]) -> Result<()> {
+    let mut packages = Vec::new();
+    let mut editable = false;
+    let mut requirements_file = None;
+    
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-e" | "--editable" => { editable = true; i += 1; packages.push(args[i].clone()); }
+            "-r" | "--requirement" => { i += 1; requirements_file = Some(args[i].clone()); }
+            arg if !arg.starts_with('-') => packages.push(arg.to_string()),
+            _ => {}
+        }
+        i += 1;
+    }
+    
+    if let Some(req_file) = requirements_file {
+        let content = std::fs::read_to_string(&req_file)?;
+        for line in content.lines() {
+            let line = line.trim();
+            if !line.is_empty() && !line.starts_with('#') {
+                packages.push(line.to_string());
+            }
+        }
+    }
+    
+    let installer = PackageInstaller::new()?;
+    for package in packages {
+        if editable {
+            installer.install_editable(&PathBuf::from(&package)).await?;
+        } else {
+            installer.install(&package).await?;
+        }
+    }
+    
+    Ok(())
+}
+
+async fn pip_freeze() -> Result<()> {
+    let installed = get_installed_packages()?;
+    for pkg in installed {
+        println!("{}=={}", pkg.name, pkg.version);
+    }
+    Ok(())
+}
+```
+
+#### 5.4 Configuration File Support
+
+```rust
+// crates/package-manager/dx-py-compat/src/config.rs
+
+pub struct ConfigLoader {
+    pip_conf: Option<PipConfig>,
+    pypirc: Option<PyPiRc>,
+    setup_cfg: Option<SetupCfg>,
+}
+
+impl ConfigLoader {
+    pub fn load() -> Result<Self> {
+        Ok(Self {
+            pip_conf: Self::load_pip_conf()?,
+            pypirc: Self::load_pypirc()?,
+            setup_cfg: Self::load_setup_cfg()?,
+        })
+    }
+    
+    fn load_pip_conf() -> Result<Option<PipConfig>> {
+        let paths = [
+            dirs::config_dir().map(|d| d.join("pip/pip.conf")),
+            Some(PathBuf::from("/etc/pip.conf")),
+            std::env::var("PIP_CONFIG_FILE").ok().map(PathBuf::from),
+        ];
+        
+        for path in paths.into_iter().flatten() {
+            if path.exists() {
+                let content = std::fs::read_to_string(&path)?;
+                return Ok(Some(PipConfig::parse(&content)?));
+            }
+        }
+        Ok(None)
+    }
+    
+    fn load_pypirc() -> Result<Option<PyPiRc>> {
+        let path = dirs::home_dir().map(|d| d.join(".pypirc"));
+        if let Some(path) = path {
+            if path.exists() {
+                let content = std::fs::read_to_string(&path)?;
+                return Ok(Some(PyPiRc::parse(&content)?));
+            }
+        }
+        Ok(None)
+    }
+    
+    pub fn get_index_url(&self) -> String {
+        self.pip_conf.as_ref()
+            .and_then(|c| c.index_url.clone())
+            .unwrap_or_else(|| "https://pypi.org/simple/".to_string())
+    }
+    
+    pub fn get_extra_index_urls(&self) -> Vec<String> {
+        self.pip_conf.as_ref()
+            .map(|c| c.extra_index_urls.clone())
+            .unwrap_or_default()
+    }
+}
+```
+
+
+
+## Data Models
+
+### Core Data Structures
+
+```rust
+// Package representation
+pub struct Package {
+    pub name: String,
+    pub version: Version,
+    pub dependencies: Vec<Dependency>,
+    pub extras: HashMap<String, Vec<Dependency>>,
+    pub requires_python: Option<VersionConstraint>,
+}
+
+// Dependency with markers
+pub struct Dependency {
+    pub name: String,
+    pub constraint: VersionConstraint,
+    pub extras: Vec<String>,
+    pub markers: Option<String>,
+}
+
+// Version following PEP 440
+pub struct Version {
+    pub epoch: u32,
+    pub release: Vec<u32>,
+    pub pre: Option<(PreReleaseKind, u32)>,
+    pub post: Option<u32>,
+    pub dev: Option<u32>,
+    pub local: Option<String>,
+}
+
+// Test item
+pub struct TestItem {
+    pub id: String,
+    pub module_path: PathBuf,
+    pub function_name: String,
+    pub class_name: Option<String>,
+    pub fixture_names: Vec<String>,
+    pub parametrize: Vec<ParametrizeSet>,
+    pub markers: Vec<String>,
+    pub timeout: Option<u64>,
+}
+
+// Workspace member
+pub struct WorkspaceMember {
+    pub name: String,
+    pub path: PathBuf,
+    pub dependencies: Vec<String>,
+    pub version: Option<String>,
+}
+
+// Python installation
+pub struct PythonInstallation {
+    pub version: String,
+    pub path: PathBuf,
+    pub python_executable: PathBuf,
+}
+
+// Lock file entry
+pub struct LockedPackage {
+    pub name: String,
+    pub version: String,
+    pub source: PackageSource,
+    pub dependencies: Vec<String>,
+    pub hashes: Vec<String>,
+    pub markers: Option<String>,
+}
+```
+
+
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+### Property 1: Parser Round-Trip Consistency
+
+*For any* valid Python 3.12+ AST, pretty-printing then parsing SHALL produce a semantically equivalent AST.
+
+**Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.9**
+
+This is the fundamental parser correctness property. If we can generate arbitrary valid ASTs, print them to source code, and parse them back to get equivalent ASTs, then the parser correctly handles all syntax constructs.
+
+### Property 2: VM Execution Equivalence
+
+*For any* Python program that terminates, executing it in DX-Py SHALL produce the same result as executing it in CPython 3.12.
+
+**Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11**
+
+This property ensures behavioral compatibility with CPython. We generate random programs, run them in both interpreters, and compare outputs.
+
+### Property 3: Object Model Consistency
+
+*For any* class definition with dunder methods, descriptors, or metaclasses, attribute access and method calls SHALL behave identically to CPython.
+
+**Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9**
+
+### Property 4: Dependency Resolution Determinism
+
+*For any* set of package requirements, running resolution multiple times SHALL produce identical solutions.
+
+**Validates: Requirements 2.1.8**
+
+### Property 5: Dependency Resolution Correctness
+
+*For any* dependency graph with a valid solution, the resolver SHALL find a solution where all version constraints are satisfied.
+
+**Validates: Requirements 2.1.1, 2.1.3, 2.1.4, 2.1.5, 2.1.6, 2.1.7**
+
+### Property 6: Lock File Round-Trip
+
+*For any* valid lock file (uv.lock, poetry.lock, Pipfile.lock), parsing then serializing SHALL preserve all package versions and hashes.
+
+**Validates: Requirements 2.4.1, 2.4.2, 2.4.3, 2.4.7, 7.2.1, 7.2.2, 7.2.3, 7.2.8**
+
+### Property 7: Editable Install Visibility
+
+*For any* editable install, changes to Python source files SHALL be immediately visible to subsequent imports without reinstallation.
+
+**Validates: Requirements 2.3.1, 2.3.2, 2.3.5**
+
+### Property 8: Test Execution Correctness
+
+*For any* test function, the Test_Runner SHALL execute the actual Python code and report the correct pass/fail status.
+
+**Validates: Requirements 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.7**
+
+### Property 9: Fixture Resolution Order
+
+*For any* test with fixture dependencies, fixtures SHALL be set up in dependency order and torn down in reverse order.
+
+**Validates: Requirements 3.2.1, 3.2.2, 3.2.3, 3.2.4, 3.2.7**
+
+### Property 10: Parametrization Expansion
+
+*For any* parametrized test with N parameter sets, the Test_Runner SHALL generate exactly N test variants with correct parameter values.
+
+**Validates: Requirements 3.3.1, 3.3.2, 3.3.3, 3.3.5**
+
+### Property 11: Environment Marker Evaluation
+
+*For any* PEP 508 marker expression, evaluation SHALL produce the same boolean result as pip's marker evaluation.
+
+**Validates: Requirements 7.3.1, 7.3.2, 7.3.3, 7.3.4, 7.3.5, 7.3.6, 7.3.8**
+
+### Property 12: Wheel Tag Matching
+
+*For any* set of available wheels, the Package_Manager SHALL select the wheel with the best compatibility score for the current platform.
+
+**Validates: Requirements 7.4.1, 7.4.2, 7.4.3**
+
+### Property 13: Workspace Build Order
+
+*For any* workspace with inter-member dependencies, build_order() SHALL return a valid topological sort.
+
+**Validates: Requirements 6.3.4, 6.3.5**
+
+### Property 14: Version Constraint Intersection
+
+*For any* two version constraints, their intersection SHALL contain exactly the versions that satisfy both constraints.
+
+**Validates: Requirements 2.1.5**
+
+### Property 15: Hash Verification
+
+*For any* downloaded package, if the computed hash does not match the expected hash, installation SHALL fail.
+
+**Validates: Requirements 8.4.1, 8.4.2**
+
+### Property 16: pyproject.toml Round-Trip
+
+*For any* valid pyproject.toml, parsing then serializing SHALL preserve all project metadata.
+
+**Validates: Requirements 7.1.1, 7.1.7, 7.1.8**
+
+### Property 17: CLI Command Equivalence
+
+*For any* pip command supported by DX-Py, the behavior SHALL match pip's behavior for the same arguments.
+
+**Validates: Requirements 7.5.1, 7.5.2, 7.5.3, 7.5.4, 7.5.5, 7.5.9**
+
+### Property 18: Venv Activation Script Correctness
+
+*For any* created virtual environment, the activation scripts SHALL correctly set VIRTUAL_ENV and modify PATH.
+
+**Validates: Requirements 6.1.2, 6.1.3, 6.1.7**
+
+
+
+## Error Handling
+
+### Parser Errors
+
+```rust
+pub enum ParseError {
+    InvalidSyntax { message: String, location: Location, suggestion: Option<String> },
+    UnexpectedToken { expected: TokenKind, found: TokenKind, location: Location },
+    IndentationError { message: String, location: Location },
+    UnterminatedString { location: Location },
+    InvalidEscape { sequence: String, location: Location },
+}
+
+impl ParseError {
+    pub fn display(&self) -> String {
+        match self {
+            ParseError::InvalidSyntax { message, location, suggestion } => {
+                let mut output = format!("SyntaxError: {} at line {}, column {}\n", message, location.line, location.column);
+                output.push_str(&self.show_source_context(location));
+                if let Some(sug) = suggestion {
+                    output.push_str(&format!("\nDid you mean: {}?", sug));
+                }
+                output
+            }
+            // ... other variants
+        }
+    }
+}
+```
+
+### Resolution Errors
+
+```rust
+pub enum ResolutionError {
+    NoSolution { conflict_tree: ConflictTree },
+    PackageNotFound { name: String, suggestions: Vec<String> },
+    VersionNotFound { name: String, constraint: String, available: Vec<String> },
+    CyclicDependency { cycle: Vec<String> },
+    MarkerEvaluationError { marker: String, error: String },
+}
+
+impl ResolutionError {
+    pub fn display(&self) -> String {
+        match self {
+            ResolutionError::NoSolution { conflict_tree } => {
+                let mut output = String::from("Could not find a version that satisfies all requirements:\n\n");
+                for (pkg, reason) in conflict_tree.explain() {
+                    output.push_str(&format!("  {} requires {}\n", pkg, reason));
+                }
+                output.push_str("\nTry:\n");
+                output.push_str("  - Relaxing version constraints\n");
+                output.push_str("  - Checking for package updates\n");
+                output
+            }
+            ResolutionError::PackageNotFound { name, suggestions } => {
+                let mut output = format!("Package '{}' not found on PyPI.\n", name);
+                if !suggestions.is_empty() {
+                    output.push_str("Did you mean:\n");
+                    for sug in suggestions.iter().take(5) {
+                        output.push_str(&format!("  - {}\n", sug));
+                    }
+                }
+                output
+            }
+            // ... other variants
+        }
+    }
+}
+```
+
+### Test Errors
+
+```rust
+pub enum TestError {
+    AssertionFailed { message: String, location: String, left: String, right: String },
+    FixtureError { fixture_name: String, error: String },
+    Timeout { test_id: String, timeout_ms: u64 },
+    WorkerCrashed { test_id: String, signal: Option<i32> },
+    ImportError { module: String, error: String },
+}
+
+impl TestError {
+    pub fn display(&self) -> String {
+        match self {
+            TestError::AssertionFailed { message, location, left, right } => {
+                format!(
+                    "AssertionError: {}\n  at {}\n\n  Left:  {}\n  Right: {}\n",
+                    message, location, left, right
+                )
+            }
+            TestError::FixtureError { fixture_name, error } => {
+                format!("Fixture '{}' failed:\n  {}\n", fixture_name, error)
+            }
+            // ... other variants
+        }
+    }
+}
+```
+
+## Testing Strategy
+
+### Unit Tests
+
+Unit tests verify specific examples and edge cases:
+
+- Parser: Test specific syntax constructs (match statements, f-strings, comprehensions)
+- VM: Test individual opcodes and their edge cases
+- Resolver: Test specific conflict scenarios
+- Test Runner: Test fixture scoping, parametrization edge cases
+
+### Property-Based Tests
+
+Property-based tests verify universal properties using the `proptest` crate:
+
+```rust
+// Example: Parser round-trip property
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+    
+    /// Feature: dx-py-production-ready, Property 1: Parser Round-Trip Consistency
+    /// Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.9
+    #[test]
+    fn parser_round_trip(ast in arb_python_ast()) {
+        let source = pretty_print(&ast);
+        let parsed = parse(&source).unwrap();
+        prop_assert_eq!(normalize(&ast), normalize(&parsed));
+    }
+}
+
+// Example: Resolution determinism
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+    
+    /// Feature: dx-py-production-ready, Property 4: Dependency Resolution Determinism
+    /// Validates: Requirements 2.1.8
+    #[test]
+    fn resolution_determinism(deps in arb_dependency_graph()) {
+        let result1 = resolve(&deps);
+        let result2 = resolve(&deps);
+        prop_assert_eq!(result1, result2);
+    }
+}
+
+// Example: Lock file round-trip
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+    
+    /// Feature: dx-py-production-ready, Property 6: Lock File Round-Trip
+    /// Validates: Requirements 2.4.1, 2.4.2, 2.4.3, 2.4.7
+    #[test]
+    fn lock_file_round_trip(lock in arb_lock_file()) {
+        let serialized = UvLockFormat::serialize(&lock).unwrap();
+        let parsed = UvLockFormat::parse(&serialized).unwrap();
+        prop_assert_eq!(lock.packages, parsed.packages);
+    }
+}
+
+// Example: Marker evaluation
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+    
+    /// Feature: dx-py-production-ready, Property 11: Environment Marker Evaluation
+    /// Validates: Requirements 7.3.1, 7.3.2, 7.3.3, 7.3.4, 7.3.5, 7.3.6, 7.3.8
+    #[test]
+    fn marker_evaluation_matches_pip(marker in arb_marker_expression()) {
+        let dx_py_result = MarkerEvaluator::new().evaluate(&marker, &[]);
+        let pip_result = run_pip_marker_eval(&marker);
+        prop_assert_eq!(dx_py_result, pip_result);
+    }
+}
+```
+
+### Integration Tests
+
+Integration tests verify end-to-end functionality:
+
+- Install top-100 PyPI packages and verify imports
+- Run pytest test suites with fixtures and plugins
+- Build and publish packages to test PyPI
+- Execute Python benchmark suite
+
+### Test Configuration
+
+- Property tests: Minimum 100 iterations per property
+- Integration tests: Run against real PyPI (with caching)
+- CI: Run on Windows, macOS, Linux (x64 and ARM)
+- Coverage target: 90%+ for core modules
+
