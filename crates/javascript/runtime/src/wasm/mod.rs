@@ -1,5 +1,9 @@
 //! WebAssembly interop layer
 
+pub mod loader;
+
+pub use loader::WasmLoader;
+
 use crate::error::{DxError, DxResult};
 use std::collections::HashMap;
 

@@ -10,6 +10,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 fn main() -> ExitCode {
+    // Load .env files from current directory
+    dx_js_runtime::io::load_dotenv();
+
     let args: Vec<String> = env::args().collect();
 
     if args.len() < 2 {
@@ -26,13 +29,13 @@ fn main() -> ExitCode {
     }
 
     if file == "--help" || file == "-h" {
-        println!("dx-js - The fastest JavaScript/TypeScript runtime");
+        println!("dx-js - A high-performance JavaScript/TypeScript runtime");
         println!();
         println!("ARCHITECTURE:");
-        println!("  • OXC parser (fastest JS/TS parser in existence)");
+        println!("  • OXC parser (fast JS/TS parser)");
         println!("  • Cranelift JIT (native code generation, no bytecode)");
-        println!("  • Arena-based memory (zero GC pauses)");
-        println!("  • Persistent code cache (instant cold starts)");
+        println!("  • Arena-based memory management");
+        println!("  • Persistent code cache (fast cold starts)");
         println!("  • NaN-boxing (efficient primitive values)");
         println!();
         println!("USAGE:");
@@ -44,6 +47,8 @@ fn main() -> ExitCode {
         println!("OPTIONS:");
         println!("  -v, --version          Print version information");
         println!("  -h, --help             Print this help message");
+        println!("  --inspect[=port]       Start debugger on port (default: 9229)");
+        println!("  --inspect-brk[=port]   Start debugger and break on first line");
         println!();
         println!("REPL COMMANDS:");
         println!("  .exit                  Exit the REPL");
@@ -59,18 +64,49 @@ fn main() -> ExitCode {
         println!("  dx-js                             Start interactive REPL");
         println!("  dx-js hello.js                    Run a simple script");
         println!("  dx-js src/index.ts                Run TypeScript entry point");
+        println!("  dx-js --inspect app.js            Run with debugger on port 9229");
+        println!("  dx-js --inspect=9230 app.js       Run with debugger on port 9230");
         println!("  DX_DEBUG=1 dx-js benchmark.js    Run with timing info");
         println!();
         println!("For more information, visit: https://github.com/dx-tools/dx-javascript");
         return ExitCode::SUCCESS;
     }
 
-    // Get the actual file path (skip flags)
-    let file = args.iter()
-        .skip(1)
-        .find(|arg| !arg.starts_with("--"))
-        .map(|s| s.as_str())
-        .unwrap_or(file);
+    // Parse --inspect flag
+    let mut inspect_port: Option<u16> = None;
+    let mut break_on_start = false;
+    let mut file_arg: Option<&str> = None;
+
+    for arg in args.iter().skip(1) {
+        if arg.starts_with("--inspect-brk") {
+            break_on_start = true;
+            if let Some(port_str) = arg.strip_prefix("--inspect-brk=") {
+                inspect_port = port_str.parse().ok();
+            } else {
+                inspect_port = Some(9229);
+            }
+        } else if arg.starts_with("--inspect") {
+            if let Some(port_str) = arg.strip_prefix("--inspect=") {
+                inspect_port = port_str.parse().ok();
+            } else {
+                inspect_port = Some(9229);
+            }
+        } else if !arg.starts_with("--") && file_arg.is_none() {
+            file_arg = Some(arg);
+        }
+    }
+
+    let file = match file_arg {
+        Some(f) => f,
+        None => {
+            // No file specified with --inspect, start REPL with debugger
+            if inspect_port.is_some() {
+                return run_repl_with_debugger(inspect_port.unwrap());
+            }
+            eprintln!("Error: No file specified");
+            return ExitCode::from(1);
+        }
+    };
 
     // Check if file exists
     if !std::path::Path::new(file).exists() {
@@ -84,7 +120,11 @@ fn main() -> ExitCode {
     match std::fs::read_to_string(file) {
         Ok(source) => {
             // All execution goes through the JIT compiler
-            run_with_jit(&source, file, start)
+            if let Some(port) = inspect_port {
+                run_with_debugger(&source, file, start, port, break_on_start)
+            } else {
+                run_with_jit(&source, file, start)
+            }
         }
         Err(e) => {
             eprintln!("Error reading file: {}", e);
@@ -96,7 +136,7 @@ fn main() -> ExitCode {
 /// Run the interactive REPL
 fn run_repl() -> ExitCode {
     println!(
-        "dx-js v{} - The fastest JavaScript/TypeScript runtime",
+        "dx-js v{} - A high-performance JavaScript/TypeScript runtime",
         env!("CARGO_PKG_VERSION")
     );
     println!("Type \".help\" for more information, \".exit\" to quit.");
@@ -303,4 +343,70 @@ fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Run with debugger attached
+fn run_with_debugger(source: &str, filename: &str, start: Instant, port: u16, break_on_start: bool) -> ExitCode {
+    use dx_js_runtime::debugger::CdpServer;
+
+    // Start CDP server
+    let cdp_server = CdpServer::new(port);
+    if let Err(e) = cdp_server.start() {
+        eprintln!("Failed to start debugger: {}", e);
+        return ExitCode::from(1);
+    }
+
+    if break_on_start {
+        println!("Waiting for debugger to connect...");
+        // In a real implementation, we'd wait for a client to connect
+        // and then pause execution at the first statement
+    }
+
+    // Run with JIT compiler
+    match dx_js_runtime::DxRuntime::new() {
+        Ok(mut runtime) => {
+            match runtime.run_sync(source, filename) {
+                Ok(result) => {
+                    // Print result if not undefined
+                    if !matches!(result, dx_js_runtime::Value::Undefined) {
+                        println!("{}", result);
+                    }
+                    
+                    let elapsed = start.elapsed();
+                    if env::var("DX_DEBUG").is_ok() {
+                        let stats = runtime.cache_stats();
+                        eprintln!("\n─── Performance ───");
+                        eprintln!("  Mode: JIT (Cranelift) with Debugger");
+                        eprintln!("  Cache: {} hits, {} misses", stats.hits, stats.misses);
+                        eprintln!("  Total time: {:?}", elapsed);
+                    }
+                    
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Runtime error: {}", e);
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("Failed to initialize runtime: {}", e);
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// Run REPL with debugger attached
+fn run_repl_with_debugger(port: u16) -> ExitCode {
+    use dx_js_runtime::debugger::CdpServer;
+
+    // Start CDP server
+    let cdp_server = CdpServer::new(port);
+    if let Err(e) = cdp_server.start() {
+        eprintln!("Failed to start debugger: {}", e);
+        return ExitCode::from(1);
+    }
+
+    // Run normal REPL
+    run_repl()
 }

@@ -35,6 +35,7 @@ import { registerDiagnosticsProvider, disposeDiagnosticsProvider } from './diagn
 import { registerStyleHoverProvider } from './style/styleHoverProvider';
 import { registerCSSMiniViewerCommand } from './style/cssMiniViewer';
 import { initializeOutputMapping } from './style/outputMapping';
+import { registerInlineDecorationProvider } from './style/inlineDecorationProvider';
 import { PhantomModeManager, registerPhantomModeCommands } from './phantomMode';
 import { BinaryCacheManager, setupCacheOnSave, registerCacheCommands } from './binaryCache';
 import { HologramViewProvider, registerHologramView } from './hologramView';
@@ -141,7 +142,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         await initializeOutputMapping(context);
         registerCSSMiniViewerCommand(context);
 
-        // 19. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
+        // 19. Register inline decoration provider for grouped classnames (Requirements: 5.1-5.6)
+        registerInlineDecorationProvider(context);
+
+        // 20. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
         await initializeHolographicGit(context);
 
         console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git)');

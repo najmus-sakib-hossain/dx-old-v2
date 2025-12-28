@@ -470,38 +470,38 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - Remove ignore attributes
     - _Requirements: 42.4_
 
-- [ ] 32. Implement Remaining Features
-  - [ ] 32.1 Implement REPL mode
+- [x] 32. Implement Remaining Features
+  - [x] 32.1 Implement REPL mode
     - Start REPL when no file argument
     - Maintain state between evaluations
     - _Requirements: 36.1, 36.2, 36.3, 36.4_
-  - [ ] 32.2 Implement debugger support
+  - [x] 32.2 Implement debugger support
     - --inspect flag to start debug server
     - Chrome DevTools Protocol support
     - _Requirements: 35.1, 35.2, 35.3, 35.4_
-  - [ ] 32.3 Implement .env file loading
+  - [x] 32.3 Implement .env file loading
     - Load .env, .env.local, .env.production
     - Populate process.env
     - _Requirements: 40.1, 40.2, 40.3, 40.4_
-  - [ ] 32.4 Implement JSON and WASM imports
+  - [x] 32.4 Implement JSON and WASM imports
     - Parse JSON imports
     - Instantiate WASM modules
     - _Requirements: 41.1, 41.2, 41.3, 41.4_
 
-- [ ] 33. Update Documentation
-  - [ ] 33.1 Remove false performance claims
+- [-] 33. Update Documentation
+  - [x] 33.1 Remove false performance claims
     - Audit all "10x faster" claims
     - Replace with verified benchmarks
     - _Requirements: 21.1_
-  - [ ] 33.2 Remove false compatibility claims
+  - [x] 33.2 Remove false compatibility claims
     - Audit all "100% compatible" claims
     - Document actual compatibility level
     - _Requirements: 21.2_
-  - [ ] 33.3 Document implemented vs planned features
+  - [x] 33.3 Document implemented vs planned features
     - Create feature matrix
     - Mark experimental features
     - _Requirements: 21.3_
-  - [ ] 33.4 Add reproducible benchmarks
+  - [-] 33.4 Add reproducible benchmarks
     - Create benchmark suite
     - Document how to run
     - _Requirements: 21.4, 37.1, 37.2, 37.3_

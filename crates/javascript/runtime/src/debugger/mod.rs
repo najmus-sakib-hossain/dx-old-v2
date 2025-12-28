@@ -1,6 +1,9 @@
-//! Debugger support with source maps
+//! Debugger support with source maps and Chrome DevTools Protocol
 
+pub mod cdp;
 pub mod sourcemap;
+
+pub use cdp::CdpServer;
 
 use std::collections::HashMap;
 

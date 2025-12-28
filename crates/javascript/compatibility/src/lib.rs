@@ -1,7 +1,7 @@
 //! # dx-js-compatibility
 //!
-//! A comprehensive compatibility layer providing 100% Bun API compatibility
-//! while leveraging DX's binary-first architecture for 10-50x performance gains.
+//! A compatibility layer providing Bun API compatibility
+//! while leveraging DX's binary-first architecture for performance.
 //!
 //! ## Features
 //!

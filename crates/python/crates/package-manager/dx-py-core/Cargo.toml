@@ -9,6 +9,7 @@ description = "Core types and binary format definitions for DX-Py package manage
 thiserror.workspace = true
 bytemuck.workspace = true
 blake3.workspace = true
+atty = "0.2"
 
 [dev-dependencies]
 proptest.workspace = true

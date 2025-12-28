@@ -497,6 +497,23 @@
           "type": "string",
           "default": "dist/styles.css",
           "description": "Path to the generated CSS output file for dx-style"
+        },
+        "dx.style.autoGrouping.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable automatic grouping of classnames when it reduces overall class attribute length"
+        },
+        "dx.style.autoGrouping.minSavings": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Minimum character savings required to apply auto-grouping"
+        },
+        "dx.style.inlineExpansion.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline expansion of grouped classnames on cursor line"
         }
       }
     }

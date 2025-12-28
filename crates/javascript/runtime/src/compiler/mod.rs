@@ -5,6 +5,7 @@ pub mod builtins_registry;
 pub mod codegen;
 pub mod expressions;
 pub mod functions;
+pub mod json_import;
 pub mod mir;
 pub mod modules;
 pub mod optimizations;
@@ -13,6 +14,8 @@ pub mod parser;
 pub mod statements;
 pub mod type_solver;
 pub mod typescript;
+
+pub use json_import::{JsonLoader, value_to_json};
 
 use crate::error::DxResult;
 

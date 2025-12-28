@@ -1,11 +1,11 @@
-//! dx-js-runtime: The fastest JavaScript/TypeScript runtime
+//! dx-js-runtime: A high-performance JavaScript/TypeScript runtime
 //!
-//! Achieves 10x+ faster performance than Bun through:
-//! - OXC for ultra-fast parsing
+//! Designed for performance through:
+//! - OXC for fast parsing
 //! - Cranelift JIT for native code generation
-//! - Type-directed compilation (no warmup needed)
-//! - Arena-based zero-allocation execution
-//! - Persistent immortal code cache
+//! - Type-directed compilation
+//! - Arena-based execution
+//! - Persistent code cache
 //!
 //! # Example
 //!

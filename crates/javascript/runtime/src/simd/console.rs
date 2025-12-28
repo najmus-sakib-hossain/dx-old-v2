@@ -45,7 +45,7 @@ impl Drop for BatchConsole {
     }
 }
 
-/// Fast f64 to string - 10x faster than format!()
+/// Fast f64 to string - optimized for common cases
 #[inline]
 fn fast_format_f64(value: f64, buffer: &mut [u8]) -> usize {
     // Handle special cases
@@ -70,7 +70,7 @@ fn fast_format_f64(value: f64, buffer: &mut [u8]) -> usize {
         return fast_format_i64(int_val, buffer);
     }
 
-    // Use ryu for floats (fastest double-to-string)
+    // Use ryu for floats (fast double-to-string)
     let mut ryu_buf = ryu::Buffer::new();
     let formatted = ryu_buf.format(value);
     let len = formatted.len();

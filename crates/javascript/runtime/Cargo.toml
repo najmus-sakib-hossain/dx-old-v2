@@ -5,7 +5,7 @@ edition = "2021"
 authors = ["Dx Team"]
 license = "MIT"
 repository = "https://github.com/example/dx"
-description = "The fastest JavaScript/TypeScript runtime - targeting 10x faster than Bun"
+description = "A high-performance JavaScript/TypeScript runtime with JIT compilation"
 keywords = ["javascript", "typescript", "runtime", "jit", "compiler"]
 categories = ["compilers", "development-tools"]
 
@@ -77,6 +77,8 @@ anyhow = "1.0"
 # Utilities
 num_cpus = "1.16"
 hex = "0.4"
+sha1 = "0.10"
+base64 = "0.22"
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }

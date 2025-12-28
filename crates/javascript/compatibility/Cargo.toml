@@ -26,7 +26,7 @@ edition = "2021"
 authors = ["DX Team"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/dx-www/dx-www-runtime"
-description = "100% Bun API compatibility layer with 10-50x performance gains"
+description = "Bun API compatibility layer for DX runtime"
 keywords = ["bun", "nodejs", "compatibility", "runtime", "javascript"]
 categories = ["development-tools", "web-programming"]
 

@@ -1,7 +1,6 @@
 //! DX Test VM - Custom Bytecode VM
 //!
 //! Stack-based bytecode VM optimized for test execution.
-//! 5-10x faster than V8 for test workloads.
 
 use dx_test_core::*;
 use std::time::Instant;

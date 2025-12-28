@@ -1,5 +1,9 @@
 //! Async I/O with io_uring support
 
+pub mod env;
+
+pub use env::{load_dotenv, load_dotenv_from, EnvLoader};
+
 use crate::error::{DxError, DxResult};
 use std::fs::File;
 use std::io::{Read, Write};

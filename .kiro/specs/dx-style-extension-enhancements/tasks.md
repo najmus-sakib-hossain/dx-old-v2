@@ -224,43 +224,43 @@ This implementation plan covers the enhancement of the DX VS Code extension with
     - Update classname when new color is selected
     - _Requirements: 4.3_
 
-- [-] 17. Create Inline Decoration Provider
-  - [ ] 17.1 Create inlineDecorationProvider.ts
+- [x] 17. Create Inline Decoration Provider
+  - [x] 17.1 Create inlineDecorationProvider.ts
     - Track cursor position changes
     - Manage decoration lifecycle
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 17.2 Add grouped classname detection
+  - [x] 17.2 Add grouped classname detection
     - Detect `dxg-` prefixed classnames
     - _Requirements: 5.4_
-  - [ ] 17.3 Load group registry from dx-style output
+  - [x] 17.3 Load group registry from dx-style output
     - Parse group definitions from Binary Dawn or config
     - _Requirements: 5.1_
-  - [ ] 17.4 Write property test for inline expansion correctness
+  - [x] 17.4 Write property test for inline expansion correctness
     - **Property 5: Inline Expansion Correctness**
     - **Validates: Requirements 5.1, 5.4**
-  - [ ] 17.5 Write property test for document content preservation
+  - [x] 17.5 Write property test for document content preservation
     - **Property 6: Document Content Preservation**
     - **Validates: Requirements 5.6**
-  - [ ] 17.6 Add decoration styling
+  - [x] 17.6 Add decoration styling
     - Apply muted color and smaller font to expanded classnames
     - _Requirements: 5.5_
-  - [ ] 17.7 Register decoration provider in extension.ts
+  - [x] 17.7 Register decoration provider in extension.ts
     - Register for HTML, JSX, TSX, Vue file types
     - _Requirements: 5.1_
 
-- [ ] 18. Add Auto-Grouping Configuration
-  - [ ] 18.1 Add configuration option for auto-grouping
+- [x] 18. Add Auto-Grouping Configuration
+  - [x] 18.1 Add configuration option for auto-grouping
     - Add `dx.style.autoGrouping.enabled` setting
     - Default to false
     - _Requirements: 6.1, 6.3_
-  - [ ] 18.2 Update grouping logic to respect configuration
+  - [x] 18.2 Update grouping logic to respect configuration
     - Skip grouping when disabled
     - _Requirements: 6.4_
-  - [ ] 18.3 Write property test for grouping optimization benefit
+  - [x] 18.3 Write property test for grouping optimization benefit
     - **Property 7: Grouping Optimization Benefit**
     - **Validates: Requirements 6.2**
 
-- [ ] 19. Final Checkpoint - Full integration test
+- [x] 19. Final Checkpoint - Full integration test
   - Test all features together in a real project
   - Verify hover with MDN info, CSS preview, and color picker
   - Verify inline expansion on cursor line
