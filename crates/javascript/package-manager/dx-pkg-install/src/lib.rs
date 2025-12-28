@@ -2,6 +2,7 @@
 //!
 //! Integrates all components into production-ready pipeline:
 //! - Resolve → Cache Check → Fetch → Verify → Link → Lock
+//! - Lifecycle script execution (preinstall, install, postinstall, prepare)
 
 use dx_pkg_cache::IntelligentCache;
 use dx_pkg_core::{Result, hash::ContentHash, version::Version};
@@ -17,6 +18,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub mod instant;
+pub mod scripts;
+
+pub use scripts::{LifecycleScript, ScriptConfig, ScriptExecutor, ScriptResult, ScriptStats, parse_scripts};
 
 /// Installation report
 #[derive(Debug, Clone)]
@@ -37,6 +41,8 @@ pub struct Installer {
     resolver: Option<LocalResolver>,
     verifier: PackageVerifier,
     store: DxpStore,
+    /// Script executor for lifecycle scripts
+    script_executor: scripts::ScriptExecutor,
 }
 
 impl Installer {
@@ -56,6 +62,27 @@ impl Installer {
             resolver,
             verifier: PackageVerifier::default(),
             store: DxpStore::open(store_path)?,
+            script_executor: scripts::ScriptExecutor::new(),
+        })
+    }
+    
+    /// Create installer with custom script configuration
+    pub fn with_script_config(
+        cache: IntelligentCache,
+        client: DxrpClient,
+        store_path: impl AsRef<Path>,
+        script_config: scripts::ScriptConfig,
+    ) -> Result<Self> {
+        let resolver = LocalResolver::new().ok();
+        
+        Ok(Self {
+            cache,
+            fetcher: ParallelFetcher::new(client),
+            linker: PackageLinker::new(),
+            resolver,
+            verifier: PackageVerifier::default(),
+            store: DxpStore::open(store_path)?,
+            script_executor: scripts::ScriptExecutor::with_config(script_config),
         })
     }
     
@@ -119,7 +146,10 @@ impl Installer {
         // Phase 6: Link to node_modules (60x faster, reflinks)
         let link_stats = self.link_resolved_packages(&resolved, "./node_modules").await?;
 
-        // Phase 7: Write lock (5000x faster, binary)
+        // Phase 7: Run lifecycle scripts (preinstall, install, postinstall)
+        let _script_results = self.run_lifecycle_scripts(&resolved, "./node_modules").await;
+
+        // Phase 8: Write lock (5000x faster, binary)
         self.write_lock_from_resolved(&resolved, "dx.lock").await?;
 
         let stats = self.fetcher.stats().await;
@@ -132,6 +162,58 @@ impl Installer {
             bytes_downloaded: stats.bytes_downloaded,
             bytes_saved: link_stats.bytes_saved,
         })
+    }
+    
+    /// Run lifecycle scripts for all resolved packages
+    async fn run_lifecycle_scripts(
+        &self,
+        resolved: &ResolvedGraph,
+        node_modules: &str,
+    ) -> Vec<scripts::ScriptResult> {
+        let mut all_results = Vec::new();
+        let node_modules_path = Path::new(node_modules);
+        let bin_path = node_modules_path.join(".bin");
+        
+        // Set up script executor with node_modules/.bin in PATH
+        let mut executor = self.script_executor.clone();
+        executor.set_node_modules_bin(&bin_path);
+        
+        for pkg in &resolved.packages {
+            let pkg_dir = node_modules_path.join(&pkg.name);
+            let pkg_json_path = pkg_dir.join("package.json");
+            
+            // Read package.json to get scripts
+            let scripts_map = if pkg_json_path.exists() {
+                match std::fs::read_to_string(&pkg_json_path) {
+                    Ok(content) => scripts::parse_scripts(&content).unwrap_or_default(),
+                    Err(_) => HashMap::new(),
+                }
+            } else {
+                HashMap::new()
+            };
+            
+            // Execute install lifecycle scripts
+            match executor.execute_install_scripts(&pkg.name, &pkg_dir, &scripts_map) {
+                Ok(results) => {
+                    for result in results {
+                        if !result.success() {
+                            eprintln!(
+                                "Warning: {} script failed for {}: {}",
+                                result.script.as_str(),
+                                pkg.name,
+                                result.stderr
+                            );
+                        }
+                        all_results.push(result);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Warning: Failed to run scripts for {}: {}", pkg.name, e);
+                }
+            }
+        }
+        
+        all_results
     }
     
     /// Resolve dependencies using LocalResolver

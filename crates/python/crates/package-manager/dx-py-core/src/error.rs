@@ -34,6 +34,9 @@ pub enum Error {
     #[error("Circular dependency detected: {0}")]
     CircularDependency(String),
 
+    #[error("Resolution error: {0}")]
+    Resolution(String),
+
     // I/O errors
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),

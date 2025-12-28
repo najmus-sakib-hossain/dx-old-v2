@@ -1365,3 +1365,6 @@ About the "6. The fonts/ Directory (WTF?)" dir - I just made a collection of cli
 ```markdown
 
 ```
+
+
+About crates generator its a templater like dx-tools - its helps you to create readme, and other files in a template like manners - it can be used by ai to create by a specific trigger so it will save the cost of creating a file as dx-generator will create the file with some template for the ai on a specific trigger and its just helps dx to generate some stuffs defined by the users or even by ai agents so it will save tokens and api calls of ai agents and others stuffs - Now look at the currnet generator folder and tell me is it professional production ready codebase or not??

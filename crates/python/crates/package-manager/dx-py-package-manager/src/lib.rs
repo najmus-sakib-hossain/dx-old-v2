@@ -23,6 +23,7 @@ pub use installer::{InstallPackage, InstallFile, InstallResult, InstallStrategy,
 pub use publish::{PublishClient, UploadResult, DEFAULT_REPOSITORY_URL, TEST_PYPI_URL};
 pub use registry::{PyPiClient, AsyncPyPiClient, PyPiPackageInfo, DependencySpec, ReleaseFile, FileDigests, PackageInfo};
 pub use resolver::{
-    Dependency, HintCache, InMemoryProvider, PyPiResolver, Resolution, ResolvedPackage, Resolver,
-    ResolutionSnapshot, VersionConstraint, VersionProvider,
+    ConflictExplanation, Dependency, HintCache, InMemoryProvider, PubGrubResolver, PyPiResolver,
+    Resolution, ResolvedPackage, Resolver, ResolutionSnapshot, SemanticVersion, VersionConstraint,
+    VersionProvider,
 };

@@ -95,17 +95,17 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
   - Verify VM can execute basic programs
 
 - [-] 3. Phase 2: Package Manager Completion
-  - [-] 3.1 Implement Full PubGrub Resolver
+  - [x] 3.1 Implement Full PubGrub Resolver
     - Integrate pubgrub crate
     - Implement DependencyProvider trait
     - Implement conflict explanation generation
     - _Requirements: 2.1.1, 2.1.2_
 
-  - [ ] 3.2 Write property test for resolution determinism
+  - [x] 3.2 Write property test for resolution determinism
     - **Property 4: Dependency Resolution Determinism**
     - **Validates: Requirements 2.1.8**
 
-  - [ ] 3.3 Write property test for resolution correctness
+  - [-] 3.3 Write property test for resolution correctness
     - **Property 5: Dependency Resolution Correctness**
     - **Validates: Requirements 2.1.1, 2.1.3-2.1.7**
 

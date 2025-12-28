@@ -5,6 +5,7 @@
 //! - Conflict detection and reporting
 //! - SIMD-accelerated version comparison
 //! - Resolution hint cache for fast re-resolution
+//! - Full PubGrub backtracking via pubgrub_resolver module
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -12,6 +13,10 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use dx_py_core::version::{compare_versions, PackedVersion};
 
 use crate::{Error, Result};
+
+pub mod pubgrub_resolver;
+
+pub use pubgrub_resolver::{ConflictExplanation, PubGrubResolver, SemanticVersion};
 
 /// Version constraint for dependency resolution
 #[derive(Debug, Clone, PartialEq, Eq)]

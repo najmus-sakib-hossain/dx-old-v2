@@ -1,5 +1,9 @@
 //! Property-based tests for the dependency resolver
 //!
+//! Property 4: Dependency Resolution Determinism
+//! For any set of package requirements, running resolution multiple times
+//! SHALL produce identical solutions.
+//!
 //! Property 9: Resolution Hint Cache Correctness
 //! For any set of dependencies, if a cached resolution exists and is valid,
 //! using the cached resolution SHALL produce the same installed package set
@@ -12,8 +16,8 @@ use std::collections::HashSet;
 
 use dx_py_core::version::PackedVersion;
 use dx_py_package_manager::resolver::{
-    Dependency, HintCache, InMemoryProvider, Resolution, ResolvedPackage, Resolver,
-    VersionConstraint,
+    Dependency, HintCache, InMemoryProvider, PubGrubResolver, Resolution, ResolvedPackage,
+    Resolver, VersionConstraint,
 };
 
 /// Generate arbitrary package names
@@ -61,6 +65,74 @@ fn arb_registry() -> impl Strategy<Value = InMemoryProvider> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 4: Dependency Resolution Determinism
+    /// Validates: Requirements 2.1.8
+    ///
+    /// For any set of package requirements, running resolution multiple times
+    /// SHALL produce identical solutions.
+    #[test]
+    fn prop_resolution_determinism(
+        seed in any::<u64>(),
+    ) {
+        // Create a deterministic provider based on seed
+        let mut provider = InMemoryProvider::new();
+        
+        // Add packages with deterministic versions based on seed
+        let pkg_count = ((seed % 5) + 2) as usize;
+        let mut pkg_names = Vec::new();
+        
+        for i in 0..pkg_count {
+            let name = format!("pkg_{}", i);
+            pkg_names.push(name.clone());
+            
+            // Add 2-4 versions per package
+            let version_count = ((seed >> (i * 4)) % 3) + 2;
+            for v in 0..version_count {
+                let version_str = format!("{}.0.0", v + 1);
+                provider.add_package(&name, &version_str, vec![]);
+            }
+        }
+        
+        // Create dependencies for first few packages
+        let deps: Vec<Dependency> = pkg_names.iter().take(2).map(|name| {
+            Dependency::new(name, VersionConstraint::Any)
+        }).collect();
+        
+        // Resolve multiple times with PubGrub resolver
+        let mut resolver1 = PubGrubResolver::new(provider.clone());
+        let mut resolver2 = PubGrubResolver::new(provider.clone());
+        let mut resolver3 = PubGrubResolver::new(provider);
+        
+        let res1 = resolver1.resolve(&deps);
+        let res2 = resolver2.resolve(&deps);
+        let res3 = resolver3.resolve(&deps);
+        
+        // All resolutions should succeed or fail consistently
+        match (&res1, &res2, &res3) {
+            (Ok(r1), Ok(r2), Ok(r3)) => {
+                // Extract package names and versions
+                let set1: HashSet<_> = r1.packages.iter()
+                    .map(|p| (&p.name, p.version))
+                    .collect();
+                let set2: HashSet<_> = r2.packages.iter()
+                    .map(|p| (&p.name, p.version))
+                    .collect();
+                let set3: HashSet<_> = r3.packages.iter()
+                    .map(|p| (&p.name, p.version))
+                    .collect();
+                
+                prop_assert_eq!(&set1, &set2, "Resolution 1 and 2 differ");
+                prop_assert_eq!(&set2, &set3, "Resolution 2 and 3 differ");
+            }
+            (Err(_), Err(_), Err(_)) => {
+                // All failed - that's consistent
+            }
+            _ => {
+                prop_assert!(false, "Inconsistent resolution results");
+            }
+        }
+    }
 
     /// Property 9: Resolution Hint Cache Correctness
     /// Validates: Requirements 7.1, 7.3

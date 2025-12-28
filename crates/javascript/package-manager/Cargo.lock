@@ -816,6 +816,9 @@ dependencies = [
  "dx-pkg-store",
  "dx-pkg-verify",
  "junction",
+ "proptest",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.17",
  "tokio",
 ]

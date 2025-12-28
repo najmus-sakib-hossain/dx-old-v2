@@ -7,12 +7,13 @@
 //! - Integration with the existing VersionProvider trait
 
 use std::borrow::Borrow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
+use std::error::Error as StdError;
 use std::fmt::{self, Display};
 
 use pubgrub::range::Range;
 use pubgrub::report::{DefaultStringReporter, Reporter};
-use pubgrub::solver::{Dependencies, DependencyProvider};
+use pubgrub::solver::{Dependencies, DependencyConstraints, DependencyProvider};
 use pubgrub::version::Version;
 
 use dx_py_core::version::PackedVersion;
@@ -58,13 +59,12 @@ impl Version for SemanticVersion {
     }
 
     fn bump(&self) -> Self {
-        // Bump patch version
         Self::new(self.major, self.minor, self.patch + 1)
     }
 }
 
 /// Package identifier for the resolver
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Package(pub String);
 
 impl Display for Package {
@@ -82,10 +82,10 @@ impl Borrow<str> for Package {
 /// Convert VersionConstraint to pubgrub Range
 fn constraint_to_range(constraint: &VersionConstraint) -> Range<SemanticVersion> {
     match constraint {
-        VersionConstraint::Any => Range::full(),
+        VersionConstraint::Any => Range::any(),
         VersionConstraint::Exact(v) => {
             let sv = SemanticVersion::from_packed(v);
-            Range::singleton(sv)
+            Range::exact(sv)
         }
         VersionConstraint::Gte(v) => {
             let sv = SemanticVersion::from_packed(v);
@@ -129,7 +129,7 @@ impl<P: VersionProvider> PubGrubProvider<P> {
     }
 
     /// Get available versions for a package (cached)
-    fn get_versions(&mut self, package: &str) -> Result<Vec<SemanticVersion>> {
+    pub fn get_versions(&mut self, package: &str) -> Result<Vec<SemanticVersion>> {
         if let Some(cached) = self.version_cache.get(package) {
             return Ok(cached.clone());
         }
@@ -146,7 +146,7 @@ impl<P: VersionProvider> PubGrubProvider<P> {
     }
 
     /// Get dependencies for a package version (cached)
-    fn get_deps(
+    pub fn get_deps(
         &mut self,
         package: &str,
         version: &SemanticVersion,
@@ -173,7 +173,7 @@ impl<P: VersionProvider> DependencyProvider<Package, SemanticVersion> for PubGru
     fn choose_package_version<T: Borrow<Package>, U: Borrow<Range<SemanticVersion>>>(
         &self,
         potential_packages: impl Iterator<Item = (T, U)>,
-    ) -> Result<(T, Option<SemanticVersion>), Box<dyn std::error::Error + Send + Sync>> {
+    ) -> std::result::Result<(T, Option<SemanticVersion>), Box<dyn StdError>> {
         // Choose the package with the fewest available versions (fail-first heuristic)
         let mut best: Option<(T, Option<SemanticVersion>, usize)> = None;
 
@@ -212,18 +212,17 @@ impl<P: VersionProvider> DependencyProvider<Package, SemanticVersion> for PubGru
         &self,
         package: &Package,
         version: &SemanticVersion,
-    ) -> Result<Dependencies<Package, SemanticVersion>, Box<dyn std::error::Error + Send + Sync>>
+    ) -> std::result::Result<Dependencies<Package, SemanticVersion>, Box<dyn StdError>>
     {
         // Get dependencies from cache
         let key = (package.0.clone(), *version);
         if let Some(deps) = self.dep_cache.get(&key) {
-            let dep_map: BTreeMap<Package, Range<SemanticVersion>> =
-                deps.iter().cloned().collect();
+            let dep_map: DependencyConstraints<Package, SemanticVersion> = deps.iter().cloned().collect();
             return Ok(Dependencies::Known(dep_map));
         }
 
         // If not cached, return empty (should have been pre-populated)
-        Ok(Dependencies::Known(BTreeMap::new()))
+        Ok(Dependencies::Known(DependencyConstraints::default()))
     }
 }
 
@@ -311,3 +310,356 @@ impl<P: VersionProvider> PubGrubResolver<P> {
             Err(e) => Err(Error::Resolution(format!("Resolution failed: {}", e))),
         }
     }
+
+    /// Pre-populate caches by traversing the dependency graph
+    fn populate_caches<'a>(
+        &self,
+        pubgrub_provider: &mut PubGrubProvider<&'a P>,
+        deps: &[Dependency],
+    ) -> Result<()> {
+        let mut to_visit: Vec<String> = deps.iter().map(|d| d.name.clone()).collect();
+        let mut visited: HashSet<String> = HashSet::new();
+
+        while let Some(pkg_name) = to_visit.pop() {
+            if visited.contains(&pkg_name) {
+                continue;
+            }
+            visited.insert(pkg_name.clone());
+
+            // Get versions
+            let versions = pubgrub_provider.get_versions(&pkg_name)?;
+
+            // Get dependencies for each version
+            for version in &versions {
+                let deps = pubgrub_provider.get_deps(&pkg_name, version)?;
+                for (dep_pkg, _) in deps {
+                    if !visited.contains(&dep_pkg.0) {
+                        to_visit.push(dep_pkg.0);
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Convert PubGrub solution to our Resolution format
+    fn convert_solution<S: std::hash::BuildHasher>(
+        &self,
+        solution: std::collections::HashMap<Package, SemanticVersion, S>,
+    ) -> Result<Vec<ResolvedPackage>> {
+        let mut packages = Vec::new();
+
+        for (pkg, version) in solution {
+            // Skip root package
+            if pkg.0 == "__root__" {
+                continue;
+            }
+
+            let packed = version.to_packed();
+            let version_string = version.to_string();
+
+            // Get dependencies for this version
+            let deps = self.provider.get_dependencies(&pkg.0, &packed)?;
+            let dep_names: Vec<String> = deps.into_iter().map(|d| d.name).collect();
+
+            let resolved = ResolvedPackage {
+                name: pkg.0,
+                version: packed,
+                version_string,
+                dependencies: dep_names,
+                content_hash: [0u8; 32],
+            };
+
+            packages.push(resolved);
+        }
+
+        Ok(packages)
+    }
+
+    /// Generate a detailed conflict explanation
+    fn explain_conflict(
+        &self,
+        derivation: &pubgrub::report::DerivationTree<Package, SemanticVersion>,
+    ) -> ConflictExplanation {
+        // Use PubGrub's built-in reporter for the message
+        let message = DefaultStringReporter::report(derivation);
+
+        // Extract packages involved
+        let packages = self.extract_packages_from_derivation(derivation);
+
+        // Generate suggestions
+        let suggestions = self.generate_suggestions(&packages);
+
+        ConflictExplanation {
+            message,
+            packages,
+            suggestions,
+        }
+    }
+
+    /// Extract package names from derivation tree
+    fn extract_packages_from_derivation(
+        &self,
+        derivation: &pubgrub::report::DerivationTree<Package, SemanticVersion>,
+    ) -> Vec<String> {
+        let mut packages = HashSet::new();
+        self.collect_packages(derivation, &mut packages);
+        packages.into_iter().collect()
+    }
+
+    fn collect_packages(
+        &self,
+        derivation: &pubgrub::report::DerivationTree<Package, SemanticVersion>,
+        packages: &mut HashSet<String>,
+    ) {
+        match derivation {
+            pubgrub::report::DerivationTree::External(external) => {
+                match external {
+                    pubgrub::report::External::NotRoot(pkg, _) => {
+                        packages.insert(pkg.0.clone());
+                    }
+                    pubgrub::report::External::NoVersions(pkg, _) => {
+                        packages.insert(pkg.0.clone());
+                    }
+                    pubgrub::report::External::FromDependencyOf(pkg1, _, pkg2, _) => {
+                        packages.insert(pkg1.0.clone());
+                        packages.insert(pkg2.0.clone());
+                    }
+                    _ => {}
+                }
+            }
+            pubgrub::report::DerivationTree::Derived(derived) => {
+                self.collect_packages(&derived.cause1, packages);
+                self.collect_packages(&derived.cause2, packages);
+            }
+        }
+    }
+
+    /// Generate helpful suggestions for resolving conflicts
+    fn generate_suggestions(&self, packages: &[String]) -> Vec<String> {
+        let mut suggestions = Vec::new();
+
+        suggestions.push("Try relaxing version constraints for conflicting packages".to_string());
+        
+        if packages.len() > 2 {
+            suggestions.push(format!(
+                "Consider updating {} to compatible versions",
+                packages.join(", ")
+            ));
+        }
+
+        suggestions.push("Check if there are newer versions available that resolve the conflict".to_string());
+        suggestions.push("Use `--pre` flag to allow pre-release versions if needed".to_string());
+
+        suggestions
+    }
+}
+
+// Implement VersionProvider for references to allow borrowing
+impl<'a, P: VersionProvider> VersionProvider for &'a P {
+    fn get_versions(&self, package: &str) -> Result<Vec<(PackedVersion, String)>> {
+        (*self).get_versions(package)
+    }
+
+    fn get_dependencies(&self, package: &str, version: &PackedVersion) -> Result<Vec<Dependency>> {
+        (*self).get_dependencies(package, version)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resolver::InMemoryProvider;
+
+    #[test]
+    fn test_semantic_version_ordering() {
+        let v1 = SemanticVersion::new(1, 0, 0);
+        let v2 = SemanticVersion::new(1, 1, 0);
+        let v3 = SemanticVersion::new(2, 0, 0);
+
+        assert!(v1 < v2);
+        assert!(v2 < v3);
+        assert!(v1 < v3);
+    }
+
+    #[test]
+    fn test_semantic_version_bump() {
+        let v = SemanticVersion::new(1, 2, 3);
+        let bumped = v.bump();
+        assert_eq!(bumped, SemanticVersion::new(1, 2, 4));
+    }
+
+    #[test]
+    fn test_constraint_to_range_any() {
+        let range = constraint_to_range(&VersionConstraint::Any);
+        assert!(range.contains(&SemanticVersion::new(0, 0, 0)));
+        assert!(range.contains(&SemanticVersion::new(100, 0, 0)));
+    }
+
+    #[test]
+    fn test_constraint_to_range_exact() {
+        let v = PackedVersion::new(1, 2, 3);
+        let range = constraint_to_range(&VersionConstraint::Exact(v));
+        assert!(range.contains(&SemanticVersion::new(1, 2, 3)));
+        assert!(!range.contains(&SemanticVersion::new(1, 2, 4)));
+    }
+
+    #[test]
+    fn test_constraint_to_range_gte() {
+        let v = PackedVersion::new(1, 0, 0);
+        let range = constraint_to_range(&VersionConstraint::Gte(v));
+        assert!(range.contains(&SemanticVersion::new(1, 0, 0)));
+        assert!(range.contains(&SemanticVersion::new(2, 0, 0)));
+        assert!(!range.contains(&SemanticVersion::new(0, 9, 0)));
+    }
+
+    #[test]
+    fn test_pubgrub_simple_resolution() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package("requests", "2.28.0", vec![]);
+        provider.add_package("requests", "2.29.0", vec![]);
+        provider.add_package("requests", "2.30.0", vec![]);
+
+        let mut resolver = PubGrubResolver::new(provider);
+        let deps = vec![Dependency::new(
+            "requests",
+            VersionConstraint::Gte(PackedVersion::new(2, 28, 0)),
+        )];
+
+        let resolution = resolver.resolve(&deps).unwrap();
+        assert_eq!(resolution.packages.len(), 1);
+        assert_eq!(resolution.packages[0].name, "requests");
+        // Should pick highest version
+        assert_eq!(resolution.packages[0].version, PackedVersion::new(2, 30, 0));
+    }
+
+    #[test]
+    fn test_pubgrub_with_dependencies() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package(
+            "requests",
+            "2.30.0",
+            vec![Dependency::new(
+                "urllib3",
+                VersionConstraint::Gte(PackedVersion::new(1, 21, 0)),
+            )],
+        );
+        provider.add_package("urllib3", "1.26.0", vec![]);
+        provider.add_package("urllib3", "2.0.0", vec![]);
+
+        let mut resolver = PubGrubResolver::new(provider);
+        let deps = vec![Dependency::new("requests", VersionConstraint::Any)];
+
+        let resolution = resolver.resolve(&deps).unwrap();
+        assert_eq!(resolution.packages.len(), 2);
+
+        let names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+        assert!(names.contains("requests"));
+        assert!(names.contains("urllib3"));
+    }
+
+    #[test]
+    fn test_pubgrub_conflict_detection() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package(
+            "a",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(1, 0, 0)),
+            )],
+        );
+        provider.add_package(
+            "b",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(2, 0, 0)),
+            )],
+        );
+        provider.add_package("c", "1.0.0", vec![]);
+        provider.add_package("c", "2.0.0", vec![]);
+
+        let mut resolver = PubGrubResolver::new(provider);
+        let deps = vec![
+            Dependency::new("a", VersionConstraint::Any),
+            Dependency::new("b", VersionConstraint::Any),
+        ];
+
+        let result = resolver.resolve(&deps);
+        assert!(result.is_err());
+        
+        // Check that error message contains conflict information
+        let err_msg = result.unwrap_err().to_string();
+        assert!(err_msg.contains("conflict") || err_msg.contains("Conflict") || err_msg.contains("c"));
+    }
+
+    #[test]
+    fn test_pubgrub_backtracking() {
+        // Test case where backtracking is needed
+        let mut provider = InMemoryProvider::new();
+        
+        // a@2.0 requires c@2.0
+        // a@1.0 requires c@1.0
+        // b@1.0 requires c@1.0
+        provider.add_package(
+            "a",
+            "2.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(2, 0, 0)),
+            )],
+        );
+        provider.add_package(
+            "a",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(1, 0, 0)),
+            )],
+        );
+        provider.add_package(
+            "b",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(1, 0, 0)),
+            )],
+        );
+        provider.add_package("c", "1.0.0", vec![]);
+        provider.add_package("c", "2.0.0", vec![]);
+
+        let mut resolver = PubGrubResolver::new(provider);
+        let deps = vec![
+            Dependency::new("a", VersionConstraint::Any),
+            Dependency::new("b", VersionConstraint::Any),
+        ];
+
+        // Should backtrack from a@2.0 to a@1.0 to satisfy b's requirement
+        let resolution = resolver.resolve(&deps).unwrap();
+        
+        let a_pkg = resolution.packages.iter().find(|p| p.name == "a").unwrap();
+        let c_pkg = resolution.packages.iter().find(|p| p.name == "c").unwrap();
+        
+        // a should be 1.0.0 (backtracked from 2.0.0)
+        assert_eq!(a_pkg.version, PackedVersion::new(1, 0, 0));
+        // c should be 1.0.0
+        assert_eq!(c_pkg.version, PackedVersion::new(1, 0, 0));
+    }
+
+    #[test]
+    fn test_conflict_explanation_format() {
+        let explanation = ConflictExplanation {
+            message: "Package a requires c==1.0.0 but b requires c==2.0.0".to_string(),
+            packages: vec!["a".to_string(), "b".to_string(), "c".to_string()],
+            suggestions: vec!["Try relaxing constraints".to_string()],
+        };
+
+        let formatted = explanation.to_string();
+        assert!(formatted.contains("conflict"));
+        assert!(formatted.contains("a"));
+        assert!(formatted.contains("b"));
+        assert!(formatted.contains("c"));
+    }
+}
