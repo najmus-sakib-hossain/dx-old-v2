@@ -4,11 +4,11 @@
 //! Includes Adobe Fonts, Noto Fonts, popular coding fonts, etc.
 
 use super::FontProviderTrait;
+use crate::error::{FontError, FontResult};
 use crate::models::{
     Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle, FontVariant, FontWeight,
     SearchQuery,
 };
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 
@@ -33,7 +33,7 @@ impl FontProviderTrait for GitHubFontsProvider {
         "https://github.com"
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let fonts = self.list_all().await?;
 
         let query_lower = query.query.to_lowercase();
@@ -45,7 +45,7 @@ impl FontProviderTrait for GitHubFontsProvider {
         Ok(filtered)
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
         let github_fonts = get_github_fonts();
 
         let fonts: Vec<Font> = github_fonts
@@ -65,12 +65,11 @@ impl FontProviderTrait for GitHubFontsProvider {
         Ok(fonts)
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let fonts = self.list_all().await?;
-        let font = fonts
-            .into_iter()
-            .find(|f| f.id == font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+        let font = fonts.into_iter().find(|f| f.id == font_id).ok_or_else(|| {
+            FontError::provider(self.name(), format!("Font not found: {}", font_id))
+        })?;
 
         Ok(FontFamily {
             id: font.id,
@@ -95,18 +94,24 @@ impl FontProviderTrait for GitHubFontsProvider {
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
         let fonts = self.list_all().await?;
-        let font = fonts
-            .into_iter()
-            .find(|f| f.id == font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+        let font = fonts.into_iter().find(|f| f.id == font_id).ok_or_else(|| {
+            FontError::provider(self.name(), format!("Font not found: {}", font_id))
+        })?;
 
-        font.download_url.ok_or_else(|| anyhow::anyhow!("No download URL"))
+        font.download_url.ok_or_else(|| {
+            FontError::provider(self.name(), format!("No download URL for font: {}", font_id))
+        })
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        let response = self.client.head("https://github.com").send().await?;
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
+            .client
+            .head("https://github.com")
+            .send()
+            .await
+            .map_err(|e| FontError::network("https://github.com", e))?;
         Ok(response.status().is_success())
     }
 }

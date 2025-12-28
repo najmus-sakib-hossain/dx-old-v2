@@ -656,7 +656,10 @@ dependencies = [
 name = "dx-pkg-audit"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "dx-pkg-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -680,6 +683,7 @@ dependencies = [
  "chrono",
  "clap",
  "console",
+ "dx-pkg-audit",
  "dx-pkg-cache",
  "dx-pkg-compat",
  "dx-pkg-converter",
@@ -748,8 +752,10 @@ name = "dx-pkg-core"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "junction",
  "proptest",
  "serde",
+ "tempfile",
  "thiserror 1.0.69",
  "xxhash-rust",
 ]
@@ -763,6 +769,7 @@ dependencies = [
  "libdeflater",
  "rayon",
  "tar",
+ "tempfile",
  "thiserror 2.0.17",
  "walkdir",
 ]
@@ -973,7 +980,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "dx-pkg-core",
+ "proptest",
  "serde",
+ "sha2",
 ]
 
 [[package]]

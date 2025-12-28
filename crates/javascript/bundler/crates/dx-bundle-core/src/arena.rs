@@ -146,6 +146,9 @@ impl BundleArena {
 }
 
 /// Arena-backed output buffer for zero-copy emission
+/// 
+/// This buffer maintains contiguous memory by using unaligned allocation
+/// to ensure sequential writes produce a continuous byte sequence.
 pub struct ArenaOutput<'a> {
     arena: &'a BundleArena,
     start: usize,
@@ -159,10 +162,36 @@ impl<'a> ArenaOutput<'a> {
         Self { arena, start, len: 0 }
     }
     
+    /// Allocate bytes without alignment (for contiguous output)
+    #[inline(always)]
+    fn alloc_unaligned(&self, size: usize) -> Option<&mut [u8]> {
+        loop {
+            let current = self.arena.offset.load(Ordering::Relaxed);
+            let new_offset = current + size;
+            
+            if new_offset > self.arena.capacity {
+                return None;
+            }
+            
+            if self.arena.offset.compare_exchange_weak(
+                current, 
+                new_offset, 
+                Ordering::SeqCst, 
+                Ordering::Relaxed
+            ).is_ok() {
+                // SAFETY: We have exclusive access to this slice region
+                unsafe {
+                    let ptr = (*self.arena.buffer.get()).as_mut_ptr().add(current);
+                    return Some(std::slice::from_raw_parts_mut(ptr, size));
+                }
+            }
+        }
+    }
+    
     /// Push single byte
     #[inline(always)]
     pub fn push(&mut self, byte: u8) {
-        if let Some(buf) = self.arena.alloc(1) {
+        if let Some(buf) = self.alloc_unaligned(1) {
             buf[0] = byte;
             self.len += 1;
         }
@@ -171,7 +200,7 @@ impl<'a> ArenaOutput<'a> {
     /// Extend with bytes
     #[inline(always)]
     pub fn extend(&mut self, bytes: &[u8]) {
-        if let Some(buf) = self.arena.alloc(bytes.len()) {
+        if let Some(buf) = self.alloc_unaligned(bytes.len()) {
             buf.copy_from_slice(bytes);
             self.len += bytes.len();
         }

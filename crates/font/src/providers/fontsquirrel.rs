@@ -1,9 +1,9 @@
 //! Font Squirrel provider - 100% free for commercial use fonts
 
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 
+use crate::error::{FontError, FontResult};
 use crate::models::{Font, FontCategory, FontFamily, FontLicense, FontProvider, SearchQuery};
 use crate::providers::FontProviderTrait;
 
@@ -393,7 +393,7 @@ impl FontProviderTrait for FontSquirrelProvider {
         &self.base_url
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let all_fonts = self.get_font_collection();
         let query_lower = query.query.to_lowercase();
         if query_lower.is_empty() {
@@ -412,16 +412,16 @@ impl FontProviderTrait for FontSquirrelProvider {
             .collect())
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
         Ok(self.get_font_collection())
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let font = self
             .get_font_collection()
             .into_iter()
             .find(|f| f.id == font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+            .ok_or_else(|| FontError::provider("Font Squirrel", format!("Font not found: {}", font_id)))?;
         Ok(FontFamily {
             id: font.id,
             name: font.name,
@@ -440,7 +440,7 @@ impl FontProviderTrait for FontSquirrelProvider {
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
         Ok(format!(
             "{}/fonts/download/{}",
             self.base_url,
@@ -448,13 +448,13 @@ impl FontProviderTrait for FontSquirrelProvider {
         ))
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        Ok(self
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
             .client
             .get(&self.base_url)
             .send()
             .await
-            .map(|r| r.status().is_success())
-            .unwrap_or(false))
+            .map_err(|e| FontError::network(&self.base_url, e))?;
+        Ok(response.status().is_success())
     }
 }

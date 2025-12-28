@@ -302,6 +302,32 @@ pub struct SearchQuery {
     pub offset: Option<usize>,
 }
 
+/// Provider error information for reporting
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderError {
+    /// Name of the provider that failed
+    pub provider: String,
+    /// Type of error that occurred
+    pub error_type: ProviderErrorType,
+    /// Human-readable error message
+    pub message: String,
+}
+
+/// Types of provider errors
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ProviderErrorType {
+    /// Network connection failed
+    Network,
+    /// Request timed out
+    Timeout,
+    /// Rate limit exceeded
+    RateLimit,
+    /// Failed to parse response
+    Parse,
+    /// Provider not available
+    NotAvailable,
+}
+
 /// Search results with metadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchResults {
@@ -309,6 +335,12 @@ pub struct SearchResults {
     pub total: usize,
     pub query: String,
     pub providers_searched: Vec<String>,
+    /// Providers that failed and their error messages
+    #[serde(default)]
+    pub provider_errors: Vec<ProviderError>,
+    /// Whether results came from cache
+    #[serde(default)]
+    pub from_cache: bool,
 }
 
 /// Download options

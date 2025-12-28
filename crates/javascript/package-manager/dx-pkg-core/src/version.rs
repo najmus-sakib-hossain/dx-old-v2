@@ -174,7 +174,7 @@ impl VersionConstraint {
     /// - Exact: `1.2.3`, `=1.2.3`
     /// - Caret: `^1.2.3`
     /// - Tilde: `~1.2.3`
-    /// - Range: `>=1.0.0`, `<2.0.0`, `1.0.0 - 2.0.0`
+    /// - Range: `>=1.0.0`, `<2.0.0`, `1.0.0 - 2.0.0`, `>=1.0.0 <2.0.0`
     /// - OR: `^1.0.0 || ^2.0.0`
     /// - Any: `*`, `latest`, empty string
     ///
@@ -220,7 +220,7 @@ impl VersionConstraint {
             return Ok(VersionConstraint::Tilde(version));
         }
         
-        // Handle range (>=x.y.z <a.b.c or x.y.z - a.b.c)
+        // Handle hyphen range (x.y.z - a.b.c)
         if s.contains(" - ") {
             let parts: Vec<&str> = s.split(" - ").collect();
             if parts.len() == 2 {
@@ -230,7 +230,75 @@ impl VersionConstraint {
             }
         }
         
-        // Handle comparison operators
+        // Handle compound range constraints like ">= 2.1.2 < 3" or ">=1.0.0 <2.0.0"
+        // Split on spaces and look for multiple comparison operators
+        let parts: Vec<&str> = s.split_whitespace().collect();
+        if parts.len() >= 2 {
+            let mut min = Version::new(0, 0, 0);
+            let mut max = Version::new(u32::MAX, u32::MAX, u32::MAX);
+            let mut has_min = false;
+            let mut has_max = false;
+            
+            let mut i = 0;
+            while i < parts.len() {
+                let part = parts[i];
+                
+                if let Some(rest) = part.strip_prefix(">=") {
+                    let version_str = if rest.is_empty() && i + 1 < parts.len() {
+                        i += 1;
+                        parts[i]
+                    } else {
+                        rest
+                    };
+                    min = Version::parse(version_str)?;
+                    has_min = true;
+                } else if let Some(rest) = part.strip_prefix("<=") {
+                    let version_str = if rest.is_empty() && i + 1 < parts.len() {
+                        i += 1;
+                        parts[i]
+                    } else {
+                        rest
+                    };
+                    max = Version::parse(version_str)?;
+                    has_max = true;
+                } else if let Some(rest) = part.strip_prefix('>') {
+                    let version_str = if rest.is_empty() && i + 1 < parts.len() {
+                        i += 1;
+                        parts[i]
+                    } else {
+                        rest
+                    };
+                    let v = Version::parse(version_str)?;
+                    min = Version::new(v.major, v.minor, v.patch + 1);
+                    has_min = true;
+                } else if let Some(rest) = part.strip_prefix('<') {
+                    let version_str = if rest.is_empty() && i + 1 < parts.len() {
+                        i += 1;
+                        parts[i]
+                    } else {
+                        rest
+                    };
+                    let v = Version::parse(version_str)?;
+                    max = if v.patch > 0 {
+                        Version::new(v.major, v.minor, v.patch - 1)
+                    } else if v.minor > 0 {
+                        Version::new(v.major, v.minor - 1, u32::MAX)
+                    } else if v.major > 0 {
+                        Version::new(v.major - 1, u32::MAX, u32::MAX)
+                    } else {
+                        return Err(Error::InvalidVersion(s.to_string()));
+                    };
+                    has_max = true;
+                }
+                i += 1;
+            }
+            
+            if has_min || has_max {
+                return Ok(VersionConstraint::Range { min, max });
+            }
+        }
+        
+        // Handle single comparison operators
         if let Some(rest) = s.strip_prefix(">=") {
             let version = Version::parse(rest.trim())?;
             return Ok(VersionConstraint::Range { 

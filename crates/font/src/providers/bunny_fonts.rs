@@ -4,11 +4,11 @@
 //! API: https://fonts.bunny.net
 
 use super::FontProviderTrait;
+use crate::error::{FontError, FontResult};
 use crate::models::{
     Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle, FontVariant, FontWeight,
     SearchQuery,
 };
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::Deserialize;
@@ -86,7 +86,7 @@ impl FontProviderTrait for BunnyFontsProvider {
         "https://fonts.bunny.net"
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let fonts = self.list_all().await?;
 
         let query_lower = query.query.to_lowercase();
@@ -98,11 +98,29 @@ impl FontProviderTrait for BunnyFontsProvider {
         Ok(filtered)
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
-        let response: BunnyFontsResponse =
-            self.client.get(&self.api_url).send().await?.json().await?;
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
+        let response = self
+            .client
+            .get(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
 
-        let fonts: Vec<Font> = response
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!("API returned status {}", response.status()),
+            ));
+        }
+
+        let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font list JSON: {}", e),
+            )
+        })?;
+
+        let fonts: Vec<Font> = bunny_response
             .0
             .into_iter()
             .map(|(id, font)| Font {
@@ -123,19 +141,36 @@ impl FontProviderTrait for BunnyFontsProvider {
         Ok(fonts)
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
-        let response: BunnyFontsResponse =
-            self.client.get(&self.api_url).send().await?.json().await?;
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
+        let response = self
+            .client
+            .get(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
 
-        let font = response
-            .0
-            .get(font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!("API returned status {}", response.status()),
+            ));
+        }
+
+        let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font list JSON: {}", e),
+            )
+        })?;
+
+        let font = bunny_response.0.get(font_id).ok_or_else(|| {
+            FontError::provider(self.name(), format!("Font not found: {}", font_id))
+        })?;
 
         let variants: Vec<FontVariant> = font
             .styles
             .iter()
-            .map(|(style_key, style)| {
+            .map(|(_style_key, style)| {
                 let weight = style
                     .weight
                     .as_ref()
@@ -177,14 +212,31 @@ impl FontProviderTrait for BunnyFontsProvider {
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
-        let response: BunnyFontsResponse =
-            self.client.get(&self.api_url).send().await?.json().await?;
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
+        let response = self
+            .client
+            .get(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
 
-        let font = response
-            .0
-            .get(font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!("API returned status {}", response.status()),
+            ));
+        }
+
+        let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font list JSON: {}", e),
+            )
+        })?;
+
+        let font = bunny_response.0.get(font_id).ok_or_else(|| {
+            FontError::provider(self.name(), format!("Font not found: {}", font_id))
+        })?;
 
         Ok(format!(
             "https://fonts.bunny.net/css?family={}",
@@ -192,8 +244,13 @@ impl FontProviderTrait for BunnyFontsProvider {
         ))
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        let response = self.client.head(&self.api_url).send().await?;
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
+            .client
+            .head(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
         Ok(response.status().is_success())
     }
 }

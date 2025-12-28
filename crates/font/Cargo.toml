@@ -46,6 +46,7 @@ async-trait = "0.1"
 
 # URL handling
 url = "2.5"
+urlencoding = "2.1"
 
 # File system
 tokio-stream = "0.1"

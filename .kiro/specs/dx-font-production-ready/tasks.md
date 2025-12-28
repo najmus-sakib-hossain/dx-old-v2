@@ -95,92 +95,92 @@ This implementation plan transforms dx-font from a prototype into a production-r
     - **Property 11: Verification Failure Cleanup**
     - **Validates: Requirements 12.4**
 
-- [ ] 7. Update configuration with validation
-  - [ ] 7.1 Update `src/config.rs` with validation
+- [x] 7. Update configuration with validation
+  - [x] 7.1 Update `src/config.rs` with validation
     - Add new fields: rate_limit_per_second, rate_limit_burst, max_retries, retry_base_delay_ms
     - Implement `validate()` method
     - Implement `ConfigBuilder` for ergonomic construction
     - _Requirements: 11.1, 11.5_
-  - [ ] 7.2 Write property test for config validation completeness
+  - [x] 7.2 Write property test for config validation completeness
     - **Property 9: Config Validation Completeness**
     - **Validates: Requirements 11.1, 11.2, 11.4**
-  - [ ] 7.3 Add specific validation rules
+  - [x] 7.3 Add specific validation rules
     - Reject timeout=0, rate_limit<=0, max_retries=0
     - Validate output_dir is writable
     - _Requirements: 11.2, 11.3, 11.4_
-  - [ ] 7.4 Ensure Default produces valid config
+  - [x] 7.4 Ensure Default produces valid config
     - _Requirements: 11.6_
 
-- [ ] 8. Refactor provider trait and implementations
-  - [ ] 8.1 Update `FontProviderTrait` to use `FontResult`
+- [x] 8. Refactor provider trait and implementations
+  - [x] 8.1 Update `FontProviderTrait` to use `FontResult`
     - Change all methods to return `FontResult<T>` instead of `Result<T>`
     - Add `cache_key()` method
     - _Requirements: 2.5_
-  - [ ] 8.2 Update `GoogleFontsProvider` to use new error types
+  - [x] 8.2 Update `GoogleFontsProvider` to use new error types
     - Replace `anyhow` with `FontError`
     - Add proper error context
     - _Requirements: 2.3, 2.4_
-  - [ ] 8.3 Update `FontsourceProvider` to use new error types
+  - [x] 8.3 Update `FontsourceProvider` to use new error types
     - Replace `anyhow` with `FontError`
     - Add proper error context
     - _Requirements: 2.3, 2.4_
-  - [ ] 8.4 Update remaining providers to use new error types
+  - [x] 8.4 Update remaining providers to use new error types
     - BunnyFonts, FontShare, FontLibrary, GitHub, FontSquirrel, Fonts1001
     - _Requirements: 2.3, 2.4_
 
-- [ ] 9. Replace hardcoded font lists with real API integration
-  - [ ] 9.1 Implement DaFont web scraping
+- [x] 9. Replace hardcoded font lists with real API integration
+  - [x] 9.1 Implement DaFont web scraping
     - Create HTML parser for DaFont search results
     - Implement pagination support
     - Extract font metadata from HTML
     - Return `FontError::Provider` on scraping failures (not empty results)
     - _Requirements: 5.1, 5.3, 5.4, 5.6_
-  - [ ] 9.2 Write property test for scraping failure produces error
+  - [x] 9.2 Write property test for scraping failure produces error
     - **Property 10: Scraping Failure Produces Error**
     - **Validates: Requirements 5.6**
-  - [ ] 9.3 Implement FontSpace web scraping
+  - [x] 9.3 Implement FontSpace web scraping
     - Create HTML parser for FontSpace search results
     - Implement pagination support
     - Extract font metadata from HTML
     - _Requirements: 5.2, 5.3, 5.4_
 
-- [ ] 10. Checkpoint - Provider refactoring complete
+- [x] 10. Checkpoint - Provider refactoring complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Update search engine with caching and error reporting
-  - [ ] 11.1 Integrate cache manager into `FontSearch`
+- [x] 11. Update search engine with caching and error reporting
+  - [x] 11.1 Integrate cache manager into `FontSearch`
     - Check cache before querying providers
     - Store results in cache after successful fetch
     - _Requirements: 3.1, 3.4, 3.5_
-  - [ ] 11.2 Update `SearchResults` with error reporting
+  - [x] 11.2 Update `SearchResults` with error reporting
     - Add `provider_errors` field
     - Add `from_cache` field
     - _Requirements: 10.1, 10.2_
-  - [ ] 11.3 Write property test for provider error reporting
+  - [x] 11.3 Write property test for provider error reporting
     - **Property 7: Provider Error Reporting**
     - **Validates: Requirements 10.1, 10.3, 10.4**
-  - [ ] 11.4 Implement "all providers failed" error
+  - [x] 11.4 Implement "all providers failed" error
     - Return `FontError::AllProvidersFailed` when no provider succeeds
     - Distinguish from "no results found"
     - _Requirements: 10.3, 10.4_
-  - [ ] 11.5 Write property test for timeout vs connection error distinction
+  - [x] 11.5 Write property test for timeout vs connection error distinction
     - **Property 12: Timeout vs Connection Error Distinction**
     - **Validates: Requirements 10.5**
 
-- [ ] 12. Update downloader with verification
-  - [ ] 12.1 Integrate `FileVerifier` into `FontDownloader`
+- [x] 12. Update downloader with verification
+  - [x] 12.1 Integrate `FileVerifier` into `FontDownloader`
     - Verify all downloaded files
     - Clean up on verification failure
     - _Requirements: 12.1, 12.2, 12.3, 12.4_
-  - [ ] 12.2 Add checksum verification support
+  - [x] 12.2 Add checksum verification support
     - Verify checksum when provided by source
     - _Requirements: 12.5_
-  - [ ] 12.3 Update `DownloadResult` with verification status
+  - [x] 12.3 Update `DownloadResult` with verification status
     - Add `verified` field
     - Add `bytes_downloaded` and `duration` fields
 
-- [ ] 13. Add logging and tracing
-  - [ ] 13.1 Add tracing spans to async operations
+- [-] 13. Add logging and tracing
+  - [-] 13.1 Add tracing spans to async operations
     - Wrap provider searches in spans
     - Wrap downloads in spans
     - _Requirements: 8.5_

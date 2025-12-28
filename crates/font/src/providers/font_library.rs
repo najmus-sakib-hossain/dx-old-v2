@@ -4,11 +4,11 @@
 //! API: https://fontlibrary.org/en/catalogue
 
 use super::FontProviderTrait;
+use crate::error::{FontError, FontResult};
 use crate::models::{
     Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle, FontVariant, FontWeight,
     SearchQuery,
 };
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::Deserialize;
@@ -68,7 +68,7 @@ impl FontProviderTrait for FontLibraryProvider {
         "https://fontlibrary.org"
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let fonts = self.list_all().await?;
 
         let query_lower = query.query.to_lowercase();
@@ -80,7 +80,7 @@ impl FontProviderTrait for FontLibraryProvider {
         Ok(filtered)
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
         // Font Library doesn't have a public JSON API, so we'll use pre-defined popular fonts
         // In production, this would scrape the catalogue or use their API if available
         let popular_fonts = get_font_library_fonts();
@@ -106,12 +106,11 @@ impl FontProviderTrait for FontLibraryProvider {
         Ok(fonts)
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let fonts = self.list_all().await?;
-        let font = fonts
-            .into_iter()
-            .find(|f| f.id == font_id)
-            .ok_or_else(|| anyhow::anyhow!("Font not found: {}", font_id))?;
+        let font = fonts.into_iter().find(|f| f.id == font_id).ok_or_else(|| {
+            FontError::provider(self.name(), format!("Font not found: {}", font_id))
+        })?;
 
         Ok(FontFamily {
             id: font.id,
@@ -136,12 +135,20 @@ impl FontProviderTrait for FontLibraryProvider {
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
-        Ok(format!("https://fontlibrary.org/assets/downloads/{}/", font_id))
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
+        Ok(format!(
+            "https://fontlibrary.org/assets/downloads/{}/",
+            font_id
+        ))
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        let response = self.client.head("https://fontlibrary.org").send().await?;
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
+            .client
+            .head("https://fontlibrary.org")
+            .send()
+            .await
+            .map_err(|e| FontError::network("https://fontlibrary.org", e))?;
         Ok(response.status().is_success())
     }
 }

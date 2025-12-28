@@ -4,11 +4,11 @@
 //! API: https://fonts.google.com
 
 use super::FontProviderTrait;
+use crate::error::{FontError, FontResult};
 use crate::models::{
     Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle, FontVariant, FontWeight,
     SearchQuery,
 };
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::Deserialize;
@@ -91,7 +91,7 @@ impl FontProviderTrait for GoogleFontsProvider {
         "https://fonts.google.com"
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let fonts = self.list_all().await?;
 
         let query_lower = query.query.to_lowercase();
@@ -103,10 +103,29 @@ impl FontProviderTrait for GoogleFontsProvider {
         Ok(filtered)
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
-        let response: Vec<GwfhFont> = self.client.get(&self.api_url).send().await?.json().await?;
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
+        let response = self
+            .client
+            .get(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
 
-        let fonts: Vec<Font> = response
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!("API returned status {}", response.status()),
+            ));
+        }
+
+        let gwfh_fonts: Vec<GwfhFont> = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font list JSON: {}", e),
+            )
+        })?;
+
+        let fonts: Vec<Font> = gwfh_fonts
             .into_iter()
             .map(|f| Font {
                 id: f.id.clone(),
@@ -129,11 +148,34 @@ impl FontProviderTrait for GoogleFontsProvider {
         Ok(fonts)
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let url = format!("{}/{}", self.api_url, font_id);
-        let response: GwfhFont = self.client.get(&url).send().await?.json().await?;
+        let response = self
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&url, e))?;
 
-        let variants: Vec<FontVariant> = response
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!(
+                    "Failed to get font family '{}': status {}",
+                    font_id,
+                    response.status()
+                ),
+            ));
+        }
+
+        let gwfh_font: GwfhFont = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font family JSON: {}", e),
+            )
+        })?;
+
+        let variants: Vec<FontVariant> = gwfh_font
             .variants
             .iter()
             .map(|v| {
@@ -151,38 +193,43 @@ impl FontProviderTrait for GoogleFontsProvider {
             .collect();
 
         Ok(FontFamily {
-            id: response.id,
-            name: response.family.clone(),
+            id: gwfh_font.id,
+            name: gwfh_font.family.clone(),
             provider: FontProvider::GoogleFonts,
-            category: Self::parse_category(&response.category),
+            category: Self::parse_category(&gwfh_font.category),
             variants,
             license: Some(FontLicense::OFL),
             designer: None,
             description: None,
             preview_url: Some(format!(
                 "https://fonts.google.com/specimen/{}",
-                response.family.replace(' ', "+")
+                gwfh_font.family.replace(' ', "+")
             )),
             download_url: Some(format!(
                 "https://gwfh.mranftl.com/api/fonts/{}?download=zip&subsets=latin&formats=ttf",
                 font_id
             )),
             languages: vec!["Latin".to_string()],
-            subsets: response.subsets,
-            popularity: response.popularity,
-            last_modified: response.last_modified,
+            subsets: gwfh_font.subsets,
+            popularity: gwfh_font.popularity,
+            last_modified: gwfh_font.last_modified,
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
         Ok(format!(
             "https://gwfh.mranftl.com/api/fonts/{}?download=zip&subsets=latin&formats=ttf,woff2",
             font_id
         ))
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        let response = self.client.head(&self.api_url).send().await?;
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
+            .client
+            .head(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
         Ok(response.status().is_success())
     }
 }

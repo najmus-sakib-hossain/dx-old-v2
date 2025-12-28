@@ -28,6 +28,7 @@ pub mod verify;
 
 pub use cache::CacheManager;
 pub use cdn::{CdnProvider, CdnUrlGenerator, FontCdnUrls};
+pub use config::{Config, ConfigBuilder};
 pub use download::FontDownloader;
 pub use error::{FontError, FontResult};
 pub use http::RetryClient;

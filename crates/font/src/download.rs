@@ -1,18 +1,22 @@
 //! Font download functionality
 //!
-//! Handles downloading fonts from various providers with progress indication.
+//! Handles downloading fonts from various providers with progress indication
+//! and file verification.
 
-use anyhow::{Context, Result};
 use futures::StreamExt;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use reqwest::Client;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::fs::{self, File};
 use tokio::io::AsyncWriteExt;
+use tracing::{info_span, instrument, Instrument};
 
+use crate::error::{FontError, FontResult};
 use crate::models::{DownloadOptions, FontProvider};
 use crate::providers::{create_http_client, ProviderRegistry};
+use crate::verify::FileVerifier;
 
 /// Font downloader with progress indication
 pub struct FontDownloader {
@@ -23,7 +27,7 @@ pub struct FontDownloader {
 
 impl FontDownloader {
     /// Create a new font downloader
-    pub fn new() -> Result<Self> {
+    pub fn new() -> FontResult<Self> {
         let client = create_http_client()?;
         let registry = ProviderRegistry::with_defaults()?;
 
@@ -35,44 +39,55 @@ impl FontDownloader {
     }
 
     /// Download a font by ID from a specific provider
+    #[instrument(skip(self, options), fields(provider = %provider.name(), font_id = %font_id))]
     pub async fn download_font(
         &self,
         provider: &FontProvider,
         font_id: &str,
         options: &DownloadOptions,
-    ) -> Result<Vec<PathBuf>> {
+    ) -> FontResult<Vec<PathBuf>> {
         // Ensure output directory exists
-        fs::create_dir_all(&options.output_dir).await?;
+        fs::create_dir_all(&options.output_dir)
+            .await
+            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
 
         // Get download URL from provider
         let download_url = self.get_download_url(provider, font_id).await?;
 
         // Download the font
-        self.download_file(&download_url, &options.output_dir, font_id).await
+        self.download_file(&download_url, &options.output_dir, font_id)
+            .instrument(info_span!("download_file", url = %download_url))
+            .await
     }
 
     /// Download a font using a direct URL
+    #[instrument(skip(self), fields(url = %url, filename = %filename))]
     pub async fn download_from_url(
         &self,
         url: &str,
         output_dir: &Path,
         filename: &str,
-    ) -> Result<PathBuf> {
-        fs::create_dir_all(output_dir).await?;
+    ) -> FontResult<PathBuf> {
+        fs::create_dir_all(output_dir)
+            .await
+            .map_err(|e| FontError::download(filename, format!("Failed to create output directory: {}", e)))?;
 
         let paths = self.download_file(url, output_dir, filename).await?;
-        paths.into_iter().next().ok_or_else(|| anyhow::anyhow!("No files downloaded"))
+        paths.into_iter().next().ok_or_else(|| FontError::download(filename, "No files downloaded"))
     }
 
     /// Download using Google Webfonts Helper (provides zip with all formats)
+    #[instrument(skip(self), fields(font_id = %font_id))]
     pub async fn download_google_font(
         &self,
         font_id: &str,
         output_dir: &Path,
         formats: &[&str],
         subsets: &[&str],
-    ) -> Result<PathBuf> {
-        fs::create_dir_all(output_dir).await?;
+    ) -> FontResult<PathBuf> {
+        fs::create_dir_all(output_dir)
+            .await
+            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
 
         let formats_str = formats.join(",");
         let subsets_str = subsets.join(",");
@@ -86,40 +101,57 @@ impl FontDownloader {
 
         let pb = self.create_progress_bar(font_id);
 
-        let response = self.client.get(&url).send().await.context("Failed to send request")?;
+        let response = self.client.get(&url).send().await
+            .map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
-            return Err(anyhow::anyhow!("Failed to download font: HTTP {}", response.status()));
+            return Err(FontError::download(font_id, format!("HTTP {}", response.status())));
         }
 
         let total_size = response.content_length().unwrap_or(0);
         pb.set_length(total_size);
 
-        let mut file = File::create(&output_path).await?;
+        let mut file = File::create(&output_path)
+            .await
+            .map_err(|e| FontError::download(font_id, format!("Failed to create file: {}", e)))?;
         let mut stream = response.bytes_stream();
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.context("Error reading chunk")?;
-            file.write_all(&chunk).await?;
+            let chunk = chunk.map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
+            file.write_all(&chunk)
+                .await
+                .map_err(|e| FontError::download(font_id, format!("Error writing chunk: {}", e)))?;
             downloaded += chunk.len() as u64;
             pb.set_position(downloaded);
         }
 
-        pb.finish_with_message(format!("Downloaded {}", font_id));
+        // Ensure file is flushed before verification
+        drop(file);
+
+        // Verify the downloaded zip file
+        if let Err(e) = FileVerifier::verify_and_cleanup(&output_path, "zip") {
+            pb.finish_with_message(format!("Verification failed: {}", font_id));
+            return Err(e);
+        }
+
+        pb.finish_with_message(format!("Downloaded and verified {}", font_id));
 
         Ok(output_path)
     }
 
     /// Download font from Fontsource via CDN
+    #[instrument(skip(self), fields(font_id = %font_id, weight = %weight, style = %style))]
     pub async fn download_fontsource_font(
         &self,
         font_id: &str,
         output_dir: &Path,
         weight: u16,
         style: &str,
-    ) -> Result<PathBuf> {
-        fs::create_dir_all(output_dir).await?;
+    ) -> FontResult<PathBuf> {
+        fs::create_dir_all(output_dir)
+            .await
+            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
 
         let url = format!(
             "https://cdn.jsdelivr.net/npm/@fontsource/{}/files/{}-latin-{}-{}.woff2",
@@ -131,40 +163,54 @@ impl FontDownloader {
 
         let pb = self.create_progress_bar(&filename);
 
-        let response = self.client.get(&url).send().await.context("Failed to send request")?;
+        let response = self.client.get(&url).send().await
+            .map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             pb.finish_with_message(format!("Failed: {}", filename));
-            return Err(anyhow::anyhow!("Failed to download font: HTTP {}", response.status()));
+            return Err(FontError::download(font_id, format!("HTTP {}", response.status())));
         }
 
         let total_size = response.content_length().unwrap_or(0);
         pb.set_length(total_size);
 
-        let mut file = File::create(&output_path).await?;
+        let mut file = File::create(&output_path)
+            .await
+            .map_err(|e| FontError::download(font_id, format!("Failed to create file: {}", e)))?;
         let mut stream = response.bytes_stream();
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.context("Error reading chunk")?;
-            file.write_all(&chunk).await?;
+            let chunk = chunk.map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
+            file.write_all(&chunk)
+                .await
+                .map_err(|e| FontError::download(font_id, format!("Error writing chunk: {}", e)))?;
             downloaded += chunk.len() as u64;
             pb.set_position(downloaded);
         }
 
-        pb.finish_with_message(format!("Downloaded {}", filename));
+        // Ensure file is flushed before verification
+        drop(file);
+
+        // Verify the downloaded woff2 file
+        if let Err(e) = FileVerifier::verify_and_cleanup(&output_path, "woff2") {
+            pb.finish_with_message(format!("Verification failed: {}", filename));
+            return Err(e);
+        }
+
+        pb.finish_with_message(format!("Downloaded and verified {}", filename));
 
         Ok(output_path)
     }
 
-    async fn get_download_url(&self, provider: &FontProvider, font_id: &str) -> Result<String> {
+    async fn get_download_url(&self, provider: &FontProvider, font_id: &str) -> FontResult<String> {
         for p in self.registry.providers() {
             if p.name() == provider.name() {
                 return p.get_download_url(font_id).await;
             }
         }
 
-        Err(anyhow::anyhow!("Provider not found: {:?}", provider))
+        Err(FontError::provider(provider.name(), format!("Provider not found: {:?}", provider)))
     }
 
     async fn download_file(
@@ -172,14 +218,15 @@ impl FontDownloader {
         url: &str,
         output_dir: &Path,
         name: &str,
-    ) -> Result<Vec<PathBuf>> {
+    ) -> FontResult<Vec<PathBuf>> {
         let pb = self.create_progress_bar(name);
 
-        let response = self.client.get(url).send().await.context("Failed to send request")?;
+        let response = self.client.get(url).send().await
+            .map_err(|e| FontError::network(url, e))?;
 
         if !response.status().is_success() {
             pb.finish_with_message(format!("Failed: {}", name));
-            return Err(anyhow::anyhow!("Failed to download: HTTP {}", response.status()));
+            return Err(FontError::download(name, format!("HTTP {}", response.status())));
         }
 
         // Determine file extension from content-type or URL
@@ -190,18 +237,31 @@ impl FontDownloader {
         let total_size = response.content_length().unwrap_or(0);
         pb.set_length(total_size);
 
-        let mut file = File::create(&output_path).await?;
+        let mut file = File::create(&output_path)
+            .await
+            .map_err(|e| FontError::download(name, format!("Failed to create file: {}", e)))?;
         let mut stream = response.bytes_stream();
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.context("Error reading chunk")?;
-            file.write_all(&chunk).await?;
+            let chunk = chunk.map_err(|e| FontError::download(name, format!("Error reading chunk: {}", e)))?;
+            file.write_all(&chunk)
+                .await
+                .map_err(|e| FontError::download(name, format!("Error writing chunk: {}", e)))?;
             downloaded += chunk.len() as u64;
             pb.set_position(downloaded);
         }
 
-        pb.finish_with_message(format!("Downloaded {}", filename));
+        // Ensure file is flushed before verification
+        drop(file);
+
+        // Verify the downloaded file
+        if let Err(e) = FileVerifier::verify_and_cleanup(&output_path, &extension) {
+            pb.finish_with_message(format!("Verification failed: {}", name));
+            return Err(e);
+        }
+
+        pb.finish_with_message(format!("Downloaded and verified {}", filename));
 
         Ok(vec![output_path])
     }
@@ -253,12 +313,64 @@ impl FontDownloader {
     }
 }
 
-/// Download result
+/// Download result with verification status
 #[derive(Debug)]
 pub struct DownloadResult {
+    /// ID of the downloaded font
     pub font_id: String,
+    /// Provider the font was downloaded from
     pub provider: FontProvider,
+    /// List of downloaded files
     pub files: Vec<PathBuf>,
+    /// Whether the download was successful
     pub success: bool,
+    /// Error message if download failed
     pub error: Option<String>,
+    /// Whether the downloaded files were verified
+    pub verified: bool,
+    /// Total bytes downloaded
+    pub bytes_downloaded: u64,
+    /// Duration of the download
+    pub duration: Duration,
+}
+
+impl DownloadResult {
+    /// Create a successful download result
+    pub fn success(
+        font_id: String,
+        provider: FontProvider,
+        files: Vec<PathBuf>,
+        bytes_downloaded: u64,
+        duration: Duration,
+    ) -> Self {
+        Self {
+            font_id,
+            provider,
+            files,
+            success: true,
+            error: None,
+            verified: true,
+            bytes_downloaded,
+            duration,
+        }
+    }
+
+    /// Create a failed download result
+    pub fn failure(
+        font_id: String,
+        provider: FontProvider,
+        error: String,
+        duration: Duration,
+    ) -> Self {
+        Self {
+            font_id,
+            provider,
+            files: Vec::new(),
+            success: false,
+            error: Some(error),
+            verified: false,
+            bytes_downloaded: 0,
+            duration,
+        }
+    }
 }

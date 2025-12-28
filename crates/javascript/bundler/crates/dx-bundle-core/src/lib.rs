@@ -24,8 +24,8 @@
 //! use dx_bundle_core::{BundleConfig, ModuleFormat, Target};
 //!
 //! let config = BundleConfig {
-//!     entry: "src/index.ts".into(),
-//!     output: "dist/bundle.js".into(),
+//!     entries: vec!["src/index.ts".into()],
+//!     out_dir: "dist".into(),
 //!     format: ModuleFormat::ESM,
 //!     target: Target::ES2020,
 //!     minify: true,

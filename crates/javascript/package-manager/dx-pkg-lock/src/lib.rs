@@ -292,12 +292,14 @@ impl DxlLock {
         let data = &self.mmap[std::mem::size_of::<DxlHeader>()..data_end.min(self.mmap.len())];
         let computed = dx_pkg_core::hash::xxhash128(data);
         
-        if computed == self.header.checksum {
+        // Copy packed field to avoid alignment issues
+        let expected_checksum = self.header.checksum;
+        if computed == expected_checksum {
             report.checksum_valid = true;
         } else {
             report.issues.push(format!(
                 "Checksum mismatch: expected {:032x}, got {:032x}",
-                self.header.checksum, computed
+                expected_checksum, computed
             ));
         }
 
@@ -377,6 +379,7 @@ pub struct LockfileMismatch {
     pub issue: String,
 }
 
+impl DxlLock {
     // Internal helpers
 
     fn build_hash_table(mmap: &[u8], header: &DxlHeader) -> Result<HashMap<u64, u64>> {

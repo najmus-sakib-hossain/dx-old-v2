@@ -3,11 +3,12 @@
 //! Provides unified search across all font providers with optimized
 //! concurrent fetching for maximum performance.
 
-use anyhow::Result;
 use rayon::prelude::*;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tracing::{info_span, instrument, Instrument};
 
+use crate::error::{FontError, FontResult};
 use crate::cdn::{CdnUrlGenerator, FontCdnUrls};
 use crate::models::{FontCategory, FontFamily, FontProvider, SearchQuery, SearchResults};
 use crate::providers::ProviderRegistry;
@@ -19,7 +20,7 @@ pub struct FontSearch {
 
 impl FontSearch {
     /// Create a new font search engine with default providers
-    pub fn new() -> Result<Self> {
+    pub fn new() -> FontResult<Self> {
         let registry = ProviderRegistry::with_defaults()?;
         Ok(Self {
             registry: Arc::new(registry),
@@ -34,17 +35,21 @@ impl FontSearch {
     }
 
     /// Search for fonts matching the query across all providers (concurrent)
-    pub async fn search(&self, query: &str) -> Result<SearchResults> {
+    #[instrument(skip(self), fields(query = %query))]
+    pub async fn search(&self, query: &str) -> FontResult<SearchResults> {
         let search_query = SearchQuery {
             query: query.to_string(),
             ..Default::default()
         };
 
-        self.registry.search_all(&search_query).await
+        self.registry
+            .search_all(&search_query)
+            .instrument(info_span!("provider_search_all"))
+            .await
     }
 
     /// Search with timing information
-    pub async fn search_timed(&self, query: &str) -> Result<(SearchResults, Duration)> {
+    pub async fn search_timed(&self, query: &str) -> FontResult<(SearchResults, Duration)> {
         let start = Instant::now();
         let results = self.search(query).await?;
         let elapsed = start.elapsed();
@@ -52,19 +57,27 @@ impl FontSearch {
     }
 
     /// Search with advanced options
-    pub async fn search_advanced(&self, query: SearchQuery) -> Result<SearchResults> {
-        self.registry.search_all(&query).await
+    #[instrument(skip(self), fields(query = %query.query))]
+    pub async fn search_advanced(&self, query: SearchQuery) -> FontResult<SearchResults> {
+        self.registry
+            .search_all(&query)
+            .instrument(info_span!("provider_search_all"))
+            .await
     }
 
     /// Search for fonts by category
-    pub async fn search_by_category(&self, category: FontCategory) -> Result<SearchResults> {
+    #[instrument(skip(self), fields(category = ?category))]
+    pub async fn search_by_category(&self, category: FontCategory) -> FontResult<SearchResults> {
         let query = SearchQuery {
             query: String::new(),
             category: Some(category.clone()),
             ..Default::default()
         };
 
-        let mut results = self.registry.search_all(&query).await?;
+        let mut results = self.registry
+            .search_all(&query)
+            .instrument(info_span!("provider_search_all"))
+            .await?;
 
         // Filter by category
         results.fonts = results
@@ -78,12 +91,16 @@ impl FontSearch {
     }
 
     /// List all available fonts from all providers (concurrent)
-    pub async fn list_all(&self) -> Result<SearchResults> {
-        self.registry.list_all_concurrent().await
+    #[instrument(skip(self))]
+    pub async fn list_all(&self) -> FontResult<SearchResults> {
+        self.registry
+            .list_all_concurrent()
+            .instrument(info_span!("provider_list_all"))
+            .await
     }
 
     /// List all with timing information
-    pub async fn list_all_timed(&self) -> Result<(SearchResults, Duration)> {
+    pub async fn list_all_timed(&self) -> FontResult<(SearchResults, Duration)> {
         let start = Instant::now();
         let results = self.list_all().await?;
         let elapsed = start.elapsed();
@@ -91,18 +108,19 @@ impl FontSearch {
     }
 
     /// Get detailed information about a specific font
+    #[instrument(skip(self), fields(provider = %provider.name(), font_id = %font_id))]
     pub async fn get_font_details(
         &self,
         provider: &FontProvider,
         font_id: &str,
-    ) -> Result<FontFamily> {
+    ) -> FontResult<FontFamily> {
         for p in self.registry.providers() {
             if p.name() == provider.name() {
                 return p.get_font_family(font_id).await;
             }
         }
 
-        Err(anyhow::anyhow!("Provider not found: {:?}", provider))
+        Err(FontError::provider(provider.name(), format!("Provider not found: {:?}", provider)))
     }
 
     /// Get CDN URLs for a font for preview/usage
@@ -136,7 +154,7 @@ impl FontSearch {
     }
 
     /// Get statistics about available fonts
-    pub async fn get_stats(&self) -> Result<FontStats> {
+    pub async fn get_stats(&self) -> FontResult<FontStats> {
         let (results, elapsed) = self.list_all_timed().await?;
 
         let mut stats = FontStats::default();

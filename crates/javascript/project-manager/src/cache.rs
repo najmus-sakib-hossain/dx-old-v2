@@ -811,7 +811,7 @@ mod property_tests {
             let retrieved = cache.get(&hash).unwrap();
 
             prop_assert_eq!(retrieved.files.len(), 1);
-            prop_assert_eq!(retrieved.files[0].content, content);
+            prop_assert_eq!(&retrieved.files[0].content, &content);
         }
     }
 }

@@ -4,11 +4,11 @@
 //! API: https://www.fontshare.com
 
 use super::FontProviderTrait;
+use crate::error::{FontError, FontResult};
 use crate::models::{
     Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle, FontVariant, FontWeight,
     SearchQuery,
 };
-use anyhow::Result;
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::Deserialize;
@@ -83,7 +83,7 @@ impl FontProviderTrait for FontshareProvider {
         "https://www.fontshare.com"
     }
 
-    async fn search(&self, query: &SearchQuery) -> Result<Vec<Font>> {
+    async fn search(&self, query: &SearchQuery) -> FontResult<Vec<Font>> {
         let fonts = self.list_all().await?;
 
         let query_lower = query.query.to_lowercase();
@@ -95,10 +95,15 @@ impl FontProviderTrait for FontshareProvider {
         Ok(filtered)
     }
 
-    async fn list_all(&self) -> Result<Vec<Font>> {
+    async fn list_all(&self) -> FontResult<Vec<Font>> {
         // FontShare API might require different handling
         // For now, we'll try the basic API endpoint
-        let response = self.client.get(&self.api_url).send().await?;
+        let response = self
+            .client
+            .get(&self.api_url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&self.api_url, e))?;
 
         // Check if we get a valid response
         if !response.status().is_success() {
@@ -106,7 +111,9 @@ impl FontProviderTrait for FontshareProvider {
             return Ok(Vec::new());
         }
 
-        let text = response.text().await?;
+        let text = response.text().await.map_err(|e| {
+            FontError::parse(self.name(), format!("Failed to read response: {}", e))
+        })?;
 
         // Try to parse the response
         match serde_json::from_str::<FontshareResponse>(&text) {
@@ -163,11 +170,34 @@ impl FontProviderTrait for FontshareProvider {
         }
     }
 
-    async fn get_font_family(&self, font_id: &str) -> Result<FontFamily> {
+    async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let url = format!("{}/{}", self.api_url, font_id);
-        let response: FontshareFont = self.client.get(&url).send().await?.json().await?;
+        let response = self
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| FontError::network(&url, e))?;
 
-        let variants: Vec<FontVariant> = response
+        if !response.status().is_success() {
+            return Err(FontError::provider(
+                self.name(),
+                format!(
+                    "Failed to get font family '{}': status {}",
+                    font_id,
+                    response.status()
+                ),
+            ));
+        }
+
+        let fontshare_font: FontshareFont = response.json().await.map_err(|e| {
+            FontError::parse(
+                self.name(),
+                format!("Failed to parse font family JSON: {}", e),
+            )
+        })?;
+
+        let variants: Vec<FontVariant> = fontshare_font
             .styles
             .iter()
             .map(|s| {
@@ -191,18 +221,21 @@ impl FontProviderTrait for FontshareProvider {
             .collect();
 
         Ok(FontFamily {
-            id: response.slug.clone(),
-            name: response.name.clone(),
+            id: fontshare_font.slug.clone(),
+            name: fontshare_font.name.clone(),
             provider: FontProvider::FontShare,
-            category: Self::parse_category(&response.category),
+            category: Self::parse_category(&fontshare_font.category),
             variants,
             license: Some(FontLicense::FreeCommercial),
-            designer: response.designer.and_then(|d| d.name),
-            description: response.description,
-            preview_url: Some(format!("https://www.fontshare.com/fonts/{}", response.slug)),
+            designer: fontshare_font.designer.and_then(|d| d.name),
+            description: fontshare_font.description,
+            preview_url: Some(format!(
+                "https://www.fontshare.com/fonts/{}",
+                fontshare_font.slug
+            )),
             download_url: Some(format!(
                 "https://www.fontshare.com/fonts/{}/download",
-                response.slug
+                fontshare_font.slug
             )),
             languages: vec!["Latin".to_string()],
             subsets: vec!["latin".to_string()],
@@ -211,12 +244,20 @@ impl FontProviderTrait for FontshareProvider {
         })
     }
 
-    async fn get_download_url(&self, font_id: &str) -> Result<String> {
-        Ok(format!("https://www.fontshare.com/fonts/{}/download", font_id))
+    async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
+        Ok(format!(
+            "https://www.fontshare.com/fonts/{}/download",
+            font_id
+        ))
     }
 
-    async fn health_check(&self) -> Result<bool> {
-        let response = self.client.head("https://www.fontshare.com").send().await?;
+    async fn health_check(&self) -> FontResult<bool> {
+        let response = self
+            .client
+            .head("https://www.fontshare.com")
+            .send()
+            .await
+            .map_err(|e| FontError::network("https://www.fontshare.com", e))?;
         Ok(response.status().is_success())
     }
 }
