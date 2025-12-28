@@ -224,7 +224,7 @@ impl EventLoop {
     }
 
     /// Check if there's pending work
-    fn has_pending_work(&self) -> bool {
+    pub fn has_pending_work(&self) -> bool {
         !self.microtasks.is_empty() || !self.macrotasks.is_empty() || !self.timers.is_empty()
     }
 }

@@ -267,13 +267,12 @@ fn lower_unary_expression(ctx: &mut ExprContext, unary: &UnaryExpression) -> DxR
         }
         UnaryOperator::Typeof => {
             // typeof x => return string "number", "string", etc.
-            // For now, return "number" as a placeholder
             let dest = ctx
                 .builder
                 .add_local("_typeof".to_string(), Type::Primitive(PrimitiveType::String));
-            ctx.builder.emit(TypedInstruction::Const {
+            ctx.builder.emit(TypedInstruction::TypeOf {
                 dest,
-                value: Constant::String("number".to_string()),
+                operand,
             });
             Ok(dest)
         }
@@ -340,13 +339,43 @@ fn lower_conditional_expression(
     ctx: &mut ExprContext,
     cond: &ConditionalExpression,
 ) -> DxResult<LocalId> {
-    // condition ? then : else
-    let _condition = lower_expr(ctx, &cond.test)?;
-    let then_expr = lower_expr(ctx, &cond.consequent)?;
-    let _else_expr = lower_expr(ctx, &cond.alternate)?;
-
-    // For now, just return then branch (TODO: implement branching)
-    Ok(then_expr)
+    // condition ? consequent : alternate
+    // Implement proper branching
+    
+    // Lower the condition
+    let condition = lower_expr(ctx, &cond.test)?;
+    
+    // Create blocks for branching
+    let then_block = ctx.builder.new_block();
+    let else_block = ctx.builder.new_block();
+    let merge_block = ctx.builder.new_block();
+    
+    // Create result local
+    let result = ctx.builder.add_local("_cond_result".to_string(), Type::Any);
+    
+    // Branch on condition
+    ctx.builder.set_terminator(Terminator::Branch {
+        condition,
+        then_block,
+        else_block,
+    });
+    
+    // Then block - evaluate consequent
+    ctx.builder.switch_to_block(then_block);
+    let then_val = lower_expr(ctx, &cond.consequent)?;
+    ctx.builder.emit(TypedInstruction::Copy { dest: result, src: then_val });
+    ctx.builder.set_terminator(Terminator::Goto(merge_block));
+    
+    // Else block - evaluate alternate
+    ctx.builder.switch_to_block(else_block);
+    let else_val = lower_expr(ctx, &cond.alternate)?;
+    ctx.builder.emit(TypedInstruction::Copy { dest: result, src: else_val });
+    ctx.builder.set_terminator(Terminator::Goto(merge_block));
+    
+    // Continue from merge block
+    ctx.builder.switch_to_block(merge_block);
+    
+    Ok(result)
 }
 
 fn lower_assignment_expression(
@@ -406,98 +435,254 @@ fn lower_assignment_expression(
 
 fn lower_update_expression(ctx: &mut ExprContext, update: &UpdateExpression) -> DxResult<LocalId> {
     // ++x or x++ or --x or x--
-    // The argument is now a SimpleAssignmentTarget, not Expression
-    // For now, just return a dummy value
-    let _operand_name = match &update.argument {
+    // Handle prefix vs postfix semantics correctly
+    
+    // Get the variable name
+    let var_name = match &update.argument {
         SimpleAssignmentTarget::AssignmentTargetIdentifier(ident) => ident.name.to_string(),
-        _ => "unknown".to_string(),
+        _ => {
+            // For non-identifier targets, return a dummy value
+            let dest = ctx.builder.add_local("_update".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::F64(0.0),
+            });
+            return Ok(dest);
+        }
     };
-
-    let operand = ctx
-        .builder
-        .add_local("_update".to_string(), Type::Primitive(PrimitiveType::F64));
-    ctx.builder.emit(TypedInstruction::Const {
-        dest: operand,
-        value: Constant::F64(0.0),
+    
+    // Get the current value of the variable
+    let current_value = if let Some(&local_id) = ctx.variables.get(&var_name) {
+        local_id
+    } else {
+        // Variable not found - create with value 0
+        let dest = ctx.builder.add_local(var_name.clone(), Type::Primitive(PrimitiveType::F64));
+        ctx.builder.emit(TypedInstruction::Const {
+            dest,
+            value: Constant::F64(0.0),
+        });
+        ctx.variables.insert(var_name.clone(), dest);
+        dest
+    };
+    
+    // Save the old value for postfix operations
+    let old_value = ctx.builder.add_local("_old_value".to_string(), Type::Primitive(PrimitiveType::F64));
+    ctx.builder.emit(TypedInstruction::Copy {
+        dest: old_value,
+        src: current_value,
     });
-
+    
+    // Create the increment/decrement value (1.0)
     let one = ctx.builder.add_local("_one".to_string(), Type::Primitive(PrimitiveType::F64));
     ctx.builder.emit(TypedInstruction::Const {
         dest: one,
         value: Constant::F64(1.0),
     });
-
-    let dest = ctx
-        .builder
-        .add_local("_update".to_string(), Type::Primitive(PrimitiveType::F64));
+    
+    // Compute the new value
+    let new_value = ctx.builder.add_local("_new_value".to_string(), Type::Primitive(PrimitiveType::F64));
     let op = if update.operator == UpdateOperator::Increment {
         BinOpKind::Add
     } else {
         BinOpKind::Sub
     };
-
+    
     ctx.builder.emit(TypedInstruction::BinOp {
-        dest,
+        dest: new_value,
         op,
-        left: operand,
+        left: current_value,
         right: one,
         op_type: PrimitiveType::F64,
     });
-
-    // Update the variable
-    if let SimpleAssignmentTarget::AssignmentTargetIdentifier(ident) = &update.argument {
-        let name = ident.name.to_string();
-        ctx.variables.insert(name, dest);
-    }
-
-    // Return pre or post value depending on prefix
+    
+    // Update the variable with the new value
+    ctx.variables.insert(var_name, new_value);
+    
+    // Return the appropriate value based on prefix/postfix
     if update.prefix {
-        Ok(dest) // prefix: return new value
+        // Prefix (++x, --x): return the new value
+        Ok(new_value)
     } else {
-        Ok(operand) // postfix: return old value (TODO: fix this)
+        // Postfix (x++, x--): return the old value
+        Ok(old_value)
     }
 }
 
 fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResult<LocalId> {
-    // Lower the callee
-    let callee = lower_expr(ctx, &call.callee)?;
+    // Check if this is a method call (obj.method() or obj[key]())
+    // If so, we need to pass the object as `this`
+    let (callee, this_arg) = match &call.callee {
+        Expression::StaticMemberExpression(member) => {
+            // obj.method() - pass obj as this
+            let obj = lower_expr(ctx, &member.object)?;
+            let prop = member.property.name.to_string();
+            
+            let method = ctx.builder.add_local("_method".to_string(), Type::Any);
+            ctx.builder.emit(TypedInstruction::GetPropertyDynamic {
+                dest: method,
+                object: obj,
+                property: prop,
+            });
+            (method, Some(obj))
+        }
+        Expression::ComputedMemberExpression(member) => {
+            // obj[key]() - pass obj as this
+            let obj = lower_expr(ctx, &member.object)?;
+            let key = lower_expr(ctx, &member.expression)?;
+            
+            let method = ctx.builder.add_local("_method".to_string(), Type::Any);
+            ctx.builder.emit(TypedInstruction::GetPropertyComputed {
+                dest: method,
+                object: obj,
+                key,
+            });
+            (method, Some(obj))
+        }
+        _ => {
+            // Regular function call - no this binding
+            let callee = lower_expr(ctx, &call.callee)?;
+            (callee, None)
+        }
+    };
     
-    // Lower arguments
-    let args: Vec<LocalId> = call.arguments
-        .iter()
-        .filter_map(|arg| lower_argument(ctx, arg).ok())
-        .collect();
+    // Check if any arguments are spread elements
+    let has_spread = call.arguments.iter().any(|arg| matches!(arg, Argument::SpreadElement(_)));
+    
+    if has_spread {
+        // Build an array of all arguments, expanding spreads
+        let args_array = ctx.builder.add_local("_args_array".to_string(), Type::Any);
+        ctx.builder.emit(TypedInstruction::CreateArray {
+            dest: args_array,
+            elements: vec![],
+        });
+        
+        for arg in &call.arguments {
+            match arg {
+                Argument::SpreadElement(spread) => {
+                    // Spread the array into args
+                    let spread_val = lower_expr(ctx, &spread.argument)?;
+                    ctx.builder.emit(TypedInstruction::ArraySpread {
+                        dest: args_array,
+                        source: spread_val,
+                    });
+                }
+                _ => {
+                    // Regular argument - push to array
+                    let arg_val = lower_argument(ctx, arg)?;
+                    ctx.builder.emit(TypedInstruction::ArrayPush {
+                        array: args_array,
+                        value: arg_val,
+                    });
+                }
+            }
+        }
+        
+        // Call with spread
+        let dest = ctx.builder.add_local("_call_result".to_string(), Type::Any);
+        ctx.builder.emit(TypedInstruction::CallWithSpread {
+            dest: Some(dest),
+            callee,
+            args: args_array,
+        });
+        
+        Ok(dest)
+    } else {
+        // Regular call without spread
+        let args: Vec<LocalId> = call.arguments
+            .iter()
+            .filter_map(|arg| lower_argument(ctx, arg).ok())
+            .collect();
 
-    // Create result local
-    let dest = ctx.builder.add_local("_call_result".to_string(), Type::Any);
-    
-    // Emit call instruction
-    ctx.builder.emit(TypedInstruction::CallFunction {
-        dest: Some(dest),
-        callee,
-        args,
-        this_arg: None, // TODO: Handle method calls with proper `this`
-    });
-    
-    Ok(dest)
+        // Create result local
+        let dest = ctx.builder.add_local("_call_result".to_string(), Type::Any);
+        
+        // Emit call instruction with proper this binding
+        ctx.builder.emit(TypedInstruction::CallFunction {
+            dest: Some(dest),
+            callee,
+            args,
+            this_arg,
+        });
+        
+        Ok(dest)
+    }
 }
 
 fn lower_argument(ctx: &mut ExprContext, arg: &Argument) -> DxResult<LocalId> {
-    // Argument now inherits from Expression, so we can lower it directly
-    // First check if it's a spread
-    if let Argument::SpreadElement(spread) = arg {
-        return lower_expr(ctx, &spread.argument);
+    // Handle different argument types
+    match arg {
+        Argument::SpreadElement(spread) => {
+            lower_expr(ctx, &spread.argument)
+        }
+        // Handle literal types directly
+        Argument::BooleanLiteral(lit) => {
+            let dest = ctx.builder.add_local("_arg".to_string(), Type::Primitive(PrimitiveType::Bool));
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::Bool(lit.value),
+            });
+            Ok(dest)
+        }
+        Argument::NullLiteral(_) => {
+            let dest = ctx.builder.add_local("_arg".to_string(), Type::Primitive(PrimitiveType::Null));
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::Null,
+            });
+            Ok(dest)
+        }
+        Argument::NumericLiteral(lit) => {
+            let dest = ctx.builder.add_local("_arg".to_string(), Type::Primitive(PrimitiveType::F64));
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::F64(lit.value),
+            });
+            Ok(dest)
+        }
+        Argument::StringLiteral(lit) => {
+            let dest = ctx.builder.add_local("_arg".to_string(), Type::Primitive(PrimitiveType::String));
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::String(lit.value.to_string()),
+            });
+            Ok(dest)
+        }
+        Argument::Identifier(ident) => {
+            let name = ident.name.to_string();
+            if let Some(&local_id) = ctx.variables.get(&name) {
+                Ok(local_id)
+            } else {
+                let dest = ctx.builder.add_local("_arg".to_string(), Type::Any);
+                ctx.builder.emit(TypedInstruction::Const {
+                    dest,
+                    value: Constant::Undefined,
+                });
+                Ok(dest)
+            }
+        }
+        Argument::BinaryExpression(bin) => lower_binary_expression(ctx, bin),
+        Argument::UnaryExpression(unary) => lower_unary_expression(ctx, unary),
+        Argument::CallExpression(call) => lower_call_expression(ctx, call),
+        Argument::ArrayExpression(arr) => lower_array_expression(ctx, arr),
+        Argument::ObjectExpression(obj) => lower_object_expression(ctx, obj),
+        Argument::ArrowFunctionExpression(arrow) => lower_arrow_function(ctx, arrow),
+        Argument::FunctionExpression(func) => lower_function_expression(ctx, func),
+        Argument::ConditionalExpression(cond) => lower_conditional_expression(ctx, cond),
+        Argument::LogicalExpression(logical) => lower_logical_expression(ctx, logical),
+        Argument::AssignmentExpression(assign) => lower_assignment_expression(ctx, assign),
+        Argument::TemplateLiteral(tmpl) => lower_template_literal(ctx, tmpl),
+        Argument::ParenthesizedExpression(paren) => lower_expr(ctx, &paren.expression),
+        Argument::ThisExpression(_) => lower_this_expression(ctx),
+        _ => {
+            // For other complex expressions, return undefined placeholder
+            let dest = ctx.builder.add_local("_arg".to_string(), Type::Any);
+            ctx.builder.emit(TypedInstruction::Const {
+                dest,
+                value: Constant::Undefined,
+            });
+            Ok(dest)
+        }
     }
-
-    // Otherwise, treat it as an expression
-    // We need to convert Argument to Expression
-    // For now, return a dummy value (TODO: proper conversion)
-    let dest = ctx.builder.add_local("_arg".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
-        dest,
-        value: Constant::Undefined,
-    });
-    Ok(dest)
 }
 
 fn lower_member_expression(ctx: &mut ExprContext, _member: &MemberExpression) -> DxResult<LocalId> {
@@ -777,13 +962,9 @@ fn lower_sequence_expression(ctx: &mut ExprContext, seq: &SequenceExpression) ->
 }
 
 fn lower_this_expression(ctx: &mut ExprContext) -> DxResult<LocalId> {
-    // this
-    // For now, return undefined (TODO: implement this binding)
+    // this - get the current `this` binding
     let dest = ctx.builder.add_local("_this".to_string(), Type::Any);
-    ctx.builder.emit(TypedInstruction::Const {
-        dest,
-        value: Constant::Undefined,
-    });
+    ctx.builder.emit(TypedInstruction::GetThis { dest });
     Ok(dest)
 }
 

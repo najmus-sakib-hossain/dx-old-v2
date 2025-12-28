@@ -34,123 +34,123 @@ This implementation plan addresses 24 requirements to achieve production readine
     - **Validates: Requirements 1.7**
 
 
-- [-] 2. Implement Complete Async Runtime
-  - [-] 2.1 Implement Promise.all
+- [x] 2. Implement Complete Async Runtime
+  - [x] 2.1 Implement Promise.all
     - Track results array and remaining count
     - Resolve when all resolve, reject on first rejection
     - _Requirements: 2.1_
-  - [ ] 2.2 Implement Promise.race
+  - [x] 2.2 Implement Promise.race
     - Settle with first settled promise
     - Use AtomicBool to prevent double settlement
     - _Requirements: 2.2_
-  - [ ] 2.3 Implement Promise.allSettled
+  - [x] 2.3 Implement Promise.allSettled
     - Wait for all promises regardless of rejection
     - Return array of {status, value/reason} objects
     - _Requirements: 2.3_
-  - [ ] 2.4 Implement Promise.any
+  - [x] 2.4 Implement Promise.any
     - Resolve with first fulfilled promise
     - Reject with AggregateError if all reject
     - _Requirements: 2.4_
-  - [ ] 2.5 Implement timer callback execution
+  - [x] 2.5 Implement timer callback execution
     - Execute setTimeout callbacks after delay
     - Execute setInterval callbacks repeatedly
     - _Requirements: 2.5, 2.6_
-  - [ ] 2.6 Implement clearTimeout and clearInterval
+  - [x] 2.6 Implement clearTimeout and clearInterval
     - Remove timer from queue by ID
     - _Requirements: 2.7, 2.8_
-  - [ ] 2.7 Implement microtask queue ordering
+  - [x] 2.7 Implement microtask queue ordering
     - Process all microtasks before macrotasks
     - _Requirements: 2.9_
-  - [ ] 2.8 Write property test for Promise.all order preservation
+  - [x] 2.8 Write property test for Promise.all order preservation
     - **Property 3: Promise.all Order Preservation**
     - **Validates: Requirements 2.1**
-  - [ ] 2.9 Write property test for Promise.race first settlement
+  - [x] 2.9 Write property test for Promise.race first settlement
     - **Property 4: Promise.race First Settlement**
     - **Validates: Requirements 2.2**
-  - [ ] 2.10 Write property test for timer cancellation
+  - [x] 2.10 Write property test for timer cancellation
     - **Property 6: Timer Cancellation**
     - **Validates: Requirements 2.5, 2.7**
-  - [ ] 2.11 Write property test for microtask queue priority
+  - [x] 2.11 Write property test for microtask queue priority
     - **Property 7: Microtask Queue Priority**
     - **Validates: Requirements 2.9**
 
-- [ ] 3. Checkpoint - Verify async runtime works
+- [x] 3. Checkpoint - Verify async runtime works
   - Run unit tests for Promise methods and timers
   - Ensure all tests pass, ask the user if questions arise
 
 
-- [ ] 4. Complete Expression Lowering
-  - [ ] 4.1 Implement conditional expression with branching
+- [x] 4. Complete Expression Lowering
+  - [x] 4.1 Implement conditional expression with branching
     - Create then/else/merge blocks
     - Emit BranchIf instruction
     - _Requirements: 3.1_
-  - [ ] 4.2 Implement update expressions (++x, x++)
+  - [x] 4.2 Implement update expressions (++x, x++)
     - Handle prefix vs postfix semantics
     - Return correct pre/post value
     - _Requirements: 3.2_
-  - [ ] 4.3 Implement this binding
+  - [x] 4.3 Implement this binding
     - Add GetThis instruction
     - Track this context in arrow vs regular functions
     - _Requirements: 3.3_
-  - [ ] 4.4 Implement typeof operator
+  - [x] 4.4 Implement typeof operator
     - Add TypeOf instruction
     - Return correct type string at runtime
     - _Requirements: 3.4_
-  - [ ] 4.5 Implement method call this binding
+  - [x] 4.5 Implement method call this binding
     - Pass object as this argument for method calls
     - _Requirements: 3.5_
-  - [ ] 4.6 Implement spread arguments
+  - [x] 4.6 Implement spread arguments
     - Expand arrays into individual arguments
     - Add ArraySpread instruction
     - _Requirements: 3.6_
-  - [ ] 4.7 Implement closure variable capture
+  - [x] 4.7 Implement closure variable capture
     - Perform free variable analysis
     - Capture variables in closure environment
     - _Requirements: 3.7_
   - [ ] 4.8 Implement non-function call error
     - Throw TypeError when calling non-function
     - _Requirements: 3.8_
-  - [ ] 4.9 Write property test for conditional expression
+  - [x] 4.9 Write property test for conditional expression
     - **Property 8: Conditional Expression Evaluation**
     - **Validates: Requirements 3.1**
-  - [ ] 4.10 Write property test for update expressions
+  - [x] 4.10 Write property test for update expressions
     - **Property 9: Update Expression Semantics**
     - **Validates: Requirements 3.2**
-  - [ ] 4.11 Write property test for typeof
+  - [x] 4.11 Write property test for typeof
     - **Property 10: Typeof Correctness**
     - **Validates: Requirements 3.4**
-  - [ ] 4.12 Write property test for closure capture
+  - [x] 4.12 Write property test for closure capture
     - **Property 11: Closure Variable Capture**
     - **Validates: Requirements 3.7**
 
 
-- [ ] 5. Complete Statement Lowering
-  - [ ] 5.1 Fix for loop condition evaluation
+- [x] 5. Complete Statement Lowering
+  - [x] 5.1 Fix for loop condition evaluation
     - Evaluate test condition before entering loop
     - Generate BranchIf to skip body if false
     - _Requirements: 4.1_
-  - [ ] 5.2 Implement function declaration lowering
+  - [x] 5.2 Implement function declaration lowering
     - Create TypedFunction with proper signature
     - Register in module function table
     - _Requirements: 4.2_
-  - [ ] 5.3 Implement for-in with actual keys
+  - [x] 5.3 Implement for-in with actual keys
     - Get enumerable keys from object
     - Iterate over actual keys, not placeholder
     - _Requirements: 4.3_
-  - [ ] 5.4 Handle complex variable initializers
+  - [x] 5.4 Handle complex variable initializers
     - Support function calls, expressions in init
     - _Requirements: 4.4_
   - [ ] 5.5 Implement static class blocks
     - Execute static blocks during class initialization
     - _Requirements: 4.5_
-  - [ ] 5.6 Implement labeled statements
+  - [x] 5.6 Implement labeled statements
     - Track labels in context
     - Support break/continue to labels
     - _Requirements: 4.6_
-  - [ ] 5.7 Write property test for for loop condition
+  - [x] 5.7 Write property test for for loop condition
     - **Property 12: For Loop Condition Evaluation**
     - **Validates: Requirements 4.1**
-  - [ ] 5.8 Write property test for for-in enumeration
+  - [x] 5.8 Write property test for for-in enumeration
     - **Property 13: For-In Enumeration Completeness**
     - **Validates: Requirements 4.3**
 

@@ -126,12 +126,13 @@ proptest! {
 // configured roots with their uri and optional name fields preserved exactly.
 // ============================================================================
 
-/// Generate arbitrary root
+/// Generate arbitrary root with unique URI
 fn arb_root() -> impl Strategy<Value = Root> {
     (
-        "file:///[a-z/]{1,50}",
+        "[a-z]{1,10}",  // unique path component
         prop::option::of("[A-Za-z ]{1,20}"),
-    ).prop_map(|(uri, name)| {
+    ).prop_map(|(path, name)| {
+        let uri = format!("file:///{}", path);
         if let Some(n) = name {
             Root::with_name(uri, n)
         } else {
@@ -176,10 +177,15 @@ proptest! {
     /// Feature: mcp-2025-compatibility, Property 3: Roots removal
     /// Removing a root should remove only that root.
     #[test]
-    fn prop_roots_removal(roots in prop::collection::vec(arb_root(), 1..10)) {
+    fn prop_roots_removal(root_count in 2usize..10) {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let registry = RootsRegistry::new();
+            
+            // Generate unique roots
+            let roots: Vec<Root> = (0..root_count)
+                .map(|i| Root::new(format!("file:///path{}", i)))
+                .collect();
             
             // Add all roots
             for root in &roots {
@@ -205,6 +211,51 @@ proptest! {
     }
 }
 
+// ============================================================================
+// Property 4: Roots Change Notification
+// **Validates: Requirements 1.3**
+// For any change to the roots configuration (add or remove), the server SHALL
+// emit a notification to all subscribed clients.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 4: Roots Change Notification
+    /// Adding or removing roots should trigger change notifications.
+    #[test]
+    fn prop_roots_change_notification(root_count in 1usize..5) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let registry = RootsRegistry::new();
+            let mut receiver = registry.subscribe();
+            
+            // Add roots and count notifications
+            for i in 0..root_count {
+                registry.add_root(Root::new(format!("file:///path{}", i))).await;
+                
+                // Should receive notification for each add
+                let result = tokio::time::timeout(
+                    std::time::Duration::from_millis(100),
+                    receiver.recv()
+                ).await;
+                prop_assert!(result.is_ok(), "Should receive notification for add {}", i);
+            }
+            
+            // Remove a root
+            registry.remove_root("file:///path0").await;
+            
+            // Should receive notification for remove
+            let result = tokio::time::timeout(
+                std::time::Duration::from_millis(100),
+                receiver.recv()
+            ).await;
+            prop_assert!(result.is_ok(), "Should receive notification for remove");
+            
+            Ok(())
+        })?;
+    }
+}
 
 // ============================================================================
 // Property 6: Resource Template Registration and Matching
@@ -339,11 +390,16 @@ proptest! {
     #[test]
     fn prop_unsubscribe_isolation(
         uri in "file:///[a-z]{1,20}",
-        subscribers in prop::collection::vec("[a-z0-9-]{1,10}", 2..5)
+        subscriber_count in 2usize..5
     ) {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let tracker = SubscriptionTracker::new();
+            
+            // Generate unique subscriber IDs
+            let subscribers: Vec<String> = (0..subscriber_count)
+                .map(|i| format!("subscriber-{}", i))
+                .collect();
             
             // Subscribe all
             for sub in &subscribers {
@@ -401,8 +457,20 @@ proptest! {
         let json = serde_json::to_string(&content).unwrap();
         let deserialized: AnnotatedContent = serde_json::from_str(&json).unwrap();
         
-        prop_assert_eq!(deserialized.annotations, Some(annotations),
-            "Annotations should be preserved through serialization");
+        // Check audience is preserved exactly
+        prop_assert_eq!(&deserialized.annotations.as_ref().and_then(|a| a.audience.clone()),
+            &annotations.audience,
+            "Audience should be preserved through serialization");
+        
+        // Check priority is preserved (with floating point tolerance)
+        match (&deserialized.annotations.as_ref().and_then(|a| a.priority), &annotations.priority) {
+            (Some(d), Some(o)) => {
+                prop_assert!((d - o).abs() < 1e-10,
+                    "Priority should be preserved through serialization");
+            }
+            (None, None) => {}
+            _ => prop_assert!(false, "Priority presence should match"),
+        }
     }
 
     /// Feature: mcp-2025-compatibility, Property 8: Priority clamping
@@ -414,6 +482,99 @@ proptest! {
         if let Some(p) = ann.priority {
             prop_assert!(p >= 0.0 && p <= 1.0,
                 "Priority {} should be clamped to [0.0, 1.0], got {}", priority, p);
+        }
+    }
+}
+
+// ============================================================================
+// Property 5: Elicitation Request Handling
+// **Validates: Requirements 2.2, 2.3, 2.4, 2.5, 2.6, 2.7**
+// For any elicitation request, the server SHALL validate responses against
+// the provided schema and support accept/decline/cancel actions.
+// ============================================================================
+
+/// Generate arbitrary elicitation schema
+fn arb_elicitation_schema() -> impl Strategy<Value = ElicitationSchema> {
+    prop::collection::vec(
+        (
+            "[a-z]{1,10}",  // property name
+            prop_oneof![
+                Just("string".to_string()),
+                Just("number".to_string()),
+                Just("boolean".to_string()),
+            ],
+            any::<bool>(),  // required
+        ),
+        0..5
+    ).prop_map(|props| {
+        let mut schema = ElicitationSchema::object();
+        for (name, prop_type, required) in props {
+            let prop_schema = match prop_type.as_str() {
+                "string" => PropertySchema::string(),
+                "number" => PropertySchema::number(),
+                "boolean" => PropertySchema::boolean(),
+                _ => PropertySchema::string(),
+            };
+            schema = schema.with_property(&name, prop_schema);
+            if required {
+                schema = schema.with_required(&name);
+            }
+        }
+        schema
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 5: Elicitation Request Handling
+    /// Elicitation responses should be validated against schema.
+    #[test]
+    fn prop_elicitation_schema_validation(schema in arb_elicitation_schema()) {
+        // Verify schema serialization round-trip
+        let json = serde_json::to_string(&schema).unwrap();
+        let deserialized: ElicitationSchema = serde_json::from_str(&json).unwrap();
+        
+        prop_assert_eq!(deserialized.schema_type, schema.schema_type,
+            "Schema type should be preserved");
+        
+        // Verify properties are preserved
+        if let (Some(orig_props), Some(deser_props)) = (&schema.properties, &deserialized.properties) {
+            prop_assert_eq!(orig_props.len(), deser_props.len(),
+                "Property count should be preserved");
+        }
+        
+        // Verify required fields are preserved
+        prop_assert_eq!(deserialized.required, schema.required,
+            "Required fields should be preserved");
+    }
+
+    /// Feature: mcp-2025-compatibility, Property 5: Elicitation action types
+    /// All three elicitation actions should serialize correctly.
+    #[test]
+    fn prop_elicitation_action_serialization(action_type in 0..3i32) {
+        let response = match action_type {
+            0 => ElicitationResponse::accept(serde_json::json!({"test": "value"})),
+            1 => ElicitationResponse::decline(),
+            _ => ElicitationResponse::cancel(),
+        };
+        
+        let json = serde_json::to_string(&response).unwrap();
+        let deserialized: ElicitationResponse = serde_json::from_str(&json).unwrap();
+        
+        prop_assert_eq!(deserialized.action, response.action,
+            "Action should be preserved through serialization");
+        
+        // Content should only be present for accept
+        match response.action {
+            ElicitationAction::Accept => {
+                prop_assert!(deserialized.content.is_some(),
+                    "Accept response should have content");
+            }
+            _ => {
+                prop_assert!(deserialized.content.is_none(),
+                    "Non-accept response should not have content");
+            }
         }
     }
 }

@@ -543,6 +543,46 @@ impl CodeGenerator {
                 let nan = builder.ins().f64const(f64::NAN);
                 locals.insert(*dest, nan);
             }
+
+            TypedInstruction::GetThis { dest } => {
+                // Get the current `this` binding
+                // For now, return NaN as a placeholder
+                // In a full implementation, this would access the this binding from the call frame
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
+            }
+
+            TypedInstruction::TypeOf { dest, operand } => {
+                // TypeOf operator - return type string
+                // For now, return a placeholder (would need runtime type checking)
+                let _operand_val = locals[operand];
+                // Return 1.0 as placeholder for "number" type
+                let type_val = builder.ins().f64const(1.0);
+                locals.insert(*dest, type_val);
+            }
+
+            TypedInstruction::ArraySpread { dest, source } => {
+                // Spread array elements - for now, just copy the source
+                let source_val = locals[source];
+                locals.insert(*dest, source_val);
+            }
+
+            TypedInstruction::ArrayPush { array, value } => {
+                // Push value onto array - no-op for now
+                let _array_val = locals[array];
+                let _value_val = locals[value];
+            }
+
+            TypedInstruction::CallWithSpread { dest, callee, args } => {
+                // Call with spread arguments
+                let _callee_val = locals[callee];
+                let _args_val = locals[args];
+                
+                if let Some(dest) = dest {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
+            }
         }
 
         Ok(())

@@ -84,6 +84,8 @@ impl OptimizationPipeline {
                         | TypedInstruction::GetPropertyComputed { dest, .. }
                         | TypedInstruction::GetCaptured { dest, .. }
                         | TypedInstruction::GetException { dest, .. }
+                        | TypedInstruction::GetThis { dest, .. }
+                        | TypedInstruction::TypeOf { dest, .. }
                         | TypedInstruction::CreateFunction { dest, .. }
                         | TypedInstruction::CreateArray { dest, .. }
                         | TypedInstruction::CreateObject { dest, .. }
@@ -92,10 +94,13 @@ impl OptimizationPipeline {
                         // Always keep side-effecting instructions
                         TypedInstruction::Call { .. }
                         | TypedInstruction::CallFunction { .. }
+                        | TypedInstruction::CallWithSpread { .. }
                         | TypedInstruction::SetProperty { .. }
                         | TypedInstruction::SetPropertyDynamic { .. }
                         | TypedInstruction::SetPropertyComputed { .. }
                         | TypedInstruction::SetCaptured { .. }
+                        | TypedInstruction::ArraySpread { .. }
+                        | TypedInstruction::ArrayPush { .. }
                         | TypedInstruction::Throw { .. }
                         | TypedInstruction::SetupExceptionHandler { .. }
                         | TypedInstruction::ClearExceptionHandler => true,

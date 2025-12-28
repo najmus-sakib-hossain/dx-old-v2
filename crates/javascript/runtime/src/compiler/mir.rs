@@ -177,6 +177,36 @@ pub enum TypedInstruction {
     GetException {
         dest: LocalId,
     },
+
+    /// Get the current `this` binding
+    GetThis {
+        dest: LocalId,
+    },
+
+    /// TypeOf operator - get the type string of a value
+    TypeOf {
+        dest: LocalId,
+        operand: LocalId,
+    },
+
+    /// Spread array elements into another array
+    ArraySpread {
+        dest: LocalId,
+        source: LocalId,
+    },
+
+    /// Push a value onto an array
+    ArrayPush {
+        array: LocalId,
+        value: LocalId,
+    },
+
+    /// Call with spread arguments
+    CallWithSpread {
+        dest: Option<LocalId>,
+        callee: LocalId,
+        args: LocalId, // Array of arguments
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

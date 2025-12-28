@@ -146,6 +146,18 @@ pub struct CompleteMcpAdapter {
     server_name: String,
     /// Server version
     server_version: String,
+    /// Negotiated protocol version
+    protocol_version: RwLock<super::mcp2025::ProtocolVersion>,
+    /// Version negotiator
+    version_negotiator: super::mcp2025::VersionNegotiator,
+    /// Roots registry
+    roots: Arc<super::mcp2025::RootsRegistry>,
+    /// Subscription tracker
+    subscriptions: Arc<super::mcp2025::SubscriptionTracker>,
+    /// Elicitation handler
+    elicitation: Arc<super::mcp2025::ElicitationHandler>,
+    /// Resource template registry
+    resource_templates: Arc<super::mcp2025::ResourceTemplateRegistry>,
 }
 
 impl CompleteMcpAdapter {
@@ -159,6 +171,12 @@ impl CompleteMcpAdapter {
             log_level: RwLock::new(LogLevel::default()),
             server_name: "dcp-server".to_string(),
             server_version: env!("CARGO_PKG_VERSION").to_string(),
+            protocol_version: RwLock::new(super::mcp2025::ProtocolVersion::default()),
+            version_negotiator: super::mcp2025::VersionNegotiator::new(),
+            roots: Arc::new(super::mcp2025::RootsRegistry::new()),
+            subscriptions: Arc::new(super::mcp2025::SubscriptionTracker::new()),
+            elicitation: Arc::new(super::mcp2025::ElicitationHandler::new()),
+            resource_templates: Arc::new(super::mcp2025::ResourceTemplateRegistry::new()),
         }
     }
 
@@ -210,16 +228,37 @@ impl CompleteMcpAdapter {
     // Lifecycle Methods
     // ========================================================================
 
-    /// Handle initialize
-    pub fn handle_initialize(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    /// Handle initialize with protocol version negotiation
+    pub async fn handle_initialize(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+        // Extract requested protocol version
+        let requested_version = request.params.as_ref()
+            .and_then(|p| p.get("protocolVersion"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("2024-11-05");
+        
+        // Negotiate version
+        let negotiated = self.version_negotiator.negotiate(requested_version);
+        *self.protocol_version.write().await = negotiated;
+        
+        // Build capabilities based on negotiated version
+        let mut capabilities = serde_json::json!({
+            "tools": { "listChanged": true },
+            "resources": { "subscribe": true, "listChanged": true },
+            "prompts": { "listChanged": true },
+            "logging": {}
+        });
+        
+        // Add version-specific capabilities
+        if negotiated.supports_roots() {
+            capabilities["roots"] = serde_json::json!({ "listChanged": true });
+        }
+        if negotiated.supports_elicitation() {
+            capabilities["elicitation"] = serde_json::json!({});
+        }
+        
         let result = serde_json::json!({
-            "protocolVersion": "2024-11-05",
-            "capabilities": {
-                "tools": { "listChanged": false },
-                "resources": { "subscribe": true, "listChanged": false },
-                "prompts": { "listChanged": false },
-                "logging": {}
-            },
+            "protocolVersion": negotiated.as_str(),
+            "capabilities": capabilities,
             "serverInfo": {
                 "name": self.server_name,
                 "version": self.server_version
@@ -228,10 +267,130 @@ impl CompleteMcpAdapter {
         self.format_success(request.id.clone(), result)
     }
 
+    /// Get the negotiated protocol version
+    pub async fn protocol_version(&self) -> super::mcp2025::ProtocolVersion {
+        *self.protocol_version.read().await
+    }
+
     /// Handle initialized notification
     pub fn handle_initialized(&self, _request: &JsonRpcRequest) -> Result<Option<String>, CompleteAdapterError> {
         // Notification - no response
         Ok(None)
+    }
+
+    // ========================================================================
+    // Roots Methods (MCP 2025-03-26+)
+    // ========================================================================
+
+    /// Get the roots registry for configuration
+    pub fn roots(&self) -> Arc<super::mcp2025::RootsRegistry> {
+        Arc::clone(&self.roots)
+    }
+
+    /// Handle roots/list
+    pub async fn handle_roots_list(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+        // Check if roots are supported in negotiated version
+        let version = *self.protocol_version.read().await;
+        if !version.supports_roots() {
+            return self.format_error(
+                request.id.clone(),
+                JsonRpcError::with_data(
+                    -32601,
+                    "Method not found",
+                    serde_json::json!({
+                        "method": "roots/list",
+                        "requiredVersion": "2025-03-26",
+                        "negotiatedVersion": version.as_str()
+                    })
+                )
+            );
+        }
+
+        let roots = self.roots.list().await;
+        let result = serde_json::json!({ "roots": roots });
+        self.format_success(request.id.clone(), result)
+    }
+
+    // ========================================================================
+    // Elicitation Methods (MCP 2025-06-18+)
+    // ========================================================================
+
+    /// Get the elicitation handler for configuration
+    pub fn elicitation(&self) -> Arc<super::mcp2025::ElicitationHandler> {
+        Arc::clone(&self.elicitation)
+    }
+
+    /// Handle elicitation/create
+    pub async fn handle_elicitation_create(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+        // Check if elicitation is supported in negotiated version
+        let version = *self.protocol_version.read().await;
+        if !version.supports_elicitation() {
+            return self.format_error(
+                request.id.clone(),
+                JsonRpcError::with_data(
+                    -32601,
+                    "Method not found",
+                    serde_json::json!({
+                        "method": "elicitation/create",
+                        "requiredVersion": "2025-06-18",
+                        "negotiatedVersion": version.as_str()
+                    })
+                )
+            );
+        }
+
+        let params = request.params.as_ref()
+            .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
+
+        let message = params.get("message").and_then(|v| v.as_str())
+            .ok_or(CompleteAdapterError::InvalidParams("missing message".into()))?;
+
+        // Parse optional schema
+        let requested_schema = params.get("requestedSchema")
+            .map(|v| serde_json::from_value::<super::mcp2025::ElicitationSchema>(v.clone()))
+            .transpose()
+            .map_err(|e| CompleteAdapterError::InvalidParams(format!("invalid schema: {}", e)))?;
+
+        let elicitation_request = if let Some(schema) = requested_schema {
+            super::mcp2025::ElicitationRequest::with_schema(message, schema)
+        } else {
+            super::mcp2025::ElicitationRequest::new(message)
+        };
+
+        // Create the elicitation and wait for response
+        match self.elicitation.create(elicitation_request).await {
+            Ok(response) => {
+                let result = serde_json::to_value(&response)
+                    .map_err(|e| CompleteAdapterError::SerializationError(e.to_string()))?;
+                self.format_success(request.id.clone(), result)
+            }
+            Err(super::mcp2025::ElicitationError::Cancelled) => {
+                self.format_success(request.id.clone(), serde_json::json!({
+                    "action": "cancel"
+                }))
+            }
+            Err(super::mcp2025::ElicitationError::Timeout) => {
+                self.format_error(
+                    request.id.clone(),
+                    JsonRpcError::with_data(-32000, "Elicitation timeout", serde_json::json!({}))
+                )
+            }
+            Err(super::mcp2025::ElicitationError::ValidationFailed(msg)) => {
+                self.format_error(
+                    request.id.clone(),
+                    JsonRpcError::with_data(-32602, "Validation failed", serde_json::json!({ "message": msg }))
+                )
+            }
+        }
+    }
+
+    // ========================================================================
+    // Resource Template Methods (MCP 2025-03-26+)
+    // ========================================================================
+
+    /// Get the resource template registry for configuration
+    pub fn resource_templates(&self) -> Arc<super::mcp2025::ResourceTemplateRegistry> {
+        Arc::clone(&self.resource_templates)
     }
 
     // ========================================================================
@@ -305,6 +464,16 @@ impl CompleteMcpAdapter {
             result["nextCursor"] = Value::String(cursor);
         }
 
+        // Include resource templates (MCP 2025-03-26+)
+        let version = *self.protocol_version.read().await;
+        if version.supports_roots() {
+            let templates = self.resource_templates.list().await;
+            if !templates.is_empty() {
+                result["resourceTemplates"] = serde_json::to_value(&templates)
+                    .unwrap_or(Value::Array(vec![]));
+            }
+        }
+
         self.format_success(request.id.clone(), result)
     }
 
@@ -347,6 +516,22 @@ impl CompleteMcpAdapter {
         // Just verify the resource exists
         let _ = registry.match_uri(uri)
             .ok_or_else(|| CompleteAdapterError::ResourceError(format!("resource not found: {}", uri)))?;
+
+        // Track subscription (using a default client ID for now)
+        self.subscriptions.subscribe(uri, "default").await;
+
+        self.format_success(request.id.clone(), serde_json::json!({}))
+    }
+
+    /// Handle resources/unsubscribe (idempotent)
+    pub async fn handle_resources_unsubscribe(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+        let uri = request.params.as_ref()
+            .and_then(|p| p.get("uri"))
+            .and_then(|v| v.as_str())
+            .ok_or(CompleteAdapterError::InvalidParams("missing uri".into()))?;
+
+        // Unsubscribe is idempotent - always succeeds
+        self.subscriptions.unsubscribe(uri, "default").await;
 
         self.format_success(request.id.clone(), serde_json::json!({}))
     }
@@ -465,8 +650,14 @@ impl CompleteMcpAdapter {
 
         let result = match request.method.as_str() {
             // Lifecycle
-            "initialize" => Some(self.handle_initialize(&request)?),
+            "initialize" => Some(self.handle_initialize(&request).await?),
             "initialized" => self.handle_initialized(&request)?,
+            
+            // Roots (MCP 2025-03-26+)
+            "roots/list" => Some(self.handle_roots_list(&request).await?),
+            
+            // Elicitation (MCP 2025-06-18+)
+            "elicitation/create" => Some(self.handle_elicitation_create(&request).await?),
             
             // Tools
             "tools/list" => Some(self.handle_tools_list(&request)?),
@@ -476,6 +667,7 @@ impl CompleteMcpAdapter {
             "resources/list" => Some(self.handle_resources_list(&request).await?),
             "resources/read" => Some(self.handle_resources_read(&request).await?),
             "resources/subscribe" => Some(self.handle_resources_subscribe(&request).await?),
+            "resources/unsubscribe" => Some(self.handle_resources_unsubscribe(&request).await?),
             
             // Prompts
             "prompts/list" => Some(self.handle_prompts_list(&request)?),
@@ -538,14 +730,66 @@ mod tests {
     #[tokio::test]
     async fn test_complete_adapter_initialize() {
         let adapter = CompleteMcpAdapter::new();
+        
+        // When no version is specified, should default to 2024-11-05 for backward compatibility
         let request = JsonRpcRequest::new("initialize", None, RequestId::Number(1));
-
-        let response = adapter.handle_initialize(&request).unwrap();
+        let response = adapter.handle_initialize(&request).await.unwrap();
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
 
         assert!(parsed.is_success());
         let result = parsed.result.unwrap();
+        // When no version specified, defaults to 2024-11-05 for backward compatibility
         assert_eq!(result["protocolVersion"], "2024-11-05");
+        // Should NOT have roots or elicitation capabilities (2024-11-05)
+        assert!(result["capabilities"]["roots"].is_null());
+        assert!(result["capabilities"]["elicitation"].is_null());
+    }
+
+    #[tokio::test]
+    async fn test_complete_adapter_initialize_version_negotiation() {
+        let adapter = CompleteMcpAdapter::new();
+        
+        // Test with 2024-11-05
+        let request = JsonRpcRequest::new(
+            "initialize",
+            Some(serde_json::json!({"protocolVersion": "2024-11-05"})),
+            RequestId::Number(1)
+        );
+        let response = adapter.handle_initialize(&request).await.unwrap();
+        let parsed = JsonRpcParser::parse_response(&response).unwrap();
+        let result = parsed.result.unwrap();
+        assert_eq!(result["protocolVersion"], "2024-11-05");
+        // Should not have roots capability
+        assert!(result["capabilities"]["roots"].is_null());
+        
+        // Test with 2025-03-26
+        let request = JsonRpcRequest::new(
+            "initialize",
+            Some(serde_json::json!({"protocolVersion": "2025-03-26"})),
+            RequestId::Number(2)
+        );
+        let response = adapter.handle_initialize(&request).await.unwrap();
+        let parsed = JsonRpcParser::parse_response(&response).unwrap();
+        let result = parsed.result.unwrap();
+        assert_eq!(result["protocolVersion"], "2025-03-26");
+        // Should have roots capability
+        assert!(result["capabilities"]["roots"].is_object());
+        // Should not have elicitation capability
+        assert!(result["capabilities"]["elicitation"].is_null());
+        
+        // Test with 2025-06-18
+        let request = JsonRpcRequest::new(
+            "initialize",
+            Some(serde_json::json!({"protocolVersion": "2025-06-18"})),
+            RequestId::Number(3)
+        );
+        let response = adapter.handle_initialize(&request).await.unwrap();
+        let parsed = JsonRpcParser::parse_response(&response).unwrap();
+        let result = parsed.result.unwrap();
+        assert_eq!(result["protocolVersion"], "2025-06-18");
+        // Should have both roots and elicitation capabilities
+        assert!(result["capabilities"]["roots"].is_object());
+        assert!(result["capabilities"]["elicitation"].is_object());
     }
 
     #[tokio::test]

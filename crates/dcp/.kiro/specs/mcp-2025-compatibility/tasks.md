@@ -6,46 +6,46 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
 
 ## Tasks
 
-- [-] 1. Implement Protocol Version Negotiation
+- [x] 1. Implement Protocol Version Negotiation
   - [x] 1.1 Create ProtocolVersion enum with version parsing and comparison
     - Implement V2024_11_05, V2025_03_26, V2025_06_18 variants
     - Add from_str, as_str, and feature check methods
     - _Requirements: 6.1, 6.2_
 
-  - [-] 1.2 Write property test for version negotiation
+  - [x] 1.2 Write property test for version negotiation
     - **Property 1: Protocol Version Negotiation**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
 
-  - [ ] 1.3 Update initialize handler with version negotiation
+  - [x] 1.3 Update initialize handler with version negotiation
     - Parse protocolVersion from request
     - Negotiate to supported version or fallback
     - Include negotiated version in response
     - _Requirements: 6.3, 6.5_
 
-  - [ ] 1.4 Write property test for capability declaration
+  - [x] 1.4 Write property test for capability declaration
     - **Property 2: Capability Declaration**
     - **Validates: Requirements 1.1, 2.1, 7.4**
 
-- [ ] 2. Implement Roots Support
-  - [ ] 2.1 Create Root struct and RootsRegistry
+- [-] 2. Implement Roots Support
+  - [x] 2.1 Create Root struct and RootsRegistry
     - Root with uri and optional name fields
     - Registry with add, remove, list methods
     - _Requirements: 1.4_
 
-  - [ ] 2.2 Implement roots/list method handler
+  - [x] 2.2 Implement roots/list method handler
     - Return configured roots
     - Gate behind version check (2025-03-26+)
     - _Requirements: 1.2, 1.5_
 
-  - [ ] 2.3 Write property test for roots list round-trip
+  - [x] 2.3 Write property test for roots list round-trip
     - **Property 3: Roots List Round-Trip**
     - **Validates: Requirements 1.2, 1.4**
 
-  - [ ] 2.4 Implement roots change notifications
+  - [x] 2.4 Implement roots change notifications
     - Emit notifications/roots/list_changed on add/remove
     - _Requirements: 1.3_
 
-  - [ ] 2.5 Write property test for roots change notification
+  - [x] 2.5 Write property test for roots change notification
     - **Property 4: Roots Change Notification**
     - **Validates: Requirements 1.3**
 
