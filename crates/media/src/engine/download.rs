@@ -216,7 +216,8 @@ mod tests {
             .title("Test Image")
             .download_url("https://example.com/image.jpg")
             .source_url("https://unsplash.com/photos/12345")
-            .build();
+            .build()
+            .expect("test asset should build");
 
         let filename = downloader.generate_filename(&asset);
         assert_eq!(filename, "unsplash-12345.jpg");

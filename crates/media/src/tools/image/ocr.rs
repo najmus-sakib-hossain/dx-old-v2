@@ -2,6 +2,7 @@
 //!
 //! Extract text from images using Tesseract OCR.
 
+use crate::deps::check_tool_dependency;
 use crate::error::{DxError, Result};
 use crate::tools::ToolOutput;
 use std::path::Path;
@@ -76,6 +77,10 @@ impl OcrOptions {
 /// * `input` - Path to the image file
 /// * `options` - OCR options
 ///
+/// # Errors
+///
+/// Returns `DxError::MissingDependency` if Tesseract is not installed.
+///
 /// # Example
 /// ```no_run
 /// use dx_media::tools::image::ocr::{extract_text, OcrOptions};
@@ -84,6 +89,9 @@ impl OcrOptions {
 /// println!("Text: {}", result.message);
 /// ```
 pub fn extract_text<P: AsRef<Path>>(input: P, options: OcrOptions) -> Result<ToolOutput> {
+    // Check for Tesseract dependency
+    check_tool_dependency("image::ocr")?;
+
     let input_path = input.as_ref();
 
     let psm_arg = options.psm.to_string();
@@ -129,6 +137,9 @@ pub fn extract_text_to_file<P: AsRef<Path>>(
     output: P,
     options: OcrOptions,
 ) -> Result<ToolOutput> {
+    // Check for Tesseract dependency
+    check_tool_dependency("image::ocr")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 

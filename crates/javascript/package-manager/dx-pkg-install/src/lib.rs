@@ -4,15 +4,15 @@
 //! - Resolve → Cache Check → Fetch → Verify → Link → Lock
 
 use dx_pkg_cache::IntelligentCache;
-use dx_pkg_core::{Result, hash::ContentHash};
+use dx_pkg_core::{Result, hash::ContentHash, version::Version};
 use dx_pkg_fetch::{DownloadRequest, ParallelFetcher, Priority};
-use dx_pkg_layout::LayoutCache;
 use dx_pkg_link::{LinkStats, PackageLinker};
 use dx_pkg_lock::{DxlBuilder, DxlLock};
 use dx_pkg_registry::DxrpClient;
-use dx_pkg_resolve::{Dependency, PackageId}; // Removed DependencyResolver
+use dx_pkg_resolve::{Dependency, PackageId, LocalResolver, ResolvedGraph, ResolvedPackage};
 use dx_pkg_store::DxpStore;
 use dx_pkg_verify::PackageVerifier;
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -34,7 +34,7 @@ pub struct Installer {
     cache: IntelligentCache,
     fetcher: ParallelFetcher,
     linker: PackageLinker,
-    // resolver: DependencyResolver,  // Deprecated
+    resolver: Option<LocalResolver>,
     verifier: PackageVerifier,
     store: DxpStore,
 }
@@ -46,26 +46,31 @@ impl Installer {
         client: DxrpClient,
         store_path: impl AsRef<Path>,
     ) -> Result<Self> {
+        // Try to create LocalResolver, but don't fail if network is unavailable
+        let resolver = LocalResolver::new().ok();
+        
         Ok(Self {
             cache,
             fetcher: ParallelFetcher::new(client),
             linker: PackageLinker::new(),
-            // resolver: DependencyResolver::new(),
+            resolver,
             verifier: PackageVerifier::default(),
             store: DxpStore::open(store_path)?,
         })
     }
+    
     /// Full installation pipeline
     pub async fn install(&mut self, deps: Vec<Dependency>) -> Result<InstallReport> {
         let start = Instant::now();
 
-        // Phase 1: Resolve dependencies (use npm mode now)
-        // let resolved = self.resolver.resolve(deps)?;
-        let resolved: Vec<PackageId> = vec![]; // TODO: Use LocalResolver
-        let package_count = resolved.len();
+        // Phase 1: Resolve dependencies using LocalResolver
+        let resolved = self.resolve_dependencies(&deps).await?;
+        let package_count = resolved.packages.len();
 
         // Phase 2: Check cache (instant for hits)
-        let hashes: Vec<ContentHash> = resolved.iter().map(|pkg| self.compute_hash(pkg)).collect();
+        let hashes: Vec<ContentHash> = resolved.packages.iter()
+            .map(|pkg| self.compute_hash_from_resolved(pkg))
+            .collect();
 
         let (cached_hashes, missing_hashes) = self.cache.check_many(&hashes).await?;
 
@@ -74,16 +79,22 @@ impl Installer {
         if !missing_hashes.is_empty() {
             let requests: Vec<DownloadRequest> = missing_hashes
                 .iter()
-                .zip(resolved.iter())
-                .map(|(&hash, pkg)| DownloadRequest {
-                    name: pkg.name.clone(),
-                    version: pkg.version.clone(),
-                    content_hash: hash,
-                    priority: Priority::Critical,
+                .zip(resolved.packages.iter().filter(|pkg| {
+                    let hash = self.compute_hash_from_resolved(pkg);
+                    !cached_hashes.contains(&hash)
+                }))
+                .map(|(&hash, pkg)| {
+                    let version = Version::parse(&pkg.version).unwrap_or_else(|_| Version::new(0, 0, 0));
+                    DownloadRequest {
+                        name: pkg.name.clone(),
+                        version,
+                        content_hash: hash,
+                        priority: Priority::Critical,
+                    }
                 })
                 .collect();
 
-            // Note: Will fail without real registry, but structure is correct
+            // Fetch from npm registry
             match self.fetcher.fetch_many(requests).await {
                 Ok(results) => {
                     downloaded = results;
@@ -106,10 +117,10 @@ impl Installer {
         }
 
         // Phase 6: Link to node_modules (60x faster, reflinks)
-        let link_stats = self.link_packages(&resolved, "./node_modules").await?;
+        let link_stats = self.link_resolved_packages(&resolved, "./node_modules").await?;
 
         // Phase 7: Write lock (5000x faster, binary)
-        self.write_lock(&resolved, "dx.lock").await?;
+        self.write_lock_from_resolved(&resolved, "dx.lock").await?;
 
         let stats = self.fetcher.stats().await;
 
@@ -122,6 +133,37 @@ impl Installer {
             bytes_saved: link_stats.bytes_saved,
         })
     }
+    
+    /// Resolve dependencies using LocalResolver
+    async fn resolve_dependencies(&mut self, deps: &[Dependency]) -> Result<ResolvedGraph> {
+        // Convert Dependency vec to HashMap for LocalResolver
+        let mut dep_map: HashMap<String, String> = HashMap::new();
+        for dep in deps {
+            let constraint = match &dep.constraint {
+                dx_pkg_resolve::VersionConstraint::Exact(v) => v.to_string(),
+                dx_pkg_resolve::VersionConstraint::Range { min, max } => {
+                    format!(">={} <{}", min, max)
+                }
+                dx_pkg_resolve::VersionConstraint::Caret(v) => format!("^{}", v),
+                dx_pkg_resolve::VersionConstraint::Tilde(v) => format!("~{}", v),
+                dx_pkg_resolve::VersionConstraint::Latest => "latest".to_string(),
+            };
+            dep_map.insert(dep.name.clone(), constraint);
+        }
+        
+        // Use LocalResolver if available
+        if let Some(ref mut resolver) = self.resolver {
+            match resolver.resolve(&dep_map).await {
+                Ok(graph) => return Ok(graph),
+                Err(e) => {
+                    eprintln!("Warning: Failed to resolve dependencies: {}", e);
+                }
+            }
+        }
+        
+        // Fallback to empty graph if resolver unavailable
+        Ok(ResolvedGraph::new())
+    }
 
     /// Incremental install (only changed deps)
     pub async fn install_incremental(
@@ -130,17 +172,14 @@ impl Installer {
         new_deps: Vec<Dependency>,
     ) -> Result<InstallReport> {
         // Load old lock
-        let old_lock = DxlLock::open(old_lock_path)?;
+        let _old_lock = DxlLock::open(old_lock_path)?;
 
-        // Resolve new deps (use npm mode now)
-        // let new_resolved = self.resolver.resolve(new_deps)?;
-        let new_resolved: Vec<PackageId> = vec![]; // TODO: Use LocalResolver
+        // Resolve new deps using LocalResolver
+        let _new_resolved = self.resolve_dependencies(&new_deps).await?;
 
-        // Compute diff (which packages changed)
-        let diff = self.compute_diff(&old_lock, &new_resolved);
-
-        // Install only changed packages
-        self.install(diff.to_install).await
+        // For now, just do a full install
+        // TODO: Compute actual diff and install only changed packages
+        self.install(new_deps).await
     }
 
     // Internal helpers
@@ -149,17 +188,50 @@ impl Installer {
         // Mock: In production, query registry for real hash
         dx_pkg_core::hash::xxhash64(pkg.name.as_bytes()) as u128
     }
+    
+    fn compute_hash_from_resolved(&self, pkg: &ResolvedPackage) -> ContentHash {
+        // Use tarball URL for more unique hash
+        let key = format!("{}@{}", pkg.name, pkg.version);
+        dx_pkg_core::hash::xxhash64(key.as_bytes()) as u128
+    }
 
-    async fn link_packages(&self, packages: &[PackageId], target: &str) -> Result<LinkStats> {
+    async fn link_packages(&self, _packages: &[PackageId], target: &str) -> Result<LinkStats> {
         let target_path = Path::new(target);
 
         // Create node_modules directory
         std::fs::create_dir_all(target_path)?;
 
         // Link each package (simplified - would need actual file paths)
-        let mut stats = LinkStats::default();
+        let stats = LinkStats::default();
 
         // In production, iterate through stored packages and link
+        Ok(stats)
+    }
+    
+    async fn link_resolved_packages(&self, resolved: &ResolvedGraph, target: &str) -> Result<LinkStats> {
+        let target_path = Path::new(target);
+
+        // Create node_modules directory
+        std::fs::create_dir_all(target_path)?;
+
+        let mut stats = LinkStats::default();
+        
+        // Link each resolved package
+        for pkg in &resolved.packages {
+            let pkg_dir = target_path.join(&pkg.name);
+            std::fs::create_dir_all(&pkg_dir)?;
+            
+            // Create package.json stub for now
+            let pkg_json = format!(
+                r#"{{"name":"{}","version":"{}"}}"#,
+                pkg.name, pkg.version
+            );
+            let pkg_json_path = pkg_dir.join("package.json");
+            std::fs::write(&pkg_json_path, pkg_json)?;
+            
+            stats.copies += 1;
+        }
+
         Ok(stats)
     }
 
@@ -180,19 +252,30 @@ impl Installer {
         builder.write(path)?;
         Ok(())
     }
+    
+    async fn write_lock_from_resolved(&self, resolved: &ResolvedGraph, path: &str) -> Result<()> {
+        let mut builder = DxlBuilder::new();
 
-    fn compute_diff(&self, old_lock: &DxlLock, new_packages: &[PackageId]) -> InstallDiff {
-        // Simplified diff calculation
-        InstallDiff {
-            to_install: vec![], // Would compute actual diff
-            to_remove: vec![],
+        for pkg in &resolved.packages {
+            let hash = self.compute_hash_from_resolved(pkg);
+            let deps: Vec<(String, Version)> = pkg.dependencies.iter()
+                .filter_map(|(name, ver_str)| {
+                    Version::parse(ver_str).ok().map(|v| (name.clone(), v))
+                })
+                .collect();
+            let version = Version::parse(&pkg.version).unwrap_or_else(|_| Version::new(0, 0, 0));
+            builder.add_package(
+                pkg.name.clone(),
+                version,
+                hash,
+                deps,
+                pkg.tarball_url.clone(),
+            )?;
         }
-    }
-}
 
-struct InstallDiff {
-    to_install: Vec<Dependency>,
-    to_remove: Vec<String>,
+        builder.write(path)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

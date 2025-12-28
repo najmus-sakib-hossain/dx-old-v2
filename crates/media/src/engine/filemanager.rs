@@ -156,6 +156,7 @@ mod tests {
             .download_url("https://example.com/test.jpg")
             .source_url("https://unsplash.com/photos/123")
             .build()
+            .expect("test asset should build")
     }
 
     #[test]

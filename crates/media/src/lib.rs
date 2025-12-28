@@ -78,6 +78,7 @@
 pub mod binary;
 pub mod config;
 pub mod core;
+pub mod deps;
 pub mod engine;
 pub mod error;
 pub mod http;
@@ -145,6 +146,12 @@ pub use core::{
 
 // Re-export binary format utilities
 pub use binary::{BinaryCache, BinaryCacheConfig, BinaryFormat, FormatDetector};
+
+// Re-export dependency checking utilities
+pub use deps::{
+    check_all_dependencies, check_dependency, check_tool_dependency, find_dependency_for_tool,
+    DependencyCheckResult, DependencyInfo, DependencyReport, DEPENDENCIES,
+};
 
 /// Library version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

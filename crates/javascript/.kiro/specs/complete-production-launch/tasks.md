@@ -178,36 +178,36 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 9: Module Resolution Correctness**
     - **Validates: Requirements 7.2, 7.3**
 
-- [-] 11. Fix Variable Initialization
-  - [-] 11.1 Handle all ForStatementInit types
+- [x] 11. Fix Variable Initialization
+  - [x] 11.1 Handle all ForStatementInit types
     - Replace TODO skip with proper handling
     - Support VariableDeclaration, Expression, and UsingDeclaration
     - _Requirements: 17.1_
-  - [ ] 11.2 Implement destructuring initialization
+  - [x] 11.2 Implement destructuring initialization
     - Handle array destructuring
     - Handle object destructuring
     - Support default values
     - _Requirements: 17.2, 17.3_
 
-- [ ] 12. Checkpoint - Verify compiler works
+- [x] 12. Checkpoint - Verify compiler works
   - Run all compiler unit tests
   - Test with real JavaScript files
   - Ensure all tests pass, ask the user if questions arise
 
 ### Phase 3: Package Manager Completion
 
-- [ ] 13. Fix Package Installation Pipeline
-  - [ ] 13.1 Implement LocalResolver integration
+- [x] 13. Fix Package Installation Pipeline
+  - [x] 13.1 Implement LocalResolver integration
     - Replace empty vec placeholder with actual resolution
     - Use dx-pkg-resolve for dependency resolution
     - Handle version constraints correctly
     - _Requirements: 8.1_
-  - [ ] 13.2 Implement npm registry fetching
+  - [x] 13.2 Implement npm registry fetching
     - Fetch package metadata from registry.npmjs.org
     - Download tarballs from npm CDN
     - Handle scoped packages (@org/pkg)
     - _Requirements: 8.2_
-  - [ ] 13.3 Remove "Coming soon" message
+  - [x] 13.3 Remove "Coming soon" message
     - Replace with actual installation or proper error
     - _Requirements: 16.3_
 

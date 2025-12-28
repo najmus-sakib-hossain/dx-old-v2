@@ -29,17 +29,17 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
     - Enable `#![warn(missing_docs)]`
     - _Requirements: 2.1, 2.2, 2.4_
 
-- [ ] 2. Checkpoint - Ensure all tests pass
+- [x] 2. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Dependency Management
-  - [ ] 3.1 Create DependencyChecker module
+- [-] 3. Dependency Management
+  - [x] 3.1 Create DependencyChecker module
     - Create `src/deps.rs` with `DependencyInfo` struct and `DEPENDENCIES` constant
     - Implement `check_dependency()` and `check_all_dependencies()` functions
     - Add `DependencyReport` struct
     - _Requirements: 3.2, 3.3, 3.4_
 
-  - [ ] 3.2 Integrate dependency checks into tools
+  - [-] 3.2 Integrate dependency checks into tools
     - Add dependency validation to image tools (ImageMagick)
     - Add dependency validation to video tools (FFmpeg)
     - Add dependency validation to OCR tools (Tesseract)

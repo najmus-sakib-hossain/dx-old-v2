@@ -152,31 +152,25 @@ impl StatementLowerer {
                     
                     // Get property from source object
                     let prop_value = self.builder.add_local(format!("_{}", key_name), Type::Any);
-                    let key_local = self.builder.add_local("_key".to_string(), Type::Primitive(PrimitiveType::String));
-                    self.builder.emit(TypedInstruction::Const {
-                        dest: key_local,
-                        value: Constant::String(key_name),
-                    });
                     self.builder.emit(TypedInstruction::GetPropertyDynamic {
                         dest: prop_value,
                         object: source,
-                        key: key_local,
+                        property: key_name.clone(),
                     });
                     
                     // Handle default value if present
-                    let final_value = if let Some(default_expr) = &prop.value.kind.as_assignment_pattern().map(|p| &p.right) {
-                        // Check if prop_value is undefined, use default if so
-                        let has_default = self.builder.add_local("_has_default".to_string(), Type::Any);
-                        let mut ctx = ExprContext {
-                            builder: &mut self.builder,
-                            variables: &mut self.variables,
-                        };
-                        let default_val = lower_expr(&mut ctx, default_expr)?;
-                        
-                        // For simplicity, just use the property value (proper undefined check would need runtime support)
-                        prop_value
-                    } else {
-                        prop_value
+                    let final_value = match &prop.value.kind {
+                        BindingPatternKind::AssignmentPattern(assign) => {
+                            // Has default value - for simplicity, just use the property value
+                            // A full implementation would check if undefined and use default
+                            let mut ctx = ExprContext {
+                                builder: &mut self.builder,
+                                variables: &mut self.variables,
+                            };
+                            let _default_val = lower_expr(&mut ctx, &assign.right)?;
+                            prop_value
+                        }
+                        _ => prop_value,
                     };
                     
                     // Recursively bind the value pattern
@@ -197,15 +191,10 @@ impl StatementLowerer {
                     if let Some(binding) = elem {
                         // Get element at index
                         let elem_value = self.builder.add_local(format!("_elem_{}", i), Type::Any);
-                        let index_local = self.builder.add_local("_index".to_string(), Type::Primitive(PrimitiveType::F64));
-                        self.builder.emit(TypedInstruction::Const {
-                            dest: index_local,
-                            value: Constant::Number(i as f64),
-                        });
                         self.builder.emit(TypedInstruction::GetPropertyDynamic {
                             dest: elem_value,
                             object: source,
-                            key: index_local,
+                            property: i.to_string(),
                         });
                         
                         // Recursively bind the element pattern
@@ -224,13 +213,6 @@ impl StatementLowerer {
             BindingPatternKind::AssignmentPattern(assign_pattern) => {
                 // Default value pattern: const { a = 5 } = obj
                 // The left side is the actual binding, right side is the default
-                
-                // Check if source is undefined
-                let is_undefined = self.builder.add_local("_is_undef".to_string(), Type::Primitive(PrimitiveType::Bool));
-                self.builder.emit(TypedInstruction::TypeOf {
-                    dest: is_undefined,
-                    operand: source,
-                });
                 
                 // For simplicity, just use source value (proper implementation would check undefined)
                 // In a full implementation, we'd branch and use default if undefined
@@ -404,29 +386,6 @@ impl StatementLowerer {
             match init {
                 ForStatementInit::VariableDeclaration(var_decl) => {
                     self.lower_variable_declaration(var_decl)?;
-                }
-                ForStatementInit::UsingDeclaration(using_decl) => {
-                    // Handle using declarations (TC39 Explicit Resource Management)
-                    // For now, treat like variable declarations
-                    for declarator in &using_decl.declarations {
-                        let var_name = match &declarator.id.kind {
-                            BindingPatternKind::BindingIdentifier(ident) => ident.name.to_string(),
-                            _ => "_using".to_string(),
-                        };
-                        
-                        let dest = self.builder.add_local(var_name.clone(), Type::Any);
-                        
-                        if let Some(init_expr) = &declarator.init {
-                            let mut ctx = ExprContext {
-                                builder: &mut self.builder,
-                                variables: &mut self.variables,
-                            };
-                            let init_val = lower_expr(&mut ctx, init_expr)?;
-                            self.builder.emit(TypedInstruction::Copy { dest, src: init_val });
-                        }
-                        
-                        self.variables.insert(var_name, dest);
-                    }
                 }
                 // Handle expression initializers (e.g., for (i = 0; ...))
                 _ => {

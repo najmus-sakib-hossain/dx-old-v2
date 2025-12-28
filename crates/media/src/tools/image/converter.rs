@@ -2,6 +2,7 @@
 //!
 //! Convert between image formats using ImageMagick.
 
+use crate::deps::check_tool_dependency;
 use crate::error::{DxError, Result};
 use crate::tools::ToolOutput;
 use std::path::Path;
@@ -72,6 +73,10 @@ impl ImageFormat {
 /// * `input` - Path to the input image
 /// * `output` - Path to the output image (format determined by extension)
 ///
+/// # Errors
+///
+/// Returns `DxError::MissingDependency` if ImageMagick is not installed.
+///
 /// # Example
 /// ```no_run
 /// use dx_media::tools::image::converter::convert;
@@ -79,6 +84,9 @@ impl ImageFormat {
 /// convert("photo.jpg", "photo.png").unwrap();
 /// ```
 pub fn convert<P: AsRef<Path>>(input: P, output: P) -> Result<ToolOutput> {
+    // Check for ImageMagick dependency
+    check_tool_dependency("image::convert")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 
@@ -155,6 +163,9 @@ pub fn convert_batch<P: AsRef<Path>>(
 
 /// Get image information.
 pub fn get_info<P: AsRef<Path>>(input: P) -> Result<ToolOutput> {
+    // Check for ImageMagick dependency
+    check_tool_dependency("image::convert")?;
+
     let input_path = input.as_ref();
 
     let output = Command::new("magick")
