@@ -56,7 +56,9 @@ impl DataGovProvider {
         }
     }
 
-    /// Get file extension from format
+    /// Get file extension from format.
+    /// Available for future use when generating filenames.
+    #[allow(dead_code)]
     fn get_extension(format: &str) -> &str {
         match format.to_lowercase().as_str() {
             "json" | "geojson" => "json",
@@ -221,8 +223,10 @@ impl ProviderInfo for DataGovProvider {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // API RESPONSE TYPES
+// Fields are read during serde deserialization from API response
 // ═══════════════════════════════════════════════════════════════════════════════
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovResponse {
     success: bool,
@@ -235,6 +239,7 @@ struct DataGovResult {
     results: Vec<DataGovPackage>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovPackage {
     id: String,
@@ -250,6 +255,7 @@ struct DataGovPackage {
     tags: Vec<DataGovTag>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovOrganization {
     #[serde(default)]
@@ -260,6 +266,7 @@ struct DataGovOrganization {
     title: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovResource {
     id: String,
@@ -275,6 +282,7 @@ struct DataGovResource {
     size: Option<u64>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct DataGovTag {
     #[serde(default)]

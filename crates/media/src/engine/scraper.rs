@@ -187,7 +187,7 @@ impl Scraper {
             // Pexels
             r#"https://images\.pexels\.com/photos/\d+/[^"'\s<>]+\.(?:jpe?g|png|webp)"#,
             // Pixabay CDN - format is cdn.pixabay.com/photo/YYYY/MM/DD/HH/MM/name_size.jpg
-            r#"https://cdn\.pixabay\.com/photo/\d+/\d+/\d+/\d+/\d+/[a-zA-Z0-9_-]+_(?:1280|1920|640)\.(?:jpe?g|png|webp)"#,
+            r"https://cdn\.pixabay\.com/photo/\d+/\d+/\d+/\d+/\d+/[a-zA-Z0-9_-]+_(?:1280|1920|640)\.(?:jpe?g|png|webp)",
             // iStockPhoto (appears on Pixabay)
             r#"https://media\.istockphoto\.com/[^"'\s<>]+\.(?:jpe?g|png|webp)"#,
             // Flickr
@@ -296,7 +296,7 @@ impl Scraper {
                 if let Some(last) = segments.last() {
                     // Clean up the filename
                     let name =
-                        last.split('.').next().unwrap_or(last).replace('-', " ").replace('_', " ");
+                        last.split('.').next().unwrap_or(last).replace(['-', '_'], " ");
                     if !name.is_empty() && name.len() < 100 {
                         return format!("IMG {}", name);
                     }

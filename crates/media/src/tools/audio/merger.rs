@@ -98,7 +98,7 @@ fn concatenate_audio<P: AsRef<Path>>(inputs: &[P], output: &Path) -> Result<Tool
 
     let list_content: String = inputs
         .iter()
-        .map(|p| format!("file '{}'", p.as_ref().to_string_lossy().replace("'", "'\\''")))
+        .map(|p| format!("file '{}'", p.as_ref().to_string_lossy().replace('\'', "'\\''")))
         .collect::<Vec<_>>()
         .join("\n");
 

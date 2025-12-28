@@ -827,8 +827,10 @@ dependencies = [
  "dx-pkg-cache",
  "dx-pkg-core",
  "dx-pkg-install",
+ "dx-pkg-npm",
  "dx-pkg-registry",
  "dx-pkg-resolve",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

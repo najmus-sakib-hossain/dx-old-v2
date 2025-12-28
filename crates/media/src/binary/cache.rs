@@ -40,6 +40,8 @@ impl Default for BinaryCacheConfig {
 }
 
 /// Cache entry metadata.
+/// Fields are used for cache management and may be accessed in future features.
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct CacheMetadata {
     /// Content hash (key).

@@ -9,7 +9,6 @@
 use image::{ImageFormat, ImageReader};
 
 use crate::tools::ToolOutput;
-use std::collections::HashMap;
 use std::path::Path;
 
 /// Native image format conversion.

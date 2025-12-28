@@ -219,10 +219,9 @@ pub fn test_rar_with_password<P: AsRef<Path>>(
         if result.status.success() {
             return Ok(ToolOutput::success("Archive integrity OK")
                 .with_metadata("valid", "true".to_string()));
-        } else {
-            return Ok(ToolOutput::success("Archive integrity FAILED")
-                .with_metadata("valid", "false".to_string()));
         }
+        return Ok(ToolOutput::success("Archive integrity FAILED")
+            .with_metadata("valid", "false".to_string()));
     }
 
     // Try 7z
@@ -340,7 +339,7 @@ pub fn rar_is_encrypted<P: AsRef<Path>>(input: P) -> Result<bool> {
         let stderr = String::from_utf8_lossy(&result.stderr);
 
         // Check for encryption indicators
-        if output.contains("*") || stderr.contains("password") || stderr.contains("encrypted") {
+        if output.contains('*') || stderr.contains("password") || stderr.contains("encrypted") {
             return Ok(true);
         }
     }

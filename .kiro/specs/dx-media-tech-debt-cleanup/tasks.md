@@ -85,48 +85,48 @@ Systematic cleanup of ~500 warnings in dx-media crate through documentation addi
     - File: `src/tools/image/native.rs`
     - _Requirements: 3.3_
 
-- [ ] 7. Add documentation to public constants
-  - [ ] 7.1 Document icon size constants
+- [x] 7. Add documentation to public constants
+  - [x] 7.1 Document icon size constants
     - Add `///` comments for IOS_SIZES, ANDROID_SIZES, WINDOWS_SIZES
     - File: `src/tools/image/icons.rs`
     - _Requirements: 4.1_
 
-- [ ] 8. Checkpoint - Verify documentation progress
+- [x] 8. Checkpoint - Verify documentation progress
   - Run `cargo doc -p dx-media --no-deps 2>&1 | grep -c "warning:"` to check remaining doc warnings
   - Run `cargo test -p dx-media` to ensure no regressions
   - _Requirements: 8.1, 9.1_
 
-- [ ] 9. Fix clippy warnings
-  - [ ] 9.1 Fix return_self_not_must_use warnings
+- [x] 9. Fix clippy warnings
+  - [x] 9.1 Fix return_self_not_must_use warnings
     - Add `#[must_use]` attribute to builder methods that return Self
     - Search for methods returning `-> Self` and add attribute
     - _Requirements: 5.4_
-  - [ ] 9.2 Fix needless_pass_by_value warnings
+  - [x] 9.2 Fix needless_pass_by_value warnings
     - Change function parameters from owned to borrowed where appropriate
     - Use `cargo clippy --fix` suggestions as guide
     - _Requirements: 5.1_
-  - [ ] 9.3 Fix format_push_string warnings
+  - [x] 9.3 Fix format_push_string warnings
     - Replace `string.push_str(&format!(...))` with `write!(string, ...)`
     - _Requirements: 5.2_
-  - [ ] 9.4 Fix single_char_pattern warnings
+  - [x] 9.4 Fix single_char_pattern warnings
     - Replace `str.contains("x")` with `str.contains('x')` for single characters
     - _Requirements: 5.3_
 
-- [ ] 10. Handle dead code
-  - [ ] 10.1 Add allow attribute to MultiStageProgress and ConsoleProgress
+- [x] 10. Handle dead code
+  - [x] 10.1 Add allow attribute to MultiStageProgress and ConsoleProgress
     - Add `#[allow(dead_code)]` with comment explaining these are utility structs for future CLI use
     - File: `src/core/progress.rs`
     - _Requirements: 6.1, 6.2, 6.4_
-  - [ ] 10.2 Clean up GitHub provider unused fields
+  - [x] 10.2 Clean up GitHub provider unused fields
     - Review struct fields, add `#[allow(dead_code)]` with justification for API response fields
     - File: `src/providers/github.rs`
     - _Requirements: 6.3, 7.1_
-  - [ ] 10.3 Clean up DataGov provider unused fields
+  - [x] 10.3 Clean up DataGov provider unused fields
     - Review struct fields, add `#[allow(dead_code)]` with justification for API response fields
     - File: `src/providers/datagov.rs`
     - _Requirements: 6.3, 7.2_
 
-- [ ] 11. Final verification checkpoint
+- [-] 11. Final verification checkpoint
   - Run `cargo test -p dx-media` - all 557 tests must pass
   - Run `cargo clippy -p dx-media` - zero warnings
   - Run `cargo doc -p dx-media --no-deps` - no warnings

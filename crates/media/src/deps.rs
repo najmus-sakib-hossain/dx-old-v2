@@ -260,7 +260,7 @@ pub fn check_all_dependencies() -> DependencyReport {
 /// The `DependencyInfo` if found, or `None` if no dependency is required.
 #[must_use]
 pub fn find_dependency_for_tool(tool_name: &str) -> Option<&'static DependencyInfo> {
-    DEPENDENCIES.iter().find(|dep| dep.required_by.iter().any(|t| *t == tool_name))
+    DEPENDENCIES.iter().find(|dep| dep.required_by.contains(&tool_name))
 }
 
 /// Check if a specific tool's dependency is available.

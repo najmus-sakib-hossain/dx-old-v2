@@ -121,7 +121,7 @@ pub fn compress_to_size<P: AsRef<Path>>(input: P, output: P, target_kb: u64) -> 
     let mut best_quality = 50u8;
 
     while low <= high {
-        let mid = (low + high) / 2;
+        let mid = u8::midpoint(low, high);
 
         // Try this quality
         let temp_output = output_path.with_extension("temp.jpg");

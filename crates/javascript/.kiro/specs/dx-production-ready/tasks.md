@@ -124,7 +124,7 @@ This implementation plan fixes all compilation errors, failing tests, and makes 
 
 ### Phase 4: Implement Missing Functionality
 
-- [-] 10. Implement Source Map Generation
+- [x] 10. Implement Source Map Generation
   - [x] 10.1 Add sourcemap crate dependency
     - Add `sourcemap = "8"` to dx-bundle-pipeline Cargo.toml
     - _Requirements: 8.2_
@@ -137,39 +137,39 @@ This implementation plan fixes all compilation errors, failing tests, and makes 
     - Replace `source_map: None` with actual source map
     - Return source map alongside compiled code
     - _Requirements: 8.2_
-  - [ ] 10.4 Write property test for source map validity
+  - [x] 10.4 Write property test for source map validity
     - **Property 2: Bundler Output Validity (source maps)**
     - **Validates: Requirements 8.2**
 
-- [ ] 11. Implement Import Rewriting
-  - [ ] 11.1 Implement rewrite_imports function
+- [x] 11. Implement Import Rewriting
+  - [x] 11.1 Implement rewrite_imports function
     - Parse import statements from source
     - Replace import paths based on resolution map
     - Handle relative and absolute paths
     - _Requirements: 8.3_
-  - [ ] 11.2 Handle edge cases
+  - [x] 11.2 Handle edge cases
     - Dynamic imports
     - Re-exports
     - Namespace imports
     - _Requirements: 8.3_
-  - [ ] 11.3 Write property test for import rewriting
+  - [x] 11.3 Write property test for import rewriting
     - **Property 2: Bundler Output Validity (imports)**
     - **Validates: Requirements 8.3**
 
-- [ ] 12. Checkpoint - Verify implementations work
+- [x] 12. Checkpoint - Verify implementations work
   - Test source map generation with sample file
   - Test import rewriting with sample imports
   - Verify bundled output is valid JavaScript
 
 ### Phase 5: E2E Testing
 
-- [ ] 13. Create E2E Test Infrastructure
-  - [ ] 13.1 Set up E2E test directory
+- [x] 13. Create E2E Test Infrastructure
+  - [x] 13.1 Set up E2E test directory
     - Create `tests/e2e/` directory structure
     - Add test utilities for temp directories
     - Add test utilities for running dx commands
     - _Requirements: 6.5_
-  - [ ] 13.2 Create package installation tests
+  - [x] 13.2 Create package installation tests
     - Test installing `lodash`
     - Test installing `react`
     - Test installing `typescript`

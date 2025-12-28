@@ -181,7 +181,7 @@ fn build_atempo_filter(factor: f32, maintain_pitch: bool) -> String {
     let mut remaining = factor;
     let mut filters = Vec::new();
 
-    if remaining < 0.5 || remaining > 2.0 {
+    if !(0.5..=2.0).contains(&remaining) {
         // For extreme speeds outside atempo range
         while remaining > 2.0 {
             filters.push("atempo=2.0".to_string());

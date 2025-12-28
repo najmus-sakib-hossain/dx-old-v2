@@ -208,7 +208,7 @@ fn convert_with_chrome(
             .arg("--disable-gpu")
             .arg("--no-sandbox")
             .arg(format!("--print-to-pdf={}", output.to_string_lossy()))
-            .arg(format!("--print-to-pdf-no-header"))
+            .arg("--print-to-pdf-no-header")
             .arg(&input_url);
 
         if let Ok(result) = cmd.output() {

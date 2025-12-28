@@ -213,6 +213,8 @@ impl ProviderInfo for GitHubProvider {
 // API RESPONSE TYPES
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// Fields are read during serde deserialization from API response
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct GitHubSearchResponse {
     total_count: u64,
@@ -220,6 +222,8 @@ struct GitHubSearchResponse {
     items: Vec<GitHubCodeItem>,
 }
 
+// Fields are read during serde deserialization from API response
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct GitHubCodeItem {
     name: String,

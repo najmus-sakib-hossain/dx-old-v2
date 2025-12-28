@@ -80,7 +80,7 @@ impl Provider for CatApiProvider {
         let assets: Vec<MediaAsset> = cats
             .into_iter()
             .enumerate()
-            .map(|(idx, cat)| {
+            .filter_map(|(idx, cat)| {
                 let breeds = cat.breeds.unwrap_or_default();
                 let breed_name =
                     breeds.first().map(|b| b.name.clone()).unwrap_or_else(|| "Cat".to_string());
@@ -104,7 +104,6 @@ impl Provider for CatApiProvider {
                     .dimensions(cat.width.unwrap_or(0) as u32, cat.height.unwrap_or(0) as u32)
                     .try_build()
             })
-            .flatten()
             .collect();
 
         let total = assets.len();

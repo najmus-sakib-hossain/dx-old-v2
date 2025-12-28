@@ -471,7 +471,7 @@ impl ProviderRegistry {
         for name in circuit_open_providers {
             provider_errors.push((
                 name.clone(),
-                format!("Circuit breaker open - provider temporarily disabled"),
+                "Circuit breaker open - provider temporarily disabled".to_string(),
             ));
         }
 

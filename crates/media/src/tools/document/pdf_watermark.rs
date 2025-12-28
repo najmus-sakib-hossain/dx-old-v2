@@ -141,7 +141,7 @@ fn create_watermark_pdf(text: &str, options: &WatermarkOptions) -> Result<std::p
 
     // Generate PostScript for watermark
     let ps_content = format!(
-        r#"%!PS-Adobe-3.0
+        r"%!PS-Adobe-3.0
 <<
   /PageSize [612 792]
 >> setpagedevice
@@ -157,7 +157,7 @@ gsave
 grestore
 
 showpage
-"#,
+",
         options.font_size, options.opacity, options.rotation, text
     );
 
@@ -280,7 +280,7 @@ fn watermark_with_gs(
 
     // Create PostScript overlay command
     let ps_overlay = format!(
-        r#"
+        r"
         << /EndPage {{
             2 eq {{ pop false }}
             {{
@@ -295,7 +295,7 @@ fn watermark_with_gs(
                 true
             }} ifelse
         }} bind >> setpagedevice
-        "#,
+        ",
         options.opacity, options.font_size, options.rotation, text
     );
 

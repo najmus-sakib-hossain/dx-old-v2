@@ -73,7 +73,7 @@ fn generate_v1() -> String {
 
     // Generate pseudo-random node
     let node: [u8; 6] = [
-        ((timestamp >> 0) & 0xff) as u8,
+        (timestamp & 0xff) as u8,
         ((timestamp >> 8) & 0xff) as u8,
         ((timestamp >> 16) & 0xff) as u8,
         ((timestamp >> 24) & 0xff) as u8,

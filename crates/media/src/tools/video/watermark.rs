@@ -152,7 +152,7 @@ pub fn add_text_watermark_with_options<P: AsRef<Path>>(
     }
 
     // Escape text for FFmpeg
-    let escaped_text = options.text.replace("'", "\\'").replace(":", "\\:");
+    let escaped_text = options.text.replace('\'', "\\'").replace(':', "\\:");
 
     let position = options.position.to_drawtext_position(options.padding);
     let alpha = (options.opacity * 255.0) as u8;
@@ -273,7 +273,7 @@ pub fn add_image_watermark_with_options<P: AsRef<Path>>(
     let mut cmd = Command::new("ffmpeg");
     cmd.arg("-y").arg("-i").arg(input_path).arg("-i").arg(watermark_path);
 
-    if filter.contains("[") {
+    if filter.contains('[') {
         cmd.arg("-filter_complex").arg(&filter);
     } else {
         cmd.arg("-filter_complex").arg(&filter);

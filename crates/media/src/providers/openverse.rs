@@ -59,7 +59,7 @@ impl OpenverseProvider {
         let assets: Vec<MediaAsset> = api_response
             .results
             .into_iter()
-            .map(|item| {
+            .filter_map(|item| {
                 let license = Self::parse_license(&item.license, &item.license_version);
 
                 MediaAsset::builder()
@@ -77,7 +77,6 @@ impl OpenverseProvider {
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
                     .try_build()
             })
-            .flatten()
             .collect();
 
         Ok(SearchResult {
@@ -112,7 +111,7 @@ impl OpenverseProvider {
         let assets: Vec<MediaAsset> = api_response
             .results
             .into_iter()
-            .map(|item| {
+            .filter_map(|item| {
                 let license = Self::parse_license(&item.license, &item.license_version);
 
                 MediaAsset::builder()
@@ -129,7 +128,6 @@ impl OpenverseProvider {
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
                     .try_build()
             })
-            .flatten()
             .collect();
 
         Ok(SearchResult {

@@ -83,7 +83,7 @@ impl AudioEffect {
                 format!("aecho=0.8:0.88:{}:{}", (delay * 1000.0) as u32, decay)
             }
             AudioEffect::Reverb { room_size: _, damping: _ } => {
-                format!("aecho=0.8:0.9:1000|1800:0.3|0.25,highpass=f=200")
+                "aecho=0.8:0.9:1000|1800:0.3|0.25,highpass=f=200".to_string()
             }
             AudioEffect::LowPass(freq) => format!("lowpass=f={}", freq),
             AudioEffect::HighPass(freq) => format!("highpass=f={}", freq),

@@ -54,6 +54,10 @@ impl ProgressTracker {
 }
 
 /// A multi-stage progress tracker that aggregates progress from multiple stages.
+///
+/// This struct is available for future CLI progress display use.
+/// It provides weighted progress tracking across multiple stages.
+#[allow(dead_code)]
 pub struct MultiStageProgress {
     /// Stage weights (for weighted progress calculation).
     weights: Vec<f32>,
@@ -142,6 +146,10 @@ impl MultiStageProgress {
 }
 
 /// A simple progress bar for console output.
+///
+/// This struct is available for future CLI progress display use.
+/// It provides a visual progress bar for terminal output.
+#[allow(dead_code)]
 pub struct ConsoleProgress {
     /// Width of the progress bar in characters.
     width: usize,

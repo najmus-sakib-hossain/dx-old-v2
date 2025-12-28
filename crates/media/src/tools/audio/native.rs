@@ -6,7 +6,6 @@
 //! Enable with the `audio-core` feature flag for decoding.
 //! Enable with the `audio-tags` feature flag for metadata editing.
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use crate::tools::ToolOutput;

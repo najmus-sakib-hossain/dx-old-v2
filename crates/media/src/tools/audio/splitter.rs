@@ -212,7 +212,7 @@ fn split_by_silence(
     }
 
     // Split at midpoints of silence gaps
-    let timestamps: Vec<f64> = silences.iter().map(|s| (s.start + s.end) / 2.0).collect();
+    let timestamps: Vec<f64> = silences.iter().map(|s| f64::midpoint(s.start, s.end)).collect();
 
     split_at_timestamps(input, output_dir, &timestamps, options)
 }

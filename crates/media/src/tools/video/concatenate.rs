@@ -147,7 +147,7 @@ fn concat_demuxer<P: AsRef<Path>>(
                 .unwrap_or_else(|_| path.to_path_buf())
         };
         // Escape single quotes in path
-        let escaped = abs_path.to_string_lossy().replace("'", "'\\''");
+        let escaped = abs_path.to_string_lossy().replace('\'', "'\\''");
         list_content.push_str(&format!("file '{}'\n", escaped));
     }
 

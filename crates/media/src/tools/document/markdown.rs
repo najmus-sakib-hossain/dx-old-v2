@@ -40,7 +40,7 @@ impl MarkdownOptions {
 }
 
 /// Default CSS for markdown HTML output.
-const DEFAULT_CSS: &str = r#"
+const DEFAULT_CSS: &str = r"
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
     line-height: 1.6;
@@ -94,7 +94,7 @@ img {
 a {
     color: #0366d6;
 }
-"#;
+";
 
 /// Convert markdown to HTML.
 ///
@@ -177,7 +177,6 @@ fn convert_markdown(markdown: &str) -> String {
     let mut html = String::new();
     let mut in_code_block = false;
     let mut in_list = false;
-    let mut code_lang = String::new();
 
     for line in markdown.lines() {
         // Code blocks
@@ -186,7 +185,7 @@ fn convert_markdown(markdown: &str) -> String {
                 html.push_str("</code></pre>\n");
                 in_code_block = false;
             } else {
-                code_lang = line[3..].trim().to_string();
+                let code_lang = line[3..].trim();
                 html.push_str(&format!("<pre><code class=\"language-{}\">", code_lang));
                 in_code_block = true;
             }
@@ -211,17 +210,17 @@ fn convert_markdown(markdown: &str) -> String {
 
         // Headers
         if line.starts_with("######") {
-            html.push_str(&format!("<h6>{}</h6>\n", process_inline(&line[6..].trim())));
+            html.push_str(&format!("<h6>{}</h6>\n", process_inline(line[6..].trim())));
         } else if line.starts_with("#####") {
-            html.push_str(&format!("<h5>{}</h5>\n", process_inline(&line[5..].trim())));
+            html.push_str(&format!("<h5>{}</h5>\n", process_inline(line[5..].trim())));
         } else if line.starts_with("####") {
-            html.push_str(&format!("<h4>{}</h4>\n", process_inline(&line[4..].trim())));
+            html.push_str(&format!("<h4>{}</h4>\n", process_inline(line[4..].trim())));
         } else if line.starts_with("###") {
-            html.push_str(&format!("<h3>{}</h3>\n", process_inline(&line[3..].trim())));
+            html.push_str(&format!("<h3>{}</h3>\n", process_inline(line[3..].trim())));
         } else if line.starts_with("##") {
-            html.push_str(&format!("<h2>{}</h2>\n", process_inline(&line[2..].trim())));
+            html.push_str(&format!("<h2>{}</h2>\n", process_inline(line[2..].trim())));
         } else if line.starts_with('#') {
-            html.push_str(&format!("<h1>{}</h1>\n", process_inline(&line[1..].trim())));
+            html.push_str(&format!("<h1>{}</h1>\n", process_inline(line[1..].trim())));
         }
         // Horizontal rule
         else if line.trim() == "---" || line.trim() == "***" || line.trim() == "___" {
@@ -231,7 +230,7 @@ fn convert_markdown(markdown: &str) -> String {
         else if line.starts_with('>') {
             html.push_str(&format!(
                 "<blockquote>{}</blockquote>\n",
-                process_inline(&line[1..].trim())
+                process_inline(line[1..].trim())
             ));
         }
         // Unordered list

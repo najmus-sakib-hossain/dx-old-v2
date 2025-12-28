@@ -124,7 +124,7 @@ pub fn burn_subtitles_with_style<P: AsRef<Path>>(
     }
 
     // Escape path for FFmpeg filter (Windows paths need special handling)
-    let sub_path_str = subtitles_path.to_string_lossy().replace("\\", "/").replace(":", "\\:");
+    let sub_path_str = subtitles_path.to_string_lossy().replace('\\', "/").replace(':', "\\:");
 
     // Build subtitle filter
     let filter = format!(
@@ -136,7 +136,7 @@ pub fn burn_subtitles_with_style<P: AsRef<Path>>(
         style.outline_color,
         style.outline_width,
         style.shadow,
-        if style.bold { 1 } else { 0 },
+        i32::from(style.bold),
         style.margin_bottom
     );
 

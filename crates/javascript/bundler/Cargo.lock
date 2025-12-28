@@ -450,6 +450,7 @@ version = "0.1.0"
 dependencies = [
  "dx-bundle-core",
  "dx-bundle-delta",
+ "proptest",
  "serde_json",
  "sourcemap",
 ]
@@ -487,6 +488,7 @@ dependencies = [
  "oxc_ast",
  "oxc_parser",
  "oxc_span",
+ "proptest",
  "regex-lite",
  "thiserror",
 ]

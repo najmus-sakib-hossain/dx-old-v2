@@ -289,7 +289,7 @@ fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (u32, u32, u32) {
 
     let max = r.max(g).max(b);
     let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
+    let l = f64::midpoint(max, min);
 
     if max == min {
         return (0, 0, (l * 100.0) as u32);

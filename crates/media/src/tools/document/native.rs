@@ -5,7 +5,6 @@
 //!
 //! Enable with the `document-core` feature flag.
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use crate::tools::ToolOutput;

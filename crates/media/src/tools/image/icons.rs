@@ -7,10 +7,16 @@ use crate::tools::ToolOutput;
 use std::path::Path;
 use std::process::Command;
 
-/// Standard icon sizes.
+/// Standard favicon sizes in pixels (16x16, 32x32, 48x48).
 pub const FAVICON_SIZES: &[u32] = &[16, 32, 48];
+
+/// Standard iOS app icon sizes in pixels for various device resolutions.
 pub const IOS_SIZES: &[u32] = &[57, 60, 72, 76, 114, 120, 144, 152, 167, 180];
+
+/// Standard Android app icon sizes in pixels for various screen densities.
 pub const ANDROID_SIZES: &[u32] = &[36, 48, 72, 96, 144, 192, 512];
+
+/// Standard Windows tile icon sizes in pixels for Start menu tiles.
 pub const WINDOWS_SIZES: &[u32] = &[70, 150, 310];
 
 /// Generate a single icon size.

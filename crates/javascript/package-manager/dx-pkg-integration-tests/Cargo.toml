@@ -1,7 +1,7 @@
 [package]
 name = "dx-pkg-integration-tests"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 
 [dependencies]
 dx-pkg-install = { path = "../dx-pkg-install" }
@@ -9,5 +9,7 @@ dx-pkg-cache = { path = "../dx-pkg-cache" }
 dx-pkg-registry = { path = "../dx-pkg-registry" }
 dx-pkg-core = { path = "../dx-pkg-core" }
 dx-pkg-resolve = { path = "../dx-pkg-resolve" }
+dx-pkg-npm = { path = "../dx-pkg-npm" }
 tokio = { version = "1.35", features = ["full", "test-util"] }
 tempfile = "3.8"
+serde_json = "1.0"

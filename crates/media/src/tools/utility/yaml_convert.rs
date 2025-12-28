@@ -214,6 +214,7 @@ fn json_to_yaml_simple(json: &str) -> Result<String> {
 }
 
 /// Simple YAML to JSON conversion.
+#[allow(unused_assignments)]
 fn yaml_to_json_simple(yaml: &str) -> Result<String> {
     // This is a very basic implementation
     // For proper YAML parsing, use the serde_yaml crate

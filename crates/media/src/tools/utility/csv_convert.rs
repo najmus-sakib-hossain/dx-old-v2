@@ -149,7 +149,7 @@ pub fn csv_to_markdown<P: AsRef<Path>>(input: P, output: P) -> Result<ToolOutput
     markdown.push_str(" |\n");
 
     // Separator
-    markdown.push_str("|");
+    markdown.push('|');
     for _ in &rows[0] {
         markdown.push_str(" --- |");
     }
@@ -241,9 +241,8 @@ fn parse_csv(content: &str, options: &CsvOptions) -> Result<Vec<Vec<String>>> {
                 // Escaped quote
                 current_field.push(options.quote);
                 continue;
-            } else {
-                in_quotes = false;
             }
+            in_quotes = false;
         }
 
         if c == options.quote {
