@@ -113,7 +113,8 @@ mod tests {
                 for (i, (written, original)) in written_chunks.iter().zip(chunk_bytes.iter()).enumerate() {
                     prop_assert_eq!(&written[..], &original[..], "Chunk {} content should match", i);
                 }
-            });
+                Ok(())
+            })?;
         }
 
         /// Property 9: Total bytes written SHALL equal total bytes read.
@@ -143,7 +144,8 @@ mod tests {
                     total_bytes,
                     "Total written bytes should equal total source bytes"
                 );
-            });
+                Ok(())
+            })?;
         }
 
         /// Property 9: tee() SHALL create two streams with identical content.
@@ -184,7 +186,8 @@ mod tests {
                     prop_assert_eq!(&c1[..], &original[..], "Stream1 chunk {} should match", i);
                     prop_assert_eq!(&c2[..], &original[..], "Stream2 chunk {} should match", i);
                 }
-            });
+                Ok(())
+            })?;
         }
     }
 }

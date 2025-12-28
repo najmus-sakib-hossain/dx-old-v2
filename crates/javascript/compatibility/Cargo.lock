@@ -849,6 +849,7 @@ dependencies = [
 name = "dx-js-compatibility"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "criterion",
  "dx-compat-bun",
  "dx-compat-compile",

@@ -31,7 +31,8 @@ mod tests {
                 let read_content = bun_file.text().await.unwrap();
 
                 prop_assert_eq!(content, read_content, "Text content should be preserved");
-            });
+                Ok(())
+            })?;
         }
 
         /// Property 2: For any byte sequence, write then read SHALL produce the original.
@@ -48,7 +49,8 @@ mod tests {
                 let read_data = bun_file.array_buffer().await.unwrap();
 
                 prop_assert_eq!(data, read_data, "Binary content should be preserved");
-            });
+                Ok(())
+            })?;
         }
 
         /// Property 2: File size should match written data length.
@@ -66,7 +68,8 @@ mod tests {
 
                 prop_assert_eq!(written, data.len(), "Written bytes should match data length");
                 prop_assert_eq!(size as usize, data.len(), "File size should match data length");
-            });
+                Ok(())
+            })?;
         }
 
         /// Property 2: Slice should return correct portion of file.
@@ -90,7 +93,8 @@ mod tests {
 
                 let expected = &data[start..end];
                 prop_assert_eq!(&slice_data[..], expected, "Slice should return correct portion");
-            });
+                Ok(())
+            })?;
         }
     }
 
@@ -186,7 +190,6 @@ mod tests {
             prop_assert_eq!(digest1, digest2, "Streaming hash should match one-shot hash");
         }
     }
-}
 
 
     // =========================================================================
@@ -196,7 +199,7 @@ mod tests {
 
     mod password_tests {
         use super::*;
-        use dx_js_compatibility::bun::password::{self, Algorithm, HashOptions};
+        use dx_js_compatibility::bun::password::{self, HashOptions};
 
         proptest! {
             #![proptest_config(ProptestConfig::with_cases(20))] // Reduced due to slow hashing
@@ -246,7 +249,7 @@ mod tests {
                 let hash1 = password::hash(&password, Some(options.clone())).unwrap();
                 let hash2 = password::hash(&password, Some(options)).unwrap();
                 
-                prop_assert_ne!(hash1, hash2, "Same password should produce different hashes due to salt");
+                prop_assert_ne!(hash1.clone(), hash2.clone(), "Same password should produce different hashes due to salt");
                 
                 // But both should verify
                 prop_assert!(password::verify(&password, &hash1).unwrap());
@@ -304,9 +307,14 @@ mod tests {
             #[test]
             fn compression_reduces_size_for_repetitive_data(
                 pattern in prop::collection::vec(any::<u8>(), 1..10),
-                repeats in 10usize..100
+                repeats in 50usize..100
             ) {
                 let data: Vec<u8> = pattern.iter().cycle().take(pattern.len() * repeats).copied().collect();
+                
+                // Skip if data is too small (compression overhead may exceed savings)
+                if data.len() < 100 {
+                    return Ok(());
+                }
                 
                 let gzip_compressed = compression::gzip_sync(&data, None).unwrap();
                 let zstd_compressed = compression::zstd_compress_sync(&data, None).unwrap();

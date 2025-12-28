@@ -1802,3 +1802,145 @@ proptest! {
             "Version should remain consistent after regeneration");
     }
 }
+
+
+// ============================================================================
+// Property 1: Task Dependency Ordering
+// Validates: Requirements 5.1, 5.4
+// For any task graph with dependencies, when executing a task T that depends
+// on tasks D1, D2, ..., Dn, all dependency tasks SHALL be marked as completed
+// before T begins execution.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(proptest_config())]
+
+    /// Property 1: Task execution respects dependency ordering
+    /// For any task graph, a task cannot execute until all its dependencies are completed.
+    #[test]
+    fn prop_task_dependency_ordering(
+        task_count in 2usize..8,
+        edge_density in 0.1f64..0.4
+    ) {
+        use crate::btg::BtgSerializer;
+        use crate::executor::TaskExecutor;
+
+        // Create tasks with platform-independent echo commands
+        let tasks: Vec<_> = (0..task_count)
+            .map(|i| TaskData {
+                name: format!("task-{}", i),
+                package_idx: i as u32,
+                command: format!("echo task-{}", i),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: true,
+            })
+            .collect();
+
+        // Generate random DAG edges (only forward edges to avoid cycles)
+        let mut edges = Vec::new();
+        for i in 0..task_count {
+            for j in (i + 1)..task_count {
+                if rand::random::<f64>() < edge_density {
+                    edges.push((i as u32, j as u32));
+                }
+            }
+        }
+
+        let topo_order: Vec<_> = (0..task_count as u32).collect();
+
+        let mut data = TaskGraphData {
+            tasks,
+            dependency_edges: edges.clone(),
+            topological_order: topo_order,
+            parallel_groups: Vec::new(),
+        };
+        data.compute_parallel_groups();
+
+        // Serialize and load into executor
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+
+        // For each task with dependencies, verify it cannot execute before deps
+        for (from, to) in &edges {
+            // Reset executor state
+            executor.reset();
+
+            // Try to execute 'to' without completing 'from' - should fail
+            let result = executor.execute(*to);
+            prop_assert!(result.is_err(),
+                "Task {} should not execute before dependency {} is completed",
+                to, from);
+
+            // Now complete the dependency
+            executor.mark_completed(*from);
+
+            // Check if all dependencies of 'to' are now completed
+            let all_deps_complete = edges.iter()
+                .filter(|(_, t)| *t == *to)
+                .all(|(f, _)| executor.is_completed(*f));
+
+            if all_deps_complete {
+                // Now 'to' should be executable
+                let result = executor.execute(*to);
+                prop_assert!(result.is_ok(),
+                    "Task {} should execute after all dependencies are completed", to);
+            }
+        }
+    }
+
+    /// Property 1 (continued): Parallel tasks have no dependencies between them
+    #[test]
+    fn prop_parallel_tasks_independent(
+        task_count in 3usize..10
+    ) {
+        use crate::btg::BtgSerializer;
+        use crate::executor::TaskExecutor;
+
+        // Create a simple chain: 0 -> 1 -> 2 -> ...
+        let tasks: Vec<_> = (0..task_count)
+            .map(|i| TaskData {
+                name: format!("task-{}", i),
+                package_idx: i as u32,
+                command: format!("echo task-{}", i),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: true,
+            })
+            .collect();
+
+        let edges: Vec<_> = (0..task_count.saturating_sub(1))
+            .map(|i| (i as u32, (i + 1) as u32))
+            .collect();
+
+        let topo_order: Vec<_> = (0..task_count as u32).collect();
+
+        let mut data = TaskGraphData {
+            tasks,
+            dependency_edges: edges,
+            topological_order: topo_order,
+            parallel_groups: Vec::new(),
+        };
+        data.compute_parallel_groups();
+
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+
+        // In a chain, only task 0 should be initially parallel (no dependencies)
+        let parallel = executor.parallel_tasks();
+        prop_assert_eq!(parallel.len(), 1,
+            "Chain should have exactly one initially parallel task");
+        prop_assert_eq!(parallel[0], 0,
+            "First task in chain should be the only initially parallel task");
+
+        // After completing task 0, only task 1 should be parallel
+        executor.mark_completed(0);
+        let parallel = executor.parallel_tasks();
+        prop_assert_eq!(parallel.len(), 1,
+            "After completing task 0, only task 1 should be parallel");
+        prop_assert_eq!(parallel[0], 1,
+            "Task 1 should be parallel after task 0 completes");
+    }
+}

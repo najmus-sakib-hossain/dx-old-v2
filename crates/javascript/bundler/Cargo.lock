@@ -440,6 +440,7 @@ version = "0.1.0"
 dependencies = [
  "memmap2",
  "num_cpus",
+ "proptest",
  "rayon",
 ]
 

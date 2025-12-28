@@ -90,9 +90,13 @@ proptest = "1.4"
 criterion = { version = "0.5", features = ["html_reports"] }
 tokio = { version = "1.41", features = ["rt-multi-thread", "macros"] }
 tempfile = "3.14"
+bytes = "1.5"
 dx-compat-compile = { path = "crates/dx-compat-compile" }
 dx-compat-macro = { path = "crates/dx-compat-macro" }
 dx-compat-hmr = { path = "crates/dx-compat-hmr" }
+dx-compat-plugin = { path = "crates/dx-compat-plugin" }
+dx-compat-sqlite = { path = "crates/dx-compat-sqlite" }
+dx-compat-html = { path = "crates/dx-compat-html" }
 parking_lot = "0.12"
 
 [[bench]]

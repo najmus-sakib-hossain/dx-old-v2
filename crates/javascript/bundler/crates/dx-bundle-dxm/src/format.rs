@@ -64,6 +64,36 @@ impl DxmHeader {
         }
     }
     
+    /// Safe accessor for export_count (avoids unaligned reference)
+    #[inline]
+    pub fn export_count(&self) -> u32 {
+        self.export_count
+    }
+    
+    /// Safe accessor for import_patch_count (avoids unaligned reference)
+    #[inline]
+    pub fn import_patch_count(&self) -> u32 {
+        self.import_patch_count
+    }
+    
+    /// Safe accessor for body_len (avoids unaligned reference)
+    #[inline]
+    pub fn body_len(&self) -> u32 {
+        self.body_len
+    }
+    
+    /// Safe accessor for source_hash (avoids unaligned reference)
+    #[inline]
+    pub fn source_hash(&self) -> u64 {
+        self.source_hash
+    }
+    
+    /// Safe accessor for body_offset (avoids unaligned reference)
+    #[inline]
+    pub fn body_offset(&self) -> u32 {
+        self.body_offset
+    }
+    
     pub fn to_bytes(&self) -> [u8; 32] {
         let mut bytes = [0u8; 32];
         bytes[0..4].copy_from_slice(&self.magic);
@@ -124,6 +154,24 @@ impl ExportEntry {
         }
     }
     
+    /// Safe accessor for name_hash (avoids unaligned reference)
+    #[inline]
+    pub fn name_hash(&self) -> u64 {
+        self.name_hash
+    }
+    
+    /// Safe accessor for offset (avoids unaligned reference)
+    #[inline]
+    pub fn offset(&self) -> u32 {
+        self.offset
+    }
+    
+    /// Safe accessor for length (avoids unaligned reference)
+    #[inline]
+    pub fn length(&self) -> u32 {
+        self.length
+    }
+    
     pub fn to_bytes(&self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
         bytes[0..8].copy_from_slice(&self.name_hash.to_le_bytes());
@@ -159,6 +207,24 @@ impl ImportPatchSlot {
     
     pub fn new(offset: u32, length: u16, module_index: u16) -> Self {
         Self { offset, length, module_index }
+    }
+    
+    /// Safe accessor for offset (avoids unaligned reference)
+    #[inline]
+    pub fn offset(&self) -> u32 {
+        self.offset
+    }
+    
+    /// Safe accessor for length (avoids unaligned reference)
+    #[inline]
+    pub fn length(&self) -> u16 {
+        self.length
+    }
+    
+    /// Safe accessor for module_index (avoids unaligned reference)
+    #[inline]
+    pub fn module_index(&self) -> u16 {
+        self.module_index
     }
     
     pub fn to_bytes(&self) -> [u8; 8] {
@@ -331,6 +397,7 @@ pub fn fnv1a_hash(s: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
     
     #[test]
     fn test_header_roundtrip() {
@@ -338,10 +405,11 @@ mod tests {
         let bytes = header.to_bytes();
         let parsed = DxmHeader::from_bytes(&bytes).unwrap();
         
-        assert_eq!(parsed.export_count, 5);
-        assert_eq!(parsed.import_patch_count, 3);
-        assert_eq!(parsed.body_len, 1000);
-        assert_eq!(parsed.source_hash, 0xDEADBEEF);
+        // Use accessor methods to avoid unaligned references
+        assert_eq!(parsed.export_count(), 5);
+        assert_eq!(parsed.import_patch_count(), 3);
+        assert_eq!(parsed.body_len(), 1000);
+        assert_eq!(parsed.source_hash(), 0xDEADBEEF);
     }
     
     #[test]
@@ -367,9 +435,108 @@ mod tests {
         module.add_export("useEffect", 100, 150);
         
         let found = module.find_export("useState").unwrap();
-        assert_eq!(found.offset, 0);
-        assert_eq!(found.length, 100);
+        // Use accessor methods to avoid unaligned references
+        assert_eq!(found.offset(), 0);
+        assert_eq!(found.length(), 100);
         
         assert!(module.find_export("nonexistent").is_none());
+    }
+    
+    // =========================================================================
+    // Property 3: Packed Struct Round-Trip
+    // Validates: Requirements 3.3
+    // For any DxmHeader, ExportEntry, or ImportPatchSlot struct, serializing
+    // to bytes and deserializing back SHALL produce an equivalent struct with
+    // all field values preserved.
+    // =========================================================================
+    
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+        
+        /// Property 3: DxmHeader round-trip preserves all fields
+        #[test]
+        fn prop_header_roundtrip(
+            export_count in 0u32..1000,
+            import_patch_count in 0u32..1000,
+            body_len in 0u32..1_000_000,
+            source_hash in any::<u64>()
+        ) {
+            let header = DxmHeader::new(export_count, import_patch_count, body_len, source_hash);
+            let bytes = header.to_bytes();
+            let parsed = DxmHeader::from_bytes(&bytes).unwrap();
+            
+            prop_assert_eq!(parsed.export_count(), export_count);
+            prop_assert_eq!(parsed.import_patch_count(), import_patch_count);
+            prop_assert_eq!(parsed.body_len(), body_len);
+            prop_assert_eq!(parsed.source_hash(), source_hash);
+        }
+        
+        /// Property 3: ExportEntry round-trip preserves all fields
+        #[test]
+        fn prop_export_entry_roundtrip(
+            name_hash in any::<u64>(),
+            offset in any::<u32>(),
+            length in any::<u32>()
+        ) {
+            let entry = ExportEntry {
+                name_hash,
+                offset,
+                length,
+            };
+            let bytes = entry.to_bytes();
+            let parsed = ExportEntry::from_bytes(&bytes);
+            
+            prop_assert_eq!(parsed.name_hash(), name_hash);
+            prop_assert_eq!(parsed.offset(), offset);
+            prop_assert_eq!(parsed.length(), length);
+        }
+        
+        /// Property 3: ImportPatchSlot round-trip preserves all fields
+        #[test]
+        fn prop_import_patch_roundtrip(
+            offset in any::<u32>(),
+            length in any::<u16>(),
+            module_index in any::<u16>()
+        ) {
+            let slot = ImportPatchSlot::new(offset, length, module_index);
+            let bytes = slot.to_bytes();
+            let parsed = ImportPatchSlot::from_bytes(&bytes);
+            
+            prop_assert_eq!(parsed.offset(), offset);
+            prop_assert_eq!(parsed.length(), length);
+            prop_assert_eq!(parsed.module_index(), module_index);
+        }
+        
+        /// Property 3: DxmModule round-trip preserves all data
+        #[test]
+        fn prop_module_roundtrip(
+            source_hash in any::<u64>(),
+            body in prop::collection::vec(any::<u8>(), 0..1000),
+            export_count in 0usize..10,
+            import_count in 0usize..10
+        ) {
+            let mut module = DxmModule::new(source_hash);
+            
+            // Add exports with sequential offsets
+            for i in 0..export_count {
+                let name = format!("export_{}", i);
+                module.add_export(&name, (i * 100) as u32, 50);
+            }
+            
+            // Add import patches
+            for i in 0..import_count {
+                module.add_import_patch((i * 10) as u32, 5, i as u16);
+            }
+            
+            module.set_body(body.clone());
+            
+            let bytes = module.to_bytes();
+            let parsed = DxmModule::from_bytes(&bytes).unwrap();
+            
+            prop_assert_eq!(parsed.exports.len(), export_count);
+            prop_assert_eq!(parsed.import_patches.len(), import_count);
+            prop_assert_eq!(parsed.body, body);
+            prop_assert_eq!(parsed.header.source_hash(), source_hash);
+        }
     }
 }
