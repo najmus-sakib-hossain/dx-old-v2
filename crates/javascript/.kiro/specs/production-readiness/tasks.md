@@ -334,7 +334,7 @@ This implementation plan addresses 24 requirements to achieve production readine
     - **Property 20: HMR Handler Ordering**
     - **Validates: Requirements 14.5**
 
-- [ ] 15. Checkpoint - Verify bundler and HMR work
+- [-] 15. Checkpoint - Verify bundler and HMR work
   - Test watch mode and HMR
   - Ensure all tests pass, ask the user if questions arise
 

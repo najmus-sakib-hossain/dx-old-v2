@@ -14,6 +14,8 @@ mod model_props;
 mod dx_format_props;
 #[cfg(test)]
 mod reader_props;
+#[cfg(test)]
+mod components_props;
 
 // Re-export commonly used types
 pub use error::{IconError, Result};
