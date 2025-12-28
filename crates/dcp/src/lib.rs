@@ -12,6 +12,7 @@ pub mod context;
 pub mod dispatch;
 pub mod error;
 pub mod protocol;
+pub mod reactor;
 pub mod resource;
 pub mod security;
 pub mod server;
@@ -42,4 +43,8 @@ pub use transport::{
 pub use resource::{
     ResourceContent, ResourceError, ResourceHandler, ResourceInfo, ResourceList,
     ResourceRegistry, SubscriptionId,
+};
+pub use reactor::{
+    create_default_reactor, create_reactor, Completion, EpollReactor, Event, Interest,
+    IocpReactor, IoUringReactor, KqueueReactor, RawFd, Reactor, ReactorConfig, Token,
 };

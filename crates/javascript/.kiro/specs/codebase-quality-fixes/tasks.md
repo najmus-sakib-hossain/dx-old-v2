@@ -329,7 +329,7 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - Gracefully fall back to regular read
     - _Requirements: 15.4_
 
-- [-] 22. Implement Workspace Regeneration
+- [x] 22. Implement Workspace Regeneration
   - [x] 22.1 Detect package.json changes
     - Watch for file modifications
     - Trigger regeneration on change
@@ -344,47 +344,47 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
   - [x] 22.4 Implement incremental regeneration
     - Only process changed files
     - _Requirements: 21.5_
-  - [-] 22.5 Write property test for workspace regeneration idempotence
+  - [x] 22.5 Write property test for workspace regeneration idempotence
     - **Property 17: Workspace Regeneration Idempotence**
     - **Validates: Requirements 21.1, 21.2, 21.3, 21.5**
 
-- [ ] 23. Complete Package Manager Implementation
-  - [ ] 23.1 Implement parallel fetching
+- [x] 23. Complete Package Manager Implementation
+  - [x] 23.1 Implement parallel fetching
     - Fetch multiple packages concurrently
     - _Requirements: 24.1_
-  - [ ] 23.2 Implement SIMD verification
+  - [x] 23.2 Implement SIMD verification
     - Use SIMD for hash verification
     - _Requirements: 24.2_
-  - [ ] 23.3 Implement dependency resolution
+  - [x] 23.3 Implement dependency resolution
     - Resolve version constraints
     - Handle conflicts
     - _Requirements: 24.3_
-  - [ ] 23.4 Implement npm compatibility
+  - [x] 23.4 Implement npm compatibility
     - Support npm registry protocol
     - Parse npm package metadata
     - _Requirements: 24.4_
-  - [ ] 23.5 Implement instant linking
+  - [x] 23.5 Implement instant linking
     - Use reflinks/hardlinks where supported
     - _Requirements: 24.5_
-  - [ ] 23.6 Implement CLI commands
+  - [x] 23.6 Implement CLI commands
     - install, add, remove, update commands
     - _Requirements: 24.6_
-  - [ ] 23.7 Implement version range OR syntax
+  - [x] 23.7 Implement version range OR syntax
     - Parse || in version ranges
     - _Requirements: 24.7_
-  - [ ] 23.8 Write property test for version range OR syntax
+  - [x] 23.8 Write property test for version range OR syntax
     - **Property 18: Version Range OR Syntax**
     - **Validates: Requirements 24.7**
 
-- [ ] 24. Add Reproducible Benchmarks
-  - [ ] 24.1 Create benchmark scripts
+- [-] 24. Add Reproducible Benchmarks
+  - [x] 24.1 Create benchmark scripts
     - Create benchmark.sh for Unix
     - Create benchmark.ps1 for Windows
     - _Requirements: 18.1_
-  - [ ] 24.2 Add comparison benchmarks
+  - [x] 24.2 Add comparison benchmarks
     - Compare against npm, yarn, pnpm, Bun
     - _Requirements: 18.2_
-  - [ ] 24.3 Document benchmark methodology
+  - [-] 24.3 Document benchmark methodology
     - Describe test environment requirements
     - Explain measurement methodology
     - _Requirements: 18.4_

@@ -16,7 +16,7 @@ pub struct WorkspaceManager {
     /// Memory-mapped manifest data
     mmap: Option<Mmap>,
     /// Parsed workspace data (for non-mmap access)
-    data: Option<WorkspaceData>,
+    pub data: Option<WorkspaceData>,
     /// Path to manifest file
     manifest_path: Option<PathBuf>,
     /// Package name to index lookup
@@ -24,7 +24,7 @@ pub struct WorkspaceManager {
     /// Workspace root directory
     workspace_root: Option<PathBuf>,
     /// Cached hashes of package.json files for change detection
-    package_json_hashes: rustc_hash::FxHashMap<PathBuf, PackageJsonHash>,
+    pub package_json_hashes: rustc_hash::FxHashMap<PathBuf, PackageJsonHash>,
 }
 
 impl WorkspaceManager {

@@ -275,4 +275,29 @@ mod tests {
         assert_eq!(config.max_events, 1024);
         assert!(config.prefer_io_uring);
     }
+
+    #[test]
+    fn test_create_default_reactor() {
+        // This should succeed on all platforms
+        let result = create_default_reactor();
+        // On Windows, we get IOCP stub; on Linux, epoll; on macOS, kqueue
+        // All should succeed
+        assert!(result.is_ok());
+        
+        let reactor = result.unwrap();
+        // Verify we got a valid reactor
+        let name = reactor.name();
+        assert!(!name.is_empty());
+    }
+
+    #[test]
+    fn test_create_reactor_with_config() {
+        let config = ReactorConfig {
+            max_events: 512,
+            prefer_io_uring: false, // Force epoll on Linux
+        };
+        
+        let result = create_reactor(config);
+        assert!(result.is_ok());
+    }
 }

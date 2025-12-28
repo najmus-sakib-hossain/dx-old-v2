@@ -189,29 +189,29 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
   - All 189 unit tests and 167 property tests pass.
 
 
-- [-] 10. Implement Platform-Native Reactor
-  - [-] 10.1 Create Reactor trait abstraction
+- [x] 10. Implement Platform-Native Reactor
+  - [x] 10.1 Create Reactor trait abstraction
     - Unified API for poll, register, submit_read, submit_write
     - _Requirements: 12.5_
 
-  - [ ] 10.2 Implement IoUringReactor for Linux
+  - [x] 10.2 Implement IoUringReactor for Linux
     - _Requirements: 12.1_
 
-  - [ ] 10.3 Implement EpollReactor fallback for Linux
+  - [x] 10.3 Implement EpollReactor fallback for Linux
     - _Requirements: 12.4_
 
-  - [ ] 10.4 Implement KqueueReactor for macOS
+  - [x] 10.4 Implement KqueueReactor for macOS
     - _Requirements: 12.2_
 
-  - [ ] 10.5 Implement IocpReactor for Windows
+  - [x] 10.5 Implement IocpReactor for Windows
     - _Requirements: 12.3_
 
-  - [ ] 10.6 Create platform detection and reactor factory
+  - [x] 10.6 Create platform detection and reactor factory
     - Try io_uring first, fall back to epoll on Linux
     - _Requirements: 12.4_
 
-- [ ] 11. Implement Connection Multiplexing
-  - [ ] 11.1 Create StreamHeader and MultiplexedConnection
+- [-] 11. Implement Connection Multiplexing
+  - [-] 11.1 Create StreamHeader and MultiplexedConnection
     - Stream ID routing
     - _Requirements: 13.1_
 

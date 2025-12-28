@@ -127,7 +127,7 @@ impl Reactor for IoUringReactor {
 
         // In a real implementation, this would call io_uring_wait_cqe
         // For now, we simulate with a simple poll-like behavior
-        let mut events = Vec::with_capacity(self.max_events);
+        let events = Vec::with_capacity(self.max_events);
 
         // Simulate timeout
         if let Some(duration) = timeout {

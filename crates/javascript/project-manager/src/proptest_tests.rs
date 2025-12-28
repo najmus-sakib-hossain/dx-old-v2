@@ -1621,3 +1621,183 @@ proptest! {
         }
     }
 }
+
+// ============================================================================
+// Property 17: Workspace Regeneration Idempotence
+// ============================================================================
+
+proptest! {
+    #![proptest_config(proptest_critical_config())]
+
+    /// Property 17: Workspace Regeneration Idempotence
+    /// For any workspace state, regenerating the manifest twice in succession
+    /// without file changes SHALL produce identical results.
+    ///
+    /// **Validates: Requirements 21.1, 21.2, 21.3, 21.5**
+    #[test]
+    fn prop_workspace_regeneration_idempotence(
+        package_count in 1usize..5,
+        dep_density in 0.0f64..0.3
+    ) {
+        use crate::workspace::WorkspaceManager;
+        use tempfile::TempDir;
+        use std::fs;
+
+        // Create a temporary workspace with random packages
+        let temp_dir = TempDir::new().unwrap();
+        let packages_dir = temp_dir.path().join("packages");
+        fs::create_dir_all(&packages_dir).unwrap();
+
+        // Generate package names
+        let package_names: Vec<String> = (0..package_count)
+            .map(|i| format!("pkg-{}", i))
+            .collect();
+
+        // Create package.json files with random dependencies
+        for (i, name) in package_names.iter().enumerate() {
+            let pkg_dir = packages_dir.join(name);
+            fs::create_dir_all(&pkg_dir).unwrap();
+
+            // Generate dependencies (only depend on packages with lower indices to avoid cycles)
+            let mut deps = Vec::new();
+            for j in 0..i {
+                if rand::random::<f64>() < dep_density {
+                    deps.push(format!("\"pkg-{}\": \"^1.0.0\"", j));
+                }
+            }
+
+            let deps_json = if deps.is_empty() {
+                "{}".to_string()
+            } else {
+                format!("{{{}}}", deps.join(", "))
+            };
+
+            let package_json = format!(
+                r#"{{"name": "{}", "version": "1.0.{}", "dependencies": {}}}"#,
+                name, i, deps_json
+            );
+
+            fs::write(pkg_dir.join("package.json"), package_json).unwrap();
+        }
+
+        // Create workspace manager and regenerate
+        let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
+        manager.regenerate().unwrap();
+
+        // Capture first regeneration state
+        let first_data = manager.data.clone();
+        let first_hashes = manager.package_json_hashes.clone();
+
+        // Regenerate again without any changes
+        manager.regenerate().unwrap();
+
+        // Capture second regeneration state
+        let second_data = manager.data.clone();
+        let second_hashes = manager.package_json_hashes.clone();
+
+        // Verify idempotence: both regenerations should produce identical results
+        prop_assert!(first_data.is_some() && second_data.is_some(),
+            "Both regenerations should produce data");
+
+        let first = first_data.unwrap();
+        let second = second_data.unwrap();
+
+        // Package count should be identical
+        prop_assert_eq!(first.packages.len(), second.packages.len(),
+            "Package count should be identical after regeneration");
+
+        // Package data should be identical
+        for (p1, p2) in first.packages.iter().zip(second.packages.iter()) {
+            prop_assert_eq!(&p1.name, &p2.name,
+                "Package names should be identical");
+            prop_assert_eq!(&p1.path, &p2.path,
+                "Package paths should be identical");
+            prop_assert_eq!(p1.version, p2.version,
+                "Package versions should be identical");
+            prop_assert_eq!(&p1.dependencies, &p2.dependencies,
+                "Package dependencies should be identical");
+        }
+
+        // Dependency edges should be identical
+        prop_assert_eq!(first.dependency_edges.len(), second.dependency_edges.len(),
+            "Dependency edge count should be identical");
+
+        // Topological order should be identical
+        prop_assert_eq!(first.topological_order.len(), second.topological_order.len(),
+            "Topological order length should be identical");
+
+        // Hash cache should be identical
+        prop_assert_eq!(first_hashes.len(), second_hashes.len(),
+            "Hash cache size should be identical");
+
+        for (path, hash) in &first_hashes {
+            prop_assert!(second_hashes.contains_key(path),
+                "Hash cache should contain same paths");
+            prop_assert_eq!(hash, second_hashes.get(path).unwrap(),
+                "Hash values should be identical for path {:?}", path);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(proptest_config())]
+
+    /// Property 17 (continued): Incremental updates preserve idempotence
+    /// Updating a single package and then regenerating should produce
+    /// consistent results.
+    #[test]
+    fn prop_incremental_update_consistency(
+        initial_version in 1u16..10,
+        updated_version in 10u16..20
+    ) {
+        use crate::workspace::WorkspaceManager;
+        use tempfile::TempDir;
+        use std::fs;
+
+        // Create a simple workspace with two packages
+        let temp_dir = TempDir::new().unwrap();
+        let pkg_a = temp_dir.path().join("packages/pkg-a");
+        let pkg_b = temp_dir.path().join("packages/pkg-b");
+        fs::create_dir_all(&pkg_a).unwrap();
+        fs::create_dir_all(&pkg_b).unwrap();
+
+        // Create initial package.json files
+        fs::write(
+            pkg_a.join("package.json"),
+            format!(r#"{{"name": "pkg-a", "version": "1.0.{}"}}"#, initial_version),
+        ).unwrap();
+        fs::write(
+            pkg_b.join("package.json"),
+            r#"{"name": "pkg-b", "version": "1.0.0", "dependencies": {"pkg-a": "^1.0.0"}}"#,
+        ).unwrap();
+
+        // Initial regeneration
+        let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
+        manager.regenerate().unwrap();
+
+        // Verify initial state
+        let pkg_a_data = manager.get_package("pkg-a").unwrap();
+        prop_assert_eq!(pkg_a_data.version.2, initial_version,
+            "Initial version should match");
+
+        // Update pkg-a version
+        fs::write(
+            pkg_a.join("package.json"),
+            format!(r#"{{"name": "pkg-a", "version": "1.0.{}"}}"#, updated_version),
+        ).unwrap();
+
+        // Trigger update
+        manager.update_package(&pkg_a.join("package.json")).unwrap();
+
+        // Verify updated state
+        let pkg_a_data = manager.get_package("pkg-a").unwrap();
+        prop_assert_eq!(pkg_a_data.version.2, updated_version,
+            "Updated version should match");
+
+        // Regenerate again - should produce same result
+        manager.regenerate().unwrap();
+        let pkg_a_data = manager.get_package("pkg-a").unwrap();
+        prop_assert_eq!(pkg_a_data.version.2, updated_version,
+            "Version should remain consistent after regeneration");
+    }
+}
