@@ -338,7 +338,7 @@ impl Fonts1001Provider {
 
         fonts_data
             .into_iter()
-            .map(|(name, category, license)| {
+            .map(|(name, category, _license)| {
                 let id = name
                     .to_lowercase()
                     .replace(' ', "-")

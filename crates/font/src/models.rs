@@ -1,8 +1,42 @@
 //! Core data models for dx-font
+//!
+//! This module contains all the data structures used throughout the library,
+//! including font representations, search queries, and provider information.
+//!
+//! ## Key Types
+//!
+//! - [`Font`] - A simplified font representation for search results
+//! - [`FontFamily`] - A complete font family with all variants
+//! - [`FontProvider`] - Enumeration of supported font providers
+//! - `SearchQuery` - Parameters for font searches
+//! - `SearchResults` - Results from a font search operation
+//!
+//! ## Example
+//!
+//! ```rust
+//! use dx_font::models::{Font, FontProvider, FontCategory};
+//!
+//! // Font providers can be compared and used as keys
+//! let provider = FontProvider::GoogleFonts;
+//! assert_eq!(provider.name(), "Google Fonts");
+//! ```
 
 use serde::{Deserialize, Serialize};
 
-/// Represents a font provider/source
+/// Represents a font provider/source.
+///
+/// Font providers are the sources from which fonts can be searched and downloaded.
+/// Each provider has a unique name and base URL.
+///
+/// # Example
+///
+/// ```rust
+/// use dx_font::FontProvider;
+///
+/// let provider = FontProvider::GoogleFonts;
+/// assert_eq!(provider.name(), "Google Fonts");
+/// assert_eq!(provider.base_url(), "https://fonts.google.com");
+/// ```
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum FontProvider {
     // Tier 1: Primary APIs
@@ -63,6 +97,7 @@ pub enum FontProvider {
 }
 
 impl FontProvider {
+    /// Get the human-readable name of this provider.
     pub fn name(&self) -> &str {
         match self {
             FontProvider::GoogleFonts => "Google Fonts",
@@ -112,6 +147,7 @@ impl FontProvider {
         }
     }
 
+    /// Get the base URL for this provider's website or API.
     pub fn base_url(&self) -> &str {
         match self {
             FontProvider::GoogleFonts => "https://fonts.google.com",
@@ -162,7 +198,21 @@ impl FontProvider {
     }
 }
 
-/// Font weight enumeration
+/// Font weight enumeration.
+///
+/// Represents the weight (thickness) of a font, from Thin (100) to Black (900).
+///
+/// # Example
+///
+/// ```rust
+/// use dx_font::FontWeight;
+///
+/// let weight = FontWeight::Bold;
+/// assert_eq!(weight.to_numeric(), 700);
+///
+/// let weight = FontWeight::from_numeric(400);
+/// assert_eq!(weight, FontWeight::Regular);
+/// ```
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum FontWeight {
     Thin,       // 100
@@ -177,6 +227,18 @@ pub enum FontWeight {
 }
 
 impl FontWeight {
+    /// Convert a numeric weight value to a FontWeight enum.
+    ///
+    /// Values are mapped to the nearest standard weight:
+    /// - 0-150: Thin (100)
+    /// - 151-250: ExtraLight (200)
+    /// - 251-350: Light (300)
+    /// - 351-450: Regular (400)
+    /// - 451-550: Medium (500)
+    /// - 551-650: SemiBold (600)
+    /// - 651-750: Bold (700)
+    /// - 751-850: ExtraBold (800)
+    /// - 851+: Black (900)
     pub fn from_numeric(weight: u16) -> Self {
         match weight {
             0..=150 => FontWeight::Thin,
@@ -191,6 +253,7 @@ impl FontWeight {
         }
     }
 
+    /// Convert this FontWeight to its numeric value.
     pub fn to_numeric(&self) -> u16 {
         match self {
             FontWeight::Thin => 100,
@@ -206,73 +269,124 @@ impl FontWeight {
     }
 }
 
-/// Font style (normal/italic)
+/// Font style (normal or italic).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum FontStyle {
+    /// Normal (upright) style.
     Normal,
+    /// Italic (slanted) style.
     Italic,
 }
 
-/// Font category/classification
+/// Font category/classification.
+///
+/// Categories help organize fonts by their visual characteristics and intended use.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum FontCategory {
+    /// Fonts with serifs (small decorative strokes).
     Serif,
+    /// Fonts without serifs.
     SansSerif,
+    /// Decorative fonts for headlines and titles.
     Display,
+    /// Fonts that mimic handwriting.
     Handwriting,
+    /// Fixed-width fonts for code and technical content.
     Monospace,
 }
 
-/// License type for fonts
+/// License type for fonts.
+///
+/// Indicates the licensing terms under which a font can be used.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum FontLicense {
-    OFL,     // SIL Open Font License
-    Apache2, // Apache License 2.0
+    /// SIL Open Font License - most common for open source fonts.
+    OFL,
+    /// Apache License 2.0.
+    Apache2,
+    /// MIT License.
     MIT,
+    /// GNU General Public License.
     GPL,
+    /// Public domain - no restrictions.
     PublicDomain,
+    /// Free for commercial use (specific terms vary).
     FreeCommercial,
+    /// Custom license with specific terms.
     Custom(String),
 }
 
-/// A single font variant (e.g., Regular, Bold Italic)
+/// A single font variant (e.g., Regular, Bold Italic).
+///
+/// A variant represents a specific combination of weight and style within a font family.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FontVariant {
+    /// The weight of this variant.
     pub weight: FontWeight,
+    /// The style of this variant.
     pub style: FontStyle,
+    /// URL to download this variant's font file.
     pub file_url: Option<String>,
-    pub file_format: String, // ttf, otf, woff, woff2
+    /// File format (ttf, otf, woff, woff2).
+    pub file_format: String,
 }
 
-/// Represents a font family with all its variants
+/// Represents a font family with all its variants.
+///
+/// A font family contains metadata about the font and all available variants.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FontFamily {
+    /// Unique identifier for this font family.
     pub id: String,
+    /// Display name of the font family.
     pub name: String,
+    /// Provider this font comes from.
     pub provider: FontProvider,
+    /// Category/classification of the font.
     pub category: Option<FontCategory>,
+    /// All available variants (weight/style combinations).
     pub variants: Vec<FontVariant>,
+    /// License under which the font is distributed.
     pub license: Option<FontLicense>,
+    /// Name of the font designer.
     pub designer: Option<String>,
+    /// Description of the font.
     pub description: Option<String>,
+    /// URL to preview the font.
     pub preview_url: Option<String>,
+    /// URL to download the font.
     pub download_url: Option<String>,
+    /// Languages supported by the font.
     pub languages: Vec<String>,
+    /// Character subsets available.
     pub subsets: Vec<String>,
+    /// Popularity ranking (if available).
     pub popularity: Option<u32>,
+    /// Last modification date.
     pub last_modified: Option<String>,
 }
 
-/// A simplified font representation for search results
+/// A simplified font representation for search results.
+///
+/// This is a lightweight version of [`FontFamily`] used in search results
+/// to reduce memory usage and improve performance.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Font {
+    /// Unique identifier for this font.
     pub id: String,
+    /// Display name of the font.
     pub name: String,
+    /// Provider this font comes from.
     pub provider: FontProvider,
+    /// Category/classification of the font.
     pub category: Option<FontCategory>,
+    /// Number of variants available.
     pub variant_count: usize,
+    /// License under which the font is distributed.
     pub license: Option<FontLicense>,
+    /// URL to preview the font.
     pub preview_url: Option<String>,
+    /// URL to download the font.
     pub download_url: Option<String>,
 }
 
@@ -291,64 +405,101 @@ impl From<FontFamily> for Font {
     }
 }
 
-/// Search query parameters
+/// Search query parameters.
+///
+/// Use this struct to customize font searches with filters and pagination.
+///
+/// # Example
+///
+/// ```rust
+/// use dx_font::models::{SearchQuery, FontCategory, FontProvider};
+///
+/// let query = SearchQuery {
+///     query: "roboto".to_string(),
+///     category: Some(FontCategory::SansSerif),
+///     limit: Some(10),
+///     ..Default::default()
+/// };
+/// ```
 #[derive(Debug, Clone, Default)]
 pub struct SearchQuery {
+    /// Search term to match against font names.
     pub query: String,
+    /// Limit search to specific providers.
     pub providers: Option<Vec<FontProvider>>,
+    /// Filter by font category.
     pub category: Option<FontCategory>,
+    /// Filter by license type.
     pub license: Option<FontLicense>,
+    /// Maximum number of results to return.
     pub limit: Option<usize>,
+    /// Number of results to skip (for pagination).
     pub offset: Option<usize>,
 }
 
-/// Provider error information for reporting
+/// Provider error information for reporting.
+///
+/// When a provider fails during a search, this struct captures the error details.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderError {
-    /// Name of the provider that failed
+    /// Name of the provider that failed.
     pub provider: String,
-    /// Type of error that occurred
+    /// Type of error that occurred.
     pub error_type: ProviderErrorType,
-    /// Human-readable error message
+    /// Human-readable error message.
     pub message: String,
 }
 
-/// Types of provider errors
+/// Types of provider errors.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ProviderErrorType {
-    /// Network connection failed
+    /// Network connection failed.
     Network,
-    /// Request timed out
+    /// Request timed out.
     Timeout,
-    /// Rate limit exceeded
+    /// Rate limit exceeded.
     RateLimit,
-    /// Failed to parse response
+    /// Failed to parse response.
     Parse,
-    /// Provider not available
+    /// Provider not available.
     NotAvailable,
 }
 
-/// Search results with metadata
+/// Search results with metadata.
+///
+/// Contains the fonts found by a search operation along with metadata
+/// about the search itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchResults {
+    /// List of fonts matching the search criteria.
     pub fonts: Vec<Font>,
+    /// Total number of fonts found.
     pub total: usize,
+    /// The search query that was executed.
     pub query: String,
+    /// Names of providers that were searched.
     pub providers_searched: Vec<String>,
-    /// Providers that failed and their error messages
+    /// Providers that failed and their error messages.
     #[serde(default)]
     pub provider_errors: Vec<ProviderError>,
-    /// Whether results came from cache
+    /// Whether results came from cache.
     #[serde(default)]
     pub from_cache: bool,
 }
 
-/// Download options
+/// Download options for font files.
+///
+/// Configure how fonts should be downloaded, including output directory
+/// and which formats/variants to include.
 #[derive(Debug, Clone)]
 pub struct DownloadOptions {
+    /// Directory where downloaded fonts will be saved.
     pub output_dir: std::path::PathBuf,
-    pub formats: Vec<String>, // ttf, otf, woff, woff2
+    /// Font formats to download (ttf, otf, woff, woff2).
+    pub formats: Vec<String>,
+    /// Specific weights to download (None = all weights).
     pub weights: Option<Vec<FontWeight>>,
+    /// Specific styles to download (None = all styles).
     pub styles: Option<Vec<FontStyle>>,
 }
 

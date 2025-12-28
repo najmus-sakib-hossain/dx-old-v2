@@ -46,6 +46,13 @@ impl FontDownloader {
         font_id: &str,
         options: &DownloadOptions,
     ) -> FontResult<Vec<PathBuf>> {
+        tracing::info!(
+            provider = %provider.name(),
+            font_id = %font_id,
+            output_dir = %options.output_dir.display(),
+            "Starting font download"
+        );
+        
         // Ensure output directory exists
         fs::create_dir_all(&options.output_dir)
             .await
@@ -55,9 +62,30 @@ impl FontDownloader {
         let download_url = self.get_download_url(provider, font_id).await?;
 
         // Download the font
-        self.download_file(&download_url, &options.output_dir, font_id)
+        let result = self.download_file(&download_url, &options.output_dir, font_id)
             .instrument(info_span!("download_file", url = %download_url))
-            .await
+            .await;
+        
+        match &result {
+            Ok(paths) => {
+                tracing::info!(
+                    provider = %provider.name(),
+                    font_id = %font_id,
+                    files_downloaded = paths.len(),
+                    "Download completed successfully"
+                );
+            }
+            Err(e) => {
+                tracing::warn!(
+                    provider = %provider.name(),
+                    font_id = %font_id,
+                    error = %e,
+                    "Download failed"
+                );
+            }
+        }
+        
+        result
     }
 
     /// Download a font using a direct URL
@@ -68,12 +96,25 @@ impl FontDownloader {
         output_dir: &Path,
         filename: &str,
     ) -> FontResult<PathBuf> {
+        tracing::info!(url = %url, filename = %filename, "Starting direct URL download");
+        
         fs::create_dir_all(output_dir)
             .await
             .map_err(|e| FontError::download(filename, format!("Failed to create output directory: {}", e)))?;
 
         let paths = self.download_file(url, output_dir, filename).await?;
-        paths.into_iter().next().ok_or_else(|| FontError::download(filename, "No files downloaded"))
+        let result = paths.into_iter().next().ok_or_else(|| FontError::download(filename, "No files downloaded"));
+        
+        match &result {
+            Ok(path) => {
+                tracing::info!(filename = %filename, path = %path.display(), "Direct URL download completed");
+            }
+            Err(e) => {
+                tracing::warn!(filename = %filename, error = %e, "Direct URL download failed");
+            }
+        }
+        
+        result
     }
 
     /// Download using Google Webfonts Helper (provides zip with all formats)
@@ -280,19 +321,19 @@ impl FontDownloader {
 
     fn get_extension_from_response(&self, response: &reqwest::Response, url: &str) -> String {
         // Try to get from content-type
-        if let Some(content_type) = response.headers().get("content-type") {
-            if let Ok(ct) = content_type.to_str() {
-                if ct.contains("zip") {
-                    return "zip".to_string();
-                } else if ct.contains("woff2") {
-                    return "woff2".to_string();
-                } else if ct.contains("woff") {
-                    return "woff".to_string();
-                } else if ct.contains("ttf") || ct.contains("truetype") {
-                    return "ttf".to_string();
-                } else if ct.contains("otf") || ct.contains("opentype") {
-                    return "otf".to_string();
-                }
+        if let Some(content_type) = response.headers().get("content-type")
+            && let Ok(ct) = content_type.to_str()
+        {
+            if ct.contains("zip") {
+                return "zip".to_string();
+            } else if ct.contains("woff2") {
+                return "woff2".to_string();
+            } else if ct.contains("woff") {
+                return "woff".to_string();
+            } else if ct.contains("ttf") || ct.contains("truetype") {
+                return "ttf".to_string();
+            } else if ct.contains("otf") || ct.contains("opentype") {
+                return "otf".to_string();
             }
         }
 

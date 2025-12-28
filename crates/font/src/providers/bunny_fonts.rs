@@ -1,7 +1,7 @@
 //! Bunny Fonts provider implementation
 //!
 //! Bunny Fonts is a privacy-friendly alternative to Google Fonts with 1,478+ fonts.
-//! API: https://fonts.bunny.net
+//! API: <https://fonts.bunny.net>
 
 use super::FontProviderTrait;
 use crate::error::{FontError, FontResult};
@@ -169,8 +169,8 @@ impl FontProviderTrait for BunnyFontsProvider {
 
         let variants: Vec<FontVariant> = font
             .styles
-            .iter()
-            .map(|(_style_key, style)| {
+            .values()
+            .map(|style| {
                 let weight = style
                     .weight
                     .as_ref()

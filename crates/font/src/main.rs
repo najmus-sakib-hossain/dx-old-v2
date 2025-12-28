@@ -5,7 +5,7 @@
 use anyhow::Result;
 use clap::Parser;
 use console::style;
-use std::path::PathBuf;
+use std::path::Path;
 
 use dx_font::cli::{Cli, Commands, OutputFormat};
 use dx_font::download::FontDownloader;
@@ -129,7 +129,7 @@ async fn cmd_search(
 async fn cmd_download(
     font_id: &str,
     provider: &str,
-    output: &PathBuf,
+    output: &Path,
     formats: &[String],
     subsets: &[String],
 ) -> Result<()> {
@@ -166,7 +166,7 @@ async fn cmd_download(
                     &provider_enum,
                     font_id,
                     &dx_font::models::DownloadOptions {
-                        output_dir: output.clone(),
+                        output_dir: output.to_path_buf(),
                         formats: formats.to_vec(),
                         ..Default::default()
                     },

@@ -244,7 +244,7 @@ impl CacheManager {
             FontError::cache_with_source("Failed to read cache directory entry", e)
         })? {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "json") {
+            if path.extension().is_some_and(|ext| ext == "json") {
                 if let Err(e) = tokio::fs::remove_file(&path).await {
                     warn!("Failed to remove cache file {}: {}", path.display(), e);
                 } else {

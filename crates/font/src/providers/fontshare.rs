@@ -1,7 +1,7 @@
 //! FontShare provider implementation
 //!
 //! FontShare is a curated collection of 100+ professional, commercial-free fonts.
-//! API: https://www.fontshare.com
+//! API: <https://www.fontshare.com>
 
 use super::FontProviderTrait;
 use crate::error::{FontError, FontResult};

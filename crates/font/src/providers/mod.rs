@@ -140,7 +140,11 @@ impl ProviderRegistry {
                 async move {
                     let provider_name = provider.name().to_string();
                     // Add timeout for each provider to prevent slow providers from blocking
-                    match timeout(Duration::from_secs(15), provider.search(&query)).await {
+                    let search_result = timeout(Duration::from_secs(15), provider.search(&query))
+                        .instrument(info_span!("provider_search", provider = %provider_name, query = %query.query))
+                        .await;
+                    
+                    match search_result {
                         Ok(Ok(fonts)) => {
                             tracing::debug!(
                                 "Provider {} returned {} fonts",
@@ -234,7 +238,11 @@ impl ProviderRegistry {
                 let provider = Arc::clone(provider);
                 async move {
                     let provider_name = provider.name().to_string();
-                    match timeout(Duration::from_secs(30), provider.list_all()).await {
+                    let list_result = timeout(Duration::from_secs(30), provider.list_all())
+                        .instrument(info_span!("provider_list", provider = %provider_name))
+                        .await;
+                    
+                    match list_result {
                         Ok(Ok(fonts)) => {
                             tracing::debug!(
                                 "Provider {} listed {} fonts",
@@ -317,14 +325,17 @@ impl ProviderRegistry {
             .map(|provider| {
                 let provider = Arc::clone(provider);
                 async move {
+                    let provider_name = provider.name().to_string();
                     let start = Instant::now();
-                    let is_healthy =
-                        match timeout(Duration::from_secs(5), provider.health_check()).await {
-                            Ok(Ok(healthy)) => healthy,
-                            _ => false,
-                        };
+                    let health_result = timeout(Duration::from_secs(5), provider.health_check())
+                        .instrument(debug_span!("provider_health_check", provider = %provider_name))
+                        .await;
+                    let is_healthy = match health_result {
+                        Ok(Ok(healthy)) => healthy,
+                        _ => false,
+                    };
                     let elapsed = start.elapsed();
-                    (provider.name().to_string(), is_healthy, elapsed)
+                    (provider_name, is_healthy, elapsed)
                 }
             })
             .collect();

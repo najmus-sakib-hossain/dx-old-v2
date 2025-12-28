@@ -37,15 +37,33 @@ impl FontSearch {
     /// Search for fonts matching the query across all providers (concurrent)
     #[instrument(skip(self), fields(query = %query))]
     pub async fn search(&self, query: &str) -> FontResult<SearchResults> {
+        tracing::info!(query = %query, "Starting font search");
+        
         let search_query = SearchQuery {
             query: query.to_string(),
             ..Default::default()
         };
 
-        self.registry
+        let result = self.registry
             .search_all(&search_query)
             .instrument(info_span!("provider_search_all"))
-            .await
+            .await;
+        
+        match &result {
+            Ok(results) => {
+                tracing::info!(
+                    query = %query,
+                    total_fonts = results.total,
+                    providers_searched = results.providers_searched.len(),
+                    "Search completed successfully"
+                );
+            }
+            Err(e) => {
+                tracing::warn!(query = %query, error = %e, "Search failed");
+            }
+        }
+        
+        result
     }
 
     /// Search with timing information
@@ -80,11 +98,7 @@ impl FontSearch {
             .await?;
 
         // Filter by category
-        results.fonts = results
-            .fonts
-            .into_iter()
-            .filter(|f| f.category.as_ref() == Some(&category))
-            .collect();
+        results.fonts.retain(|f| f.category.as_ref() == Some(&category));
         results.total = results.fonts.len();
 
         Ok(results)
@@ -93,10 +107,27 @@ impl FontSearch {
     /// List all available fonts from all providers (concurrent)
     #[instrument(skip(self))]
     pub async fn list_all(&self) -> FontResult<SearchResults> {
-        self.registry
+        tracing::info!("Starting to list all fonts from all providers");
+        
+        let result = self.registry
             .list_all_concurrent()
             .instrument(info_span!("provider_list_all"))
-            .await
+            .await;
+        
+        match &result {
+            Ok(results) => {
+                tracing::info!(
+                    total_fonts = results.total,
+                    providers_searched = results.providers_searched.len(),
+                    "List all completed successfully"
+                );
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "List all failed");
+            }
+        }
+        
+        result
     }
 
     /// List all with timing information
@@ -157,25 +188,27 @@ impl FontSearch {
     pub async fn get_stats(&self) -> FontResult<FontStats> {
         let (results, elapsed) = self.list_all_timed().await?;
 
-        let mut stats = FontStats::default();
-        stats.total_fonts = results.total;
-        stats.providers_count = results.providers_searched.len();
-        stats.providers = results.providers_searched;
-        stats.fetch_time_ms = elapsed.as_millis() as u64;
+        let mut stats = FontStats {
+            total_fonts: results.total,
+            providers_count: results.providers_searched.len(),
+            providers: results.providers_searched,
+            fetch_time_ms: elapsed.as_millis() as u64,
+            ..Default::default()
+        };
 
         // Count by category using parallel processing (Rayon)
         let category_counts: Vec<(Option<FontCategory>, usize)> = results
             .fonts
             .par_iter()
             .fold(
-                || std::collections::HashMap::new(),
+                std::collections::HashMap::new,
                 |mut acc, font| {
                     *acc.entry(font.category.clone()).or_insert(0) += 1;
                     acc
                 },
             )
             .reduce(
-                || std::collections::HashMap::new(),
+                std::collections::HashMap::new,
                 |mut a, b| {
                     for (k, v) in b {
                         *a.entry(k).or_insert(0) += v;

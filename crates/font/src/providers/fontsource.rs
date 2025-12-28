@@ -1,7 +1,7 @@
 //! Fontsource provider implementation
 //!
 //! Fontsource provides 1,562+ open-source fonts as NPM packages.
-//! API: https://api.fontsource.org/v1/fonts
+//! API: <https://api.fontsource.org/v1/fonts>
 
 use super::FontProviderTrait;
 use crate::error::{FontError, FontResult};

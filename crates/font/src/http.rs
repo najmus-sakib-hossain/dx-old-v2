@@ -181,22 +181,21 @@ impl RetryClient {
                     }
 
                     // Check if it's a connection error (retryable)
-                    if e.is_connect() {
-                        if should_retry(StatusCode::SERVICE_UNAVAILABLE, attempt, self.max_retries)
-                        {
-                            attempt += 1;
-                            let delay = calculate_backoff(attempt, self.base_delay);
-                            warn!(
-                                "Connection error for {}, retrying in {:?} (attempt {}/{})",
-                                provider,
-                                delay,
-                                attempt,
-                                self.max_retries + 1
-                            );
-                            _last_error = Some(FontError::network(&url, e));
-                            tokio::time::sleep(delay).await;
-                            continue;
-                        }
+                    if e.is_connect()
+                        && should_retry(StatusCode::SERVICE_UNAVAILABLE, attempt, self.max_retries)
+                    {
+                        attempt += 1;
+                        let delay = calculate_backoff(attempt, self.base_delay);
+                        warn!(
+                            "Connection error for {}, retrying in {:?} (attempt {}/{})",
+                            provider,
+                            delay,
+                            attempt,
+                            self.max_retries + 1
+                        );
+                        _last_error = Some(FontError::network(&url, e));
+                        tokio::time::sleep(delay).await;
+                        continue;
                     }
 
                     return Err(FontError::network(&url, e));

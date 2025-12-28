@@ -145,17 +145,9 @@ impl Default for Config {
 }
 
 /// Builder for ergonomic Config construction
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ConfigBuilder {
     config: Config,
-}
-
-impl Default for ConfigBuilder {
-    fn default() -> Self {
-        Self {
-            config: Config::default(),
-        }
-    }
 }
 
 impl ConfigBuilder {

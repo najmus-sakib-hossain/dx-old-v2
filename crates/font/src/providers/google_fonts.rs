@@ -1,7 +1,7 @@
 //! Google Fonts provider implementation
 //!
 //! Google Fonts provides 1,562+ free, open-source fonts.
-//! API: https://fonts.google.com
+//! API: <https://fonts.google.com>
 
 use super::FontProviderTrait;
 use crate::error::{FontError, FontResult};

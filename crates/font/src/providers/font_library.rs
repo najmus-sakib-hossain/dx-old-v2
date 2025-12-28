@@ -1,7 +1,7 @@
 //! Font Library provider implementation
 //!
 //! Open Font Library provides 650+ open-source fonts.
-//! API: https://fontlibrary.org/en/catalogue
+//! API: <https://fontlibrary.org/en/catalogue>
 
 use super::FontProviderTrait;
 use crate::error::{FontError, FontResult};
@@ -34,27 +34,13 @@ pub struct FontLibraryStyle {
 /// Font Library provider
 pub struct FontLibraryProvider {
     client: Client,
-    api_url: String,
 }
 
 impl FontLibraryProvider {
     pub fn new(client: Client) -> Self {
         Self {
             client,
-            // Font Library has a catalogue JSON endpoint
-            api_url: "https://fontlibrary.org/api/fonts".to_string(),
         }
-    }
-
-    fn parse_category(category: &Option<String>) -> Option<FontCategory> {
-        category.as_ref().and_then(|c| match c.to_lowercase().as_str() {
-            "serif" => Some(FontCategory::Serif),
-            "sans-serif" | "sans" => Some(FontCategory::SansSerif),
-            "display" | "decorative" => Some(FontCategory::Display),
-            "handwriting" | "script" => Some(FontCategory::Handwriting),
-            "monospace" | "mono" => Some(FontCategory::Monospace),
-            _ => None,
-        })
     }
 }
 

@@ -93,26 +93,26 @@ impl FontSpaceProvider {
                     .and_then(|sel| element.select(sel).next())
                     .and_then(|el| el.value().attr("href"));
 
-                if let (Some(name), Some(href)) = (name, href) {
-                    if !name.is_empty() {
-                        // Extract font ID from URL like /font/fontname-abc123
-                        let id = href
-                            .split('/')
-                            .last()
-                            .unwrap_or(&name.to_lowercase().replace(' ', "-"))
-                            .to_string();
+                if let (Some(name), Some(href)) = (name, href)
+                    && !name.is_empty()
+                {
+                    // Extract font ID from URL like /font/fontname-abc123
+                    let id = href
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&name.to_lowercase().replace(' ', "-"))
+                        .to_string();
 
-                        fonts.push(Font {
-                            id: format!("fontspace-{}", id),
-                            name,
-                            provider: FontProvider::FontSpace,
-                            category: None,
-                            variant_count: 1,
-                            license: Some(FontLicense::OFL),
-                            preview_url: Some(format!("{}{}", self.base_url, href)),
-                            download_url: Some(format!("{}/get/{}.zip", self.base_url, id)),
-                        });
-                    }
+                    fonts.push(Font {
+                        id: format!("fontspace-{}", id),
+                        name,
+                        provider: FontProvider::FontSpace,
+                        category: None,
+                        variant_count: 1,
+                        license: Some(FontLicense::OFL),
+                        preview_url: Some(format!("{}{}", self.base_url, href)),
+                        download_url: Some(format!("{}/get/{}.zip", self.base_url, id)),
+                    });
                 }
             }
         }
