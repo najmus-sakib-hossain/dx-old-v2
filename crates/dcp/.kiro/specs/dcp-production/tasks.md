@@ -210,53 +210,53 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
     - Try io_uring first, fall back to epoll on Linux
     - _Requirements: 12.4_
 
-- [-] 11. Implement Connection Multiplexing
-  - [-] 11.1 Create StreamHeader and MultiplexedConnection
+- [x] 11. Implement Connection Multiplexing
+  - [x] 11.1 Create StreamHeader and MultiplexedConnection
     - Stream ID routing
     - _Requirements: 13.1_
 
-  - [ ] 11.2 Implement concurrent stream processing
+  - [x] 11.2 Implement concurrent stream processing
     - Up to 65535 streams per connection
     - _Requirements: 13.2, 13.3_
 
-  - [ ] 11.3 Implement stream error isolation
+  - [x] 11.3 Implement stream error isolation
     - Error on one stream doesn't affect others
     - _Requirements: 13.4_
 
-  - [ ] 11.4 Write property test for stream multiplexing isolation
+  - [x] 11.4 Write property test for stream multiplexing isolation
     - **Property 17: Stream Multiplexing Isolation**
     - **Validates: Requirements 13.1, 13.2, 13.4**
 
-  - [ ] 11.5 Implement request pipelining in client
+  - [x] 11.5 Implement request pipelining in client
     - _Requirements: 13.5_
 
-- [ ] 12. Implement Graceful Shutdown
-  - [ ] 12.1 Create ShutdownCoordinator with in-flight tracking
+- [x] 12. Implement Graceful Shutdown
+  - [x] 12.1 Create ShutdownCoordinator with in-flight tracking
     - _Requirements: 14.2_
 
-  - [ ] 12.2 Implement SIGTERM handler to stop accepting connections
+  - [x] 12.2 Implement SIGTERM handler to stop accepting connections
     - _Requirements: 14.1_
 
-  - [ ] 12.3 Implement drain with configurable timeout
+  - [x] 12.3 Implement drain with configurable timeout
     - Wait for in-flight requests to complete
     - _Requirements: 14.2, 14.3_
 
-  - [ ] 12.4 Write property test for graceful shutdown drain
+  - [x] 12.4 Write property test for graceful shutdown drain
     - **Property 18: Graceful Shutdown Drain**
     - **Validates: Requirements 14.2**
 
-  - [ ] 12.5 Implement SIGHUP handler for config reload
+  - [x] 12.5 Implement SIGHUP handler for config reload
     - _Requirements: 14.4_
 
-  - [ ] 12.6 Add shutdown progress logging
+  - [x] 12.6 Add shutdown progress logging
     - _Requirements: 14.5_
 
-- [ ] 13. Checkpoint - Server Infrastructure Complete
+- [x] 13. Checkpoint - Server Infrastructure Complete
   - Ensure all tests pass, ask the user if questions arise.
 
 
-- [ ] 14. Implement Observability
-  - [ ] 14.1 Create PrometheusMetrics with request counters and histograms
+- [-] 14. Implement Observability
+  - [-] 14.1 Create PrometheusMetrics with request counters and histograms
     - _Requirements: 15.1, 15.2_
 
   - [ ] 14.2 Add /metrics HTTP endpoint

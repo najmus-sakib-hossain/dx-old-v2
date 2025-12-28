@@ -851,6 +851,7 @@ dependencies = [
  "libc",
  "rayon",
  "reflink-copy",
+ "tempfile",
  "thiserror 2.0.17",
  "walkdir",
 ]

@@ -38,6 +38,9 @@ pub mod human_formatter;
 pub mod format_detector;
 pub mod auto_formatter;
 
+// Git integration (Holographic Git)
+pub mod git;
+
 #[cfg(test)]
 mod round_trip_tests;
 

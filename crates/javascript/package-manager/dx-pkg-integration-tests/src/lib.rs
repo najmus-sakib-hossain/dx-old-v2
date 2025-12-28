@@ -9,6 +9,7 @@
 #[cfg(test)]
 mod integration_tests {
     use dx_pkg_cache::IntelligentCache;
+    use dx_pkg_core::version::Version;
     use dx_pkg_install::Installer;
     use dx_pkg_registry::DxrpClient;
     use dx_pkg_resolve::{Dependency, VersionConstraint};
@@ -50,6 +51,7 @@ mod integration_tests {
     }
 
     #[tokio::test]
+    #[ignore] // Requires running registry server
     async fn test_empty_install() {
         let env = TestEnv::new();
         let mut installer = env.create_installer().await;
@@ -62,13 +64,14 @@ mod integration_tests {
     }
 
     #[tokio::test]
+    #[ignore] // Requires running registry server
     async fn test_install_single_package() {
         let env = TestEnv::new();
         let mut installer = env.create_installer().await;
 
         let deps = vec![Dependency {
             name: "test-pkg".to_string(),
-            constraint: VersionConstraint::Exact("1.0.0".to_string()),
+            constraint: VersionConstraint::Exact(Version::new(1, 0, 0)),
         }];
 
         let result = installer.install(deps).await;
@@ -77,6 +80,7 @@ mod integration_tests {
     }
 
     #[tokio::test]
+    #[ignore] // Requires running registry server
     async fn test_cold_vs_warm_install() {
         let env = TestEnv::new();
 
@@ -97,6 +101,7 @@ mod integration_tests {
     }
 
     #[tokio::test]
+    #[ignore] // Requires running registry server
     async fn test_concurrent_installs() {
         let env = TestEnv::new();
 
@@ -129,11 +134,11 @@ mod integration_tests {
         let deps = vec![
             Dependency {
                 name: "pkg-a".to_string(),
-                constraint: VersionConstraint::Exact("1.0.0".to_string()),
+                constraint: VersionConstraint::Exact(Version::new(1, 0, 0)),
             },
             Dependency {
                 name: "pkg-b".to_string(),
-                constraint: VersionConstraint::Exact("2.0.0".to_string()),
+                constraint: VersionConstraint::Exact(Version::new(2, 0, 0)),
             },
         ];
 
@@ -152,7 +157,7 @@ mod integration_tests {
         let deps: Vec<_> = (0..1000)
             .map(|i| Dependency {
                 name: format!("pkg-{}", i),
-                constraint: VersionConstraint::Exact("1.0.0".to_string()),
+                constraint: VersionConstraint::Exact(Version::new(1, 0, 0)),
             })
             .collect();
 
@@ -168,6 +173,7 @@ mod integration_tests {
     }
 
     #[tokio::test]
+    #[ignore] // Requires running registry server
     async fn test_cache_persistence() {
         let env = TestEnv::new();
 
@@ -193,7 +199,7 @@ mod integration_tests {
         // Try to install non-existent package
         let deps = vec![Dependency {
             name: "definitely-does-not-exist-12345".to_string(),
-            constraint: VersionConstraint::Exact("99.99.99".to_string()),
+            constraint: VersionConstraint::Exact(Version::new(99, 99, 99)),
         }];
 
         let result = installer.install(deps).await;

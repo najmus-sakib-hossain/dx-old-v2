@@ -206,7 +206,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_resolve_lodash() {
-        let mut resolver = LocalResolver::new();
+        let mut resolver = LocalResolver::new().unwrap();
         let mut deps = HashMap::new();
         deps.insert("lodash".to_string(), "^4.17.0".to_string());
 
@@ -219,7 +219,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_resolve_with_deps() {
-        let mut resolver = LocalResolver::new();
+        let mut resolver = LocalResolver::new().unwrap();
         let mut deps = HashMap::new();
         deps.insert("express".to_string(), "^4.18.0".to_string());
 

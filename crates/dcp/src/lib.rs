@@ -11,11 +11,13 @@ pub mod compat;
 pub mod context;
 pub mod dispatch;
 pub mod error;
+pub mod multiplex;
 pub mod protocol;
 pub mod reactor;
 pub mod resource;
 pub mod security;
 pub mod server;
+pub mod shutdown;
 pub mod stream;
 pub mod sync;
 pub mod transport;
@@ -47,4 +49,12 @@ pub use resource::{
 pub use reactor::{
     create_default_reactor, create_reactor, Completion, EpollReactor, Event, Interest,
     IocpReactor, IoUringReactor, KqueueReactor, RawFd, Reactor, ReactorConfig, Token,
+};
+pub use multiplex::{
+    MultiplexedConnection, MultiplexError, StreamFlags, StreamHeader, StreamState, StreamStatus,
+    MAX_STREAMS, STREAM_HEADER_SIZE, PipelinedClient, RequestPipeline,
+};
+pub use shutdown::{
+    ShutdownCoordinator, RequestGuard, ShutdownProgress, ShutdownLogger,
+    Signal, SignalHandler, setup_default_handlers, wait_for_ctrl_c,
 };

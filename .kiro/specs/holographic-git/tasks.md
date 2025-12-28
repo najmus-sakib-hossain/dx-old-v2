@@ -6,14 +6,14 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
 
 ## Tasks
 
-- [ ] 1. Git Module Setup in dx-markdown
-  - [ ] 1.1 Create git module structure in `crates/markdown/src/git/`
+- [x] 1. Git Module Setup in dx-markdown
+  - [x] 1.1 Create git module structure in `crates/markdown/src/git/`
     - Create `mod.rs` with submodule declarations
     - Create `clean.rs`, `smudge.rs`, `detect.rs`, `init.rs`, `sync.rs` files
     - Add `git` module export to `crates/markdown/src/lib.rs`
     - _Requirements: 1.1, 2.1_
 
-  - [ ] 1.2 Implement format detection in `detect.rs`
+  - [x] 1.2 Implement format detection in `detect.rs`
     - Define `DetectedFormat` enum (Dxm, Markdown, Binary, Unknown)
     - Implement `detect_format()` function checking magic bytes and patterns
     - Check for DXMB magic bytes (Binary)
@@ -21,18 +21,18 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Check for `#` or `[` patterns (Markdown)
     - _Requirements: 1.9, 2.8_
 
-  - [ ] 1.3 Write property test for format detection
+  - [x] 1.3 Write property test for format detection
     - **Property 3: Format Detection Idempotence**
     - **Validates: Requirements 1.9, 2.8**
 
-- [ ] 2. Clean Filter Implementation
-  - [ ] 2.1 Implement CleanFilter struct in `clean.rs`
+- [x] 2. Clean Filter Implementation
+  - [x] 2.1 Implement CleanFilter struct in `clean.rs`
     - Define `CleanFilter` struct with `max_size` field
     - Define `FilterError` enum with all error variants
     - Implement `new()` constructor with default 100MB limit
     - _Requirements: 1.1, 14.4_
 
-  - [ ] 2.2 Implement DXM to Markdown conversion
+  - [x] 2.2 Implement DXM to Markdown conversion
     - Implement `dxm_to_markdown()` method
     - Convert headers: `N|Title` → `# Title` (N # characters)
     - Convert inline styles: `text!` → `**text**`, `text/` → `*text*`, etc.
@@ -41,36 +41,36 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Convert semantic blocks to GitHub admonition syntax
     - _Requirements: 1.3, 1.4, 1.5, 1.7, 1.8_
 
-  - [ ] 2.3 Implement reference expansion
+  - [x] 2.3 Implement reference expansion
     - Expand all `^key` references to full URLs inline
     - Remove reference definition section from output
     - _Requirements: 1.6_
 
-  - [ ] 2.4 Write property test for reference expansion
+  - [x] 2.4 Write property test for reference expansion
     - **Property 4: Reference Expansion Completeness**
     - **Validates: Requirements 1.6**
 
-  - [ ] 2.5 Implement stdin/stdout processing
+  - [x] 2.5 Implement stdin/stdout processing
     - Implement `process()` method reading from stdin
     - Validate input size against max_size limit
     - Validate UTF-8 encoding
     - Write converted output to stdout
     - _Requirements: 1.1, 1.2, 14.1, 14.4_
 
-  - [ ] 2.6 Write property test for clean filter round trip
+  - [x] 2.6 Write property test for clean filter round trip
     - **Property 1: Clean-Smudge Round Trip** (clean direction)
     - **Validates: Requirements 1.2, 1.3-1.8**
 
-- [ ] 3. Checkpoint - Clean Filter Complete
+- [x] 3. Checkpoint - Clean Filter Complete
   - Ensure all clean filter tests pass, ask the user if questions arise.
 
-- [ ] 4. Smudge Filter Implementation
-  - [ ] 4.1 Implement SmudgeFilter struct in `smudge.rs`
+- [-] 4. Smudge Filter Implementation
+  - [x] 4.1 Implement SmudgeFilter struct in `smudge.rs`
     - Define `SmudgeFilter` struct with `max_size` and `auto_refs` fields
     - Implement `new()` constructor with defaults
     - _Requirements: 2.1_
 
-  - [ ] 4.2 Implement Markdown to DXM conversion
+  - [x] 4.2 Implement Markdown to DXM conversion
     - Implement `markdown_to_dxm()` method
     - Convert headers: `# Title` → `1|Title`
     - Convert inline styles: `**text**` → `text!`, `*text*` → `text/`, etc.
@@ -78,50 +78,50 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Convert tables: GFM pipe tables → `#t(schema)` format
     - _Requirements: 2.3, 2.4, 2.5, 2.7_
 
-  - [ ] 4.3 Implement reference auto-generation
+  - [x] 4.3 Implement reference auto-generation
     - Detect repeated URLs (appearing 2+ times)
     - Generate sequential reference keys (A, B, C, ...)
     - Replace repeated URLs with `^key` references
     - Add reference definitions section
     - _Requirements: 2.6_
 
-  - [ ] 4.4 Write property test for reference auto-generation
+  - [x] 4.4 Write property test for reference auto-generation
     - **Property 5: Reference Auto-Generation**
     - **Validates: Requirements 2.6**
 
-  - [ ] 4.5 Implement graceful degradation
+  - [x] 4.5 Implement graceful degradation
     - On parse error, pass through original content
     - Log warning to stderr
     - Return success (don't break git operations)
     - _Requirements: 2.9_
 
-  - [ ] 4.6 Implement stdin/stdout processing
+  - [x] 4.6 Implement stdin/stdout processing
     - Implement `process()` method reading from stdin
     - Validate input size and UTF-8
     - Write converted output to stdout
     - _Requirements: 2.1, 2.2, 14.2_
 
-  - [ ] 4.7 Write property test for smudge filter round trip
+  - [x] 4.7 Write property test for smudge filter round trip
     - **Property 2: Smudge-Clean Round Trip**
     - **Validates: Requirements 2.2, 9.3**
 
-- [ ] 5. Checkpoint - Smudge Filter Complete
+- [x] 5. Checkpoint - Smudge Filter Complete
   - Ensure all smudge filter tests pass, ask the user if questions arise.
 
-- [ ] 6. Round Trip and Validation Properties
-  - [ ] 6.1 Write property test for header level preservation
+- [x] 6. Round Trip and Validation Properties
+  - [x] 6.1 Write property test for header level preservation
     - **Property 10: Header Level Preservation**
     - **Validates: Requirements 1.3, 2.3**
 
-  - [ ] 6.2 Write property test for code block preservation
+  - [x] 6.2 Write property test for code block preservation
     - **Property 11: Code Block Content Preservation**
     - **Validates: Requirements 1.5, 2.5**
 
-  - [ ] 6.3 Write property test for CommonMark validity
+  - [x] 6.3 Write property test for CommonMark validity
     - **Property 7: CommonMark Validity**
     - **Validates: Requirements 9.3**
 
-  - [ ] 6.4 Write property test for filter input validation
+  - [x] 6.4 Write property test for filter input validation
     - **Property 8: Filter Input Validation**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4**
 

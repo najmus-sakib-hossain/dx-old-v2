@@ -214,6 +214,90 @@ let sorted = graph.topological_sort()?;
 
 ---
 
+## 🔬 Benchmark Methodology
+
+### Test Environment Requirements
+
+To reproduce these benchmarks, ensure your test environment meets these requirements:
+
+1. **Hardware:**
+   - CPU: Modern x86_64 with AVX2 support (for SIMD optimizations)
+   - RAM: Minimum 8GB (16GB recommended for large projects)
+   - Storage: SSD recommended (NVMe for best results)
+   - Network: Stable internet connection (>10 Mbps)
+
+2. **Software:**
+   - Operating System: Linux (Ubuntu 22.04+), macOS (12+), or Windows 10/11
+   - Rust: 1.70+ (for building DX)
+   - Node.js: 18+ (for npm baseline)
+   - Bun: Latest stable version
+   - Git: For cloning test repositories
+
+3. **Filesystem:**
+   - Linux: Btrfs or XFS recommended (for reflink support)
+   - macOS: APFS (default on modern macOS)
+   - Windows: NTFS (hardlinks) or ReFS (CoW)
+
+### Measurement Methodology
+
+1. **Cold Cache Tests:**
+   - Clear all package manager caches before each run
+   - Delete `node_modules`, lock files, and cache directories
+   - Run 3 iterations and report median time
+   - Wait 5 seconds between runs to allow disk I/O to settle
+
+2. **Warm Cache Tests:**
+   - Run cold install first to populate cache
+   - Delete only `node_modules` (keep cache)
+   - Run 3 iterations and report median time
+
+3. **Timing:**
+   - Use high-resolution timers (millisecond precision)
+   - Measure wall-clock time (not CPU time)
+   - Include all phases: resolution, download, extraction, linking
+
+4. **Variance:**
+   - Results should be reproducible within 10% variance
+   - Network-dependent tests may have higher variance
+   - Report both median and standard deviation for critical tests
+
+### Test Packages
+
+| Test Case | Packages | Total Dependencies | Size |
+|-----------|----------|-------------------|------|
+| Small | lodash | 1 | ~500KB |
+| Medium | react, react-dom | ~8 | ~1MB |
+| Large | express | ~50 | ~5MB |
+| Real-world | Next.js app | ~500 | ~100MB |
+
+### Running Benchmarks
+
+**Unix (Linux/macOS):**
+```bash
+# Quick benchmark
+./benchmark-suite.sh
+
+# Real-world benchmark
+./benchmark-real-world.sh
+```
+
+**Windows (PowerShell):**
+```powershell
+# Quick benchmark
+.\benchmark-suite.ps1
+```
+
+**DX Built-in Benchmark:**
+```bash
+# Build DX first
+cargo build --release -p dx-pkg-cli
+
+# Run benchmark
+dx benchmark --v3 --runs 3
+```
+
+---
+
 ## 🔬 Benchmark Verification Script
 
 ```bash
