@@ -10,7 +10,11 @@ use std::path::PathBuf;
 #[command(author, version, about = "Development Context Protocol CLI", long_about = None)]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
+
+    /// Run in stdio mode (stdin/stdout for MCP compatibility)
+    #[arg(long, global = true)]
+    stdio: bool,
 }
 
 #[derive(Subcommand)]
@@ -36,6 +40,10 @@ enum Commands {
         /// Enable metrics collection
         #[arg(long, default_value = "true")]
         metrics: bool,
+
+        /// Run in stdio mode instead of TCP
+        #[arg(long)]
+        stdio: bool,
     },
 
     /// Convert MCP schema to DCP format
@@ -67,30 +75,41 @@ enum Commands {
 fn main() {
     let cli = Cli::parse();
 
+    // Handle global --stdio flag (shortcut for `dcp serve --stdio`)
+    if cli.stdio {
+        run_stdio_mode();
+        return;
+    }
+
     match cli.command {
-        Commands::Serve {
+        Some(Commands::Serve {
             host,
             port,
             mcp_compat,
             max_sessions,
             metrics,
-        } => {
-            println!("Starting DCP server...");
-            println!("  Host: {}", host);
-            println!("  Port: {}", port);
-            println!("  MCP Compatibility: {}", mcp_compat);
-            println!("  Max Sessions: {}", max_sessions);
-            println!("  Metrics: {}", metrics);
-            println!();
-            println!("Server would start here (async runtime required)");
-            println!("For now, use the library directly in your application.");
+            stdio,
+        }) => {
+            if stdio {
+                run_stdio_mode();
+            } else {
+                println!("Starting DCP server...");
+                println!("  Host: {}", host);
+                println!("  Port: {}", port);
+                println!("  MCP Compatibility: {}", mcp_compat);
+                println!("  Max Sessions: {}", max_sessions);
+                println!("  Metrics: {}", metrics);
+                println!();
+                println!("Server would start here (async runtime required)");
+                println!("For now, use the library directly in your application.");
+            }
         }
 
-        Commands::Convert {
+        Some(Commands::Convert {
             input,
             output,
             validate,
-        } => {
+        }) => {
             println!("Converting MCP schema to DCP format...");
             println!("  Input: {}", input.display());
             println!("  Output: {}", output.display());
@@ -105,7 +124,7 @@ fn main() {
             }
         }
 
-        Commands::Info => {
+        Some(Commands::Info) => {
             println!("DCP - Development Context Protocol");
             println!("Version: {}", env!("CARGO_PKG_VERSION"));
             println!();
@@ -118,7 +137,7 @@ fn main() {
             println!("  - MCP JSON-RPC compatibility layer");
         }
 
-        Commands::Validate { schema } => {
+        Some(Commands::Validate { schema }) => {
             println!("Validating schema: {}", schema.display());
 
             match validate_schema(&schema) {
@@ -128,6 +147,148 @@ fn main() {
                     std::process::exit(1);
                 }
             }
+        }
+
+        None => {
+            // No command provided, show help
+            println!("DCP - Development Context Protocol");
+            println!("Use --help for usage information");
+            println!("Use --stdio to run in stdio mode for MCP compatibility");
+        }
+    }
+}
+
+/// Run DCP in stdio mode for MCP compatibility
+fn run_stdio_mode() {
+    use dcp::compat::stdio::{StdioConfig, StdioTransport};
+    use std::io::{self, BufRead, Write};
+
+    eprintln!("[DCP] Starting in stdio mode");
+    eprintln!("[DCP] Reading JSON-RPC messages from stdin");
+    eprintln!("[DCP] Writing responses to stdout");
+
+    let config = StdioConfig {
+        stderr_logging: true,
+        ..Default::default()
+    };
+    let mut transport = StdioTransport::with_config(config);
+
+    let stdin = io::stdin();
+    let mut stdin_lock = stdin.lock();
+    let stdout = io::stdout();
+    let mut stdout_lock = stdout.lock();
+
+    // Simple message loop
+    loop {
+        match transport.read_message(&mut stdin_lock) {
+            Ok(Some(message)) => {
+                transport.log_debug(&format!("Received: {}", &message[..message.len().min(100)]));
+
+                // Parse and handle the message
+                match handle_stdio_message(&message) {
+                    Ok(response) => {
+                        if let Some(resp) = response {
+                            if let Err(e) = transport.write_message(&mut stdout_lock, &resp) {
+                                transport.log_error(&format!("Write error: {}", e));
+                                break;
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        transport.log_error(&format!("Handler error: {}", e));
+                        // Send error response
+                        let error_response = format!(
+                            r#"{{"jsonrpc":"2.0","error":{{"code":-32603,"message":"{}"}},"id":null}}"#,
+                            e.replace('"', "\\\"")
+                        );
+                        let _ = transport.write_message(&mut stdout_lock, &error_response);
+                    }
+                }
+            }
+            Ok(None) => {
+                // EOF or shutdown
+                transport.log_stderr("Shutting down");
+                break;
+            }
+            Err(e) => {
+                transport.log_error(&format!("Read error: {}", e));
+                break;
+            }
+        }
+    }
+
+    eprintln!("[DCP] Stdio mode terminated");
+}
+
+/// Handle a single stdio message and return optional response
+fn handle_stdio_message(message: &str) -> Result<Option<String>, String> {
+    use dcp::compat::json_rpc::{JsonRpcParser, RequestId};
+
+    let request = JsonRpcParser::parse_request(message)
+        .map_err(|e| format!("Parse error: {}", e))?;
+
+    // Check if this is a notification (no id = no response)
+    if request.is_notification() {
+        return Ok(None);
+    }
+
+    // Format the ID for JSON response
+    let id = match &request.id {
+        RequestId::Number(n) => n.to_string(),
+        RequestId::String(s) => format!("\"{}\"", s),
+        RequestId::Null => "null".to_string(),
+    };
+
+    // Handle known methods
+    match request.method.as_str() {
+        "initialize" => {
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","result":{{"protocolVersion":"2024-11-05","capabilities":{{"tools":{{}},"resources":{{}},"prompts":{{}}}},"serverInfo":{{"name":"dcp","version":"{}"}}}},"id":{}}}"#,
+                env!("CARGO_PKG_VERSION"),
+                id
+            );
+            Ok(Some(response))
+        }
+        "initialized" => {
+            // Notification, no response needed
+            Ok(None)
+        }
+        "ping" => {
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","result":{{}},"id":{}}}"#,
+                id
+            );
+            Ok(Some(response))
+        }
+        "tools/list" => {
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","result":{{"tools":[]}},"id":{}}}"#,
+                id
+            );
+            Ok(Some(response))
+        }
+        "resources/list" => {
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","result":{{"resources":[]}},"id":{}}}"#,
+                id
+            );
+            Ok(Some(response))
+        }
+        "prompts/list" => {
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","result":{{"prompts":[]}},"id":{}}}"#,
+                id
+            );
+            Ok(Some(response))
+        }
+        _ => {
+            // Unknown method
+            let response = format!(
+                r#"{{"jsonrpc":"2.0","error":{{"code":-32601,"message":"Method not found: {}"}},"id":{}}}"#,
+                request.method,
+                id
+            );
+            Ok(Some(response))
         }
     }
 }

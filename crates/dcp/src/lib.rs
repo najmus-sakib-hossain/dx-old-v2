@@ -12,6 +12,7 @@ pub mod context;
 pub mod dispatch;
 pub mod error;
 pub mod protocol;
+pub mod resource;
 pub mod security;
 pub mod server;
 pub mod stream;
@@ -37,4 +38,8 @@ pub use server::{
 pub use transport::{
     Connection, FrameCodec, FrameError, FrameHeader, ProtocolMode, TcpConfig, TcpServer,
     TlsConfig, TlsVersion, MAX_MESSAGE_SIZE, PROTOCOL_VERSION,
+};
+pub use resource::{
+    ResourceContent, ResourceError, ResourceHandler, ResourceInfo, ResourceList,
+    ResourceRegistry, SubscriptionId,
 };

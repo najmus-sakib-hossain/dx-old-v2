@@ -3,11 +3,13 @@
 //! Provides JSON-RPC 2.0 translation for backward compatibility with MCP clients.
 
 pub mod adapter;
+pub mod complete_adapter;
 pub mod json_rpc;
 pub mod sse;
 pub mod stdio;
 
 pub use adapter::McpAdapter;
+pub use complete_adapter::{CompleteMcpAdapter, CompleteAdapterError, PromptTemplate, PromptArgument, LogLevel};
 pub use json_rpc::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse};
 pub use sse::{SseEvent, SseEventType, SseTransport};
 pub use stdio::{MessageFramer, StdioTransport};

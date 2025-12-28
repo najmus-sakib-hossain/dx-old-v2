@@ -17,6 +17,10 @@ import {
     parseSectionHeaderV3,
     parseKeyValueLineV3,
     serializeToLlmV3,
+    isGfmTableRow,
+    isGfmTableSeparator,
+    parseGfmTableRow,
+    parseGfmTable,
 } from './humanParserV3';
 import {
     formatDocumentV3,
@@ -771,6 +775,85 @@ repository           = https://example.com`;
                 const result = serializeToLlmV3(doc);
                 // New format: root-level key|value pairs without #c: prefix
                 return !result.includes('#c:') && result.includes('nm|test');
+            }
+        },
+        // GFM Table Parsing Tests (Requirements: 1.5)
+        {
+            name: 'parseHumanV3 parses GFM table',
+            test: () => {
+                const input = `| Name | Age | City |
+|------|-----|------|
+| Alice | 30 | NYC |
+| Bob | 25 | LA |`;
+                const result = parseHumanV3(input);
+                return result.success &&
+                    result.document !== undefined &&
+                    result.document.sections.size === 1;
+            }
+        },
+        {
+            name: 'parseHumanV3 parses GFM table with alignment markers',
+            test: () => {
+                const input = `| Left | Center | Right |
+|:-----|:------:|------:|
+| a | b | c |`;
+                const result = parseHumanV3(input);
+                return result.success &&
+                    result.document !== undefined &&
+                    result.document.sections.size === 1;
+            }
+        },
+        // Error Collection Tests (Requirements: 10.5)
+        {
+            name: 'parseHumanV3 collects multiple errors',
+            test: () => {
+                const input = `name = test
+[invalid section
+another bad line without equals
+version = 1.0`;
+                const result = parseHumanV3(input, true);
+                return !result.success &&
+                    result.errors !== undefined &&
+                    result.errors.length >= 2;
+            }
+        },
+        {
+            name: 'parseHumanV3 includes snippet in errors',
+            test: () => {
+                const input = `[unclosed section`;
+                const result = parseHumanV3(input);
+                return !result.success &&
+                    result.error !== undefined &&
+                    result.error.snippet !== undefined;
+            }
+        },
+        // Reference Error Tests (Requirements: 7.5, 10.4)
+        {
+            name: 'parseHumanV3 detects undefined references',
+            test: () => {
+                const input = `name = test
+description = See [^undefined_ref] for details
+
+[stack]
+doc = https://example.com`;
+                const result = parseHumanV3(input);
+                return !result.success &&
+                    result.errors !== undefined &&
+                    result.errors.some(e => e.message.includes('Undefined reference'));
+            }
+        },
+        {
+            name: 'parseHumanV3 suggests similar references',
+            test: () => {
+                const input = `name = test
+description = See [^docs] for details
+
+[stack]
+doc = https://example.com`;
+                const result = parseHumanV3(input);
+                return !result.success &&
+                    result.errors !== undefined &&
+                    result.errors.some(e => e.hint !== undefined && e.hint.includes('doc'));
             }
         },
     ];

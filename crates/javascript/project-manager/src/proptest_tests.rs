@@ -1,6 +1,16 @@
 //! Property-based tests for dx-js-project-manager
 //!
 //! These tests validate universal correctness properties using proptest.
+//!
+//! ## Proptest Configuration
+//!
+//! This module provides centralized proptest configuration:
+//! - `proptest_config()`: Standard tests with 100 iterations (configurable via PROPTEST_CASES)
+//! - `proptest_critical_config()`: Critical tests (round-trip, serialization) with 500 iterations
+//!
+//! ## Environment Variables
+//!
+//! - `PROPTEST_CASES`: Override the number of test cases for all property tests
 
 #![cfg(test)]
 
@@ -13,6 +23,84 @@ use crate::bwm::{BwmSerializer, PackageData, WorkspaceData};
 use crate::dxc::XorPatch;
 use crate::dxl::{DxlSerializer, LockfileData, PackageResolution};
 use crate::types::PackageEntry;
+
+// ============================================================================
+// Shared Proptest Configuration
+// ============================================================================
+
+/// Minimum iterations for standard property tests
+pub const PROPTEST_MIN_ITERATIONS: u32 = 100;
+
+/// Minimum iterations for critical property tests (round-trip, serialization)
+pub const PROPTEST_CRITICAL_ITERATIONS: u32 = 500;
+
+/// Centralized proptest configuration for standard tests
+///
+/// Returns a ProptestConfig with:
+/// - 100 iterations by default (or PROPTEST_CASES env var)
+/// - 1000 max shrink iterations
+///
+/// # Example
+/// ```ignore
+/// proptest! {
+///     #![proptest_config(proptest_config())]
+///     #[test]
+///     fn my_property_test(input in any::<u32>()) {
+///         // test body
+///     }
+/// }
+/// ```
+pub fn proptest_config() -> ProptestConfig {
+    let iterations = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(PROPTEST_MIN_ITERATIONS);
+
+    ProptestConfig {
+        cases: iterations,
+        max_shrink_iters: 1000,
+        ..ProptestConfig::default()
+    }
+}
+
+/// Centralized proptest configuration for critical tests
+///
+/// Returns a ProptestConfig with:
+/// - 500 iterations by default (or PROPTEST_CASES env var, minimum 500)
+/// - 2000 max shrink iterations
+///
+/// Use this for:
+/// - Round-trip properties (serialize/deserialize)
+/// - Serialization correctness
+/// - Cache integrity
+///
+/// # Example
+/// ```ignore
+/// proptest! {
+///     #![proptest_config(proptest_critical_config())]
+///     #[test]
+///     fn roundtrip_property(data in arb_data()) {
+///         let serialized = serialize(&data);
+///         let deserialized = deserialize(&serialized);
+///         prop_assert_eq!(data, deserialized);
+///     }
+/// }
+/// ```
+pub fn proptest_critical_config() -> ProptestConfig {
+    let env_iterations = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+
+    // Use at least PROPTEST_CRITICAL_ITERATIONS for critical tests
+    let iterations = env_iterations.max(PROPTEST_CRITICAL_ITERATIONS);
+
+    ProptestConfig {
+        cases: iterations,
+        max_shrink_iters: 2000,
+        ..ProptestConfig::default()
+    }
+}
 
 // ============================================================================
 // Arbitrary implementations for proptest
@@ -82,7 +170,7 @@ fn arb_task_data(max_pkg_idx: u32) -> impl Strategy<Value = TaskData> {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_critical_config())]
 
     /// Property 1: BWM serialization and deserialization are inverse operations
     #[test]
@@ -126,7 +214,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 2: Topological order respects all dependency edges
     #[test]
@@ -183,7 +271,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 5: Tasks in the same parallel group have no dependencies between them
     #[test]
@@ -233,7 +321,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
+    #![proptest_config(proptest_config())]
 
     /// Property 8: Same content always produces same hash
     #[test]
@@ -249,7 +337,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
+    #![proptest_config(proptest_config())]
 
     /// Property 10: Fingerprints are always 32 bytes regardless of input size
     #[test]
@@ -267,7 +355,7 @@ proptest! {
 // This tests the XOR patch component
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_critical_config())]
 
     /// Property 11 (partial): XOR patches correctly reconstruct target from base
     #[test]
@@ -286,33 +374,42 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 12: XOR patches for similar content are smaller than full content
+    /// 
+    /// For truly similar content (only a few bytes changed), the XOR patch should be
+    /// more efficient than storing the full target. The patch overhead is ~72 bytes
+    /// for headers, so we need a sufficiently large base to see efficiency gains.
     #[test]
     fn prop_xor_patch_efficient_for_similar(
-        base in prop::collection::vec(any::<u8>(), 200..500),
-        change_count in 1usize..5
+        base in prop::collection::vec(any::<u8>(), 500..2000),
+        change_positions in prop::collection::vec(0usize..500, 1..5)
     ) {
-        // Create target with small changes (only change a few bytes)
+        // Create target with small changes (only change a few bytes at specific positions)
         let mut target = base.clone();
         let target_len = target.len();
-        for i in 0..change_count.min(target_len / 50) {
-            let idx = i * target_len / change_count.max(1);
-            if idx < target_len {
-                target[idx] ^= 0xFF;
-            }
+        
+        // Apply changes at the specified positions (modulo target length)
+        for pos in &change_positions {
+            let idx = pos % target_len;
+            target[idx] ^= 0xFF;
         }
 
         let patch = XorPatch::create(&base, &target);
 
         // Patch should be smaller than full target for similar content
-        // The overhead is ~72 bytes for headers, so for small changes the patch
-        // should still be much smaller than the full content
+        // The overhead is ~72 bytes for headers + 8 bytes per block + changed bytes
+        // For a 500+ byte file with only a few changes, this should be efficient
         let efficiency = patch.efficiency(target.len());
+        
+        // With 500+ bytes base and only 1-4 changes, efficiency should be well under 1.0
+        // Each change creates at most one block with ~9 bytes overhead (8 + 1 data byte)
+        // Total overhead: 72 + (change_count * 9) = ~108 bytes max for 4 changes
+        // For 500 byte target: 108/500 = 0.216, well under 1.0
         prop_assert!(efficiency < 1.0,
-            "Patch efficiency {} should be < 1.0 for similar content (patch size: {}, target size: {})",
-            efficiency, patch.size(), target.len());
+            "Patch efficiency {} should be < 1.0 for similar content (patch size: {}, target size: {}, changes: {})",
+            efficiency, patch.size(), target.len(), change_positions.len());
     }
 }
 
@@ -321,7 +418,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_critical_config())]
 
     /// Property 14: DXL lockfile serialization and deserialization are inverse
     #[test]
@@ -361,7 +458,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 15: CRDT merge is commutative (A merge B == B merge A)
     #[test]
@@ -414,9 +511,14 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 18: If A affects B and B affects C, then A affects C
+    /// 
+    /// In our dependency model:
+    /// - Edge (from, to) means "from depends on to"
+    /// - When package X changes, all packages that depend on X are affected
+    /// - Transitively: if A depends on B and B depends on C, then changing C affects both B and A
     #[test]
     fn prop_affected_transitive(
         chain_length in 3usize..8
@@ -424,7 +526,14 @@ proptest! {
         // Create a chain where each package depends on the next:
         // 0 depends on 1, 1 depends on 2, ..., n-2 depends on n-1
         // Edge (from, to) means "from depends on to"
-        // So changing n-1 affects n-2, which affects n-3, etc.
+        // 
+        // Dependency chain: 0 -> 1 -> 2 -> ... -> n-1
+        // (arrows show "depends on" direction)
+        //
+        // When package n-1 changes:
+        //   - n-2 is affected (it depends on n-1)
+        //   - n-3 is affected (it depends on n-2, which depends on n-1)
+        //   - ... all the way to 0
         let edges: Vec<_> = (0..chain_length - 1)
             .map(|i| (i as u32, (i + 1) as u32))
             .collect();
@@ -432,18 +541,39 @@ proptest! {
         let graph = AffectedGraphData::from_edges(chain_length as u32, &edges);
 
         // Changing the last package (n-1) should affect all packages 0..n-1
+        // because they all transitively depend on it
         let last_pkg = (chain_length - 1) as u32;
         let affected = graph.transitive_dependents(last_pkg);
 
         for i in 0..chain_length - 1 {
             prop_assert!(affected.contains(&(i as u32)),
-                "Package {} should be affected when package {} changes", i, last_pkg);
+                "Package {} should be affected when package {} changes (chain: 0->1->...->{})", 
+                i, last_pkg, last_pkg);
         }
 
-        // Changing package 0 should affect nothing (it's the root, nothing depends on it)
+        // Changing package 0 should affect nothing (nothing depends on it - it's a leaf)
         let affected_by_0 = graph.transitive_dependents(0);
         prop_assert!(affected_by_0.is_empty(),
-            "Package 0 should not affect anything (it's the root)");
+            "Package 0 should not affect anything (nothing depends on it)");
+
+        // Verify transitivity: if changing 2 affects 1, and changing 1 affects 0,
+        // then changing 2 should affect 0
+        if chain_length >= 3 {
+            let affected_by_2 = graph.transitive_dependents(2);
+            let affected_by_1 = graph.transitive_dependents(1);
+            
+            // 1 depends on 2, so changing 2 affects 1
+            prop_assert!(affected_by_2.contains(&1),
+                "Package 1 should be affected when package 2 changes");
+            
+            // 0 depends on 1, so changing 1 affects 0
+            prop_assert!(affected_by_1.contains(&0),
+                "Package 0 should be affected when package 1 changes");
+            
+            // Transitively: 0 depends on 1 depends on 2, so changing 2 affects 0
+            prop_assert!(affected_by_2.contains(&0),
+                "Package 0 should be transitively affected when package 2 changes");
+        }
     }
 }
 
@@ -452,7 +582,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 19: Inverse dependency index correctly identifies dependents
     #[test]
@@ -487,7 +617,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 13: Modifying any byte of cache content causes signature verification to fail
     /// For any DXC cache entry, modifying any byte of the content SHALL cause
@@ -546,7 +676,7 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(20))]
+    #![proptest_config(proptest_config())]
 
     /// Property 13 (continued): Tampering with signature itself is detected
     #[test]
@@ -600,7 +730,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 9: Import detection identifies all import types
     /// For any JavaScript/TypeScript file, the SIMD-accelerated import detection SHALL
@@ -667,7 +797,7 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 9 (continued): Multiple imports are all detected
     #[test]
@@ -705,7 +835,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 7: Tasks yield when frame budget is exceeded
     /// For any task with a configured frame budget, if execution time exceeds the budget,
@@ -764,7 +894,7 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 7 (continued): Tasks with no frame budget never yield
     #[test]
@@ -810,7 +940,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
+    #![proptest_config(proptest_config())]
 
     /// Property 6: Task cloning uses only stack allocation
     /// For any task instantiation via clone_task(), the operation SHALL complete
@@ -863,7 +993,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 3: Incremental update only modifies affected package and dependents
     /// For any workspace manifest and single package.json modification, the incremental
@@ -946,7 +1076,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 4: Lookup time remains constant regardless of structure size
     /// For any Binary Workspace Manifest, DXL-Workspace lockfile, or Binary Affected Graph,
@@ -1037,7 +1167,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 16: After serialization, no workspace:* references remain unresolved
     /// For any workspace with workspace:* references, the serialized BWM and DXL-Workspace
@@ -1114,7 +1244,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
+    #![proptest_config(proptest_config())]
 
     /// Version packing is reversible
     #[test]
@@ -1134,7 +1264,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(100))]
+    #![proptest_config(proptest_config())]
 
     /// Property 17: For any request to fetch N cache entries from remote cache,
     /// the Remote_Cache_Client SHALL complete the operation using exactly 1 network request.
@@ -1185,7 +1315,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 20: For any set of fusible tasks, executing them via Fusion_Executor
     /// SHALL produce outputs byte-identical to executing them sequentially and independently.
@@ -1239,7 +1369,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 21: For any workspace, the Ghost_Detector SHALL identify all imports
     /// that reference packages not declared in the importing package's dependencies,
@@ -1299,7 +1429,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 22: For any detected ghost dependency, the report SHALL include
     /// the exact package name, importing file path, line number, and column number.
@@ -1340,7 +1470,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(50))]
+    #![proptest_config(proptest_config())]
 
     /// Property 23: For any sequence of N rapid file changes to the same file
     /// within the debounce window, the Watch_Manager SHALL trigger exactly 1 rebuild operation.
@@ -1381,7 +1511,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_config())]
 
     /// Property 24: For any file change affecting multiple packages, the Watch_Manager
     /// SHALL trigger each affected task at most once, preventing redundant rebuilds.
@@ -1432,7 +1562,7 @@ proptest! {
 // ============================================================================
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+    #![proptest_config(proptest_critical_config())]
 
     /// BAG serialization and deserialization are inverse operations
     #[test]

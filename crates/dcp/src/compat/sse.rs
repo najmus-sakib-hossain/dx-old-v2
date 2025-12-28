@@ -1,8 +1,12 @@
 //! Server-Sent Events (SSE) transport for MCP compatibility.
 //!
 //! Provides HTTP SSE handling and event stream formatting for MCP clients.
+//! Supports reconnection with Last-Event-ID for event replay.
 
+use std::collections::VecDeque;
 use std::fmt::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
 
 /// SSE event types
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,14 +131,87 @@ impl SseEvent {
 
         output
     }
+
+    /// Get the numeric ID if present
+    pub fn numeric_id(&self) -> Option<u64> {
+        self.id.as_ref().and_then(|id| id.parse().ok())
+    }
 }
 
-/// SSE transport handler
+/// Buffered event for replay
+#[derive(Debug, Clone)]
+struct BufferedEvent {
+    /// Event ID
+    id: u64,
+    /// Formatted event data
+    formatted: String,
+}
+
+/// Event buffer for reconnection replay
+#[derive(Debug)]
+pub struct EventBuffer {
+    /// Buffered events
+    events: VecDeque<BufferedEvent>,
+    /// Maximum buffer size
+    max_size: usize,
+}
+
+impl EventBuffer {
+    /// Create a new event buffer
+    pub fn new(max_size: usize) -> Self {
+        Self {
+            events: VecDeque::with_capacity(max_size.min(1000)),
+            max_size,
+        }
+    }
+
+    /// Add an event to the buffer
+    pub fn push(&mut self, id: u64, formatted: String) {
+        // Remove oldest if at capacity
+        while self.events.len() >= self.max_size {
+            self.events.pop_front();
+        }
+        self.events.push_back(BufferedEvent { id, formatted });
+    }
+
+    /// Get events after a given ID for replay
+    pub fn events_after(&self, last_id: u64) -> Vec<String> {
+        self.events
+            .iter()
+            .filter(|e| e.id > last_id)
+            .map(|e| e.formatted.clone())
+            .collect()
+    }
+
+    /// Get the latest event ID
+    pub fn latest_id(&self) -> Option<u64> {
+        self.events.back().map(|e| e.id)
+    }
+
+    /// Get buffer size
+    pub fn len(&self) -> usize {
+        self.events.len()
+    }
+
+    /// Check if buffer is empty
+    pub fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
+
+    /// Clear the buffer
+    pub fn clear(&mut self) {
+        self.events.clear();
+    }
+}
+
+/// SSE transport handler with reconnection support
 pub struct SseTransport {
     /// Event counter for IDs
-    event_counter: u64,
+    event_counter: AtomicU64,
     /// Default retry interval
     default_retry_ms: u32,
+    /// Event buffer for replay
+    buffer: Arc<RwLock<EventBuffer>>,
 }
 
 impl Default for SseTransport {
@@ -146,9 +223,15 @@ impl Default for SseTransport {
 impl SseTransport {
     /// Create a new SSE transport
     pub fn new() -> Self {
+        Self::with_buffer_size(100)
+    }
+
+    /// Create with custom buffer size
+    pub fn with_buffer_size(buffer_size: usize) -> Self {
         Self {
-            event_counter: 0,
+            event_counter: AtomicU64::new(0),
             default_retry_ms: 3000,
+            buffer: Arc::new(RwLock::new(EventBuffer::new(buffer_size))),
         }
     }
 
@@ -172,34 +255,58 @@ impl SseTransport {
         ]
     }
 
+    /// Get the next event ID
+    fn next_id(&self) -> u64 {
+        self.event_counter.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
     /// Format a JSON-RPC response as an SSE event
-    pub fn format_response(&mut self, json: &str) -> String {
-        self.event_counter += 1;
-        SseEvent::message(json.to_string())
-            .with_id(self.event_counter.to_string())
-            .with_retry(self.default_retry_ms)
-            .format()
+    pub fn format_response(&self, json: &str) -> String {
+        let id = self.next_id();
+        let event = SseEvent::message(json.to_string())
+            .with_id(id.to_string())
+            .with_retry(self.default_retry_ms);
+        let formatted = event.format();
+
+        // Buffer for replay
+        if let Ok(mut buffer) = self.buffer.write() {
+            buffer.push(id, formatted.clone());
+        }
+
+        formatted
     }
 
     /// Format an error as an SSE event
-    pub fn format_error(&mut self, message: &str) -> String {
-        self.event_counter += 1;
-        SseEvent::error(message.to_string())
-            .with_id(self.event_counter.to_string())
-            .format()
+    pub fn format_error(&self, message: &str) -> String {
+        let id = self.next_id();
+        let event = SseEvent::error(message.to_string()).with_id(id.to_string());
+        let formatted = event.format();
+
+        // Buffer for replay
+        if let Ok(mut buffer) = self.buffer.write() {
+            buffer.push(id, formatted.clone());
+        }
+
+        formatted
     }
 
-    /// Format a ping/keepalive event
+    /// Format a ping/keepalive event (not buffered)
     pub fn format_ping(&self) -> String {
         SseEvent::ping().format()
     }
 
     /// Format an endpoint event (for initial connection)
-    pub fn format_endpoint(&mut self, url: &str) -> String {
-        self.event_counter += 1;
-        SseEvent::endpoint(url.to_string())
-            .with_id(self.event_counter.to_string())
-            .format()
+    pub fn format_endpoint(&self, url: &str) -> String {
+        let id = self.next_id();
+        let event = SseEvent::endpoint(url.to_string()).with_id(id.to_string());
+        let formatted = event.format();
+
+        // Buffer for replay
+        if let Ok(mut buffer) = self.buffer.write() {
+            buffer.push(id, formatted.clone());
+        }
+
+        formatted
     }
 
     /// Parse Last-Event-ID header to resume from
@@ -207,9 +314,115 @@ impl SseTransport {
         header.trim().parse().ok()
     }
 
-    /// Reset event counter (for testing)
-    pub fn reset_counter(&mut self) {
-        self.event_counter = 0;
+    /// Get events for replay after reconnection
+    pub fn get_replay_events(&self, last_event_id: u64) -> Vec<String> {
+        if let Ok(buffer) = self.buffer.read() {
+            buffer.events_after(last_event_id)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Get the current event counter value
+    pub fn current_event_id(&self) -> u64 {
+        self.event_counter.load(Ordering::SeqCst)
+    }
+
+    /// Get buffer statistics
+    pub fn buffer_stats(&self) -> (usize, Option<u64>) {
+        if let Ok(buffer) = self.buffer.read() {
+            (buffer.len(), buffer.latest_id())
+        } else {
+            (0, None)
+        }
+    }
+
+    /// Reset event counter and clear buffer (for testing)
+    pub fn reset(&self) {
+        self.event_counter.store(0, Ordering::SeqCst);
+        if let Ok(mut buffer) = self.buffer.write() {
+            buffer.clear();
+        }
+    }
+}
+
+/// HTTP POST message handler for SSE transport
+pub struct SseMessageHandler {
+    /// Pending responses to send
+    responses: Arc<RwLock<VecDeque<String>>>,
+}
+
+impl Default for SseMessageHandler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SseMessageHandler {
+    /// Create a new message handler
+    pub fn new() -> Self {
+        Self {
+            responses: Arc::new(RwLock::new(VecDeque::new())),
+        }
+    }
+
+    /// Handle an incoming POST message
+    pub fn handle_message(&self, json: &str) -> Result<(), String> {
+        // Validate JSON
+        let _: serde_json::Value = serde_json::from_str(json)
+            .map_err(|e| format!("Invalid JSON: {}", e))?;
+
+        // Queue response (in real implementation, this would process the request)
+        if let Ok(mut responses) = self.responses.write() {
+            responses.push_back(json.to_string());
+        }
+
+        Ok(())
+    }
+
+    /// Get pending responses
+    pub fn take_responses(&self) -> Vec<String> {
+        if let Ok(mut responses) = self.responses.write() {
+            responses.drain(..).collect()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Check if there are pending responses
+    pub fn has_pending(&self) -> bool {
+        if let Ok(responses) = self.responses.read() {
+            !responses.is_empty()
+        } else {
+            false
+        }
+    }
+}
+
+/// SSE endpoint configuration
+#[derive(Debug, Clone)]
+pub struct SseEndpointConfig {
+    /// Path for SSE event stream (GET)
+    pub events_path: String,
+    /// Path for client messages (POST)
+    pub messages_path: String,
+    /// Ping interval in seconds
+    pub ping_interval_secs: u64,
+    /// Event buffer size
+    pub buffer_size: usize,
+    /// Default retry interval in milliseconds
+    pub retry_ms: u32,
+}
+
+impl Default for SseEndpointConfig {
+    fn default() -> Self {
+        Self {
+            events_path: "/events".to_string(),
+            messages_path: "/message".to_string(),
+            ping_interval_secs: 30,
+            buffer_size: 100,
+            retry_ms: 3000,
+        }
     }
 }
 
@@ -249,7 +462,7 @@ mod tests {
 
     #[test]
     fn test_sse_transport_format_response() {
-        let mut transport = SseTransport::new();
+        let transport = SseTransport::new();
         let response = transport.format_response(r#"{"result":"ok"}"#);
 
         assert!(response.contains("event: message"));
@@ -260,7 +473,7 @@ mod tests {
 
     #[test]
     fn test_sse_transport_format_error() {
-        let mut transport = SseTransport::new();
+        let transport = SseTransport::new();
         let error = transport.format_error("Something went wrong");
 
         assert!(error.contains("event: error"));
@@ -298,5 +511,68 @@ mod tests {
         assert_eq!(SseEventType::Endpoint.as_str(), "endpoint");
         assert_eq!(SseEventType::Error.as_str(), "error");
         assert_eq!(SseEventType::Ping.as_str(), "ping");
+    }
+
+    #[test]
+    fn test_event_buffer() {
+        let mut buffer = EventBuffer::new(3);
+
+        buffer.push(1, "event1".to_string());
+        buffer.push(2, "event2".to_string());
+        buffer.push(3, "event3".to_string());
+
+        assert_eq!(buffer.len(), 3);
+        assert_eq!(buffer.latest_id(), Some(3));
+
+        // Get events after ID 1
+        let events = buffer.events_after(1);
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0], "event2");
+        assert_eq!(events[1], "event3");
+
+        // Add one more, should evict oldest
+        buffer.push(4, "event4".to_string());
+        assert_eq!(buffer.len(), 3);
+        assert_eq!(buffer.latest_id(), Some(4));
+
+        // Event 1 should be gone
+        let events = buffer.events_after(0);
+        assert_eq!(events.len(), 3);
+        assert!(!events.contains(&"event1".to_string()));
+    }
+
+    #[test]
+    fn test_sse_transport_replay() {
+        let transport = SseTransport::with_buffer_size(10);
+
+        // Send some events
+        transport.format_response(r#"{"id":1}"#);
+        transport.format_response(r#"{"id":2}"#);
+        transport.format_response(r#"{"id":3}"#);
+
+        // Get replay events after ID 1
+        let replay = transport.get_replay_events(1);
+        assert_eq!(replay.len(), 2);
+
+        // Get all events
+        let all = transport.get_replay_events(0);
+        assert_eq!(all.len(), 3);
+    }
+
+    #[test]
+    fn test_sse_message_handler() {
+        let handler = SseMessageHandler::new();
+
+        // Handle valid message
+        assert!(handler.handle_message(r#"{"jsonrpc":"2.0","method":"test"}"#).is_ok());
+        assert!(handler.has_pending());
+
+        // Handle invalid message
+        assert!(handler.handle_message("not json").is_err());
+
+        // Take responses
+        let responses = handler.take_responses();
+        assert_eq!(responses.len(), 1);
+        assert!(!handler.has_pending());
     }
 }

@@ -25,6 +25,8 @@ import { serializeToLlmV3, parseHumanV3 } from './humanParserV3';
 import { formatDocumentV3, DEFAULT_CONFIG } from './humanFormatterV3';
 import { getForgeClient, ForgeStatusBar, registerForgeCommands } from './forge';
 import { initializeDxCheck, disposeDxCheck } from './check';
+import { registerHoverProvider } from './hoverProvider';
+import { registerDiagnosticsProvider, disposeDiagnosticsProvider } from './diagnosticsProvider';
 
 /**
  * Extension context holding all components
@@ -109,6 +111,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 14. Initialize dx-check linting
         await initializeDxCheck(context);
 
+        // 15. Register hover provider (Requirements: 5.6, 7.2)
+        registerHoverProvider(context);
+
+        // 16. Register diagnostics provider (Requirements: 5.8, 10.6)
+        registerDiagnosticsProvider(context);
+
         console.log('DX: Extension activated successfully (V3 format + Forge + Check)');
 
     } catch (error) {
@@ -125,6 +133,9 @@ export async function deactivate(): Promise<void> {
 
     // Stop dx-check language server
     await disposeDxCheck();
+
+    // Dispose diagnostics provider
+    disposeDiagnosticsProvider();
 
     // Disconnect from Forge daemon
     const forgeClient = getForgeClient();
@@ -279,6 +290,56 @@ function registerCommands(
                 preview: true,
                 preserveFocus: true,
             });
+        })
+    );
+
+    // DXM: Convert to Human Format (Requirements: 5.4, 6.4)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('dxm.convertToHuman', async () => {
+            const editor = vscode.window.activeTextEditor;
+            if (!editor) {
+                vscode.window.showWarningMessage('DXM: No active editor');
+                return;
+            }
+
+            const uri = editor.document.uri;
+            if (!isExactlyDxFile(uri)) {
+                vscode.window.showWarningMessage('DXM: Not a .dx file');
+                return;
+            }
+
+            await documentManager.convertFormat(uri, 'human');
+        })
+    );
+
+    // DXM: Convert to LLM Format (Requirements: 5.4, 6.5)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('dxm.convertToLlm', async () => {
+            const editor = vscode.window.activeTextEditor;
+            if (!editor) {
+                vscode.window.showWarningMessage('DXM: No active editor');
+                return;
+            }
+
+            const uri = editor.document.uri;
+            if (!isExactlyDxFile(uri)) {
+                vscode.window.showWarningMessage('DXM: Not a .dx file');
+                return;
+            }
+
+            await documentManager.convertFormat(uri, 'llm');
+        })
+    );
+
+    // DXM: Toggle Table Style (Requirements: 5.5)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('dxm.toggleTableStyle', async () => {
+            const config = vscode.workspace.getConfiguration('dx');
+            const currentStyle = config.get<string>('tableStyle', 'unicode');
+            const newStyle = currentStyle === 'unicode' ? 'ascii' : 'unicode';
+
+            await config.update('tableStyle', newStyle, vscode.ConfigurationTarget.Global);
+            vscode.window.showInformationMessage(`DXM: Table style set to ${newStyle.toUpperCase()}`);
         })
     );
 }

@@ -1,15 +1,18 @@
 [package]
 name = "dx-js-project-manager"
-version.workspace = true
-edition.workspace = true
-authors.workspace = true
+version = "0.1.0"
+edition = "2021"
+authors = ["DX Team"]
 description = "Binary-first project management system with 30-100x performance improvements"
-repository.workspace = true
+repository = "https://github.com/example/dx-js-project-manager"
 documentation = "https://docs.rs/dx-js-project-manager"
 keywords = ["project-manager", "workspace", "binary", "performance", "task-runner"]
 categories = ["development-tools", "command-line-utilities"]
 readme = "README.md"
-license.workspace = true
+license = "MIT"
+
+# Make this crate its own workspace root
+[workspace]
 
 [lib]
 name = "dx_js_project_manager"

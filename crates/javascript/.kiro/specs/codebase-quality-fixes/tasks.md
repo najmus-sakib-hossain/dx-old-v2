@@ -274,62 +274,62 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - Return appropriate exit codes
     - _Requirements: 11.4_
 
-- [ ] 18. Fix Property Test Failures
-  - [ ] 18.1 Fix prop_xor_patch_efficient_for_similar
+- [x] 18. Fix Property Test Failures
+  - [x] 18.1 Fix prop_xor_patch_efficient_for_similar
     - Analyze failing case from proptest-regressions
     - Fix XOR patch efficiency calculation
     - _Requirements: 12.1_
-  - [ ] 18.2 Fix prop_affected_transitive for chain_length=3
+  - [x] 18.2 Fix prop_affected_transitive for chain_length=3
     - Analyze failing case
     - Fix transitive dependency tracking
     - _Requirements: 12.2_
-  - [ ] 18.3 Clear proptest-regressions after fixes
+  - [x] 18.3 Clear proptest-regressions after fixes
     - Remove regression file entries
     - Verify all property tests pass
     - _Requirements: 12.3, 12.4_
 
-- [ ] 19. Increase Property Test Iterations
-  - [ ] 19.1 Create shared proptest configuration module
+- [x] 19. Increase Property Test Iterations
+  - [x] 19.1 Create shared proptest configuration module
     - Define proptest_config() with 100 iterations
     - Define proptest_critical_config() with 500 iterations
     - Support PROPTEST_CASES environment variable
     - _Requirements: 16.1, 16.2, 16.3, 16.5_
-  - [ ] 19.2 Update all property tests to use shared config
+  - [x] 19.2 Update all property tests to use shared config
     - Apply proptest_config() to standard tests
     - Apply proptest_critical_config() to round-trip tests
     - _Requirements: 16.1, 16.2_
 
-- [ ] 20. Implement Module Resolution with Proper JSON Parsing
-  - [ ] 20.1 Replace string searching with serde_json
+- [x] 20. Implement Module Resolution with Proper JSON Parsing
+  - [x] 20.1 Replace string searching with serde_json
     - Parse package.json with serde_json
     - Handle malformed JSON with descriptive errors
     - _Requirements: 14.1, 14.4_
-  - [ ] 20.2 Implement "main" field resolution
+  - [x] 20.2 Implement "main" field resolution
     - Resolve to main file when present
     - _Requirements: 14.2_
-  - [ ] 20.3 Implement "exports" field resolution
+  - [x] 20.3 Implement "exports" field resolution
     - Follow Node.js export resolution algorithm
     - _Requirements: 14.3_
-  - [ ] 20.4 Implement "type": "module" detection
+  - [x] 20.4 Implement "type": "module" detection
     - Treat .js files as ESM when type is module
     - _Requirements: 14.5_
-  - [ ] 20.5 Write property test for module resolution correctness
+  - [x] 20.5 Write property test for module resolution correctness
     - **Property 16: Module Resolution Correctness**
     - **Validates: Requirements 14.2, 14.3, 14.5**
 
-- [ ] 21. Implement Zero-Copy File Reading
-  - [ ] 21.1 Implement memory-mapped file reading
+- [x] 21. Implement Zero-Copy File Reading
+  - [x] 21.1 Implement memory-mapped file reading
     - Use memmap2 for files > MMAP_THRESHOLD_BYTES
     - Fall back to regular read for small files
     - _Requirements: 15.1, 15.3_
-  - [ ] 21.2 Use mmap data directly without String copy
+  - [x] 21.2 Use mmap data directly without String copy
     - Work with &[u8] instead of String where possible
     - _Requirements: 15.2_
-  - [ ] 21.3 Implement fallback on mmap failure
+  - [x] 21.3 Implement fallback on mmap failure
     - Gracefully fall back to regular read
     - _Requirements: 15.4_
 
-- [ ] 22. Implement Workspace Regeneration
+- [-] 22. Implement Workspace Regeneration
   - [ ] 22.1 Detect package.json changes
     - Watch for file modifications
     - Trigger regeneration on change

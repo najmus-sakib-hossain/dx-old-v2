@@ -171,6 +171,21 @@
         "command": "dx.check.restart",
         "title": "DX Check: Restart Language Server",
         "icon": "$(debug-restart)"
+      },
+      {
+        "command": "dxm.convertToHuman",
+        "title": "DXM: Convert to Human Format",
+        "icon": "$(file-text)"
+      },
+      {
+        "command": "dxm.convertToLlm",
+        "title": "DXM: Convert to LLM Format",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "dxm.toggleTableStyle",
+        "title": "DXM: Toggle Table Style (Unicode/ASCII)",
+        "icon": "$(table)"
       }
     ],
     "menus": {
@@ -402,6 +417,15 @@
           "type": "string",
           "default": "",
           "description": "Path to custom rules directory. Leave empty to use default."
+        },
+        "dx.tableStyle": {
+          "type": "string",
+          "enum": [
+            "unicode",
+            "ascii"
+          ],
+          "default": "unicode",
+          "description": "Table rendering style: unicode (box-drawing) or ascii (pipe tables)"
         }
       }
     }

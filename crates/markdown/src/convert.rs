@@ -7,9 +7,10 @@
 
 use crate::binary::{BinaryBuilder, BinaryReader};
 use crate::error::{ConvertError, ConvertResult, ParseResult};
+use crate::human_formatter::HumanFormatter;
 use crate::human_parser::HumanParser;
 use crate::parser::DxmParser;
-use crate::serializer::{HumanSerializer, LlmSerializer};
+use crate::serializer::LlmSerializer;
 use crate::types::DxmDocument;
 
 // ============================================================================
@@ -21,7 +22,7 @@ use crate::types::DxmDocument;
 /// Parses the LLM format and serializes to human-readable format.
 pub fn llm_to_human(input: &str) -> ParseResult<String> {
     let doc = DxmParser::parse(input)?;
-    Ok(HumanSerializer::default().serialize(&doc))
+    Ok(HumanFormatter::default().format(&doc))
 }
 
 /// Convert Human format to LLM format.
@@ -67,7 +68,7 @@ pub fn human_to_machine(input: &str) -> ParseResult<Vec<u8>> {
 pub fn machine_to_human(input: &[u8]) -> ConvertResult<String> {
     let mut reader = BinaryReader::new(input)?;
     let doc = reader.read_document()?;
-    Ok(HumanSerializer::default().serialize(&doc))
+    Ok(HumanFormatter::default().format(&doc))
 }
 
 // ============================================================================
@@ -81,7 +82,7 @@ pub fn doc_to_llm(doc: &DxmDocument) -> String {
 
 /// Convert a DxmDocument to Human format string.
 pub fn doc_to_human(doc: &DxmDocument) -> String {
-    HumanSerializer::default().serialize(doc)
+    HumanFormatter::default().format(doc)
 }
 
 /// Convert a DxmDocument to Machine (binary) format.

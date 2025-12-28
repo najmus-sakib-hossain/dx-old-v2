@@ -462,7 +462,19 @@ fn estimate_tokens(s: &str) -> usize {
 /// Human format serializer (beautiful display).
 ///
 /// Produces readable output with proper indentation and Unicode formatting.
+///
+/// # Deprecation Notice
+///
+/// This serializer is deprecated in favor of [`crate::human_formatter::HumanFormatter`]
+/// which provides more advanced features including:
+/// - Configurable table rendering with the new TableRenderer
+/// - Better semantic block formatting
+/// - Nested list support
+/// - Section spacing options
+///
+/// Use `HumanFormatter::new().format(&doc)` instead of `HumanSerializer::new().serialize(&doc)`.
 #[derive(Debug, Clone)]
+#[deprecated(since = "0.2.0", note = "Use HumanFormatter from human_formatter module instead")]
 pub struct HumanSerializer {
     /// Indentation width (spaces)
     pub indent: usize,

@@ -560,6 +560,132 @@ export class DxDocumentManager implements vscode.Disposable {
         vscode.window.setStatusBarMessage(`$(warning) DX: ${message}`, 5000);
     }
 
+    // ========================================================================
+    // Format Conversion Methods (Requirements: 5.4, 6.4, 6.5)
+    // ========================================================================
+
+    /**
+     * Convert document content to Human format
+     * Requirements: 6.4
+     * 
+     * @param content - The content to convert (LLM or Human format)
+     * @returns Converted Human format content or error
+     */
+    convertToHuman(content: string): { success: boolean; content?: string; error?: string } {
+        try {
+            // Try parsing as LLM format first
+            const llmResult = parseLlm(content);
+            if (llmResult.success && llmResult.document) {
+                const humanContent = formatDocumentV3(llmResult.document, {
+                    ...DEFAULT_CONFIG,
+                    keyPadding: this.config.keyPadding,
+                });
+                return { success: true, content: humanContent };
+            }
+
+            // Try parsing as Human format (already human, just reformat)
+            const humanResult = parseHumanV3(content);
+            if (humanResult.success && humanResult.document) {
+                const humanContent = formatDocumentV3(humanResult.document, {
+                    ...DEFAULT_CONFIG,
+                    keyPadding: this.config.keyPadding,
+                });
+                return { success: true, content: humanContent };
+            }
+
+            return { success: false, error: 'Failed to parse content as LLM or Human format' };
+        } catch (error) {
+            return { success: false, error: `Conversion error: ${error}` };
+        }
+    }
+
+    /**
+     * Convert document content to LLM format
+     * Requirements: 6.5
+     * 
+     * @param content - The content to convert (LLM or Human format)
+     * @returns Converted LLM format content or error
+     */
+    convertToLlm(content: string): { success: boolean; content?: string; error?: string } {
+        try {
+            // Try parsing as Human format first
+            const humanResult = parseHumanV3(content);
+            if (humanResult.success && humanResult.document) {
+                const { serializeToLlmV3 } = require('./humanParserV3');
+                const llmContent = serializeToLlmV3(humanResult.document);
+                return { success: true, content: llmContent };
+            }
+
+            // Try parsing as LLM format (already LLM, just return)
+            const llmResult = parseLlm(content);
+            if (llmResult.success && llmResult.document) {
+                const { serializeToLlmV3 } = require('./humanParserV3');
+                const llmContent = serializeToLlmV3(llmResult.document);
+                return { success: true, content: llmContent };
+            }
+
+            return { success: false, error: 'Failed to parse content as LLM or Human format' };
+        } catch (error) {
+            return { success: false, error: `Conversion error: ${error}` };
+        }
+    }
+
+    /**
+     * Format document content (auto-detect format and reformat)
+     * Requirements: 5.3
+     * 
+     * @param uri - The URI of the document
+     * @returns Whether formatting was successful
+     */
+    async formatDocument(uri: vscode.Uri): Promise<boolean> {
+        const state = this.getState(uri);
+        if (!state) {
+            return false;
+        }
+
+        const result = this.convertToHuman(state.currentHuman);
+        if (!result.success || !result.content) {
+            return false;
+        }
+
+        // Update editor content
+        await this.updateEditorContent(uri, result.content);
+        state.currentHuman = result.content;
+
+        return true;
+    }
+
+    /**
+     * Convert document to specified format
+     * Requirements: 5.4, 6.4, 6.5
+     * 
+     * @param uri - The URI of the document
+     * @param targetFormat - 'human' or 'llm'
+     * @returns Whether conversion was successful
+     */
+    async convertFormat(uri: vscode.Uri, targetFormat: 'human' | 'llm'): Promise<boolean> {
+        const state = this.getState(uri);
+        if (!state) {
+            return false;
+        }
+
+        const result = targetFormat === 'human'
+            ? this.convertToHuman(state.currentHuman)
+            : this.convertToLlm(state.currentHuman);
+
+        if (!result.success || !result.content) {
+            vscode.window.showErrorMessage(`DX: Conversion failed: ${result.error}`);
+            return false;
+        }
+
+        // Update editor content
+        await this.updateEditorContent(uri, result.content);
+        state.currentHuman = result.content;
+
+        vscode.window.showInformationMessage(`DX: Converted to ${targetFormat.toUpperCase()} format`);
+        return true;
+    }
+
     /**
      * Dispose of resources
      */

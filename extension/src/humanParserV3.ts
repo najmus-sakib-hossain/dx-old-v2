@@ -7,8 +7,9 @@
  * - [section] = Schema | Headers for multi-row sections
  * - Pipe (|) separated arrays
  * - Quoted strings
+ * - GFM-style pipe tables (| col1 | col2 |)
  * 
- * Requirements: 3.1
+ * Requirements: 1.5, 3.1, 7.5, 10.1, 10.2, 10.4, 10.5
  */
 
 import {
@@ -29,16 +30,25 @@ import { compressKey, compressSectionName, REVERSE_SECTION_NAMES } from './human
 // Types
 // ============================================================================
 
+/**
+ * Parse error with location and context information
+ * Requirements: 10.1, 10.2
+ */
+export interface ParseErrorInfo {
+    message: string;
+    line: number;
+    column: number;
+    snippet?: string;
+    hint?: string;
+}
+
 export interface HumanParseResultV3 {
     success: boolean;
     document?: DxDocument;
     sectionOrder?: string[];
-    error?: {
-        message: string;
-        line: number;
-        column: number;
-        hint?: string;
-    };
+    error?: ParseErrorInfo;
+    /** All errors collected during parsing (Requirements: 10.5) */
+    errors?: ParseErrorInfo[];
 }
 
 // Extended document with section order tracking
@@ -60,6 +70,81 @@ const NESTED_SECTION_PARENTS: Record<string, string> = {
     'rust': 'r',
     'i18n': 'i',
 };
+
+// ============================================================================
+// GFM Table Parsing (Requirements: 1.5)
+// ============================================================================
+
+/**
+ * Check if a line is a GFM table row (starts and ends with |)
+ */
+export function isGfmTableRow(line: string): boolean {
+    const trimmed = line.trim();
+    return trimmed.startsWith('|') && trimmed.endsWith('|');
+}
+
+/**
+ * Check if a line is a GFM table separator row (|---|---|)
+ */
+export function isGfmTableSeparator(line: string): boolean {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return false;
+    // Remove leading/trailing pipes and check if all cells are dashes/colons
+    const inner = trimmed.slice(1, -1);
+    const cells = inner.split('|');
+    return cells.every(cell => /^[\s:-]+$/.test(cell));
+}
+
+/**
+ * Parse a GFM table row into cell values
+ */
+export function parseGfmTableRow(line: string): string[] {
+    const trimmed = line.trim();
+    // Remove leading and trailing pipes
+    const inner = trimmed.slice(1, -1);
+    // Split by pipe and trim each cell
+    return inner.split('|').map(cell => cell.trim());
+}
+
+/**
+ * Parse a complete GFM table from lines
+ * Returns [headers, rows, linesConsumed] or null if not a valid table
+ */
+export function parseGfmTable(lines: string[], startIndex: number): [string[], string[][], number] | null {
+    if (startIndex >= lines.length) return null;
+
+    const headerLine = lines[startIndex];
+    if (!isGfmTableRow(headerLine)) return null;
+
+    // Check for separator line
+    if (startIndex + 1 >= lines.length) return null;
+    const separatorLine = lines[startIndex + 1];
+    if (!isGfmTableSeparator(separatorLine)) return null;
+
+    // Parse header
+    const headers = parseGfmTableRow(headerLine);
+    const expectedColumns = headers.length;
+
+    // Parse data rows
+    const rows: string[][] = [];
+    let lineIndex = startIndex + 2;
+
+    while (lineIndex < lines.length) {
+        const line = lines[lineIndex];
+        if (!isGfmTableRow(line)) break;
+
+        const cells = parseGfmTableRow(line);
+        // Pad or truncate to match header column count
+        while (cells.length < expectedColumns) cells.push('');
+        if (cells.length > expectedColumns) cells.length = expectedColumns;
+
+        rows.push(cells);
+        lineIndex++;
+    }
+
+    const linesConsumed = lineIndex - startIndex;
+    return [headers, rows, linesConsumed];
+}
 
 // ============================================================================
 // Value Parsing
@@ -146,17 +231,38 @@ export function parseKeyValueLineV3(line: string): [string, string] | null {
 }
 
 // ============================================================================
-// Error Helpers
+// Error Helpers (Requirements: 10.1, 10.2, 10.4, 10.5)
 // ============================================================================
+
+/**
+ * Create a parse error with line number, column, snippet, and hint
+ * Requirements: 10.1, 10.2
+ */
+function createParseErrorInfo(
+    message: string,
+    line: number,
+    column: number = 1,
+    snippet?: string,
+    hint?: string
+): ParseErrorInfo {
+    return {
+        message,
+        line,
+        column,
+        snippet,
+        hint,
+    };
+}
 
 /**
  * Create a parse error result with line number, column, and hint
  */
-function createParseError(
+function _createParseError(
     message: string,
     line: number,
     column: number = 1,
-    hint?: string
+    hint?: string,
+    snippet?: string
 ): HumanParseResultV3 {
     return {
         success: false,
@@ -164,24 +270,91 @@ function createParseError(
             message,
             line,
             column,
+            snippet,
             hint,
         },
     };
 }
 
 /**
+ * Get a snippet of the line around the error location
+ */
+function getLineSnippet(line: string, column: number, contextChars: number = 30): string {
+    const start = Math.max(0, column - contextChars);
+    const end = Math.min(line.length, column + contextChars);
+    let snippet = line.substring(start, end);
+    if (start > 0) snippet = '...' + snippet;
+    if (end < line.length) snippet = snippet + '...';
+    return snippet;
+}
+
+/**
+ * Find similar keys for undefined reference suggestions
+ * Requirements: 10.4
+ */
+function findSimilarKeys(key: string, definedKeys: string[], maxSuggestions: number = 3): string[] {
+    const suggestions: Array<{ key: string; distance: number }> = [];
+
+    for (const defined of definedKeys) {
+        const distance = levenshteinDistance(key.toLowerCase(), defined.toLowerCase());
+        // Only suggest if reasonably similar (distance < half the key length)
+        if (distance < Math.max(key.length, defined.length) / 2) {
+            suggestions.push({ key: defined, distance });
+        }
+    }
+
+    // Sort by distance and return top suggestions
+    suggestions.sort((a, b) => a.distance - b.distance);
+    return suggestions.slice(0, maxSuggestions).map(s => s.key);
+}
+
+/**
+ * Simple Levenshtein distance for string similarity
+ */
+function levenshteinDistance(a: string, b: string): number {
+    if (a.length === 0) return b.length;
+    if (b.length === 0) return a.length;
+
+    const matrix: number[][] = [];
+
+    for (let i = 0; i <= b.length; i++) {
+        matrix[i] = [i];
+    }
+    for (let j = 0; j <= a.length; j++) {
+        matrix[0][j] = j;
+    }
+
+    for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+            if (b.charAt(i - 1) === a.charAt(j - 1)) {
+                matrix[i][j] = matrix[i - 1][j - 1];
+            } else {
+                matrix[i][j] = Math.min(
+                    matrix[i - 1][j - 1] + 1, // substitution
+                    matrix[i][j - 1] + 1,     // insertion
+                    matrix[i - 1][j] + 1      // deletion
+                );
+            }
+        }
+    }
+
+    return matrix[b.length][a.length];
+}
+
+/**
  * Validate a section header format
  * Returns error message if invalid, null if valid
  */
-function validateSectionHeader(line: string, lineNum: number): HumanParseResultV3 | null {
+function validateSectionHeader(line: string, lineNum: number): ParseErrorInfo | null {
     const trimmed = line.trim();
 
     // Check for unclosed bracket
     if (trimmed.startsWith('[') && !trimmed.includes(']')) {
-        return createParseError(
+        return createParseErrorInfo(
             `Unclosed section header at line ${lineNum}`,
             lineNum,
             trimmed.length,
+            getLineSnippet(trimmed, trimmed.length),
             'Section headers should be [name] or [parent.child]'
         );
     }
@@ -191,10 +364,11 @@ function validateSectionHeader(line: string, lineNum: number): HumanParseResultV
     if (match) {
         const sectionName = match[1];
         if (!/^[a-zA-Z0-9_.]+$/.test(sectionName)) {
-            return createParseError(
+            return createParseErrorInfo(
                 `Invalid section name "${sectionName}" at line ${lineNum}`,
                 lineNum,
                 2,
+                getLineSnippet(trimmed, 2),
                 'Section names can only contain letters, numbers, underscores, and dots'
             );
         }
@@ -205,13 +379,18 @@ function validateSectionHeader(line: string, lineNum: number): HumanParseResultV
 
 /**
  * Validate a key-value line format
- * Returns error message if invalid, null if valid
+ * Returns error info if invalid, null if valid
  */
-function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3 | null {
+function validateKeyValueLine(line: string, lineNum: number): ParseErrorInfo | null {
     const trimmed = line.trim();
 
-    // Skip empty lines, comments, and section headers
+    // Skip empty lines, comments, section headers, and GFM table rows
     if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//') || trimmed.startsWith('[')) {
+        return null;
+    }
+
+    // Skip GFM table rows (they start and end with |)
+    if (isGfmTableRow(trimmed)) {
         return null;
     }
 
@@ -220,10 +399,11 @@ function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3
     // Check for missing equals sign (only if line looks like it should be a key-value)
     if (eqIndex === -1) {
         // If it's not a valid line format, report error
-        return createParseError(
+        return createParseErrorInfo(
             `Invalid line format at line ${lineNum}`,
             lineNum,
             1,
+            getLineSnippet(trimmed, 1),
             'Expected key = value format or section header [name]'
         );
     }
@@ -231,10 +411,11 @@ function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3
     // Check for missing key
     const key = trimmed.substring(0, eqIndex).trim();
     if (!key) {
-        return createParseError(
+        return createParseErrorInfo(
             `Missing key before '=' at line ${lineNum}`,
             lineNum,
             1,
+            getLineSnippet(trimmed, 1),
             'Add a key name before the equals sign'
         );
     }
@@ -247,10 +428,12 @@ function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3
     if (value.startsWith('"')) {
         const doubleQuotes = (value.match(/"/g) || []).length;
         if (doubleQuotes % 2 !== 0) {
-            return createParseError(
+            const col = eqIndex + 2 + value.indexOf('"');
+            return createParseErrorInfo(
                 `Unclosed double quote at line ${lineNum}`,
                 lineNum,
-                eqIndex + 2 + value.indexOf('"'),
+                col,
+                getLineSnippet(trimmed, col),
                 'Add closing double quote'
             );
         }
@@ -261,10 +444,12 @@ function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3
     if (value.startsWith("'")) {
         const singleQuotes = (value.match(/'/g) || []).length;
         if (singleQuotes % 2 !== 0) {
-            return createParseError(
+            const col = eqIndex + 2 + value.indexOf("'");
+            return createParseErrorInfo(
                 `Unclosed single quote at line ${lineNum}`,
                 lineNum,
-                eqIndex + 2 + value.indexOf("'"),
+                col,
+                getLineSnippet(trimmed, col),
                 'Add closing single quote'
             );
         }
@@ -274,13 +459,21 @@ function validateKeyValueLine(line: string, lineNum: number): HumanParseResultV3
 }
 
 // ============================================================================
-// Main Parser
+// Main Parser (Requirements: 1.5, 7.5, 10.5)
 // ============================================================================
 
-export function parseHumanV3(input: string): HumanParseResultV3 {
+/**
+ * Parse human format V3 with enhanced error collection and GFM table support
+ * 
+ * @param input - The human format content to parse
+ * @param collectAllErrors - If true, collect all errors instead of stopping at first (default: true)
+ * @returns Parse result with document or errors
+ */
+export function parseHumanV3(input: string, collectAllErrors: boolean = true): HumanParseResultV3 {
     const doc = createDocument() as DxDocumentWithOrder;
     doc.sectionOrder = [];
     const lines = input.split('\n');
+    const errors: ParseErrorInfo[] = [];
 
     let currentSection: string | null = null;
     let currentDataSection: DxSection | null = null;
@@ -296,8 +489,12 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
     // Track section order for nested sections
     const nestedSectionOrder: Map<string, string[]> = new Map();
 
-    for (const line of lines) {
+    // Track reference usages for validation (Requirements: 7.5)
+    const referenceUsages: Array<{ key: string; line: number; column: number }> = [];
+
+    while (lineNum < lines.length) {
         lineNum++;
+        const line = lines[lineNum - 1];
         const trimmed = line.trim();
         if (!trimmed) continue;
         if (trimmed.startsWith('//')) continue;
@@ -305,17 +502,60 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
         // Skip LLM format lines (sigils) - these shouldn't be in human format
         if (trimmed.startsWith('#')) continue;
 
+        // Check for GFM table (Requirements: 1.5)
+        if (isGfmTableRow(trimmed) && lineNum < lines.length) {
+            const tableResult = parseGfmTable(lines, lineNum - 1);
+            if (tableResult) {
+                const [headers, rows, linesConsumed] = tableResult;
+
+                // Create a table section
+                const sectionId = `t${doc.sections.size + 1}`;
+                const schema = headers.map(h => compressKey(h.toLowerCase()));
+                const section = createSection(sectionId, schema);
+
+                for (const row of rows) {
+                    const rowValues = row.map(cell => parseValueV3(cell));
+                    section.rows.push(rowValues);
+                }
+
+                doc.sections.set(sectionId, section);
+                if (!doc.sectionOrder.includes(sectionId)) {
+                    doc.sectionOrder.push(sectionId);
+                }
+
+                // Skip the lines we consumed
+                lineNum += linesConsumed - 1;
+                continue;
+            }
+        }
+
         // Validate section headers
         if (trimmed.startsWith('[')) {
             const headerError = validateSectionHeader(trimmed, lineNum);
             if (headerError) {
-                return headerError;
+                errors.push(headerError);
+                if (!collectAllErrors) {
+                    return {
+                        success: false,
+                        error: headerError,
+                        errors,
+                    };
+                }
+                continue;
             }
         } else {
             // Validate key-value lines
             const kvError = validateKeyValueLine(trimmed, lineNum);
             if (kvError) {
-                return kvError;
+                errors.push(kvError);
+                if (!collectAllErrors) {
+                    return {
+                        success: false,
+                        error: kvError,
+                        errors,
+                    };
+                }
+                continue;
             }
         }
 
@@ -340,7 +580,9 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
             isMultiRowSection = schema.length > 0;
 
             if (sectionName.includes('.')) {
-                const [parentName, subsectionName] = sectionName.split('.');
+                const parts = sectionName.split('.');
+                const parentName = parts[0];
+                const subsectionName = parts[1];
                 currentSection = parentName;
                 currentSubsection = subsectionName;
                 currentNestedInfo = {
@@ -348,6 +590,8 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
                     child: subsectionName,
                     fullName: sectionName,
                 };
+                // Suppress unused variable warning - kept for future use
+                void currentNestedInfo;
 
                 // Initialize nested section tracking
                 if (!nestedSections.has(parentName)) {
@@ -378,6 +622,14 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
             const [key, value] = keyValue;
             // Don't lowercase keys that contain hyphens (like package names)
             const compressedKey = key.includes('-') ? key : compressKey(key.toLowerCase());
+
+            // Track reference usages (Requirements: 7.5)
+            const refMatches = value.matchAll(/\[\^([^\]]+)\]/g);
+            for (const match of refMatches) {
+                const refKey = match[1];
+                const column = trimmed.indexOf(match[0]) + 1;
+                referenceUsages.push({ key: refKey, line: lineNum, column });
+            }
 
             if (currentSection === null) {
                 // Config section (no header) - these go into context
@@ -458,6 +710,36 @@ export function parseHumanV3(input: string): HumanParseResultV3 {
         }
     }
 
+    // Validate reference usages (Requirements: 7.5, 10.4)
+    const definedRefs = Array.from(doc.refs.keys());
+    for (const usage of referenceUsages) {
+        if (!doc.refs.has(usage.key)) {
+            const suggestions = findSimilarKeys(usage.key, definedRefs);
+            const hint = suggestions.length > 0
+                ? `Did you mean: ${suggestions.join(', ')}?`
+                : `Defined references: ${definedRefs.join(', ') || 'none'}`;
+
+            errors.push(createParseErrorInfo(
+                `Undefined reference "${usage.key}" at line ${usage.line}`,
+                usage.line,
+                usage.column,
+                `[^${usage.key}]`,
+                hint
+            ));
+        }
+    }
+
+    // Return result with all collected errors
+    if (errors.length > 0) {
+        return {
+            success: false,
+            document: doc, // Still return partial document
+            sectionOrder: doc.sectionOrder,
+            error: errors[0], // First error for backward compatibility
+            errors,
+        };
+    }
+
     return { success: true, document: doc, sectionOrder: doc.sectionOrder };
 }
 
@@ -472,9 +754,10 @@ export function serializeValueV3(value: DxValue): string {
         case 'number': return String(value.value);
         case 'bool': return value.value ? '+' : '-';
         case 'null': return '~';
-        case 'array':
+        case 'array': {
             const items = value.value as DxValue[];
             return '*' + items.map(v => serializeValueV3(v)).join(',');
+        }
         case 'ref': return '^' + (value.refKey || value.value);
         default: return String(value.value);
     }

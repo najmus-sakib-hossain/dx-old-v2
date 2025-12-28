@@ -8,13 +8,29 @@
  * - CSV: comma-separated with consistent columns
  * - LLM: #c:, #:, #<letter>(
  * - Human V3: key = value patterns
+ * - Machine: DXMB magic bytes
  * 
- * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6
+ * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 6.3
  */
 
 // ============================================================================
 // Types
 // ============================================================================
+
+/**
+ * DXM Format enum for DXM-specific format detection
+ * Requirements: 6.1, 6.2, 6.3
+ */
+export enum DxmFormat {
+    /** LLM format (token-optimized) - starts with @dxm| or N| patterns */
+    Llm = 'llm',
+    /** Human format (Markdown-like) - starts with [meta] or # */
+    Human = 'human',
+    /** Machine format (binary) - starts with DXMB magic bytes */
+    Machine = 'machine',
+    /** Unknown format */
+    Unknown = 'unknown'
+}
 
 export type DetectedFormat =
     | 'json'
@@ -23,12 +39,124 @@ export type DetectedFormat =
     | 'csv'
     | 'llm'
     | 'human-v3'
+    | 'machine'
     | 'unknown';
 
 export interface FormatDetectionResult {
     format: DetectedFormat;
     confidence: number; // 0-1
     hints: string[];
+}
+
+// ============================================================================
+// DXM Format Detection (Requirements: 6.1, 6.2, 6.3)
+// ============================================================================
+
+/** DXMB magic bytes for machine format detection */
+const DXMB_MAGIC = 'DXMB';
+const DXMB_MAGIC_BYTES = [0x44, 0x58, 0x4D, 0x42]; // D X M B
+
+/**
+ * Detect DXM format from content
+ * Requirements: 6.1, 6.2, 6.3
+ * 
+ * @param content - String or byte content to detect
+ * @returns DxmFormat enum value
+ */
+export function detectDxmFormat(content: string | Uint8Array): DxmFormat {
+    // Handle byte array input
+    if (content instanceof Uint8Array) {
+        return detectDxmFormatFromBytes(content);
+    }
+
+    // Handle string input
+    const trimmed = content.trim();
+
+    // Check for machine format (DXMB magic bytes as string)
+    if (trimmed.startsWith(DXMB_MAGIC)) {
+        return DxmFormat.Machine;
+    }
+
+    // Check for LLM format markers (Requirements: 6.1)
+    // - Starts with @dxm|
+    // - Line matches N| pattern (numbered header)
+    if (trimmed.startsWith('@dxm|') || /^\d+\|/.test(trimmed)) {
+        return DxmFormat.Llm;
+    }
+
+    // Check for LLM format sigils
+    if (trimmed.includes('#c:') || trimmed.includes('#:') || /#[a-z]\(/.test(trimmed)) {
+        return DxmFormat.Llm;
+    }
+
+    // Check for root-level key|value pairs (new LLM format)
+    const lines = trimmed.split('\n');
+    const rootKeyValuePattern = /^[a-z]{1,4}\|/;
+    const rootKeyValueLines = lines.filter(l => rootKeyValuePattern.test(l.trim())).length;
+    if (rootKeyValueLines >= 2) {
+        return DxmFormat.Llm;
+    }
+
+    // Check for Human format markers (Requirements: 6.2)
+    // - Starts with [meta]
+    // - Starts with # (Markdown header)
+    // - Contains [refs] section
+    if (trimmed.startsWith('[meta]') || trimmed.startsWith('#') || trimmed.includes('[refs]')) {
+        return DxmFormat.Human;
+    }
+
+    // Check for Human format key = value patterns with padding
+    const keyValuePattern = /^[a-zA-Z_][a-zA-Z0-9_]*\s{2,}=\s+.+$/;
+    const keyValueLines = lines.filter(l => keyValuePattern.test(l.trim())).length;
+    if (keyValueLines >= 2) {
+        return DxmFormat.Human;
+    }
+
+    return DxmFormat.Unknown;
+}
+
+/**
+ * Detect DXM format from byte array
+ * Requirements: 6.3
+ */
+function detectDxmFormatFromBytes(bytes: Uint8Array): DxmFormat {
+    // Check for DXMB magic bytes
+    if (bytes.length >= 4 &&
+        bytes[0] === DXMB_MAGIC_BYTES[0] &&
+        bytes[1] === DXMB_MAGIC_BYTES[1] &&
+        bytes[2] === DXMB_MAGIC_BYTES[2] &&
+        bytes[3] === DXMB_MAGIC_BYTES[3]) {
+        return DxmFormat.Machine;
+    }
+
+    // Convert to string and use string detection
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    const content = decoder.decode(bytes);
+    return detectDxmFormat(content);
+}
+
+/**
+ * Check if content is DXM Machine format (binary)
+ * Requirements: 6.3
+ */
+export function isMachineFormat(content: string | Uint8Array): boolean {
+    return detectDxmFormat(content) === DxmFormat.Machine;
+}
+
+/**
+ * Check if content is DXM LLM format
+ * Requirements: 6.1
+ */
+export function isLlmFormat(content: string): boolean {
+    return detectDxmFormat(content) === DxmFormat.Llm;
+}
+
+/**
+ * Check if content is DXM Human format
+ * Requirements: 6.2
+ */
+export function isHumanFormat(content: string): boolean {
+    return detectDxmFormat(content) === DxmFormat.Human;
 }
 
 // ============================================================================
@@ -331,12 +459,46 @@ export function detectHumanV3(content: string): FormatDetectionResult {
 // ============================================================================
 
 /**
+ * Detect if content is Machine (binary) format
+ * Requirements: 6.3
+ */
+export function detectMachine(content: string): FormatDetectionResult {
+    const hints: string[] = [];
+    let confidence = 0;
+
+    // Check for DXMB magic bytes
+    if (content.startsWith(DXMB_MAGIC)) {
+        hints.push('Starts with DXMB magic bytes');
+        confidence = 1.0;
+    }
+
+    // Check for binary-like content (non-printable characters)
+    const nonPrintable = content.slice(0, 100).split('').filter(c => {
+        const code = c.charCodeAt(0);
+        return code < 32 && code !== 9 && code !== 10 && code !== 13;
+    }).length;
+
+    if (nonPrintable > 5) {
+        hints.push('Contains non-printable characters');
+        confidence += 0.3;
+    }
+
+    return { format: 'machine', confidence: Math.max(0, Math.min(1, confidence)), hints };
+}
+
+/**
  * Detect the format of input content
  * Returns the most likely format with confidence score
  */
 export function detectFormat(content: string): FormatDetectionResult {
     if (!content || !content.trim()) {
         return { format: 'unknown', confidence: 0, hints: ['Empty content'] };
+    }
+
+    // Check for machine format first (binary)
+    const machineResult = detectMachine(content);
+    if (machineResult.confidence >= 0.8) {
+        return machineResult;
     }
 
     // Run all detectors
@@ -347,6 +509,7 @@ export function detectFormat(content: string): FormatDetectionResult {
         detectToml(content),
         detectCsv(content),
         detectHumanV3(content),
+        machineResult,
     ];
 
     // Find highest confidence

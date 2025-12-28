@@ -155,43 +155,43 @@ This implementation plan enhances the existing DXM human format with advanced au
     - **Property 3: LLM-Human Format Conversion Round Trip**
     - **Validates: Requirements 6.4, 6.5, 6.6**
 
-- [-] 8. Checkpoint - Core Rust Implementation Complete
+- [x] 8. Checkpoint - Core Rust Implementation Complete
   - Ensure all Rust tests pass, ask the user if questions arise.
 
-- [ ] 9. Enhanced Human Parser
-  - [ ] 9.1 Enhance GFM table parsing
+- [x] 9. Enhanced Human Parser
+  - [x] 9.1 Enhance GFM table parsing
     - Parse | col1 | col2 | header rows
     - Parse |---|---| separator rows
     - Parse | data | data | data rows
     - _Requirements: 1.5_
 
-  - [ ] 9.2 Enhance reference error handling
+  - [x] 9.2 Enhance reference error handling
     - Collect undefined reference errors
     - Include suggestions from defined refs
     - _Requirements: 7.5, 10.4_
 
-  - [ ] 9.3 Write property test for reference resolution
+  - [x] 9.3 Write property test for reference resolution
     - **Property 7: Reference Resolution**
     - **Validates: Requirements 7.4, 7.5, 1.8**
 
-  - [ ] 9.4 Enhance error collection
+  - [x] 9.4 Enhance error collection
     - Collect all errors (not just first)
     - Include line, column, snippet for each
     - _Requirements: 10.1, 10.2, 10.5_
 
-  - [ ] 9.5 Write property test for error location accuracy
+  - [x] 9.5 Write property test for error location accuracy
     - **Property 8: Error Location Accuracy**
     - **Validates: Requirements 10.1, 10.2**
 
-  - [ ] 9.6 Write property test for multiple error collection
+  - [x] 9.6 Write property test for multiple error collection
     - **Property 12: Multiple Error Collection**
     - **Validates: Requirements 10.5**
 
-- [ ] 10. Checkpoint - Parser Enhancements Complete
+- [x] 10. Checkpoint - Parser Enhancements Complete
   - Ensure all parser tests pass, ask the user if questions arise.
 
-- [ ] 11. VSCode Extension - Format Detector
-  - [ ] 11.1 Enhance `extension/src/formatDetector.ts`
+- [x] 11. VSCode Extension - Format Detector
+  - [x] 11.1 Enhance `extension/src/formatDetector.ts`
     - Add DxmFormat enum with Llm, Human, Machine, Unknown
     - Implement detectFormat() function
     - Add detection for DXMB magic bytes
@@ -199,58 +199,58 @@ This implementation plan enhances the existing DXM human format with advanced au
     - Add detection for Human syntax patterns
     - _Requirements: 5.1, 6.1-6.3_
 
-- [ ] 12. VSCode Extension - Document Manager
-  - [ ] 12.1 Create `extension/src/dxmDocumentManager.ts`
+- [x] 12. VSCode Extension - Document Manager
+  - [x] 12.1 Create `extension/src/dxmDocumentManager.ts`
     - Define DxmDocumentManager class
     - Implement openDocument() method
     - Implement saveDocument() method
     - Implement formatDocument() method
     - _Requirements: 5.1, 5.3_
 
-  - [ ] 12.2 Implement format conversion
+  - [x] 12.2 Implement format conversion
     - Implement convertFormat() method
     - Support LLM to Human conversion
     - Support Human to LLM conversion
     - _Requirements: 5.4, 6.4, 6.5_
 
-- [ ] 13. VSCode Extension - Commands
-  - [ ] 13.1 Register format conversion commands
+- [x] 13. VSCode Extension - Commands
+  - [x] 13.1 Register format conversion commands
     - Add "DXM: Convert to Human Format" command
     - Add "DXM: Convert to LLM Format" command
     - Add "DXM: Toggle Table Style" command
     - _Requirements: 5.4, 5.5_
 
-  - [ ] 13.2 Implement auto-format on save
+  - [x] 13.2 Implement auto-format on save
     - Add configuration option for auto-format
     - Hook into onWillSaveTextDocument event
     - Apply formatting when enabled
     - _Requirements: 5.3, 3.1_
 
-- [ ] 14. VSCode Extension - Hover Provider
-  - [ ] 14.1 Implement reference hover
+- [x] 14. VSCode Extension - Hover Provider
+  - [x] 14.1 Implement reference hover
     - Detect [^key] patterns in document
     - Show resolved value on hover
     - _Requirements: 5.6, 7.2_
 
-- [ ] 15. VSCode Extension - Diagnostics
-  - [ ] 15.1 Implement error diagnostics
+- [x] 15. VSCode Extension - Diagnostics
+  - [x] 15.1 Implement error diagnostics
     - Parse document and collect errors
     - Display errors as inline diagnostics
     - Update diagnostics on document change
     - _Requirements: 5.8, 10.6_
 
-- [ ] 16. Checkpoint - VSCode Extension Complete
+- [x] 16. Checkpoint - VSCode Extension Complete
   - Ensure all extension tests pass, ask the user if questions arise.
 
-- [ ] 17. Integration and Wiring
-  - [ ] 17.1 Export new modules from lib.rs
+- [-] 17. Integration and Wiring
+  - [x] 17.1 Export new modules from lib.rs
     - Export table_renderer module
     - Export human_formatter module
     - Export format_detector module
     - Export auto_formatter module
     - _Requirements: All_
 
-  - [ ] 17.2 Update existing serializer.rs
+  - [x] 17.2 Update existing serializer.rs
     - Use new HumanFormatter for human serialization
     - Deprecate old HumanSerializer in favor of new one
     - _Requirements: 2.1-2.8_

@@ -6,7 +6,7 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
 
 ## Tasks
 
-- [-] 1. Implement TCP Transport Layer
+- [x] 1. Implement TCP Transport Layer
   - [x] 1.1 Create TCP server with configurable bind address and connection limits
     - Implement `TcpConfig` and `TcpServer` structs
     - Add async accept loop with connection tracking
@@ -29,136 +29,136 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
     - Implement `TlsConfig` and TLS handshake
     - _Requirements: 1.5_
 
-  - [-] 1.6 Implement connection cleanup on unexpected disconnect
+  - [x] 1.6 Implement connection cleanup on unexpected disconnect
     - Handle TCP RST, timeout, EOF gracefully
     - Clean up session state without crashing
     - _Requirements: 1.4_
 
-  - [ ] 1.7 Write property test for disconnect cleanup
+  - [x] 1.7 Write property test for disconnect cleanup
     - **Property 4: Disconnect Cleanup**
     - **Validates: Requirements 1.4**
 
 
-- [ ] 2. Implement Message Framing Layer
-  - [ ] 2.1 Create FrameCodec with length-prefixed framing
+- [x] 2. Implement Message Framing Layer
+  - [x] 2.1 Create FrameCodec with length-prefixed framing
     - 5-byte header: 1 byte version + 4 bytes length (big-endian)
     - Support messages up to 16MB
     - _Requirements: 2.1, 2.3, 2.5_
 
-  - [ ] 2.2 Write property test for frame round-trip
+  - [x] 2.2 Write property test for frame round-trip
     - **Property 1: Frame Round-Trip**
     - **Validates: Requirements 2.1, 2.5, 2.6**
 
-  - [ ] 2.3 Implement partial message buffering
+  - [x] 2.3 Implement partial message buffering
     - Buffer incomplete frames until complete
     - Handle arbitrary chunk boundaries
     - _Requirements: 2.2_
 
-  - [ ] 2.4 Write property test for partial message buffering
+  - [x] 2.4 Write property test for partial message buffering
     - **Property 5: Partial Message Buffering**
     - **Validates: Requirements 2.2**
 
-  - [ ] 2.5 Add frame validation and size limit enforcement
+  - [x] 2.5 Add frame validation and size limit enforcement
     - Reject messages exceeding 16MB
     - Validate length before buffer allocation
     - _Requirements: 2.4, 2.6_
 
-- [ ] 3. Checkpoint - Transport and Framing
+- [x] 3. Checkpoint - Transport and Framing
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Expand MCP Adapter to Complete Protocol Support
-  - [ ] 4.1 Implement resource methods (resources/list, resources/read, resources/subscribe)
+- [x] 4. Expand MCP Adapter to Complete Protocol Support
+  - [x] 4.1 Implement resource methods (resources/list, resources/read, resources/subscribe)
     - Add ResourceRegistry and ResourceHandler trait
     - Implement URI template matching
     - _Requirements: 3.3, 4.1, 4.2_
 
-  - [ ] 4.2 Write property test for resource URI routing
+  - [x] 4.2 Write property test for resource URI routing
     - **Property 8: Resource URI Routing**
     - **Validates: Requirements 4.1, 4.2**
 
-  - [ ] 4.3 Implement prompt methods (prompts/list, prompts/get)
+  - [x] 4.3 Implement prompt methods (prompts/list, prompts/get)
     - Add PromptRegistry and PromptTemplate
     - Implement parameter substitution
     - _Requirements: 3.4, 5.1, 5.2_
 
-  - [ ] 4.4 Write property test for prompt parameter substitution
+  - [x] 4.4 Write property test for prompt parameter substitution
     - **Property 11: Prompt Parameter Substitution**
     - **Validates: Requirements 5.2**
 
-  - [ ] 4.5 Write property test for prompt validation
+  - [x] 4.5 Write property test for prompt validation
     - **Property 12: Prompt Validation**
     - **Validates: Requirements 5.3, 5.4, 5.5**
 
-  - [ ] 4.6 Implement logging/setLevel method
+  - [x] 4.6 Implement logging/setLevel method
     - _Requirements: 3.5_
 
-  - [ ] 4.7 Implement sampling/createMessage method
+  - [x] 4.7 Implement sampling/createMessage method
     - _Requirements: 3.6_
 
-  - [ ] 4.8 Implement completion/complete method
+  - [x] 4.8 Implement completion/complete method
     - _Requirements: 3.7_
 
-  - [ ] 4.9 Implement unknown method error handling
+  - [x] 4.9 Implement unknown method error handling
     - Return JSON-RPC -32601 for unknown methods
     - _Requirements: 3.8_
 
-  - [ ] 4.10 Write property test for unknown method error
+  - [x] 4.10 Write property test for unknown method error
     - **Property 6: Unknown Method Error**
     - **Validates: Requirements 3.8**
 
-  - [ ] 4.11 Implement notification handling (requests without id)
+  - [x] 4.11 Implement notification handling (requests without id)
     - Process without sending response
     - _Requirements: 3.9_
 
-  - [ ] 4.12 Write property test for notification no-response
+  - [x] 4.12 Write property test for notification no-response
     - **Property 7: Notification No-Response**
     - **Validates: Requirements 3.9**
 
 
-- [ ] 5. Implement Resource Handler System
-  - [ ] 5.1 Create ResourceRegistry with handler registration
+- [x] 5. Implement Resource Handler System
+  - [x] 5.1 Create ResourceRegistry with handler registration
     - Support URI templates with pattern matching
     - _Requirements: 4.1_
 
-  - [ ] 5.2 Implement resource content types (text, binary, structured)
+  - [x] 5.2 Implement resource content types (text, binary, structured)
     - _Requirements: 4.3_
 
-  - [ ] 5.3 Implement resource subscriptions and change notifications
+  - [x] 5.3 Implement resource subscriptions and change notifications
     - Track subscribers per resource
     - Notify all subscribers on change
     - _Requirements: 4.4, 4.5_
 
-  - [ ] 5.4 Write property test for subscription notification
+  - [x] 5.4 Write property test for subscription notification
     - **Property 9: Subscription Notification**
     - **Validates: Requirements 4.5**
 
-  - [ ] 5.5 Implement pagination for resource lists
+  - [x] 5.5 Implement pagination for resource lists
     - Cursor-based pagination
     - _Requirements: 4.6_
 
-  - [ ] 5.6 Write property test for resource pagination
+  - [x] 5.6 Write property test for resource pagination
     - **Property 10: Resource Pagination**
     - **Validates: Requirements 4.6**
 
-- [ ] 6. Checkpoint - MCP Protocol Complete
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 6. Checkpoint - MCP Protocol Complete
+  - All 183 unit tests and 140 property tests pass.
 
-- [ ] 7. Implement Stdio Transport
-  - [ ] 7.1 Create StdioTransport with stdin/stdout handling
+- [x] 7. Implement Stdio Transport
+  - [x] 7.1 Create StdioTransport with stdin/stdout handling
     - Newline-delimited JSON for MCP compatibility
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 7.2 Write property test for stdio newline framing
+  - [x] 7.2 Write property test for stdio newline framing
     - **Property 13: Stdio Newline Framing**
     - **Validates: Requirements 6.2**
 
-  - [ ] 7.3 Implement EOF handling and graceful shutdown
+  - [x] 7.3 Implement EOF handling and graceful shutdown
     - _Requirements: 6.3_
 
-  - [ ] 7.4 Add stderr logging for diagnostics
+  - [x] 7.4 Add stderr logging for diagnostics
     - _Requirements: 6.4_
 
-  - [ ] 7.5 Add --stdio CLI flag
+  - [x] 7.5 Add --stdio CLI flag
     - _Requirements: 6.5_
 
 - [ ] 8. Implement SSE Transport
