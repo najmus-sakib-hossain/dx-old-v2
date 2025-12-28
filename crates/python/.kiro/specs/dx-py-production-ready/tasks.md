@@ -7,26 +7,37 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
 ## Tasks
 
 - [-] 1. Phase 1: Runtime Core Completion
-  - [-] 1.1 Complete Parser for Python 3.12+
+  - [x] 1.1 Complete Parser for Python 3.12+
     - Implement full match statement parsing with all pattern types (wildcard, capture, literal, sequence, mapping, class, or, as)
     - Add pattern guard support
     - Update AST with Pattern enum variants
     - _Requirements: 1.1, 1.2_
 
-  - [ ] 1.2 Write property test for parser round-trip
+  - [x] 1.2 Write property test for parser round-trip
     - **Property 1: Parser Round-Trip Consistency**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.9**
+    - Created printer.rs for AST to source conversion
+    - Created property_tests.rs with 18 tests (4 proptest + 14 specific)
+    - All tests pass with 100 iterations
 
-  - [ ] 1.3 Complete VM Function Calls
-    - Implement call_function with frame creation and argument binding
-    - Implement execute_frame with full opcode dispatch
-    - Add support for *args and **kwargs
+  - [x] 1.3 Complete VM Function Calls
+    - Implemented call_function with frame creation and argument binding
+    - Implemented execute_frame with full opcode dispatch
+    - Added support for *args and **kwargs via bind_arguments
+    - Added control flow opcodes (Jump, JumpIfTrue/False, Return)
+    - Added object creation opcodes (BuildTuple, BuildList, BuildDict)
+    - Added subscript operations (BinarySubscr, StoreSubscr)
+    - Added bitwise operations (And, Or, Xor, Lshift, Rshift)
+    - All 21 interpreter tests pass
     - _Requirements: 2.1, 2.2_
 
-  - [ ] 1.4 Implement Class and Inheritance Support
-    - Implement class definition bytecode
-    - Implement MRO calculation
-    - Implement super() resolution
+  - [x] 1.4 Implement Class and Inheritance Support
+    - Implemented PyInstance struct for class instances
+    - Implemented C3 MRO calculation in PyType
+    - Implemented super() resolution via PySuper
+    - Added instance attribute get/set/del operations
+    - Added class attribute inheritance through MRO
+    - All 9 type tests pass
     - _Requirements: 2.3, 2.4_
 
   - [ ] 1.5 Implement Generators and Async

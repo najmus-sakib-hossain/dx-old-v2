@@ -30,7 +30,7 @@ pub mod debug;
 pub mod error;
 
 pub use header::PyObjectHeader;
-pub use types::PyType;
+pub use types::{PyType, PyInstance, PySuper, TypeFlags, PyTypeSlot};
 pub use pyint::PyInt;
 pub use pystr::PyStr;
 pub use pylist::PyList;

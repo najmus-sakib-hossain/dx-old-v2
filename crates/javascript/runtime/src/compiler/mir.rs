@@ -388,6 +388,58 @@ pub enum TypedInstruction {
         object: LocalId,
         key: LocalId,
     },
+
+    /// Create a class constructor function
+    CreateClass {
+        dest: LocalId,
+        class_id: TypeId,
+        constructor_id: Option<FunctionId>,
+        super_class: Option<LocalId>,
+    },
+
+    /// Get the prototype of a class/constructor
+    GetPrototype {
+        dest: LocalId,
+        constructor: LocalId,
+    },
+
+    /// Set the prototype of an object
+    SetPrototype {
+        object: LocalId,
+        prototype: LocalId,
+    },
+
+    /// Call super constructor
+    CallSuper {
+        dest: Option<LocalId>,
+        super_constructor: LocalId,
+        args: Vec<LocalId>,
+        this_arg: LocalId,
+    },
+
+    /// Define a method on a prototype
+    DefineMethod {
+        prototype: LocalId,
+        name: String,
+        function_id: FunctionId,
+        is_static: bool,
+    },
+
+    /// Define a getter on a prototype
+    DefineGetter {
+        prototype: LocalId,
+        name: String,
+        function_id: FunctionId,
+        is_static: bool,
+    },
+
+    /// Define a setter on a prototype
+    DefineSetter {
+        prototype: LocalId,
+        name: String,
+        function_id: FunctionId,
+        is_static: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

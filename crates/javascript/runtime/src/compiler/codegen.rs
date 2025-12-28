@@ -1988,6 +1988,98 @@ impl CodeGenerator {
                 let result = builder.ins().f64const(1.0);
                 locals.insert(*dest, result);
             }
+
+            // Class-related instructions
+            TypedInstruction::CreateClass { dest, class_id, constructor_id, super_class } => {
+                // Create a class constructor function
+                // For now, create a closure that represents the class
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 20)) {
+                    let class_id_val = builder.ins().f64const(class_id.0 as f64);
+                    let ctor_id_val = builder.ins().f64const(
+                        constructor_id.map(|id| id.0 as f64).unwrap_or(f64::NAN)
+                    );
+                    let call = builder.ins().call(func_ref, &[class_id_val, ctor_id_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
+                let _ = super_class; // TODO: Handle inheritance
+            }
+
+            TypedInstruction::GetPrototype { dest, constructor } => {
+                // Get the prototype of a constructor
+                // For now, just return the constructor itself as a placeholder
+                let ctor_val = locals[constructor];
+                locals.insert(*dest, ctor_val);
+            }
+
+            TypedInstruction::SetPrototype { object, prototype } => {
+                // Set the prototype of an object
+                // This is a no-op for now
+                let _ = (object, prototype);
+            }
+
+            TypedInstruction::CallSuper { dest, super_constructor, args, this_arg } => {
+                // Call super constructor
+                // For now, just call the super constructor like a regular function
+                let super_val = locals[super_constructor];
+                let this_val = locals[this_arg];
+                
+                if let Some(&call_func_ref) = func_refs.get(&(u32::MAX - 90)) {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    let arg_count = builder.ins().f64const(args.len() as f64);
+                    
+                    let arg0 = args.get(0).map(|a| locals[a]).unwrap_or(nan);
+                    let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
+                    let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
+                    let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
+                    let arg4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
+                    let arg5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
+                    let arg6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
+                    let arg7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
+                    
+                    let call = builder.ins().call(
+                        call_func_ref,
+                        &[super_val, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7],
+                    );
+                    let results = builder.inst_results(call);
+                    
+                    if let Some(dest) = dest {
+                        if !results.is_empty() {
+                            locals.insert(*dest, results[0]);
+                        } else {
+                            locals.insert(*dest, nan);
+                        }
+                    }
+                } else if let Some(dest) = dest {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
+                let _ = this_val; // TODO: Use this_arg properly
+            }
+
+            TypedInstruction::DefineMethod { prototype, name, function_id, is_static } => {
+                // Define a method on a prototype
+                // For now, this is a no-op - methods are compiled separately
+                let _ = (prototype, name, function_id, is_static);
+            }
+
+            TypedInstruction::DefineGetter { prototype, name, function_id, is_static } => {
+                // Define a getter on a prototype
+                let _ = (prototype, name, function_id, is_static);
+            }
+
+            TypedInstruction::DefineSetter { prototype, name, function_id, is_static } => {
+                // Define a setter on a prototype
+                let _ = (prototype, name, function_id, is_static);
+            }
         }
 
         Ok(())

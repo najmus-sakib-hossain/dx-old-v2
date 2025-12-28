@@ -6,11 +6,14 @@
 //! - Dynamic imports
 //! - Module resolution
 //! - Package.json parsing with proper JSON parsing
+//! - Module graph building and linking
+//! - Circular dependency detection
 
 use crate::error::{DxError, DxResult};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
 /// Module types
 #[derive(Debug, Clone, PartialEq)]
@@ -504,7 +507,14 @@ impl ESModuleParser {
         for stmt in &parsed.program.body {
             match stmt {
                 oxc_ast::ast::Statement::ImportDeclaration(import_decl) => {
-                    let specifier = import_decl.source.value.to_string();
+                    // Get the raw string value and strip any trailing quotes
+                    // Note: OXC's Atom may include trailing quote character in some versions
+                    let raw_value = import_decl.source.value.as_str();
+                    let specifier = raw_value
+                        .strip_suffix('\'')
+                        .or_else(|| raw_value.strip_suffix('"'))
+                        .unwrap_or(raw_value)
+                        .to_string();
                     let mut import_names = Vec::new();
                     
                     // Collect imported names
@@ -533,7 +543,12 @@ impl ESModuleParser {
                 oxc_ast::ast::Statement::ExportNamedDeclaration(export_decl) => {
                     // Handle re-exports: export { foo } from 'bar'
                     if let Some(source) = &export_decl.source {
-                        let specifier = source.value.to_string();
+                        let raw_value = source.value.as_str();
+                        let specifier = raw_value
+                            .strip_suffix('\'')
+                            .or_else(|| raw_value.strip_suffix('"'))
+                            .unwrap_or(raw_value)
+                            .to_string();
                         let mut import_names = Vec::new();
                         
                         for spec in &export_decl.specifiers {
@@ -549,7 +564,12 @@ impl ESModuleParser {
                 }
                 oxc_ast::ast::Statement::ExportAllDeclaration(export_all) => {
                     // Handle: export * from 'bar'
-                    let specifier = export_all.source.value.to_string();
+                    let raw_value = export_all.source.value.as_str();
+                    let specifier = raw_value
+                        .strip_suffix('\'')
+                        .or_else(|| raw_value.strip_suffix('"'))
+                        .unwrap_or(raw_value)
+                        .to_string();
                     imports.push(ImportStatement {
                         specifier,
                         imports: vec!["*".to_string()],
@@ -718,5 +738,741 @@ impl CommonJSParser {
         }
 
         requires
+    }
+}
+
+// ============================================================================
+// Module Loader - Full ES Module Loading Implementation
+// ============================================================================
+
+/// Module status in the loading lifecycle
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModuleStatus {
+    /// Module has been discovered but not yet fetched
+    Unlinked,
+    /// Module source has been fetched and parsed
+    Linking,
+    /// Module dependencies are being resolved
+    Linked,
+    /// Module is being evaluated
+    Evaluating,
+    /// Module evaluation is complete
+    Evaluated,
+    /// Module evaluation failed
+    Error,
+}
+
+/// A node in the module graph
+#[derive(Debug, Clone)]
+pub struct ModuleGraphNode {
+    /// Unique module ID
+    pub id: usize,
+    /// Resolved file path
+    pub path: PathBuf,
+    /// Module type (ESM, CJS, JSON)
+    pub module_type: ModuleType,
+    /// Current status
+    pub status: ModuleStatus,
+    /// Source code (if loaded)
+    pub source: Option<String>,
+    /// Parsed imports
+    pub imports: Vec<ImportStatement>,
+    /// Parsed exports
+    pub exports: Vec<ExportStatement>,
+    /// IDs of modules this module depends on
+    pub dependencies: Vec<usize>,
+    /// IDs of modules that depend on this module
+    pub dependents: Vec<usize>,
+    /// Export bindings: export name -> (source module id, source name)
+    pub export_bindings: HashMap<String, (usize, String)>,
+    /// Namespace object (for import * as ns)
+    pub namespace: Option<HashMap<String, usize>>,
+    /// Error if evaluation failed
+    pub error: Option<String>,
+}
+
+impl ModuleGraphNode {
+    pub fn new(id: usize, path: PathBuf, module_type: ModuleType) -> Self {
+        Self {
+            id,
+            path,
+            module_type,
+            status: ModuleStatus::Unlinked,
+            source: None,
+            imports: Vec::new(),
+            exports: Vec::new(),
+            dependencies: Vec::new(),
+            dependents: Vec::new(),
+            export_bindings: HashMap::new(),
+            namespace: None,
+            error: None,
+        }
+    }
+}
+
+/// The module graph tracks all loaded modules and their relationships
+#[derive(Debug)]
+pub struct ModuleGraph {
+    /// All modules indexed by ID
+    nodes: Vec<ModuleGraphNode>,
+    /// Path to module ID mapping
+    path_to_id: HashMap<PathBuf, usize>,
+    /// Entry point module ID
+    entry_point: Option<usize>,
+}
+
+impl ModuleGraph {
+    pub fn new() -> Self {
+        Self {
+            nodes: Vec::new(),
+            path_to_id: HashMap::new(),
+            entry_point: None,
+        }
+    }
+
+    /// Add a new module to the graph
+    pub fn add_module(&mut self, path: PathBuf, module_type: ModuleType) -> usize {
+        if let Some(&id) = self.path_to_id.get(&path) {
+            return id;
+        }
+        let id = self.nodes.len();
+        let node = ModuleGraphNode::new(id, path.clone(), module_type);
+        self.nodes.push(node);
+        self.path_to_id.insert(path, id);
+        id
+    }
+
+    /// Get a module by ID
+    pub fn get(&self, id: usize) -> Option<&ModuleGraphNode> {
+        self.nodes.get(id)
+    }
+
+    /// Get a mutable module by ID
+    pub fn get_mut(&mut self, id: usize) -> Option<&mut ModuleGraphNode> {
+        self.nodes.get_mut(id)
+    }
+
+    /// Get module ID by path
+    pub fn get_id(&self, path: &Path) -> Option<usize> {
+        self.path_to_id.get(path).copied()
+    }
+
+    /// Add a dependency edge
+    pub fn add_dependency(&mut self, from: usize, to: usize) {
+        if let Some(node) = self.nodes.get_mut(from) {
+            if !node.dependencies.contains(&to) {
+                node.dependencies.push(to);
+            }
+        }
+        if let Some(node) = self.nodes.get_mut(to) {
+            if !node.dependents.contains(&from) {
+                node.dependents.push(from);
+            }
+        }
+    }
+
+    /// Get topological order for evaluation (dependencies first)
+    pub fn topological_order(&self) -> DxResult<Vec<usize>> {
+        let mut result = Vec::new();
+        let mut visited = HashSet::new();
+        let mut in_stack = HashSet::new();
+
+        fn visit(
+            graph: &ModuleGraph,
+            id: usize,
+            visited: &mut HashSet<usize>,
+            in_stack: &mut HashSet<usize>,
+            result: &mut Vec<usize>,
+        ) -> DxResult<()> {
+            if in_stack.contains(&id) {
+                // Circular dependency - this is allowed in ES modules
+                // The module will be partially initialized
+                return Ok(());
+            }
+            if visited.contains(&id) {
+                return Ok(());
+            }
+
+            in_stack.insert(id);
+            
+            if let Some(node) = graph.get(id) {
+                for &dep_id in &node.dependencies {
+                    visit(graph, dep_id, visited, in_stack, result)?;
+                }
+            }
+
+            in_stack.remove(&id);
+            visited.insert(id);
+            result.push(id);
+            Ok(())
+        }
+
+        // Start from entry point or all roots
+        if let Some(entry) = self.entry_point {
+            visit(self, entry, &mut visited, &mut in_stack, &mut result)?;
+        } else {
+            for id in 0..self.nodes.len() {
+                visit(self, id, &mut visited, &mut in_stack, &mut result)?;
+            }
+        }
+
+        Ok(result)
+    }
+
+    /// Detect circular dependencies
+    pub fn find_cycles(&self) -> Vec<Vec<usize>> {
+        let mut cycles = Vec::new();
+        let mut visited = HashSet::new();
+        let mut path = Vec::new();
+        let mut path_set = HashSet::new();
+
+        fn dfs(
+            graph: &ModuleGraph,
+            id: usize,
+            visited: &mut HashSet<usize>,
+            path: &mut Vec<usize>,
+            path_set: &mut HashSet<usize>,
+            cycles: &mut Vec<Vec<usize>>,
+        ) {
+            if path_set.contains(&id) {
+                // Found a cycle
+                let cycle_start = path.iter().position(|&x| x == id).unwrap();
+                cycles.push(path[cycle_start..].to_vec());
+                return;
+            }
+            if visited.contains(&id) {
+                return;
+            }
+
+            visited.insert(id);
+            path.push(id);
+            path_set.insert(id);
+
+            if let Some(node) = graph.get(id) {
+                for &dep_id in &node.dependencies {
+                    dfs(graph, dep_id, visited, path, path_set, cycles);
+                }
+            }
+
+            path.pop();
+            path_set.remove(&id);
+        }
+
+        for id in 0..self.nodes.len() {
+            dfs(self, id, &mut visited, &mut path, &mut path_set, &mut cycles);
+        }
+
+        cycles
+    }
+
+    /// Get all modules
+    pub fn modules(&self) -> &[ModuleGraphNode] {
+        &self.nodes
+    }
+
+    /// Set entry point
+    pub fn set_entry_point(&mut self, id: usize) {
+        self.entry_point = Some(id);
+    }
+}
+
+impl Default for ModuleGraph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The ModuleLoader handles the complete module loading lifecycle
+pub struct ModuleLoader {
+    /// Module resolver for path resolution
+    resolver: ModuleResolver,
+    /// Module graph
+    graph: ModuleGraph,
+    /// Dynamic import promises (module_id -> promise_id)
+    pending_dynamic_imports: HashMap<usize, usize>,
+}
+
+impl ModuleLoader {
+    pub fn new() -> Self {
+        Self {
+            resolver: ModuleResolver::new(),
+            graph: ModuleGraph::new(),
+            pending_dynamic_imports: HashMap::new(),
+        }
+    }
+
+    /// Create with custom search paths
+    pub fn with_search_paths(search_paths: Vec<PathBuf>) -> Self {
+        let mut loader = Self::new();
+        loader.resolver.search_paths = search_paths;
+        loader
+    }
+
+    /// Load an entry point module and all its dependencies
+    pub fn load_entry(&mut self, entry_path: &Path) -> DxResult<usize> {
+        let resolved = self.resolver.resolve_file(entry_path, true)?;
+        let module_type = self.detect_module_type(&resolved)?;
+        let entry_id = self.graph.add_module(resolved.clone(), module_type);
+        self.graph.set_entry_point(entry_id);
+        
+        // Load the module and its dependencies
+        self.load_module(entry_id)?;
+        
+        Ok(entry_id)
+    }
+
+    /// Load a module by ID
+    fn load_module(&mut self, id: usize) -> DxResult<()> {
+        // Get module info
+        let (path, module_type) = {
+            let node = self.graph.get(id).ok_or_else(|| {
+                DxError::ModuleNotFound(format!("Module {} not found", id))
+            })?;
+            if node.status != ModuleStatus::Unlinked {
+                return Ok(()); // Already loaded
+            }
+            (node.path.clone(), node.module_type.clone())
+        };
+
+        // Read source
+        let source = std::fs::read_to_string(&path)
+            .map_err(|e| DxError::IoError(format!("Failed to read {}: {}", path.display(), e)))?;
+
+        // Parse imports and exports
+        let (imports, exports) = match module_type {
+            ModuleType::ESModule => {
+                let imports = ESModuleParser::extract_imports(&source);
+                let exports = ESModuleParser::extract_exports(&source);
+                (imports, exports)
+            }
+            ModuleType::CommonJS => {
+                let requires = CommonJSParser::extract_requires(&source);
+                let imports: Vec<ImportStatement> = requires
+                    .into_iter()
+                    .map(|specifier| ImportStatement {
+                        specifier,
+                        imports: Vec::new(),
+                        is_type_only: false,
+                    })
+                    .collect();
+                (imports, Vec::new())
+            }
+            ModuleType::JSON => {
+                let exports = vec![ExportStatement {
+                    name: "default".to_string(),
+                    is_default: true,
+                }];
+                (Vec::new(), exports)
+            }
+        };
+
+        // Update node with parsed info
+        {
+            let node = self.graph.get_mut(id).unwrap();
+            node.source = Some(source);
+            node.imports = imports.clone();
+            node.exports = exports;
+            node.status = ModuleStatus::Linking;
+        }
+
+        // Resolve and load dependencies
+        let mut dep_ids = Vec::new();
+        for import in imports {
+            if import.is_type_only {
+                continue; // Skip type-only imports
+            }
+            
+            let resolved = self.resolver.resolve(&import.specifier, &path)?;
+            let dep_type = self.detect_module_type(&resolved)?;
+            let dep_id = self.graph.add_module(resolved, dep_type);
+            dep_ids.push(dep_id);
+            self.graph.add_dependency(id, dep_id);
+        }
+
+        // Update status to linked
+        {
+            let node = self.graph.get_mut(id).unwrap();
+            node.dependencies = dep_ids.clone();
+            node.status = ModuleStatus::Linked;
+        }
+
+        // Recursively load dependencies
+        for dep_id in dep_ids {
+            self.load_module(dep_id)?;
+        }
+
+        Ok(())
+    }
+
+    /// Detect module type from file path
+    fn detect_module_type(&self, path: &Path) -> DxResult<ModuleType> {
+        let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+        
+        match ext {
+            "json" => Ok(ModuleType::JSON),
+            "mjs" | "mts" => Ok(ModuleType::ESModule),
+            "cjs" | "cts" => Ok(ModuleType::CommonJS),
+            _ => {
+                // Check package.json for type field
+                if let Some(pkg_dir) = self.find_package_dir(path) {
+                    let pkg_json_path = pkg_dir.join("package.json");
+                    if pkg_json_path.exists() {
+                        if let Ok(pkg) = PackageJson::read(&pkg_json_path) {
+                            if pkg.is_esm() {
+                                return Ok(ModuleType::ESModule);
+                            }
+                        }
+                    }
+                }
+                
+                // Default to ESModule for .js/.ts files
+                Ok(ModuleType::ESModule)
+            }
+        }
+    }
+
+    /// Find the nearest directory containing package.json
+    fn find_package_dir(&self, from: &Path) -> Option<PathBuf> {
+        let mut current = from.parent()?;
+        loop {
+            if current.join("package.json").exists() {
+                return Some(current.to_path_buf());
+            }
+            current = current.parent()?;
+        }
+    }
+
+    /// Get the module graph
+    pub fn graph(&self) -> &ModuleGraph {
+        &self.graph
+    }
+
+    /// Get mutable module graph
+    pub fn graph_mut(&mut self) -> &mut ModuleGraph {
+        &mut self.graph
+    }
+
+    /// Get evaluation order (dependencies first)
+    pub fn evaluation_order(&self) -> DxResult<Vec<usize>> {
+        self.graph.topological_order()
+    }
+
+    /// Link all modules (resolve export bindings)
+    pub fn link(&mut self) -> DxResult<()> {
+        let order = self.evaluation_order()?;
+        
+        for &id in &order {
+            self.link_module(id)?;
+        }
+        
+        Ok(())
+    }
+
+    /// Link a single module's exports
+    fn link_module(&mut self, id: usize) -> DxResult<()> {
+        let (exports, imports, dependencies) = {
+            let node = self.graph.get(id).ok_or_else(|| {
+                DxError::ModuleNotFound(format!("Module {} not found", id))
+            })?;
+            (node.exports.clone(), node.imports.clone(), node.dependencies.clone())
+        };
+
+        // Build export bindings
+        let mut export_bindings = HashMap::new();
+        
+        // Direct exports
+        for export in &exports {
+            export_bindings.insert(export.name.clone(), (id, export.name.clone()));
+        }
+
+        // Re-exports from imports
+        for (i, import) in imports.iter().enumerate() {
+            if i < dependencies.len() {
+                let dep_id = dependencies[i];
+                
+                // Check for re-exports (export { x } from 'y' or export * from 'y')
+                for name in &import.imports {
+                    if name == "*" {
+                        // export * from 'module' - copy all exports
+                        if let Some(dep_node) = self.graph.get(dep_id) {
+                            for dep_export in &dep_node.exports {
+                                if dep_export.name != "default" {
+                                    export_bindings.insert(
+                                        dep_export.name.clone(),
+                                        (dep_id, dep_export.name.clone()),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update node
+        if let Some(node) = self.graph.get_mut(id) {
+            node.export_bindings = export_bindings;
+        }
+
+        Ok(())
+    }
+
+    /// Resolve a dynamic import
+    pub fn resolve_dynamic_import(&mut self, specifier: &str, from: &Path) -> DxResult<usize> {
+        let resolved = self.resolver.resolve(specifier, from)?;
+        let module_type = self.detect_module_type(&resolved)?;
+        let id = self.graph.add_module(resolved, module_type);
+        
+        // Load if not already loaded
+        self.load_module(id)?;
+        self.link_module(id)?;
+        
+        Ok(id)
+    }
+
+    /// Get resolver for external use
+    pub fn resolver(&self) -> &ModuleResolver {
+        &self.resolver
+    }
+
+    /// Get mutable resolver
+    pub fn resolver_mut(&mut self) -> &mut ModuleResolver {
+        &mut self.resolver
+    }
+}
+
+impl Default for ModuleLoader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ============================================================================
+// Dynamic Import Support
+// ============================================================================
+
+/// Represents a pending dynamic import
+#[derive(Debug, Clone)]
+pub struct DynamicImport {
+    /// The specifier being imported
+    pub specifier: String,
+    /// The module requesting the import
+    pub referrer: PathBuf,
+    /// Promise ID to resolve when complete
+    pub promise_id: usize,
+}
+
+/// Dynamic import handler for runtime integration
+pub struct DynamicImportHandler {
+    /// Module loader
+    loader: Arc<RwLock<ModuleLoader>>,
+    /// Pending imports
+    pending: VecDeque<DynamicImport>,
+}
+
+impl DynamicImportHandler {
+    pub fn new(loader: Arc<RwLock<ModuleLoader>>) -> Self {
+        Self {
+            loader,
+            pending: VecDeque::new(),
+        }
+    }
+
+    /// Queue a dynamic import
+    pub fn queue_import(&mut self, specifier: String, referrer: PathBuf, promise_id: usize) {
+        self.pending.push_back(DynamicImport {
+            specifier,
+            referrer,
+            promise_id,
+        });
+    }
+
+    /// Process pending imports
+    pub fn process_pending(&mut self) -> Vec<(usize, Result<usize, String>)> {
+        let mut results = Vec::new();
+        
+        while let Some(import) = self.pending.pop_front() {
+            let result = {
+                let mut loader = self.loader.write().unwrap();
+                loader.resolve_dynamic_import(&import.specifier, &import.referrer)
+            };
+            
+            match result {
+                Ok(module_id) => {
+                    results.push((import.promise_id, Ok(module_id)));
+                }
+                Err(e) => {
+                    results.push((import.promise_id, Err(e.to_string())));
+                }
+            }
+        }
+        
+        results
+    }
+
+    /// Check if there are pending imports
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_module_graph_add_module() {
+        let mut graph = ModuleGraph::new();
+        let id1 = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
+        let id2 = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
+        
+        assert_eq!(id1, 0);
+        assert_eq!(id2, 1);
+        
+        // Adding same path returns same ID
+        let id1_again = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
+        assert_eq!(id1_again, id1);
+    }
+
+    #[test]
+    fn test_module_graph_dependencies() {
+        let mut graph = ModuleGraph::new();
+        let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
+        let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
+        let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
+        
+        // a -> b -> c
+        graph.add_dependency(a, b);
+        graph.add_dependency(b, c);
+        
+        assert_eq!(graph.get(a).unwrap().dependencies, vec![b]);
+        assert_eq!(graph.get(b).unwrap().dependencies, vec![c]);
+        assert_eq!(graph.get(b).unwrap().dependents, vec![a]);
+        assert_eq!(graph.get(c).unwrap().dependents, vec![b]);
+    }
+
+    #[test]
+    fn test_module_graph_topological_order() {
+        let mut graph = ModuleGraph::new();
+        let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
+        let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
+        let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
+        
+        // a -> b -> c (a depends on b, b depends on c)
+        graph.add_dependency(a, b);
+        graph.add_dependency(b, c);
+        graph.set_entry_point(a);
+        
+        let order = graph.topological_order().unwrap();
+        
+        // c should come before b, b before a
+        let c_pos = order.iter().position(|&x| x == c).unwrap();
+        let b_pos = order.iter().position(|&x| x == b).unwrap();
+        let a_pos = order.iter().position(|&x| x == a).unwrap();
+        
+        assert!(c_pos < b_pos);
+        assert!(b_pos < a_pos);
+    }
+
+    #[test]
+    fn test_module_graph_cycle_detection() {
+        let mut graph = ModuleGraph::new();
+        let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
+        let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
+        let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
+        
+        // a -> b -> c -> a (cycle)
+        graph.add_dependency(a, b);
+        graph.add_dependency(b, c);
+        graph.add_dependency(c, a);
+        
+        let cycles = graph.find_cycles();
+        assert!(!cycles.is_empty());
+    }
+
+    #[test]
+    fn test_package_json_parse() {
+        let json = r#"{
+            "name": "test-package",
+            "version": "1.0.0",
+            "type": "module",
+            "main": "index.js",
+            "module": "index.mjs",
+            "exports": {
+                ".": {
+                    "import": "./index.mjs",
+                    "require": "./index.cjs"
+                },
+                "./utils": "./utils.js"
+            }
+        }"#;
+        
+        let pkg = PackageJson::parse(json).unwrap();
+        assert_eq!(pkg.name, Some("test-package".to_string()));
+        assert!(pkg.is_esm());
+        
+        // Test exports resolution
+        let entry = pkg.resolve_entry(".", true);
+        assert_eq!(entry, Some("./index.mjs".to_string()));
+        
+        let entry_cjs = pkg.resolve_entry(".", false);
+        assert_eq!(entry_cjs, Some("./index.cjs".to_string()));
+    }
+
+    #[test]
+    fn test_esmodule_parser_imports() {
+        let source = r#"
+            import { foo, bar } from './utils.js';
+            import defaultExport from 'lodash';
+            import * as ns from './namespace.js';
+            import type { Type } from './types.ts';
+        "#;
+        
+        let imports = ESModuleParser::extract_imports(source);
+        
+        assert_eq!(imports.len(), 4);
+        assert_eq!(imports[0].specifier, "./utils.js");
+        assert_eq!(imports[1].specifier, "lodash");
+        assert_eq!(imports[2].specifier, "./namespace.js");
+        assert!(imports[3].is_type_only);
+    }
+
+    #[test]
+    fn test_esmodule_parser_exports() {
+        let source = r#"
+            export const foo = 1;
+            export function bar() {}
+            export class Baz {}
+            export default function() {}
+            export { x, y } from './other.js';
+        "#;
+        
+        let exports = ESModuleParser::extract_exports(source);
+        
+        // Should have: foo, bar, Baz, default, x, y
+        assert!(exports.iter().any(|e| e.name == "foo"));
+        assert!(exports.iter().any(|e| e.name == "bar"));
+        assert!(exports.iter().any(|e| e.name == "Baz"));
+        assert!(exports.iter().any(|e| e.is_default));
+    }
+
+    #[test]
+    fn test_commonjs_parser_requires() {
+        let source = r#"
+            const fs = require('fs');
+            const path = require("path");
+            const local = require('./local');
+        "#;
+        
+        let requires = CommonJSParser::extract_requires(source);
+        
+        assert_eq!(requires.len(), 3);
+        assert!(requires.contains(&"fs".to_string()));
+        assert!(requires.contains(&"path".to_string()));
+        assert!(requires.contains(&"./local".to_string()));
     }
 }

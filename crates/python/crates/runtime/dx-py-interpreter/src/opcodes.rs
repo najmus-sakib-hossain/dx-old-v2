@@ -69,6 +69,35 @@ pub enum Opcode {
     CompareIsNot = 0x57,
     CompareIn = 0x58,
     CompareNotIn = 0x59,
+    
+    // Control flow (0x60-0x6F)
+    Jump = 0x60,
+    JumpIfTrue = 0x61,
+    JumpIfFalse = 0x62,
+    JumpIfTrueOrPop = 0x63,
+    JumpIfFalseOrPop = 0x64,
+    PopJumpIfTrue = 0x65,
+    PopJumpIfFalse = 0x66,
+    Return = 0x67,
+    
+    // Function calls (0x70-0x7F)
+    Call = 0x70,
+    CallKw = 0x71,
+    CallEx = 0x72,
+    MakeFunction = 0x73,
+    CallMethod = 0x74,
+    
+    // Object creation (0x80-0x8F)
+    BuildTuple = 0x80,
+    BuildList = 0x81,
+    BuildSet = 0x82,
+    BuildDict = 0x83,
+    BuildSlice = 0x84,
+    UnpackSequence = 0x85,
+    
+    // Iteration (0x90-0x9F)
+    GetIter = 0x90,
+    ForIter = 0x91,
 }
 
 impl Opcode {
@@ -135,6 +164,31 @@ impl Opcode {
             0x58 => Some(Opcode::CompareIn),
             0x59 => Some(Opcode::CompareNotIn),
             
+            0x60 => Some(Opcode::Jump),
+            0x61 => Some(Opcode::JumpIfTrue),
+            0x62 => Some(Opcode::JumpIfFalse),
+            0x63 => Some(Opcode::JumpIfTrueOrPop),
+            0x64 => Some(Opcode::JumpIfFalseOrPop),
+            0x65 => Some(Opcode::PopJumpIfTrue),
+            0x66 => Some(Opcode::PopJumpIfFalse),
+            0x67 => Some(Opcode::Return),
+            
+            0x70 => Some(Opcode::Call),
+            0x71 => Some(Opcode::CallKw),
+            0x72 => Some(Opcode::CallEx),
+            0x73 => Some(Opcode::MakeFunction),
+            0x74 => Some(Opcode::CallMethod),
+            
+            0x80 => Some(Opcode::BuildTuple),
+            0x81 => Some(Opcode::BuildList),
+            0x82 => Some(Opcode::BuildSet),
+            0x83 => Some(Opcode::BuildDict),
+            0x84 => Some(Opcode::BuildSlice),
+            0x85 => Some(Opcode::UnpackSequence),
+            
+            0x90 => Some(Opcode::GetIter),
+            0x91 => Some(Opcode::ForIter),
+            
             _ => None,
         }
     }
@@ -160,6 +214,25 @@ impl Opcode {
                 | Opcode::DeleteFast
                 | Opcode::DeleteGlobal
                 | Opcode::DeleteAttr
+                | Opcode::Jump
+                | Opcode::JumpIfTrue
+                | Opcode::JumpIfFalse
+                | Opcode::JumpIfTrueOrPop
+                | Opcode::JumpIfFalseOrPop
+                | Opcode::PopJumpIfTrue
+                | Opcode::PopJumpIfFalse
+                | Opcode::Call
+                | Opcode::CallKw
+                | Opcode::CallEx
+                | Opcode::MakeFunction
+                | Opcode::CallMethod
+                | Opcode::BuildTuple
+                | Opcode::BuildList
+                | Opcode::BuildSet
+                | Opcode::BuildDict
+                | Opcode::BuildSlice
+                | Opcode::UnpackSequence
+                | Opcode::ForIter
         )
     }
 }

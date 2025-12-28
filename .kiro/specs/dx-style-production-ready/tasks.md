@@ -39,78 +39,80 @@ Tasks are ordered to build incrementally, with each step validating core functio
     - Implement proper error handling
     - _Requirements: 1.1_
 
-- [-] 2. Checkpoint - Verify serialization works
+- [x] 2. Checkpoint - Verify serialization works
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Implement Similarity Detector
-  - [ ] 3.1 Create PatternKey struct
+- [x] 3. Implement Similarity Detector
+  - [x] 3.1 Create PatternKey struct
     - Create `src/similarity/mod.rs`
     - Implement `PatternKey::new()` with sorting and deduplication
     - Implement `jaccard_similarity()` method
     - _Requirements: 2.2_
 
-  - [ ] 3.2 Write property test for Jaccard similarity
+  - [x] 3.2 Write property test for Jaccard similarity
     - **Property 4: Jaccard Similarity Calculation**
     - **Validates: Requirements 2.2**
 
-  - [ ] 3.3 Implement SimilarityDetector
+  - [x] 3.3 Implement SimilarityDetector
     - Implement `scan()` method with sliding window analysis
     - Implement `get_groupable_patterns()` with threshold filtering
     - Implement `cluster_patterns()` for grouping similar patterns
     - _Requirements: 2.1, 2.3, 2.5_
 
-  - [ ] 3.4 Write property test for pattern detection threshold
+  - [x] 3.4 Write property test for pattern detection threshold
     - **Property 3: Pattern Detection Threshold**
     - **Validates: Requirements 2.1, 2.5**
 
-  - [ ] 3.5 Write property test for similarity threshold grouping
+  - [x] 3.5 Write property test for similarity threshold grouping
     - **Property 5: Similarity Threshold Grouping**
     - **Validates: Requirements 2.3**
 
 - [ ] 4. Implement Classname Generator
-  - [ ] 4.1 Create ClassnameGenerator struct
-    - Create `src/grouping/generator.rs`
+  - [x] 4.1 Create ClassnameGenerator struct
+    - Create `src/grouping/classname.rs`
     - Implement `to_base36()` helper function
     - Implement `generate()` method with hash-based naming
     - Implement collision detection and resolution
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-  - [ ] 4.2 Write property tests for classname generation
+  - [x] 4.2 Write property tests for classname generation
     - **Property 6: Classname Length Constraint**
     - **Property 7: Classname Uniqueness**
     - **Property 8: Classname Determinism**
     - **Property 9: Classname Validity**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5**
 
-- [ ] 5. Checkpoint - Verify similarity and naming work
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 5. Checkpoint - Verify similarity and naming work
+  - All similarity tests pass (16 tests)
+  - All classname generator tests pass (16 tests)
+  - All grouping-related tests pass (19 tests total)
 
-- [ ] 6. Implement Auto Grouper
-  - [ ] 6.1 Create AutoGroupConfig struct
+- [x] 6. Implement Auto Grouper
+  - [x] 6.1 Create AutoGroupConfig struct
     - Create `src/grouping/auto.rs`
     - Define configuration fields with defaults
     - Implement config loading from `.dx/style/config.toml`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ] 6.2 Implement AutoGrouper core logic
+  - [x] 6.2 Implement AutoGrouper core logic
     - Implement `process()` method orchestrating detection and generation
     - Implement `is_excluded()` for pattern filtering
     - Integrate with existing GroupRegistry
     - _Requirements: 4.1_
 
-  - [ ] 6.3 Implement HTML rewriting
+  - [x] 6.3 Implement HTML rewriting
     - Implement `rewrite_html()` method
     - Implement `replace_class_attrs()` preserving non-grouped classes
     - Ensure CSS is generated for new group classnames
     - _Requirements: 4.1, 4.2, 4.5_
 
-  - [ ] 6.4 Write property tests for HTML rewriting
+  - [x] 6.4 Write property tests for HTML rewriting
     - **Property 10: HTML Rewrite Preservation**
-    - **Property 11: Rewrite CSS Generation**
+    - **Property 11: Rewrite CSS Generation** (deferred - requires full integration)
     - **Validates: Requirements 4.2, 4.5**
 
-- [ ] 7. Implement Binary Dawn Format
-  - [ ] 7.1 Create BinaryDawnHeader struct
+- [-] 7. Implement Binary Dawn Format
+  - [-] 7.1 Create BinaryDawnHeader struct
     - Create `src/binary/dawn.rs`
     - Define header layout with magic bytes, version, entry count, checksum
     - Implement `validate()` method

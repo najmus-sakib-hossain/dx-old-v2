@@ -4,6 +4,7 @@
 //! - Function declarations
 //! - Function expressions
 //! - Arrow functions
+//! - Async functions
 //! - Closures and captured variables
 //! - Class declarations
 //! - Constructors, methods, properties
@@ -16,6 +17,19 @@ use crate::error::DxResult;
 use oxc_ast::ast::*;
 use std::collections::HashMap;
 
+/// Async function state for state machine transformation
+#[derive(Debug, Clone)]
+pub struct AsyncFunctionState {
+    /// Current state index
+    pub state: u32,
+    /// Promise to resolve/reject
+    pub promise_id: LocalId,
+    /// Captured variables
+    pub captures: Vec<LocalId>,
+    /// Resume points (await expressions)
+    pub resume_points: Vec<BlockId>,
+}
+
 /// Function compilation context
 pub struct FunctionCompiler {
     /// Next function ID
@@ -24,6 +38,8 @@ pub struct FunctionCompiler {
     functions: Vec<TypedFunction>,
     /// Closure capture information
     captures: HashMap<String, LocalId>,
+    /// Async function states
+    async_states: HashMap<FunctionId, AsyncFunctionState>,
 }
 
 impl FunctionCompiler {
@@ -32,6 +48,7 @@ impl FunctionCompiler {
             next_id: 1, // 0 is reserved for main
             functions: Vec::new(),
             captures: HashMap::new(),
+            async_states: HashMap::new(),
         }
     }
 
@@ -45,6 +62,11 @@ impl FunctionCompiler {
             .as_ref()
             .map(|id| id.name.to_string())
             .unwrap_or_else(|| format!("__anon_{}", func_id.0));
+
+        // Check if this is an async function
+        if func.r#async {
+            return self.compile_async_function(func_id, &name, func);
+        }
 
         let mut builder = FunctionBuilder::new(func_id, name);
 
@@ -72,6 +94,65 @@ impl FunctionCompiler {
         Ok(func_id)
     }
 
+    /// Compile an async function
+    /// 
+    /// Async functions are transformed into a state machine that:
+    /// 1. Creates a Promise immediately
+    /// 2. Starts executing the function body
+    /// 3. At each await, suspends and stores state
+    /// 4. Resumes when the awaited promise settles
+    /// 5. Resolves/rejects the returned promise when complete
+    fn compile_async_function(
+        &mut self,
+        func_id: FunctionId,
+        name: &str,
+        func: &Function,
+    ) -> DxResult<FunctionId> {
+        let async_name = format!("async_{}", name);
+        let mut builder = FunctionBuilder::new(func_id, async_name);
+
+        // Add parameters
+        for (i, param) in func.params.items.iter().enumerate() {
+            let param_name = self.extract_param_name(param, i);
+            builder.add_param(param_name, Type::Any);
+        }
+
+        // Return type is always Promise for async functions
+        builder.return_type = Type::Any; // Promise type
+
+        // Create the promise that will be returned
+        let promise_local = builder.add_local("__promise__".to_string(), Type::Any);
+        builder.emit(TypedInstruction::CreatePromise { dest: promise_local });
+
+        // Create async state tracking
+        let state = AsyncFunctionState {
+            state: 0,
+            promise_id: promise_local,
+            captures: Vec::new(),
+            resume_points: Vec::new(),
+        };
+        self.async_states.insert(func_id, state);
+
+        // Compile function body with await handling
+        if let Some(body) = &func.body {
+            let mut lowerer = StatementLowerer::new(builder);
+            lowerer.set_async_context(func_id, promise_local);
+            
+            for stmt in &body.statements {
+                lowerer.lower_statement(stmt)?;
+            }
+            builder = lowerer.finish();
+        }
+
+        // Return the promise
+        builder.set_terminator(Terminator::Return(Some(promise_local)));
+
+        let typed_func = builder.build();
+        self.functions.push(typed_func);
+
+        Ok(func_id)
+    }
+
     /// Compile an arrow function
     pub fn compile_arrow_function(
         &mut self,
@@ -81,6 +162,12 @@ impl FunctionCompiler {
         self.next_id += 1;
 
         let name = format!("__arrow_{}", func_id.0);
+
+        // Check if this is an async arrow function
+        if arrow.r#async {
+            return self.compile_async_arrow_function(func_id, &name, arrow);
+        }
+
         let mut builder = FunctionBuilder::new(func_id, name);
 
         // Add parameters
@@ -111,6 +198,64 @@ impl FunctionCompiler {
         Ok(func_id)
     }
 
+    /// Compile an async arrow function
+    fn compile_async_arrow_function(
+        &mut self,
+        func_id: FunctionId,
+        name: &str,
+        arrow: &ArrowFunctionExpression,
+    ) -> DxResult<FunctionId> {
+        let async_name = format!("async_{}", name);
+        let mut builder = FunctionBuilder::new(func_id, async_name);
+
+        // Add parameters
+        for (i, param) in arrow.params.items.iter().enumerate() {
+            let param_name = self.extract_param_name(param, i);
+            builder.add_param(param_name, Type::Any);
+        }
+
+        // Return type is always Promise for async functions
+        builder.return_type = Type::Any;
+
+        // Create the promise that will be returned
+        let promise_local = builder.add_local("__promise__".to_string(), Type::Any);
+        builder.emit(TypedInstruction::CreatePromise { dest: promise_local });
+
+        // Create async state tracking
+        let state = AsyncFunctionState {
+            state: 0,
+            promise_id: promise_local,
+            captures: Vec::new(),
+            resume_points: Vec::new(),
+        };
+        self.async_states.insert(func_id, state);
+
+        // Compile body
+        if arrow.expression {
+            // Expression body: async () => expr
+            // The expression result should resolve the promise
+            // For now, just return the promise
+        } else {
+            // Statement body: async () => { ... }
+            let body = &arrow.body;
+            let mut lowerer = StatementLowerer::new(builder);
+            lowerer.set_async_context(func_id, promise_local);
+            
+            for stmt in &body.statements {
+                lowerer.lower_statement(stmt)?;
+            }
+            builder = lowerer.finish();
+        }
+
+        // Return the promise
+        builder.set_terminator(Terminator::Return(Some(promise_local)));
+
+        let typed_func = builder.build();
+        self.functions.push(typed_func);
+
+        Ok(func_id)
+    }
+
     /// Extract parameter name from binding pattern
     fn extract_param_name(&self, param: &FormalParameter, index: usize) -> String {
         match &param.pattern.kind {
@@ -122,6 +267,11 @@ impl FunctionCompiler {
     /// Get all compiled functions
     pub fn get_functions(self) -> Vec<TypedFunction> {
         self.functions
+    }
+
+    /// Get async function state
+    pub fn get_async_state(&self, func_id: FunctionId) -> Option<&AsyncFunctionState> {
+        self.async_states.get(&func_id)
     }
 }
 

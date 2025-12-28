@@ -11,10 +11,12 @@ pub mod config;
 pub mod core;
 pub mod datasource;
 pub mod generator;
+pub mod grouping;
 pub mod header;
 pub mod parser;
 pub mod platform;
 pub mod serializer;
+pub mod similarity;
 pub mod telemetry;
 pub mod watcher;
 

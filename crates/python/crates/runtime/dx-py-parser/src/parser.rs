@@ -92,15 +92,20 @@ impl<'a> Parser<'a> {
 
     /// Parse a single statement
     pub fn parse_statement(&mut self) -> ParseResult<Statement> {
+        // Handle decorators
+        if self.check(&TokenKind::At)? {
+            return self.parse_decorated();
+        }
+
         let token = self.peek()?;
         let location = token.location;
 
         match &token.kind {
-            TokenKind::Def => self.parse_function_def(false),
+            TokenKind::Def => self.parse_function_def_with_decorators(false, Vec::new()),
             TokenKind::Async => {
                 self.advance()?;
                 if self.check(&TokenKind::Def)? {
-                    self.parse_function_def(true)
+                    self.parse_function_def_with_decorators(true, Vec::new())
                 } else if self.check(&TokenKind::For)? {
                     self.parse_for(true)
                 } else if self.check(&TokenKind::With)? {
@@ -112,7 +117,7 @@ impl<'a> Parser<'a> {
                     ))
                 }
             }
-            TokenKind::Class => self.parse_class_def(),
+            TokenKind::Class => self.parse_class_def_with_decorators(Vec::new()),
             TokenKind::Return => self.parse_return(),
             TokenKind::Del => self.parse_del(),
             TokenKind::Pass => self.parse_pass(),
@@ -190,8 +195,42 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// Parse function definition
-    fn parse_function_def(&mut self, is_async: bool) -> ParseResult<Statement> {
+    /// Parse decorated statement (function or class with decorators)
+    fn parse_decorated(&mut self) -> ParseResult<Statement> {
+        let mut decorators = Vec::new();
+        
+        while self.check(&TokenKind::At)? {
+            self.advance()?;
+            let decorator = self.parse_expression()?;
+            self.expect(&TokenKind::Newline)?;
+            decorators.push(decorator);
+        }
+        
+        // After decorators, we expect def, async def, or class
+        let token = self.peek()?.clone();
+        match &token.kind {
+            TokenKind::Def => self.parse_function_def_with_decorators(false, decorators),
+            TokenKind::Async => {
+                self.advance()?;
+                if self.check(&TokenKind::Def)? {
+                    self.parse_function_def_with_decorators(true, decorators)
+                } else {
+                    Err(ParseError::invalid_syntax(
+                        token.location,
+                        "expected 'def' after 'async' in decorated statement",
+                    ))
+                }
+            }
+            TokenKind::Class => self.parse_class_def_with_decorators(decorators),
+            _ => Err(ParseError::invalid_syntax(
+                token.location,
+                "expected 'def', 'async def', or 'class' after decorator",
+            )),
+        }
+    }
+
+    /// Parse function definition with decorators
+    fn parse_function_def_with_decorators(&mut self, is_async: bool, decorators: Vec<Expression>) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Def)?;
         
@@ -213,15 +252,15 @@ impl<'a> Parser<'a> {
             name,
             args,
             body,
-            decorators: Vec::new(),
+            decorators,
             returns,
             is_async,
             location,
         })
     }
 
-    /// Parse class definition
-    fn parse_class_def(&mut self) -> ParseResult<Statement> {
+    /// Parse class definition with decorators
+    fn parse_class_def_with_decorators(&mut self, decorators: Vec<Expression>) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Class)?;
         
@@ -243,7 +282,7 @@ impl<'a> Parser<'a> {
             bases,
             keywords,
             body,
-            decorators: Vec::new(),
+            decorators,
             location,
         })
     }
@@ -888,7 +927,7 @@ impl<'a> Parser<'a> {
             // Star pattern: *name (in sequences)
             TokenKind::Star => {
                 self.advance()?;
-                let name = if self.check(&TokenKind::Identifier(_))? {
+                let name = if matches!(self.peek()?.kind, TokenKind::Identifier(_)) {
                     let id = self.parse_identifier()?;
                     if id == "_" { None } else { Some(id) }
                 } else {
@@ -1425,9 +1464,90 @@ impl<'a> Parser<'a> {
         Ok(Expression::Name { id: name, location })
     }
 
-    /// Parse an expression
+    /// Parse an expression (handles yield, yield from, and named expressions)
     pub fn parse_expression(&mut self) -> ParseResult<Expression> {
-        self.parse_or_expr()
+        // Handle yield and yield from at the top level
+        if self.check(&TokenKind::Yield)? {
+            return self.parse_yield_expr();
+        }
+        
+        self.parse_named_expr()
+    }
+
+    /// Parse yield expression
+    fn parse_yield_expr(&mut self) -> ParseResult<Expression> {
+        let location = self.location();
+        self.expect(&TokenKind::Yield)?;
+        
+        // Check for yield from
+        if self.consume(&TokenKind::From)? {
+            let value = self.parse_expression()?;
+            return Ok(Expression::YieldFrom {
+                value: Box::new(value),
+                location,
+            });
+        }
+        
+        // Check if there's a value to yield
+        let value = if !self.check(&TokenKind::Newline)? 
+            && !self.check(&TokenKind::Eof)? 
+            && !self.check(&TokenKind::RightParen)?
+            && !self.check(&TokenKind::Comma)?
+            && !self.check(&TokenKind::Colon)?
+        {
+            Some(Box::new(self.parse_expression()?))
+        } else {
+            None
+        };
+        
+        Ok(Expression::Yield { value, location })
+    }
+
+    /// Parse named expression (walrus operator :=)
+    fn parse_named_expr(&mut self) -> ParseResult<Expression> {
+        let expr = self.parse_conditional_expr()?;
+        
+        // Check for walrus operator
+        if self.consume(&TokenKind::ColonEqual)? {
+            let location = self.location();
+            // The left side must be a simple name
+            if let Expression::Name { .. } = &expr {
+                let value = self.parse_named_expr()?;
+                return Ok(Expression::NamedExpr {
+                    target: Box::new(expr),
+                    value: Box::new(value),
+                    location,
+                });
+            } else {
+                return Err(ParseError::invalid_syntax(
+                    location,
+                    "cannot use assignment expression with non-name target",
+                ));
+            }
+        }
+        
+        Ok(expr)
+    }
+
+    /// Parse conditional expression (ternary: x if cond else y)
+    fn parse_conditional_expr(&mut self) -> ParseResult<Expression> {
+        let expr = self.parse_or_expr()?;
+        
+        // Handle conditional expression: x if cond else y
+        if self.consume(&TokenKind::If)? {
+            let location = self.location();
+            let test = self.parse_or_expr()?;
+            self.expect(&TokenKind::Else)?;
+            let orelse = self.parse_conditional_expr()?;
+            return Ok(Expression::IfExp {
+                test: Box::new(test),
+                body: Box::new(expr),
+                orelse: Box::new(orelse),
+                location,
+            });
+        }
+        
+        Ok(expr)
     }
 
     /// Parse a test expression (stops at 'for' keyword for comprehensions)
@@ -2502,5 +2622,220 @@ mod tests {
         let mut parser = Parser::new("...");
         let expr = parser.parse_expression().unwrap();
         assert!(matches!(expr, Expression::Constant { value: Constant::Ellipsis, .. }));
+    }
+
+    #[test]
+    fn test_parse_match_simple() {
+        let source = "match x:\n    case 1:\n        y = 1\n    case 2:\n        y = 2\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        assert_eq!(module.body.len(), 1);
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            assert_eq!(cases.len(), 2);
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_wildcard() {
+        let source = "match x:\n    case _:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            assert!(matches!(cases[0].pattern, Pattern::MatchAs { pattern: None, name: None, .. }));
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_capture() {
+        let source = "match x:\n    case y:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchAs { name: Some(name), .. } = &cases[0].pattern {
+                assert_eq!(name, "y");
+            } else {
+                panic!("Expected capture pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_sequence() {
+        let source = "match x:\n    case [a, b, c]:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchSequence { patterns, .. } = &cases[0].pattern {
+                assert_eq!(patterns.len(), 3);
+            } else {
+                panic!("Expected sequence pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_mapping() {
+        let source = "match x:\n    case {\"a\": 1, \"b\": 2}:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchMapping { keys, patterns, .. } = &cases[0].pattern {
+                assert_eq!(keys.len(), 2);
+                assert_eq!(patterns.len(), 2);
+            } else {
+                panic!("Expected mapping pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_class() {
+        let source = "match x:\n    case Point(x=0, y=0):\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchClass { kwd_attrs, .. } = &cases[0].pattern {
+                assert_eq!(kwd_attrs.len(), 2);
+            } else {
+                panic!("Expected class pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_or() {
+        let source = "match x:\n    case 1 | 2 | 3:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchOr { patterns, .. } = &cases[0].pattern {
+                assert_eq!(patterns.len(), 3);
+            } else {
+                panic!("Expected or pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_as() {
+        let source = "match x:\n    case [a, b] as pair:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchAs { pattern: Some(_), name: Some(name), .. } = &cases[0].pattern {
+                assert_eq!(name, "pair");
+            } else {
+                panic!("Expected as pattern");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_guard() {
+        let source = "match x:\n    case n if n > 0:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            assert!(cases[0].guard.is_some());
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_star() {
+        let source = "match x:\n    case [first, *rest]:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchSequence { patterns, .. } = &cases[0].pattern {
+                assert_eq!(patterns.len(), 2);
+                assert!(matches!(patterns[1], Pattern::MatchStar { .. }));
+            } else {
+                panic!("Expected sequence pattern with star");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_match_negative_literal() {
+        let source = "match x:\n    case -1:\n        pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::Match { cases, .. } = &module.body[0] {
+            if let Pattern::MatchValue { value, .. } = &cases[0].pattern {
+                assert!(matches!(value, Expression::UnaryOp { op: UnaryOp::USub, .. }));
+            } else {
+                panic!("Expected value pattern with negative number");
+            }
+        } else {
+            panic!("Expected Match statement");
+        }
+    }
+
+    #[test]
+    fn test_parse_walrus_operator() {
+        let mut parser = Parser::new("(x := 10)");
+        let expr = parser.parse_expression().unwrap();
+        assert!(matches!(expr, Expression::NamedExpr { .. }));
+    }
+
+    #[test]
+    fn test_parse_decorator() {
+        let source = "@decorator\ndef foo():\n    pass\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        // Note: decorators are parsed but need to be associated with functions
+        assert!(!module.body.is_empty());
+    }
+
+    #[test]
+    fn test_parse_yield_expression() {
+        let source = "def gen():\n    yield 1\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::FunctionDef { body, .. } = &module.body[0] {
+            if let Statement::Expr { value, .. } = &body[0] {
+                assert!(matches!(value, Expression::Yield { .. }));
+            } else {
+                panic!("Expected expression statement");
+            }
+        } else {
+            panic!("Expected function def");
+        }
+    }
+
+    #[test]
+    fn test_parse_yield_from() {
+        let source = "def gen():\n    yield from other()\n";
+        let mut parser = Parser::new(source);
+        let module = parser.parse_module().unwrap();
+        if let Statement::FunctionDef { body, .. } = &module.body[0] {
+            if let Statement::Expr { value, .. } = &body[0] {
+                assert!(matches!(value, Expression::YieldFrom { .. }));
+            } else {
+                panic!("Expected expression statement");
+            }
+        } else {
+            panic!("Expected function def");
+        }
     }
 }

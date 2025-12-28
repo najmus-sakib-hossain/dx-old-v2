@@ -17,7 +17,7 @@
 use crate::compiler::expressions::{ExprContext, FunctionBuilder, lower_expr, find_captured_variables_in_func};
 use crate::compiler::mir::{
     BinOpKind, BlockId, Constant, FunctionId, FunctionSignature, LocalId, PrimitiveType, 
-    Terminator, Type, TypedInstruction,
+    Terminator, Type, TypeId, TypedInstruction,
 };
 use crate::error::DxResult;
 use oxc_ast::ast::*;
@@ -39,6 +39,18 @@ pub struct StatementLowerer {
     label_break_blocks: HashMap<String, BlockId>,
     /// Label to continue block mapping
     label_continue_blocks: HashMap<String, BlockId>,
+    /// Async function context (if in async function)
+    async_context: Option<AsyncContext>,
+}
+
+/// Context for async function compilation
+pub struct AsyncContext {
+    /// Function ID of the async function
+    pub function_id: FunctionId,
+    /// Promise local that will be returned
+    pub promise_local: LocalId,
+    /// Current await state index
+    pub await_state: u32,
 }
 
 impl StatementLowerer {
@@ -51,7 +63,27 @@ impl StatementLowerer {
             continue_blocks: Vec::new(),
             label_break_blocks: HashMap::new(),
             label_continue_blocks: HashMap::new(),
+            async_context: None,
         }
+    }
+
+    /// Set async context for async function compilation
+    pub fn set_async_context(&mut self, function_id: FunctionId, promise_local: LocalId) {
+        self.async_context = Some(AsyncContext {
+            function_id,
+            promise_local,
+            await_state: 0,
+        });
+    }
+
+    /// Check if we're in an async function context
+    pub fn is_async(&self) -> bool {
+        self.async_context.is_some()
+    }
+
+    /// Get the promise local for the current async function
+    pub fn get_async_promise(&self) -> Option<LocalId> {
+        self.async_context.as_ref().map(|ctx| ctx.promise_local)
     }
 
     pub fn lower_statement(&mut self, stmt: &Statement) -> DxResult<Option<LocalId>> {
@@ -74,6 +106,7 @@ impl StatementLowerer {
             Statement::ContinueStatement(cont) => self.lower_continue_statement(cont),
             Statement::LabeledStatement(labeled) => self.lower_labeled_statement(labeled),
             Statement::EmptyStatement(_) => Ok(None),
+            Statement::ClassDeclaration(class_decl) => self.lower_class_declaration(class_decl),
             _ => {
                 // Unsupported statement type
                 Ok(None)
@@ -262,6 +295,140 @@ impl StatementLowerer {
         Ok(Some(dest))
     }
 
+    fn lower_class_declaration(&mut self, class: &oxc_ast::ast::Class) -> DxResult<Option<LocalId>> {
+        // class Name extends SuperClass { constructor() {} methods... }
+        
+        // Get class name
+        let class_name = class.id.as_ref()
+            .map(|id| id.name.to_string())
+            .unwrap_or_else(|| "_anon_class".to_string());
+        
+        // Create a type ID for this class
+        let type_id = TypeId(self.builder.id.0 + 4000); // Offset to avoid conflicts
+        
+        // Handle super class if present
+        let super_class = if let Some(super_expr) = &class.super_class {
+            let mut ctx = ExprContext {
+                builder: &mut self.builder,
+                variables: &mut self.variables,
+            };
+            Some(lower_expr(&mut ctx, super_expr)?)
+        } else {
+            None
+        };
+        
+        // Find the constructor method
+        let mut constructor_id: Option<FunctionId> = None;
+        for element in &class.body.body {
+            if let oxc_ast::ast::ClassElement::MethodDefinition(method) = element {
+                if method.kind == oxc_ast::ast::MethodDefinitionKind::Constructor {
+                    // Create a function ID for the constructor
+                    constructor_id = Some(FunctionId(self.builder.id.0 + 5000));
+                    break;
+                }
+            }
+        }
+        
+        // Create the class constructor
+        let dest = self.builder.add_local(class_name.clone(), Type::Function(FunctionSignature {
+            params: vec![],
+            return_type: Box::new(Type::Object(type_id)),
+        }));
+        
+        self.builder.emit(TypedInstruction::CreateClass {
+            dest,
+            class_id: type_id,
+            constructor_id,
+            super_class,
+        });
+        
+        // Get the prototype for defining methods
+        let prototype = self.builder.add_local("_prototype".to_string(), Type::Any);
+        self.builder.emit(TypedInstruction::GetPrototype {
+            dest: prototype,
+            constructor: dest,
+        });
+        
+        // Process class elements (methods, getters, setters, static methods)
+        for element in &class.body.body {
+            match element {
+                oxc_ast::ast::ClassElement::MethodDefinition(method) => {
+                    if method.kind == oxc_ast::ast::MethodDefinitionKind::Constructor {
+                        // Constructor is handled separately
+                        continue;
+                    }
+                    
+                    let method_name = self.extract_property_key_name(&method.key);
+                    let func_id = FunctionId(self.builder.id.0 + 6000 + self.builder.locals.len() as u32);
+                    let is_static = method.r#static;
+                    
+                    match method.kind {
+                        oxc_ast::ast::MethodDefinitionKind::Method => {
+                            self.builder.emit(TypedInstruction::DefineMethod {
+                                prototype,
+                                name: method_name,
+                                function_id: func_id,
+                                is_static,
+                            });
+                        }
+                        oxc_ast::ast::MethodDefinitionKind::Get => {
+                            self.builder.emit(TypedInstruction::DefineGetter {
+                                prototype,
+                                name: method_name,
+                                function_id: func_id,
+                                is_static,
+                            });
+                        }
+                        oxc_ast::ast::MethodDefinitionKind::Set => {
+                            self.builder.emit(TypedInstruction::DefineSetter {
+                                prototype,
+                                name: method_name,
+                                function_id: func_id,
+                                is_static,
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+                oxc_ast::ast::ClassElement::PropertyDefinition(prop) => {
+                    // Instance properties are initialized in the constructor
+                    // Static properties are set on the class itself
+                    if prop.r#static {
+                        let prop_name = self.extract_property_key_name(&prop.key);
+                        if let Some(value_expr) = &prop.value {
+                            let mut ctx = ExprContext {
+                                builder: &mut self.builder,
+                                variables: &mut self.variables,
+                            };
+                            let value = lower_expr(&mut ctx, value_expr)?;
+                            self.builder.emit(TypedInstruction::SetPropertyDynamic {
+                                object: dest,
+                                property: prop_name,
+                                value,
+                            });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        
+        // Bind the class name in the current scope
+        self.variables.insert(class_name, dest);
+        
+        Ok(Some(dest))
+    }
+
+    fn extract_property_key_name(&self, key: &oxc_ast::ast::PropertyKey) -> String {
+        match key {
+            oxc_ast::ast::PropertyKey::StaticIdentifier(ident) => ident.name.to_string(),
+            oxc_ast::ast::PropertyKey::PrivateIdentifier(ident) => format!("#{}", ident.name),
+            oxc_ast::ast::PropertyKey::NumericLiteral(lit) => lit.value.to_string(),
+            oxc_ast::ast::PropertyKey::StringLiteral(lit) => lit.value.to_string(),
+            _ => "__unknown__".to_string(),
+        }
+    }
+
     fn lower_return_statement(&mut self, ret: &ReturnStatement) -> DxResult<Option<LocalId>> {
         let value = if let Some(arg) = &ret.argument {
             let mut ctx = ExprContext {
@@ -273,7 +440,32 @@ impl StatementLowerer {
             None
         };
 
-        self.builder.set_terminator(Terminator::Return(value));
+        // In async functions, resolve the promise instead of returning directly
+        if let Some(async_ctx) = &self.async_context {
+            let promise_local = async_ctx.promise_local;
+            if let Some(val) = value {
+                self.builder.emit(TypedInstruction::PromiseResolve {
+                    promise: promise_local,
+                    value: val,
+                });
+            } else {
+                // Resolve with undefined
+                let undef = self.builder.add_local("_undef".to_string(), Type::Any);
+                self.builder.emit(TypedInstruction::Const {
+                    dest: undef,
+                    value: Constant::Undefined,
+                });
+                self.builder.emit(TypedInstruction::PromiseResolve {
+                    promise: promise_local,
+                    value: undef,
+                });
+            }
+            // Return the promise
+            self.builder.set_terminator(Terminator::Return(Some(promise_local)));
+        } else {
+            self.builder.set_terminator(Terminator::Return(value));
+        }
+        
         Ok(value)
     }
 

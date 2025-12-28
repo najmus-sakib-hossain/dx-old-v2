@@ -132,7 +132,16 @@ impl OptimizationPipeline {
                         | TypedInstruction::ClearExceptionHandler
                         | TypedInstruction::GeneratorReturn { .. }
                         | TypedInstruction::PromiseResolve { .. }
-                        | TypedInstruction::PromiseReject { .. } => true,
+                        | TypedInstruction::PromiseReject { .. }
+                        | TypedInstruction::SetPrototype { .. }
+                        | TypedInstruction::CallSuper { .. }
+                        | TypedInstruction::DefineMethod { .. }
+                        | TypedInstruction::DefineGetter { .. }
+                        | TypedInstruction::DefineSetter { .. } => true,
+
+                        // Class-related instructions that define locals
+                        TypedInstruction::CreateClass { dest, .. }
+                        | TypedInstruction::GetPrototype { dest, .. } => used_locals.contains(dest),
                     }
                 });
             }

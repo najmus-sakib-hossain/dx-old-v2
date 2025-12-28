@@ -26,6 +26,15 @@ impl GroupRegistry {
         Self::default()
     }
 
+    /// Add a group definition to the registry.
+    pub fn add_definition(&mut self, alias: String, definition: GroupDefinition) {
+        // Track utility members
+        for util in &definition.utilities {
+            self.utility_members.insert(util.clone());
+        }
+        self.definitions.insert(alias, definition);
+    }
+
     pub fn is_empty(&self) -> bool {
         self.definitions.is_empty()
     }

@@ -83,80 +83,84 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
 
 ### Phase 2: Runtime Completion (Weeks 5-8)
 
-- [ ] 6. Implement Functions and Closures
-  - [ ] 6.1 Implement function declarations and expressions
-    - Parse function syntax
-    - Create Function objects with bytecode
+- [x] 6. Implement Functions and Closures
+  - [x] 6.1 Implement function declarations and expressions
+    - Parse function syntax (via OXC parser)
+    - Create Function objects with CreateFunction instruction
     - Handle parameters and return values
     - _Requirements: 1.4_
-  - [ ] 6.2 Implement closures with captured variables
-    - Track captured variables during parsing
+  - [x] 6.2 Implement closures with captured variables
+    - Track captured variables during parsing (find_captured_variables)
     - Create closure environment on function creation
-    - Access captured variables during execution
+    - Access captured variables during execution (GetCaptured/SetCaptured)
     - _Requirements: 1.4_
-  - [ ] 6.3 Implement arrow functions
+  - [x] 6.3 Implement arrow functions
     - Parse arrow function syntax
-    - Handle lexical this binding
+    - Handle lexical this binding (is_arrow flag)
     - _Requirements: 1.4_
-  - [ ] 6.4 Write property test for function behavior
+  - [x] 6.4 Write property test for function behavior
     - **Property: Functions return correct values for all inputs**
     - **Validates: Requirements 1.4**
+    - Created runtime/tests/function_property_tests.rs with 24 tests
 
-- [ ] 7. Implement Classes and Inheritance
-  - [ ] 7.1 Implement class declarations
-    - Parse class syntax with constructor and methods
-    - Create class prototype chain
+- [x] 7. Implement Classes and Inheritance
+  - [x] 7.1 Implement class declarations
+    - Parse class syntax with constructor and methods (via OXC parser)
+    - Create class prototype chain (CreateClass, GetPrototype instructions)
     - _Requirements: 1.8_
-  - [ ] 7.2 Implement class inheritance with extends
-    - Handle super() calls in constructor
-    - Set up prototype chain for inheritance
+  - [x] 7.2 Implement class inheritance with extends
+    - Handle super() calls in constructor (CallSuper instruction)
+    - Set up prototype chain for inheritance (SetPrototype instruction)
     - _Requirements: 1.8_
-  - [ ] 7.3 Implement static methods and properties
+  - [x] 7.3 Implement static methods and properties
     - Parse static keyword
-    - Attach to class object instead of prototype
+    - Attach to class object instead of prototype (DefineMethod with is_static)
     - _Requirements: 1.8_
-  - [ ] 7.4 Implement getters and setters
+  - [x] 7.4 Implement getters and setters
     - Parse get/set syntax
-    - Create property descriptors
+    - Create property descriptors (DefineGetter, DefineSetter instructions)
     - _Requirements: 1.8_
+  - [x] 7.5 Write property tests for class behavior
+    - Created runtime/tests/class_property_tests.rs with 19 tests
 
-- [ ] 8. Implement Event Loop
-  - [ ] 8.1 Create EventLoop with microtask and macrotask queues
+- [x] 8. Implement Event Loop
+  - [x] 8.1 Create EventLoop with microtask and macrotask queues
     - Implement VecDeque for both queues
     - Add timer heap for setTimeout/setInterval
     - _Requirements: 5.1, 5.2, 5.7_
-  - [ ] 8.2 Write property test for event loop ordering
+  - [x] 8.2 Write property test for event loop ordering
     - **Property 3: Event Loop Ordering**
     - **Validates: Requirements 5.7**
-  - [ ] 8.3 Implement setTimeout and setInterval
+    - Created runtime/tests/event_loop_property_tests.rs with 13 tests
+  - [x] 8.3 Implement setTimeout and setInterval
     - Add timer scheduling
     - Handle timer cancellation with clearTimeout/clearInterval
     - _Requirements: 5.1, 5.2_
-  - [ ] 8.4 Implement queueMicrotask
+  - [x] 8.4 Implement queueMicrotask
     - Add to microtask queue
     - Process before next macrotask
     - _Requirements: 5.7_
 
-- [ ] 9. Implement Promises and Async/Await
-  - [ ] 9.1 Implement Promise constructor and methods
+- [x] 9. Implement Promises and Async/Await
+  - [x] 9.1 Implement Promise constructor and methods
     - Create Promise with executor function
     - Implement then, catch, finally
     - Implement Promise.resolve, Promise.reject, Promise.all, Promise.race
     - _Requirements: 5.3, 5.4_
-  - [ ] 9.2 Implement async functions
+  - [x] 9.2 Implement async functions
     - Parse async function syntax
     - Return Promise from async function
     - _Requirements: 5.4_
-  - [ ] 9.3 Implement await expression
+  - [x] 9.3 Implement await expression
     - Pause execution at await
     - Resume when promise resolves
     - Handle rejection with try/catch
     - _Requirements: 5.4_
-  - [ ] 9.4 Write property test for async behavior
+  - [x] 9.4 Write property test for async behavior
     - **Property: Async operations complete in correct order**
     - **Validates: Requirements 5.3, 5.4, 5.7**
 
-- [ ] 10. Checkpoint - Phase 2 Complete
+- [x] 10. Checkpoint - Phase 2 Complete
   - Ensure all tests pass, ask the user if questions arise.
   - Verify async code executes correctly
   - Verify classes work with inheritance

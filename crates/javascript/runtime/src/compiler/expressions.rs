@@ -116,6 +116,7 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
         Expression::SequenceExpression(seq) => lower_sequence_expression(ctx, seq),
         Expression::ParenthesizedExpression(paren) => lower_expr(ctx, &paren.expression),
         Expression::ThisExpression(_) => lower_this_expression(ctx),
+        Expression::AwaitExpression(await_expr) => lower_await_expression(ctx, await_expr),
         _ => {
             // For now, return undefined for unsupported expressions
             let dest = ctx.builder.add_local("_tmp".to_string(), Type::Any);
@@ -1662,6 +1663,48 @@ fn lower_this_expression(ctx: &mut ExprContext) -> DxResult<LocalId> {
     // this - get the current `this` binding
     let dest = ctx.builder.add_local("_this".to_string(), Type::Any);
     ctx.builder.emit(TypedInstruction::GetThis { dest });
+    Ok(dest)
+}
+
+/// Lower an await expression
+/// 
+/// await expr suspends execution until the promise resolves:
+/// 1. Evaluate the expression (which should be a promise)
+/// 2. If already resolved, return the value
+/// 3. If pending, suspend and resume when resolved
+/// 4. If rejected, throw the rejection reason
+fn lower_await_expression(ctx: &mut ExprContext, await_expr: &AwaitExpression) -> DxResult<LocalId> {
+    // Evaluate the promise expression
+    let promise = lower_expr(ctx, &await_expr.argument)?;
+    
+    // Create blocks for await handling
+    let resume_block = ctx.builder.new_block();
+    let reject_block = ctx.builder.new_block();
+    
+    // Create destination for the resolved value
+    let dest = ctx.builder.add_local("_await_result".to_string(), Type::Any);
+    
+    // Emit the await instruction
+    // This will:
+    // 1. Check if promise is already settled
+    // 2. If fulfilled, store value in dest and continue
+    // 3. If rejected, jump to reject_block
+    // 4. If pending, suspend and schedule resume when settled
+    ctx.builder.emit(TypedInstruction::Await {
+        dest,
+        promise,
+        resume_block,
+        reject_block,
+    });
+    
+    // Set up the resume block (normal continuation)
+    ctx.builder.set_terminator(Terminator::Goto(resume_block));
+    ctx.builder.switch_to_block(resume_block);
+    
+    // Note: reject_block handling would be done by try/catch
+    // For now, we leave it as unreachable (unhandled rejection)
+    // A full implementation would propagate to the nearest catch handler
+    
     Ok(dest)
 }
 

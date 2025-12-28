@@ -1,13 +1,22 @@
 //! Virtual Machine for DX-Py runtime
 
 use crate::{InterpreterError, InterpreterResult};
+use crate::Dispatcher;
 use dx_py_core::pylist::PyValue;
 use dx_py_core::pyframe::PyFrame;
-use dx_py_core::pyfunction::{PyFunction, PyBuiltinFunction};
+use dx_py_core::pyfunction::{PyFunction, PyBuiltinFunction, ParameterKind};
 use dx_py_core::builtins::get_builtins;
 use dx_py_core::PyDict;
 use dashmap::DashMap;
 use std::sync::Arc;
+use std::collections::HashMap;
+
+/// Callable value - either a Python function or a builtin
+#[derive(Clone)]
+pub enum Callable {
+    Function(Arc<PyFunction>),
+    Builtin(Arc<PyBuiltinFunction>),
+}
 
 /// Virtual Machine state
 pub struct VirtualMachine {
@@ -15,10 +24,18 @@ pub struct VirtualMachine {
     pub globals: Arc<PyDict>,
     /// Built-in functions
     pub builtins: DashMap<String, Arc<PyBuiltinFunction>>,
+    /// User-defined functions
+    pub functions: DashMap<String, Arc<PyFunction>>,
     /// Loaded modules
     pub modules: DashMap<String, Arc<PyDict>>,
     /// Current frame (if any)
     pub current_frame: Option<Arc<PyFrame>>,
+    /// Bytecode storage (function name -> bytecode)
+    pub bytecode_store: DashMap<String, Vec<u8>>,
+    /// Constants storage (function name -> constants)
+    pub constants_store: DashMap<String, Vec<PyValue>>,
+    /// Names storage (function name -> names)
+    pub names_store: DashMap<String, Vec<String>>,
 }
 
 impl VirtualMachine {
@@ -27,8 +44,12 @@ impl VirtualMachine {
         let vm = Self {
             globals: Arc::new(PyDict::new()),
             builtins: DashMap::new(),
+            functions: DashMap::new(),
             modules: DashMap::new(),
             current_frame: None,
+            bytecode_store: DashMap::new(),
+            constants_store: DashMap::new(),
+            names_store: DashMap::new(),
         };
         
         // Initialize builtins
@@ -56,6 +77,32 @@ impl VirtualMachine {
         self.builtins.get(name).map(|r| r.clone())
     }
     
+    /// Register a function with its bytecode
+    pub fn register_function(
+        &self,
+        func: Arc<PyFunction>,
+        bytecode: Vec<u8>,
+        constants: Vec<PyValue>,
+        names: Vec<String>,
+    ) {
+        let name = func.qualname.clone();
+        self.functions.insert(name.clone(), func);
+        self.bytecode_store.insert(name.clone(), bytecode);
+        self.constants_store.insert(name.clone(), constants);
+        self.names_store.insert(name, names);
+    }
+    
+    /// Get a callable by name (checks functions first, then builtins)
+    pub fn get_callable(&self, name: &str) -> Option<Callable> {
+        if let Some(func) = self.functions.get(name) {
+            return Some(Callable::Function(func.clone()));
+        }
+        if let Some(builtin) = self.builtins.get(name) {
+            return Some(Callable::Builtin(builtin.clone()));
+        }
+        None
+    }
+    
     /// Call a builtin function
     pub fn call_builtin(&self, name: &str, args: &[PyValue]) -> InterpreterResult<PyValue> {
         let func = self.get_builtin(name)
@@ -66,15 +113,177 @@ impl VirtualMachine {
         func.call(args).map_err(|e| InterpreterError::Core(e))
     }
     
-    /// Call a function
+    /// Bind arguments to function parameters
+    fn bind_arguments(
+        &self,
+        func: &Arc<PyFunction>,
+        args: &[PyValue],
+        kwargs: Option<&HashMap<String, PyValue>>,
+    ) -> InterpreterResult<Vec<PyValue>> {
+        let mut locals = vec![PyValue::None; func.code.num_locals as usize];
+        let mut args_iter = args.iter();
+        let mut positional_idx = 0;
+        let mut varargs: Vec<PyValue> = Vec::new();
+        let mut kwdict: HashMap<String, PyValue> = HashMap::new();
+        
+        // Process parameters
+        for (i, param) in func.params.iter().enumerate() {
+            match param.kind {
+                ParameterKind::Positional | ParameterKind::PositionalOrKeyword => {
+                    // Try to get from positional args first
+                    if let Some(value) = args_iter.next() {
+                        locals[i] = value.clone();
+                        positional_idx += 1;
+                    } else if let Some(kw) = kwargs {
+                        // Try keyword argument
+                        if let Some(value) = kw.get(&param.name) {
+                            locals[i] = value.clone();
+                        } else if let Some(default) = func.get_default(i) {
+                            locals[i] = default.clone();
+                        } else {
+                            return Err(InterpreterError::TypeError(format!(
+                                "{}() missing required argument: '{}'",
+                                func.name, param.name
+                            )));
+                        }
+                    } else if let Some(default) = func.get_default(i) {
+                        locals[i] = default.clone();
+                    } else {
+                        return Err(InterpreterError::TypeError(format!(
+                            "{}() missing required argument: '{}'",
+                            func.name, param.name
+                        )));
+                    }
+                }
+                ParameterKind::VarPositional => {
+                    // Collect remaining positional args into *args
+                    varargs.extend(args_iter.by_ref().cloned());
+                    locals[i] = PyValue::Tuple(Arc::new(
+                        dx_py_core::PyTuple::from_values(varargs.clone())
+                    ));
+                }
+                ParameterKind::KeywordOnly => {
+                    // Must come from kwargs
+                    if let Some(kw) = kwargs {
+                        if let Some(value) = kw.get(&param.name) {
+                            locals[i] = value.clone();
+                        } else if let Some(default) = &param.default {
+                            locals[i] = default.clone();
+                        } else {
+                            return Err(InterpreterError::TypeError(format!(
+                                "{}() missing required keyword argument: '{}'",
+                                func.name, param.name
+                            )));
+                        }
+                    } else if let Some(default) = &param.default {
+                        locals[i] = default.clone();
+                    } else {
+                        return Err(InterpreterError::TypeError(format!(
+                            "{}() missing required keyword argument: '{}'",
+                            func.name, param.name
+                        )));
+                    }
+                }
+                ParameterKind::VarKeyword => {
+                    // Collect remaining kwargs into **kwargs
+                    if let Some(kw) = kwargs {
+                        for (k, v) in kw {
+                            // Only include kwargs not already bound
+                            let already_bound = func.params.iter()
+                                .take(i)
+                                .any(|p| &p.name == k);
+                            if !already_bound {
+                                kwdict.insert(k.clone(), v.clone());
+                            }
+                        }
+                    }
+                    let dict = Arc::new(PyDict::new());
+                    for (k, v) in kwdict.iter() {
+                        use dx_py_core::pydict::PyKey;
+                        dict.setitem(PyKey::Str(Arc::from(k.as_str())), v.clone());
+                    }
+                    locals[i] = PyValue::Dict(dict);
+                }
+            }
+        }
+        
+        // Check for extra positional arguments
+        if !func.flags.has_varargs {
+            let remaining: Vec<_> = args_iter.collect();
+            if !remaining.is_empty() {
+                return Err(InterpreterError::TypeError(format!(
+                    "{}() takes {} positional arguments but {} were given",
+                    func.name,
+                    func.max_positional_args().unwrap_or(0),
+                    args.len()
+                )));
+            }
+        }
+        
+        Ok(locals)
+    }
+    
+    /// Call a function with arguments
     pub fn call_function(
         &self,
-        _func: &PyFunction,
-        _args: &[PyValue],
+        func: &Arc<PyFunction>,
+        args: &[PyValue],
     ) -> InterpreterResult<PyValue> {
-        // TODO: Implement full function call
-        // This would create a new frame and execute the function's bytecode
-        Err(InterpreterError::Runtime("Function calls not yet implemented".into()))
+        self.call_function_with_kwargs(func, args, None)
+    }
+    
+    /// Call a function with positional and keyword arguments
+    pub fn call_function_with_kwargs(
+        &self,
+        func: &Arc<PyFunction>,
+        args: &[PyValue],
+        kwargs: Option<&HashMap<String, PyValue>>,
+    ) -> InterpreterResult<PyValue> {
+        // Bind arguments to locals
+        let locals = self.bind_arguments(func, args, kwargs)?;
+        
+        // Get bytecode for this function
+        let bytecode = self.bytecode_store.get(&func.qualname)
+            .ok_or_else(|| InterpreterError::Runtime(
+                format!("No bytecode found for function '{}'", func.qualname)
+            ))?;
+        let constants = self.constants_store.get(&func.qualname)
+            .map(|c| c.clone())
+            .unwrap_or_default();
+        let names = self.names_store.get(&func.qualname)
+            .map(|n| n.clone())
+            .unwrap_or_default();
+        
+        // Create a new frame
+        let mut frame = PyFrame::new(Arc::clone(func), None);
+        
+        // Set locals from bound arguments
+        for (i, value) in locals.into_iter().enumerate() {
+            frame.set_local(i, value);
+        }
+        
+        // Create dispatcher and execute
+        let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
+        dispatcher.execute(&mut frame)
+    }
+    
+    /// Execute a frame directly (for internal use)
+    pub fn execute_frame(&self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
+        let func_name = &frame.function.qualname;
+        
+        let bytecode = self.bytecode_store.get(func_name)
+            .ok_or_else(|| InterpreterError::Runtime(
+                format!("No bytecode found for function '{}'", func_name)
+            ))?;
+        let constants = self.constants_store.get(func_name)
+            .map(|c| c.clone())
+            .unwrap_or_default();
+        let names = self.names_store.get(func_name)
+            .map(|n| n.clone())
+            .unwrap_or_default();
+        
+        let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
+        dispatcher.execute(frame)
     }
     
     /// Import a module
@@ -137,6 +346,11 @@ impl VirtualMachine {
                         .collect::<Result<Vec<_>, _>>()?
                 };
                 
+                // Check for user-defined function first
+                if let Some(func) = self.functions.get(func_name) {
+                    return self.call_function(&func, &args);
+                }
+                
                 return self.call_builtin(func_name, &args);
             }
         }
@@ -161,6 +375,8 @@ impl Default for VirtualMachine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind};
+    use crate::opcodes::Opcode;
     
     #[test]
     fn test_vm_creation() {
@@ -217,5 +433,106 @@ mod tests {
         // Builtin call
         let result = vm.eval_expr("len('test')").unwrap();
         assert!(matches!(result, PyValue::Int(4)));
+    }
+    
+    #[test]
+    fn test_vm_function_call() {
+        let vm = VirtualMachine::new();
+        
+        // Create a simple function that returns its first argument + 1
+        // Bytecode: LOAD_FAST 0, LOAD_CONST 0, BINARY_ADD, RETURN
+        let func = Arc::new(PyFunction::new(
+            "add_one",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 1,
+                stack_size: 4,
+                num_args: 1,
+                num_kwonly_args: 0,
+            },
+            vec![
+                Parameter {
+                    name: "x".into(),
+                    kind: ParameterKind::PositionalOrKeyword,
+                    default: None,
+                    annotation: None,
+                },
+            ],
+        ));
+        
+        let bytecode = vec![
+            Opcode::LoadFast as u8, 0, 0,    // Load x (local 0)
+            Opcode::LoadConst as u8, 0, 0,  // Load 1
+            Opcode::BinaryAdd as u8,        // x + 1
+            Opcode::Return as u8,           // Return result
+        ];
+        let constants = vec![PyValue::Int(1)];
+        let names = vec![];
+        
+        vm.register_function(Arc::clone(&func), bytecode, constants, names);
+        
+        // Call the function
+        let result = vm.call_function(&func, &[PyValue::Int(5)]).unwrap();
+        if let PyValue::Int(v) = result {
+            assert_eq!(v, 6);
+        } else {
+            panic!("Expected Int, got {:?}", result);
+        }
+    }
+    
+    #[test]
+    fn test_vm_function_with_default() {
+        let vm = VirtualMachine::new();
+        
+        // Create a function with a default argument: def add(x, y=10)
+        let func = Arc::new(PyFunction::new(
+            "add",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: 2,
+                stack_size: 4,
+                num_args: 2,
+                num_kwonly_args: 0,
+            },
+            vec![
+                Parameter {
+                    name: "x".into(),
+                    kind: ParameterKind::PositionalOrKeyword,
+                    default: None,
+                    annotation: None,
+                },
+                Parameter {
+                    name: "y".into(),
+                    kind: ParameterKind::PositionalOrKeyword,
+                    default: Some(PyValue::Int(10)),
+                    annotation: None,
+                },
+            ],
+        ).with_defaults(vec![PyValue::Int(10)]));
+        
+        let bytecode = vec![
+            Opcode::LoadFast as u8, 0, 0,    // Load x
+            Opcode::LoadFast as u8, 1, 0,    // Load y
+            Opcode::BinaryAdd as u8,         // x + y
+            Opcode::Return as u8,            // Return
+        ];
+        
+        vm.register_function(Arc::clone(&func), bytecode, vec![], vec![]);
+        
+        // Call with both args
+        let result = vm.call_function(&func, &[PyValue::Int(5), PyValue::Int(3)]).unwrap();
+        if let PyValue::Int(v) = result {
+            assert_eq!(v, 8);
+        } else {
+            panic!("Expected Int");
+        }
+        
+        // Call with default
+        let result = vm.call_function(&func, &[PyValue::Int(5)]).unwrap();
+        if let PyValue::Int(v) = result {
+            assert_eq!(v, 15); // 5 + 10
+        } else {
+            panic!("Expected Int");
+        }
     }
 }

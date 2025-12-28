@@ -228,6 +228,210 @@ impl Dispatcher {
                 let eq = self.compare_eq(&a, &b);
                 frame.push(PyValue::Bool(gt || eq));
             }
+            Opcode::CompareIs => {
+                let b = frame.pop();
+                let a = frame.pop();
+                frame.push(PyValue::Bool(self.compare_is(&a, &b)));
+            }
+            Opcode::CompareIsNot => {
+                let b = frame.pop();
+                let a = frame.pop();
+                frame.push(PyValue::Bool(!self.compare_is(&a, &b)));
+            }
+            Opcode::CompareIn => {
+                let b = frame.pop();
+                let a = frame.pop();
+                frame.push(PyValue::Bool(self.compare_in(&a, &b)?));
+            }
+            Opcode::CompareNotIn => {
+                let b = frame.pop();
+                let a = frame.pop();
+                frame.push(PyValue::Bool(!self.compare_in(&a, &b)?));
+            }
+            
+            // Control flow
+            Opcode::Jump => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "JUMP requires argument".into()
+                ))?;
+                frame.ip = target;
+            }
+            Opcode::JumpIfTrue => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "JUMP_IF_TRUE requires argument".into()
+                ))?;
+                if frame.peek().to_bool() {
+                    frame.ip = target;
+                }
+            }
+            Opcode::JumpIfFalse => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "JUMP_IF_FALSE requires argument".into()
+                ))?;
+                if !frame.peek().to_bool() {
+                    frame.ip = target;
+                }
+            }
+            Opcode::JumpIfTrueOrPop => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "JUMP_IF_TRUE_OR_POP requires argument".into()
+                ))?;
+                if frame.peek().to_bool() {
+                    frame.ip = target;
+                } else {
+                    frame.pop();
+                }
+            }
+            Opcode::JumpIfFalseOrPop => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "JUMP_IF_FALSE_OR_POP requires argument".into()
+                ))?;
+                if !frame.peek().to_bool() {
+                    frame.ip = target;
+                } else {
+                    frame.pop();
+                }
+            }
+            Opcode::PopJumpIfTrue => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "POP_JUMP_IF_TRUE requires argument".into()
+                ))?;
+                let value = frame.pop();
+                if value.to_bool() {
+                    frame.ip = target;
+                }
+            }
+            Opcode::PopJumpIfFalse => {
+                let target = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "POP_JUMP_IF_FALSE requires argument".into()
+                ))?;
+                let value = frame.pop();
+                if !value.to_bool() {
+                    frame.ip = target;
+                }
+            }
+            Opcode::Return => {
+                let value = frame.pop();
+                return Ok(DispatchResult::Return(value));
+            }
+            
+            // Object creation
+            Opcode::BuildTuple => {
+                let count = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "BUILD_TUPLE requires argument".into()
+                ))?;
+                let mut items = Vec::with_capacity(count);
+                for _ in 0..count {
+                    items.push(frame.pop());
+                }
+                items.reverse();
+                frame.push(PyValue::Tuple(Arc::new(
+                    dx_py_core::PyTuple::from_values(items)
+                )));
+            }
+            Opcode::BuildList => {
+                let count = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "BUILD_LIST requires argument".into()
+                ))?;
+                let mut items = Vec::with_capacity(count);
+                for _ in 0..count {
+                    items.push(frame.pop());
+                }
+                items.reverse();
+                frame.push(PyValue::List(Arc::new(
+                    dx_py_core::PyList::from_values(items)
+                )));
+            }
+            Opcode::BuildDict => {
+                let count = arg.ok_or_else(|| InterpreterError::Runtime(
+                    "BUILD_DICT requires argument".into()
+                ))?;
+                let dict = Arc::new(dx_py_core::PyDict::new());
+                // Pop key-value pairs (value first, then key)
+                let mut pairs = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let value = frame.pop();
+                    let key = frame.pop();
+                    pairs.push((key, value));
+                }
+                pairs.reverse();
+                for (key, value) in pairs {
+                    use dx_py_core::pydict::PyKey;
+                    let py_key = match key {
+                        PyValue::Str(s) => PyKey::Str(s),
+                        PyValue::Int(i) => PyKey::Int(i),
+                        _ => return Err(InterpreterError::TypeError(
+                            "unhashable type".into()
+                        )),
+                    };
+                    dict.setitem(py_key, value);
+                }
+                frame.push(PyValue::Dict(dict));
+            }
+            
+            // Subscript operations
+            Opcode::BinarySubscr => {
+                let index = frame.pop();
+                let container = frame.pop();
+                let result = self.subscript(&container, &index)?;
+                frame.push(result);
+            }
+            Opcode::StoreSubscr => {
+                let index = frame.pop();
+                let container = frame.pop();
+                let value = frame.pop();
+                self.store_subscript(&container, &index, value)?;
+            }
+            
+            // More binary operations
+            Opcode::BinaryPow => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_pow(&a, &b)?;
+                frame.push(result);
+            }
+            Opcode::BinaryLshift => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_lshift(&a, &b)?;
+                frame.push(result);
+            }
+            Opcode::BinaryRshift => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_rshift(&a, &b)?;
+                frame.push(result);
+            }
+            Opcode::BinaryAnd => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_and(&a, &b)?;
+                frame.push(result);
+            }
+            Opcode::BinaryOr => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_or(&a, &b)?;
+                frame.push(result);
+            }
+            Opcode::BinaryXor => {
+                let b = frame.pop();
+                let a = frame.pop();
+                let result = self.binary_xor(&a, &b)?;
+                frame.push(result);
+            }
+            
+            // Unary operations
+            Opcode::UnaryPos => {
+                let a = frame.pop();
+                let result = self.unary_pos(&a)?;
+                frame.push(result);
+            }
+            Opcode::UnaryInvert => {
+                let a = frame.pop();
+                let result = self.unary_invert(&a)?;
+                frame.push(result);
+            }
             
             // Not yet implemented
             _ => {
@@ -394,6 +598,233 @@ impl Dispatcher {
             _ => Err(InterpreterError::TypeError(format!(
                 "'<' not supported between '{}' and '{}'",
                 a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn compare_is(&self, a: &PyValue, b: &PyValue) -> bool {
+        match (a, b) {
+            (PyValue::None, PyValue::None) => true,
+            (PyValue::Bool(x), PyValue::Bool(y)) => x == y,
+            // For other types, identity comparison (simplified)
+            _ => std::ptr::eq(a as *const _, b as *const _),
+        }
+    }
+    
+    fn compare_in(&self, item: &PyValue, container: &PyValue) -> InterpreterResult<bool> {
+        match container {
+            PyValue::Str(s) => {
+                if let PyValue::Str(sub) = item {
+                    Ok(s.contains(&**sub))
+                } else {
+                    Err(InterpreterError::TypeError(format!(
+                        "'in <string>' requires string as left operand, not {}",
+                        item.type_name()
+                    )))
+                }
+            }
+            PyValue::List(list) => Ok(list.contains(item)),
+            PyValue::Tuple(tuple) => Ok(tuple.contains(item)),
+            PyValue::Dict(dict) => {
+                use dx_py_core::pydict::PyKey;
+                let key = match item {
+                    PyValue::Str(s) => PyKey::Str(s.clone()),
+                    PyValue::Int(i) => PyKey::Int(*i),
+                    _ => return Err(InterpreterError::TypeError("unhashable type".into())),
+                };
+                Ok(dict.contains(&key))
+            }
+            _ => Err(InterpreterError::TypeError(format!(
+                "argument of type '{}' is not iterable",
+                container.type_name()
+            ))),
+        }
+    }
+    
+    fn subscript(&self, container: &PyValue, index: &PyValue) -> InterpreterResult<PyValue> {
+        match container {
+            PyValue::List(list) => {
+                if let PyValue::Int(i) = index {
+                    list.getitem(*i).map_err(InterpreterError::RuntimeError)
+                } else {
+                    Err(InterpreterError::TypeError(format!(
+                        "list indices must be integers, not {}",
+                        index.type_name()
+                    )))
+                }
+            }
+            PyValue::Tuple(tuple) => {
+                if let PyValue::Int(i) = index {
+                    tuple.getitem(*i).map_err(InterpreterError::Core)
+                } else {
+                    Err(InterpreterError::TypeError(format!(
+                        "tuple indices must be integers, not {}",
+                        index.type_name()
+                    )))
+                }
+            }
+            PyValue::Str(s) => {
+                if let PyValue::Int(i) = index {
+                    let len = s.len() as i64;
+                    let idx = if *i < 0 { len + i } else { *i };
+                    if idx < 0 || idx >= len {
+                        Err(InterpreterError::IndexError("string index out of range".into()))
+                    } else {
+                        let ch = s.chars().nth(idx as usize).unwrap();
+                        Ok(PyValue::Str(Arc::from(ch.to_string())))
+                    }
+                } else {
+                    Err(InterpreterError::TypeError(format!(
+                        "string indices must be integers, not {}",
+                        index.type_name()
+                    )))
+                }
+            }
+            PyValue::Dict(dict) => {
+                use dx_py_core::pydict::PyKey;
+                let key = match index {
+                    PyValue::Str(s) => PyKey::Str(s.clone()),
+                    PyValue::Int(i) => PyKey::Int(*i),
+                    _ => return Err(InterpreterError::TypeError("unhashable type".into())),
+                };
+                dict.getitem(&key).map_err(InterpreterError::RuntimeError)
+            }
+            _ => Err(InterpreterError::TypeError(format!(
+                "'{}' object is not subscriptable",
+                container.type_name()
+            ))),
+        }
+    }
+    
+    fn store_subscript(&self, container: &PyValue, index: &PyValue, value: PyValue) -> InterpreterResult<()> {
+        match container {
+            PyValue::List(list) => {
+                if let PyValue::Int(i) = index {
+                    list.setitem(*i, value).map_err(InterpreterError::RuntimeError)
+                } else {
+                    Err(InterpreterError::TypeError(format!(
+                        "list indices must be integers, not {}",
+                        index.type_name()
+                    )))
+                }
+            }
+            PyValue::Dict(dict) => {
+                use dx_py_core::pydict::PyKey;
+                let key = match index {
+                    PyValue::Str(s) => PyKey::Str(s.clone()),
+                    PyValue::Int(i) => PyKey::Int(*i),
+                    _ => return Err(InterpreterError::TypeError("unhashable type".into())),
+                };
+                dict.setitem(key, value);
+                Ok(())
+            }
+            _ => Err(InterpreterError::TypeError(format!(
+                "'{}' object does not support item assignment",
+                container.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_pow(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => {
+                if *y < 0 {
+                    Ok(PyValue::Float((*x as f64).powi(*y as i32)))
+                } else {
+                    Ok(PyValue::Int(x.pow(*y as u32)))
+                }
+            }
+            (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x.powf(*y))),
+            (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float((*x as f64).powf(*y))),
+            (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x.powi(*y as i32))),
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for **: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_lshift(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => {
+                if *y < 0 {
+                    Err(InterpreterError::ValueError("negative shift count".into()))
+                } else {
+                    Ok(PyValue::Int(x << y))
+                }
+            }
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for <<: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_rshift(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => {
+                if *y < 0 {
+                    Err(InterpreterError::ValueError("negative shift count".into()))
+                } else {
+                    Ok(PyValue::Int(x >> y))
+                }
+            }
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for >>: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_and(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x & y)),
+            (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x && *y)),
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for &: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_or(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x | y)),
+            (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x || *y)),
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for |: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn binary_xor(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
+        match (a, b) {
+            (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x ^ y)),
+            (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x ^ *y)),
+            _ => Err(InterpreterError::TypeError(format!(
+                "unsupported operand type(s) for ^: '{}' and '{}'",
+                a.type_name(), b.type_name()
+            ))),
+        }
+    }
+    
+    fn unary_pos(&self, a: &PyValue) -> InterpreterResult<PyValue> {
+        match a {
+            PyValue::Int(x) => Ok(PyValue::Int(*x)),
+            PyValue::Float(x) => Ok(PyValue::Float(*x)),
+            _ => Err(InterpreterError::TypeError(format!(
+                "bad operand type for unary +: '{}'", a.type_name()
+            ))),
+        }
+    }
+    
+    fn unary_invert(&self, a: &PyValue) -> InterpreterResult<PyValue> {
+        match a {
+            PyValue::Int(x) => Ok(PyValue::Int(!x)),
+            PyValue::Bool(x) => Ok(PyValue::Int(if *x { -2 } else { -1 })),
+            _ => Err(InterpreterError::TypeError(format!(
+                "bad operand type for unary ~: '{}'", a.type_name()
             ))),
         }
     }
