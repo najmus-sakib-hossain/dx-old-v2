@@ -11,13 +11,21 @@ use std::process::Command;
 /// Supported audio formats.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AudioOutputFormat {
+    /// MP3 audio format - lossy compression, widely supported.
     Mp3,
+    /// WAV audio format - uncompressed PCM audio, high quality.
     Wav,
+    /// FLAC audio format - lossless compression, audiophile quality.
     Flac,
+    /// OGG audio format - open container with Vorbis codec.
     Ogg,
+    /// AAC audio format - Advanced Audio Coding, efficient compression.
     Aac,
+    /// M4A audio format - MPEG-4 audio container.
     M4a,
+    /// WMA audio format - Windows Media Audio.
     Wma,
+    /// Opus audio format - modern codec, excellent for voice and music.
     Opus,
 }
 

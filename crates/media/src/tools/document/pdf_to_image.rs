@@ -10,10 +10,14 @@ use std::process::Command;
 /// Image output format.
 #[derive(Debug, Clone, Copy, Default)]
 pub enum ImageFormat {
+    /// PNG format - lossless compression, supports transparency.
     #[default]
     Png,
+    /// JPEG format - lossy compression, smaller file sizes.
     Jpeg,
+    /// TIFF format - high quality, supports multiple pages.
     Tiff,
+    /// BMP format - uncompressed bitmap.
     Bmp,
 }
 

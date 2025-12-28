@@ -1,6 +1,7 @@
 //! Pattern definitions for SIMD scanning
 
 /// Common JavaScript/TypeScript patterns
+#[allow(dead_code)]
 pub mod patterns {
     /// Import statement
     pub const IMPORT: &[u8] = b"import ";

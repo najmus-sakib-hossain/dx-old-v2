@@ -10,12 +10,18 @@ use std::process::Command;
 /// Watermark position.
 #[derive(Debug, Clone, Copy, Default)]
 pub enum WatermarkPosition {
+    /// Center of the page.
     #[default]
     Center,
+    /// Top-left corner of the page.
     TopLeft,
+    /// Top-right corner of the page.
     TopRight,
+    /// Bottom-left corner of the page.
     BottomLeft,
+    /// Bottom-right corner of the page.
     BottomRight,
+    /// Diagonal across the page, typically at 45 degrees.
     Diagonal,
 }
 

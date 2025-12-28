@@ -11,13 +11,13 @@
 #![allow(unsafe_code)]
 
 mod scanner;
-mod patterns;
+pub mod patterns;
 mod fallback;
 
 pub use scanner::SimdScanner;
 pub use patterns::*;
 
-use dx_bundle_core::{ScanResult, TypeScriptPattern, SourceSpan};
+use dx_bundle_core::ScanResult;
 
 /// Check if SIMD is available at runtime
 #[inline(always)]

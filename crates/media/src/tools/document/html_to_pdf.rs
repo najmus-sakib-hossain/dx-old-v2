@@ -27,8 +27,10 @@ pub struct HtmlToPdfOptions {
 /// Page orientation.
 #[derive(Debug, Clone, Copy, Default)]
 pub enum PageOrientation {
+    /// Portrait orientation - taller than wide.
     #[default]
     Portrait,
+    /// Landscape orientation - wider than tall.
     Landscape,
 }
 

@@ -101,7 +101,18 @@ impl DependencyGraph {
         let mut visited = HashSet::new();
         let mut temp = HashSet::new();
         
+        // Collect all modules (both sources and targets)
+        let mut all_modules: HashSet<ModuleId> = HashSet::new();
         for &module in self.dependencies.keys() {
+            all_modules.insert(module);
+        }
+        for deps in self.dependencies.values() {
+            for &dep in deps {
+                all_modules.insert(dep);
+            }
+        }
+        
+        for module in all_modules {
             if !visited.contains(&module) {
                 if !self.topo_visit(module, &mut visited, &mut temp, &mut result) {
                     return None; // Cycle detected
@@ -109,7 +120,7 @@ impl DependencyGraph {
             }
         }
         
-        result.reverse();
+        // Result is already in dependency order (dependencies before dependents)
         Some(result)
     }
     

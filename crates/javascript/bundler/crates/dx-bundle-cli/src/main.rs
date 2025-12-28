@@ -6,7 +6,7 @@ use dx_bundle_cache::WarmCache;
 use dx_bundle_parallel::{ParallelOptions, SpeculativeBundler};
 use dx_bundle_emit::BundleEmitter;
 use dx_bundle_scanner::scan_source;
-use dx_bundle_dxm::{atomize, AtomizerConfig, DxmModule, fuse, FusionInput, FusionConfig, MappedDxm, write_dxm, read_dxm};
+use dx_bundle_dxm::{atomize, AtomizerConfig, fuse, FusionInput, FusionConfig, MappedDxm, write_dxm};
 use std::path::PathBuf;
 use std::time::Instant;
 use std::sync::Arc;
@@ -217,7 +217,7 @@ async fn bundle_command(
     };
     
     // Configure bundler
-    let mut config = BundleConfig {
+    let config = BundleConfig {
         entries: entries.clone(),
         out_file: Some(output.clone()),
         format,
@@ -575,11 +575,11 @@ fn fuse_command(entry: PathBuf, modules: Vec<PathBuf>, output: PathBuf) -> anyho
     // Step 1: Memory-map all .dxm modules (zero-parse)
     let mmap_start = Instant::now();
     let mut dxm_modules: Vec<FusionInput> = Vec::new();
-    let mut total_dxm_size = 0usize;
+    let mut _total_dxm_size = 0usize;
     
     for module_path in &modules {
         let mapped = MappedDxm::open(module_path).map_err(|e| anyhow::anyhow!(e))?;
-        total_dxm_size += mapped.body_size();
+        _total_dxm_size += mapped.body_size();
         println!("📦 Mapped: {:?} ({} bytes)", module_path, mapped.body_size());
         dxm_modules.push(FusionInput::Dxm(Arc::new(mapped)));
     }

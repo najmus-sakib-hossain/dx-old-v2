@@ -551,6 +551,11 @@ pub fn info_native(input: impl AsRef<Path>) -> std::io::Result<ToolOutput> {
 }
 
 // Fallback implementations when image-core is not enabled
+
+/// Converts an image to a different format.
+///
+/// Supports common formats like PNG, JPEG, WebP, etc.
+/// Requires the `image-core` feature to be enabled.
 #[cfg(not(feature = "image-core"))]
 pub fn convert_native(
     _input: impl AsRef<Path>,
@@ -563,6 +568,10 @@ pub fn convert_native(
     ))
 }
 
+/// Resizes an image to specified dimensions.
+///
+/// Can maintain aspect ratio or stretch to exact dimensions.
+/// Requires the `image-core` feature to be enabled.
 #[cfg(not(feature = "image-core"))]
 pub fn resize_native(
     _input: impl AsRef<Path>,
@@ -577,6 +586,10 @@ pub fn resize_native(
     ))
 }
 
+/// Compresses an image with specified quality level.
+///
+/// Quality ranges from 0 (lowest) to 100 (highest).
+/// Requires the `image-core` feature to be enabled.
 #[cfg(not(feature = "image-core"))]
 pub fn compress_native(
     _input: impl AsRef<Path>,

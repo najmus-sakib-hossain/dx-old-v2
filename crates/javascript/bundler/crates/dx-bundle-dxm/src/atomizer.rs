@@ -158,7 +158,7 @@ fn extract_exports(source: &str) -> Vec<String> {
             || trimmed.starts_with("export class ") {
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
             if parts.len() >= 3 {
-                let name = parts[2].trim_end_matches(|c| c == '=' || c == '(' || c == '{');
+                let name = parts[2].trim_end_matches(|c| c == '=' || c == '(' || c == ')' || c == '{');
                 exports.push(name.to_string());
             }
         }

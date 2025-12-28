@@ -6,81 +6,81 @@ Systematic cleanup of ~500 warnings in dx-media crate through documentation addi
 
 ## Tasks
 
-- [ ] 1. Establish baseline and verify current state
+- [x] 1. Establish baseline and verify current state
   - Run `cargo test -p dx-media` and record passing test count (expected: 557)
   - Run `cargo clippy -p dx-media 2>&1 | grep -c "warning:"` to count warnings
   - _Requirements: 9.1, 9.2_
 
-- [ ] 2. Add documentation to BinaryFormat enum variants
-  - [ ] 2.1 Document image format variants (Png, Jpeg, Gif, WebP, Bmp, Tiff, Ico, Avif, Heic, Svg)
+- [x] 2. Add documentation to BinaryFormat enum variants
+  - [x] 2.1 Document image format variants (Png, Jpeg, Gif, WebP, Bmp, Tiff, Ico, Avif, Heic, Svg)
     - Add `///` comments describing each image format
     - File: `src/binary/format.rs`
     - _Requirements: 1.1_
-  - [ ] 2.2 Document video format variants (Mp4, Webm, Mkv, Avi, Mov, Flv, Wmv)
+  - [x] 2.2 Document video format variants (Mp4, Webm, Mkv, Avi, Mov, Flv, Wmv)
     - Add `///` comments describing each video format
     - File: `src/binary/format.rs`
     - _Requirements: 1.1_
-  - [ ] 2.3 Document audio format variants (Mp3, Wav, Flac, Ogg, Aac, M4a, Wma)
+  - [x] 2.3 Document audio format variants (Mp3, Wav, Flac, Ogg, Aac, M4a, Wma)
     - Add `///` comments describing each audio format
     - File: `src/binary/format.rs`
     - _Requirements: 1.1_
-  - [ ] 2.4 Document document and archive format variants (Pdf, Docx, Xlsx, Pptx, Odt, Rtf, Zip, Gzip, Bzip2, Xz, Tar, Rar, SevenZip, Zstd, Wasm, Unknown)
+  - [x] 2.4 Document document and archive format variants (Pdf, Docx, Xlsx, Pptx, Odt, Rtf, Zip, Gzip, Bzip2, Xz, Tar, Rar, SevenZip, Zstd, Wasm, Unknown)
     - Add `///` comments describing each format
     - File: `src/binary/format.rs`
     - _Requirements: 1.1_
 
-- [ ] 3. Add documentation to CoreError enum variants
-  - [ ] 3.1 Document all CoreError variants (Io, UnsupportedFormat, ConversionFailed, InvalidInput, CacheError, PipelineError)
+- [x] 3. Add documentation to CoreError enum variants
+  - [x] 3.1 Document all CoreError variants (Io, UnsupportedFormat, ConversionFailed, InvalidInput, CacheError, PipelineError)
     - Add `///` comments describing each error type
     - File: `src/core/mod.rs`
     - _Requirements: 1.2_
 
-- [ ] 4. Add documentation to tools module enums
-  - [ ] 4.1 Document AudioFormat enum variants
+- [x] 4. Add documentation to tools module enums
+  - [x] 4.1 Document AudioFormat enum variants
     - Add `///` comments for Mp3, Wav, Flac, Ogg, Aac, M4a, Wma, Opus
     - File: `src/tools/audio/converter.rs`
     - _Requirements: 1.3_
-  - [ ] 4.2 Document PageOrientation enum variants
+  - [x] 4.2 Document PageOrientation enum variants
     - Add `///` comments for Portrait, Landscape
     - File: `src/tools/document/html_to_pdf.rs`
     - _Requirements: 1.4_
-  - [ ] 4.3 Document PdfImageFormat enum variants
+  - [x] 4.3 Document PdfImageFormat enum variants
     - Add `///` comments for Png, Jpeg, Tiff, Bmp
     - File: `src/tools/document/pdf_to_image.rs`
     - _Requirements: 1.5_
-  - [ ] 4.4 Document WatermarkPosition enum variants
+  - [x] 4.4 Document WatermarkPosition enum variants
     - Add `///` comments for Center, TopLeft, TopRight, BottomLeft, BottomRight, Diagonal
     - File: `src/tools/document/pdf_watermark.rs`
     - _Requirements: 1.6_
 
-- [ ] 5. Add documentation to struct fields
-  - [ ] 5.1 Document AudioEffect variant fields
+- [x] 5. Add documentation to struct fields
+  - [x] 5.1 Document AudioEffect variant fields
     - Add `///` comments for delay, decay, room_size, damping, low, high, threshold, ratio
     - File: `src/tools/audio/effects.rs`
     - _Requirements: 2.1_
-  - [ ] 5.2 Document NativeAudioTags struct fields
+  - [x] 5.2 Document NativeAudioTags struct fields
     - Add `///` comments for title, artist, album, year, track, genre, comment, album_artist
     - File: `src/tools/audio/native.rs`
     - _Requirements: 2.2_
-  - [ ] 5.3 Document SilenceDetectionConfig struct fields
+  - [x] 5.3 Document SilenceDetectionConfig struct fields
     - Add `///` comments for threshold_db, min_duration
     - File: `src/tools/audio/splitter.rs`
     - _Requirements: 2.3_
-  - [ ] 5.4 Document WatchEvent::Renamed variant fields
+  - [x] 5.4 Document WatchEvent::Renamed variant fields
     - Add `///` comments for from, to fields
     - File: `src/tools/utility/watcher.rs`
     - _Requirements: 2.4_
 
-- [ ] 6. Add documentation to public functions
-  - [ ] 6.1 Document native audio functions
+- [x] 6. Add documentation to public functions
+  - [x] 6.1 Document native audio functions
     - Add `///` comments for get_audio_info_native, read_audio_metadata_native, write_audio_metadata_native, read_wav_native, write_wav_native, normalize_wav_native, trim_wav_native
     - File: `src/tools/audio/native.rs`
     - _Requirements: 3.1_
-  - [ ] 6.2 Document native document functions
+  - [x] 6.2 Document native document functions
     - Add `///` comments for get_pdf_info_native, pdf_merge_native, pdf_extract_text_native, pdf_to_text_native, pdf_delete_pages_native, markdown_to_html_native, parse_markdown_native
     - File: `src/tools/document/native.rs`
     - _Requirements: 3.2_
-  - [ ] 6.3 Document native image functions
+  - [x] 6.3 Document native image functions
     - Add `///` comments for convert_native, resize_native, compress_native
     - File: `src/tools/image/native.rs`
     - _Requirements: 3.3_

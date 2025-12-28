@@ -19,21 +19,27 @@ use thiserror::Error;
 /// Core media processing errors.
 #[derive(Error, Debug)]
 pub enum CoreError {
+    /// I/O error from file system operations.
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
 
+    /// The requested format is not supported for this operation.
     #[error("Format not supported: {0}")]
     UnsupportedFormat(String),
 
+    /// Media conversion operation failed.
     #[error("Conversion failed: {0}")]
     ConversionFailed(String),
 
+    /// Invalid input provided to the operation.
     #[error("Invalid input: {0}")]
     InvalidInput(String),
 
+    /// Error accessing or writing to the cache.
     #[error("Cache error: {0}")]
     CacheError(String),
 
+    /// Error in the processing pipeline.
     #[error("Pipeline error: {0}")]
     PipelineError(String),
 }

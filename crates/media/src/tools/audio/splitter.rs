@@ -14,7 +14,9 @@ pub enum SplitMethod {
     Duration(f64),
     /// Split at silence gaps.
     Silence {
+        /// Silence threshold in decibels (e.g., -30.0 dB).
         threshold_db: f32,
+        /// Minimum silence duration in seconds to trigger a split.
         min_duration: f64,
     },
     /// Split at specific timestamps.

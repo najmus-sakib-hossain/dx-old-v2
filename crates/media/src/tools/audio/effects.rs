@@ -15,15 +15,30 @@ pub enum AudioEffect {
     /// Change pitch without affecting speed.
     Pitch(f32),
     /// Add echo effect.
-    Echo { delay: f64, decay: f32 },
+    Echo {
+        /// Delay time in seconds before echo starts.
+        delay: f64,
+        /// Decay factor controlling echo fade (0.0-1.0).
+        decay: f32,
+    },
     /// Add reverb effect.
-    Reverb { room_size: f32, damping: f32 },
+    Reverb {
+        /// Size of the simulated room (0.0-1.0).
+        room_size: f32,
+        /// High frequency damping factor (0.0-1.0).
+        damping: f32,
+    },
     /// Low-pass filter.
     LowPass(u32),
     /// High-pass filter.
     HighPass(u32),
     /// Band-pass filter.
-    BandPass { low: u32, high: u32 },
+    BandPass {
+        /// Low frequency cutoff in Hz.
+        low: u32,
+        /// High frequency cutoff in Hz.
+        high: u32,
+    },
     /// Bass boost.
     BassBoost(f32),
     /// Treble boost.
@@ -31,7 +46,12 @@ pub enum AudioEffect {
     /// Equalizer (10-band).
     Equalizer(Vec<f32>),
     /// Compression/limiting.
-    Compressor { threshold: f32, ratio: f32 },
+    Compressor {
+        /// Threshold level in dB where compression starts.
+        threshold: f32,
+        /// Compression ratio (e.g., 4.0 means 4:1 compression).
+        ratio: f32,
+    },
     /// Distortion.
     Distortion(f32),
     /// Flanger effect.

@@ -33,13 +33,21 @@ pub struct AudioInfo {
 /// Audio metadata/tags for native processing.
 #[derive(Debug, Clone, Default)]
 pub struct NativeAudioTags {
+    /// Track title.
     pub title: Option<String>,
+    /// Artist name.
     pub artist: Option<String>,
+    /// Album name.
     pub album: Option<String>,
+    /// Release year.
     pub year: Option<u32>,
+    /// Track number on the album.
     pub track: Option<u32>,
+    /// Music genre.
     pub genre: Option<String>,
+    /// User comment or notes.
     pub comment: Option<String>,
+    /// Album artist (may differ from track artist).
     pub album_artist: Option<String>,
 }
 
@@ -355,6 +363,11 @@ pub fn trim_wav_native(
 }
 
 // Fallback implementations when features are not enabled
+
+/// Gets audio file information using native Rust libraries.
+///
+/// Returns audio metadata including duration, sample rate, channels, and codec info.
+/// Requires the `audio-core` feature to be enabled.
 #[cfg(not(feature = "audio-core"))]
 pub fn audio_info_native(_input: impl AsRef<Path>) -> std::io::Result<AudioInfo> {
     Err(std::io::Error::new(
@@ -363,6 +376,10 @@ pub fn audio_info_native(_input: impl AsRef<Path>) -> std::io::Result<AudioInfo>
     ))
 }
 
+/// Reads audio metadata tags from a file using native Rust libraries.
+///
+/// Extracts ID3/Vorbis tags including title, artist, album, year, etc.
+/// Requires the `audio-tags` feature to be enabled.
 #[cfg(not(feature = "audio-tags"))]
 pub fn read_audio_metadata_native(_input: impl AsRef<Path>) -> std::io::Result<NativeAudioTags> {
     Err(std::io::Error::new(
@@ -371,6 +388,10 @@ pub fn read_audio_metadata_native(_input: impl AsRef<Path>) -> std::io::Result<N
     ))
 }
 
+/// Writes audio metadata tags to a file using native Rust libraries.
+///
+/// Updates ID3/Vorbis tags including title, artist, album, year, etc.
+/// Requires the `audio-tags` feature to be enabled.
 #[cfg(not(feature = "audio-tags"))]
 pub fn write_audio_metadata_native(
     _input: impl AsRef<Path>,
@@ -382,6 +403,9 @@ pub fn write_audio_metadata_native(
     ))
 }
 
+/// Reads a WAV file and returns raw samples, sample rate, and channel count.
+///
+/// Requires the `audio-core` feature to be enabled.
 #[cfg(not(feature = "audio-core"))]
 pub fn read_wav_native(_input: impl AsRef<Path>) -> std::io::Result<(Vec<i16>, u32, u16)> {
     Err(std::io::Error::new(
@@ -390,6 +414,9 @@ pub fn read_wav_native(_input: impl AsRef<Path>) -> std::io::Result<(Vec<i16>, u
     ))
 }
 
+/// Writes raw audio samples to a WAV file.
+///
+/// Requires the `audio-core` feature to be enabled.
 #[cfg(not(feature = "audio-core"))]
 pub fn write_wav_native(
     _output: impl AsRef<Path>,
@@ -403,6 +430,10 @@ pub fn write_wav_native(
     ))
 }
 
+/// Normalizes audio to a target peak level.
+///
+/// Adjusts the volume so the loudest sample reaches the target peak.
+/// Requires the `audio-core` feature to be enabled.
 #[cfg(not(feature = "audio-core"))]
 pub fn normalize_wav_native(
     _input: impl AsRef<Path>,
@@ -415,6 +446,10 @@ pub fn normalize_wav_native(
     ))
 }
 
+/// Trims a WAV file to a specified time range.
+///
+/// Extracts audio between start and end times (in seconds).
+/// Requires the `audio-core` feature to be enabled.
 #[cfg(not(feature = "audio-core"))]
 pub fn trim_wav_native(
     _input: impl AsRef<Path>,

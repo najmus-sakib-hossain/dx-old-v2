@@ -20,8 +20,13 @@ pub enum FileEvent {
     Modified(PathBuf),
     /// A file was deleted.
     Deleted(PathBuf),
-    /// A file was renamed (from, to).
-    Renamed { from: PathBuf, to: PathBuf },
+    /// A file was renamed.
+    Renamed {
+        /// Original file path before rename.
+        from: PathBuf,
+        /// New file path after rename.
+        to: PathBuf,
+    },
 }
 
 impl FileEvent {

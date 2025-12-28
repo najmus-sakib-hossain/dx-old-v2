@@ -375,6 +375,11 @@ pub struct MarkdownContent {
 }
 
 // Fallback implementations when document-core is not enabled
+
+/// Gets PDF file information using native Rust libraries.
+///
+/// Returns metadata including page count, title, author, and creation date.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn pdf_info_native(_input: impl AsRef<Path>) -> std::io::Result<PdfInfo> {
     Err(std::io::Error::new(
@@ -383,6 +388,10 @@ pub fn pdf_info_native(_input: impl AsRef<Path>) -> std::io::Result<PdfInfo> {
     ))
 }
 
+/// Merges multiple PDF files into a single document.
+///
+/// Combines all pages from input PDFs in order.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn pdf_merge_native(
     _inputs: &[impl AsRef<Path>],
@@ -394,6 +403,10 @@ pub fn pdf_merge_native(
     ))
 }
 
+/// Extracts text content from a PDF file.
+///
+/// Returns the extracted text as a string.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn pdf_extract_text_native(_input: impl AsRef<Path>) -> std::io::Result<String> {
     Err(std::io::Error::new(
@@ -402,6 +415,10 @@ pub fn pdf_extract_text_native(_input: impl AsRef<Path>) -> std::io::Result<Stri
     ))
 }
 
+/// Converts a PDF file to a text file.
+///
+/// Extracts text and writes it to the output path.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn pdf_to_text_native(
     _input: impl AsRef<Path>,
@@ -413,6 +430,10 @@ pub fn pdf_to_text_native(
     ))
 }
 
+/// Deletes specified pages from a PDF file.
+///
+/// Creates a new PDF with the specified pages removed.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn pdf_delete_pages_native(
     _input: impl AsRef<Path>,
@@ -425,6 +446,10 @@ pub fn pdf_delete_pages_native(
     ))
 }
 
+/// Converts a Markdown file to HTML.
+///
+/// Optionally wraps the output in a complete HTML document.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn markdown_to_html_native(
     _input: impl AsRef<Path>,
@@ -437,6 +462,10 @@ pub fn markdown_to_html_native(
     ))
 }
 
+/// Parses a Markdown file and extracts structured content.
+///
+/// Returns headings, links, images, code blocks, and statistics.
+/// Requires the `document-core` feature to be enabled.
 #[cfg(not(feature = "document-core"))]
 pub fn parse_markdown_native(_input: impl AsRef<Path>) -> std::io::Result<MarkdownContent> {
     Err(std::io::Error::new(

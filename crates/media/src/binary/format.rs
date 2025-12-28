@@ -10,55 +10,95 @@ use std::path::Path;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinaryFormat {
     // Image formats
+    /// PNG image format - lossless compression, supports transparency.
     Png,
+    /// JPEG image format - lossy compression, best for photographs.
     Jpeg,
+    /// GIF image format - supports animation and transparency, limited to 256 colors.
     Gif,
+    /// WebP image format - modern format with both lossy and lossless compression.
     WebP,
+    /// BMP image format - uncompressed bitmap, large file sizes.
     Bmp,
+    /// TIFF image format - flexible format supporting multiple compression methods.
     Tiff,
+    /// ICO image format - Windows icon format, supports multiple sizes.
     Ico,
+    /// AVIF image format - modern format based on AV1 video codec.
     Avif,
+    /// HEIC image format - High Efficiency Image Container, used by Apple devices.
     Heic,
+    /// SVG image format - vector graphics using XML markup.
     Svg,
 
     // Video formats
+    /// MP4 video format - widely supported container for H.264/H.265 video.
     Mp4,
+    /// WebM video format - open format optimized for web streaming.
     Webm,
+    /// MKV video format - Matroska container, supports multiple tracks.
     Mkv,
+    /// AVI video format - legacy Microsoft container format.
     Avi,
+    /// MOV video format - Apple QuickTime container.
     Mov,
+    /// FLV video format - Flash Video, legacy streaming format.
     Flv,
+    /// WMV video format - Windows Media Video container.
     Wmv,
 
     // Audio formats
+    /// MP3 audio format - lossy compression, widely supported.
     Mp3,
+    /// WAV audio format - uncompressed PCM audio, high quality.
     Wav,
+    /// FLAC audio format - lossless compression, audiophile quality.
     Flac,
+    /// OGG audio format - open container, typically with Vorbis codec.
     Ogg,
+    /// AAC audio format - Advanced Audio Coding, better than MP3 at same bitrate.
     Aac,
+    /// M4A audio format - MPEG-4 audio container, often with AAC codec.
     M4a,
+    /// WMA audio format - Windows Media Audio, Microsoft proprietary.
     Wma,
 
     // Document formats
+    /// PDF document format - Portable Document Format, preserves layout.
     Pdf,
+    /// DOCX document format - Microsoft Word Open XML format.
     Docx,
+    /// XLSX document format - Microsoft Excel Open XML spreadsheet.
     Xlsx,
+    /// PPTX document format - Microsoft PowerPoint Open XML presentation.
     Pptx,
+    /// ODT document format - OpenDocument Text, open standard.
     Odt,
+    /// RTF document format - Rich Text Format, cross-platform text.
     Rtf,
 
     // Archive formats
+    /// ZIP archive format - widely supported compression format.
     Zip,
+    /// GZIP archive format - GNU zip, single-file compression.
     Gzip,
+    /// BZIP2 archive format - high compression ratio, slower than gzip.
     Bzip2,
+    /// XZ archive format - LZMA2 compression, excellent ratio.
     Xz,
+    /// TAR archive format - tape archive, bundles files without compression.
     Tar,
+    /// RAR archive format - proprietary compression with good ratio.
     Rar,
+    /// 7Z archive format - 7-Zip format with LZMA compression.
     SevenZip,
+    /// ZSTD archive format - Zstandard, fast compression with good ratio.
     Zstd,
 
     // Other
+    /// WASM binary format - WebAssembly portable bytecode.
     Wasm,
+    /// Unknown format - could not be detected from magic bytes.
     Unknown,
 }
 

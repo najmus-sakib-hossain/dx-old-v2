@@ -85,55 +85,55 @@ This implementation plan fixes all compilation errors, failing tests, and makes 
     - Verify no packed struct alignment errors
     - _Requirements: 2.3_
 
-- [-] 6. Checkpoint - Verify all tests pass
+- [x] 6. Checkpoint - Verify all tests pass
   - Run `cargo test --workspace` from root
   - Ensure zero test failures
   - Document any skipped tests with reasons
 
 ### Phase 3: Clean Up Warnings
 
-- [ ] 7. Fix Bundler Scanner Warnings
-  - [ ] 7.1 Fix unused imports in dx-bundle-scanner
+- [x] 7. Fix Bundler Scanner Warnings
+  - [x] 7.1 Fix unused imports in dx-bundle-scanner
     - Remove or use `TypeScriptPattern` import
     - Remove or use `SourceSpan` import
     - _Requirements: 11.2_
-  - [ ] 7.2 Fix hidden glob re-export warning
+  - [x] 7.2 Fix hidden glob re-export warning
     - Make `patterns` module public or change re-export strategy
     - _Requirements: 11.4_
-  - [ ] 7.3 Fix unused constants in patterns.rs
+  - [x] 7.3 Fix unused constants in patterns.rs
     - Add `#[allow(dead_code)]` to pattern constants if intentionally unused
     - Or remove unused constants if not needed
     - _Requirements: 11.4_
 
-- [ ] 8. Fix Bundler CLI Warnings
-  - [ ] 8.1 Remove unused imports in dx-bundle-cli
+- [x] 8. Fix Bundler CLI Warnings
+  - [x] 8.1 Remove unused imports in dx-bundle-cli
     - Remove unused `DxmModule` import
     - Remove unused `read_dxm` import
     - _Requirements: 11.2_
-  - [ ] 8.2 Fix unused mut warning
+  - [x] 8.2 Fix unused mut warning
     - Remove `mut` from `config` variable if not mutated
     - _Requirements: 11.3_
-  - [ ] 8.3 Fix unused variable warning
+  - [x] 8.3 Fix unused variable warning
     - Prefix `total_dxm_size` with underscore or use it
     - _Requirements: 11.3_
 
-- [ ] 9. Checkpoint - Verify zero warnings
+- [x] 9. Checkpoint - Verify zero warnings
   - Run `cargo build --workspace 2>&1 | grep -i warning`
   - Ensure no warnings in production code
   - Document any intentional `#[allow(...)]` attributes
 
 ### Phase 4: Implement Missing Functionality
 
-- [ ] 10. Implement Source Map Generation
-  - [ ] 10.1 Add sourcemap crate dependency
+- [-] 10. Implement Source Map Generation
+  - [x] 10.1 Add sourcemap crate dependency
     - Add `sourcemap = "8"` to dx-bundle-pipeline Cargo.toml
     - _Requirements: 8.2_
-  - [ ] 10.2 Implement source map builder
+  - [x] 10.2 Implement source map builder
     - Create `generate_source_map` function
     - Track line/column mappings during compilation
     - Generate valid source map JSON
     - _Requirements: 8.2_
-  - [ ] 10.3 Integrate source map into compile output
+  - [x] 10.3 Integrate source map into compile output
     - Replace `source_map: None` with actual source map
     - Return source map alongside compiled code
     - _Requirements: 8.2_
