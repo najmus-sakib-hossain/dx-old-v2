@@ -584,8 +584,15 @@ async fn install_from_binary(binary_path: &PathBuf, target_dir: &PathBuf) -> Res
 }
 
 /// Direct tarball extraction - FAST!
+/// Handles:
+/// - npm tarball "package/" prefix
+/// - File permission preservation (Unix)
+/// - Symlink support
+/// - Hardlink support
 fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()> {
-    std::fs::create_dir_all(target_dir)?;
+    use std::fs;
+    
+    fs::create_dir_all(target_dir)?;
 
     let file = File::open(tgz_path)?;
     let gz = GzDecoder::new(file);
@@ -595,21 +602,91 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
         let mut entry = entry?;
         let path = entry.path()?;
 
-        // Skip "package/" prefix
+        // Skip "package/" prefix that npm tarballs have
         let path_str = path.to_string_lossy();
         let clean_path = path_str.strip_prefix("package/").unwrap_or(&path_str);
+
+        // Skip empty paths
+        if clean_path.is_empty() || clean_path == "." {
+            continue;
+        }
 
         let target_path = target_dir.join(clean_path);
 
         if let Some(parent) = target_path.parent() {
-            std::fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent)?;
         }
 
-        if entry.header().entry_type().is_file() {
+        let entry_type = entry.header().entry_type();
+
+        if entry_type.is_file() {
+            // Extract regular file
             entry.unpack(&target_path)?;
-        } else if entry.header().entry_type().is_dir() {
-            std::fs::create_dir_all(&target_path)?;
+            
+            // Preserve permissions on Unix
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(mode) = entry.header().mode() {
+                    fs::set_permissions(&target_path, fs::Permissions::from_mode(mode))?;
+                }
+            }
+        } else if entry_type.is_dir() {
+            fs::create_dir_all(&target_path)?;
+        } else if entry_type.is_symlink() {
+            // Handle symlinks
+            if let Some(link_name) = entry.link_name()? {
+                // Remove existing file/link if present
+                if target_path.exists() || target_path.symlink_metadata().is_ok() {
+                    fs::remove_file(&target_path).ok();
+                }
+                
+                #[cfg(unix)]
+                {
+                    std::os::unix::fs::symlink(&link_name, &target_path)?;
+                }
+                
+                #[cfg(windows)]
+                {
+                    // On Windows, try file symlink first, then directory symlink
+                    // Note: May require admin privileges or developer mode
+                    if link_name.is_dir() {
+                        std::os::windows::fs::symlink_dir(&link_name, &target_path)
+                            .or_else(|_| {
+                                // Fallback: copy the target if symlink fails
+                                if link_name.exists() {
+                                    fs::copy(&link_name, &target_path).map(|_| ())
+                                } else {
+                                    Ok(())
+                                }
+                            })?;
+                    } else {
+                        std::os::windows::fs::symlink_file(&link_name, &target_path)
+                            .or_else(|_| {
+                                // Fallback: copy the target if symlink fails
+                                if link_name.exists() {
+                                    fs::copy(&link_name, &target_path).map(|_| ())
+                                } else {
+                                    Ok(())
+                                }
+                            })?;
+                    }
+                }
+            }
+        } else if entry_type.is_hard_link() {
+            // Handle hardlinks
+            if let Some(link_name) = entry.link_name()? {
+                let link_target = target_dir.join(
+                    link_name.to_string_lossy()
+                        .strip_prefix("package/")
+                        .unwrap_or(&link_name.to_string_lossy())
+                );
+                if link_target.exists() {
+                    fs::hard_link(&link_target, &target_path)?;
+                }
+            }
         }
+        // Skip other entry types (block devices, char devices, etc.)
     }
 
     Ok(())
@@ -652,111 +729,10 @@ async fn convert_packages_parallel(jobs: Vec<ConversionJob>, binary_dir: &PathBu
     Ok(())
 }
 
-/// Legacy hardlink installation
-async fn link_packages_hardlink(
-    packages: &[(String, String, PathBuf, bool)],
-    cache_dir: &PathBuf,
-) -> Result<()> {
-    let node_modules = PathBuf::from("node_modules");
-    tokio::fs::create_dir_all(&node_modules).await?;
+// Note: Legacy stub functions removed - using install_packages_threetier instead
+// which properly extracts tarballs with permission preservation and symlink support
 
-    // Link in parallel
-    let tasks: Vec<_> = packages
-        .iter()
-        .map(|(name, version, tgz_path, _)| {
-            let name = name.clone();
-            let version = version.clone();
-            let tgz_path = tgz_path.clone();
-            let node_modules = node_modules.clone();
-
-            tokio::spawn(async move {
-                let target_dir = node_modules.join(&name);
-
-                // Try hardlink first (instant CoW on modern filesystems)
-                if let Err(_) = hardlink_or_extract(&tgz_path, &target_dir).await {
-                    // Fallback: create stub
-                    create_stub_package(&target_dir, &name, &version, &tgz_path).await?;
-                }
-
-                Ok::<_, anyhow::Error>(())
-            })
-        })
-        .collect();
-
-    // Wait for all links
-    for task in tasks {
-        task.await??;
-    }
-
-    Ok(())
-}
-
-/// Try hardlink, fallback to extraction
-async fn hardlink_or_extract(tgz_path: &PathBuf, target: &PathBuf) -> Result<()> {
-    tokio::fs::create_dir_all(target).await?;
-
-    // For now: create stub (real extraction would decompress tar.gz)
-    // TODO: Implement zero-copy hardlink of extracted files
-
-    Err(anyhow::anyhow!("Hardlink not implemented yet"))
-}
-
-/// Create stub package (fast fallback)
-async fn create_stub_package(
-    target_dir: &PathBuf,
-    name: &str,
-    version: &str,
-    tgz_path: &PathBuf,
-) -> Result<()> {
-    tokio::fs::create_dir_all(target_dir).await?;
-
-    let stub_package_json = format!(
-        r#"{{
-  "name": "{}",
-  "version": "{}",
-  "description": "Installed by DX Package Manager v1.5",
-  "_dx": {{
-    "tarball": "{}",
-    "installed_at": "{}",
-    "format": "tgz-cached"
-  }}
-}}"#,
-        name,
-        version,
-        tgz_path.display(),
-        chrono::Utc::now().to_rfc3339()
-    );
-
-    tokio::fs::write(target_dir.join("package.json"), stub_package_json).await?;
-
-    let stub_index = format!(
-        "// Package: {}\n// Version: {}\n// Installed by DX v1.5\nmodule.exports = {{}};\n",
-        name, version
-    );
-    tokio::fs::write(target_dir.join("index.js"), stub_index).await?;
-
-    Ok(())
-}
-
-/// Simplified lock file
-async fn write_lock_file_simple(packages: &[(String, String, PathBuf, bool)]) -> Result<()> {
-    let lock_data: Vec<_> = packages
-        .iter()
-        .map(|(name, version, path, cached)| {
-            serde_json::json!({
-                "name": name,
-                "version": version,
-                "cached": cached,
-                "path": path.display().to_string()
-            })
-        })
-        .collect();
-
-    let lock_json = serde_json::to_string_pretty(&lock_data)?;
-    tokio::fs::write("dx.lock.json", lock_json).await?;
-
-    Ok(())
-}
+// Note: write_lock_file_simple removed - using write_lock_file_with_resolved instead
 
 /// Write lock file with resolved package information (for instant install)
 async fn write_lock_file_with_resolved(

@@ -107,8 +107,8 @@ impl Provider for GitHubProvider {
     }
 
     fn is_available(&self) -> bool {
-        // TODO: Check if GITHUB_TOKEN is configured
-        false
+        // Check if GITHUB_TOKEN environment variable is configured
+        std::env::var("GITHUB_TOKEN").is_ok()
     }
 
     fn base_url(&self) -> &'static str {
@@ -273,7 +273,35 @@ mod tests {
         assert_eq!(provider.display_name(), "GitHub");
         // GitHub Code Search requires authentication
         assert!(provider.requires_api_key());
-        assert!(!provider.is_available());
+        // is_available() depends on GITHUB_TOKEN env var
+        // We don't assert a specific value since it depends on environment
+    }
+
+    #[test]
+    fn test_is_available_checks_github_token() {
+        let config = Config::default();
+        let provider = GitHubProvider::new(&config);
+
+        // Save current value if any
+        let original = std::env::var("GITHUB_TOKEN").ok();
+
+        // SAFETY: These env var operations are safe in single-threaded test context.
+        // We restore the original value at the end.
+        unsafe {
+            // Test without token
+            std::env::remove_var("GITHUB_TOKEN");
+            assert!(!provider.is_available(), "Should be unavailable without GITHUB_TOKEN");
+
+            // Test with token
+            std::env::set_var("GITHUB_TOKEN", "test_token");
+            assert!(provider.is_available(), "Should be available with GITHUB_TOKEN");
+
+            // Restore original value
+            match original {
+                Some(val) => std::env::set_var("GITHUB_TOKEN", val),
+                None => std::env::remove_var("GITHUB_TOKEN"),
+            }
+        }
     }
 
     #[test]

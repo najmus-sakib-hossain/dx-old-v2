@@ -2,6 +2,7 @@
 //!
 //! Convert videos between formats using FFmpeg.
 
+use crate::deps::check_tool_dependency;
 use crate::error::{DxError, Result};
 use crate::tools::ToolOutput;
 use std::path::Path;
@@ -168,6 +169,10 @@ impl TranscodeOptions {
 /// * `output` - Path for output video
 /// * `options` - Transcoding options
 ///
+/// # Errors
+///
+/// Returns `DxError::MissingDependency` if FFmpeg is not installed.
+///
 /// # Example
 /// ```no_run
 /// use dx_media::tools::video::{transcode_video, TranscodeOptions, VideoFormat};
@@ -181,6 +186,9 @@ pub fn transcode_video<P: AsRef<Path>>(
     output: P,
     options: TranscodeOptions,
 ) -> Result<ToolOutput> {
+    // Check for FFmpeg dependency
+    check_tool_dependency("video::transcode")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 

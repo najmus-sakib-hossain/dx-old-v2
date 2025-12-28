@@ -10,6 +10,11 @@ use dx_test_executor::TestExecutor;
 use std::path::Path;
 use std::time::Instant;
 
+mod watch;
+mod coverage;
+mod snapshot;
+mod mock;
+
 #[derive(Parser)]
 #[command(name = "dx-test")]
 #[command(about = "DX Test Runner - 50x faster than Bun", version)]
@@ -92,14 +97,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn run_tests(
     pattern: Option<String>,
-    _watch: bool,
-    _coverage: bool,
-    _update_snapshots: bool,
+    watch: bool,
+    coverage: bool,
+    update_snapshots: bool,
     parallel: bool,
     verbose: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let total_start = Instant::now();
     let project_root = std::env::current_dir()?;
+
+    // Watch mode
+    if watch {
+        let runner = watch::WatchRunner::new(project_root, pattern, parallel, verbose);
+        return runner.run();
+    }
+
+    let total_start = Instant::now();
 
     println!("\n{}", "🧪 DX Test Runner".bold().cyan());
     println!("{}", "━".repeat(50).dimmed());

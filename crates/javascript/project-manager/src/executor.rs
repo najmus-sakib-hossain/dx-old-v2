@@ -25,6 +25,13 @@ pub struct TaskOutput {
     pub duration_us: u64,
 }
 
+/// Internal command output
+struct CommandOutput {
+    exit_code: i32,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
 /// Task Executor for loading and running task graphs
 pub struct TaskExecutor {
     /// Memory-mapped task graph
@@ -187,19 +194,53 @@ impl TaskExecutor {
             }
         }
 
-        // Execute command (placeholder - would actually run the command)
-        let output = TaskOutput {
+        // Actually execute the command
+        let output = self.run_command(&task.command)?;
+        
+        let duration_us = start.elapsed().as_micros() as u64;
+
+        let result = TaskOutput {
             task_idx,
-            exit_code: 0,
-            stdout: format!("Executed: {}", task.command).into_bytes(),
-            stderr: Vec::new(),
-            duration_us: start.elapsed().as_micros() as u64,
+            exit_code: output.exit_code,
+            stdout: output.stdout,
+            stderr: output.stderr,
+            duration_us,
         };
 
-        // Mark as completed
-        self.completed.set(task_idx as usize, true);
+        // Only mark as completed if successful
+        if result.exit_code == 0 {
+            self.completed.set(task_idx as usize, true);
+        }
 
-        Ok(output)
+        Ok(result)
+    }
+
+    /// Run a shell command and capture output
+    fn run_command(&self, command: &str) -> Result<CommandOutput, TaskError> {
+        use std::process::{Command, Stdio};
+
+        // Determine shell based on platform
+        #[cfg(windows)]
+        let (shell, shell_arg) = ("cmd", "/C");
+        #[cfg(not(windows))]
+        let (shell, shell_arg) = ("sh", "-c");
+
+        let output = Command::new(shell)
+            .arg(shell_arg)
+            .arg(command)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+            .map_err(|e| TaskError::ExecutionFailed {
+                exit_code: -1,
+                stderr: format!("Failed to execute command: {}", e),
+            })?;
+
+        Ok(CommandOutput {
+            exit_code: output.status.code().unwrap_or(-1),
+            stdout: output.stdout,
+            stderr: output.stderr,
+        })
     }
 
     /// Mark task as completed
@@ -222,6 +263,144 @@ impl TaskExecutor {
     /// Reset all tasks to not completed
     pub fn reset(&mut self) {
         self.completed.fill(false);
+    }
+
+    /// Execute all tasks in dependency order
+    pub fn execute_all(&mut self) -> Result<Vec<TaskOutput>, TaskError> {
+        let mut outputs = Vec::new();
+        
+        loop {
+            let ready = self.parallel_tasks();
+            if ready.is_empty() {
+                break;
+            }
+            
+            // Execute ready tasks (could be parallelized with rayon)
+            for task_idx in ready {
+                let output = self.execute(task_idx)?;
+                
+                // Check for failure
+                if output.exit_code != 0 {
+                    return Err(TaskError::ExecutionFailed {
+                        exit_code: output.exit_code,
+                        stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+                    });
+                }
+                
+                outputs.push(output);
+            }
+        }
+        
+        Ok(outputs)
+    }
+
+    /// Execute tasks in parallel using rayon
+    #[cfg(feature = "parallel")]
+    pub fn execute_parallel(&mut self) -> Result<Vec<TaskOutput>, TaskError> {
+        use rayon::prelude::*;
+        
+        let mut outputs = Vec::new();
+        
+        loop {
+            let ready = self.parallel_tasks();
+            if ready.is_empty() {
+                break;
+            }
+            
+            // Execute ready tasks in parallel
+            let results: Vec<_> = ready
+                .par_iter()
+                .map(|&task_idx| {
+                    let data = self.data.as_ref().unwrap();
+                    let task = &data.tasks[task_idx as usize];
+                    let start = Instant::now();
+                    
+                    let cmd_output = self.run_command(&task.command);
+                    
+                    match cmd_output {
+                        Ok(output) => Ok(TaskOutput {
+                            task_idx,
+                            exit_code: output.exit_code,
+                            stdout: output.stdout,
+                            stderr: output.stderr,
+                            duration_us: start.elapsed().as_micros() as u64,
+                        }),
+                        Err(e) => Err(e),
+                    }
+                })
+                .collect();
+            
+            // Process results
+            for result in results {
+                let output = result?;
+                
+                if output.exit_code != 0 {
+                    return Err(TaskError::ExecutionFailed {
+                        exit_code: output.exit_code,
+                        stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+                    });
+                }
+                
+                self.completed.set(output.task_idx as usize, true);
+                outputs.push(output);
+            }
+        }
+        
+        Ok(outputs)
+    }
+
+    /// Execute a single task by name
+    pub fn execute_by_name(&mut self, package_idx: u32, name: &str) -> Result<TaskOutput, TaskError> {
+        let task_idx = *self.task_index.get(&(package_idx, name.to_string()))
+            .ok_or_else(|| TaskError::TaskNotFound {
+                package: format!("package {}", package_idx),
+                task: name.to_string(),
+            })?;
+        
+        // Execute dependencies first
+        self.execute_dependencies(task_idx)?;
+        
+        // Execute the task
+        self.execute(task_idx)
+    }
+
+    /// Execute all dependencies of a task
+    fn execute_dependencies(&mut self, task_idx: u32) -> Result<(), TaskError> {
+        let data = self.data.as_ref().ok_or_else(|| TaskError::ExecutionFailed {
+            exit_code: -1,
+            stderr: "no task graph loaded".to_string(),
+        })?;
+
+        // Find all dependencies
+        let deps: Vec<u32> = data.dependency_edges
+            .iter()
+            .filter(|(_, to)| *to == task_idx)
+            .map(|(from, _)| *from)
+            .collect();
+
+        // Execute each dependency (recursively)
+        for dep_idx in deps {
+            if !self.is_completed(dep_idx) {
+                self.execute_dependencies(dep_idx)?;
+                let output = self.execute(dep_idx)?;
+                
+                if output.exit_code != 0 {
+                    return Err(TaskError::DependencyFailed {
+                        task_idx: dep_idx,
+                        reason: String::from_utf8_lossy(&output.stderr).to_string(),
+                    });
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Get task execution order (topological sort)
+    pub fn execution_order(&self) -> Vec<u32> {
+        self.data.as_ref()
+            .map(|d| d.topological_order.clone())
+            .unwrap_or_default()
     }
 }
 

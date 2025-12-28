@@ -112,4 +112,49 @@ impl Value {
     pub fn to_js_string(&self) -> String {
         format!("{}", self)
     }
+
+    /// Get the JavaScript type name
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Value::Undefined => "undefined",
+            Value::Null => "object", // typeof null === "object" in JS
+            Value::Boolean(_) => "boolean",
+            Value::Number(_) => "number",
+            Value::String(_) => "string",
+            Value::Object(_) => "object",
+            Value::Array(_) => "object", // typeof [] === "object" in JS
+            Value::Function(_) => "function",
+            Value::Promise(_) => "object",
+        }
+    }
+
+    /// Check if value is null or undefined
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, Value::Null | Value::Undefined)
+    }
+
+    /// Check if value is an object (including arrays)
+    pub fn is_object(&self) -> bool {
+        matches!(self, Value::Object(_) | Value::Array(_))
+    }
+
+    /// Check if value is a function
+    pub fn is_function(&self) -> bool {
+        matches!(self, Value::Function(_))
+    }
+
+    /// Check if value is a number
+    pub fn is_number(&self) -> bool {
+        matches!(self, Value::Number(_))
+    }
+
+    /// Check if value is a string
+    pub fn is_string(&self) -> bool {
+        matches!(self, Value::String(_))
+    }
+
+    /// Check if value is a boolean
+    pub fn is_boolean(&self) -> bool {
+        matches!(self, Value::Boolean(_))
+    }
 }

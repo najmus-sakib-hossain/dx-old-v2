@@ -794,6 +794,7 @@ dependencies = [
  "dx-pkg-core",
  "lz4_flex",
  "memmap2",
+ "serde_json",
  "tempfile",
  "thiserror 1.0.69",
  "zstd",

@@ -72,47 +72,89 @@ impl MediaBuffer {
 }
 
 /// Memory-mapped file buffer for zero-copy access.
+///
+/// When the `mmap` feature is enabled, this uses actual memory mapping via `memmap2`.
+/// Otherwise, it falls back to reading the file into memory.
 #[derive(Debug)]
 pub struct MappedBuffer {
-    /// The memory-mapped region.
-    // Note: Using a simple Vec fallback since memmap2 is optional.
-    // When memmap2 feature is enabled, this would use actual mmap.
-    data: Arc<Vec<u8>>,
+    /// The buffer data - either memory-mapped or owned.
+    inner: MappedBufferInner,
     /// Original file path (for reference).
     #[allow(dead_code)]
     path: std::path::PathBuf,
 }
 
+#[derive(Debug)]
+enum MappedBufferInner {
+    /// Memory-mapped region (when mmap feature is enabled).
+    #[cfg(feature = "mmap")]
+    Mmap(memmap2::Mmap),
+    /// Fallback: owned data in memory.
+    Owned(Arc<Vec<u8>>),
+}
+
 impl MappedBuffer {
     /// Create a new memory-mapped buffer from a file.
+    ///
+    /// When the `mmap` feature is enabled, this uses actual memory mapping.
+    /// Otherwise, it reads the file into memory.
     pub fn new(path: impl AsRef<Path>) -> CoreResult<Self> {
         let path = path.as_ref();
-        
-        // Read the file into memory
-        // TODO: Use actual memory mapping with memmap2 crate when feature is enabled
-        let mut file = File::open(path)?;
-        let mut data = Vec::new();
-        file.read_to_end(&mut data)?;
 
-        Ok(Self {
-            data: Arc::new(data),
-            path: path.to_path_buf(),
-        })
+        #[cfg(feature = "mmap")]
+        {
+            let file = File::open(path)?;
+            // SAFETY: We're mapping a file that we've just opened for reading.
+            // The file should not be modified while mapped.
+            let mmap = unsafe { memmap2::Mmap::map(&file)? };
+            Ok(Self {
+                inner: MappedBufferInner::Mmap(mmap),
+                path: path.to_path_buf(),
+            })
+        }
+
+        #[cfg(not(feature = "mmap"))]
+        {
+            let mut file = File::open(path)?;
+            let mut data = Vec::new();
+            file.read_to_end(&mut data)?;
+            Ok(Self {
+                inner: MappedBufferInner::Owned(Arc::new(data)),
+                path: path.to_path_buf(),
+            })
+        }
     }
 
     /// Get the mapped data as a byte slice.
     pub fn as_bytes(&self) -> &[u8] {
-        &self.data
+        match &self.inner {
+            #[cfg(feature = "mmap")]
+            MappedBufferInner::Mmap(mmap) => mmap,
+            MappedBufferInner::Owned(data) => data,
+        }
     }
 
     /// Get the length of the mapped data.
     pub fn len(&self) -> usize {
-        self.data.len()
+        self.as_bytes().len()
     }
 
     /// Check if the buffer is empty.
     pub fn is_empty(&self) -> bool {
-        self.data.is_empty()
+        self.len() == 0
+    }
+
+    /// Check if this buffer is using actual memory mapping.
+    #[must_use]
+    pub fn is_memory_mapped(&self) -> bool {
+        #[cfg(feature = "mmap")]
+        {
+            matches!(self.inner, MappedBufferInner::Mmap(_))
+        }
+        #[cfg(not(feature = "mmap"))]
+        {
+            false
+        }
     }
 }
 
@@ -133,11 +175,67 @@ mod tests {
     fn test_buffer_write_to_file() {
         let data = vec![1, 2, 3, 4, 5];
         let buffer = MediaBuffer::from_bytes(data.clone());
-        
+
         let temp = NamedTempFile::new().unwrap();
         buffer.write_to_file(temp.path()).unwrap();
-        
+
         let read_back = std::fs::read(temp.path()).unwrap();
         assert_eq!(read_back, data);
+    }
+
+    #[test]
+    fn test_mapped_buffer_from_file() {
+        let temp = NamedTempFile::new().unwrap();
+        let data = b"Hello, memory mapping!";
+        std::fs::write(temp.path(), data).unwrap();
+
+        let buffer = MappedBuffer::new(temp.path()).unwrap();
+        assert_eq!(buffer.as_bytes(), data);
+        assert_eq!(buffer.len(), data.len());
+        assert!(!buffer.is_empty());
+    }
+
+    #[test]
+    fn test_media_buffer_from_file_small() {
+        let temp = NamedTempFile::new().unwrap();
+        let data = b"Small file content";
+        std::fs::write(temp.path(), data).unwrap();
+
+        // Use a high threshold so it reads into memory
+        let buffer = MediaBuffer::from_file(temp.path(), 1024 * 1024).unwrap();
+        assert!(matches!(buffer, MediaBuffer::Owned(_)));
+        assert_eq!(buffer.as_bytes(), data);
+    }
+
+    #[test]
+    fn test_media_buffer_from_file_large() {
+        let temp = NamedTempFile::new().unwrap();
+        let data = b"Large file content that exceeds threshold";
+        std::fs::write(temp.path(), data).unwrap();
+
+        // Use a low threshold so it uses memory mapping
+        let buffer = MediaBuffer::from_file(temp.path(), 10).unwrap();
+        assert!(matches!(buffer, MediaBuffer::Mapped(_)));
+        assert_eq!(buffer.as_bytes(), data);
+    }
+
+    #[cfg(feature = "mmap")]
+    #[test]
+    fn test_mapped_buffer_is_memory_mapped() {
+        let temp = NamedTempFile::new().unwrap();
+        std::fs::write(temp.path(), b"test data").unwrap();
+
+        let buffer = MappedBuffer::new(temp.path()).unwrap();
+        assert!(buffer.is_memory_mapped());
+    }
+
+    #[cfg(not(feature = "mmap"))]
+    #[test]
+    fn test_mapped_buffer_fallback() {
+        let temp = NamedTempFile::new().unwrap();
+        std::fs::write(temp.path(), b"test data").unwrap();
+
+        let buffer = MappedBuffer::new(temp.path()).unwrap();
+        assert!(!buffer.is_memory_mapped());
     }
 }

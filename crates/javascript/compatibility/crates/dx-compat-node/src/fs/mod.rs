@@ -92,6 +92,104 @@ pub async fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> NodeResult<
     Ok(())
 }
 
+/// Copy file.
+pub async fn copy_file(from: impl AsRef<Path>, to: impl AsRef<Path>) -> NodeResult<u64> {
+    let bytes = async_fs::copy(from, to).await?;
+    Ok(bytes)
+}
+
+/// Check if path exists.
+pub async fn exists(path: impl AsRef<Path>) -> bool {
+    async_fs::metadata(path).await.is_ok()
+}
+
+/// Remove directory.
+pub async fn rmdir(path: impl AsRef<Path>, recursive: bool) -> NodeResult<()> {
+    if recursive {
+        async_fs::remove_dir_all(path).await?;
+    } else {
+        async_fs::remove_dir(path).await?;
+    }
+    Ok(())
+}
+
+/// Append data to file.
+pub async fn append_file(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> NodeResult<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut file = async_fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .await?;
+    file.write_all(data.as_ref()).await?;
+    Ok(())
+}
+
+/// Read file as string.
+pub async fn read_file_string(path: impl AsRef<Path>) -> NodeResult<String> {
+    let data = read_file(path).await?;
+    String::from_utf8(data.to_vec())
+        .map_err(|e| NodeError::new(crate::error::ErrorCode::UNKNOWN, e.to_string()))
+}
+
+/// Create symbolic link.
+#[cfg(unix)]
+pub async fn symlink(target: impl AsRef<Path>, path: impl AsRef<Path>) -> NodeResult<()> {
+    async_fs::symlink(target, path).await?;
+    Ok(())
+}
+
+/// Create symbolic link (Windows).
+#[cfg(windows)]
+pub async fn symlink(target: impl AsRef<Path>, path: impl AsRef<Path>) -> NodeResult<()> {
+    let target = target.as_ref();
+    let path = path.as_ref();
+    
+    // Check if target is a directory
+    if async_fs::metadata(target).await.map(|m| m.is_dir()).unwrap_or(false) {
+        async_fs::symlink_dir(target, path).await?;
+    } else {
+        async_fs::symlink_file(target, path).await?;
+    }
+    Ok(())
+}
+
+/// Read symbolic link target.
+pub async fn read_link(path: impl AsRef<Path>) -> NodeResult<std::path::PathBuf> {
+    let target = async_fs::read_link(path).await?;
+    Ok(target)
+}
+
+/// Change file permissions.
+#[cfg(unix)]
+pub async fn chmod(path: impl AsRef<Path>, mode: u32) -> NodeResult<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let path = path.as_ref().to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let perms = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(&path, perms)?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| NodeError::new(crate::error::ErrorCode::UNKNOWN, e.to_string()))?
+}
+
+/// Change file permissions (no-op on Windows).
+#[cfg(not(unix))]
+pub async fn chmod(_path: impl AsRef<Path>, _mode: u32) -> NodeResult<()> {
+    Ok(())
+}
+
+/// Truncate file to specified length.
+pub async fn truncate(path: impl AsRef<Path>, len: u64) -> NodeResult<()> {
+    let file = async_fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .await?;
+    file.set_len(len).await?;
+    Ok(())
+}
+
 /// Directory entry.
 #[derive(Debug, Clone)]
 pub struct DirEntry {
@@ -173,6 +271,66 @@ pub mod sync {
     pub fn stat_sync(path: impl AsRef<Path>) -> NodeResult<Stats> {
         let metadata = std::fs::metadata(path)?;
         Ok(Stats::from_metadata(&metadata))
+    }
+
+    /// Check if path exists synchronously.
+    pub fn exists_sync(path: impl AsRef<Path>) -> bool {
+        std::fs::metadata(path).is_ok()
+    }
+
+    /// Create directory synchronously.
+    pub fn mkdir_sync(path: impl AsRef<Path>, recursive: bool) -> NodeResult<()> {
+        if recursive {
+            std::fs::create_dir_all(path)?;
+        } else {
+            std::fs::create_dir(path)?;
+        }
+        Ok(())
+    }
+
+    /// Remove file synchronously.
+    pub fn unlink_sync(path: impl AsRef<Path>) -> NodeResult<()> {
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
+
+    /// Remove directory synchronously.
+    pub fn rmdir_sync(path: impl AsRef<Path>, recursive: bool) -> NodeResult<()> {
+        if recursive {
+            std::fs::remove_dir_all(path)?;
+        } else {
+            std::fs::remove_dir(path)?;
+        }
+        Ok(())
+    }
+
+    /// Copy file synchronously.
+    pub fn copy_file_sync(from: impl AsRef<Path>, to: impl AsRef<Path>) -> NodeResult<u64> {
+        let bytes = std::fs::copy(from, to)?;
+        Ok(bytes)
+    }
+
+    /// Rename file synchronously.
+    pub fn rename_sync(from: impl AsRef<Path>, to: impl AsRef<Path>) -> NodeResult<()> {
+        std::fs::rename(from, to)?;
+        Ok(())
+    }
+
+    /// Append to file synchronously.
+    pub fn append_file_sync(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> NodeResult<()> {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        file.write_all(data.as_ref())?;
+        Ok(())
+    }
+
+    /// Read file as string synchronously.
+    pub fn read_file_string_sync(path: impl AsRef<Path>) -> NodeResult<String> {
+        let data = std::fs::read_to_string(path)?;
+        Ok(data)
     }
 }
 

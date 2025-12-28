@@ -2133,6 +2133,7 @@ dependencies = [
  "indicatif",
  "lofty",
  "lopdf",
+ "memmap2",
  "once_cell",
  "oxipng",
  "pretty_assertions",

@@ -1189,10 +1189,12 @@ impl CodeGenerator {
 
             TypedInstruction::GetCaptured { dest, env_index } => {
                 // Get captured variable from closure environment
-                // We need the current closure ID - for now use a thread-local
+                // The closure ID is passed as a hidden parameter to the function
+                // For now, we use a thread-local to track the current closure
                 if let Some(&func_ref) = func_refs.get(&(u32::MAX - 30)) {
-                    // Get current closure ID from thread-local (would be set on function entry)
-                    let closure_id = builder.ins().f64const(0.0); // Placeholder - needs proper closure tracking
+                    // TODO: Pass closure ID as hidden first parameter instead of using 0.0
+                    // This requires changes to function calling convention
+                    let closure_id = builder.ins().f64const(0.0);
                     let idx = builder.ins().f64const(*env_index as f64);
                     let call = builder.ins().call(func_ref, &[closure_id, idx]);
                     let results = builder.inst_results(call);
@@ -1211,7 +1213,9 @@ impl CodeGenerator {
             TypedInstruction::SetCaptured { env_index, value } => {
                 // Set captured variable in closure environment
                 if let Some(&func_ref) = func_refs.get(&(u32::MAX - 25)) {
-                    let closure_id = builder.ins().f64const(0.0); // Placeholder - needs proper closure tracking
+                    // TODO: Pass closure ID as hidden first parameter instead of using 0.0
+                    // This requires changes to function calling convention
+                    let closure_id = builder.ins().f64const(0.0);
                     let idx = builder.ins().f64const(*env_index as f64);
                     let value_val = locals[value];
                     builder.ins().call(func_ref, &[closure_id, idx, value_val]);

@@ -17,3 +17,8 @@ dx-test-executor = { path = "../dx-test-executor" }
 clap = { workspace = true }
 colored = { workspace = true }
 tokio = { workspace = true }
+notify = { workspace = true }
+notify-debouncer-mini = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+walkdir = { workspace = true }

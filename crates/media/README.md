@@ -95,10 +95,23 @@ dx search -m quality "landscape"
 | DPLA | Images | [dp.la/info/developers](https://dp.la/info/developers/codex) |
 | Open Library | Images | [openlibrary.org/developers](https://openlibrary.org/developers/api) |
 
-### Disabled (Cloudflare Protection)
+### Disabled (Cloudflare Protection / Reliability Issues)
 
-- **Walters Art Museum** - Blocked by Cloudflare
-- **Nekos.best** - Bot detection active
+| Provider | Reason | Status |
+|----------|--------|--------|
+| **Walters Art Museum** | Blocked by Cloudflare | Disabled |
+| **Nekos.best** | Bot detection active | Disabled |
+| **Archive.org** | API slow and unreliable | Disabled |
+
+### GitHub Code Search (Requires Token)
+
+GitHub Code Search is available for searching data files (JSON, CSV, PDF, Excel) in public repositories. Requires a GitHub personal access token:
+
+```bash
+export GITHUB_TOKEN="your-github-token"
+```
+
+Get a token at [github.com/settings/tokens](https://github.com/settings/tokens)
 
 ## ⚡ Search Modes
 
@@ -242,6 +255,91 @@ cargo build --release
 
 # Install globally
 cargo install --path .
+```
+
+## 🔧 External Dependencies
+
+DX Media includes 60+ media processing tools that require external binaries. The library gracefully handles missing dependencies by returning descriptive errors with installation hints.
+
+### Required Dependencies by Tool
+
+| Dependency | Tools | Description |
+|------------|-------|-------------|
+| **FFmpeg** | Video transcoding, trimming, thumbnails, GIF creation, audio conversion | Universal media processing |
+| **ImageMagick** | Image conversion, resizing, compression, watermarks, filters | Image manipulation |
+| **Tesseract** | OCR text extraction | Optical character recognition |
+| **ExifTool** | EXIF metadata reading/writing | Image metadata |
+| **Ghostscript** | PDF compression, PDF to image | PDF processing |
+| **7-Zip** | 7z archive creation/extraction | Archive handling |
+| **UnRAR** | RAR archive extraction | Archive handling |
+
+### Installation
+
+#### macOS (Homebrew)
+```bash
+# Core dependencies
+brew install ffmpeg imagemagick tesseract
+
+# Optional dependencies
+brew install exiftool ghostscript p7zip unrar
+```
+
+#### Ubuntu/Debian
+```bash
+# Core dependencies
+sudo apt install ffmpeg imagemagick tesseract-ocr
+
+# Optional dependencies
+sudo apt install libimage-exiftool-perl ghostscript p7zip-full unrar
+```
+
+#### Windows (Chocolatey)
+```bash
+# Core dependencies
+choco install ffmpeg imagemagick tesseract
+
+# Optional dependencies
+choco install exiftool ghostscript 7zip unrar
+```
+
+### Checking Dependencies
+
+Use the built-in dependency checker:
+
+```rust
+use dx_media::check_all_dependencies;
+
+let report = check_all_dependencies();
+println!("Available: {}/{}", report.available_count(), report.total_count());
+
+for missing in report.missing() {
+    println!("Missing: {}", missing);
+}
+```
+
+Or check a specific tool's dependency:
+
+```rust
+use dx_media::check_tool_dependency;
+
+// Returns Ok(()) if FFmpeg is available, Err(DxError::MissingDependency) if not
+check_tool_dependency("video::transcode")?;
+```
+
+### Graceful Degradation
+
+Tools that require external dependencies will return `DxError::MissingDependency` with helpful installation instructions:
+
+```rust
+use dx_media::tools::video::transcode_video;
+
+match transcode_video("input.mkv", "output.mp4", options) {
+    Ok(output) => println!("Success: {}", output.message),
+    Err(DxError::MissingDependency { name, hint }) => {
+        println!("Missing {}: {}", name, hint);
+    }
+    Err(e) => println!("Error: {}", e),
+}
 ```
 
 ## 📈 Performance

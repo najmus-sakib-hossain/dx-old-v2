@@ -2,6 +2,7 @@
 //!
 //! Convert between audio formats (MP3, WAV, FLAC, OGG, AAC, etc.)
 
+use crate::deps::check_tool_dependency;
 use crate::error::{DxError, Result};
 use crate::tools::ToolOutput;
 use std::path::Path;
@@ -128,6 +129,10 @@ impl ConvertOptions {
 /// * `output` - Path for output file
 /// * `options` - Conversion options
 ///
+/// # Errors
+///
+/// Returns `DxError::MissingDependency` if FFmpeg is not installed.
+///
 /// # Example
 /// ```no_run
 /// use dx_media::tools::audio::{convert_audio, ConvertOptions, AudioOutputFormat};
@@ -141,6 +146,9 @@ pub fn convert_audio<P: AsRef<Path>>(
     output: P,
     options: ConvertOptions,
 ) -> Result<ToolOutput> {
+    // Check for FFmpeg dependency
+    check_tool_dependency("audio::convert")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 

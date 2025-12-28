@@ -45,6 +45,13 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
+# Watch mode
+notify = "6.1"
+notify-debouncer-mini = "0.4"
+
+# Coverage
+lcov = "0.8"
+
 [profile.release]
 opt-level = 3
 lto = "fat"

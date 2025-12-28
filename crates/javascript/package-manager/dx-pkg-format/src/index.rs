@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 /// File index entry (24 bytes)
 #[repr(C, packed)]
-#[derive(Copy, Clone, Pod, Zeroable)]
+#[derive(Copy, Clone, Pod, Zeroable, Default)]
 pub struct FileIndexEntry {
     pub path_hash: u64,       // Hash of file path
     pub offset: u64,          // Offset in file data section

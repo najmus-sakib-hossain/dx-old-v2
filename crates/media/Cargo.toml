@@ -56,6 +56,9 @@ document-core = ["dep:lopdf", "dep:pulldown-cmark"]
 # Archive Processing (Native Rust)
 archive-core = ["dep:zip", "dep:tar", "dep:flate2"]
 
+# Memory Mapping
+mmap = ["dep:memmap2"]
+
 # Utility
 utility-core = []
 
@@ -168,6 +171,9 @@ zip = { version = "2.2", optional = true, default-features = false, features = [
 ] }
 tar = { version = "0.4", optional = true }
 flate2 = { version = "1.0", optional = true }
+
+# Memory Mapping
+memmap2 = { version = "0.9", optional = true }
 
 # ═══════════════════════════════════════════════════════════════
 # DEV DEPENDENCIES

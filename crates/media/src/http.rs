@@ -4,8 +4,9 @@
 
 use crate::USER_AGENT;
 use crate::error::{DxError, Result};
-use crate::types::RateLimitConfig;
+use crate::types::{MediaType, RateLimitConfig};
 use reqwest::{Client, Response, StatusCode};
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -313,5 +314,399 @@ impl ResponseExt for Response {
             message: e.to_string(),
             source: None,
         })
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// URL VALIDATION (SSRF Prevention)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Validate a URL before making requests.
+///
+/// This function performs security checks to prevent SSRF (Server-Side Request Forgery)
+/// attacks by blocking requests to private/local IP addresses and non-HTTP(S) schemes.
+///
+/// # Arguments
+///
+/// * `url` - The URL string to validate.
+///
+/// # Returns
+///
+/// Returns `Ok(url::Url)` if the URL is valid and safe to request,
+/// or `Err(DxError::InvalidUrl)` if the URL is invalid or points to a private address.
+///
+/// # Examples
+///
+/// ```rust
+/// use dx_media::http::validate_url;
+///
+/// // Valid public URL
+/// assert!(validate_url("https://example.com/image.jpg").is_ok());
+///
+/// // Invalid: private IP
+/// assert!(validate_url("http://192.168.1.1/secret").is_err());
+///
+/// // Invalid: localhost
+/// assert!(validate_url("http://localhost/admin").is_err());
+///
+/// // Invalid: non-HTTP scheme
+/// assert!(validate_url("file:///etc/passwd").is_err());
+/// ```
+pub fn validate_url(url: &str) -> Result<url::Url> {
+    let parsed = url::Url::parse(url).map_err(|e| DxError::invalid_url(url, e.to_string()))?;
+
+    // Only allow HTTP(S) schemes
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(DxError::invalid_url(
+            url,
+            format!("Invalid scheme '{}', only http/https allowed", parsed.scheme()),
+        ));
+    }
+
+    // Check for private/local addresses (SSRF prevention)
+    if let Some(host) = parsed.host_str() {
+        if is_private_host(host) {
+            return Err(DxError::invalid_url(
+                url,
+                "Private/local addresses not allowed",
+            ));
+        }
+    } else {
+        return Err(DxError::invalid_url(url, "URL must have a host"));
+    }
+
+    Ok(parsed)
+}
+
+/// Check if a host is a private/local address.
+fn is_private_host(host: &str) -> bool {
+    // Check for localhost variants
+    if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+        return true;
+    }
+
+    // Check for common local hostnames
+    if host.ends_with(".local") || host.ends_with(".localhost") {
+        return true;
+    }
+
+    // Check for private IP ranges
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return is_private_ip(&ip);
+    }
+
+    // Check for IPv6 localhost in brackets
+    if host == "[::1]" {
+        return true;
+    }
+
+    false
+}
+
+/// Check if an IP address is private/local.
+fn is_private_ip(ip: &IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            v4.is_private()           // 10.x.x.x, 172.16-31.x.x, 192.168.x.x
+                || v4.is_loopback()   // 127.x.x.x
+                || v4.is_link_local() // 169.254.x.x
+                || v4.is_broadcast()  // 255.255.255.255
+                || v4.is_unspecified() // 0.0.0.0
+                || v4.octets()[0] == 0 // 0.x.x.x (current network)
+        }
+        IpAddr::V6(v6) => {
+            v6.is_loopback()      // ::1
+                || v6.is_unspecified() // ::
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONTENT-TYPE VERIFICATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Verify that the content-type matches the expected media type.
+///
+/// This function checks that the content-type header from a response matches
+/// what we expect for the given media type, preventing content-type confusion attacks.
+///
+/// # Arguments
+///
+/// * `content_type` - The content-type header value from the response.
+/// * `expected` - The expected media type.
+///
+/// # Returns
+///
+/// Returns `Ok(())` if the content-type matches, or `Err(DxError::ContentTypeMismatch)`
+/// if there's a mismatch.
+///
+/// # Examples
+///
+/// ```rust
+/// use dx_media::http::verify_content_type;
+/// use dx_media::MediaType;
+///
+/// // Valid: image content-type for image media type
+/// assert!(verify_content_type("image/jpeg", MediaType::Image).is_ok());
+///
+/// // Invalid: HTML content-type for image media type
+/// assert!(verify_content_type("text/html", MediaType::Image).is_err());
+/// ```
+pub fn verify_content_type(content_type: &str, expected: MediaType) -> Result<()> {
+    // Extract the main content type (before any parameters like charset)
+    let main_type = content_type.split(';').next().unwrap_or(content_type).trim();
+
+    let valid = match expected {
+        MediaType::Image => {
+            main_type.starts_with("image/")
+                || main_type == "application/octet-stream" // Some servers don't set proper type
+        }
+        MediaType::Video => {
+            main_type.starts_with("video/")
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Audio => {
+            main_type.starts_with("audio/")
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Gif => {
+            main_type == "image/gif"
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Vector => {
+            main_type == "image/svg+xml"
+                || main_type.starts_with("image/")
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Document => {
+            main_type == "application/pdf"
+                || main_type.starts_with("application/msword")
+                || main_type.starts_with("application/vnd.")
+                || main_type == "text/plain"
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Data => {
+            main_type == "application/json"
+                || main_type == "text/csv"
+                || main_type == "application/xml"
+                || main_type == "text/xml"
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Model3D => {
+            main_type == "model/gltf-binary"
+                || main_type == "model/gltf+json"
+                || main_type == "application/octet-stream"
+        }
+        MediaType::Code | MediaType::Text => {
+            main_type.starts_with("text/")
+                || main_type == "application/javascript"
+                || main_type == "application/json"
+                || main_type == "application/octet-stream"
+        }
+    };
+
+    if valid {
+        Ok(())
+    } else {
+        Err(DxError::content_type_mismatch(expected.as_str(), main_type))
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FILENAME SANITIZATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Sanitize a filename to ensure it's safe for filesystem use.
+///
+/// This function removes or replaces unsafe characters and ensures the filename
+/// meets filesystem requirements.
+///
+/// # Arguments
+///
+/// * `filename` - The filename to sanitize.
+///
+/// # Returns
+///
+/// A sanitized filename that:
+/// - Contains only alphanumeric characters, underscores, hyphens, and periods
+/// - Does not start with a period (hidden file)
+/// - Is not empty
+/// - Is at most 255 characters
+///
+/// # Examples
+///
+/// ```rust
+/// use dx_media::http::sanitize_filename;
+///
+/// assert_eq!(sanitize_filename("my file.jpg"), "my_file.jpg");
+/// assert_eq!(sanitize_filename("../../../etc/passwd"), "etc_passwd");
+/// assert_eq!(sanitize_filename(".hidden"), "hidden");
+/// ```
+pub fn sanitize_filename(filename: &str) -> String {
+    // First, remove path traversal sequences
+    let sanitized = filename
+        .replace("../", "")
+        .replace("..\\", "")
+        .replace("..", "");
+
+    // Replace unsafe characters with underscores
+    let sanitized: String = sanitized
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' || c == '-' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+
+    // Remove leading dots (hidden files)
+    let sanitized = sanitized.trim_start_matches('.');
+
+    // Remove consecutive underscores
+    let mut result = String::with_capacity(sanitized.len());
+    let mut last_was_underscore = false;
+    for c in sanitized.chars() {
+        if c == '_' {
+            if !last_was_underscore {
+                result.push(c);
+            }
+            last_was_underscore = true;
+        } else {
+            result.push(c);
+            last_was_underscore = false;
+        }
+    }
+
+    // Trim leading/trailing underscores
+    let result = result.trim_matches('_');
+
+    // Remove leading dots again (in case trimming underscores exposed them)
+    let result = result.trim_start_matches('.');
+
+    // Ensure not empty
+    let result = if result.is_empty() {
+        "unnamed"
+    } else {
+        result
+    };
+
+    // Truncate to 255 characters
+    if result.len() > 255 {
+        result[..255].to_string()
+    } else {
+        result.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_url_valid() {
+        assert!(validate_url("https://example.com/image.jpg").is_ok());
+        assert!(validate_url("http://api.example.com/v1/search").is_ok());
+        assert!(validate_url("https://cdn.example.com:8080/file.png").is_ok());
+    }
+
+    #[test]
+    fn test_validate_url_invalid_scheme() {
+        assert!(validate_url("file:///etc/passwd").is_err());
+        assert!(validate_url("ftp://example.com/file").is_err());
+        assert!(validate_url("javascript:alert(1)").is_err());
+    }
+
+    #[test]
+    fn test_validate_url_private_addresses() {
+        // Localhost
+        assert!(validate_url("http://localhost/admin").is_err());
+        assert!(validate_url("http://127.0.0.1/secret").is_err());
+        assert!(validate_url("http://[::1]/api").is_err());
+
+        // Private IP ranges
+        assert!(validate_url("http://192.168.1.1/").is_err());
+        assert!(validate_url("http://10.0.0.1/").is_err());
+        assert!(validate_url("http://172.16.0.1/").is_err());
+
+        // Link-local
+        assert!(validate_url("http://169.254.1.1/").is_err());
+    }
+
+    #[test]
+    fn test_verify_content_type_valid() {
+        assert!(verify_content_type("image/jpeg", MediaType::Image).is_ok());
+        assert!(verify_content_type("image/png; charset=utf-8", MediaType::Image).is_ok());
+        assert!(verify_content_type("video/mp4", MediaType::Video).is_ok());
+        assert!(verify_content_type("audio/mpeg", MediaType::Audio).is_ok());
+        assert!(verify_content_type("image/gif", MediaType::Gif).is_ok());
+        assert!(verify_content_type("application/pdf", MediaType::Document).is_ok());
+    }
+
+    #[test]
+    fn test_verify_content_type_invalid() {
+        assert!(verify_content_type("text/html", MediaType::Image).is_err());
+        assert!(verify_content_type("application/javascript", MediaType::Video).is_err());
+    }
+
+    #[test]
+    fn test_verify_content_type_octet_stream() {
+        // application/octet-stream should be allowed for all types
+        assert!(verify_content_type("application/octet-stream", MediaType::Image).is_ok());
+        assert!(verify_content_type("application/octet-stream", MediaType::Video).is_ok());
+        assert!(verify_content_type("application/octet-stream", MediaType::Audio).is_ok());
+    }
+
+    #[test]
+    fn test_sanitize_filename_basic() {
+        assert_eq!(sanitize_filename("my file.jpg"), "my_file.jpg");
+        assert_eq!(sanitize_filename("image.png"), "image.png");
+        assert_eq!(sanitize_filename("test-file_123.txt"), "test-file_123.txt");
+    }
+
+    #[test]
+    fn test_sanitize_filename_path_traversal() {
+        assert_eq!(sanitize_filename("../../../etc/passwd"), "etc_passwd");
+        assert_eq!(sanitize_filename("..\\..\\windows\\system32"), "windows_system32");
+    }
+
+    #[test]
+    fn test_sanitize_filename_hidden() {
+        assert_eq!(sanitize_filename(".hidden"), "hidden");
+        assert_eq!(sanitize_filename("...dots"), "dots");
+    }
+
+    #[test]
+    fn test_sanitize_filename_empty() {
+        assert_eq!(sanitize_filename(""), "unnamed");
+        assert_eq!(sanitize_filename("..."), "unnamed");
+        assert_eq!(sanitize_filename("___"), "unnamed");
+    }
+
+    #[test]
+    fn test_sanitize_filename_special_chars() {
+        assert_eq!(sanitize_filename("file<>:\"|?*.jpg"), "file_.jpg");
+        assert_eq!(sanitize_filename("hello@world!.png"), "hello_world_.png");
+    }
+
+    #[test]
+    fn test_sanitize_filename_length() {
+        let long_name = "a".repeat(300);
+        let sanitized = sanitize_filename(&long_name);
+        assert!(sanitized.len() <= 255);
+    }
+
+    #[test]
+    fn test_sanitize_filename_exposed_dot_after_trim() {
+        // Edge case: trimming underscores can expose a leading dot
+        // Input "{." -> "_." -> "." after trim -> should become "unnamed"
+        assert_eq!(sanitize_filename("{."), "unnamed");
+        // Similar cases
+        assert_eq!(sanitize_filename("_."), "unnamed");
+        assert_eq!(sanitize_filename("__."), "unnamed");
+        assert_eq!(sanitize_filename("_.."), "unnamed");
+        assert_eq!(sanitize_filename("{..}"), "unnamed");
     }
 }

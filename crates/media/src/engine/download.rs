@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::error::{DxError, Result};
-use crate::http::HttpClient;
-use crate::types::{MediaAsset, RateLimitConfig};
+use crate::http::{HttpClient, validate_url, verify_content_type};
+use crate::types::{MediaAsset, MediaType, RateLimitConfig};
 
 /// Progress callback type for download progress updates.
 pub type ProgressCallback = Arc<dyn Fn(u64, u64) + Send + Sync>;
@@ -64,8 +64,8 @@ impl Downloader {
             })?;
         }
 
-        // Download the file
-        self.download_file(&asset.download_url, &filepath).await?;
+        // Download the file with URL validation and content-type verification
+        self.download_file(&asset.download_url, &filepath, asset.media_type).await?;
 
         Ok(filepath)
     }
@@ -82,7 +82,10 @@ impl Downloader {
     }
 
     /// Download a file from URL to a path.
-    async fn download_file(&self, url: &str, path: &Path) -> Result<()> {
+    async fn download_file(&self, url: &str, path: &Path, media_type: MediaType) -> Result<()> {
+        // Validate URL before making request (SSRF prevention)
+        validate_url(url)?;
+
         let response = self.client.get_raw(url).await?;
 
         if !response.status().is_success() {
@@ -90,6 +93,16 @@ impl Downloader {
                 url: url.to_string(),
                 message: format!("HTTP {}", response.status()),
             });
+        }
+
+        // Verify content-type matches expected media type
+        if let Some(content_type) = response.headers().get("content-type") {
+            if let Ok(ct_str) = content_type.to_str() {
+                // Log warning but don't fail - some servers return wrong content-types
+                if let Err(e) = verify_content_type(ct_str, media_type) {
+                    tracing::warn!("Content-type mismatch for {}: {}", url, e);
+                }
+            }
         }
 
         let bytes = response.bytes().await.map_err(|e| DxError::Download {

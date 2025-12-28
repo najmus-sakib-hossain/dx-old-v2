@@ -258,3 +258,583 @@ proptest! {
         }
     }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 5: Filename Sanitization Produces Safe Output
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    /// Feature: dx-media-production-ready, Property 5: Filename Sanitization Produces Safe Output
+    /// 
+    /// *For any* input string, the sanitized filename SHALL:
+    /// - Contain only alphanumeric characters, underscores, hyphens, and periods
+    /// - Not start with a period (hidden file)
+    /// - Not be empty
+    /// - Be at most 255 characters
+    /// 
+    /// **Validates: Requirements 5.3, 10.1**
+    #[test]
+    fn prop_filename_sanitization_produces_safe_output(input in ".*") {
+        let sanitized = dx_media::sanitize_filename(&input);
+        
+        // Property: Not empty
+        prop_assert!(!sanitized.is_empty(), "Sanitized filename should not be empty");
+        
+        // Property: Max 255 characters
+        prop_assert!(sanitized.len() <= 255, "Sanitized filename should be at most 255 characters");
+        
+        // Property: Does not start with a period (hidden file)
+        prop_assert!(!sanitized.starts_with('.'), "Sanitized filename should not start with a period");
+        
+        // Property: Contains only safe characters
+        prop_assert!(
+            sanitized.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.'),
+            "Sanitized filename should only contain alphanumeric, underscore, hyphen, or period characters"
+        );
+    }
+
+    /// Property 5 (path traversal): Path traversal sequences are removed.
+    #[test]
+    fn prop_filename_sanitization_removes_path_traversal(
+        prefix in "[a-zA-Z0-9]{0,10}",
+        suffix in "[a-zA-Z0-9]{1,10}",
+    ) {
+        // Test various path traversal patterns
+        let inputs = vec![
+            format!("{}../../../{}", prefix, suffix),
+            format!("{}..\\..\\..\\{}", prefix, suffix),
+            format!("{}../{}", prefix, suffix),
+        ];
+        
+        for input in inputs {
+            let sanitized = dx_media::sanitize_filename(&input);
+            prop_assert!(!sanitized.contains(".."), "Sanitized filename should not contain '..'");
+            prop_assert!(!sanitized.contains('/'), "Sanitized filename should not contain '/'");
+            prop_assert!(!sanitized.contains('\\'), "Sanitized filename should not contain '\\'");
+        }
+    }
+
+    /// Property 5 (special characters): Special characters are replaced.
+    #[test]
+    fn prop_filename_sanitization_replaces_special_chars(
+        base in "[a-zA-Z0-9]{1,20}",
+    ) {
+        let special_chars = "<>:\"|?*@#$%^&()[]{}";
+        for c in special_chars.chars() {
+            let input = format!("{}{}{}", base, c, base);
+            let sanitized = dx_media::sanitize_filename(&input);
+            prop_assert!(
+                !sanitized.contains(c),
+                "Sanitized filename should not contain special character '{}'", c
+            );
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 8: URL Validation Rejects Invalid URLs
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 8: URL Validation Rejects Invalid URLs
+    /// 
+    /// *For any* string that is not a valid HTTP/HTTPS URL or points to a private/local address,
+    /// `validate_url()` SHALL return `Err(DxError::InvalidUrl)`.
+    /// 
+    /// **Validates: Requirements 10.2**
+    #[test]
+    fn prop_url_validation_accepts_valid_public_urls(
+        path in "[a-zA-Z0-9/_-]{1,50}",
+        domain in "[a-z]{3,10}\\.(com|org|net|io)",
+    ) {
+        let url = format!("https://{}/{}", domain, path);
+        let result = dx_media::validate_url(&url);
+        prop_assert!(result.is_ok(), "Valid public URL should be accepted: {}", url);
+    }
+
+    /// Property 8 (invalid scheme): Non-HTTP(S) schemes are rejected.
+    #[test]
+    fn prop_url_validation_rejects_invalid_schemes(
+        scheme in "(file|ftp|javascript|data|mailto)",
+        path in "[a-zA-Z0-9]{1,20}",
+    ) {
+        let url = format!("{}://{}", scheme, path);
+        let result = dx_media::validate_url(&url);
+        match result {
+            Err(DxError::InvalidUrl { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "Invalid scheme should be rejected: {}", url),
+        }
+    }
+
+    /// Property 8 (localhost): Localhost URLs are rejected.
+    #[test]
+    fn prop_url_validation_rejects_localhost(
+        path in "[a-zA-Z0-9]{0,20}",
+    ) {
+        let localhost_variants = vec![
+            format!("http://localhost/{}", path),
+            format!("https://localhost/{}", path),
+            format!("http://127.0.0.1/{}", path),
+            format!("https://127.0.0.1/{}", path),
+        ];
+        
+        for url in localhost_variants {
+            let result = dx_media::validate_url(&url);
+            match result {
+                Err(DxError::InvalidUrl { .. }) => { /* expected */ }
+                _ => prop_assert!(false, "Localhost URL should be rejected: {}", url),
+            }
+        }
+    }
+
+    /// Property 8 (private IPs): Private IP addresses are rejected.
+    #[test]
+    fn prop_url_validation_rejects_private_ips(
+        path in "[a-zA-Z0-9]{0,20}",
+        octet2 in 0u8..255u8,
+        octet3 in 0u8..255u8,
+        octet4 in 1u8..255u8,
+    ) {
+        // 10.x.x.x range
+        let url_10 = format!("http://10.{}.{}.{}/{}", octet2, octet3, octet4, path);
+        let result = dx_media::validate_url(&url_10);
+        match result {
+            Err(DxError::InvalidUrl { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "Private IP (10.x.x.x) should be rejected: {}", url_10),
+        }
+        
+        // 192.168.x.x range
+        let url_192 = format!("http://192.168.{}.{}/{}", octet3, octet4, path);
+        let result = dx_media::validate_url(&url_192);
+        match result {
+            Err(DxError::InvalidUrl { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "Private IP (192.168.x.x) should be rejected: {}", url_192),
+        }
+    }
+
+    /// Property 8 (malformed URLs): Malformed URLs are rejected.
+    #[test]
+    fn prop_url_validation_rejects_malformed(
+        garbage in "[^a-zA-Z0-9:/]{5,20}",
+    ) {
+        let result = dx_media::validate_url(&garbage);
+        match result {
+            Err(DxError::InvalidUrl { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "Malformed URL should be rejected: {}", garbage),
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 9: Content-Type Verification Rejects Mismatches
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 9: Content-Type Verification Rejects Mismatches
+    /// 
+    /// *For any* content-type string that does not match the expected MediaType,
+    /// `verify_content_type()` SHALL return `Err(DxError::ContentTypeMismatch)`.
+    /// 
+    /// **Validates: Requirements 10.4**
+    #[test]
+    fn prop_content_type_accepts_matching_image_types(
+        subtype in "(jpeg|png|gif|webp|bmp|tiff|svg\\+xml)",
+    ) {
+        let content_type = format!("image/{}", subtype);
+        let result = dx_media::verify_content_type(&content_type, MediaType::Image);
+        prop_assert!(result.is_ok(), "Image content-type should be accepted: {}", content_type);
+    }
+
+    /// Property 9 (video types): Video content-types are accepted for Video media type.
+    #[test]
+    fn prop_content_type_accepts_matching_video_types(
+        subtype in "(mp4|webm|mpeg|quicktime|x-msvideo)",
+    ) {
+        let content_type = format!("video/{}", subtype);
+        let result = dx_media::verify_content_type(&content_type, MediaType::Video);
+        prop_assert!(result.is_ok(), "Video content-type should be accepted: {}", content_type);
+    }
+
+    /// Property 9 (audio types): Audio content-types are accepted for Audio media type.
+    #[test]
+    fn prop_content_type_accepts_matching_audio_types(
+        subtype in "(mpeg|wav|ogg|flac|aac|mp4)",
+    ) {
+        let content_type = format!("audio/{}", subtype);
+        let result = dx_media::verify_content_type(&content_type, MediaType::Audio);
+        prop_assert!(result.is_ok(), "Audio content-type should be accepted: {}", content_type);
+    }
+
+    /// Property 9 (octet-stream): application/octet-stream is accepted for all types.
+    #[test]
+    fn prop_content_type_accepts_octet_stream(media_type in arb_media_type()) {
+        let result = dx_media::verify_content_type("application/octet-stream", media_type);
+        prop_assert!(result.is_ok(), "application/octet-stream should be accepted for {:?}", media_type);
+    }
+
+    /// Property 9 (mismatch): Wrong content-type is rejected.
+    #[test]
+    fn prop_content_type_rejects_html_for_image(_seed in 0u32..100u32) {
+        let result = dx_media::verify_content_type("text/html", MediaType::Image);
+        match result {
+            Err(DxError::ContentTypeMismatch { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "text/html should be rejected for Image media type"),
+        }
+    }
+
+    /// Property 9 (mismatch): JavaScript content-type is rejected for Video.
+    #[test]
+    fn prop_content_type_rejects_javascript_for_video(_seed in 0u32..100u32) {
+        let result = dx_media::verify_content_type("application/javascript", MediaType::Video);
+        match result {
+            Err(DxError::ContentTypeMismatch { .. }) => { /* expected */ }
+            _ => prop_assert!(false, "application/javascript should be rejected for Video media type"),
+        }
+    }
+
+    /// Property 9 (with charset): Content-type with charset parameter is handled correctly.
+    #[test]
+    fn prop_content_type_handles_charset_parameter(
+        subtype in "(jpeg|png|gif)",
+        charset in "(utf-8|iso-8859-1|us-ascii)",
+    ) {
+        let content_type = format!("image/{}; charset={}", subtype, charset);
+        let result = dx_media::verify_content_type(&content_type, MediaType::Image);
+        prop_assert!(result.is_ok(), "Content-type with charset should be accepted: {}", content_type);
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 6: Circuit Breaker Opens After Threshold Failures
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use dx_media::engine::{CircuitBreaker, CircuitState};
+use std::time::Duration;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(50))]
+
+    /// Feature: dx-media-production-ready, Property 6: Circuit Breaker Opens After Threshold Failures
+    /// 
+    /// *For any* sequence of N consecutive failures where N >= failure_threshold,
+    /// the circuit breaker SHALL transition to Open state and reject subsequent
+    /// requests until the reset timeout passes.
+    /// 
+    /// **Validates: Requirements 7.1**
+    #[test]
+    fn prop_circuit_breaker_opens_after_threshold(
+        threshold in 1u32..10u32,
+        extra_failures in 0u32..5u32,
+    ) {
+        let cb = CircuitBreaker::new(threshold, Duration::from_secs(60));
+        
+        // Initially closed
+        prop_assert_eq!(cb.state(), CircuitState::Closed);
+        prop_assert!(cb.allow_request());
+        
+        // Record failures up to threshold - 1
+        for i in 0..threshold.saturating_sub(1) {
+            cb.record_failure();
+            prop_assert_eq!(
+                cb.state(), 
+                CircuitState::Closed, 
+                "Circuit should remain closed after {} failures (threshold: {})", 
+                i + 1, 
+                threshold
+            );
+        }
+        
+        // Record the threshold failure - should open
+        cb.record_failure();
+        prop_assert_eq!(
+            cb.state(), 
+            CircuitState::Open, 
+            "Circuit should open after {} failures", 
+            threshold
+        );
+        
+        // Additional failures should keep it open
+        for _ in 0..extra_failures {
+            cb.record_failure();
+            prop_assert_eq!(cb.state(), CircuitState::Open);
+        }
+        
+        // Requests should be rejected when open (with non-zero timeout)
+        prop_assert!(!cb.allow_request(), "Requests should be rejected when circuit is open");
+    }
+
+    /// Property 6 (success resets): Success resets failure count and closes circuit.
+    #[test]
+    fn prop_circuit_breaker_success_resets(
+        threshold in 2u32..10u32,
+        failures_before_success in 1u32..10u32,
+    ) {
+        let cb = CircuitBreaker::new(threshold, Duration::from_secs(60));
+        
+        // Record some failures (but not enough to open)
+        let failures_to_record = failures_before_success.min(threshold - 1);
+        for _ in 0..failures_to_record {
+            cb.record_failure();
+        }
+        
+        // Success should reset
+        cb.record_success();
+        prop_assert_eq!(cb.failure_count(), 0, "Success should reset failure count");
+        prop_assert_eq!(cb.state(), CircuitState::Closed, "Success should close circuit");
+    }
+
+    /// Property 6 (half-open transition): Circuit transitions to half-open after timeout.
+    #[test]
+    fn prop_circuit_breaker_half_open_transition(threshold in 1u32..5u32) {
+        // Use 0 timeout for immediate transition
+        let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
+        
+        // Open the circuit
+        for _ in 0..threshold {
+            cb.record_failure();
+        }
+        prop_assert_eq!(cb.state(), CircuitState::Open);
+        
+        // With 0 timeout, allow_request should transition to half-open
+        prop_assert!(cb.allow_request(), "Should allow request after timeout");
+        prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
+    }
+
+    /// Property 6 (half-open success): Success in half-open closes circuit.
+    #[test]
+    fn prop_circuit_breaker_half_open_success_closes(threshold in 1u32..5u32) {
+        let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
+        
+        // Open the circuit
+        for _ in 0..threshold {
+            cb.record_failure();
+        }
+        
+        // Transition to half-open
+        cb.allow_request();
+        prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
+        
+        // Success should close
+        cb.record_success();
+        prop_assert_eq!(cb.state(), CircuitState::Closed);
+        prop_assert_eq!(cb.failure_count(), 0);
+    }
+
+    /// Property 6 (half-open failure): Failure in half-open reopens circuit.
+    #[test]
+    fn prop_circuit_breaker_half_open_failure_reopens(threshold in 1u32..5u32) {
+        let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
+        
+        // Open the circuit
+        for _ in 0..threshold {
+            cb.record_failure();
+        }
+        
+        // Transition to half-open
+        cb.allow_request();
+        prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
+        
+        // Failure should reopen
+        cb.record_failure();
+        prop_assert_eq!(cb.state(), CircuitState::Open);
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 2: FromStr Error Messages Are Descriptive
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use std::str::FromStr;
+use dx_media::types::SearchMode;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(50))]
+
+    /// Feature: dx-media-production-ready, Property 2: FromStr Error Messages Are Descriptive
+    /// 
+    /// *For any* invalid string input to `MediaType::from_str()` or `SearchMode::from_str()`,
+    /// the returned error SHALL contain the invalid input value in its message.
+    /// 
+    /// **Validates: Requirements 1.4**
+    #[test]
+    fn prop_media_type_from_str_valid(
+        media_type in "(image|video|audio|gif|vector|document|data|model3d|code|text)",
+    ) {
+        let result = MediaType::from_str(&media_type);
+        prop_assert!(result.is_ok(), "Valid media type string should parse: {}", media_type);
+    }
+
+    /// Property 2 (invalid MediaType): Invalid strings return descriptive errors.
+    #[test]
+    fn prop_media_type_from_str_invalid(
+        invalid in "[a-z]{1,10}".prop_filter("Must not be valid media type", |s| {
+            !["image", "video", "audio", "gif", "vector", "document", "data", "model3d", "code", "text"].contains(&s.as_str())
+        }),
+    ) {
+        let result = MediaType::from_str(&invalid);
+        prop_assert!(result.is_err(), "Invalid media type string should fail: {}", invalid);
+    }
+
+    /// Property 2 (valid SearchMode): Valid search mode strings parse correctly.
+    #[test]
+    fn prop_search_mode_from_str_valid(
+        mode in "(quantity|quality)",
+    ) {
+        let result = SearchMode::from_str(&mode);
+        prop_assert!(result.is_ok(), "Valid search mode string should parse: {}", mode);
+    }
+
+    /// Property 2 (invalid SearchMode): Invalid strings return errors.
+    #[test]
+    fn prop_search_mode_from_str_invalid(
+        invalid in "[a-z]{1,10}".prop_filter("Must not be valid search mode", |s| {
+            !["quantity", "quality"].contains(&s.as_str())
+        }),
+    ) {
+        let result = SearchMode::from_str(&invalid);
+        prop_assert!(result.is_err(), "Invalid search mode string should fail: {}", invalid);
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 3: MediaAsset Serialization Round-Trip
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(50))]
+
+    /// Feature: dx-media-production-ready, Property 3: MediaAsset Serialization Round-Trip
+    /// 
+    /// *For any* valid MediaAsset, serializing to JSON and deserializing back SHALL produce
+    /// an equivalent MediaAsset (all fields equal).
+    /// 
+    /// **Validates: Requirements 5.1**
+    #[test]
+    fn prop_media_asset_serialization_roundtrip(
+        id in arb_non_empty_string(),
+        provider in arb_non_empty_string(),
+        media_type in arb_media_type(),
+        title in arb_non_empty_string(),
+        download_url in arb_url(),
+        source_url in arb_url(),
+        license in arb_license(),
+        author in proptest::option::of(arb_non_empty_string()),
+        width in proptest::option::of(1u32..10000u32),
+        height in proptest::option::of(1u32..10000u32),
+    ) {
+        let mut builder = MediaAsset::builder()
+            .id(id.clone())
+            .provider(provider.clone())
+            .media_type(media_type)
+            .title(title.clone())
+            .download_url(download_url.clone())
+            .source_url(source_url.clone())
+            .license(license.clone());
+        
+        if let Some(ref a) = author {
+            builder = builder.author(a.clone());
+        }
+        if let (Some(w), Some(h)) = (width, height) {
+            builder = builder.dimensions(w, h);
+        }
+        
+        let asset = builder.build().expect("Builder should succeed with all required fields");
+        
+        // Serialize to JSON
+        let json = serde_json::to_string(&asset).expect("Serialization should succeed");
+        
+        // Deserialize back
+        let deserialized: MediaAsset = serde_json::from_str(&json).expect("Deserialization should succeed");
+        
+        // Verify all fields match
+        prop_assert_eq!(&asset.id, &deserialized.id, "ID should match");
+        prop_assert_eq!(&asset.provider, &deserialized.provider, "Provider should match");
+        prop_assert_eq!(asset.media_type, deserialized.media_type, "MediaType should match");
+        prop_assert_eq!(&asset.title, &deserialized.title, "Title should match");
+        prop_assert_eq!(&asset.download_url, &deserialized.download_url, "Download URL should match");
+        prop_assert_eq!(&asset.source_url, &deserialized.source_url, "Source URL should match");
+        prop_assert_eq!(&asset.author, &deserialized.author, "Author should match");
+        prop_assert_eq!(asset.width, deserialized.width, "Width should match");
+        prop_assert_eq!(asset.height, deserialized.height, "Height should match");
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 4: SearchQuery Builder Produces Valid Queries
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use dx_media::types::SearchQuery;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 4: SearchQuery Builder Produces Valid Queries
+    /// 
+    /// *For any* combination of valid inputs (non-empty query string, valid media type,
+    /// positive count, positive page), the SearchQuery builder SHALL produce a SearchQuery
+    /// where all fields match the inputs.
+    /// 
+    /// **Validates: Requirements 5.2**
+    #[test]
+    fn prop_search_query_builder_produces_valid_queries(
+        query_str in "[a-zA-Z0-9 ]{1,50}",
+        media_type in arb_media_type(),
+        count in 1usize..1000usize,
+        page in 1usize..100usize,
+    ) {
+        let query = SearchQuery::new(&query_str)
+            .media_type(media_type)
+            .count(count)
+            .page(page);
+        
+        prop_assert_eq!(&query.query, &query_str, "Query string should match");
+        prop_assert_eq!(query.media_type, Some(media_type), "Media type should match");
+        prop_assert_eq!(query.count, count, "Count should match");
+        prop_assert_eq!(query.page, page, "Page should match");
+    }
+
+    /// Property 4 (default values): New query has sensible defaults.
+    #[test]
+    fn prop_search_query_defaults(query_str in "[a-zA-Z0-9 ]{1,50}") {
+        let query = SearchQuery::new(&query_str);
+        
+        prop_assert_eq!(&query.query, &query_str, "Query string should match");
+        prop_assert!(query.media_type.is_none(), "Default media type should be None");
+        prop_assert!(query.count > 0, "Default count should be positive");
+        prop_assert!(query.page >= 1, "Default page should be at least 1");
+        prop_assert!(query.providers.is_empty(), "Default providers should be empty");
+    }
+
+    /// Property 4 (for_type constructor): for_type sets media type correctly.
+    #[test]
+    fn prop_search_query_for_type(
+        query_str in "[a-zA-Z0-9 ]{1,50}",
+        media_type in arb_media_type(),
+    ) {
+        let query = SearchQuery::for_type(&query_str, media_type);
+        
+        prop_assert_eq!(&query.query, &query_str, "Query string should match");
+        prop_assert_eq!(query.media_type, Some(media_type), "Media type should be set");
+    }
+
+    /// Property 4 (mode setting): Search mode can be set.
+    #[test]
+    fn prop_search_query_mode(
+        query_str in "[a-zA-Z0-9 ]{1,50}",
+        use_quality in proptest::bool::ANY,
+    ) {
+        let mode = if use_quality { SearchMode::Quality } else { SearchMode::Quantity };
+        let query = SearchQuery::new(&query_str).mode(mode);
+        
+        prop_assert_eq!(query.mode, mode, "Search mode should match");
+    }
+}

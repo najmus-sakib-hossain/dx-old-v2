@@ -179,6 +179,9 @@ pub fn extract_text_to_file<P: AsRef<Path>>(
 
 /// Extract text as searchable PDF.
 pub fn extract_text_to_pdf<P: AsRef<Path>>(input: P, output: P) -> Result<ToolOutput> {
+    // Check for Tesseract dependency
+    check_tool_dependency("image::ocr")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 
@@ -208,6 +211,9 @@ pub fn extract_text_to_pdf<P: AsRef<Path>>(input: P, output: P) -> Result<ToolOu
 
 /// Extract text with HOCR output (includes position data).
 pub fn extract_text_hocr<P: AsRef<Path>>(input: P, output: P) -> Result<ToolOutput> {
+    // Check for Tesseract dependency
+    check_tool_dependency("image::ocr")?;
+
     let input_path = input.as_ref();
     let output_path = output.as_ref();
 
@@ -298,6 +304,9 @@ pub fn batch_extract<P: AsRef<Path>>(
 
 /// List available Tesseract languages.
 pub fn list_languages() -> Result<ToolOutput> {
+    // Check for Tesseract dependency
+    check_tool_dependency("image::ocr")?;
+
     let output = Command::new("tesseract").args(["--list-langs"]).output().map_err(|e| {
         DxError::Internal {
             message: format!("Failed to execute Tesseract: {}", e),
