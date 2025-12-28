@@ -6,7 +6,7 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
 
 ## Tasks
 
-- [-] 1. Set up benchmark suite structure and core utilities
+- [x] 1. Set up benchmark suite structure and core utilities
   - [x] 1.1 Create directory structure for benchmark suite
     - Create `benchmarks/dx-vs-bun/` with subdirectories for lib, suites, results, reports
     - Create placeholder files for main scripts
@@ -19,41 +19,41 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
     - Implement `Compare-Results` for winner determination
     - _Requirements: 1.5, 9.5, 9.6_
 
-  - [-] 1.3 Write property tests for statistics library
+  - [x] 1.3 Write property tests for statistics library
     - **Property 1: Statistics Calculation Correctness**
     - **Property 6: Confidence Interval Calculation**
     - **Validates: Requirements 1.5, 9.5**
 
-  - [ ] 1.4 Implement reporter library (`lib/reporter.ps1`)
+  - [x] 1.4 Implement reporter library (`lib/reporter.ps1`)
     - Implement `New-MarkdownReport` for human-readable output
     - Implement `New-JsonReport` for machine-readable output
     - Implement `New-AsciiChart` for visual comparisons
     - _Requirements: 7.1, 7.3, 14.1, 14.2_
 
-  - [ ] 1.5 Write property tests for reporter
+  - [x] 1.5 Write property tests for reporter
     - **Property 7: JSON Output Validity**
     - **Validates: Requirements 14.6**
 
-- [ ] 2. Implement main benchmark runner
-  - [ ] 2.1 Create main runner script (`run-all.ps1`)
+- [x] 2. Implement main benchmark runner
+  - [x] 2.1 Create main runner script (`run-all.ps1`)
     - Implement tool detection (DX, Bun)
     - Implement DX build automation
     - Implement suite orchestration
     - Implement system info collection
     - _Requirements: 8.2, 8.4, 7.4_
 
-  - [ ] 2.2 Write property tests for runner
+  - [x] 2.2 Write property tests for runner
     - **Property 2: Minimum Runs Guarantee**
     - **Property 3: Warmup Exclusion**
     - **Property 9: Benchmark Isolation**
     - **Validates: Requirements 1.4, 1.6, 9.3**
 
-- [ ] 3. Checkpoint - Core infrastructure complete
+- [x] 3. Checkpoint - Core infrastructure complete
   - Ensure statistics and reporter tests pass
   - Verify runner can detect tools and build DX
 
-- [ ] 4. Implement runtime benchmark suite
-  - [ ] 4.1 Create runtime fixtures
+- [-] 4. Implement runtime benchmark suite
+  - [-] 4.1 Create runtime fixtures
     - Create `fibonacci.js` for CPU-intensive benchmark
     - Create `json-parse.js` for JSON operations
     - Create `async-concurrent.js` for async benchmarks
