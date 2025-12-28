@@ -311,7 +311,7 @@ This implementation plan addresses 24 requirements to achieve production readine
     - Send complete HTTP response
     - _Requirements: 13.5_
 
-- [-] 14. Implement HMR
+- [x] 14. Implement HMR
   - [x] 14.1 Implement module.hot.accept
     - Register accept handlers
     - _Requirements: 14.1_
@@ -334,13 +334,13 @@ This implementation plan addresses 24 requirements to achieve production readine
     - **Property 20: HMR Handler Ordering**
     - **Validates: Requirements 14.5**
 
-- [-] 15. Checkpoint - Verify bundler and HMR work
+- [x] 15. Checkpoint - Verify bundler and HMR work
   - Test watch mode and HMR
   - Ensure all tests pass, ask the user if questions arise
 
 
-- [ ] 16. Implement Module Resolution
-  - [ ] 16.1 Implement AST-based import parsing
+- [-] 16. Implement Module Resolution
+  - [-] 16.1 Implement AST-based import parsing
     - Use proper parser, not string search
     - _Requirements: 15.1_
   - [ ] 16.2 Implement actual module compilation

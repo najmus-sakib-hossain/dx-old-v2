@@ -131,7 +131,7 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
   - SvglReader: loads 912 SVGL brand icons
   - Tests pass for reader functionality
 
-- [-] 11. Update Framework Component Generation
+- [x] 11. Update Framework Component Generation
   - [x] 11.1 Move and update `src/converters/utils.rs` to `src/components.rs`
     - Add `to_svg()` method to Icon struct
     - Update `to_react_component()` to work with new Icon struct
@@ -143,16 +143,16 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Ensure proper escaping of special characters
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
 
-  - [-] 11.2 Write property test for framework component body inclusion
+  - [x] 11.2 Write property test for framework component body inclusion
     - **Property 9: Framework Component Body Inclusion**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7**
 
-  - [ ] 11.3 Write property test for special character escaping
+  - [x] 11.3 Write property test for special character escaping
     - **Property 10: Special Character Escaping**
     - **Validates: Requirements 7.8**
 
-- [ ] 12. Update Public API
-  - [ ] 12.1 Update `src/lib.rs` with new module structure
+- [x] 12. Update Public API
+  - [x] 12.1 Update `src/lib.rs` with new module structure
     - Export `IconReader`, `SvglReader` as primary APIs
     - Export `Icon`, `IconSet`, `IconSetInfo`, `IconRegistry` types
     - Export `IconError` and `Result` types
@@ -160,8 +160,8 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Remove old FlatBuffers exports
     - _Requirements: 5.1, 5.2, 5.3, 9.1_
 
-- [ ] 13. Write Size Reduction Test
-  - [ ] 13.1 Write property test for size reduction
+- [-] 13. Write Size Reduction Test
+  - [-] 13.1 Write property test for size reduction
     - **Property 3: Size Reduction**
     - **Validates: Requirements 2.3**
 
