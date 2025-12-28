@@ -6,7 +6,7 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
 
 ## Tasks
 
-- [ ] 1. Set up CLI command module structure
+- [-] 1. Set up CLI command module structure
   - [ ] 1.1 Create icon commands module in crates/cli/src/commands/icon.rs
     - Define IconCommands enum with Search, List, Get, Samples, Component, Stats variants
     - Add OutputFormat and Framework enums

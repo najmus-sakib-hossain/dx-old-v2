@@ -14,19 +14,16 @@ mod commands;
 
 #[derive(Parser)]
 #[command(name = "dx")]
-#[command(about = "DX Package Manager - 125x faster than Bun")]
-#[command(long_about = "DX Package Manager - The World's Fastest Package Manager
+#[command(about = "DX Package Manager - Fast npm-compatible package manager")]
+#[command(long_about = "DX Package Manager
 
-PERFORMANCE:
-  • 125x faster warm installs (2.8ms vs Bun's 345ms)
-  • 88x faster multi-package installs
-  • 2.1x faster cold installs
-
-ARCHITECTURE:
-  • O(1) pre-built layout caching
-  • Binary package format (.dxp)
+FEATURES:
+  • O(1) cached installs via pre-built layouts
   • Content-addressable storage
   • Hardlink/reflink extraction
+  • Workspace support
+  • Private registry authentication
+  • Lifecycle scripts
 
 For more information, visit: https://github.com/dx-tools/dx-javascript")]
 #[command(version)]
@@ -237,8 +234,8 @@ async fn main() -> Result<()> {
             commands::dlx::run(&package, &args, cli.verbose).await?;
         }
         Commands::Version => {
-            println!("dx v3.0.0 (Binary Dawn Edition)");
-            println!("3x faster than Bun - Made with ⚡ by Dx");
+            println!("dx v3.0.0");
+            println!("Fast npm-compatible package manager");
         }
     }
 

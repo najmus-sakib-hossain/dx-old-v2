@@ -20,7 +20,7 @@ gpu = ["dep:wgpu"]
 full = ["simd", "io_uring", "gpu"]
 
 [dependencies]
-# OXC - Fastest JavaScript/TypeScript parser
+# OXC - JavaScript/TypeScript parser
 oxc_parser = "0.49"
 oxc_ast = "0.49"
 oxc_span = "0.49"

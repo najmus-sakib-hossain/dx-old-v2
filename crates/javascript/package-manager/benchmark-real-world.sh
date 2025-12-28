@@ -79,7 +79,7 @@ NPM_TIME=$(run_test "npm" "npm install --silent" "npm cache clean --force")
 
 # Test bun
 echo "════════════════════════════════════════════════════════════════"
-echo "2️⃣  Bun (current fastest)"
+echo "2️⃣  Bun"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 if command -v bun &> /dev/null; then

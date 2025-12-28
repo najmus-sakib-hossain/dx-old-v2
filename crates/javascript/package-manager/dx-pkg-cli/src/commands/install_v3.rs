@@ -1,14 +1,12 @@
-//! # DX Package Manager v3.0 - The Binary Dawn
+//! # DX Package Manager v3.0
 //!
-//! ## 5 Game-Changing Innovations for 3x Faster Cold Install
+//! ## Optimizations
 //!
-//! 1. **CPRI** (Registry Index) - Local resolution, 0 network calls (160x faster)
-//! 2. **Speculative Pipeline** - Overlap resolution + downloads (saves 400ms)
-//! 3. **Parallel HTTP/2** - 64 concurrent connections (3x faster downloads)
-//! 4. **SIMD Extraction** - AVX2 gzip + parallel writes (3.6x faster)
-//! 5. **Reflink Install** - Copy-on-write linking (10x faster)
-//!
-//! Target: 2300ms → 470ms (4.9x faster than Bun!)
+//! 1. **CPRI** (Registry Index) - Local resolution, reduced network calls
+//! 2. **Speculative Pipeline** - Overlap resolution + downloads
+//! 3. **Parallel HTTP/2** - Concurrent connections
+//! 4. **SIMD Extraction** - AVX2 gzip + parallel writes
+//! 5. **Reflink Install** - Copy-on-write linking
 
 use anyhow::{Context, Result};
 use std::collections::HashMap;
@@ -32,17 +30,15 @@ struct PackageJson {
     dev_dependencies: HashMap<String, String>,
 }
 
-/// Ultimate optimized cold install (v3.0)
+/// Optimized cold install (v3.0)
 pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
     let total_start = Instant::now();
 
-    println!("⚡ DX Package Manager v3.0 - Binary Dawn Edition");
-    println!("🚀 Target: 3x faster than Bun cold install");
+    println!("⚡ DX Package Manager v3.0");
     println!();
 
     // ═══════════════════════════════════════════════════════════════
-    // PHASE 1: Registry Index (INNOVATION #1 - CPRI)
-    // Target: 5ms (vs 800ms network resolution)
+    // PHASE 1: Registry Index
     // ═══════════════════════════════════════════════════════════════
 
     println!("📦 Phase 1: Loading registry index...");
@@ -83,14 +79,13 @@ pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
     println!("   📋 {} dependencies declared", manifest_deps.len());
 
     // ═══════════════════════════════════════════════════════════════
-    // PHASE 2: Speculative Pipeline (INNOVATIONS #2 + #3)
-    // - Speculative: Resolution + Download overlap
-    // - Parallel HTTP/2: 64 concurrent connections
-    // Target: 400ms (vs 2000ms sequential)
+    // PHASE 2: Speculative Pipeline
+    // - Resolution + Download overlap
+    // - Parallel HTTP/2 connections
     // ═══════════════════════════════════════════════════════════════
 
     println!();
-    println!("🌐 Phase 2: Speculative resolution + parallel download...");
+    println!("🌐 Phase 2: Resolution + parallel download...");
     let phase2_start = Instant::now();
 
     let pipeline = SpeculativePipeline::new(index)?;
@@ -104,14 +99,13 @@ pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
     );
 
     // ═══════════════════════════════════════════════════════════════
-    // PHASE 3: SIMD Extraction (INNOVATION #4)
+    // PHASE 3: SIMD Extraction
     // - AVX2 gzip decompression
     // - Parallel file writes
-    // Target: 55ms (vs 200ms standard)
     // ═══════════════════════════════════════════════════════════════
 
     println!();
-    println!("📂 Phase 3: SIMD extraction (AVX2 + parallel)...");
+    println!("📂 Phase 3: Extraction (SIMD + parallel)...");
     let phase3_start = Instant::now();
 
     let nm = std::env::current_dir()?.join("node_modules");
@@ -131,9 +125,8 @@ pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
     );
 
     // ═══════════════════════════════════════════════════════════════
-    // PHASE 4: Reflink Install (INNOVATION #5)
+    // PHASE 4: Reflink Install
     // - Copy-on-write linking
-    // Target: 10ms (vs 100ms copying)
     // ═══════════════════════════════════════════════════════════════
 
     // Note: For npm packages, we extract directly to node_modules,
@@ -186,23 +179,6 @@ pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
         "║  └─ Lock file:        {:.2} ms                          ║",
         phase5_time.as_secs_f64() * 1000.0
     );
-    println!("║                                                           ║");
-
-    // Calculate speedup vs Bun (2300ms baseline)
-    let bun_baseline = 2300.0;
-    let speedup = bun_baseline / total_ms;
-
-    println!("║  🚀 Speedup vs Bun:   {:.1}x faster                     ║", speedup);
-    println!("║                                                           ║");
-
-    if speedup >= 3.0 {
-        println!("║  ✅ TARGET ACHIEVED: 3x faster than Bun! 🎉            ║");
-    } else if speedup >= 2.0 {
-        println!("║  💪 Great performance: {}x faster than Bun!           ║", speedup as u32);
-    } else {
-        println!("║  📊 Competitive: {:.1}x faster than Bun               ║", speedup);
-    }
-
     println!("║                                                           ║");
     println!("╚══════════════════════════════════════════════════════════╝");
 
@@ -260,9 +236,6 @@ pub async fn benchmark_v3(runs: usize) -> Result<()> {
     println!("║  Average: {:.2} ms                                      ║", avg);
     println!("║  Min:     {:.2} ms                                      ║", min);
     println!("║  Max:     {:.2} ms                                      ║", max);
-    println!("║                                                           ║");
-    println!("║  Bun baseline: 2300 ms                                    ║");
-    println!("║  Speedup:      {:.1}x faster                             ║", 2300.0 / avg);
     println!("║                                                           ║");
     println!("╚══════════════════════════════════════════════════════════╝");
 
