@@ -353,6 +353,12 @@ export function disposeDiagnosticsProvider(): void {
         diagnosticCollection = undefined;
     }
 
+    if (dxmDiagnosticCollection) {
+        dxmDiagnosticCollection.clear();
+        dxmDiagnosticCollection.dispose();
+        dxmDiagnosticCollection = undefined;
+    }
+
     for (const disposable of disposables) {
         disposable.dispose();
     }

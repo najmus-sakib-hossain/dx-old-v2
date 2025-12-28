@@ -7,6 +7,7 @@ pub mod cli_props;
 pub mod compat_props;
 pub mod context_props;
 pub mod dispatch_props;
+pub mod jsonrpc_props;
 pub mod mcp_props;
 pub mod memory_props;
 pub mod multiplex_props;

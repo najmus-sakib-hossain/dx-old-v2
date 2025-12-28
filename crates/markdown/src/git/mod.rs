@@ -29,6 +29,9 @@ pub mod init;
 pub mod smudge;
 pub mod sync;
 
+#[cfg(test)]
+mod integration_tests;
+
 // Re-export main types
 pub use clean::{CleanFilter, FilterError};
 pub use detect::{detect_format, DetectedFormat};
