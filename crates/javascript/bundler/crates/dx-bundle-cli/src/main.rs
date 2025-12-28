@@ -337,12 +337,112 @@ async fn bundle_command(
 }
 
 async fn watch_and_rebuild(
-    _entries: Vec<PathBuf>,
-    _output: PathBuf,
-    _config: BundleConfig,
+    entries: Vec<PathBuf>,
+    output: PathBuf,
+    config: BundleConfig,
 ) -> anyhow::Result<()> {
-    // TODO: Implement watch mode with file system notifications
-    println!("Watch mode not yet implemented");
+    use dx_bundle_core::{FileWatcher, WatchConfig};
+    use std::collections::HashSet;
+    
+    let watch_config = WatchConfig::default();
+    let mut watcher = FileWatcher::new(watch_config)?;
+    
+    // Watch entry directories
+    let mut watched_dirs: HashSet<PathBuf> = HashSet::new();
+    for entry in &entries {
+        if let Some(parent) = entry.parent() {
+            let dir = if parent.as_os_str().is_empty() {
+                PathBuf::from(".")
+            } else {
+                parent.to_path_buf()
+            };
+            if !watched_dirs.contains(&dir) {
+                watcher.watch(&dir)?;
+                watched_dirs.insert(dir.clone());
+                println!("👀 Watching: {}", dir.display());
+            }
+        }
+    }
+    
+    // Also watch src directory if it exists
+    let src_dir = PathBuf::from("src");
+    if src_dir.exists() && !watched_dirs.contains(&src_dir) {
+        watcher.watch(&src_dir)?;
+        watched_dirs.insert(src_dir.clone());
+        println!("👀 Watching: {}", src_dir.display());
+    }
+    
+    println!("\n⏳ Waiting for changes...\n");
+    
+    loop {
+        let changed = watcher.wait_for_changes();
+        
+        if changed.is_empty() {
+            continue;
+        }
+        
+        println!("\n🔄 Changes detected:");
+        for path in &changed {
+            println!("   └─ {}", path.display());
+        }
+        
+        let rebuild_start = Instant::now();
+        
+        // Rebuild
+        match do_rebuild(&entries, &output, &config).await {
+            Ok(()) => {
+                let rebuild_time = rebuild_start.elapsed();
+                println!("✅ Rebuild complete in {:.2}ms\n", rebuild_time.as_secs_f64() * 1000.0);
+                println!("⏳ Waiting for changes...\n");
+            }
+            Err(e) => {
+                println!("❌ Rebuild failed: {}\n", e);
+                println!("⏳ Waiting for changes (fix errors and save)...\n");
+            }
+        }
+    }
+}
+
+async fn do_rebuild(
+    entries: &[PathBuf],
+    output: &PathBuf,
+    config: &BundleConfig,
+) -> anyhow::Result<()> {
+    // Initialize cache
+    let cache = if config.cache {
+        match WarmCache::load(config.cache_dir.clone()) {
+            Ok(c) => Some(c),
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
+    
+    // Bundle
+    let bundler = SpeculativeBundler::new(config.clone(), cache.clone());
+    let parallel_opts = ParallelOptions {
+        threads: if config.threads == 0 { num_cpus::get() } else { config.threads },
+        speculative: true,
+        max_parallel: 128,
+    };
+    
+    let result = bundler.bundle(entries, &parallel_opts)?;
+    
+    // Emit
+    let emitter = BundleEmitter::new(config);
+    let output_content = emitter.emit(&result.modules)?;
+    
+    // Write
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(output, &output_content)?;
+    
+    // Update cache
+    if let Some(ref cache) = cache {
+        cache.flush().ok();
+    }
+    
     Ok(())
 }
 

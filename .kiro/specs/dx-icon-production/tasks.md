@@ -80,8 +80,8 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Property tests for abbreviated keys
     - Property tests for registry completeness
 
-- [ ] 7. Update Build Script
-  - [ ] 7.1 Rewrite `build.rs` to use DX Serializer
+- [-] 7. Update Build Script
+  - [-] 7.1 Rewrite `build.rs` to use DX Serializer
     - Remove FlatBuffers compilation code
     - Implement JSON icon set processing with DX conversion
     - Implement SVG file processing with DX conversion

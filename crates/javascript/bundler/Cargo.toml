@@ -48,6 +48,9 @@ bytemuck = { version = "1.21", features = ["derive"] }
 # Async
 tokio = { version = "1.42", features = ["full"] }
 
+# File watching
+notify = "6.1"
+
 # CLI
 clap = { version = "4.5", features = ["derive"] }
 

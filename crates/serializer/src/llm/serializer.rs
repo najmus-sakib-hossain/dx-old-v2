@@ -101,10 +101,15 @@ impl LlmSerializer {
         }
 
         // Create references for repeated strings
+        // Limit to 702 references (A-Z, AA-ZZ) to avoid overflow
         let mut refs = HashMap::new();
-        let mut ref_counter = 0u8;
+        let mut ref_counter = 0u16;
+        const MAX_REFS: u16 = 702; // 26 + 26*26
 
         for (string, count) in string_counts {
+            if ref_counter >= MAX_REFS {
+                break;
+            }
             if string.len() >= self.min_ref_length && count >= self.min_ref_count {
                 // Generate reference key (A, B, C, ... Z, AA, AB, ...)
                 let key = self.generate_ref_key(ref_counter);
@@ -132,11 +137,13 @@ impl LlmSerializer {
     }
 
     /// Generate a reference key from a counter
-    fn generate_ref_key(&self, n: u8) -> String {
+    fn generate_ref_key(&self, n: u16) -> String {
         if n < 26 {
-            ((b'A' + n) as char).to_string()
+            ((b'A' + n as u8) as char).to_string()
         } else {
-            format!("{}{}", ((b'A' + (n / 26) - 1) as char), ((b'A' + (n % 26)) as char))
+            let first = ((n / 26) - 1) as u8;
+            let second = (n % 26) as u8;
+            format!("{}{}", ((b'A' + first) as char), ((b'A' + second) as char))
         }
     }
 
