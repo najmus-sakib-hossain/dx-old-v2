@@ -58,20 +58,27 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - **Property 4: Abbreviated Keys in Output**
     - **Validates: Requirements 2.5**
 
-- [ ] 5. Implement Registry
-  - [ ] 5.1 Create `src/registry.rs` with registry functions
+- [x] 5. Implement Registry
+  - [x] 5.1 Create `src/registry.rs` with registry functions
     - Implement `registry_to_document()` - convert IconRegistry to DxDocument
     - Implement `document_to_registry()` - convert DxDocument to IconRegistry
     - Implement `registry_to_llm()` and `registry_to_machine()`
     - Implement `llm_to_registry()` and `machine_to_registry()`
     - _Requirements: 3.1, 3.3_
+    - Note: Registry functions implemented in `src/dx_format.rs`
 
-  - [ ] 5.2 Write property test for registry completeness
+  - [x] 5.2 Write property test for registry completeness
     - **Property 5: Registry Completeness**
     - **Validates: Requirements 3.1, 3.3**
 
-- [ ] 6. Checkpoint - Core Conversion Working
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 6. Checkpoint - Core Conversion Working
+  - All 28 tests pass including:
+    - Model tests (JSON round-trip)
+    - Error handling tests
+    - DX format conversion tests (LLM and Machine)
+    - Property tests for SVG body preservation
+    - Property tests for abbreviated keys
+    - Property tests for registry completeness
 
 - [ ] 7. Update Build Script
   - [ ] 7.1 Rewrite `build.rs` to use DX Serializer
