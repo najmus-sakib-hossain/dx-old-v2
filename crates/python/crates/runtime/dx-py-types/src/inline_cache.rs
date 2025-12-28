@@ -1,7 +1,7 @@
 //! Monomorphic inline cache for type prediction
 
 use dx_py_jit::profile::PyType;
-use std::sync::atomic::{AtomicU8, AtomicU32, AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicU8, Ordering};
 
 /// Cache state
 #[repr(u8)]
@@ -57,7 +57,7 @@ impl InlineCache {
             specialized_code: AtomicPtr::new(std::ptr::null_mut()),
         }
     }
-    
+
     /// Fast path lookup
     ///
     /// Returns the specialized code pointer if the type matches,
@@ -65,7 +65,7 @@ impl InlineCache {
     #[inline(always)]
     pub fn lookup(&self, obj_type: PyType) -> Option<*const u8> {
         let cached = self.cached_type.load(Ordering::Relaxed);
-        
+
         if cached == obj_type as u8 {
             self.hits.fetch_add(1, Ordering::Relaxed);
             let code = self.specialized_code.load(Ordering::Acquire);
@@ -73,15 +73,15 @@ impl InlineCache {
                 return Some(code as *const u8);
             }
         }
-        
+
         self.misses.fetch_add(1, Ordering::Relaxed);
         None
     }
-    
+
     /// Update cache with a new type observation
     pub fn update(&self, obj_type: PyType, code: *const u8) {
         let state = CacheState::from_u8(self.state.load(Ordering::Relaxed));
-        
+
         match state {
             CacheState::Uninitialized => {
                 // First observation - become monomorphic
@@ -101,12 +101,12 @@ impl InlineCache {
             }
         }
     }
-    
+
     /// Get the current cache state
     pub fn state(&self) -> CacheState {
         CacheState::from_u8(self.state.load(Ordering::Relaxed))
     }
-    
+
     /// Get the cached type (if monomorphic)
     pub fn cached_type(&self) -> Option<PyType> {
         if self.state() == CacheState::Monomorphic {
@@ -115,25 +115,29 @@ impl InlineCache {
             None
         }
     }
-    
+
     /// Get hit count
     pub fn hit_count(&self) -> u32 {
         self.hits.load(Ordering::Relaxed)
     }
-    
+
     /// Get miss count
     pub fn miss_count(&self) -> u32 {
         self.misses.load(Ordering::Relaxed)
     }
-    
+
     /// Get hit rate (0.0 to 1.0)
     pub fn hit_rate(&self) -> f64 {
         let hits = self.hits.load(Ordering::Relaxed) as f64;
         let misses = self.misses.load(Ordering::Relaxed) as f64;
         let total = hits + misses;
-        if total > 0.0 { hits / total } else { 0.0 }
+        if total > 0.0 {
+            hits / total
+        } else {
+            0.0
+        }
     }
-    
+
     /// Reset the cache
     pub fn reset(&self) {
         self.cached_type.store(PyType::Unknown as u8, Ordering::Relaxed);
@@ -142,7 +146,7 @@ impl InlineCache {
         self.misses.store(0, Ordering::Relaxed);
         self.specialized_code.store(std::ptr::null_mut(), Ordering::Release);
     }
-    
+
     /// Transition to megamorphic state
     pub fn go_megamorphic(&self) {
         self.state.store(CacheState::Megamorphic as u8, Ordering::Release);
@@ -159,7 +163,7 @@ impl Default for InlineCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_inline_cache_new() {
         let cache = InlineCache::new();
@@ -167,50 +171,50 @@ mod tests {
         assert_eq!(cache.hit_count(), 0);
         assert_eq!(cache.miss_count(), 0);
     }
-    
+
     #[test]
     fn test_inline_cache_monomorphic() {
         let cache = InlineCache::new();
         let code = 0x1234 as *const u8;
-        
+
         cache.update(PyType::Int, code);
-        
+
         assert_eq!(cache.state(), CacheState::Monomorphic);
         assert_eq!(cache.cached_type(), Some(PyType::Int));
-        
+
         // Lookup should hit
         assert_eq!(cache.lookup(PyType::Int), Some(code));
         assert_eq!(cache.hit_count(), 1);
-        
+
         // Different type should miss
         assert_eq!(cache.lookup(PyType::Float), None);
         assert_eq!(cache.miss_count(), 1);
     }
-    
+
     #[test]
     fn test_inline_cache_polymorphic_transition() {
         let cache = InlineCache::new();
-        
+
         cache.update(PyType::Int, std::ptr::null());
         assert_eq!(cache.state(), CacheState::Monomorphic);
-        
+
         cache.update(PyType::Float, std::ptr::null());
         assert_eq!(cache.state(), CacheState::Polymorphic);
     }
-    
+
     #[test]
     fn test_hit_rate() {
         let cache = InlineCache::new();
         let code = 0x1234 as *const u8;
-        
+
         cache.update(PyType::Int, code);
-        
+
         // 3 hits, 1 miss
         cache.lookup(PyType::Int);
         cache.lookup(PyType::Int);
         cache.lookup(PyType::Int);
         cache.lookup(PyType::Float);
-        
+
         assert!((cache.hit_rate() - 0.75).abs() < 0.01);
     }
 }

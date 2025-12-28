@@ -59,10 +59,7 @@ impl ReactorError {
 
     /// Check if this error is recoverable (can retry)
     pub fn is_recoverable(&self) -> bool {
-        matches!(
-            self,
-            ReactorError::SubmissionQueueFull | ReactorError::Timeout
-        )
+        matches!(self, ReactorError::SubmissionQueueFull | ReactorError::Timeout)
     }
 
     /// Check if this error indicates the reactor is unusable

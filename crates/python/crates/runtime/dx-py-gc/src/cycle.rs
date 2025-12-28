@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 pub trait Traceable: Send + Sync {
     /// Iterate over all references held by this object
     fn trace(&self, tracer: &mut dyn FnMut(usize));
-    
+
     /// Get the reference count marker
     fn get_marker(&self) -> &CycleMarker;
 }
@@ -46,7 +46,7 @@ impl CycleMarker {
             buffered_count: AtomicUsize::new(0),
         }
     }
-    
+
     pub fn color(&self) -> Color {
         match self.color.load(Ordering::SeqCst) {
             0 => Color::White,
@@ -56,15 +56,15 @@ impl CycleMarker {
             _ => Color::White,
         }
     }
-    
+
     pub fn set_color(&self, color: Color) {
         self.color.store(color as u8, Ordering::SeqCst);
     }
-    
+
     pub fn buffered_count(&self) -> usize {
         self.buffered_count.load(Ordering::SeqCst)
     }
-    
+
     pub fn set_buffered_count(&self, count: usize) {
         self.buffered_count.store(count, Ordering::SeqCst);
     }
@@ -104,7 +104,7 @@ impl CycleDetector {
             cycles_detected: AtomicUsize::new(0),
         }
     }
-    
+
     /// Add a potential cycle root
     ///
     /// Called when an object's reference count is decremented but doesn't reach 0.
@@ -117,7 +117,7 @@ impl CycleDetector {
         (*obj).get_marker().set_color(Color::Purple);
         self.roots.push(obj as usize);
     }
-    
+
     /// Run concurrent cycle detection
     ///
     /// Uses parallel tracing with work stealing for scalability.
@@ -127,22 +127,22 @@ impl CycleDetector {
         if self.detecting.swap(true, Ordering::SeqCst) {
             return 0;
         }
-        
+
         // Phase 1: Mark roots
         self.mark_roots();
-        
+
         // Phase 2: Scan (parallel)
         self.scan_parallel(num_workers);
-        
+
         // Phase 3: Collect white objects (they are garbage)
         let collected = self.collect_cycles();
-        
+
         self.detecting.store(false, Ordering::SeqCst);
         self.cycles_detected.fetch_add(collected, Ordering::SeqCst);
-        
+
         collected
     }
-    
+
     /// Mark phase: process roots and mark gray
     fn mark_roots(&self) {
         while let Some(root_addr) = self.roots.pop() {
@@ -151,20 +151,18 @@ impl CycleDetector {
             self.work_queue.push(root_addr);
         }
     }
-    
+
     /// Parallel scan phase using work stealing
     fn scan_parallel(&self, num_workers: usize) {
-        let workers: Vec<Worker<usize>> = (0..num_workers)
-            .map(|_| Worker::new_fifo())
-            .collect();
-        
+        let workers: Vec<Worker<usize>> = (0..num_workers).map(|_| Worker::new_fifo()).collect();
+
         let stealers: Vec<_> = workers.iter().map(|w| w.stealer()).collect();
-        
+
         std::thread::scope(|s| {
             for (i, worker) in workers.into_iter().enumerate() {
                 let work_queue = &self.work_queue;
                 let stealers = &stealers;
-                
+
                 s.spawn(move || {
                     loop {
                         // Try local queue first
@@ -172,7 +170,7 @@ impl CycleDetector {
                             // In real impl: unsafe { self.scan_object(obj_addr) };
                             continue;
                         }
-                        
+
                         // Try global queue
                         match work_queue.steal() {
                             Steal::Success(_obj_addr) => {
@@ -182,14 +180,14 @@ impl CycleDetector {
                             Steal::Empty => {}
                             Steal::Retry => continue,
                         }
-                        
+
                         // Try stealing from other workers
                         let mut stolen = false;
                         for (j, stealer) in stealers.iter().enumerate() {
                             if j == i {
                                 continue;
                             }
-                            
+
                             match stealer.steal() {
                                 Steal::Success(_obj_addr) => {
                                     // In real impl: unsafe { self.scan_object(obj_addr) };
@@ -199,7 +197,7 @@ impl CycleDetector {
                                 _ => {}
                             }
                         }
-                        
+
                         if !stolen {
                             // No more work
                             break;
@@ -209,24 +207,24 @@ impl CycleDetector {
             }
         });
     }
-    
+
     /// Collect white objects (garbage)
     fn collect_cycles(&self) -> usize {
         // In a real implementation, this would deallocate white objects
         // For now, we just count them
         0
     }
-    
+
     /// Get the total number of cycles detected
     pub fn total_cycles_detected(&self) -> usize {
         self.cycles_detected.load(Ordering::SeqCst)
     }
-    
+
     /// Check if detection is currently in progress
     pub fn is_detecting(&self) -> bool {
         self.detecting.load(Ordering::SeqCst)
     }
-    
+
     /// Get the number of pending roots
     pub fn pending_roots(&self) -> usize {
         self.roots.len()
@@ -243,12 +241,12 @@ impl Default for CycleDetector {
 mod tests {
     use super::*;
     use std::sync::Arc;
-    
+
     struct TestNode {
         marker: CycleMarker,
         children: Vec<Arc<TestNode>>,
     }
-    
+
     impl TestNode {
         fn new() -> Arc<Self> {
             Arc::new(Self {
@@ -257,51 +255,51 @@ mod tests {
             })
         }
     }
-    
+
     impl Traceable for TestNode {
         fn trace(&self, tracer: &mut dyn FnMut(usize)) {
             for child in &self.children {
                 tracer(Arc::as_ptr(child) as usize);
             }
         }
-        
+
         fn get_marker(&self) -> &CycleMarker {
             &self.marker
         }
     }
-    
+
     #[test]
     fn test_cycle_detector_creation() {
         let detector = CycleDetector::new();
         assert!(!detector.is_detecting());
         assert_eq!(detector.pending_roots(), 0);
     }
-    
+
     #[test]
     fn test_cycle_marker() {
         let marker = CycleMarker::new();
-        
+
         assert_eq!(marker.color(), Color::White);
-        
+
         marker.set_color(Color::Gray);
         assert_eq!(marker.color(), Color::Gray);
-        
+
         marker.set_color(Color::Black);
         assert_eq!(marker.color(), Color::Black);
-        
+
         marker.set_buffered_count(5);
         assert_eq!(marker.buffered_count(), 5);
     }
-    
+
     #[test]
     fn test_add_root() {
         let detector = CycleDetector::new();
         let node = TestNode::new();
-        
+
         unsafe {
             detector.add_root(Arc::as_ptr(&node));
         }
-        
+
         assert_eq!(detector.pending_roots(), 1);
     }
 }

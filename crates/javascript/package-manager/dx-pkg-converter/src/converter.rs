@@ -2,12 +2,11 @@
 //! Converts npm .tgz tarballs to DXP binary format
 //! This is where we gain performance - convert once, use forever!
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use flate2::read::GzDecoder;
 use lz4_flex::compress_prepend_size;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use tar::Archive;
 

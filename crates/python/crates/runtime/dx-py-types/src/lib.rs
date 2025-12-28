@@ -6,12 +6,12 @@
 //! - Type predictor with statistics
 //! - Deoptimization handler
 
+pub mod deopt;
 pub mod inline_cache;
 pub mod pic;
 pub mod predictor;
-pub mod deopt;
 
-pub use inline_cache::{InlineCache, CacheState};
+pub use deopt::DeoptHandler;
+pub use inline_cache::{CacheState, InlineCache};
 pub use pic::PolymorphicInlineCache;
 pub use predictor::TypePredictor;
-pub use deopt::DeoptHandler;

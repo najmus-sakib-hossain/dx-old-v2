@@ -22,7 +22,7 @@ pub struct DpmHeader {
     pub flags: DpmFlags,
     /// Reserved for alignment
     pub _reserved: u32,
-    
+
     // Section offsets
     /// Import table offset
     pub imports_offset: u32,
@@ -38,7 +38,7 @@ pub struct DpmHeader {
     pub type_annotations_offset: u32,
     /// Module initialization bytecode offset
     pub init_bytecode_offset: u32,
-    
+
     // Counts
     /// Number of imports
     pub imports_count: u32,
@@ -46,7 +46,7 @@ pub struct DpmHeader {
     pub exports_count: u32,
     /// Perfect hash seed for export lookup
     pub export_hash_seed: u32,
-    
+
     /// BLAKE3 content hash for integrity
     pub content_hash: [u8; 32],
 }
@@ -71,12 +71,12 @@ impl DpmHeader {
             content_hash: [0u8; 32],
         }
     }
-    
+
     #[inline]
     pub fn validate_magic(&self) -> bool {
         self.magic == DPM_MAGIC
     }
-    
+
     pub fn validate(&self) -> Result<(), DpmError> {
         if !self.validate_magic() {
             return Err(DpmError::InvalidMagic);
@@ -86,7 +86,7 @@ impl DpmHeader {
         }
         Ok(())
     }
-    
+
     pub const fn size() -> usize {
         std::mem::size_of::<Self>()
     }
@@ -188,25 +188,25 @@ impl ExportKind {
 pub enum DpmError {
     #[error("Invalid magic bytes - not a DPM file")]
     InvalidMagic,
-    
+
     #[error("Unsupported DPM version: {0}")]
     UnsupportedVersion(u32),
-    
+
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
-    
+
     #[error("Hash mismatch - file may be corrupted")]
     HashMismatch,
-    
+
     #[error("Invalid section offset")]
     InvalidOffset,
-    
+
     #[error("Symbol not found: {0}")]
     SymbolNotFound(String),
-    
+
     #[error("Compilation error: {0}")]
     CompileError(String),
-    
+
     #[error("Perfect hash construction failed")]
     PerfectHashFailed,
 }
@@ -214,17 +214,17 @@ pub enum DpmError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_header_alignment() {
         assert_eq!(std::mem::align_of::<DpmHeader>(), 64);
     }
-    
+
     #[test]
     fn test_magic_validation() {
         let header = DpmHeader::new();
         assert!(header.validate_magic());
-        
+
         let mut bad = header;
         bad.magic = *b"BAD\x00";
         assert!(!bad.validate_magic());

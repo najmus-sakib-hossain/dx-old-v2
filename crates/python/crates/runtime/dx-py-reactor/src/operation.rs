@@ -305,10 +305,16 @@ mod tests {
     fn test_multishot() {
         #[cfg(unix)]
         {
-            let op = IoOperation::AcceptMulti { fd: 5, user_data: 1 };
+            let op = IoOperation::AcceptMulti {
+                fd: 5,
+                user_data: 1,
+            };
             assert!(op.is_multishot());
 
-            let op = IoOperation::Accept { fd: 5, user_data: 1 };
+            let op = IoOperation::Accept {
+                fd: 5,
+                user_data: 1,
+            };
             assert!(!op.is_multishot());
         }
     }

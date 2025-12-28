@@ -1,7 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use dx_pkg_core::{DxpHeader, Error, Result};
 use memmap2::Mmap;
-use std::collections::HashMap;
 
 /// File index entry (24 bytes)
 #[repr(C, packed)]

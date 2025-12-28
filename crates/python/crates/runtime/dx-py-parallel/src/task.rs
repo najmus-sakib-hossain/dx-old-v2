@@ -37,7 +37,7 @@ impl Task {
             priority: TaskPriority::Normal,
         }
     }
-    
+
     /// Create a new task with specified priority
     pub fn with_priority<F, R>(f: F, priority: TaskPriority) -> Self
     where
@@ -49,7 +49,7 @@ impl Task {
             priority,
         }
     }
-    
+
     /// Execute the task and return the result
     pub fn execute(self) -> Box<dyn Any + Send> {
         (self.work)()
@@ -65,12 +65,12 @@ impl<T> TaskHandle<T> {
     pub(crate) fn new(receiver: crossbeam::channel::Receiver<T>) -> Self {
         Self { receiver }
     }
-    
+
     /// Wait for the task to complete and get the result
     pub fn wait(self) -> Result<T, TaskError> {
         self.receiver.recv().map_err(|_| TaskError::Cancelled)
     }
-    
+
     /// Try to get the result without blocking
     pub fn try_get(&self) -> Option<Result<T, TaskError>> {
         match self.receiver.try_recv() {
@@ -79,7 +79,7 @@ impl<T> TaskHandle<T> {
             Err(crossbeam::channel::TryRecvError::Disconnected) => Some(Err(TaskError::Cancelled)),
         }
     }
-    
+
     /// Check if the task is complete
     pub fn is_complete(&self) -> bool {
         !self.receiver.is_empty()
@@ -91,10 +91,10 @@ impl<T> TaskHandle<T> {
 pub enum TaskError {
     #[error("Task was cancelled")]
     Cancelled,
-    
+
     #[error("Task panicked")]
     Panicked,
-    
+
     #[error("Executor is shut down")]
     ExecutorShutdown,
 }
@@ -102,13 +102,13 @@ pub enum TaskError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_task_creation() {
         let task = Task::new(|| 42);
         assert_eq!(task.priority, TaskPriority::Normal);
     }
-    
+
     #[test]
     fn test_task_execution() {
         let task = Task::new(|| 42i32);
@@ -116,7 +116,7 @@ mod tests {
         let value = result.downcast::<i32>().unwrap();
         assert_eq!(*value, 42);
     }
-    
+
     #[test]
     fn test_task_priority() {
         let low = Task::with_priority(|| (), TaskPriority::Low);

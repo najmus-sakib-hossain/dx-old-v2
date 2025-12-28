@@ -7,16 +7,15 @@
 //! - C-API compatibility layer
 //! - Buffer protocol (PEP 3118)
 
-pub mod teleport;
 pub mod capi;
-pub mod fast_ffi;
 pub mod cpython_compat;
+pub mod fast_ffi;
+pub mod teleport;
 
-pub use teleport::{TeleportedArray, DType};
 pub use capi::CApiCompat;
-pub use fast_ffi::FastFfi;
 pub use cpython_compat::{
-    PyObject, PyTypeObject, Py_buffer, PyBufferProcs,
-    GilState, GilGuard, AllowThreads, PyGILState_STATE,
-    buffer_flags, type_flags, compare_ops,
+    buffer_flags, compare_ops, type_flags, AllowThreads, GilGuard, GilState, PyBufferProcs,
+    PyGILState_STATE, PyObject, PyTypeObject, Py_buffer,
 };
+pub use fast_ffi::FastFfi;
+pub use teleport::{DType, TeleportedArray};

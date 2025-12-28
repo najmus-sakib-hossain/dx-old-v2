@@ -120,7 +120,7 @@ pub struct DeltaBundler {
     /// Previous manifest
     prev_manifest: Option<BundleManifest>,
     /// Dependency graph for change propagation
-    dep_graph: dep_graph::DependencyGraph,
+    _dep_graph: dep_graph::DependencyGraph,
 }
 
 impl DeltaBundler {
@@ -128,7 +128,7 @@ impl DeltaBundler {
     pub fn new() -> Self {
         Self {
             prev_manifest: None,
-            dep_graph: dep_graph::DependencyGraph::new(),
+            _dep_graph: dep_graph::DependencyGraph::new(),
         }
     }
     
@@ -143,7 +143,7 @@ impl DeltaBundler {
         changed_modules: &HashSet<ModuleId>,
         new_chunks: &[dx_bundle_core::Chunk],
     ) -> BundleResult<Option<DeltaBundle>> {
-        let prev = match &self.prev_manifest {
+        let _prev = match &self.prev_manifest {
             Some(m) => m,
             None => return Ok(None), // No previous build, do full build
         };

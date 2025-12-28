@@ -1,8 +1,8 @@
 //! Built-in functions for DX-Py runtime
 
-use crate::pylist::PyValue;
 use crate::pyfunction::PyBuiltinFunction;
-use crate::{CoreError, CoreResult};
+use crate::pylist::PyValue;
+use crate::{RuntimeError, RuntimeResult};
 use std::sync::Arc;
 
 /// Create the print builtin
@@ -16,106 +16,76 @@ pub fn builtin_print() -> PyBuiltinFunction {
 
 /// Create the len builtin
 pub fn builtin_len() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("len", |args| {
-        match args.first() {
-            Some(PyValue::Str(s)) => Ok(PyValue::Int(s.chars().count() as i64)),
-            Some(PyValue::List(l)) => Ok(PyValue::Int(l.len() as i64)),
-            Some(PyValue::Tuple(t)) => Ok(PyValue::Int(t.len() as i64)),
-            Some(PyValue::Dict(d)) => Ok(PyValue::Int(d.len() as i64)),
-            Some(v) => Err(CoreError::TypeError(format!(
-                "object of type '{}' has no len()", v.type_name()
-            ))),
-            None => Err(CoreError::TypeError("len() takes exactly one argument".into())),
-        }
+    PyBuiltinFunction::new("len", |args| match args.first() {
+        Some(PyValue::Str(s)) => Ok(PyValue::Int(s.chars().count() as i64)),
+        Some(PyValue::List(l)) => Ok(PyValue::Int(l.len() as i64)),
+        Some(PyValue::Tuple(t)) => Ok(PyValue::Int(t.len() as i64)),
+        Some(PyValue::Dict(d)) => Ok(PyValue::Int(d.len() as i64)),
+        Some(v) => Err(RuntimeError::type_error("sized", v.type_name())),
+        None => Err(RuntimeError::type_error("1 argument", "0 arguments")),
     })
 }
 
-
 /// Create the type builtin
 pub fn builtin_type() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("type", |args| {
-        match args.first() {
-            Some(v) => Ok(PyValue::Str(Arc::from(v.type_name()))),
-            None => Err(CoreError::TypeError("type() takes 1 or 3 arguments".into())),
-        }
+    PyBuiltinFunction::new("type", |args| match args.first() {
+        Some(v) => Ok(PyValue::Str(Arc::from(v.type_name()))),
+        None => Err(RuntimeError::type_error("1 or 3 arguments", "0 arguments")),
     })
 }
 
 /// Create the int builtin
 pub fn builtin_int() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("int", |args| {
-        match args.first() {
-            Some(PyValue::Int(i)) => Ok(PyValue::Int(*i)),
-            Some(PyValue::Float(f)) => Ok(PyValue::Int(*f as i64)),
-            Some(PyValue::Bool(b)) => Ok(PyValue::Int(*b as i64)),
-            Some(PyValue::Str(s)) => {
-                s.parse::<i64>()
-                    .map(PyValue::Int)
-                    .map_err(|_| CoreError::ValueError(format!(
-                        "invalid literal for int(): '{}'", s
-                    )))
-            }
-            Some(v) => Err(CoreError::TypeError(format!(
-                "int() argument must be a string or number, not '{}'", v.type_name()
-            ))),
-            None => Ok(PyValue::Int(0)),
-        }
+    PyBuiltinFunction::new("int", |args| match args.first() {
+        Some(PyValue::Int(i)) => Ok(PyValue::Int(*i)),
+        Some(PyValue::Float(f)) => Ok(PyValue::Int(*f as i64)),
+        Some(PyValue::Bool(b)) => Ok(PyValue::Int(*b as i64)),
+        Some(PyValue::Str(s)) => s
+            .parse::<i64>()
+            .map(PyValue::Int)
+            .map_err(|_| RuntimeError::value_error(format!("invalid literal for int(): '{}'", s))),
+        Some(v) => Err(RuntimeError::type_error("string or number", v.type_name())),
+        None => Ok(PyValue::Int(0)),
     })
 }
 
 /// Create the float builtin
 pub fn builtin_float() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("float", |args| {
-        match args.first() {
-            Some(PyValue::Float(f)) => Ok(PyValue::Float(*f)),
-            Some(PyValue::Int(i)) => Ok(PyValue::Float(*i as f64)),
-            Some(PyValue::Bool(b)) => Ok(PyValue::Float(*b as i64 as f64)),
-            Some(PyValue::Str(s)) => {
-                s.parse::<f64>()
-                    .map(PyValue::Float)
-                    .map_err(|_| CoreError::ValueError(format!(
-                        "could not convert string to float: '{}'", s
-                    )))
-            }
-            Some(v) => Err(CoreError::TypeError(format!(
-                "float() argument must be a string or number, not '{}'", v.type_name()
-            ))),
-            None => Ok(PyValue::Float(0.0)),
-        }
+    PyBuiltinFunction::new("float", |args| match args.first() {
+        Some(PyValue::Float(f)) => Ok(PyValue::Float(*f)),
+        Some(PyValue::Int(i)) => Ok(PyValue::Float(*i as f64)),
+        Some(PyValue::Bool(b)) => Ok(PyValue::Float(*b as i64 as f64)),
+        Some(PyValue::Str(s)) => s.parse::<f64>().map(PyValue::Float).map_err(|_| {
+            RuntimeError::value_error(format!("could not convert string to float: '{}'", s))
+        }),
+        Some(v) => Err(RuntimeError::type_error("string or number", v.type_name())),
+        None => Ok(PyValue::Float(0.0)),
     })
 }
 
 /// Create the str builtin
 pub fn builtin_str() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("str", |args| {
-        match args.first() {
-            Some(v) => Ok(PyValue::Str(Arc::from(format_value(v)))),
-            None => Ok(PyValue::Str(Arc::from(""))),
-        }
+    PyBuiltinFunction::new("str", |args| match args.first() {
+        Some(v) => Ok(PyValue::Str(Arc::from(format_value(v)))),
+        None => Ok(PyValue::Str(Arc::from(""))),
     })
 }
 
 /// Create the bool builtin
 pub fn builtin_bool() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("bool", |args| {
-        match args.first() {
-            Some(v) => Ok(PyValue::Bool(v.to_bool())),
-            None => Ok(PyValue::Bool(false)),
-        }
+    PyBuiltinFunction::new("bool", |args| match args.first() {
+        Some(v) => Ok(PyValue::Bool(v.to_bool())),
+        None => Ok(PyValue::Bool(false)),
     })
 }
 
 /// Create the abs builtin
 pub fn builtin_abs() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("abs", |args| {
-        match args.first() {
-            Some(PyValue::Int(i)) => Ok(PyValue::Int(i.abs())),
-            Some(PyValue::Float(f)) => Ok(PyValue::Float(f.abs())),
-            Some(v) => Err(CoreError::TypeError(format!(
-                "bad operand type for abs(): '{}'", v.type_name()
-            ))),
-            None => Err(CoreError::TypeError("abs() takes exactly one argument".into())),
-        }
+    PyBuiltinFunction::new("abs", |args| match args.first() {
+        Some(PyValue::Int(i)) => Ok(PyValue::Int(i.abs())),
+        Some(PyValue::Float(f)) => Ok(PyValue::Float(f.abs())),
+        Some(v) => Err(RuntimeError::type_error("number", v.type_name())),
+        None => Err(RuntimeError::type_error("1 argument", "0 arguments")),
     })
 }
 
@@ -123,9 +93,9 @@ pub fn builtin_abs() -> PyBuiltinFunction {
 pub fn builtin_min() -> PyBuiltinFunction {
     PyBuiltinFunction::new("min", |args| {
         if args.is_empty() {
-            return Err(CoreError::TypeError("min expected at least 1 argument".into()));
+            return Err(RuntimeError::type_error("at least 1 argument", "0 arguments"));
         }
-        
+
         let mut min_val = args[0].clone();
         for arg in &args[1..] {
             if compare_values(arg, &min_val)? < 0 {
@@ -140,9 +110,9 @@ pub fn builtin_min() -> PyBuiltinFunction {
 pub fn builtin_max() -> PyBuiltinFunction {
     PyBuiltinFunction::new("max", |args| {
         if args.is_empty() {
-            return Err(CoreError::TypeError("max expected at least 1 argument".into()));
+            return Err(RuntimeError::type_error("at least 1 argument", "0 arguments"));
         }
-        
+
         let mut max_val = args[0].clone();
         for arg in &args[1..] {
             if compare_values(arg, &max_val)? > 0 {
@@ -155,22 +125,18 @@ pub fn builtin_max() -> PyBuiltinFunction {
 
 /// Create the sum builtin
 pub fn builtin_sum() -> PyBuiltinFunction {
-    PyBuiltinFunction::new("sum", |args| {
-        match args.first() {
-            Some(PyValue::List(list)) => {
-                let mut total: i64 = 0;
-                for item in list.to_vec() {
-                    match item {
-                        PyValue::Int(i) => total += i,
-                        _ => return Err(CoreError::TypeError(
-                            "unsupported operand type for sum".into()
-                        )),
-                    }
+    PyBuiltinFunction::new("sum", |args| match args.first() {
+        Some(PyValue::List(list)) => {
+            let mut total: i64 = 0;
+            for item in list.to_vec() {
+                match item {
+                    PyValue::Int(i) => total += i,
+                    _ => return Err(RuntimeError::type_error("number", item.type_name())),
                 }
-                Ok(PyValue::Int(total))
             }
-            _ => Err(CoreError::TypeError("sum() argument must be iterable".into())),
+            Ok(PyValue::Int(total))
         }
+        _ => Err(RuntimeError::type_error("iterable", "non-iterable")),
     })
 }
 
@@ -180,26 +146,29 @@ pub fn builtin_range() -> PyBuiltinFunction {
         let (start, stop, step) = match args.len() {
             1 => match &args[0] {
                 PyValue::Int(stop) => (0, *stop, 1),
-                _ => return Err(CoreError::TypeError("range() integer expected".into())),
+                _ => return Err(RuntimeError::type_error("int", args[0].type_name())),
             },
             2 => match (&args[0], &args[1]) {
                 (PyValue::Int(start), PyValue::Int(stop)) => (*start, *stop, 1),
-                _ => return Err(CoreError::TypeError("range() integer expected".into())),
+                _ => return Err(RuntimeError::type_error("int", "non-int")),
             },
             3 => match (&args[0], &args[1], &args[2]) {
                 (PyValue::Int(start), PyValue::Int(stop), PyValue::Int(step)) => {
                     if *step == 0 {
-                        return Err(CoreError::ValueError("range() step cannot be zero".into()));
+                        return Err(RuntimeError::value_error("range() step cannot be zero"));
                     }
                     (*start, *stop, *step)
                 }
-                _ => return Err(CoreError::TypeError("range() integer expected".into())),
+                _ => return Err(RuntimeError::type_error("int", "non-int")),
             },
-            _ => return Err(CoreError::TypeError(
-                "range expected at most 3 arguments".into()
-            )),
+            _ => {
+                return Err(RuntimeError::type_error(
+                    "at most 3 arguments",
+                    format!("{} arguments", args.len()),
+                ))
+            }
         };
-        
+
         let mut result = Vec::new();
         let mut i = start;
         if step > 0 {
@@ -213,7 +182,7 @@ pub fn builtin_range() -> PyBuiltinFunction {
                 i += step;
             }
         }
-        
+
         Ok(PyValue::List(Arc::new(crate::PyList::from_values(result))))
     })
 }
@@ -239,7 +208,8 @@ fn format_value(value: &PyValue) -> String {
             }
         }
         PyValue::Dict(d) => {
-            let items: Vec<String> = d.items()
+            let items: Vec<String> = d
+                .items()
                 .iter()
                 .map(|(k, v)| format!("{}: {}", format!("{:?}", k), repr_value(v)))
                 .collect();
@@ -258,7 +228,7 @@ fn repr_value(value: &PyValue) -> String {
 }
 
 /// Compare two values, returns -1, 0, or 1
-fn compare_values(a: &PyValue, b: &PyValue) -> CoreResult<i32> {
+fn compare_values(a: &PyValue, b: &PyValue) -> RuntimeResult<i32> {
     match (a, b) {
         (PyValue::Int(x), PyValue::Int(y)) => Ok(x.cmp(y) as i32),
         (PyValue::Float(x), PyValue::Float(y)) => {
@@ -271,10 +241,7 @@ fn compare_values(a: &PyValue, b: &PyValue) -> CoreResult<i32> {
             Ok(x.partial_cmp(&(*y as f64)).unwrap_or(std::cmp::Ordering::Equal) as i32)
         }
         (PyValue::Str(x), PyValue::Str(y)) => Ok(x.cmp(y) as i32),
-        _ => Err(CoreError::TypeError(format!(
-            "'<' not supported between '{}' and '{}'",
-            a.type_name(), b.type_name()
-        ))),
+        _ => Err(RuntimeError::type_error(a.type_name(), b.type_name())),
     }
 }
 
@@ -299,38 +266,38 @@ pub fn get_builtins() -> Vec<PyBuiltinFunction> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_builtin_len() {
         let len_fn = builtin_len();
-        
+
         let result = len_fn.call(&[PyValue::Str(Arc::from("hello"))]).unwrap();
         assert!(matches!(result, PyValue::Int(5)));
     }
-    
+
     #[test]
     fn test_builtin_int() {
         let int_fn = builtin_int();
-        
+
         let result = int_fn.call(&[PyValue::Str(Arc::from("42"))]).unwrap();
         assert!(matches!(result, PyValue::Int(42)));
-        
+
         let result = int_fn.call(&[PyValue::Float(3.14)]).unwrap();
         assert!(matches!(result, PyValue::Int(3)));
     }
-    
+
     #[test]
     fn test_builtin_abs() {
         let abs_fn = builtin_abs();
-        
+
         let result = abs_fn.call(&[PyValue::Int(-42)]).unwrap();
         assert!(matches!(result, PyValue::Int(42)));
     }
-    
+
     #[test]
     fn test_builtin_range() {
         let range_fn = builtin_range();
-        
+
         let result = range_fn.call(&[PyValue::Int(5)]).unwrap();
         if let PyValue::List(list) = result {
             assert_eq!(list.len(), 5);

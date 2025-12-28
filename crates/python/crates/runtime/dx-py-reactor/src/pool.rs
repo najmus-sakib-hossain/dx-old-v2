@@ -49,7 +49,10 @@ impl ReactorPool {
             reactors.push(Arc::new(Mutex::new(reactor)));
         }
 
-        Ok(Self { reactors, num_cores })
+        Ok(Self {
+            reactors,
+            num_cores,
+        })
     }
 
     /// Get the reactor for a specific core.
@@ -205,7 +208,10 @@ impl ReactorPoolBuilder {
                 let reactor = crate::create_basic_reactor()?;
                 reactors.push(Arc::new(Mutex::new(reactor)));
             }
-            Ok(ReactorPool { reactors, num_cores })
+            Ok(ReactorPool {
+                reactors,
+                num_cores,
+            })
         }
     }
 }
@@ -238,9 +244,7 @@ mod tests {
 
     #[test]
     fn test_reactor_pool_builder() {
-        let builder = ReactorPoolBuilder::new()
-            .num_cores(4)
-            .sqpoll(false);
+        let builder = ReactorPoolBuilder::new().num_cores(4).sqpoll(false);
 
         if let Ok(pool) = builder.build() {
             assert_eq!(pool.num_reactors(), 4);

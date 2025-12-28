@@ -4,18 +4,29 @@
 //! The main property tested is round-trip consistency: parsing source code,
 //! printing it back to source, and parsing again should produce equivalent ASTs.
 
-use proptest::prelude::*;
-use dx_py_parser::{parse_module, parse_expression, print_module, print_expression};
 use dx_py_parser::ast::*;
+use dx_py_parser::{parse_expression, parse_module, print_expression, print_module};
+use proptest::prelude::*;
 
 /// Generate arbitrary valid Python identifiers
 fn arb_identifier() -> impl Strategy<Value = String> {
     // Use a simpler approach - just generate from a fixed set of valid identifiers
     prop::sample::select(vec![
-        "a".to_string(), "b".to_string(), "c".to_string(), "x".to_string(), 
-        "y".to_string(), "z".to_string(), "foo".to_string(), "bar".to_string(),
-        "baz".to_string(), "qux".to_string(), "name".to_string(), "value".to_string(),
-        "item".to_string(), "data".to_string(), "result".to_string(),
+        "a".to_string(),
+        "b".to_string(),
+        "c".to_string(),
+        "x".to_string(),
+        "y".to_string(),
+        "z".to_string(),
+        "foo".to_string(),
+        "bar".to_string(),
+        "baz".to_string(),
+        "qux".to_string(),
+        "name".to_string(),
+        "value".to_string(),
+        "item".to_string(),
+        "data".to_string(),
+        "result".to_string(),
     ])
 }
 
@@ -50,13 +61,13 @@ fn arb_constant() -> impl Strategy<Value = Constant> {
 /// Generate simple expressions (non-recursive)
 fn arb_simple_expression() -> impl Strategy<Value = Expression> {
     prop_oneof![
-        arb_identifier().prop_map(|id| Expression::Name { 
-            id, 
-            location: Default::default() 
+        arb_identifier().prop_map(|id| Expression::Name {
+            id,
+            location: Default::default()
         }),
-        arb_constant().prop_map(|value| Expression::Constant { 
-            value, 
-            location: Default::default() 
+        arb_constant().prop_map(|value| Expression::Constant {
+            value,
+            location: Default::default()
         }),
     ]
 }
@@ -121,22 +132,32 @@ fn arb_expression(depth: usize) -> BoxedStrategy<Expression> {
                     elts,
                     location: Default::default(),
                 }),
-        ].boxed()
+        ]
+        .boxed()
     }
 }
 
 /// Generate simple statements
 fn arb_simple_statement() -> impl Strategy<Value = Statement> {
     prop_oneof![
-        Just(Statement::Pass { location: Default::default() }),
-        Just(Statement::Break { location: Default::default() }),
-        Just(Statement::Continue { location: Default::default() }),
+        Just(Statement::Pass {
+            location: Default::default()
+        }),
+        Just(Statement::Break {
+            location: Default::default()
+        }),
+        Just(Statement::Continue {
+            location: Default::default()
+        }),
         arb_expression(1).prop_map(|value| Statement::Expr {
             value,
             location: Default::default(),
         }),
         (arb_identifier(), arb_expression(1)).prop_map(|(name, value)| Statement::Assign {
-            targets: vec![Expression::Name { id: name, location: Default::default() }],
+            targets: vec![Expression::Name {
+                id: name,
+                location: Default::default()
+            }],
             value,
             location: Default::default(),
         }),
@@ -144,9 +165,10 @@ fn arb_simple_statement() -> impl Strategy<Value = Statement> {
 }
 
 /// Generate function definitions
+#[allow(dead_code)]
 fn arb_function_def() -> impl Strategy<Value = Statement> {
-    (arb_identifier(), prop::collection::vec(arb_simple_statement(), 1..3))
-        .prop_map(|(name, body)| Statement::FunctionDef {
+    (arb_identifier(), prop::collection::vec(arb_simple_statement(), 1..3)).prop_map(
+        |(name, body)| Statement::FunctionDef {
             name,
             args: Arguments::default(),
             body,
@@ -154,45 +176,53 @@ fn arb_function_def() -> impl Strategy<Value = Statement> {
             returns: None,
             is_async: false,
             location: Default::default(),
-        })
+        },
+    )
 }
 
 /// Generate class definitions
+#[allow(dead_code)]
 fn arb_class_def() -> impl Strategy<Value = Statement> {
-    (arb_identifier(), prop::collection::vec(arb_simple_statement(), 1..3))
-        .prop_map(|(name, body)| Statement::ClassDef {
+    (arb_identifier(), prop::collection::vec(arb_simple_statement(), 1..3)).prop_map(
+        |(name, body)| Statement::ClassDef {
             name,
             bases: Vec::new(),
             keywords: Vec::new(),
             body,
             decorators: Vec::new(),
             location: Default::default(),
-        })
+        },
+    )
 }
 
 /// Generate if statements
+#[allow(dead_code)]
 fn arb_if_statement() -> impl Strategy<Value = Statement> {
-    (arb_expression(1), prop::collection::vec(arb_simple_statement(), 1..2))
-        .prop_map(|(test, body)| Statement::If {
+    (arb_expression(1), prop::collection::vec(arb_simple_statement(), 1..2)).prop_map(
+        |(test, body)| Statement::If {
             test,
             body,
             orelse: Vec::new(),
             location: Default::default(),
-        })
+        },
+    )
 }
 
 /// Generate while statements
+#[allow(dead_code)]
 fn arb_while_statement() -> impl Strategy<Value = Statement> {
-    (arb_expression(1), prop::collection::vec(arb_simple_statement(), 1..2))
-        .prop_map(|(test, body)| Statement::While {
+    (arb_expression(1), prop::collection::vec(arb_simple_statement(), 1..2)).prop_map(
+        |(test, body)| Statement::While {
             test,
             body,
             orelse: Vec::new(),
             location: Default::default(),
-        })
+        },
+    )
 }
 
 /// Generate arbitrary statements
+#[allow(dead_code)]
 fn arb_statement() -> impl Strategy<Value = Statement> {
     prop_oneof![
         arb_simple_statement(),
@@ -204,9 +234,9 @@ fn arb_statement() -> impl Strategy<Value = Statement> {
 }
 
 /// Generate arbitrary modules
+#[allow(dead_code)]
 fn arb_module() -> impl Strategy<Value = Module> {
-    prop::collection::vec(arb_statement(), 1..5)
-        .prop_map(|body| Module { body })
+    prop::collection::vec(arb_statement(), 1..5).prop_map(|body| Module { body })
 }
 
 proptest! {
@@ -226,8 +256,8 @@ proptest! {
             let printed_again = print_expression(&parsed);
             // The second print should be identical to the first
             // (normalization should be idempotent)
-            prop_assert_eq!(&printed, &printed_again, 
-                "Round-trip failed: original printed '{}', reparsed printed '{}'", 
+            prop_assert_eq!(&printed, &printed_again,
+                "Round-trip failed: original printed '{}', reparsed printed '{}'",
                 &printed, &printed_again);
         }
         // If parsing fails, that's okay - not all generated expressions
@@ -245,7 +275,7 @@ proptest! {
         let printed = print_module(&module);
         let reparsed = parse_module(&printed).unwrap();
         let printed_again = print_module(&reparsed);
-        
+
         // The printed output should be stable after one round-trip
         prop_assert_eq!(printed, printed_again,
             "Round-trip failed for source: {}", source);
@@ -268,7 +298,7 @@ proptest! {
         };
         let module = Module { body: vec![stmt] };
         let printed = print_module(&module);
-        
+
         if let Ok(reparsed) = parse_module(&printed) {
             let printed_again = print_module(&reparsed);
             prop_assert_eq!(printed, printed_again,
@@ -291,7 +321,7 @@ proptest! {
         };
         let module = Module { body: vec![stmt] };
         let printed = print_module(&module);
-        
+
         if let Ok(reparsed) = parse_module(&printed) {
             let printed_again = print_module(&reparsed);
             prop_assert_eq!(printed, printed_again,
@@ -310,9 +340,11 @@ mod specific_tests {
         let printed = print_module(&module);
         let reparsed = parse_module(&printed).expect(&format!("Failed to reparse: {}", printed));
         let printed_again = print_module(&reparsed);
-        assert_eq!(printed, printed_again, 
-            "Round-trip failed.\nOriginal: {}\nPrinted: {}\nReprinted: {}", 
-            source, printed, printed_again);
+        assert_eq!(
+            printed, printed_again,
+            "Round-trip failed.\nOriginal: {}\nPrinted: {}\nReprinted: {}",
+            source, printed, printed_again
+        );
     }
 
     #[test]

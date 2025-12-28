@@ -109,7 +109,7 @@ impl SourceMapGenerator {
 /// Source map merger for combining multiple source maps
 pub struct SourceMapMerger {
     builder: SourceMapBuilder,
-    source_offset: u32,
+    _source_offset: u32,
     line_offset: u32,
 }
 
@@ -118,7 +118,7 @@ impl SourceMapMerger {
     pub fn new(output_file: Option<&str>) -> Self {
         Self {
             builder: SourceMapBuilder::new(output_file),
-            source_offset: 0,
+            _source_offset: 0,
             line_offset: 0,
         }
     }

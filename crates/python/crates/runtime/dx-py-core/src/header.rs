@@ -94,22 +94,22 @@ impl ObjectFlags {
     pub const STACK_ALLOCATED: Self = Self(1 << 5);
     pub const GC_TRACKED: Self = Self(1 << 6);
     pub const GC_MARKED: Self = Self(1 << 7);
-    
+
     pub fn contains(&self, other: Self) -> bool {
         (self.0 & other.0) == other.0
     }
-    
+
     pub fn set(&mut self, other: Self) {
         self.0 |= other.0;
     }
-    
+
     pub fn clear(&mut self, other: Self) {
         self.0 &= !other.0;
     }
 }
 
 /// Common header for all Python objects
-/// 
+///
 /// Layout (16 bytes total):
 /// - refcount: 8 bytes (LockFreeRefCount)
 /// - type_tag: 1 byte
@@ -137,85 +137,85 @@ impl PyObjectHeader {
             _reserved: [0; 6],
         }
     }
-    
+
     /// Get the type tag
     #[inline]
     pub fn type_tag(&self) -> TypeTag {
         TypeTag::from(self.type_tag.load(Ordering::Relaxed))
     }
-    
+
     /// Get the flags
     #[inline]
     pub fn flags(&self) -> ObjectFlags {
         ObjectFlags(self.flags.load(Ordering::Relaxed))
     }
-    
+
     /// Set a flag
     #[inline]
     pub fn set_flag(&self, flag: ObjectFlags) {
         self.flags.fetch_or(flag.0, Ordering::Relaxed);
     }
-    
+
     /// Clear a flag
     #[inline]
     pub fn clear_flag(&self, flag: ObjectFlags) {
         self.flags.fetch_and(!flag.0, Ordering::Relaxed);
     }
-    
+
     /// Check if a flag is set
     #[inline]
     pub fn has_flag(&self, flag: ObjectFlags) -> bool {
         (self.flags.load(Ordering::Relaxed) & flag.0) == flag.0
     }
-    
+
     /// Increment reference count
     #[inline]
     pub fn incref(&self) {
         self.refcount.inc_strong();
     }
-    
+
     /// Decrement reference count, returns true if object should be freed
     #[inline]
     pub fn decref(&self) -> bool {
         self.refcount.dec_strong()
     }
-    
+
     /// Get current reference count
     #[inline]
     pub fn refcount(&self) -> u32 {
         self.refcount.strong_count()
     }
-    
+
     /// Mark object for GC tracing
     #[inline]
     pub fn gc_mark(&self) {
         self.set_flag(ObjectFlags::GC_MARKED);
     }
-    
+
     /// Unmark object after GC tracing
     #[inline]
     pub fn gc_unmark(&self) {
         self.clear_flag(ObjectFlags::GC_MARKED);
     }
-    
+
     /// Check if object is marked
     #[inline]
     pub fn is_gc_marked(&self) -> bool {
         self.has_flag(ObjectFlags::GC_MARKED)
     }
-    
+
     /// Track object in GC
     #[inline]
     pub fn gc_track(&self) {
         self.set_flag(ObjectFlags::GC_TRACKED);
     }
-    
+
     /// Untrack object from GC
     #[inline]
     pub fn gc_untrack(&self) {
         self.clear_flag(ObjectFlags::GC_TRACKED);
     }
-    
+
     /// Check if object is tracked by GC
     #[inline]
     pub fn is_gc_tracked(&self) -> bool {
@@ -232,41 +232,41 @@ impl Default for PyObjectHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_header_size() {
         assert_eq!(std::mem::size_of::<PyObjectHeader>(), 16);
     }
-    
+
     #[test]
     fn test_type_tag() {
         let header = PyObjectHeader::new(TypeTag::Int, ObjectFlags::IMMUTABLE);
         assert_eq!(header.type_tag(), TypeTag::Int);
     }
-    
+
     #[test]
     fn test_flags() {
         let header = PyObjectHeader::new(TypeTag::List, ObjectFlags::NONE);
         assert!(!header.has_flag(ObjectFlags::IMMUTABLE));
-        
+
         header.set_flag(ObjectFlags::ITERABLE);
         assert!(header.has_flag(ObjectFlags::ITERABLE));
-        
+
         header.clear_flag(ObjectFlags::ITERABLE);
         assert!(!header.has_flag(ObjectFlags::ITERABLE));
     }
-    
+
     #[test]
     fn test_refcount() {
         let header = PyObjectHeader::new(TypeTag::Str, ObjectFlags::IMMUTABLE);
         assert_eq!(header.refcount(), 1);
-        
+
         header.incref();
         assert_eq!(header.refcount(), 2);
-        
+
         assert!(!header.decref());
         assert_eq!(header.refcount(), 1);
-        
+
         assert!(header.decref());
     }
 }

@@ -11,7 +11,7 @@ pub const DPB_MAGIC: [u8; 4] = *b"DPB\x01";
 pub const DPB_VERSION: u32 = 1;
 
 /// DPB Header - 64 bytes, cache-line aligned
-/// 
+///
 /// This header is designed for zero-copy memory-mapped access.
 /// All offsets are relative to the start of the file.
 #[repr(C, align(64))]
@@ -25,7 +25,7 @@ pub struct DpbHeader {
     pub python_version: u32,
     /// Optimization flags
     pub flags: DpbFlags,
-    
+
     // Section offsets (all u32 for zero-copy access)
     /// Bytecode section offset
     pub code_offset: u32,
@@ -39,7 +39,7 @@ pub struct DpbHeader {
     pub types_offset: u32,
     /// Debug info offset (line numbers, etc.)
     pub debug_offset: u32,
-    
+
     // Sizes
     /// Size of bytecode section in bytes
     pub code_size: u32,
@@ -47,7 +47,7 @@ pub struct DpbHeader {
     pub constants_count: u32,
     /// Number of names
     pub names_count: u32,
-    
+
     /// BLAKE3 content hash for integrity verification
     pub content_hash: [u8; 32],
 }
@@ -72,13 +72,13 @@ impl DpbHeader {
             content_hash: [0u8; 32],
         }
     }
-    
+
     /// Validate the magic bytes
     #[inline]
     pub fn validate_magic(&self) -> bool {
         self.magic == DPB_MAGIC
     }
-    
+
     /// Validate the header
     pub fn validate(&self) -> Result<(), DpbError> {
         if !self.validate_magic() {
@@ -89,7 +89,7 @@ impl DpbHeader {
         }
         Ok(())
     }
-    
+
     /// Get the size of the header in bytes
     pub const fn size() -> usize {
         std::mem::size_of::<Self>()
@@ -122,7 +122,6 @@ bitflags! {
         const HAS_GENERATORS = 0x0040;
     }
 }
-
 
 /// DPB Opcode - 256 opcodes with fixed sizes for computed goto dispatch
 ///
@@ -188,7 +187,7 @@ pub enum DpbOpcode {
     Swap = 0x16,
     /// Copy item at offset to top
     Copy = 0x17,
-    
+
     // Binary operations (0x20-0x3F)
     /// a + b
     BinaryAdd = 0x20,
@@ -250,7 +249,7 @@ pub enum DpbOpcode {
     InplaceRshift = 0x3C,
     /// In-place matrix multiply
     InplaceMatMul = 0x3D,
-    
+
     // Comparison (0x40-0x4F)
     /// a < b
     CompareLt = 0x40,
@@ -274,7 +273,7 @@ pub enum DpbOpcode {
     CompareNotIn = 0x49,
     /// Exception match
     ExceptionMatch = 0x4A,
-    
+
     // Control flow (0x50-0x6F)
     /// Unconditional jump
     Jump = 0x50,
@@ -316,7 +315,7 @@ pub enum DpbOpcode {
     PopJumpIfNone = 0x62,
     /// Pop jump if not none
     PopJumpIfNotNone = 0x63,
-    
+
     // Function calls (0x70-0x7F)
     /// Call function
     Call = 0x70,
@@ -336,7 +335,7 @@ pub enum DpbOpcode {
     PushNull = 0x77,
     /// Keyword argument names
     KwNames = 0x78,
-    
+
     // Object creation (0x80-0x8F)
     /// Build tuple
     BuildTuple = 0x80,
@@ -370,7 +369,7 @@ pub enum DpbOpcode {
     UnpackEx = 0x8E,
     /// Format value
     FormatValue = 0x8F,
-    
+
     // Exception handling (0x90-0x9F)
     /// Setup try block
     SetupTry = 0x90,
@@ -394,7 +393,7 @@ pub enum DpbOpcode {
     BeforeWith = 0x99,
     /// End send
     EndSend = 0x9A,
-    
+
     // Async (0xA0-0xAF)
     /// Get awaitable
     GetAwaitable = 0xA0,
@@ -412,7 +411,7 @@ pub enum DpbOpcode {
     Send = 0xA6,
     /// Async gen wrap
     AsyncGenWrap = 0xA7,
-    
+
     // Special (0xF0-0xFF)
     /// No operation
     Nop = 0xF0,
@@ -440,7 +439,7 @@ impl DpbOpcode {
             None
         }
     }
-    
+
     /// Check if a byte value is a valid opcode
     pub fn is_valid(value: u8) -> bool {
         matches!(value,
@@ -456,91 +455,216 @@ impl DpbOpcode {
             0xFF           // Extended
         )
     }
-    
+
     /// Get the argument size for this opcode (0, 1, 2, or 4 bytes)
     pub fn arg_size(&self) -> usize {
         match self {
             // No argument
-            Self::PopTop | Self::DupTop | Self::DupTopTwo | Self::Swap |
-            Self::Return | Self::Yield | Self::GetIter | Self::GetLen |
-            Self::UnaryNeg | Self::UnaryPos | Self::UnaryInvert | Self::UnaryNot |
-            Self::BinaryAdd | Self::BinarySub | Self::BinaryMul | Self::BinaryDiv |
-            Self::BinaryFloorDiv | Self::BinaryMod | Self::BinaryPow |
-            Self::BinaryAnd | Self::BinaryOr | Self::BinaryXor |
-            Self::BinaryLshift | Self::BinaryRshift | Self::BinaryMatMul |
-            Self::InplaceAdd | Self::InplaceSub | Self::InplaceMul | Self::InplaceDiv |
-            Self::InplaceFloorDiv | Self::InplaceMod | Self::InplacePow |
-            Self::InplaceAnd | Self::InplaceOr | Self::InplaceXor |
-            Self::InplaceLshift | Self::InplaceRshift | Self::InplaceMatMul |
-            Self::CompareLt | Self::CompareLe | Self::CompareEq | Self::CompareNe |
-            Self::CompareGt | Self::CompareGe | Self::CompareIs | Self::CompareIsNot |
-            Self::CompareIn | Self::CompareNotIn | Self::ExceptionMatch |
-            Self::Reraise | Self::Nop | Self::PushNull | Self::EndSend |
-            Self::LoadSubscr | Self::StoreSubscr | Self::DeleteSubscr => 0,
-            
+            Self::PopTop
+            | Self::DupTop
+            | Self::DupTopTwo
+            | Self::Swap
+            | Self::Return
+            | Self::Yield
+            | Self::GetIter
+            | Self::GetLen
+            | Self::UnaryNeg
+            | Self::UnaryPos
+            | Self::UnaryInvert
+            | Self::UnaryNot
+            | Self::BinaryAdd
+            | Self::BinarySub
+            | Self::BinaryMul
+            | Self::BinaryDiv
+            | Self::BinaryFloorDiv
+            | Self::BinaryMod
+            | Self::BinaryPow
+            | Self::BinaryAnd
+            | Self::BinaryOr
+            | Self::BinaryXor
+            | Self::BinaryLshift
+            | Self::BinaryRshift
+            | Self::BinaryMatMul
+            | Self::InplaceAdd
+            | Self::InplaceSub
+            | Self::InplaceMul
+            | Self::InplaceDiv
+            | Self::InplaceFloorDiv
+            | Self::InplaceMod
+            | Self::InplacePow
+            | Self::InplaceAnd
+            | Self::InplaceOr
+            | Self::InplaceXor
+            | Self::InplaceLshift
+            | Self::InplaceRshift
+            | Self::InplaceMatMul
+            | Self::CompareLt
+            | Self::CompareLe
+            | Self::CompareEq
+            | Self::CompareNe
+            | Self::CompareGt
+            | Self::CompareGe
+            | Self::CompareIs
+            | Self::CompareIsNot
+            | Self::CompareIn
+            | Self::CompareNotIn
+            | Self::ExceptionMatch
+            | Self::Reraise
+            | Self::Nop
+            | Self::PushNull
+            | Self::EndSend
+            | Self::LoadSubscr
+            | Self::StoreSubscr
+            | Self::DeleteSubscr => 0,
+
             // 1-byte argument
-            Self::RotN | Self::Copy | Self::UnpackSequence | Self::UnpackEx |
-            Self::BuildTuple | Self::BuildList | Self::BuildSet | Self::BuildDict |
-            Self::BuildString | Self::BuildSlice | Self::FormatValue |
-            Self::Raise | Self::Resume | Self::Cache | Self::Precall |
-            Self::BinaryOp | Self::CompareOp | Self::ContainsOp => 1,
-            
+            Self::RotN
+            | Self::Copy
+            | Self::UnpackSequence
+            | Self::UnpackEx
+            | Self::BuildTuple
+            | Self::BuildList
+            | Self::BuildSet
+            | Self::BuildDict
+            | Self::BuildString
+            | Self::BuildSlice
+            | Self::FormatValue
+            | Self::Raise
+            | Self::Resume
+            | Self::Cache
+            | Self::Precall
+            | Self::BinaryOp
+            | Self::CompareOp
+            | Self::ContainsOp => 1,
+
             // 2-byte argument (most common)
-            Self::LoadFast | Self::StoreFast | Self::LoadConst | Self::LoadGlobal |
-            Self::StoreGlobal | Self::LoadAttr | Self::StoreAttr |
-            Self::DeleteFast | Self::DeleteGlobal | Self::DeleteAttr |
-            Self::LoadName | Self::StoreName | Self::LoadDeref | Self::StoreDeref |
-            Self::LoadClassDeref | Self::LoadMethod |
-            Self::Jump | Self::JumpIfTrue | Self::JumpIfFalse |
-            Self::JumpIfTrueOrPop | Self::JumpIfFalseOrPop |
-            Self::PopJumpIfTrue | Self::PopJumpIfFalse |
-            Self::PopJumpIfNone | Self::PopJumpIfNotNone |
-            Self::ForIter | Self::YieldFrom |
-            Self::Call | Self::CallKw | Self::CallEx | Self::CallMethod |
-            Self::MakeFunction | Self::MakeClosure | Self::KwNames |
-            Self::ListAppend | Self::SetAdd | Self::MapAdd |
-            Self::ListExtend | Self::SetUpdate | Self::DictUpdate | Self::DictMerge |
-            Self::SetupTry | Self::PopExcept | Self::PushExcInfo | Self::CheckExcMatch |
-            Self::CleanupThrow | Self::SetupFinally | Self::SetupWith | Self::BeforeWith |
-            Self::ImportName | Self::ImportFrom | Self::ImportStar | Self::SetupAnnotations |
-            Self::GetAwaitable | Self::GetAiter | Self::GetAnext | Self::EndAsyncFor |
-            Self::BeforeAsyncWith | Self::SetupAsyncWith | Self::Send | Self::AsyncGenWrap => 2,
-            
+            Self::LoadFast
+            | Self::StoreFast
+            | Self::LoadConst
+            | Self::LoadGlobal
+            | Self::StoreGlobal
+            | Self::LoadAttr
+            | Self::StoreAttr
+            | Self::DeleteFast
+            | Self::DeleteGlobal
+            | Self::DeleteAttr
+            | Self::LoadName
+            | Self::StoreName
+            | Self::LoadDeref
+            | Self::StoreDeref
+            | Self::LoadClassDeref
+            | Self::LoadMethod
+            | Self::Jump
+            | Self::JumpIfTrue
+            | Self::JumpIfFalse
+            | Self::JumpIfTrueOrPop
+            | Self::JumpIfFalseOrPop
+            | Self::PopJumpIfTrue
+            | Self::PopJumpIfFalse
+            | Self::PopJumpIfNone
+            | Self::PopJumpIfNotNone
+            | Self::ForIter
+            | Self::YieldFrom
+            | Self::Call
+            | Self::CallKw
+            | Self::CallEx
+            | Self::CallMethod
+            | Self::MakeFunction
+            | Self::MakeClosure
+            | Self::KwNames
+            | Self::ListAppend
+            | Self::SetAdd
+            | Self::MapAdd
+            | Self::ListExtend
+            | Self::SetUpdate
+            | Self::DictUpdate
+            | Self::DictMerge
+            | Self::SetupTry
+            | Self::PopExcept
+            | Self::PushExcInfo
+            | Self::CheckExcMatch
+            | Self::CleanupThrow
+            | Self::SetupFinally
+            | Self::SetupWith
+            | Self::BeforeWith
+            | Self::ImportName
+            | Self::ImportFrom
+            | Self::ImportStar
+            | Self::SetupAnnotations
+            | Self::GetAwaitable
+            | Self::GetAiter
+            | Self::GetAnext
+            | Self::EndAsyncFor
+            | Self::BeforeAsyncWith
+            | Self::SetupAsyncWith
+            | Self::Send
+            | Self::AsyncGenWrap => 2,
+
             // 4-byte argument (extended)
             Self::Extended => 4,
         }
     }
-    
+
     /// Get the stack effect of this opcode (positive = push, negative = pop)
     pub fn stack_effect(&self, arg: u32) -> i32 {
         match self {
-            Self::LoadFast | Self::LoadConst | Self::LoadGlobal | Self::LoadAttr |
-            Self::LoadName | Self::LoadDeref | Self::LoadClassDeref |
-            Self::DupTop | Self::PushNull | Self::LoadMethod => 1,
-            
+            Self::LoadFast
+            | Self::LoadConst
+            | Self::LoadGlobal
+            | Self::LoadAttr
+            | Self::LoadName
+            | Self::LoadDeref
+            | Self::LoadClassDeref
+            | Self::DupTop
+            | Self::PushNull
+            | Self::LoadMethod => 1,
+
             Self::DupTopTwo => 2,
-            
-            Self::StoreFast | Self::StoreGlobal | Self::StoreAttr |
-            Self::StoreName | Self::StoreDeref | Self::PopTop |
-            Self::DeleteFast | Self::DeleteGlobal | Self::DeleteAttr => -1,
-            
-            Self::BinaryAdd | Self::BinarySub | Self::BinaryMul | Self::BinaryDiv |
-            Self::BinaryFloorDiv | Self::BinaryMod | Self::BinaryPow |
-            Self::BinaryAnd | Self::BinaryOr | Self::BinaryXor |
-            Self::BinaryLshift | Self::BinaryRshift | Self::BinaryMatMul |
-            Self::CompareLt | Self::CompareLe | Self::CompareEq | Self::CompareNe |
-            Self::CompareGt | Self::CompareGe | Self::CompareIs | Self::CompareIsNot |
-            Self::CompareIn | Self::CompareNotIn |
-            Self::LoadSubscr | Self::StoreSubscr => -1,
-            
+
+            Self::StoreFast
+            | Self::StoreGlobal
+            | Self::StoreAttr
+            | Self::StoreName
+            | Self::StoreDeref
+            | Self::PopTop
+            | Self::DeleteFast
+            | Self::DeleteGlobal
+            | Self::DeleteAttr => -1,
+
+            Self::BinaryAdd
+            | Self::BinarySub
+            | Self::BinaryMul
+            | Self::BinaryDiv
+            | Self::BinaryFloorDiv
+            | Self::BinaryMod
+            | Self::BinaryPow
+            | Self::BinaryAnd
+            | Self::BinaryOr
+            | Self::BinaryXor
+            | Self::BinaryLshift
+            | Self::BinaryRshift
+            | Self::BinaryMatMul
+            | Self::CompareLt
+            | Self::CompareLe
+            | Self::CompareEq
+            | Self::CompareNe
+            | Self::CompareGt
+            | Self::CompareGe
+            | Self::CompareIs
+            | Self::CompareIsNot
+            | Self::CompareIn
+            | Self::CompareNotIn
+            | Self::LoadSubscr
+            | Self::StoreSubscr => -1,
+
             Self::BuildTuple | Self::BuildList | Self::BuildSet => 1 - arg as i32,
             Self::BuildDict => 1 - (2 * arg) as i32,
-            
+
             Self::Call => -(arg as i32),
             Self::CallKw => -(arg as i32) - 1,
-            
+
             Self::Return | Self::Yield => -1,
-            
+
             _ => 0,
         }
     }
@@ -551,22 +675,22 @@ impl DpbOpcode {
 pub enum DpbError {
     #[error("Invalid magic bytes - not a DPB file")]
     InvalidMagic,
-    
+
     #[error("Unsupported DPB version: {0}")]
     UnsupportedVersion(u32),
-    
+
     #[error("Invalid opcode: 0x{0:02X}")]
     InvalidOpcode(u8),
-    
+
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
-    
+
     #[error("Hash mismatch - file may be corrupted")]
     HashMismatch,
-    
+
     #[error("Invalid section offset")]
     InvalidOffset,
-    
+
     #[error("Compilation error: {0}")]
     CompileError(String),
 }
@@ -661,29 +785,29 @@ bitflags! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_header_size() {
         // Header is cache-line aligned (64 bytes) but actual size is 128 bytes
         // due to the 32-byte BLAKE3 hash and other fields
         assert_eq!(DpbHeader::size(), 128);
     }
-    
+
     #[test]
     fn test_header_alignment() {
         assert_eq!(std::mem::align_of::<DpbHeader>(), 64);
     }
-    
+
     #[test]
     fn test_magic_validation() {
         let header = DpbHeader::new();
         assert!(header.validate_magic());
-        
+
         let mut bad_header = header;
         bad_header.magic = *b"BAD\x00";
         assert!(!bad_header.validate_magic());
     }
-    
+
     #[test]
     fn test_opcode_from_u8() {
         assert_eq!(DpbOpcode::from_u8(0x00), Some(DpbOpcode::LoadFast));
@@ -691,7 +815,7 @@ mod tests {
         assert_eq!(DpbOpcode::from_u8(0xFF), Some(DpbOpcode::Extended));
         assert_eq!(DpbOpcode::from_u8(0xFE), None); // Invalid
     }
-    
+
     #[test]
     fn test_opcode_arg_size() {
         assert_eq!(DpbOpcode::PopTop.arg_size(), 0);

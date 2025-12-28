@@ -43,18 +43,34 @@ impl Printer {
     /// Print a statement to source code
     pub fn print_statement(&mut self, stmt: &Statement) -> String {
         match stmt {
-            Statement::FunctionDef { name, args, body, decorators, returns, is_async, .. } => {
+            Statement::FunctionDef {
+                name,
+                args,
+                body,
+                decorators,
+                returns,
+                is_async,
+                ..
+            } => {
                 let mut output = String::new();
                 for decorator in decorators {
-                    output.push_str(&format!("{}@{}\n", self.indent(), self.print_expression(decorator)));
+                    output.push_str(&format!(
+                        "{}@{}\n",
+                        self.indent(),
+                        self.print_expression(decorator)
+                    ));
                 }
                 let async_prefix = if *is_async { "async " } else { "" };
-                output.push_str(&format!("{}{}def {}({}){}:\n",
+                output.push_str(&format!(
+                    "{}{}def {}({}){}:\n",
                     self.indent(),
                     async_prefix,
                     name,
                     self.print_arguments(args),
-                    returns.as_ref().map(|r| format!(" -> {}", self.print_expression(r))).unwrap_or_default()
+                    returns
+                        .as_ref()
+                        .map(|r| format!(" -> {}", self.print_expression(r)))
+                        .unwrap_or_default()
                 ));
                 self.indent_level += 1;
                 for s in body {
@@ -64,15 +80,27 @@ impl Printer {
                 output
             }
 
-            Statement::ClassDef { name, bases, keywords, body, decorators, .. } => {
+            Statement::ClassDef {
+                name,
+                bases,
+                keywords,
+                body,
+                decorators,
+                ..
+            } => {
                 let mut output = String::new();
                 for decorator in decorators {
-                    output.push_str(&format!("{}@{}\n", self.indent(), self.print_expression(decorator)));
+                    output.push_str(&format!(
+                        "{}@{}\n",
+                        self.indent(),
+                        self.print_expression(decorator)
+                    ));
                 }
                 let bases_str = if bases.is_empty() && keywords.is_empty() {
                     String::new()
                 } else {
-                    let mut parts: Vec<String> = bases.iter().map(|b| self.print_expression(b)).collect();
+                    let mut parts: Vec<String> =
+                        bases.iter().map(|b| self.print_expression(b)).collect();
                     for kw in keywords {
                         if let Some(arg) = &kw.arg {
                             parts.push(format!("{}={}", arg, self.print_expression(&kw.value)));
@@ -91,35 +119,73 @@ impl Printer {
                 output
             }
 
-            Statement::Return { value, .. } => {
-                match value {
-                    Some(v) => format!("{}return {}\n", self.indent(), self.print_expression(v)),
-                    None => format!("{}return\n", self.indent()),
-                }
-            }
+            Statement::Return { value, .. } => match value {
+                Some(v) => format!("{}return {}\n", self.indent(), self.print_expression(v)),
+                None => format!("{}return\n", self.indent()),
+            },
 
             Statement::Delete { targets, .. } => {
-                let targets_str = targets.iter().map(|t| self.print_expression(t)).collect::<Vec<_>>().join(", ");
+                let targets_str =
+                    targets.iter().map(|t| self.print_expression(t)).collect::<Vec<_>>().join(", ");
                 format!("{}del {}\n", self.indent(), targets_str)
             }
 
             Statement::Assign { targets, value, .. } => {
-                let targets_str = targets.iter().map(|t| self.print_expression(t)).collect::<Vec<_>>().join(" = ");
+                let targets_str = targets
+                    .iter()
+                    .map(|t| self.print_expression(t))
+                    .collect::<Vec<_>>()
+                    .join(" = ");
                 format!("{}{} = {}\n", self.indent(), targets_str, self.print_expression(value))
             }
 
-            Statement::AugAssign { target, op, value, .. } => {
-                format!("{}{} {}= {}\n", self.indent(), self.print_expression(target), self.print_binop(op), self.print_expression(value))
+            Statement::AugAssign {
+                target, op, value, ..
+            } => {
+                format!(
+                    "{}{} {}= {}\n",
+                    self.indent(),
+                    self.print_expression(target),
+                    self.print_binop(op),
+                    self.print_expression(value)
+                )
             }
 
-            Statement::AnnAssign { target, annotation, value, .. } => {
-                let value_str = value.as_ref().map(|v| format!(" = {}", self.print_expression(v))).unwrap_or_default();
-                format!("{}{}: {}{}\n", self.indent(), self.print_expression(target), self.print_expression(annotation), value_str)
+            Statement::AnnAssign {
+                target,
+                annotation,
+                value,
+                ..
+            } => {
+                let value_str = value
+                    .as_ref()
+                    .map(|v| format!(" = {}", self.print_expression(v)))
+                    .unwrap_or_default();
+                format!(
+                    "{}{}: {}{}\n",
+                    self.indent(),
+                    self.print_expression(target),
+                    self.print_expression(annotation),
+                    value_str
+                )
             }
 
-            Statement::For { target, iter, body, orelse, is_async, .. } => {
+            Statement::For {
+                target,
+                iter,
+                body,
+                orelse,
+                is_async,
+                ..
+            } => {
                 let async_prefix = if *is_async { "async " } else { "" };
-                let mut output = format!("{}{}for {} in {}:\n", self.indent(), async_prefix, self.print_expression(target), self.print_expression(iter));
+                let mut output = format!(
+                    "{}{}for {} in {}:\n",
+                    self.indent(),
+                    async_prefix,
+                    self.print_expression(target),
+                    self.print_expression(iter)
+                );
                 self.indent_level += 1;
                 for s in body {
                     output.push_str(&self.print_statement(s));
@@ -136,8 +202,11 @@ impl Printer {
                 output
             }
 
-            Statement::While { test, body, orelse, .. } => {
-                let mut output = format!("{}while {}:\n", self.indent(), self.print_expression(test));
+            Statement::While {
+                test, body, orelse, ..
+            } => {
+                let mut output =
+                    format!("{}while {}:\n", self.indent(), self.print_expression(test));
                 self.indent_level += 1;
                 for s in body {
                     output.push_str(&self.print_statement(s));
@@ -154,7 +223,9 @@ impl Printer {
                 output
             }
 
-            Statement::If { test, body, orelse, .. } => {
+            Statement::If {
+                test, body, orelse, ..
+            } => {
                 let mut output = format!("{}if {}:\n", self.indent(), self.print_expression(test));
                 self.indent_level += 1;
                 for s in body {
@@ -164,8 +235,18 @@ impl Printer {
                 if !orelse.is_empty() {
                     // Check if orelse is a single If statement (elif)
                     if orelse.len() == 1 {
-                        if let Statement::If { test: elif_test, body: elif_body, orelse: elif_orelse, .. } = &orelse[0] {
-                            output.push_str(&format!("{}elif {}:\n", self.indent(), self.print_expression(elif_test)));
+                        if let Statement::If {
+                            test: elif_test,
+                            body: elif_body,
+                            orelse: elif_orelse,
+                            ..
+                        } = &orelse[0]
+                        {
+                            output.push_str(&format!(
+                                "{}elif {}:\n",
+                                self.indent(),
+                                self.print_expression(elif_test)
+                            ));
                             self.indent_level += 1;
                             for s in elif_body {
                                 output.push_str(&self.print_statement(s));
@@ -187,12 +268,25 @@ impl Printer {
                 output
             }
 
-            Statement::With { items, body, is_async, .. } => {
+            Statement::With {
+                items,
+                body,
+                is_async,
+                ..
+            } => {
                 let async_prefix = if *is_async { "async " } else { "" };
-                let items_str = items.iter().map(|item| {
-                    let vars_str = item.optional_vars.as_ref().map(|v| format!(" as {}", self.print_expression(v))).unwrap_or_default();
-                    format!("{}{}", self.print_expression(&item.context_expr), vars_str)
-                }).collect::<Vec<_>>().join(", ");
+                let items_str = items
+                    .iter()
+                    .map(|item| {
+                        let vars_str = item
+                            .optional_vars
+                            .as_ref()
+                            .map(|v| format!(" as {}", self.print_expression(v)))
+                            .unwrap_or_default();
+                        format!("{}{}", self.print_expression(&item.context_expr), vars_str)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 let mut output = format!("{}{}with {}:\n", self.indent(), async_prefix, items_str);
                 self.indent_level += 1;
                 for s in body {
@@ -203,7 +297,8 @@ impl Printer {
             }
 
             Statement::Match { subject, cases, .. } => {
-                let mut output = format!("{}match {}:\n", self.indent(), self.print_expression(subject));
+                let mut output =
+                    format!("{}match {}:\n", self.indent(), self.print_expression(subject));
                 self.indent_level += 1;
                 for case in cases {
                     output.push_str(&self.print_match_case(case));
@@ -212,15 +307,24 @@ impl Printer {
                 output
             }
 
-            Statement::Raise { exc, cause, .. } => {
-                match (exc, cause) {
-                    (None, _) => format!("{}raise\n", self.indent()),
-                    (Some(e), None) => format!("{}raise {}\n", self.indent(), self.print_expression(e)),
-                    (Some(e), Some(c)) => format!("{}raise {} from {}\n", self.indent(), self.print_expression(e), self.print_expression(c)),
-                }
-            }
+            Statement::Raise { exc, cause, .. } => match (exc, cause) {
+                (None, _) => format!("{}raise\n", self.indent()),
+                (Some(e), None) => format!("{}raise {}\n", self.indent(), self.print_expression(e)),
+                (Some(e), Some(c)) => format!(
+                    "{}raise {} from {}\n",
+                    self.indent(),
+                    self.print_expression(e),
+                    self.print_expression(c)
+                ),
+            },
 
-            Statement::Try { body, handlers, orelse, finalbody, .. } => {
+            Statement::Try {
+                body,
+                handlers,
+                orelse,
+                finalbody,
+                ..
+            } => {
                 let mut output = format!("{}try:\n", self.indent());
                 self.indent_level += 1;
                 for s in body {
@@ -249,22 +353,32 @@ impl Printer {
                 output
             }
 
-            Statement::Assert { test, msg, .. } => {
-                match msg {
-                    Some(m) => format!("{}assert {}, {}\n", self.indent(), self.print_expression(test), self.print_expression(m)),
-                    None => format!("{}assert {}\n", self.indent(), self.print_expression(test)),
-                }
-            }
+            Statement::Assert { test, msg, .. } => match msg {
+                Some(m) => format!(
+                    "{}assert {}, {}\n",
+                    self.indent(),
+                    self.print_expression(test),
+                    self.print_expression(m)
+                ),
+                None => format!("{}assert {}\n", self.indent(), self.print_expression(test)),
+            },
 
             Statement::Import { names, .. } => {
-                let names_str = names.iter().map(|a| self.print_alias(a)).collect::<Vec<_>>().join(", ");
+                let names_str =
+                    names.iter().map(|a| self.print_alias(a)).collect::<Vec<_>>().join(", ");
                 format!("{}import {}\n", self.indent(), names_str)
             }
 
-            Statement::ImportFrom { module, names, level, .. } => {
+            Statement::ImportFrom {
+                module,
+                names,
+                level,
+                ..
+            } => {
                 let dots = ".".repeat(*level);
                 let module_str = module.as_ref().map(|m| m.as_str()).unwrap_or("");
-                let names_str = names.iter().map(|a| self.print_alias(a)).collect::<Vec<_>>().join(", ");
+                let names_str =
+                    names.iter().map(|a| self.print_alias(a)).collect::<Vec<_>>().join(", ");
                 format!("{}from {}{} import {}\n", self.indent(), dots, module_str, names_str)
             }
 
@@ -292,8 +406,15 @@ impl Printer {
         }
         // Check if orelse is a single If statement (elif)
         if orelse.len() == 1 {
-            if let Statement::If { test, body, orelse: inner_orelse, .. } = &orelse[0] {
-                let mut output = format!("{}elif {}:\n", self.indent(), self.print_expression(test));
+            if let Statement::If {
+                test,
+                body,
+                orelse: inner_orelse,
+                ..
+            } = &orelse[0]
+            {
+                let mut output =
+                    format!("{}elif {}:\n", self.indent(), self.print_expression(test));
                 self.indent_level += 1;
                 for s in body {
                     output.push_str(&self.print_statement(s));
@@ -313,7 +434,11 @@ impl Printer {
     }
 
     fn print_except_handler(&mut self, handler: &ExceptHandler) -> String {
-        let type_str = handler.typ.as_ref().map(|t| format!(" {}", self.print_expression(t))).unwrap_or_default();
+        let type_str = handler
+            .typ
+            .as_ref()
+            .map(|t| format!(" {}", self.print_expression(t)))
+            .unwrap_or_default();
         let name_str = handler.name.as_ref().map(|n| format!(" as {}", n)).unwrap_or_default();
         let mut output = format!("{}except{}{}:\n", self.indent(), type_str, name_str);
         self.indent_level += 1;
@@ -325,8 +450,13 @@ impl Printer {
     }
 
     fn print_match_case(&mut self, case: &MatchCase) -> String {
-        let guard_str = case.guard.as_ref().map(|g| format!(" if {}", self.print_expression(g))).unwrap_or_default();
-        let mut output = format!("{}case {}{}:\n", self.indent(), self.print_pattern(&case.pattern), guard_str);
+        let guard_str = case
+            .guard
+            .as_ref()
+            .map(|g| format!(" if {}", self.print_expression(g)))
+            .unwrap_or_default();
+        let mut output =
+            format!("{}case {}{}:\n", self.indent(), self.print_pattern(&case.pattern), guard_str);
         self.indent_level += 1;
         for s in &case.body {
             output.push_str(&self.print_statement(s));
@@ -340,39 +470,52 @@ impl Printer {
             Pattern::MatchValue { value, .. } => self.print_expression(value),
             Pattern::MatchSingleton { value, .. } => self.print_constant(value),
             Pattern::MatchSequence { patterns, .. } => {
-                let patterns_str = patterns.iter().map(|p| self.print_pattern(p)).collect::<Vec<_>>().join(", ");
+                let patterns_str =
+                    patterns.iter().map(|p| self.print_pattern(p)).collect::<Vec<_>>().join(", ");
                 format!("[{}]", patterns_str)
             }
-            Pattern::MatchMapping { keys, patterns, rest, .. } => {
-                let mut parts: Vec<String> = keys.iter().zip(patterns.iter())
-                    .map(|(k, p)| format!("{}: {}", self.print_expression(k), self.print_pattern(p)))
+            Pattern::MatchMapping {
+                keys,
+                patterns,
+                rest,
+                ..
+            } => {
+                let mut parts: Vec<String> = keys
+                    .iter()
+                    .zip(patterns.iter())
+                    .map(|(k, p)| {
+                        format!("{}: {}", self.print_expression(k), self.print_pattern(p))
+                    })
                     .collect();
                 if let Some(r) = rest {
                     parts.push(format!("**{}", r));
                 }
                 format!("{{{}}}", parts.join(", "))
             }
-            Pattern::MatchClass { cls, patterns, kwd_attrs, kwd_patterns, .. } => {
-                let mut parts: Vec<String> = patterns.iter().map(|p| self.print_pattern(p)).collect();
+            Pattern::MatchClass {
+                cls,
+                patterns,
+                kwd_attrs,
+                kwd_patterns,
+                ..
+            } => {
+                let mut parts: Vec<String> =
+                    patterns.iter().map(|p| self.print_pattern(p)).collect();
                 for (attr, pat) in kwd_attrs.iter().zip(kwd_patterns.iter()) {
                     parts.push(format!("{}={}", attr, self.print_pattern(pat)));
                 }
                 format!("{}({})", self.print_expression(cls), parts.join(", "))
             }
-            Pattern::MatchStar { name, .. } => {
-                match name {
-                    Some(n) => format!("*{}", n),
-                    None => "*_".to_string(),
-                }
-            }
-            Pattern::MatchAs { pattern, name, .. } => {
-                match (pattern, name) {
-                    (None, None) => "_".to_string(),
-                    (None, Some(n)) => n.clone(),
-                    (Some(p), Some(n)) => format!("{} as {}", self.print_pattern(p), n),
-                    (Some(p), None) => self.print_pattern(p),
-                }
-            }
+            Pattern::MatchStar { name, .. } => match name {
+                Some(n) => format!("*{}", n),
+                None => "*_".to_string(),
+            },
+            Pattern::MatchAs { pattern, name, .. } => match (pattern, name) {
+                (None, None) => "_".to_string(),
+                (None, Some(n)) => n.clone(),
+                (Some(p), Some(n)) => format!("{} as {}", self.print_pattern(p), n),
+                (Some(p), None) => self.print_pattern(p),
+            },
             Pattern::MatchOr { patterns, .. } => {
                 patterns.iter().map(|p| self.print_pattern(p)).collect::<Vec<_>>().join(" | ")
             }
@@ -394,8 +537,15 @@ impl Printer {
                 format!("({} := {})", self.print_expression(target), self.print_expression(value))
             }
 
-            Expression::BinOp { left, op, right, .. } => {
-                format!("({} {} {})", self.print_expression(left), self.print_binop(op), self.print_expression(right))
+            Expression::BinOp {
+                left, op, right, ..
+            } => {
+                format!(
+                    "({} {} {})",
+                    self.print_expression(left),
+                    self.print_binop(op),
+                    self.print_expression(right)
+                )
             }
 
             Expression::UnaryOp { op, operand, .. } => {
@@ -412,66 +562,119 @@ impl Printer {
                 format!("lambda {}: {}", self.print_arguments(args), self.print_expression(body))
             }
 
-            Expression::IfExp { test, body, orelse, .. } => {
-                format!("({} if {} else {})", self.print_expression(body), self.print_expression(test), self.print_expression(orelse))
+            Expression::IfExp {
+                test, body, orelse, ..
+            } => {
+                format!(
+                    "({} if {} else {})",
+                    self.print_expression(body),
+                    self.print_expression(test),
+                    self.print_expression(orelse)
+                )
             }
 
             Expression::Dict { keys, values, .. } => {
-                let pairs: Vec<String> = keys.iter().zip(values.iter()).map(|(k, v)| {
-                    match k {
-                        Some(key) => format!("{}: {}", self.print_expression(key), self.print_expression(v)),
+                let pairs: Vec<String> = keys
+                    .iter()
+                    .zip(values.iter())
+                    .map(|(k, v)| match k {
+                        Some(key) => {
+                            format!("{}: {}", self.print_expression(key), self.print_expression(v))
+                        }
                         None => format!("**{}", self.print_expression(v)),
-                    }
-                }).collect();
+                    })
+                    .collect();
                 format!("{{{}}}", pairs.join(", "))
             }
 
             Expression::Set { elts, .. } => {
-                let elts_str = elts.iter().map(|e| self.print_expression(e)).collect::<Vec<_>>().join(", ");
+                let elts_str =
+                    elts.iter().map(|e| self.print_expression(e)).collect::<Vec<_>>().join(", ");
                 format!("{{{}}}", elts_str)
             }
 
-            Expression::ListComp { elt, generators, .. } => {
-                format!("[{} {}]", self.print_expression(elt), self.print_comprehensions(generators))
+            Expression::ListComp {
+                elt, generators, ..
+            } => {
+                format!(
+                    "[{} {}]",
+                    self.print_expression(elt),
+                    self.print_comprehensions(generators)
+                )
             }
 
-            Expression::SetComp { elt, generators, .. } => {
-                format!("{{{} {}}}", self.print_expression(elt), self.print_comprehensions(generators))
+            Expression::SetComp {
+                elt, generators, ..
+            } => {
+                format!(
+                    "{{{} {}}}",
+                    self.print_expression(elt),
+                    self.print_comprehensions(generators)
+                )
             }
 
-            Expression::DictComp { key, value, generators, .. } => {
-                format!("{{{}: {} {}}}", self.print_expression(key), self.print_expression(value), self.print_comprehensions(generators))
+            Expression::DictComp {
+                key,
+                value,
+                generators,
+                ..
+            } => {
+                format!(
+                    "{{{}: {} {}}}",
+                    self.print_expression(key),
+                    self.print_expression(value),
+                    self.print_comprehensions(generators)
+                )
             }
 
-            Expression::GeneratorExp { elt, generators, .. } => {
-                format!("({} {})", self.print_expression(elt), self.print_comprehensions(generators))
+            Expression::GeneratorExp {
+                elt, generators, ..
+            } => {
+                format!(
+                    "({} {})",
+                    self.print_expression(elt),
+                    self.print_comprehensions(generators)
+                )
             }
 
             Expression::Await { value, .. } => {
                 format!("await {}", self.print_expression(value))
             }
 
-            Expression::Yield { value, .. } => {
-                match value {
-                    Some(v) => format!("yield {}", self.print_expression(v)),
-                    None => "yield".to_string(),
-                }
-            }
+            Expression::Yield { value, .. } => match value {
+                Some(v) => format!("yield {}", self.print_expression(v)),
+                None => "yield".to_string(),
+            },
 
             Expression::YieldFrom { value, .. } => {
                 format!("yield from {}", self.print_expression(value))
             }
 
-            Expression::Compare { left, ops, comparators, .. } => {
+            Expression::Compare {
+                left,
+                ops,
+                comparators,
+                ..
+            } => {
                 let mut result = self.print_expression(left);
                 for (op, comp) in ops.iter().zip(comparators.iter()) {
-                    result.push_str(&format!(" {} {}", self.print_cmpop(op), self.print_expression(comp)));
+                    result.push_str(&format!(
+                        " {} {}",
+                        self.print_cmpop(op),
+                        self.print_expression(comp)
+                    ));
                 }
                 result
             }
 
-            Expression::Call { func, args, keywords, .. } => {
-                let mut parts: Vec<String> = args.iter().map(|a| self.print_expression(a)).collect();
+            Expression::Call {
+                func,
+                args,
+                keywords,
+                ..
+            } => {
+                let mut parts: Vec<String> =
+                    args.iter().map(|a| self.print_expression(a)).collect();
                 for kw in keywords {
                     if let Some(arg) = &kw.arg {
                         parts.push(format!("{}={}", arg, self.print_expression(&kw.value)));
@@ -482,19 +685,31 @@ impl Printer {
                 format!("{}({})", self.print_expression(func), parts.join(", "))
             }
 
-            Expression::FormattedValue { value, conversion, format_spec, .. } => {
+            Expression::FormattedValue {
+                value,
+                conversion,
+                format_spec,
+                ..
+            } => {
                 let conv_str = conversion.map(|c| format!("!{}", c)).unwrap_or_default();
-                let spec_str = format_spec.as_ref().map(|s| format!(":{}", self.print_expression(s))).unwrap_or_default();
+                let spec_str = format_spec
+                    .as_ref()
+                    .map(|s| format!(":{}", self.print_expression(s)))
+                    .unwrap_or_default();
                 format!("{{{}{}{}}}", self.print_expression(value), conv_str, spec_str)
             }
 
             Expression::JoinedStr { values, .. } => {
-                let parts: Vec<String> = values.iter().map(|v| {
-                    match v {
-                        Expression::Constant { value: Constant::Str(s), .. } => s.clone(),
+                let parts: Vec<String> = values
+                    .iter()
+                    .map(|v| match v {
+                        Expression::Constant {
+                            value: Constant::Str(s),
+                            ..
+                        } => s.clone(),
                         _ => self.print_expression(v),
-                    }
-                }).collect();
+                    })
+                    .collect();
                 format!("f\"{}\"", parts.join(""))
             }
 
@@ -515,7 +730,8 @@ impl Printer {
             Expression::Name { id, .. } => id.clone(),
 
             Expression::List { elts, .. } => {
-                let elts_str = elts.iter().map(|e| self.print_expression(e)).collect::<Vec<_>>().join(", ");
+                let elts_str =
+                    elts.iter().map(|e| self.print_expression(e)).collect::<Vec<_>>().join(", ");
                 format!("[{}]", elts_str)
             }
 
@@ -525,14 +741,22 @@ impl Printer {
                 } else if elts.len() == 1 {
                     format!("({},)", self.print_expression(&elts[0]))
                 } else {
-                    let elts_str = elts.iter().map(|e| self.print_expression(e)).collect::<Vec<_>>().join(", ");
+                    let elts_str = elts
+                        .iter()
+                        .map(|e| self.print_expression(e))
+                        .collect::<Vec<_>>()
+                        .join(", ");
                     format!("({})", elts_str)
                 }
             }
 
-            Expression::Slice { lower, upper, step, .. } => {
-                let lower_str = lower.as_ref().map(|l| self.print_expression(l)).unwrap_or_default();
-                let upper_str = upper.as_ref().map(|u| self.print_expression(u)).unwrap_or_default();
+            Expression::Slice {
+                lower, upper, step, ..
+            } => {
+                let lower_str =
+                    lower.as_ref().map(|l| self.print_expression(l)).unwrap_or_default();
+                let upper_str =
+                    upper.as_ref().map(|u| self.print_expression(u)).unwrap_or_default();
                 match step {
                     Some(s) => format!("{}:{}:{}", lower_str, upper_str, self.print_expression(s)),
                     None => format!("{}:{}", lower_str, upper_str),
@@ -549,10 +773,20 @@ impl Printer {
             Constant::Int(n) => n.to_string(),
             Constant::Float(n) => {
                 let s = n.to_string();
-                if s.contains('.') { s } else { format!("{}.0", s) }
+                if s.contains('.') {
+                    s
+                } else {
+                    format!("{}.0", s)
+                }
             }
             Constant::Complex { real, imag } => format!("{}+{}j", real, imag),
-            Constant::Str(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t")),
+            Constant::Str(s) => format!(
+                "\"{}\"",
+                s.replace('\\', "\\\\")
+                    .replace('"', "\\\"")
+                    .replace('\n', "\\n")
+                    .replace('\t', "\\t")
+            ),
             Constant::Bytes(b) => format!("b\"{}\"", String::from_utf8_lossy(b)),
             Constant::Ellipsis => "...".to_string(),
         }
@@ -573,7 +807,8 @@ impl Printer {
             BinOp::BitXor => "^",
             BinOp::BitAnd => "&",
             BinOp::FloorDiv => "//",
-        }.to_string()
+        }
+        .to_string()
     }
 
     fn print_cmpop(&self, op: &CmpOp) -> String {
@@ -588,7 +823,8 @@ impl Printer {
             CmpOp::IsNot => "is not",
             CmpOp::In => "in",
             CmpOp::NotIn => "not in",
-        }.to_string()
+        }
+        .to_string()
     }
 
     fn print_arguments(&self, args: &Arguments) -> String {
@@ -608,7 +844,11 @@ impl Printer {
         for (i, arg) in args.args.iter().enumerate() {
             let default_idx = i as isize - (num_args as isize - num_defaults as isize);
             if default_idx >= 0 {
-                parts.push(format!("{}={}", self.print_arg(arg), self.print_expression(&args.defaults[default_idx as usize])));
+                parts.push(format!(
+                    "{}={}",
+                    self.print_arg(arg),
+                    self.print_expression(&args.defaults[default_idx as usize])
+                ));
             } else {
                 parts.push(self.print_arg(arg));
             }
@@ -653,11 +893,26 @@ impl Printer {
     }
 
     fn print_comprehensions(&self, generators: &[Comprehension]) -> String {
-        generators.iter().map(|gen| {
-            let async_str = if gen.is_async { "async " } else { "" };
-            let ifs_str = gen.ifs.iter().map(|i| format!(" if {}", self.print_expression(i))).collect::<Vec<_>>().join("");
-            format!("{}for {} in {}{}", async_str, self.print_expression(&gen.target), self.print_expression(&gen.iter), ifs_str)
-        }).collect::<Vec<_>>().join(" ")
+        generators
+            .iter()
+            .map(|gen| {
+                let async_str = if gen.is_async { "async " } else { "" };
+                let ifs_str = gen
+                    .ifs
+                    .iter()
+                    .map(|i| format!(" if {}", self.print_expression(i)))
+                    .collect::<Vec<_>>()
+                    .join("");
+                format!(
+                    "{}for {} in {}{}",
+                    async_str,
+                    self.print_expression(&gen.target),
+                    self.print_expression(&gen.iter),
+                    ifs_str
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
 

@@ -5,7 +5,7 @@
 
 use dx_pkg_layout::{LayoutCache, ResolvedPackage, compute_packages_hash};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// Installation result

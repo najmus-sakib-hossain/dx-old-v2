@@ -21,17 +21,17 @@
 //! assert_eq!(pos, Some(6));
 //! ```
 
-pub mod engine;
 pub mod avx2;
 pub mod avx512;
-pub mod scalar;
 pub mod dispatcher;
+pub mod engine;
 pub mod neon;
+pub mod scalar;
 
-pub use engine::SimdStringEngine;
-pub use dispatcher::SimdDispatcher;
-pub use neon::NeonStringEngine;
 pub use avx512::Avx512StringEngine;
+pub use dispatcher::SimdDispatcher;
+pub use engine::SimdStringEngine;
+pub use neon::NeonStringEngine;
 
 /// Get the best available SIMD engine for the current CPU
 pub fn get_engine() -> Box<dyn SimdStringEngine> {

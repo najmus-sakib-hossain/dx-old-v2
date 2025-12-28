@@ -20,13 +20,21 @@ pub struct Location {
 
 impl Location {
     pub fn new(line: usize, column: usize, offset: usize) -> Self {
-        Self { line, column, offset }
+        Self {
+            line,
+            column,
+            offset,
+        }
     }
 }
 
 impl Default for Location {
     fn default() -> Self {
-        Self { line: 1, column: 1, offset: 0 }
+        Self {
+            line: 1,
+            column: 1,
+            offset: 0,
+        }
     }
 }
 
@@ -56,40 +64,22 @@ pub enum ParseError {
     },
 
     #[error("Unexpected end of file at {location}: {message}")]
-    UnexpectedEof {
-        location: Location,
-        message: String,
-    },
+    UnexpectedEof { location: Location, message: String },
 
     #[error("Invalid syntax at {location}: {message}")]
-    InvalidSyntax {
-        location: Location,
-        message: String,
-    },
+    InvalidSyntax { location: Location, message: String },
 
     #[error("Indentation error at {location}: {message}")]
-    IndentationError {
-        location: Location,
-        message: String,
-    },
+    IndentationError { location: Location, message: String },
 
     #[error("Invalid string literal at {location}: {message}")]
-    InvalidString {
-        location: Location,
-        message: String,
-    },
+    InvalidString { location: Location, message: String },
 
     #[error("Invalid number literal at {location}: {message}")]
-    InvalidNumber {
-        location: Location,
-        message: String,
-    },
+    InvalidNumber { location: Location, message: String },
 
     #[error("Invalid identifier at {location}: {message}")]
-    InvalidIdentifier {
-        location: Location,
-        message: String,
-    },
+    InvalidIdentifier { location: Location, message: String },
 }
 
 impl ParseError {
@@ -143,9 +133,9 @@ impl ParseError {
     /// Get a helpful suggestion for this error
     pub fn suggestion(&self) -> Option<Suggestion> {
         match self {
-            Self::UnexpectedToken { expected, actual, .. } => {
-                suggest_for_unexpected_token(expected, actual)
-            }
+            Self::UnexpectedToken {
+                expected, actual, ..
+            } => suggest_for_unexpected_token(expected, actual),
             Self::IndentationError { message, .. } => {
                 if message.contains("inconsistent") {
                     Some(Suggestion {
@@ -154,7 +144,8 @@ impl ParseError {
                     })
                 } else if message.contains("unexpected") {
                     Some(Suggestion {
-                        message: "Check that your indentation matches the surrounding code".to_string(),
+                        message: "Check that your indentation matches the surrounding code"
+                            .to_string(),
                         replacement: None,
                     })
                 } else {
@@ -169,7 +160,8 @@ impl ParseError {
                     })
                 } else if message.contains("escape") {
                     Some(Suggestion {
-                        message: "Use a raw string (r\"...\") or escape the backslash (\\\\)".to_string(),
+                        message: "Use a raw string (r\"...\") or escape the backslash (\\\\)"
+                            .to_string(),
                         replacement: None,
                     })
                 } else {
@@ -194,24 +186,24 @@ impl ParseError {
     pub fn format_with_source(&self, source: &str) -> String {
         let loc = self.location();
         let lines: Vec<&str> = source.lines().collect();
-        
+
         let mut output = format!("Error: {}\n", self);
-        
+
         // Show the problematic line
         if loc.line > 0 && loc.line <= lines.len() {
             let line_content = lines[loc.line - 1];
             output.push_str(&format!("\n  {} | {}\n", loc.line, line_content));
-            
+
             // Show caret pointing to the error
             let padding = " ".repeat(loc.line.to_string().len() + 3 + loc.column.saturating_sub(1));
             output.push_str(&format!("{}^\n", padding));
         }
-        
+
         // Add suggestion if available
         if let Some(suggestion) = self.suggestion() {
             output.push_str(&format!("\nHint: {}\n", suggestion.message));
         }
-        
+
         output
     }
 }
@@ -256,22 +248,14 @@ mod tests {
 
     #[test]
     fn test_error_location() {
-        let err = ParseError::unexpected_token(
-            Location::new(5, 10, 50),
-            "identifier",
-            "123",
-        );
+        let err = ParseError::unexpected_token(Location::new(5, 10, 50), "identifier", "123");
         assert_eq!(err.location().line, 5);
         assert_eq!(err.location().column, 10);
     }
 
     #[test]
     fn test_error_suggestion() {
-        let err = ParseError::unexpected_token(
-            Location::new(1, 1, 0),
-            ":",
-            "=",
-        );
+        let err = ParseError::unexpected_token(Location::new(1, 1, 0), ":", "=");
         let suggestion = err.suggestion();
         assert!(suggestion.is_some());
         assert!(suggestion.unwrap().message.contains("type annotations"));
@@ -280,11 +264,7 @@ mod tests {
     #[test]
     fn test_format_with_source() {
         let source = "def foo(x = int):\n    pass";
-        let err = ParseError::unexpected_token(
-            Location::new(1, 11, 10),
-            ":",
-            "=",
-        );
+        let err = ParseError::unexpected_token(Location::new(1, 11, 10), ":", "=");
         let formatted = err.format_with_source(source);
         assert!(formatted.contains("def foo(x = int):"));
         assert!(formatted.contains("^"));
@@ -292,10 +272,8 @@ mod tests {
 
     #[test]
     fn test_indentation_suggestion() {
-        let err = ParseError::indentation_error(
-            Location::new(2, 1, 10),
-            "inconsistent indentation",
-        );
+        let err =
+            ParseError::indentation_error(Location::new(2, 1, 10), "inconsistent indentation");
         let suggestion = err.suggestion();
         assert!(suggestion.is_some());
         assert!(suggestion.unwrap().message.contains("4 spaces"));

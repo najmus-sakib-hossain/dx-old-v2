@@ -71,6 +71,7 @@ tempfile = "3.10"
 [features]
 default = ["config"]
 config = ["serde", "serde_json", "toml"]
+parallel = []
 
 # Benchmarks will be added when implementation is complete
 # [[bench]]

@@ -1,10 +1,10 @@
 //! Decorator inliner - transforms decorated functions at compile time
 
-use std::collections::HashMap;
-use crate::inlineable::InlineableDecorator;
-use crate::inlineable::FunctionFlags;
-use crate::lru_cache::InlineLruCache;
 use crate::dataclass::DataclassInfo;
+use crate::inlineable::FunctionFlags;
+use crate::inlineable::InlineableDecorator;
+use crate::lru_cache::InlineLruCache;
+use std::collections::HashMap;
 
 /// Result of inlining a decorator
 #[derive(Debug)]
@@ -43,7 +43,7 @@ impl DecoratorInliner {
             custom_decorators: HashMap::new(),
         }
     }
-    
+
     /// Register a custom decorator handler
     pub fn register_custom<F>(&mut self, name: &str, handler: F)
     where
@@ -51,7 +51,7 @@ impl DecoratorInliner {
     {
         self.custom_decorators.insert(name.to_string(), Box::new(handler));
     }
-    
+
     /// Inline a decorator
     pub fn inline(
         &self,
@@ -64,9 +64,13 @@ impl DecoratorInliner {
             InlineableDecorator::ClassMethod => self.inline_classmethod(bytecode),
             InlineableDecorator::Property => self.inline_property(bytecode),
             InlineableDecorator::LruCache { maxsize } => self.inline_lru_cache(bytecode, *maxsize),
-            InlineableDecorator::Dataclass { frozen, slots, eq, order, hash } => {
-                self.inline_dataclass(class_info, *frozen, *slots, *eq, *order, *hash)
-            }
+            InlineableDecorator::Dataclass {
+                frozen,
+                slots,
+                eq,
+                order,
+                hash,
+            } => self.inline_dataclass(class_info, *frozen, *slots, *eq, *order, *hash),
             InlineableDecorator::Jit => self.inline_jit(bytecode),
             InlineableDecorator::Parallel => self.inline_parallel(bytecode),
             InlineableDecorator::Custom(name) => {
@@ -84,7 +88,7 @@ impl DecoratorInliner {
             }
         }
     }
-    
+
     /// Inline @staticmethod - just set the flag
     fn inline_staticmethod(&self, _bytecode: &[u8]) -> InlineResult {
         InlineResult {
@@ -94,7 +98,7 @@ impl DecoratorInliner {
             cache: None,
         }
     }
-    
+
     /// Inline @classmethod - set flag, cls injection handled at call site
     fn inline_classmethod(&self, _bytecode: &[u8]) -> InlineResult {
         InlineResult {
@@ -104,7 +108,7 @@ impl DecoratorInliner {
             cache: None,
         }
     }
-    
+
     /// Inline @property - set flag, descriptor generated at class creation
     fn inline_property(&self, _bytecode: &[u8]) -> InlineResult {
         InlineResult {
@@ -114,19 +118,19 @@ impl DecoratorInliner {
             cache: None,
         }
     }
-    
+
     /// Inline @lru_cache - prepend cache lookup, append cache store
     fn inline_lru_cache(&self, bytecode: &[u8], maxsize: Option<usize>) -> InlineResult {
         // Create the cache
         let cache = InlineLruCache::new(maxsize.unwrap_or(128));
-        
+
         // In a real implementation, we would modify the bytecode to:
         // 1. At function entry: check cache, return if hit
         // 2. Before each return: store result in cache
-        
+
         // For now, we just attach the cache and set the flag
         // The interpreter/JIT will handle the cache logic
-        
+
         InlineResult {
             bytecode: Some(bytecode.to_vec()), // Bytecode unchanged for now
             flags: FunctionFlags::HAS_CACHE,
@@ -134,7 +138,7 @@ impl DecoratorInliner {
             cache: Some(cache),
         }
     }
-    
+
     /// Inline @dataclass - generate __init__, __repr__, __eq__, etc.
     fn inline_dataclass(
         &self,
@@ -146,7 +150,7 @@ impl DecoratorInliner {
         hash: bool,
     ) -> InlineResult {
         let mut generated = Vec::new();
-        
+
         if let Some(info) = class_info {
             // Generate __init__
             generated.push(GeneratedMethod {
@@ -154,14 +158,14 @@ impl DecoratorInliner {
                 bytecode: info.generate_init(),
                 flags: FunctionFlags::empty(),
             });
-            
+
             // Generate __repr__
             generated.push(GeneratedMethod {
                 name: "__repr__".to_string(),
                 bytecode: info.generate_repr(),
                 flags: FunctionFlags::empty(),
             });
-            
+
             // Generate __eq__ if requested
             if eq {
                 generated.push(GeneratedMethod {
@@ -170,7 +174,7 @@ impl DecoratorInliner {
                     flags: FunctionFlags::empty(),
                 });
             }
-            
+
             // Generate __hash__ if frozen or explicitly requested
             if hash || frozen {
                 generated.push(GeneratedMethod {
@@ -179,7 +183,7 @@ impl DecoratorInliner {
                     flags: FunctionFlags::empty(),
                 });
             }
-            
+
             // Generate comparison methods if order requested
             if order {
                 for method in ["__lt__", "__le__", "__gt__", "__ge__"] {
@@ -191,7 +195,7 @@ impl DecoratorInliner {
                 }
             }
         }
-        
+
         InlineResult {
             bytecode: None,
             flags: FunctionFlags::empty(),
@@ -199,7 +203,7 @@ impl DecoratorInliner {
             cache: None,
         }
     }
-    
+
     /// Inline @jit - mark for immediate JIT compilation
     fn inline_jit(&self, _bytecode: &[u8]) -> InlineResult {
         InlineResult {
@@ -209,7 +213,7 @@ impl DecoratorInliner {
             cache: None,
         }
     }
-    
+
     /// Inline @parallel - mark for auto-parallelization
     fn inline_parallel(&self, _bytecode: &[u8]) -> InlineResult {
         InlineResult {
@@ -230,16 +234,16 @@ impl Default for DecoratorInliner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_inline_staticmethod() {
         let inliner = DecoratorInliner::new();
         let result = inliner.inline(&InlineableDecorator::StaticMethod, &[], None);
-        
+
         assert!(result.flags.contains(FunctionFlags::STATIC_METHOD));
         assert!(result.bytecode.is_none());
     }
-    
+
     #[test]
     fn test_inline_lru_cache() {
         let inliner = DecoratorInliner::new();
@@ -248,36 +252,33 @@ mod tests {
             &[0xF0], // NOP
             None,
         );
-        
+
         assert!(result.flags.contains(FunctionFlags::HAS_CACHE));
         assert!(result.cache.is_some());
     }
-    
+
     #[test]
     fn test_inline_jit() {
         let inliner = DecoratorInliner::new();
         let result = inliner.inline(&InlineableDecorator::Jit, &[], None);
-        
+
         assert!(result.flags.contains(FunctionFlags::IMMEDIATE_JIT));
     }
-    
+
     #[test]
     fn test_custom_decorator() {
         let mut inliner = DecoratorInliner::new();
-        
+
         inliner.register_custom("my_decorator", |_| InlineResult {
             bytecode: Some(vec![0x01, 0x02]),
             flags: FunctionFlags::HAS_TYPES,
             generated_methods: Vec::new(),
             cache: None,
         });
-        
-        let result = inliner.inline(
-            &InlineableDecorator::Custom("my_decorator".to_string()),
-            &[],
-            None,
-        );
-        
+
+        let result =
+            inliner.inline(&InlineableDecorator::Custom("my_decorator".to_string()), &[], None);
+
         assert!(result.flags.contains(FunctionFlags::HAS_TYPES));
         assert_eq!(result.bytecode, Some(vec![0x01, 0x02]));
     }

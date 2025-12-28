@@ -18,6 +18,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 dirs = "5.0"
 num_cpus = "1.16"
+chrono = { version = "0.4", features = ["serde"] }
 
 # Internal
 dx-www-compiler = { path = "../www/core" }
@@ -25,3 +26,6 @@ dx-forge = { path = "../forge" }
 dx-style = { path = "../style" }
 dx-serializer = { path = "../serializer" }
 dx-markdown = { path = "../markdown" }
+dx-icon = { path = "../icon" }
+dx-font = { path = "../font" }
+dx-media = { path = "../media" }

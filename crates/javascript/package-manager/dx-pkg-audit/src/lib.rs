@@ -6,7 +6,7 @@
 //! - Remediation suggestions
 //! - Deprecation warnings
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;

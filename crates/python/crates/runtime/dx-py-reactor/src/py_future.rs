@@ -188,11 +188,7 @@ impl<T: Clone> Future for PyFutureAll<T> {
         }
 
         if all_ready {
-            let results = self
-                .futures
-                .iter()
-                .filter_map(|f| f.try_get())
-                .collect();
+            let results = self.futures.iter().filter_map(|f| f.try_get()).collect();
             Poll::Ready(results)
         } else {
             Poll::Pending
@@ -267,9 +263,7 @@ impl CallbackRegistry {
     where
         F: FnOnce(io::Result<usize>) + Send + 'static,
     {
-        let id = self
-            .next_id
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.callbacks.insert(id, Box::new(callback));
         id
     }

@@ -1,8 +1,8 @@
 //! PyDict - Python dictionary type
 
-use crate::header::{PyObjectHeader, TypeTag, ObjectFlags};
-use crate::pylist::PyValue;
 use crate::error::{RuntimeError, RuntimeResult};
+use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
+use crate::pylist::PyValue;
 use dashmap::DashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -26,9 +26,7 @@ impl PartialEq for PyKey {
             (PyKey::Str(a), PyKey::Str(b)) => a == b,
             (PyKey::Tuple(a), PyKey::Tuple(b)) => a == b,
             // Cross-type comparisons for bool/int
-            (PyKey::Bool(b), PyKey::Int(i)) | (PyKey::Int(i), PyKey::Bool(b)) => {
-                *i == (*b as i64)
-            }
+            (PyKey::Bool(b), PyKey::Int(i)) | (PyKey::Int(i), PyKey::Bool(b)) => *i == (*b as i64),
             _ => false,
         }
     }
@@ -71,16 +69,14 @@ impl PyKey {
             PyValue::Int(i) => Ok(PyKey::Int(*i)),
             PyValue::Str(s) => Ok(PyKey::Str(Arc::clone(s))),
             PyValue::Tuple(t) => {
-                let keys: RuntimeResult<Vec<PyKey>> = t.to_vec()
-                    .iter()
-                    .map(PyKey::from_value)
-                    .collect();
+                let keys: RuntimeResult<Vec<PyKey>> =
+                    t.to_vec().iter().map(PyKey::from_value).collect();
                 Ok(PyKey::Tuple(keys?))
             }
             _ => Err(RuntimeError::type_error("hashable type", value.type_name())),
         }
     }
-    
+
     /// Convert key to value
     pub fn to_value(&self) -> PyValue {
         match self {
@@ -112,7 +108,7 @@ impl PyDict {
             entries: DashMap::new(),
         }
     }
-    
+
     /// Create with capacity
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
@@ -120,19 +116,19 @@ impl PyDict {
             entries: DashMap::with_capacity(capacity),
         }
     }
-    
+
     /// Get length
     #[inline]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
-    
+
     /// Check if empty
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
-    
+
     /// Get item by key
     pub fn getitem(&self, key: &PyKey) -> RuntimeResult<PyValue> {
         self.entries
@@ -140,20 +136,17 @@ impl PyDict {
             .map(|v| v.clone())
             .ok_or_else(|| RuntimeError::key_error(format!("{:?}", key)))
     }
-    
+
     /// Get item with default
     pub fn get(&self, key: &PyKey, default: PyValue) -> PyValue {
-        self.entries
-            .get(key)
-            .map(|v| v.clone())
-            .unwrap_or(default)
+        self.entries.get(key).map(|v| v.clone()).unwrap_or(default)
     }
-    
+
     /// Set item
     pub fn setitem(&self, key: PyKey, value: PyValue) {
         self.entries.insert(key, value);
     }
-    
+
     /// Delete item
     pub fn delitem(&self, key: &PyKey) -> RuntimeResult<()> {
         self.entries
@@ -161,35 +154,32 @@ impl PyDict {
             .map(|_| ())
             .ok_or_else(|| RuntimeError::key_error(format!("{:?}", key)))
     }
-    
+
     /// Check if contains key
     pub fn contains(&self, key: &PyKey) -> bool {
         self.entries.contains_key(key)
     }
-    
+
     /// Clear the dictionary
     pub fn clear(&self) {
         self.entries.clear();
     }
-    
+
     /// Get all keys
     pub fn keys(&self) -> Vec<PyKey> {
         self.entries.iter().map(|r| r.key().clone()).collect()
     }
-    
+
     /// Get all values
     pub fn values(&self) -> Vec<PyValue> {
         self.entries.iter().map(|r| r.value().clone()).collect()
     }
-    
+
     /// Get all items as (key, value) pairs
     pub fn items(&self) -> Vec<(PyKey, PyValue)> {
-        self.entries
-            .iter()
-            .map(|r| (r.key().clone(), r.value().clone()))
-            .collect()
+        self.entries.iter().map(|r| (r.key().clone(), r.value().clone())).collect()
     }
-    
+
     /// Pop item with key
     pub fn pop(&self, key: &PyKey, default: Option<PyValue>) -> RuntimeResult<PyValue> {
         match self.entries.remove(key) {
@@ -197,15 +187,12 @@ impl PyDict {
             None => default.ok_or_else(|| RuntimeError::key_error(format!("{:?}", key))),
         }
     }
-    
+
     /// Pop arbitrary item
     pub fn popitem(&self) -> RuntimeResult<(PyKey, PyValue)> {
         // Get first key
-        let key = self.entries
-            .iter()
-            .next()
-            .map(|r| r.key().clone());
-        
+        let key = self.entries.iter().next().map(|r| r.key().clone());
+
         match key {
             Some(k) => {
                 let v = self.entries.remove(&k).unwrap().1;
@@ -214,22 +201,19 @@ impl PyDict {
             None => Err(RuntimeError::key_error("dictionary is empty")),
         }
     }
-    
+
     /// Set default value if key doesn't exist
     pub fn setdefault(&self, key: PyKey, default: PyValue) -> PyValue {
-        self.entries
-            .entry(key)
-            .or_insert(default)
-            .clone()
+        self.entries.entry(key).or_insert(default).clone()
     }
-    
+
     /// Update with items from another dict
     pub fn update(&self, other: &PyDict) {
         for item in other.entries.iter() {
             self.entries.insert(item.key().clone(), item.value().clone());
         }
     }
-    
+
     /// Create a shallow copy
     pub fn copy(&self) -> PyDict {
         let new_dict = PyDict::new();
@@ -263,19 +247,19 @@ impl std::fmt::Debug for PyDict {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_dict_creation() {
         let dict = PyDict::new();
         assert!(dict.is_empty());
         assert_eq!(dict.header.type_tag(), TypeTag::Dict);
     }
-    
+
     #[test]
     fn test_dict_set_get() {
         let dict = PyDict::new();
         dict.setitem(PyKey::Str(Arc::from("key")), PyValue::Int(42));
-        
+
         let value = dict.getitem(&PyKey::Str(Arc::from("key"))).unwrap();
         if let PyValue::Int(v) = value {
             assert_eq!(v, 42);
@@ -283,43 +267,43 @@ mod tests {
             panic!("Expected Int");
         }
     }
-    
+
     #[test]
     fn test_dict_contains() {
         let dict = PyDict::new();
         dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("one")));
-        
+
         assert!(dict.contains(&PyKey::Int(1)));
         assert!(!dict.contains(&PyKey::Int(2)));
     }
-    
+
     #[test]
     fn test_dict_delete() {
         let dict = PyDict::new();
         dict.setitem(PyKey::Int(1), PyValue::Int(100));
-        
+
         assert!(dict.delitem(&PyKey::Int(1)).is_ok());
         assert!(dict.is_empty());
     }
-    
+
     #[test]
     fn test_dict_keys_values() {
         let dict = PyDict::new();
         dict.setitem(PyKey::Int(1), PyValue::Str(Arc::from("a")));
         dict.setitem(PyKey::Int(2), PyValue::Str(Arc::from("b")));
-        
+
         assert_eq!(dict.keys().len(), 2);
         assert_eq!(dict.values().len(), 2);
     }
-    
+
     #[test]
     fn test_dict_update() {
         let dict1 = PyDict::new();
         dict1.setitem(PyKey::Int(1), PyValue::Int(1));
-        
+
         let dict2 = PyDict::new();
         dict2.setitem(PyKey::Int(2), PyValue::Int(2));
-        
+
         dict1.update(&dict2);
         assert_eq!(dict1.len(), 2);
     }

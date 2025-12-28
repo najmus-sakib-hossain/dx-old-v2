@@ -312,10 +312,7 @@ pub enum Expression {
     },
 
     /// Constant value
-    Constant {
-        value: Constant,
-        location: Location,
-    },
+    Constant { value: Constant, location: Location },
 
     /// Attribute access
     Attribute {
@@ -338,10 +335,7 @@ pub enum Expression {
     },
 
     /// Name (identifier)
-    Name {
-        id: String,
-        location: Location,
-    },
+    Name { id: String, location: Location },
 
     /// List literal
     List {

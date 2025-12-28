@@ -135,33 +135,33 @@ impl IoUringReactor {
     /// Build an SQE from an IoOperation.
     fn build_sqe(&self, op: &IoOperation, user_data: u64) -> Result<io_uring::squeue::Entry> {
         let sqe = match op {
-            IoOperation::Read { fd, buf, offset, .. } => {
-                opcode::Read::new(types::Fd(*fd), buf.as_ptr() as *mut u8, buf.len() as u32)
-                    .offset(*offset)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Read {
+                fd, buf, offset, ..
+            } => opcode::Read::new(types::Fd(*fd), buf.as_ptr() as *mut u8, buf.len() as u32)
+                .offset(*offset)
+                .build()
+                .user_data(user_data),
 
-            IoOperation::Write { fd, buf, offset, .. } => {
-                opcode::Write::new(types::Fd(*fd), buf.as_ptr(), buf.len() as u32)
-                    .offset(*offset)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Write {
+                fd, buf, offset, ..
+            } => opcode::Write::new(types::Fd(*fd), buf.as_ptr(), buf.len() as u32)
+                .offset(*offset)
+                .build()
+                .user_data(user_data),
 
-            IoOperation::Pread { fd, buf, offset, .. } => {
-                opcode::Read::new(types::Fd(*fd), buf.as_ptr() as *mut u8, buf.len() as u32)
-                    .offset(*offset)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Pread {
+                fd, buf, offset, ..
+            } => opcode::Read::new(types::Fd(*fd), buf.as_ptr() as *mut u8, buf.len() as u32)
+                .offset(*offset)
+                .build()
+                .user_data(user_data),
 
-            IoOperation::Pwrite { fd, buf, offset, .. } => {
-                opcode::Write::new(types::Fd(*fd), buf.as_ptr(), buf.len() as u32)
-                    .offset(*offset)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Pwrite {
+                fd, buf, offset, ..
+            } => opcode::Write::new(types::Fd(*fd), buf.as_ptr(), buf.len() as u32)
+                .offset(*offset)
+                .build()
+                .user_data(user_data),
 
             IoOperation::Accept { fd, .. } => {
                 opcode::Accept::new(types::Fd(*fd), std::ptr::null_mut(), std::ptr::null_mut())
@@ -170,16 +170,12 @@ impl IoUringReactor {
             }
 
             IoOperation::AcceptMulti { fd, .. } => {
-                opcode::AcceptMulti::new(types::Fd(*fd))
-                    .build()
-                    .user_data(user_data)
+                opcode::AcceptMulti::new(types::Fd(*fd)).build().user_data(user_data)
             }
 
             IoOperation::Connect { fd, addr, .. } => {
                 let (sockaddr, len) = socket_addr_to_raw(addr);
-                opcode::Connect::new(types::Fd(*fd), sockaddr, len)
-                    .build()
-                    .user_data(user_data)
+                opcode::Connect::new(types::Fd(*fd), sockaddr, len).build().user_data(user_data)
             }
 
             IoOperation::Send { fd, buf, flags, .. } => {
@@ -213,39 +209,29 @@ impl IoUringReactor {
             }
 
             IoOperation::Close { fd, .. } => {
-                opcode::Close::new(types::Fd(*fd))
-                    .build()
-                    .user_data(user_data)
+                opcode::Close::new(types::Fd(*fd)).build().user_data(user_data)
             }
 
             IoOperation::Fsync { fd, .. } => {
-                opcode::Fsync::new(types::Fd(*fd))
-                    .build()
-                    .user_data(user_data)
+                opcode::Fsync::new(types::Fd(*fd)).build().user_data(user_data)
             }
 
-            IoOperation::Fdatasync { fd, .. } => {
-                opcode::Fsync::new(types::Fd(*fd))
-                    .flags(types::FsyncFlags::DATASYNC)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Fdatasync { fd, .. } => opcode::Fsync::new(types::Fd(*fd))
+                .flags(types::FsyncFlags::DATASYNC)
+                .build()
+                .user_data(user_data),
 
             IoOperation::Timeout { duration_ns, .. } => {
                 let ts = types::Timespec::new()
                     .sec((*duration_ns / 1_000_000_000) as u64)
                     .nsec((*duration_ns % 1_000_000_000) as u32);
 
-                opcode::Timeout::new(&ts as *const _)
-                    .build()
-                    .user_data(user_data)
+                opcode::Timeout::new(&ts as *const _).build().user_data(user_data)
             }
 
-            IoOperation::Cancel { target_user_data, .. } => {
-                opcode::AsyncCancel::new(*target_user_data)
-                    .build()
-                    .user_data(user_data)
-            }
+            IoOperation::Cancel {
+                target_user_data, ..
+            } => opcode::AsyncCancel::new(*target_user_data).build().user_data(user_data),
 
             IoOperation::Nop { .. } => opcode::Nop::new().build().user_data(user_data),
 
@@ -283,11 +269,8 @@ impl IoUringReactor {
             let flags = CompletionFlags::from_io_uring(cqe.flags());
 
             // Check if this is a multi-shot operation that's still active
-            let is_multishot = self
-                .pending_ops
-                .get(&user_data)
-                .map(|op| op.multishot)
-                .unwrap_or(false);
+            let is_multishot =
+                self.pending_ops.get(&user_data).map(|op| op.multishot).unwrap_or(false);
 
             // Only decrement pending count if not a continuing multi-shot
             if !flags.contains(CompletionFlags::MORE) {
@@ -369,8 +352,7 @@ impl Reactor for IoUringReactor {
                 let sqe = self.build_sqe(&op, user_data)?;
 
                 unsafe {
-                    sq.push(&sqe)
-                        .map_err(|_| ReactorError::SubmissionQueueFull)?;
+                    sq.push(&sqe).map_err(|_| ReactorError::SubmissionQueueFull)?;
                 }
 
                 user_datas.push(user_data);

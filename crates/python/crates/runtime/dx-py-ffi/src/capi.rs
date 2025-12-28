@@ -18,11 +18,11 @@ impl PyObjectHeader {
             ob_type: std::ptr::null(),
         }
     }
-    
+
     pub fn inc_ref(&self) {
         self.refcount.fetch_add(1, Ordering::Relaxed);
     }
-    
+
     pub fn dec_ref(&self) -> bool {
         let old = self.refcount.fetch_sub(1, Ordering::Release);
         if old == 1 {
@@ -32,7 +32,7 @@ impl PyObjectHeader {
             false
         }
     }
-    
+
     pub fn ref_count(&self) -> u64 {
         self.refcount.load(Ordering::Relaxed)
     }
@@ -77,12 +77,12 @@ impl CApiCompat {
     /// Initialize C-API compatibility table
     pub fn new() -> Self {
         let mut api_table = Vec::with_capacity(100);
-        
+
         // Core object functions
         api_table.push(Self::py_incref as *const ());
         api_table.push(Self::py_decref as *const ());
         api_table.push(Self::py_refcnt as *const ());
-        
+
         // Type checking
         api_table.push(Self::py_type_check as *const ());
         api_table.push(Self::py_long_check as *const ());
@@ -91,28 +91,28 @@ impl CApiCompat {
         api_table.push(Self::py_list_check as *const ());
         api_table.push(Self::py_dict_check as *const ());
         api_table.push(Self::py_tuple_check as *const ());
-        
+
         Self { api_table }
     }
-    
+
     /// Get the API table pointer
     pub fn api_table(&self) -> *const *const () {
         self.api_table.as_ptr()
     }
-    
+
     /// Get the number of API functions
     pub fn api_count(&self) -> usize {
         self.api_table.len()
     }
-    
+
     // C-API compatible functions
-    
+
     extern "C" fn py_incref(obj: *mut PyObjectHeader) {
         if !obj.is_null() {
             unsafe { (*obj).inc_ref() };
         }
     }
-    
+
     extern "C" fn py_decref(obj: *mut PyObjectHeader) {
         if !obj.is_null() {
             unsafe {
@@ -122,7 +122,7 @@ impl CApiCompat {
             }
         }
     }
-    
+
     extern "C" fn py_refcnt(obj: *const PyObjectHeader) -> u64 {
         if obj.is_null() {
             0
@@ -130,32 +130,32 @@ impl CApiCompat {
             unsafe { (*obj).ref_count() }
         }
     }
-    
+
     extern "C" fn py_type_check(_obj: *const PyObjectHeader, _type_tag: u8) -> i32 {
         // Simplified type check
         1
     }
-    
+
     extern "C" fn py_long_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::Int as u8)
     }
-    
+
     extern "C" fn py_float_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::Float as u8)
     }
-    
+
     extern "C" fn py_unicode_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::Str as u8)
     }
-    
+
     extern "C" fn py_list_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::List as u8)
     }
-    
+
     extern "C" fn py_dict_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::Dict as u8)
     }
-    
+
     extern "C" fn py_tuple_check(obj: *const PyObjectHeader) -> i32 {
         Self::py_type_check(obj, TypeTag::Tuple as u8)
     }
@@ -170,22 +170,22 @@ impl Default for CApiCompat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_py_object_header() {
         let header = PyObjectHeader::new();
         assert_eq!(header.ref_count(), 1);
-        
+
         header.inc_ref();
         assert_eq!(header.ref_count(), 2);
-        
+
         assert!(!header.dec_ref());
         assert_eq!(header.ref_count(), 1);
-        
+
         assert!(header.dec_ref());
         assert_eq!(header.ref_count(), 0);
     }
-    
+
     #[test]
     fn test_capi_compat() {
         let capi = CApiCompat::new();

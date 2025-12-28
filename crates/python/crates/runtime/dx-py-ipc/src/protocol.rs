@@ -31,13 +31,13 @@ impl HbtpHeader {
             payload_len,
         }
     }
-    
+
     /// Validate the magic bytes
     #[inline]
     pub fn validate_magic(&self) -> bool {
         self.magic == HBTP_MAGIC
     }
-    
+
     /// Serialize to bytes
     pub fn to_bytes(&self) -> [u8; 8] {
         let mut bytes = [0u8; 8];
@@ -47,18 +47,18 @@ impl HbtpHeader {
         bytes[4..8].copy_from_slice(&self.payload_len.to_le_bytes());
         bytes
     }
-    
+
     /// Deserialize from bytes
     pub fn from_bytes(bytes: &[u8; 8]) -> Option<Self> {
         let magic = u16::from_le_bytes([bytes[0], bytes[1]]);
         if magic != HBTP_MAGIC {
             return None;
         }
-        
+
         let msg_type = MessageType::from_u8(bytes[2])?;
         let flags = HbtpFlags::from_bits(bytes[3])?;
         let payload_len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-        
+
         Some(Self {
             magic,
             msg_type,
@@ -66,7 +66,7 @@ impl HbtpHeader {
             payload_len,
         })
     }
-    
+
     /// Get the header size
     pub const fn size() -> usize {
         8
@@ -174,7 +174,7 @@ impl ArrayDtype {
             _ => None,
         }
     }
-    
+
     /// Get the size in bytes of this dtype
     pub fn size(&self) -> usize {
         match self {
@@ -208,11 +208,11 @@ impl ArrayMetadata {
         let ndim = shape.len().min(8) as u8;
         let mut shape_arr = [0u64; 8];
         let mut strides_arr = [0i64; 8];
-        
+
         for (i, &s) in shape.iter().take(8).enumerate() {
             shape_arr[i] = s;
         }
-        
+
         // Calculate C-contiguous strides
         let elem_size = dtype.size() as i64;
         let mut stride = elem_size;
@@ -220,9 +220,9 @@ impl ArrayMetadata {
             strides_arr[i] = stride;
             stride *= shape_arr[i] as i64;
         }
-        
+
         let size = shape.iter().product();
-        
+
         Self {
             dtype,
             ndim,
@@ -231,7 +231,7 @@ impl ArrayMetadata {
             size,
         }
     }
-    
+
     /// Get the total size in bytes
     pub fn byte_size(&self) -> usize {
         self.size as usize * self.dtype.size()
@@ -241,7 +241,7 @@ impl ArrayMetadata {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_header_roundtrip() {
         let header = HbtpHeader::new(
@@ -249,10 +249,10 @@ mod tests {
             HbtpFlags::SHARED_MEMORY | HbtpFlags::REQUIRES_ACK,
             12345,
         );
-        
+
         let bytes = header.to_bytes();
         let parsed = HbtpHeader::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(parsed.msg_type, MessageType::TransferArray);
         assert!(parsed.flags.contains(HbtpFlags::SHARED_MEMORY));
         assert!(parsed.flags.contains(HbtpFlags::REQUIRES_ACK));
@@ -260,12 +260,12 @@ mod tests {
         let payload_len = parsed.payload_len;
         assert_eq!(payload_len, 12345);
     }
-    
+
     #[test]
     fn test_header_size() {
         assert_eq!(HbtpHeader::size(), 8);
     }
-    
+
     #[test]
     fn test_array_metadata() {
         let meta = ArrayMetadata::new(ArrayDtype::Float64, &[100, 200]);

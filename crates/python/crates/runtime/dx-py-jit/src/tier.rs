@@ -24,7 +24,7 @@ impl CompilationTier {
             Self::AotOptimized => 10000,
         }
     }
-    
+
     /// Get the next tier (if any)
     pub fn next(&self) -> Option<Self> {
         match self {
@@ -34,7 +34,7 @@ impl CompilationTier {
             Self::AotOptimized => None,
         }
     }
-    
+
     /// Get the previous tier (if any)
     pub fn previous(&self) -> Option<Self> {
         match self {
@@ -44,12 +44,12 @@ impl CompilationTier {
             Self::AotOptimized => Some(Self::OptimizingJit),
         }
     }
-    
+
     /// Check if this tier uses JIT compilation
     pub fn is_jit(&self) -> bool {
         matches!(self, Self::BaselineJit | Self::OptimizingJit | Self::AotOptimized)
     }
-    
+
     /// Get a human-readable name
     pub fn name(&self) -> &'static str {
         match self {
@@ -76,7 +76,7 @@ impl std::fmt::Display for CompilationTier {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_tier_thresholds() {
         assert_eq!(CompilationTier::Interpreter.threshold(), 0);
@@ -84,23 +84,23 @@ mod tests {
         assert_eq!(CompilationTier::OptimizingJit.threshold(), 1000);
         assert_eq!(CompilationTier::AotOptimized.threshold(), 10000);
     }
-    
+
     #[test]
     fn test_tier_progression() {
         let mut tier = CompilationTier::Interpreter;
-        
+
         tier = tier.next().unwrap();
         assert_eq!(tier, CompilationTier::BaselineJit);
-        
+
         tier = tier.next().unwrap();
         assert_eq!(tier, CompilationTier::OptimizingJit);
-        
+
         tier = tier.next().unwrap();
         assert_eq!(tier, CompilationTier::AotOptimized);
-        
+
         assert!(tier.next().is_none());
     }
-    
+
     #[test]
     fn test_tier_ordering() {
         assert!(CompilationTier::Interpreter < CompilationTier::BaselineJit);

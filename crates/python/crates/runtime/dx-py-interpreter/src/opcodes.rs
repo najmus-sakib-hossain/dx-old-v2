@@ -12,7 +12,7 @@ pub enum Opcode {
     Rot2 = 0x04,
     Rot3 = 0x05,
     Rot4 = 0x06,
-    
+
     // Load operations (0x10-0x1F)
     LoadConst = 0x10,
     LoadName = 0x11,
@@ -22,7 +22,7 @@ pub enum Opcode {
     LoadMethod = 0x15,
     LoadDeref = 0x16,
     LoadClassDeref = 0x17,
-    
+
     // Store operations (0x20-0x2F)
     StoreName = 0x20,
     StoreFast = 0x21,
@@ -35,7 +35,7 @@ pub enum Opcode {
     DeleteGlobal = 0x28,
     DeleteAttr = 0x29,
     DeleteSubscr = 0x2A,
-    
+
     // Binary operations (0x30-0x3F)
     BinaryAdd = 0x30,
     BinarySub = 0x31,
@@ -51,13 +51,13 @@ pub enum Opcode {
     BinaryOr = 0x3B,
     BinaryXor = 0x3C,
     BinarySubscr = 0x3D,
-    
+
     // Unary operations (0x40-0x4F)
     UnaryNot = 0x40,
     UnaryNeg = 0x41,
     UnaryPos = 0x42,
     UnaryInvert = 0x43,
-    
+
     // Comparison operations (0x50-0x5F)
     CompareEq = 0x50,
     CompareNe = 0x51,
@@ -69,7 +69,7 @@ pub enum Opcode {
     CompareIsNot = 0x57,
     CompareIn = 0x58,
     CompareNotIn = 0x59,
-    
+
     // Control flow (0x60-0x6F)
     Jump = 0x60,
     JumpIfTrue = 0x61,
@@ -79,14 +79,14 @@ pub enum Opcode {
     PopJumpIfTrue = 0x65,
     PopJumpIfFalse = 0x66,
     Return = 0x67,
-    
+
     // Function calls (0x70-0x7F)
     Call = 0x70,
     CallKw = 0x71,
     CallEx = 0x72,
     MakeFunction = 0x73,
     CallMethod = 0x74,
-    
+
     // Object creation (0x80-0x8F)
     BuildTuple = 0x80,
     BuildList = 0x81,
@@ -94,18 +94,18 @@ pub enum Opcode {
     BuildDict = 0x83,
     BuildSlice = 0x84,
     UnpackSequence = 0x85,
-    
+
     // Iteration (0x90-0x9F)
     GetIter = 0x90,
     ForIter = 0x91,
-    
+
     // Generator/Coroutine operations (0xA0-0xAF)
     Yield = 0xA0,
     YieldFrom = 0xA1,
     GetAwaitable = 0xA2,
     GetAiter = 0xA3,
     GetAnext = 0xA4,
-    
+
     // Exception handling (0xB0-0xBF)
     SetupExcept = 0xB0,
     SetupFinally = 0xB1,
@@ -116,7 +116,7 @@ pub enum Opcode {
     PushExcInfo = 0xB6,
     PopExcInfo = 0xB7,
     CheckExcMatch = 0xB8,
-    
+
     // Context managers (0xC0-0xCF)
     SetupWith = 0xC0,
     BeforeWith = 0xC1,
@@ -134,7 +134,7 @@ impl Opcode {
             0x04 => Some(Opcode::Rot2),
             0x05 => Some(Opcode::Rot3),
             0x06 => Some(Opcode::Rot4),
-            
+
             0x10 => Some(Opcode::LoadConst),
             0x11 => Some(Opcode::LoadName),
             0x12 => Some(Opcode::LoadFast),
@@ -143,7 +143,7 @@ impl Opcode {
             0x15 => Some(Opcode::LoadMethod),
             0x16 => Some(Opcode::LoadDeref),
             0x17 => Some(Opcode::LoadClassDeref),
-            
+
             0x20 => Some(Opcode::StoreName),
             0x21 => Some(Opcode::StoreFast),
             0x22 => Some(Opcode::StoreGlobal),
@@ -155,7 +155,7 @@ impl Opcode {
             0x28 => Some(Opcode::DeleteGlobal),
             0x29 => Some(Opcode::DeleteAttr),
             0x2A => Some(Opcode::DeleteSubscr),
-            
+
             0x30 => Some(Opcode::BinaryAdd),
             0x31 => Some(Opcode::BinarySub),
             0x32 => Some(Opcode::BinaryMul),
@@ -170,12 +170,12 @@ impl Opcode {
             0x3B => Some(Opcode::BinaryOr),
             0x3C => Some(Opcode::BinaryXor),
             0x3D => Some(Opcode::BinarySubscr),
-            
+
             0x40 => Some(Opcode::UnaryNot),
             0x41 => Some(Opcode::UnaryNeg),
             0x42 => Some(Opcode::UnaryPos),
             0x43 => Some(Opcode::UnaryInvert),
-            
+
             0x50 => Some(Opcode::CompareEq),
             0x51 => Some(Opcode::CompareNe),
             0x52 => Some(Opcode::CompareLt),
@@ -186,7 +186,7 @@ impl Opcode {
             0x57 => Some(Opcode::CompareIsNot),
             0x58 => Some(Opcode::CompareIn),
             0x59 => Some(Opcode::CompareNotIn),
-            
+
             0x60 => Some(Opcode::Jump),
             0x61 => Some(Opcode::JumpIfTrue),
             0x62 => Some(Opcode::JumpIfFalse),
@@ -195,29 +195,29 @@ impl Opcode {
             0x65 => Some(Opcode::PopJumpIfTrue),
             0x66 => Some(Opcode::PopJumpIfFalse),
             0x67 => Some(Opcode::Return),
-            
+
             0x70 => Some(Opcode::Call),
             0x71 => Some(Opcode::CallKw),
             0x72 => Some(Opcode::CallEx),
             0x73 => Some(Opcode::MakeFunction),
             0x74 => Some(Opcode::CallMethod),
-            
+
             0x80 => Some(Opcode::BuildTuple),
             0x81 => Some(Opcode::BuildList),
             0x82 => Some(Opcode::BuildSet),
             0x83 => Some(Opcode::BuildDict),
             0x84 => Some(Opcode::BuildSlice),
             0x85 => Some(Opcode::UnpackSequence),
-            
+
             0x90 => Some(Opcode::GetIter),
             0x91 => Some(Opcode::ForIter),
-            
+
             0xA0 => Some(Opcode::Yield),
             0xA1 => Some(Opcode::YieldFrom),
             0xA2 => Some(Opcode::GetAwaitable),
             0xA3 => Some(Opcode::GetAiter),
             0xA4 => Some(Opcode::GetAnext),
-            
+
             0xB0 => Some(Opcode::SetupExcept),
             0xB1 => Some(Opcode::SetupFinally),
             0xB2 => Some(Opcode::PopExcept),
@@ -227,15 +227,15 @@ impl Opcode {
             0xB6 => Some(Opcode::PushExcInfo),
             0xB7 => Some(Opcode::PopExcInfo),
             0xB8 => Some(Opcode::CheckExcMatch),
-            
+
             0xC0 => Some(Opcode::SetupWith),
             0xC1 => Some(Opcode::BeforeWith),
             0xC2 => Some(Opcode::WithExceptStart),
-            
+
             _ => None,
         }
     }
-    
+
     /// Check if opcode has an argument
     pub fn has_arg(&self) -> bool {
         matches!(

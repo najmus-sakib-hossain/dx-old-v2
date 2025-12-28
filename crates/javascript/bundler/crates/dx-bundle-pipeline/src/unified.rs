@@ -7,6 +7,7 @@ use dx_bundle_core::error::{BundleError, BundleResult};
 use crate::TransformOptions;
 
 /// Unified transformer - single pass through source
+#[allow(dead_code)]
 pub struct UnifiedPipeline<'a> {
     /// Source bytes
     source: &'a [u8],
@@ -33,9 +34,9 @@ impl<'a> UnifiedPipeline<'a> {
     pub fn transform(
         source: &'a [u8],
         output: &'a mut ArenaOutput<'a>,
-        imports: &'a ImportMap,
-        module_id: ModuleId,
-        options: &'a TransformOptions,
+        _imports: &'a ImportMap,
+        _module_id: ModuleId,
+        _options: &'a TransformOptions,
     ) -> BundleResult<()> {
         // Simple pass-through - copy source to output
         output.extend(source);
@@ -931,6 +932,7 @@ impl<'a> UnifiedPipeline<'a> {
     }
 }
 
+#[allow(dead_code)]
 fn trim_jsx_text(text: &[u8]) -> &[u8] {
     let mut start = 0;
     let mut end = text.len();

@@ -17,7 +17,7 @@ pub use compile::{compile_module, CompiledModule, CompileOptions, ModuleFormat};
 pub fn transform(
     source: &[u8],
     _module_id: ModuleId,
-    imports: &ImportMap,
+    _imports: &ImportMap,
     options: &TransformOptions,
 ) -> BundleResult<Vec<u8>> {
     // Convert to string for transformations
@@ -83,7 +83,8 @@ fn strip_typescript(source: &str) -> String {
 }
 
 /// Transform JSX to createElement calls (improved)
-fn transform_jsx_code(source: &str, factory: &str) -> String {
+#[allow(dead_code)]
+fn transform_jsx_code(source: &str, _factory: &str) -> String {
     // For now, just pass through JSX as-is
     // Full JSX transformation is complex and should use a proper parser
     // This is a minimal implementation to avoid breaking code
@@ -97,6 +98,7 @@ fn transform_jsx_code(source: &str, factory: &str) -> String {
 /// - Static imports: import { foo } from 'bar' -> import { foo } from './resolved/bar.js'
 /// - Dynamic imports: import('bar') -> import('./resolved/bar.js')
 /// - Re-exports: export { foo } from 'bar' -> export { foo } from './resolved/bar.js'
+#[allow(dead_code)]
 fn rewrite_imports(source: &str, resolution_map: &std::collections::HashMap<String, String>) -> String {
     if resolution_map.is_empty() {
         return source.to_string();
@@ -127,7 +129,7 @@ fn rewrite_imports(source: &str, resolution_map: &std::collections::HashMap<Stri
                 let absolute_pos = search_start + pos;
                 
                 // Determine the quote character and specifier position
-                let (quote_char, spec_start, spec_end) = if pattern.starts_with("from") {
+                let (_quote_char, spec_start, spec_end) = if pattern.starts_with("from") {
                     // from 'specifier' or from "specifier"
                     let quote = if pattern.contains('\'') { '\'' } else { '"' };
                     let start = absolute_pos + 6; // "from '" or "from \""

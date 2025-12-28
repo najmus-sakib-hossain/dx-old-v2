@@ -1,15 +1,15 @@
 //! Virtual Machine for DX-Py runtime
 
-use crate::{InterpreterError, InterpreterResult};
 use crate::Dispatcher;
-use dx_py_core::pylist::PyValue;
-use dx_py_core::pyframe::PyFrame;
-use dx_py_core::pyfunction::{PyFunction, PyBuiltinFunction, ParameterKind};
-use dx_py_core::builtins::get_builtins;
-use dx_py_core::PyDict;
+use crate::{InterpreterError, InterpreterResult};
 use dashmap::DashMap;
-use std::sync::Arc;
+use dx_py_core::builtins::get_builtins;
+use dx_py_core::pyframe::PyFrame;
+use dx_py_core::pyfunction::{ParameterKind, PyBuiltinFunction, PyFunction};
+use dx_py_core::pylist::PyValue;
+use dx_py_core::PyDict;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Callable value - either a Python function or a builtin
 #[derive(Clone)]
@@ -51,32 +51,32 @@ impl VirtualMachine {
             constants_store: DashMap::new(),
             names_store: DashMap::new(),
         };
-        
+
         // Initialize builtins
         for builtin in get_builtins() {
             vm.builtins.insert(builtin.name.clone(), Arc::new(builtin));
         }
-        
+
         vm
     }
-    
+
     /// Get a global variable
     pub fn get_global(&self, name: &str) -> Option<PyValue> {
         use dx_py_core::pydict::PyKey;
         self.globals.getitem(&PyKey::Str(Arc::from(name))).ok()
     }
-    
+
     /// Set a global variable
     pub fn set_global(&self, name: &str, value: PyValue) {
         use dx_py_core::pydict::PyKey;
         self.globals.setitem(PyKey::Str(Arc::from(name)), value);
     }
-    
+
     /// Get a builtin function
     pub fn get_builtin(&self, name: &str) -> Option<Arc<PyBuiltinFunction>> {
         self.builtins.get(name).map(|r| r.clone())
     }
-    
+
     /// Register a function with its bytecode
     pub fn register_function(
         &self,
@@ -91,7 +91,7 @@ impl VirtualMachine {
         self.constants_store.insert(name.clone(), constants);
         self.names_store.insert(name, names);
     }
-    
+
     /// Get a callable by name (checks functions first, then builtins)
     pub fn get_callable(&self, name: &str) -> Option<Callable> {
         if let Some(func) = self.functions.get(name) {
@@ -102,17 +102,16 @@ impl VirtualMachine {
         }
         None
     }
-    
+
     /// Call a builtin function
     pub fn call_builtin(&self, name: &str, args: &[PyValue]) -> InterpreterResult<PyValue> {
-        let func = self.get_builtin(name)
-            .ok_or_else(|| InterpreterError::NameError(
-                format!("name '{}' is not defined", name)
-            ))?;
-        
-        func.call(args).map_err(|e| InterpreterError::Core(e))
+        let func = self.get_builtin(name).ok_or_else(|| {
+            InterpreterError::NameError(format!("name '{}' is not defined", name))
+        })?;
+
+        func.call(args).map_err(InterpreterError::RuntimeError)
     }
-    
+
     /// Bind arguments to function parameters
     fn bind_arguments(
         &self,
@@ -124,7 +123,7 @@ impl VirtualMachine {
         let mut args_iter = args.iter();
         let mut varargs: Vec<PyValue> = Vec::new();
         let mut kwdict: HashMap<String, PyValue> = HashMap::new();
-        
+
         // Process parameters
         for (i, param) in func.params.iter().enumerate() {
             match param.kind {
@@ -156,9 +155,8 @@ impl VirtualMachine {
                 ParameterKind::VarPositional => {
                     // Collect remaining positional args into *args
                     varargs.extend(args_iter.by_ref().cloned());
-                    locals[i] = PyValue::Tuple(Arc::new(
-                        dx_py_core::PyTuple::from_values(varargs.clone())
-                    ));
+                    locals[i] =
+                        PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(varargs.clone())));
                 }
                 ParameterKind::KeywordOnly => {
                     // Must come from kwargs
@@ -187,9 +185,7 @@ impl VirtualMachine {
                     if let Some(kw) = kwargs {
                         for (k, v) in kw {
                             // Only include kwargs not already bound
-                            let already_bound = func.params.iter()
-                                .take(i)
-                                .any(|p| &p.name == k);
+                            let already_bound = func.params.iter().take(i).any(|p| &p.name == k);
                             if !already_bound {
                                 kwdict.insert(k.clone(), v.clone());
                             }
@@ -204,7 +200,7 @@ impl VirtualMachine {
                 }
             }
         }
-        
+
         // Check for extra positional arguments
         if !func.flags.has_varargs {
             let remaining: Vec<_> = args_iter.collect();
@@ -217,10 +213,10 @@ impl VirtualMachine {
                 )));
             }
         }
-        
+
         Ok(locals)
     }
-    
+
     /// Call a function with arguments
     pub fn call_function(
         &self,
@@ -229,7 +225,7 @@ impl VirtualMachine {
     ) -> InterpreterResult<PyValue> {
         self.call_function_with_kwargs(func, args, None)
     }
-    
+
     /// Call a function with positional and keyword arguments
     pub fn call_function_with_kwargs(
         &self,
@@ -239,87 +235,76 @@ impl VirtualMachine {
     ) -> InterpreterResult<PyValue> {
         // Bind arguments to locals
         let locals = self.bind_arguments(func, args, kwargs)?;
-        
+
         // Get bytecode for this function
-        let bytecode = self.bytecode_store.get(&func.qualname)
-            .ok_or_else(|| InterpreterError::Runtime(
-                format!("No bytecode found for function '{}'", func.qualname)
-            ))?;
-        let constants = self.constants_store.get(&func.qualname)
-            .map(|c| c.clone())
-            .unwrap_or_default();
-        let names = self.names_store.get(&func.qualname)
-            .map(|n| n.clone())
-            .unwrap_or_default();
-        
+        let bytecode = self.bytecode_store.get(&func.qualname).ok_or_else(|| {
+            InterpreterError::Runtime(format!("No bytecode found for function '{}'", func.qualname))
+        })?;
+        let constants =
+            self.constants_store.get(&func.qualname).map(|c| c.clone()).unwrap_or_default();
+        let names = self.names_store.get(&func.qualname).map(|n| n.clone()).unwrap_or_default();
+
         // Create a new frame
         let mut frame = PyFrame::new(Arc::clone(func), None);
-        
+
         // Set locals from bound arguments
         for (i, value) in locals.into_iter().enumerate() {
             frame.set_local(i, value);
         }
-        
+
         // Create dispatcher and execute
         let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
         dispatcher.execute(&mut frame)
     }
-    
+
     /// Execute a frame directly (for internal use)
     pub fn execute_frame(&self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
         let func_name = &frame.function.qualname;
-        
-        let bytecode = self.bytecode_store.get(func_name)
-            .ok_or_else(|| InterpreterError::Runtime(
-                format!("No bytecode found for function '{}'", func_name)
-            ))?;
-        let constants = self.constants_store.get(func_name)
-            .map(|c| c.clone())
-            .unwrap_or_default();
-        let names = self.names_store.get(func_name)
-            .map(|n| n.clone())
-            .unwrap_or_default();
-        
+
+        let bytecode = self.bytecode_store.get(func_name).ok_or_else(|| {
+            InterpreterError::Runtime(format!("No bytecode found for function '{}'", func_name))
+        })?;
+        let constants = self.constants_store.get(func_name).map(|c| c.clone()).unwrap_or_default();
+        let names = self.names_store.get(func_name).map(|n| n.clone()).unwrap_or_default();
+
         let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
         dispatcher.execute(frame)
     }
-    
+
     /// Import a module
     pub fn import_module(&self, name: &str) -> InterpreterResult<Arc<PyDict>> {
         // Check if already loaded
         if let Some(module) = self.modules.get(name) {
             return Ok(module.clone());
         }
-        
+
         // Module loading from DPM files is not yet implemented
-        Err(InterpreterError::ImportError(format!(
-            "No module named '{}'", name
-        )))
+        Err(InterpreterError::ImportError(format!("No module named '{}'", name)))
     }
-    
+
     /// Execute a simple expression (for REPL)
     pub fn eval_expr(&self, expr: &str) -> InterpreterResult<PyValue> {
         // Very simple expression evaluator for testing
         let expr = expr.trim();
-        
+
         // Try to parse as integer
         if let Ok(i) = expr.parse::<i64>() {
             return Ok(PyValue::Int(i));
         }
-        
+
         // Try to parse as float
         if let Ok(f) = expr.parse::<f64>() {
             return Ok(PyValue::Float(f));
         }
-        
+
         // Check for string literal
         if (expr.starts_with('"') && expr.ends_with('"'))
             || (expr.starts_with('\'') && expr.ends_with('\''))
         {
-            let s = &expr[1..expr.len()-1];
+            let s = &expr[1..expr.len() - 1];
             return Ok(PyValue::Str(Arc::from(s)));
         }
-        
+
         // Check for None, True, False
         match expr {
             "None" => return Ok(PyValue::None),
@@ -327,13 +312,13 @@ impl VirtualMachine {
             "False" => return Ok(PyValue::Bool(false)),
             _ => {}
         }
-        
+
         // Check for builtin function call
         if let Some(paren_pos) = expr.find('(') {
             if expr.ends_with(')') {
                 let func_name = &expr[..paren_pos];
-                let args_str = &expr[paren_pos+1..expr.len()-1];
-                
+                let args_str = &expr[paren_pos + 1..expr.len() - 1];
+
                 // Parse arguments (very simplified)
                 let args: Vec<PyValue> = if args_str.is_empty() {
                     vec![]
@@ -343,24 +328,22 @@ impl VirtualMachine {
                         .map(|s| self.eval_expr(s.trim()))
                         .collect::<Result<Vec<_>, _>>()?
                 };
-                
+
                 // Check for user-defined function first
                 if let Some(func) = self.functions.get(func_name) {
                     return self.call_function(&func, &args);
                 }
-                
+
                 return self.call_builtin(func_name, &args);
             }
         }
-        
+
         // Check for variable
         if let Some(value) = self.get_global(expr) {
             return Ok(value);
         }
-        
-        Err(InterpreterError::NameError(format!(
-            "name '{}' is not defined", expr
-        )))
+
+        Err(InterpreterError::NameError(format!("name '{}' is not defined", expr)))
     }
 }
 
@@ -373,21 +356,21 @@ impl Default for VirtualMachine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind};
     use crate::opcodes::Opcode;
-    
+    use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind};
+
     #[test]
     fn test_vm_creation() {
         let vm = VirtualMachine::new();
         assert!(vm.builtins.contains_key("print"));
         assert!(vm.builtins.contains_key("len"));
     }
-    
+
     #[test]
     fn test_vm_globals() {
         let vm = VirtualMachine::new();
         vm.set_global("x", PyValue::Int(42));
-        
+
         let value = vm.get_global("x").unwrap();
         if let PyValue::Int(v) = value {
             assert_eq!(v, 42);
@@ -395,11 +378,11 @@ mod tests {
             panic!("Expected Int");
         }
     }
-    
+
     #[test]
     fn test_vm_builtin_call() {
         let vm = VirtualMachine::new();
-        
+
         let result = vm.call_builtin("len", &[PyValue::Str(Arc::from("hello"))]).unwrap();
         if let PyValue::Int(len) = result {
             assert_eq!(len, 5);
@@ -407,36 +390,36 @@ mod tests {
             panic!("Expected Int");
         }
     }
-    
+
     #[test]
     fn test_vm_eval_expr() {
         let vm = VirtualMachine::new();
-        
+
         // Integer
         let result = vm.eval_expr("42").unwrap();
         assert!(matches!(result, PyValue::Int(42)));
-        
+
         // Float
         let result = vm.eval_expr("3.14").unwrap();
         if let PyValue::Float(f) = result {
             assert!((f - 3.14).abs() < 0.001);
         }
-        
+
         // String
         let result = vm.eval_expr("'hello'").unwrap();
         if let PyValue::Str(s) = result {
             assert_eq!(&*s, "hello");
         }
-        
+
         // Builtin call
         let result = vm.eval_expr("len('test')").unwrap();
         assert!(matches!(result, PyValue::Int(4)));
     }
-    
+
     #[test]
     fn test_vm_function_call() {
         let vm = VirtualMachine::new();
-        
+
         // Create a simple function that returns its first argument + 1
         // Bytecode: LOAD_FAST 0, LOAD_CONST 0, BINARY_ADD, RETURN
         let func = Arc::new(PyFunction::new(
@@ -448,27 +431,29 @@ mod tests {
                 num_args: 1,
                 num_kwonly_args: 0,
             },
-            vec![
-                Parameter {
-                    name: "x".into(),
-                    kind: ParameterKind::PositionalOrKeyword,
-                    default: None,
-                    annotation: None,
-                },
-            ],
+            vec![Parameter {
+                name: "x".into(),
+                kind: ParameterKind::PositionalOrKeyword,
+                default: None,
+                annotation: None,
+            }],
         ));
-        
+
         let bytecode = vec![
-            Opcode::LoadFast as u8, 0, 0,    // Load x (local 0)
-            Opcode::LoadConst as u8, 0, 0,  // Load 1
-            Opcode::BinaryAdd as u8,        // x + 1
-            Opcode::Return as u8,           // Return result
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load x (local 0)
+            Opcode::LoadConst as u8,
+            0,
+            0,                       // Load 1
+            Opcode::BinaryAdd as u8, // x + 1
+            Opcode::Return as u8,    // Return result
         ];
         let constants = vec![PyValue::Int(1)];
         let names = vec![];
-        
+
         vm.register_function(Arc::clone(&func), bytecode, constants, names);
-        
+
         // Call the function
         let result = vm.call_function(&func, &[PyValue::Int(5)]).unwrap();
         if let PyValue::Int(v) = result {
@@ -477,46 +462,53 @@ mod tests {
             panic!("Expected Int, got {:?}", result);
         }
     }
-    
+
     #[test]
     fn test_vm_function_with_default() {
         let vm = VirtualMachine::new();
-        
+
         // Create a function with a default argument: def add(x, y=10)
-        let func = Arc::new(PyFunction::new(
-            "add",
-            CodeRef {
-                bytecode_offset: 0,
-                num_locals: 2,
-                stack_size: 4,
-                num_args: 2,
-                num_kwonly_args: 0,
-            },
-            vec![
-                Parameter {
-                    name: "x".into(),
-                    kind: ParameterKind::PositionalOrKeyword,
-                    default: None,
-                    annotation: None,
+        let func = Arc::new(
+            PyFunction::new(
+                "add",
+                CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: 2,
+                    stack_size: 4,
+                    num_args: 2,
+                    num_kwonly_args: 0,
                 },
-                Parameter {
-                    name: "y".into(),
-                    kind: ParameterKind::PositionalOrKeyword,
-                    default: Some(PyValue::Int(10)),
-                    annotation: None,
-                },
-            ],
-        ).with_defaults(vec![PyValue::Int(10)]));
-        
+                vec![
+                    Parameter {
+                        name: "x".into(),
+                        kind: ParameterKind::PositionalOrKeyword,
+                        default: None,
+                        annotation: None,
+                    },
+                    Parameter {
+                        name: "y".into(),
+                        kind: ParameterKind::PositionalOrKeyword,
+                        default: Some(PyValue::Int(10)),
+                        annotation: None,
+                    },
+                ],
+            )
+            .with_defaults(vec![PyValue::Int(10)]),
+        );
+
         let bytecode = vec![
-            Opcode::LoadFast as u8, 0, 0,    // Load x
-            Opcode::LoadFast as u8, 1, 0,    // Load y
-            Opcode::BinaryAdd as u8,         // x + y
-            Opcode::Return as u8,            // Return
+            Opcode::LoadFast as u8,
+            0,
+            0, // Load x
+            Opcode::LoadFast as u8,
+            1,
+            0,                       // Load y
+            Opcode::BinaryAdd as u8, // x + y
+            Opcode::Return as u8,    // Return
         ];
-        
+
         vm.register_function(Arc::clone(&func), bytecode, vec![], vec![]);
-        
+
         // Call with both args
         let result = vm.call_function(&func, &[PyValue::Int(5), PyValue::Int(3)]).unwrap();
         if let PyValue::Int(v) = result {
@@ -524,7 +516,7 @@ mod tests {
         } else {
             panic!("Expected Int");
         }
-        
+
         // Call with default
         let result = vm.call_function(&func, &[PyValue::Int(5)]).unwrap();
         if let PyValue::Int(v) = result {

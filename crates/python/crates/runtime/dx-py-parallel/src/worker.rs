@@ -1,11 +1,11 @@
 //! Worker thread implementation with work-stealing
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::thread::{self, JoinHandle};
 use crossbeam::deque::{Injector, Stealer, Worker as WorkerDeque};
 use parking_lot::Condvar;
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
 
 use crate::task::Task;
 
@@ -31,17 +31,17 @@ impl Worker {
             shutdown: Arc::new(AtomicBool::new(false)),
         }
     }
-    
+
     /// Get a stealer for this worker's queue
     pub fn stealer(&self) -> Stealer<Task> {
         self.local_queue.stealer()
     }
-    
+
     /// Push a task to the local queue
     pub fn push(&self, task: Task) {
         self.local_queue.push(task);
     }
-    
+
     /// Start the worker thread
     pub fn start(
         &mut self,
@@ -52,7 +52,7 @@ impl Worker {
         let id = self.id;
         let shutdown = Arc::clone(&self.shutdown);
         let local = self.local_queue.stealer();
-        
+
         let handle = thread::Builder::new()
             .name(format!("dx-py-worker-{}", id))
             .spawn(move || {
@@ -62,19 +62,19 @@ impl Worker {
                         core_affinity::set_for_current(core_ids[id]);
                     }
                 }
-                
+
                 worker_loop(id, shutdown, global_queue, local, stealers, parker);
             })
             .expect("Failed to spawn worker thread");
-        
+
         self.handle = Some(handle);
     }
-    
+
     /// Signal the worker to shut down
     pub fn shutdown(&self) {
         self.shutdown.store(true, Ordering::SeqCst);
     }
-    
+
     /// Wait for the worker to finish
     pub fn join(&mut self) {
         if let Some(handle) = self.handle.take() {
@@ -96,14 +96,14 @@ fn worker_loop(
         if shutdown.load(Ordering::SeqCst) {
             break;
         }
-        
+
         // Try to get work in priority order:
         // 1. Local queue
         // 2. Global queue
         // 3. Steal from other workers
-        
+
         let task = find_task(&local, &global_queue, &stealers);
-        
+
         match task {
             Some(task) => {
                 // Execute the task
@@ -115,12 +115,12 @@ fn worker_loop(
                 // No work available, park the thread
                 let (lock, cvar) = &*parker;
                 let mut has_work = lock.lock();
-                
+
                 // Double-check before parking
                 if shutdown.load(Ordering::SeqCst) {
                     break;
                 }
-                
+
                 if !*has_work {
                     // Wait with timeout to periodically check for shutdown
                     let result = cvar.wait_for(&mut has_work, std::time::Duration::from_millis(10));
@@ -144,7 +144,7 @@ fn find_task(
     if let crossbeam::deque::Steal::Success(task) = local.steal() {
         return Some(task);
     }
-    
+
     // Try global queue
     loop {
         match global.steal() {
@@ -153,7 +153,7 @@ fn find_task(
             crossbeam::deque::Steal::Retry => continue,
         }
     }
-    
+
     // Try stealing from other workers
     for stealer in stealers {
         loop {
@@ -164,14 +164,14 @@ fn find_task(
             }
         }
     }
-    
+
     None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_worker_creation() {
         let worker = Worker::new(0);

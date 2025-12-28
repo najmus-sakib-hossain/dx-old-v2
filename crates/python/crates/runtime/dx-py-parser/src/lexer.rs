@@ -303,19 +303,15 @@ impl<'a> Lexer<'a> {
         let clean_text: String = text.chars().filter(|&c| c != '_').collect();
 
         if is_float || has_exponent {
-            let value: f64 = clean_text.parse().map_err(|_| {
-                ParseError::InvalidNumber {
-                    location,
-                    message: format!("invalid float literal: {}", text),
-                }
+            let value: f64 = clean_text.parse().map_err(|_| ParseError::InvalidNumber {
+                location,
+                message: format!("invalid float literal: {}", text),
             })?;
             Ok(Token::new(TokenKind::Float(value), location))
         } else {
-            let value: i64 = clean_text.parse().map_err(|_| {
-                ParseError::InvalidNumber {
-                    location,
-                    message: format!("invalid integer literal: {}", text),
-                }
+            let value: i64 = clean_text.parse().map_err(|_| ParseError::InvalidNumber {
+                location,
+                message: format!("invalid integer literal: {}", text),
             })?;
             Ok(Token::new(TokenKind::Integer(value), location))
         }
@@ -330,15 +326,10 @@ impl<'a> Lexer<'a> {
                 break;
             }
         }
-        let text: String = self.source[start..self.offset]
-            .chars()
-            .filter(|&c| c != '_')
-            .collect();
-        let value = i64::from_str_radix(&text, 16).map_err(|_| {
-            ParseError::InvalidNumber {
-                location,
-                message: format!("invalid hex literal: 0x{}", text),
-            }
+        let text: String = self.source[start..self.offset].chars().filter(|&c| c != '_').collect();
+        let value = i64::from_str_radix(&text, 16).map_err(|_| ParseError::InvalidNumber {
+            location,
+            message: format!("invalid hex literal: 0x{}", text),
         })?;
         Ok(Token::new(TokenKind::Integer(value), location))
     }
@@ -352,15 +343,10 @@ impl<'a> Lexer<'a> {
                 break;
             }
         }
-        let text: String = self.source[start..self.offset]
-            .chars()
-            .filter(|&c| c != '_')
-            .collect();
-        let value = i64::from_str_radix(&text, 8).map_err(|_| {
-            ParseError::InvalidNumber {
-                location,
-                message: format!("invalid octal literal: 0o{}", text),
-            }
+        let text: String = self.source[start..self.offset].chars().filter(|&c| c != '_').collect();
+        let value = i64::from_str_radix(&text, 8).map_err(|_| ParseError::InvalidNumber {
+            location,
+            message: format!("invalid octal literal: 0o{}", text),
         })?;
         Ok(Token::new(TokenKind::Integer(value), location))
     }
@@ -374,15 +360,10 @@ impl<'a> Lexer<'a> {
                 break;
             }
         }
-        let text: String = self.source[start..self.offset]
-            .chars()
-            .filter(|&c| c != '_')
-            .collect();
-        let value = i64::from_str_radix(&text, 2).map_err(|_| {
-            ParseError::InvalidNumber {
-                location,
-                message: format!("invalid binary literal: 0b{}", text),
-            }
+        let text: String = self.source[start..self.offset].chars().filter(|&c| c != '_').collect();
+        let value = i64::from_str_radix(&text, 2).map_err(|_| ParseError::InvalidNumber {
+            location,
+            message: format!("invalid binary literal: 0b{}", text),
         })?;
         Ok(Token::new(TokenKind::Integer(value), location))
     }
@@ -414,9 +395,9 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        let quote = self.advance().ok_or_else(|| {
-            ParseError::unexpected_eof(location, "expected string quote")
-        })?;
+        let quote = self
+            .advance()
+            .ok_or_else(|| ParseError::unexpected_eof(location, "expected string quote"))?;
 
         // Check for triple-quoted string
         let triple = if self.peek() == Some(quote) {
@@ -703,10 +684,7 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     TokenKind::NotEqual
                 } else {
-                    return Err(ParseError::invalid_syntax(
-                        location,
-                        "unexpected character '!'",
-                    ));
+                    return Err(ParseError::invalid_syntax(location, "unexpected character '!'"));
                 }
             }
             ':' => {
@@ -724,10 +702,7 @@ impl<'a> Lexer<'a> {
                         self.advance();
                         TokenKind::Ellipsis
                     } else {
-                        return Err(ParseError::invalid_syntax(
-                            location,
-                            "unexpected '..'",
-                        ));
+                        return Err(ParseError::invalid_syntax(location, "unexpected '..'"));
                     }
                 } else {
                     TokenKind::Dot
@@ -769,19 +744,19 @@ mod tests {
     #[test]
     fn test_simple_tokens() {
         let mut lexer = Lexer::new("x = 1 + 2");
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::Identifier(ref s) if s == "x"));
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::Assign));
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::Integer(1)));
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::Plus));
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::Integer(2)));
     }
@@ -789,7 +764,7 @@ mod tests {
     #[test]
     fn test_keywords() {
         let mut lexer = Lexer::new("def if else while for");
-        
+
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Def));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::If));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Else));
@@ -800,10 +775,10 @@ mod tests {
     #[test]
     fn test_string_literals() {
         let mut lexer = Lexer::new(r#""hello" 'world'"#);
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::String(ref s) if s == "hello"));
-        
+
         let tok = lexer.next_token().unwrap();
         assert!(matches!(tok.kind, TokenKind::String(ref s) if s == "world"));
     }
@@ -811,9 +786,11 @@ mod tests {
     #[test]
     fn test_numbers() {
         let mut lexer = Lexer::new("42 3.14 0xff 0o77 0b1010");
-        
+
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(42)));
-        assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14).abs() < 0.001));
+        assert!(
+            matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14).abs() < 0.001)
+        );
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(255)));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(63)));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(10)));
@@ -823,7 +800,7 @@ mod tests {
     fn test_indentation() {
         let source = "if x:\n    y = 1\n    z = 2\n";
         let mut lexer = Lexer::new(source);
-        
+
         // if
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::If));
         // x

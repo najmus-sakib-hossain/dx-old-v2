@@ -5,12 +5,12 @@
 //! - Core pinning for cache locality
 //! - Work-stealing for load balancing
 
-pub mod worker;
 pub mod executor;
-pub mod task;
 pub mod parallel_object;
+pub mod task;
+pub mod worker;
 
-pub use worker::Worker;
 pub use executor::ParallelExecutor;
-pub use task::Task;
 pub use parallel_object::ParallelPyObject;
+pub use task::Task;
+pub use worker::Worker;

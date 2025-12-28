@@ -5,10 +5,8 @@
 use dx_bundle_core::error::{BundleError, BundleResult};
 use dx_bundle_core::resolve::{parse_module, ModuleParseResult, ParsedImport};
 use oxc_allocator::Allocator;
-use oxc_ast::ast::*;
 use oxc_parser::Parser;
 use oxc_span::SourceType;
-use std::path::Path;
 
 /// Compiled module output
 #[derive(Debug, Clone)]
@@ -256,21 +254,21 @@ fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResul
     for export in &parse_result.exports {
         if export.is_default {
             // export default foo -> module.exports = foo
-            let pattern = format!("export default ");
-            if let Some(pos) = result.find(&pattern) {
+            let pattern = "export default ";
+            if let Some(_pos) = result.find(&pattern) {
                 result = result.replacen(&pattern, "module.exports = ", 1);
             }
         } else if !export.is_reexport {
             // export const foo = ... -> const foo = ...; exports.foo = foo;
             let pattern = format!("export const {}", export.name);
-            if let Some(pos) = result.find(&pattern) {
+            if let Some(_pos) = result.find(&pattern) {
                 result = result.replacen("export const ", "const ", 1);
                 // Add exports assignment at end
                 result.push_str(&format!("\nexports.{} = {};", export.name, export.name));
             }
             
             let pattern = format!("export function {}", export.name);
-            if let Some(pos) = result.find(&pattern) {
+            if let Some(_pos) = result.find(&pattern) {
                 result = result.replacen("export function ", "function ", 1);
                 result.push_str(&format!("\nexports.{} = {};", export.name, export.name));
             }

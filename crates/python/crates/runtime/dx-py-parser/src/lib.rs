@@ -36,7 +36,7 @@ pub use ast::*;
 pub use error::{ParseError, ParseResult};
 pub use lexer::Lexer;
 pub use parser::Parser;
-pub use printer::{print_module, print_expression, print_statement, Printer};
+pub use printer::{print_expression, print_module, print_statement, Printer};
 
 /// Parse a Python source string into a module AST.
 pub fn parse_module(source: &str) -> ParseResult<Module> {

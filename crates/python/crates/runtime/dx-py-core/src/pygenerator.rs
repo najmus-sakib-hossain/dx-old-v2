@@ -2,12 +2,12 @@
 //!
 //! Implements generators (functions with yield) and coroutines (async functions).
 
-use crate::header::{PyObjectHeader, TypeTag, ObjectFlags};
-use crate::pylist::PyValue;
+use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
 use crate::pyframe::PyFrame;
 use crate::pyfunction::PyFunction;
-use std::sync::Arc;
+use crate::pylist::PyValue;
 use parking_lot::Mutex;
+use std::sync::Arc;
 
 /// Generator state
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,27 +60,27 @@ impl PyGenerator {
             qualname,
         }
     }
-    
+
     /// Get the current state
     pub fn get_state(&self) -> GeneratorState {
         *self.state.lock()
     }
-    
+
     /// Check if the generator is exhausted
     pub fn is_exhausted(&self) -> bool {
         matches!(self.get_state(), GeneratorState::Completed | GeneratorState::Failed)
     }
-    
+
     /// Send a value to the generator (implements generator.send())
     pub fn send(&self, value: PyValue) -> GeneratorResult {
         let state = self.get_state();
-        
+
         match state {
             GeneratorState::Created => {
                 // First call - value must be None
                 if !matches!(value, PyValue::None) {
                     return GeneratorResult::Error(
-                        "can't send non-None value to a just-started generator".into()
+                        "can't send non-None value to a just-started generator".into(),
                     );
                 }
                 *self.state.lock() = GeneratorState::Running;
@@ -92,42 +92,36 @@ impl PyGenerator {
                 *self.send_value.lock() = Some(value);
                 GeneratorResult::NeedExecution
             }
-            GeneratorState::Running => {
-                GeneratorResult::Error("generator already executing".into())
-            }
-            GeneratorState::Completed => {
-                GeneratorResult::StopIteration(PyValue::None)
-            }
+            GeneratorState::Running => GeneratorResult::Error("generator already executing".into()),
+            GeneratorState::Completed => GeneratorResult::StopIteration(PyValue::None),
             GeneratorState::Failed => {
                 GeneratorResult::Error("generator raised an exception".into())
             }
         }
     }
-    
+
     /// Throw an exception into the generator (implements generator.throw())
     pub fn throw(&self, exc: PyValue) -> GeneratorResult {
         let state = self.get_state();
-        
+
         match state {
             GeneratorState::Created | GeneratorState::Suspended => {
                 *self.state.lock() = GeneratorState::Running;
                 *self.throw_value.lock() = Some(exc);
                 GeneratorResult::NeedExecution
             }
-            GeneratorState::Running => {
-                GeneratorResult::Error("generator already executing".into())
-            }
+            GeneratorState::Running => GeneratorResult::Error("generator already executing".into()),
             GeneratorState::Completed | GeneratorState::Failed => {
                 // Re-raise the exception
                 GeneratorResult::Error(format!("exception thrown into completed generator"))
             }
         }
     }
-    
+
     /// Close the generator (implements generator.close())
     pub fn close(&self) -> GeneratorResult {
         let state = self.get_state();
-        
+
         match state {
             GeneratorState::Created => {
                 *self.state.lock() = GeneratorState::Completed;
@@ -139,45 +133,41 @@ impl PyGenerator {
                 *self.throw_value.lock() = Some(PyValue::Str(Arc::from("GeneratorExit")));
                 GeneratorResult::NeedExecution
             }
-            GeneratorState::Running => {
-                GeneratorResult::Error("generator already executing".into())
-            }
-            GeneratorState::Completed | GeneratorState::Failed => {
-                GeneratorResult::Closed
-            }
+            GeneratorState::Running => GeneratorResult::Error("generator already executing".into()),
+            GeneratorState::Completed | GeneratorState::Failed => GeneratorResult::Closed,
         }
     }
-    
+
     /// Mark the generator as yielded with a value
     pub fn yield_value(&self, _value: PyValue) {
         *self.state.lock() = GeneratorState::Suspended;
     }
-    
+
     /// Mark the generator as completed
     pub fn complete(&self, _value: PyValue) {
         *self.state.lock() = GeneratorState::Completed;
     }
-    
+
     /// Mark the generator as failed
     pub fn fail(&self) {
         *self.state.lock() = GeneratorState::Failed;
     }
-    
+
     /// Take the send value (used by the VM)
     pub fn take_send_value(&self) -> Option<PyValue> {
         self.send_value.lock().take()
     }
-    
+
     /// Take the throw value (used by the VM)
     pub fn take_throw_value(&self) -> Option<PyValue> {
         self.throw_value.lock().take()
     }
-    
+
     /// Get the frame (for execution)
     pub fn get_frame(&self) -> Option<PyFrame> {
         self.frame.lock().take()
     }
-    
+
     /// Set the frame (after yield)
     pub fn set_frame(&self, frame: PyFrame) {
         *self.frame.lock() = Some(frame);
@@ -259,26 +249,26 @@ impl PyCoroutine {
             origin: None,
         }
     }
-    
+
     /// Get the current state
     pub fn get_state(&self) -> CoroutineState {
         *self.state.lock()
     }
-    
+
     /// Check if the coroutine is done
     pub fn is_done(&self) -> bool {
         matches!(self.get_state(), CoroutineState::Completed | CoroutineState::Failed)
     }
-    
+
     /// Send a value to the coroutine
     pub fn send(&self, value: PyValue) -> CoroutineResult {
         let state = self.get_state();
-        
+
         match state {
             CoroutineState::Created => {
                 if !matches!(value, PyValue::None) {
                     return CoroutineResult::Error(
-                        "can't send non-None value to a just-started coroutine".into()
+                        "can't send non-None value to a just-started coroutine".into(),
                     );
                 }
                 *self.state.lock() = CoroutineState::Running;
@@ -290,41 +280,35 @@ impl PyCoroutine {
                 *self.send_value.lock() = Some(value);
                 CoroutineResult::NeedExecution
             }
-            CoroutineState::Running => {
-                CoroutineResult::Error("coroutine already executing".into())
-            }
-            CoroutineState::Completed => {
-                CoroutineResult::StopIteration(PyValue::None)
-            }
+            CoroutineState::Running => CoroutineResult::Error("coroutine already executing".into()),
+            CoroutineState::Completed => CoroutineResult::StopIteration(PyValue::None),
             CoroutineState::Failed => {
                 CoroutineResult::Error("coroutine raised an exception".into())
             }
         }
     }
-    
+
     /// Throw an exception into the coroutine
     pub fn throw(&self, exc: PyValue) -> CoroutineResult {
         let state = self.get_state();
-        
+
         match state {
             CoroutineState::Created | CoroutineState::Suspended => {
                 *self.state.lock() = CoroutineState::Running;
                 *self.throw_value.lock() = Some(exc);
                 CoroutineResult::NeedExecution
             }
-            CoroutineState::Running => {
-                CoroutineResult::Error("coroutine already executing".into())
-            }
+            CoroutineState::Running => CoroutineResult::Error("coroutine already executing".into()),
             CoroutineState::Completed | CoroutineState::Failed => {
                 CoroutineResult::Error("exception thrown into completed coroutine".into())
             }
         }
     }
-    
+
     /// Close the coroutine
     pub fn close(&self) -> CoroutineResult {
         let state = self.get_state();
-        
+
         match state {
             CoroutineState::Created => {
                 *self.state.lock() = CoroutineState::Completed;
@@ -335,45 +319,41 @@ impl PyCoroutine {
                 *self.throw_value.lock() = Some(PyValue::Str(Arc::from("GeneratorExit")));
                 CoroutineResult::NeedExecution
             }
-            CoroutineState::Running => {
-                CoroutineResult::Error("coroutine already executing".into())
-            }
-            CoroutineState::Completed | CoroutineState::Failed => {
-                CoroutineResult::Closed
-            }
+            CoroutineState::Running => CoroutineResult::Error("coroutine already executing".into()),
+            CoroutineState::Completed | CoroutineState::Failed => CoroutineResult::Closed,
         }
     }
-    
+
     /// Mark as suspended
     pub fn suspend(&self) {
         *self.state.lock() = CoroutineState::Suspended;
     }
-    
+
     /// Mark as completed
     pub fn complete(&self) {
         *self.state.lock() = CoroutineState::Completed;
     }
-    
+
     /// Mark as failed
     pub fn fail(&self) {
         *self.state.lock() = CoroutineState::Failed;
     }
-    
+
     /// Take the send value
     pub fn take_send_value(&self) -> Option<PyValue> {
         self.send_value.lock().take()
     }
-    
+
     /// Take the throw value
     pub fn take_throw_value(&self) -> Option<PyValue> {
         self.throw_value.lock().take()
     }
-    
+
     /// Get the frame
     pub fn get_frame(&self) -> Option<PyFrame> {
         self.frame.lock().take()
     }
-    
+
     /// Set the frame
     pub fn set_frame(&self, frame: PyFrame) {
         *self.frame.lock() = Some(frame);
@@ -401,12 +381,11 @@ impl std::fmt::Debug for PyCoroutine {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pyfunction::{CodeRef, Parameter};
-    
+    use crate::pyfunction::CodeRef;
+
     fn make_test_generator_function() -> Arc<PyFunction> {
         let mut func = PyFunction::new(
             "test_gen",
@@ -422,70 +401,70 @@ mod tests {
         func.flags.is_generator = true;
         Arc::new(func)
     }
-    
+
     fn make_test_frame(func: Arc<PyFunction>) -> PyFrame {
         PyFrame::new(func, None)
     }
-    
+
     #[test]
     fn test_generator_creation() {
         let func = make_test_generator_function();
         let frame = make_test_frame(Arc::clone(&func));
         let gen = PyGenerator::new(func, frame);
-        
+
         assert_eq!(gen.get_state(), GeneratorState::Created);
         assert!(!gen.is_exhausted());
     }
-    
+
     #[test]
     fn test_generator_send_initial() {
         let func = make_test_generator_function();
         let frame = make_test_frame(Arc::clone(&func));
         let gen = PyGenerator::new(func, frame);
-        
+
         // First send must be None
         let result = gen.send(PyValue::None);
         assert!(matches!(result, GeneratorResult::NeedExecution));
         assert_eq!(gen.get_state(), GeneratorState::Running);
     }
-    
+
     #[test]
     fn test_generator_send_non_none_initial() {
         let func = make_test_generator_function();
         let frame = make_test_frame(Arc::clone(&func));
         let gen = PyGenerator::new(func, frame);
-        
+
         // First send with non-None should error
         let result = gen.send(PyValue::Int(42));
         assert!(matches!(result, GeneratorResult::Error(_)));
     }
-    
+
     #[test]
     fn test_generator_close() {
         let func = make_test_generator_function();
         let frame = make_test_frame(Arc::clone(&func));
         let gen = PyGenerator::new(func, frame);
-        
+
         // Close a fresh generator
         let result = gen.close();
         assert!(matches!(result, GeneratorResult::Closed));
         assert_eq!(gen.get_state(), GeneratorState::Completed);
     }
-    
+
     #[test]
     fn test_generator_exhausted() {
         let func = make_test_generator_function();
         let frame = make_test_frame(Arc::clone(&func));
         let gen = PyGenerator::new(func, frame);
-        
+
         gen.complete(PyValue::None);
         assert!(gen.is_exhausted());
-        
+
         // Send to exhausted generator should return StopIteration
         let result = gen.send(PyValue::None);
         assert!(matches!(result, GeneratorResult::StopIteration(_)));
     }
-    
+
     #[test]
     fn test_coroutine_creation() {
         let mut func = PyFunction::new(
@@ -503,11 +482,11 @@ mod tests {
         let func = Arc::new(func);
         let frame = make_test_frame(Arc::clone(&func));
         let coro = PyCoroutine::new(func, frame);
-        
+
         assert_eq!(coro.get_state(), CoroutineState::Created);
         assert!(!coro.is_done());
     }
-    
+
     #[test]
     fn test_coroutine_send() {
         let mut func = PyFunction::new(
@@ -525,7 +504,7 @@ mod tests {
         let func = Arc::new(func);
         let frame = make_test_frame(Arc::clone(&func));
         let coro = PyCoroutine::new(func, frame);
-        
+
         let result = coro.send(PyValue::None);
         assert!(matches!(result, CoroutineResult::NeedExecution));
         assert_eq!(coro.get_state(), CoroutineState::Running);

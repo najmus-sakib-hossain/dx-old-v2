@@ -6,140 +6,140 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
 
 ## Tasks
 
-- [-] 1. Set up CLI command module structure
-  - [ ] 1.1 Create icon commands module in crates/cli/src/commands/icon.rs
+- [x] 1. Set up CLI command module structure
+  - [x] 1.1 Create icon commands module in crates/cli/src/commands/icon.rs
     - Define IconCommands enum with Search, List, Get, Samples, Component, Stats variants
     - Add OutputFormat and Framework enums
     - _Requirements: 1.1-1.7_
-  - [ ] 1.2 Create font commands module in crates/cli/src/commands/font.rs
+  - [x] 1.2 Create font commands module in crates/cli/src/commands/font.rs
     - Define FontCommands enum with Search, Download, List, Info, Samples, Providers, Health variants
     - _Requirements: 2.1-2.8_
-  - [ ] 1.3 Create media commands module in crates/cli/src/commands/media.rs
+  - [x] 1.3 Create media commands module in crates/cli/src/commands/media.rs
     - Define MediaCommands enum with Search, Download, Providers, Tools, Samples, Process, Scrape variants
     - _Requirements: 3.1-3.8_
-  - [ ] 1.4 Update commands/mod.rs to export new modules
+  - [x] 1.4 Update commands/mod.rs to export new modules
     - Add pub mod icon, font, media
     - _Requirements: 1.1, 2.1, 3.1_
-  - [ ] 1.5 Update main.rs to register new subcommands
+  - [x] 1.5 Update main.rs to register new subcommands
     - Add Icon, Font, Media variants to Commands enum
     - Wire up command execution
     - _Requirements: 1.1, 2.1, 3.1_
 
-- [ ] 2. Implement Icon CLI commands
-  - [ ] 2.1 Implement icon search command
+- [x] 2. Implement Icon CLI commands
+  - [x] 2.1 Implement icon search command
     - Use dx_icon::icons() to get IconReader
     - Implement search with query filtering
     - Support --limit, --prefix, --format flags
     - _Requirements: 1.1, 1.6_
-  - [ ] 2.2 Write property test for icon search relevance
+  - [x] 2.2 Write property test for icon search relevance
     - **Property 2: Icon Search Result Relevance**
     - **Validates: Requirements 1.1**
-  - [ ] 2.3 Implement icon list command
+  - [x] 2.3 Implement icon list command
     - List all icon sets with prefix, name, count
     - Support --format flag
     - _Requirements: 1.2_
-  - [ ] 2.4 Implement icon get command
+  - [x] 2.4 Implement icon get command
     - Retrieve specific icon by prefix and id
     - Return SVG content
     - Support --format flag
     - _Requirements: 1.3_
-  - [ ] 2.5 Write property test for icon get returns valid SVG
+  - [x] 2.5 Write property test for icon get returns valid SVG
     - **Property 3: Icon Get Returns Valid SVG**
     - **Validates: Requirements 1.3**
-  - [ ] 2.6 Implement icon samples command
+  - [x] 2.6 Implement icon samples command
     - Generate sample icons from top icon sets
     - Return JSON with preview data
     - _Requirements: 1.4, 4.1_
-  - [ ] 2.7 Implement icon component command
+  - [x] 2.7 Implement icon component command
     - Generate framework-specific component code
     - Support React, Vue, Svelte, Solid, Qwik, Astro
     - _Requirements: 1.5_
-  - [ ] 2.8 Write property test for code generation validity
+  - [x] 2.8 Write property test for code generation validity
     - **Property 12: Code Generation Validity**
     - **Validates: Requirements 1.5**
-  - [ ] 2.9 Implement icon stats command
+  - [x] 2.9 Implement icon stats command
     - Display total sets and icons count
     - _Requirements: 1.7_
 
-- [ ] 3. Checkpoint - Icon commands complete
+- [x] 3. Checkpoint - Icon commands complete
   - Ensure all icon tests pass, ask the user if questions arise.
 
-- [ ] 4. Implement Font CLI commands
-  - [ ] 4.1 Implement font search command
+- [x] 4. Implement Font CLI commands
+  - [x] 4.1 Implement font search command
     - Use dx_font::FontSearch for provider queries
     - Support --limit, --provider, --category, --format flags
     - _Requirements: 2.1, 2.7_
-  - [ ] 4.2 Write property test for font search relevance
+  - [x] 4.2 Write property test for font search relevance
     - **Property 4: Font Search Result Relevance**
     - **Validates: Requirements 2.1**
-  - [ ] 4.3 Implement font download command
+  - [x] 4.3 Implement font download command
     - Use dx_font::FontDownloader
     - Support --provider, --output, --formats, --subsets flags
     - _Requirements: 2.2_
-  - [ ] 4.4 Write property test for font download creates files
+  - [x] 4.4 Write property test for font download creates files
     - **Property 5: Font Download Creates Files**
     - **Validates: Requirements 2.2**
-  - [ ] 4.5 Implement font list command
+  - [x] 4.5 Implement font list command
     - List fonts with provider and variant info
     - Support --provider, --limit, --category, --format flags
     - _Requirements: 2.3_
-  - [ ] 4.6 Implement font info command
+  - [x] 4.6 Implement font info command
     - Get detailed font information
     - Return variants, subsets, metadata
     - _Requirements: 2.4_
-  - [ ] 4.7 Write property test for font info completeness
+  - [x] 4.7 Write property test for font info completeness
     - **Property 6: Font Info Completeness**
     - **Validates: Requirements 2.4**
-  - [ ] 4.8 Implement font samples command
+  - [x] 4.8 Implement font samples command
     - Generate sample fonts from each provider
     - Include preview text metadata
     - _Requirements: 2.5, 4.2_
-  - [ ] 4.9 Implement font providers command
+  - [x] 4.9 Implement font providers command
     - List all font providers with counts
     - _Requirements: 2.6_
-  - [ ] 4.10 Implement font health command
+  - [x] 4.10 Implement font health command
     - Check provider health status
     - _Requirements: 2.8_
 
-- [ ] 5. Checkpoint - Font commands complete
+- [x] 5. Checkpoint - Font commands complete
   - Ensure all font tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement Media CLI commands
-  - [ ] 6.1 Implement media search command
+- [-] 6. Implement Media CLI commands
+  - [x] 6.1 Implement media search command
     - Use dx_media::DxMedia for provider queries
     - Support --type, --provider, --limit, --format flags
     - _Requirements: 3.1, 3.7_
-  - [ ] 6.2 Write property test for media search relevance
+  - [x] 6.2 Write property test for media search relevance
     - **Property 7: Media Search Result Relevance**
     - **Validates: Requirements 3.1**
-  - [ ] 6.3 Implement media download command
+  - [x] 6.3 Implement media download command
     - Download asset to output directory
     - Support --output flag
     - _Requirements: 3.2_
-  - [ ] 6.4 Write property test for media download creates files
+  - [x] 6.4 Write property test for media download creates files
     - **Property 8: Media Download Creates Files**
     - **Validates: Requirements 3.2**
-  - [ ] 6.5 Implement media providers command
+  - [x] 6.5 Implement media providers command
     - List all media providers with supported types
     - _Requirements: 3.3_
-  - [ ] 6.6 Implement media tools command
+  - [x] 6.6 Implement media tools command
     - List available processing tools by category
     - Support --type flag for filtering
     - _Requirements: 3.4, 6.1-6.5_
-  - [ ] 6.7 Write property test for tools filtering by media type
+  - [x] 6.7 Write property test for tools filtering by media type
     - **Property 14: Tools Filtering by Media Type**
     - **Validates: Requirements 6.1-6.5**
-  - [ ] 6.8 Implement media samples command
+  - [x] 6.8 Implement media samples command
     - Generate sample media from each provider type
     - _Requirements: 3.5, 4.3_
-  - [ ] 6.9 Implement media process command
+  - [x] 6.9 Implement media process command
     - Execute media processing tools
     - Handle missing dependency errors
     - _Requirements: 3.6, 6.6_
-  - [ ] 6.10 Write property test for missing dependency error messages
+  - [x] 6.10 Write property test for missing dependency error messages
     - **Property 15: Missing Dependency Error Messages**
     - **Validates: Requirements 6.6**
-  - [ ] 6.11 Implement media scrape command
+  - [x] 6.11 Implement media scrape command
     - Extract media from webpage URLs
     - Support --type, --depth, --limit flags
     - _Requirements: 3.8_

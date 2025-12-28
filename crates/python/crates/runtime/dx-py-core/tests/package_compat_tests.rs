@@ -10,18 +10,14 @@ use std::process::Command;
 /// Helper to run a Python script and check if it succeeds
 fn run_python_script(script: &str) -> Result<String, String> {
     // Try to find Python in common locations
-    let python_cmd = if cfg!(windows) {
-        "python"
-    } else {
-        "python3"
-    };
-    
+    let python_cmd = if cfg!(windows) { "python" } else { "python3" };
+
     let output = Command::new(python_cmd)
         .arg("-c")
         .arg(script)
         .output()
         .map_err(|e| format!("Failed to execute Python: {}", e))?;
-    
+
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).to_string())
     } else {
@@ -43,7 +39,7 @@ fn test_requests_import() {
         println!("Skipping test: requests not installed");
         return;
     }
-    
+
     let script = r#"
 import requests
 print("requests version:", requests.__version__)
@@ -51,7 +47,7 @@ print("requests version:", requests.__version__)
 session = requests.Session()
 print("Session created successfully")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import requests: {:?}", result.err());
     let output = result.unwrap();
@@ -67,7 +63,7 @@ fn test_flask_import() {
         println!("Skipping test: flask not installed");
         return;
     }
-    
+
     let script = r#"
 from flask import Flask
 app = Flask(__name__)
@@ -79,7 +75,7 @@ def hello():
 print("Flask app created successfully")
 print("Flask version:", Flask.__module__)
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import flask: {:?}", result.err());
     assert!(result.unwrap().contains("Flask app created successfully"));
@@ -93,7 +89,7 @@ fn test_fastapi_import() {
         println!("Skipping test: fastapi not installed");
         return;
     }
-    
+
     let script = r#"
 from fastapi import FastAPI
 app = FastAPI()
@@ -104,7 +100,7 @@ async def root():
 
 print("FastAPI app created successfully")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import fastapi: {:?}", result.err());
     assert!(result.unwrap().contains("FastAPI app created successfully"));
@@ -118,7 +114,7 @@ fn test_pandas_import() {
         println!("Skipping test: pandas not installed");
         return;
     }
-    
+
     let script = r#"
 import pandas as pd
 
@@ -140,7 +136,7 @@ print("Filtered rows:", len(filtered))
 
 print("Pandas operations successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import pandas: {:?}", result.err());
     let output = result.unwrap();
@@ -157,7 +153,7 @@ fn test_numpy_import() {
         println!("Skipping test: numpy not installed");
         return;
     }
-    
+
     let script = r#"
 import numpy as np
 
@@ -181,7 +177,7 @@ print("Eigenvalues computed:", len(eigenvalues))
 
 print("NumPy operations successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import numpy: {:?}", result.err());
     let output = result.unwrap();
@@ -197,7 +193,7 @@ fn test_sqlalchemy_import() {
         println!("Skipping test: sqlalchemy not installed");
         return;
     }
-    
+
     let script = r#"
 from sqlalchemy import create_engine, Column, Integer, String
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -230,7 +226,7 @@ result = session.query(User).filter_by(name='Test User').first()
 print("User found:", result.name)
 print("SQLAlchemy operations successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import sqlalchemy: {:?}", result.err());
     let output = result.unwrap();
@@ -246,7 +242,7 @@ fn test_django_import() {
         println!("Skipping test: django not installed");
         return;
     }
-    
+
     let script = r#"
 import django
 from django.conf import settings
@@ -273,7 +269,7 @@ django.setup()
 print("Django version:", django.VERSION)
 print("Django setup successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import django: {:?}", result.err());
     let output = result.unwrap();
@@ -289,7 +285,7 @@ fn test_httpx_import() {
         println!("Skipping test: httpx not installed");
         return;
     }
-    
+
     let script = r#"
 import httpx
 
@@ -301,7 +297,7 @@ print("httpx client created successfully")
 async_client = httpx.AsyncClient()
 print("httpx async client created successfully")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import httpx: {:?}", result.err());
     assert!(result.unwrap().contains("httpx client created successfully"));
@@ -315,7 +311,7 @@ fn test_pydantic_import() {
         println!("Skipping test: pydantic not installed");
         return;
     }
-    
+
     let script = r#"
 from pydantic import BaseModel, ValidationError
 from typing import Optional
@@ -337,7 +333,7 @@ except ValidationError as e:
 
 print("Pydantic operations successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import pydantic: {:?}", result.err());
     let output = result.unwrap();
@@ -353,7 +349,7 @@ fn test_click_import() {
         println!("Skipping test: click not installed");
         return;
     }
-    
+
     let script = r#"
 import click
 
@@ -364,7 +360,7 @@ def hello(name):
 
 print("Click command created successfully")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import click: {:?}", result.err());
     assert!(result.unwrap().contains("Click command created successfully"));
@@ -378,7 +374,7 @@ fn test_pytest_import() {
         println!("Skipping test: pytest not installed");
         return;
     }
-    
+
     let script = r#"
 import pytest
 
@@ -392,7 +388,7 @@ def sample_fixture():
 
 print("pytest import successful")
 "#;
-    
+
     let result = run_python_script(script);
     assert!(result.is_ok(), "Failed to import pytest: {:?}", result.err());
     assert!(result.unwrap().contains("pytest import successful"));
@@ -414,12 +410,12 @@ fn test_package_compatibility_summary() {
         ("click", "CLI framework"),
         ("pytest", "Testing framework"),
     ];
-    
+
     println!("\n=== Package Compatibility Summary ===\n");
-    
+
     let mut installed_count = 0;
     let total_count = packages.len();
-    
+
     for (package, description) in &packages {
         let status = if is_package_installed(package) {
             installed_count += 1;
@@ -429,10 +425,10 @@ fn test_package_compatibility_summary() {
         };
         println!("{:15} ({:20}) - {}", package, description, status);
     }
-    
+
     println!("\n{}/{} packages available for testing", installed_count, total_count);
     println!("=====================================\n");
-    
+
     // This test always passes - it's informational
     assert!(true);
 }

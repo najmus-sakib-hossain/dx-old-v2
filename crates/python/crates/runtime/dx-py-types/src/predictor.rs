@@ -1,8 +1,8 @@
 //! Type predictor with statistics
 
-use dx_py_jit::profile::PyType;
-use dx_py_jit::compiler::FunctionId;
 use dashmap::DashMap;
+use dx_py_jit::compiler::FunctionId;
+use dx_py_jit::profile::PyType;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Type statistics for a bytecode location
@@ -23,7 +23,7 @@ impl TypeStats {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     /// Record a type observation
     pub fn record(&self, py_type: PyType) {
         match py_type {
@@ -38,7 +38,7 @@ impl TypeStats {
             _ => self.other_count.fetch_add(1, Ordering::Relaxed),
         };
     }
-    
+
     /// Get total observations
     pub fn total(&self) -> u64 {
         self.int_count.load(Ordering::Relaxed)
@@ -51,7 +51,7 @@ impl TypeStats {
             + self.bool_count.load(Ordering::Relaxed)
             + self.other_count.load(Ordering::Relaxed)
     }
-    
+
     /// Get the most common type and its count
     pub fn most_common(&self) -> (PyType, u64) {
         let counts = [
@@ -64,8 +64,9 @@ impl TypeStats {
             (PyType::None, self.none_count.load(Ordering::Relaxed)),
             (PyType::Bool, self.bool_count.load(Ordering::Relaxed)),
         ];
-        
-        counts.into_iter()
+
+        counts
+            .into_iter()
             .max_by_key(|(_, count)| *count)
             .unwrap_or((PyType::Unknown, 0))
     }
@@ -90,7 +91,7 @@ impl TypePredictor {
             confidence_threshold: 0.9,
         }
     }
-    
+
     /// Create with custom settings
     pub fn with_settings(min_observations: u64, confidence_threshold: f64) -> Self {
         Self {
@@ -99,7 +100,7 @@ impl TypePredictor {
             confidence_threshold,
         }
     }
-    
+
     /// Record a type observation
     pub fn record(&self, func_id: FunctionId, bc_offset: usize, py_type: PyType) {
         self.type_stats
@@ -107,7 +108,7 @@ impl TypePredictor {
             .or_insert_with(TypeStats::new)
             .record(py_type);
     }
-    
+
     /// Predict the most likely type for a bytecode location
     ///
     /// Returns None if:
@@ -115,34 +116,34 @@ impl TypePredictor {
     /// - No type has sufficient confidence
     pub fn predict(&self, func_id: FunctionId, bc_offset: usize) -> Option<PyType> {
         let stats = self.type_stats.get(&(func_id, bc_offset))?;
-        
+
         let total = stats.total();
         if total < self.min_observations {
             return None; // Not enough data
         }
-        
+
         let (best_type, best_count) = stats.most_common();
         let confidence = best_count as f64 / total as f64;
-        
+
         if confidence >= self.confidence_threshold {
             Some(best_type)
         } else {
             None
         }
     }
-    
+
     /// Get the confidence for a specific type at a location
     pub fn get_confidence(&self, func_id: FunctionId, bc_offset: usize, py_type: PyType) -> f64 {
         let stats = match self.type_stats.get(&(func_id, bc_offset)) {
             Some(s) => s,
             None => return 0.0,
         };
-        
+
         let total = stats.total();
         if total == 0 {
             return 0.0;
         }
-        
+
         let count = match py_type {
             PyType::Int => stats.int_count.load(Ordering::Relaxed),
             PyType::Float => stats.float_count.load(Ordering::Relaxed),
@@ -154,14 +155,14 @@ impl TypePredictor {
             PyType::Bool => stats.bool_count.load(Ordering::Relaxed),
             _ => stats.other_count.load(Ordering::Relaxed),
         };
-        
+
         count as f64 / total as f64
     }
-    
+
     /// Get all statistics for a location
     pub fn get_stats(&self, func_id: FunctionId, bc_offset: usize) -> Option<TypeStatsSnapshot> {
         let stats = self.type_stats.get(&(func_id, bc_offset))?;
-        
+
         Some(TypeStatsSnapshot {
             int_count: stats.int_count.load(Ordering::Relaxed),
             float_count: stats.float_count.load(Ordering::Relaxed),
@@ -174,12 +175,12 @@ impl TypePredictor {
             other_count: stats.other_count.load(Ordering::Relaxed),
         })
     }
-    
+
     /// Clear all statistics
     pub fn clear(&self) {
         self.type_stats.clear();
     }
-    
+
     /// Clear statistics for a specific function
     pub fn clear_function(&self, func_id: FunctionId) {
         self.type_stats.retain(|(fid, _), _| *fid != func_id);
@@ -208,33 +209,39 @@ pub struct TypeStatsSnapshot {
 
 impl TypeStatsSnapshot {
     pub fn total(&self) -> u64 {
-        self.int_count + self.float_count + self.str_count + self.list_count
-            + self.dict_count + self.tuple_count + self.none_count
-            + self.bool_count + self.other_count
+        self.int_count
+            + self.float_count
+            + self.str_count
+            + self.list_count
+            + self.dict_count
+            + self.tuple_count
+            + self.none_count
+            + self.bool_count
+            + self.other_count
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_type_stats() {
         let stats = TypeStats::new();
-        
+
         stats.record(PyType::Int);
         stats.record(PyType::Int);
         stats.record(PyType::Float);
-        
+
         assert_eq!(stats.total(), 3);
         assert_eq!(stats.most_common(), (PyType::Int, 2));
     }
-    
+
     #[test]
     fn test_predictor_basic() {
         let predictor = TypePredictor::with_settings(10, 0.9);
         let func_id = FunctionId(1);
-        
+
         // Record 95 ints and 5 floats
         for _ in 0..95 {
             predictor.record(func_id, 0, PyType::Int);
@@ -242,30 +249,30 @@ mod tests {
         for _ in 0..5 {
             predictor.record(func_id, 0, PyType::Float);
         }
-        
+
         // Should predict Int with 95% confidence
         assert_eq!(predictor.predict(func_id, 0), Some(PyType::Int));
     }
-    
+
     #[test]
     fn test_predictor_insufficient_data() {
         let predictor = TypePredictor::with_settings(100, 0.9);
         let func_id = FunctionId(1);
-        
+
         // Only 50 observations
         for _ in 0..50 {
             predictor.record(func_id, 0, PyType::Int);
         }
-        
+
         // Should not predict (not enough data)
         assert_eq!(predictor.predict(func_id, 0), None);
     }
-    
+
     #[test]
     fn test_predictor_low_confidence() {
         let predictor = TypePredictor::with_settings(10, 0.9);
         let func_id = FunctionId(1);
-        
+
         // 60% int, 40% float - below 90% threshold
         for _ in 0..60 {
             predictor.record(func_id, 0, PyType::Int);
@@ -273,26 +280,26 @@ mod tests {
         for _ in 0..40 {
             predictor.record(func_id, 0, PyType::Float);
         }
-        
+
         // Should not predict (low confidence)
         assert_eq!(predictor.predict(func_id, 0), None);
     }
-    
+
     #[test]
     fn test_get_confidence() {
         let predictor = TypePredictor::with_settings(10, 0.9);
         let func_id = FunctionId(1);
-        
+
         for _ in 0..75 {
             predictor.record(func_id, 0, PyType::Int);
         }
         for _ in 0..25 {
             predictor.record(func_id, 0, PyType::Float);
         }
-        
+
         let int_conf = predictor.get_confidence(func_id, 0, PyType::Int);
         let float_conf = predictor.get_confidence(func_id, 0, PyType::Float);
-        
+
         assert!((int_conf - 0.75).abs() < 0.01);
         assert!((float_conf - 0.25).abs() < 0.01);
     }

@@ -61,13 +61,13 @@ pub struct CssBundler {
     /// CSS files to bundle
     css_files: Vec<CssFileInfo>,
     /// Base directory for resolving paths
-    base_dir: PathBuf,
+    _base_dir: PathBuf,
     /// Output directory for assets
-    output_dir: PathBuf,
+    _output_dir: PathBuf,
     /// Whether to enable CSS modules
     css_modules: bool,
     /// Hash for scoping class names
-    scope_hash: String,
+    _scope_hash: String,
 }
 
 /// Information about a CSS file
@@ -83,10 +83,10 @@ impl CssBundler {
     pub fn new(base_dir: PathBuf, output_dir: PathBuf) -> Self {
         Self {
             css_files: Vec::new(),
-            base_dir,
-            output_dir,
+            _base_dir: base_dir,
+            _output_dir: output_dir,
             css_modules: true,
-            scope_hash: generate_scope_hash(),
+            _scope_hash: generate_scope_hash(),
         }
     }
 

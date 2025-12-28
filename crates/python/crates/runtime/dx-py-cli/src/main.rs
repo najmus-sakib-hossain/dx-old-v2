@@ -3,9 +3,9 @@
 mod bench;
 
 use clap::{Parser, Subcommand};
-use dx_py_interpreter::VirtualMachine;
 use dx_py_core::pylist::PyValue;
-use std::io::{self, Write, BufRead};
+use dx_py_interpreter::VirtualMachine;
+use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 
 /// DX-Py: A revolutionary Python runtime
@@ -18,43 +18,43 @@ struct Cli {
     /// Python file to execute
     #[arg(value_name = "FILE")]
     file: Option<PathBuf>,
-    
+
     /// Execute a command string
     #[arg(short = 'c', long)]
     command: Option<String>,
-    
+
     /// Run in interactive mode (REPL)
     #[arg(short, long)]
     interactive: bool,
-    
+
     /// Enable verbose output
     #[arg(short, long)]
     verbose: bool,
-    
+
     /// Enable JIT compilation
     #[arg(long, default_value = "true")]
     jit: bool,
-    
+
     /// Disable JIT compilation
     #[arg(long)]
     no_jit: bool,
-    
+
     /// Enable async mode for I/O operations
     #[arg(long, short = 'a')]
     r#async: bool,
-    
+
     /// Show GC statistics on exit
     #[arg(long)]
     gc_stats: bool,
-    
+
     /// Set GC threshold (number of allocations before collection)
     #[arg(long, default_value = "10000")]
     gc_threshold: usize,
-    
+
     /// Enable debug mode
     #[arg(long, short = 'd')]
     debug: bool,
-    
+
     #[command(subcommand)]
     subcommand: Option<Commands>,
 }
@@ -86,7 +86,7 @@ enum Commands {
 
 fn main() {
     let cli = Cli::parse();
-    
+
     if let Err(e) = run(cli) {
         eprintln!("Error: {}", e);
         std::process::exit(1);
@@ -98,22 +98,22 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(cmd) = cli.subcommand {
         return handle_subcommand(cmd, cli.verbose);
     }
-    
+
     // Execute command string
     if let Some(command) = cli.command {
         return execute_command(&command, cli.verbose);
     }
-    
+
     // Execute file
     if let Some(file) = cli.file {
         return execute_file(&file, cli.verbose);
     }
-    
+
     // Default to REPL if no file or command
     if cli.interactive || (cli.file.is_none() && cli.command.is_none()) {
         return run_repl(cli.verbose);
     }
-    
+
     Ok(())
 }
 
@@ -125,11 +125,11 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 out.set_extension("dpb");
                 out
             });
-            
+
             if verbose {
                 println!("Compiling {} -> {}", input.display(), output.display());
             }
-            
+
             // Compilation from source to DPB is not yet implemented
             println!("Compilation not yet implemented");
             Ok(())
@@ -138,7 +138,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
             if verbose {
                 println!("Disassembling {}", file.display());
             }
-            
+
             // Disassembly is not yet implemented
             println!("Disassembly not yet implemented");
             Ok(())
@@ -151,7 +151,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
             if verbose {
                 println!("Running benchmark: {}", name);
             }
-            
+
             match name.as_str() {
                 "all" => {
                     let results = bench::run_all_benchmarks();
@@ -191,9 +191,9 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
     if verbose {
         println!("Executing: {}", command);
     }
-    
+
     let vm = VirtualMachine::new();
-    
+
     match vm.eval_expr(command) {
         Ok(result) => {
             if !matches!(result, PyValue::None) {
@@ -204,7 +204,7 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
             eprintln!("{}", e);
         }
     }
-    
+
     Ok(())
 }
 
@@ -212,10 +212,10 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
     if verbose {
         println!("Executing file: {}", file.display());
     }
-    
+
     // Check file extension
     let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
-    
+
     match ext {
         "py" => {
             // Python source execution requires compilation first
@@ -234,7 +234,7 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
             eprintln!("Unknown file type: {}", ext);
         }
     }
-    
+
     Ok(())
 }
 
@@ -242,15 +242,15 @@ fn run_repl(verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
     println!("DX-Py {} (Interactive Mode)", env!("CARGO_PKG_VERSION"));
     println!("Type 'exit()' or Ctrl+D to quit, 'help()' for help");
     println!();
-    
+
     let vm = VirtualMachine::new();
     let stdin = io::stdin();
     let mut stdout = io::stdout();
-    
+
     loop {
         print!(">>> ");
         stdout.flush()?;
-        
+
         let mut line = String::new();
         match stdin.lock().read_line(&mut line) {
             Ok(0) => {
@@ -260,11 +260,11 @@ fn run_repl(verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
             }
             Ok(_) => {
                 let line = line.trim();
-                
+
                 if line.is_empty() {
                     continue;
                 }
-                
+
                 // Handle special commands
                 match line {
                     "exit()" | "quit()" => break,
@@ -274,11 +274,11 @@ fn run_repl(verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
                     }
                     _ => {}
                 }
-                
+
                 if verbose {
                     println!("[eval] {}", line);
                 }
-                
+
                 match vm.eval_expr(line) {
                     Ok(result) => {
                         if !matches!(result, PyValue::None) {
@@ -296,7 +296,7 @@ fn run_repl(verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -326,7 +326,7 @@ fn print_info() {
     println!("  - Async I/O (io_uring/kqueue/IOCP)");
     println!();
     println!("CPU Features:");
-    
+
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512f") {
@@ -340,16 +340,17 @@ fn print_info() {
             println!("  - SSE4.2: enabled");
         }
     }
-    
+
     #[cfg(target_arch = "aarch64")]
     {
         println!("  - NEON: enabled (16 bytes/iteration)");
     }
-    
+
     println!();
-    println!("Threads: {}", std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(1));
+    println!(
+        "Threads: {}",
+        std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1)
+    );
     println!();
     println!("CLI Flags:");
     println!("  --jit / --no-jit  Enable/disable JIT compilation");
@@ -403,10 +404,8 @@ fn format_value(value: &PyValue) -> String {
             }
         }
         PyValue::Dict(d) => {
-            let items: Vec<String> = d.items()
-                .iter()
-                .map(|(k, v)| format!("{:?}: {}", k, format_value(v)))
-                .collect();
+            let items: Vec<String> =
+                d.items().iter().map(|(k, v)| format!("{:?}: {}", k, format_value(v))).collect();
             format!("{{{}}}", items.join(", "))
         }
         PyValue::Exception(e) => {

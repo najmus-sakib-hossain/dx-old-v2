@@ -10,23 +10,15 @@ use thiserror::Error;
 pub enum RuntimeError {
     /// Type mismatch error
     #[error("TypeError: expected {expected}, got {actual}")]
-    TypeError {
-        expected: String,
-        actual: String,
-    },
+    TypeError { expected: String, actual: String },
 
     /// Index out of bounds
     #[error("IndexError: index {index} out of range for length {length}")]
-    IndexError {
-        index: i64,
-        length: usize,
-    },
+    IndexError { index: i64, length: usize },
 
     /// Key not found in dictionary
     #[error("KeyError: {key}")]
-    KeyError {
-        key: String,
-    },
+    KeyError { key: String },
 
     /// Division by zero
     #[error("ZeroDivisionError: division by zero")]
@@ -34,40 +26,27 @@ pub enum RuntimeError {
 
     /// Arithmetic overflow
     #[error("OverflowError: {operation} overflow")]
-    OverflowError {
-        operation: String,
-    },
+    OverflowError { operation: String },
 
     /// Name not found in scope
     #[error("NameError: name '{name}' is not defined")]
-    NameError {
-        name: String,
-    },
+    NameError { name: String },
 
     /// Attribute not found on object
     #[error("AttributeError: '{type_name}' object has no attribute '{attr}'")]
-    AttributeError {
-        attr: String,
-        type_name: String,
-    },
+    AttributeError { attr: String, type_name: String },
 
     /// Module import failed
     #[error("ImportError: No module named '{module}'")]
-    ImportError {
-        module: String,
-    },
+    ImportError { module: String },
 
     /// Value error (invalid value for operation)
     #[error("ValueError: {message}")]
-    ValueError {
-        message: String,
-    },
+    ValueError { message: String },
 
     /// Runtime assertion failed
     #[error("AssertionError: {message}")]
-    AssertionError {
-        message: String,
-    },
+    AssertionError { message: String },
 
     /// Stop iteration (used internally)
     #[error("StopIteration")]
@@ -75,9 +54,7 @@ pub enum RuntimeError {
 
     /// Memory allocation failed
     #[error("MemoryError: {message}")]
-    MemoryError {
-        message: String,
-    },
+    MemoryError { message: String },
 
     /// Recursion limit exceeded
     #[error("RecursionError: maximum recursion depth exceeded")]
@@ -85,39 +62,27 @@ pub enum RuntimeError {
 
     /// I/O error
     #[error("IOError: {message}")]
-    IoError {
-        message: String,
-    },
+    IoError { message: String },
 
     /// OS error
     #[error("OSError: {message}")]
-    OsError {
-        message: String,
-    },
+    OsError { message: String },
 
     /// File not found
     #[error("FileNotFoundError: {path}")]
-    FileNotFoundError {
-        path: String,
-    },
+    FileNotFoundError { path: String },
 
     /// Permission denied
     #[error("PermissionError: {path}")]
-    PermissionError {
-        path: String,
-    },
+    PermissionError { path: String },
 
     /// Unicode decode error
     #[error("UnicodeDecodeError: {message}")]
-    UnicodeDecodeError {
-        message: String,
-    },
+    UnicodeDecodeError { message: String },
 
     /// Unicode encode error
     #[error("UnicodeEncodeError: {message}")]
-    UnicodeEncodeError {
-        message: String,
-    },
+    UnicodeEncodeError { message: String },
 
     /// Syntax error (for parser)
     #[error("SyntaxError: {message} at line {line}, column {column}")]
@@ -129,15 +94,11 @@ pub enum RuntimeError {
 
     /// Internal runtime error
     #[error("InternalError: {message}")]
-    InternalError {
-        message: String,
-    },
+    InternalError { message: String },
 
     /// Not implemented
     #[error("NotImplementedError: {feature}")]
-    NotImplementedError {
-        feature: String,
-    },
+    NotImplementedError { feature: String },
 }
 
 /// Result type for runtime operations

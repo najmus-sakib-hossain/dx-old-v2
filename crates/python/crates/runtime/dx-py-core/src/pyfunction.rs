@@ -1,6 +1,6 @@
 //! PyFunction - Python function type
 
-use crate::header::{PyObjectHeader, TypeTag, ObjectFlags};
+use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
 use crate::pylist::PyValue;
 use std::sync::Arc;
 
@@ -31,9 +31,9 @@ pub struct Parameter {
 pub enum ParameterKind {
     Positional,
     PositionalOrKeyword,
-    VarPositional,  // *args
+    VarPositional, // *args
     KeywordOnly,
-    VarKeyword,     // **kwargs
+    VarKeyword, // **kwargs
 }
 
 /// Code object reference
@@ -87,11 +87,7 @@ pub struct PyFunction {
 
 impl PyFunction {
     /// Create a new function
-    pub fn new(
-        name: impl Into<String>,
-        code: CodeRef,
-        params: Vec<Parameter>,
-    ) -> Self {
+    pub fn new(name: impl Into<String>, code: CodeRef, params: Vec<Parameter>) -> Self {
         let name = name.into();
         Self {
             header: PyObjectHeader::new(TypeTag::Function, ObjectFlags::CALLABLE),
@@ -111,49 +107,49 @@ impl PyFunction {
             flags: FunctionFlags::default(),
         }
     }
-    
+
     /// Set the module
     pub fn with_module(mut self, module: impl Into<String>) -> Self {
         self.module = Some(module.into());
         self
     }
-    
+
     /// Set the filename
     pub fn with_filename(mut self, filename: impl Into<String>) -> Self {
         self.filename = Some(filename.into());
         self
     }
-    
+
     /// Set the first line number
     pub fn with_firstlineno(mut self, lineno: u32) -> Self {
         self.firstlineno = lineno;
         self
     }
-    
+
     /// Set the docstring
     pub fn with_doc(mut self, doc: impl Into<String>) -> Self {
         self.doc = Some(doc.into());
         self
     }
-    
+
     /// Set default values
     pub fn with_defaults(mut self, defaults: Vec<PyValue>) -> Self {
         self.defaults = defaults;
         self
     }
-    
+
     /// Set closure
     pub fn with_closure(mut self, closure: Vec<PyValue>) -> Self {
         self.closure = closure;
         self
     }
-    
+
     /// Set globals
     pub fn with_globals(mut self, globals: Arc<crate::PyDict>) -> Self {
         self.globals = Some(globals);
         self
     }
-    
+
     /// Get the number of required positional arguments
     pub fn num_required_args(&self) -> usize {
         self.params
@@ -164,7 +160,7 @@ impl PyFunction {
             })
             .count()
     }
-    
+
     /// Get the maximum number of positional arguments
     pub fn max_positional_args(&self) -> Option<usize> {
         if self.flags.has_varargs {
@@ -183,26 +179,29 @@ impl PyFunction {
             )
         }
     }
-    
+
     /// Check if function accepts keyword arguments
     pub fn accepts_kwargs(&self) -> bool {
         self.flags.has_kwargs
     }
-    
+
     /// Get parameter by name
     pub fn get_param(&self, name: &str) -> Option<&Parameter> {
         self.params.iter().find(|p| p.name == name)
     }
-    
+
     /// Get default value for parameter
     pub fn get_default(&self, param_index: usize) -> Option<&PyValue> {
-        let num_positional = self.params
+        let num_positional = self
+            .params
             .iter()
-            .filter(|p| matches!(p.kind, ParameterKind::Positional | ParameterKind::PositionalOrKeyword))
+            .filter(|p| {
+                matches!(p.kind, ParameterKind::Positional | ParameterKind::PositionalOrKeyword)
+            })
             .count();
-        
+
         let defaults_start = num_positional.saturating_sub(self.defaults.len());
-        
+
         if param_index >= defaults_start {
             self.defaults.get(param_index - defaults_start)
         } else {
@@ -228,14 +227,14 @@ pub struct PyBuiltinFunction {
     /// Docstring
     pub doc: Option<String>,
     /// The actual function pointer
-    pub func: Arc<dyn Fn(&[PyValue]) -> Result<PyValue, crate::CoreError> + Send + Sync>,
+    pub func: Arc<dyn Fn(&[PyValue]) -> Result<PyValue, crate::RuntimeError> + Send + Sync>,
 }
 
 impl PyBuiltinFunction {
     /// Create a new builtin function
     pub fn new<F>(name: impl Into<String>, func: F) -> Self
     where
-        F: Fn(&[PyValue]) -> Result<PyValue, crate::CoreError> + Send + Sync + 'static,
+        F: Fn(&[PyValue]) -> Result<PyValue, crate::RuntimeError> + Send + Sync + 'static,
     {
         Self {
             header: PyObjectHeader::new(TypeTag::Function, ObjectFlags::CALLABLE),
@@ -245,9 +244,9 @@ impl PyBuiltinFunction {
             func: Arc::new(func),
         }
     }
-    
+
     /// Call the function
-    pub fn call(&self, args: &[PyValue]) -> Result<PyValue, crate::CoreError> {
+    pub fn call(&self, args: &[PyValue]) -> Result<PyValue, crate::RuntimeError> {
         (self.func)(args)
     }
 }
@@ -261,7 +260,7 @@ impl std::fmt::Debug for PyBuiltinFunction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_function_creation() {
         let code = CodeRef {
@@ -271,7 +270,7 @@ mod tests {
             num_args: 2,
             num_kwonly_args: 0,
         };
-        
+
         let params = vec![
             Parameter {
                 name: "x".into(),
@@ -286,21 +285,19 @@ mod tests {
                 annotation: None,
             },
         ];
-        
+
         let func = PyFunction::new("add", code, params);
         assert_eq!(func.name, "add");
         assert_eq!(func.num_required_args(), 1);
     }
-    
+
     #[test]
     fn test_builtin_function() {
-        let func = PyBuiltinFunction::new("len", |args| {
-            match args.first() {
-                Some(PyValue::Str(s)) => Ok(PyValue::Int(s.len() as i64)),
-                _ => Err(crate::CoreError::TypeError("expected str".into())),
-            }
+        let func = PyBuiltinFunction::new("len", |args| match args.first() {
+            Some(PyValue::Str(s)) => Ok(PyValue::Int(s.len() as i64)),
+            _ => Err(crate::RuntimeError::type_error("str", "other")),
         });
-        
+
         let result = func.call(&[PyValue::Str(Arc::from("hello"))]).unwrap();
         if let PyValue::Int(len) = result {
             assert_eq!(len, 5);

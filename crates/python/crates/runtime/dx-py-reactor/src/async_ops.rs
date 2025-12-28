@@ -37,37 +37,35 @@ pub fn async_read_file<R: Reactor + ?Sized>(
     reactor: &mut R,
     path: &Path,
 ) -> Result<PyFuture<Vec<u8>>> {
-    let file = std::fs::File::open(path)
-        .map_err(|e| ReactorError::Io(e))?;
-    
-    let metadata = file.metadata()
-        .map_err(|e| ReactorError::Io(e))?;
-    
+    let file = std::fs::File::open(path).map_err(|e| ReactorError::Io(e))?;
+
+    let metadata = file.metadata().map_err(|e| ReactorError::Io(e))?;
+
     let size = metadata.len() as usize;
-    
+
     #[cfg(unix)]
     let fd = std::os::unix::io::AsRawFd::as_raw_fd(&file);
     #[cfg(windows)]
     let fd = std::os::windows::io::AsRawHandle::as_raw_handle(&file);
-    
+
     // Keep file open
     std::mem::forget(file);
-    
+
     let buf = IoBuffer::new(size);
     let future = PyFuture::new();
-    
+
     let op = IoOperation::Read {
         fd,
         buf: buf.clone(),
         offset: 0,
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     // In a real implementation, we'd register a callback to complete the future
     // For now, we return the future and the caller must poll the reactor
-    
+
     Ok(future)
 }
 
@@ -85,27 +83,27 @@ pub fn async_write_file<R: Reactor + ?Sized>(
         .truncate(true)
         .open(path)
         .map_err(|e| ReactorError::Io(e))?;
-    
+
     #[cfg(unix)]
     let fd = std::os::unix::io::AsRawFd::as_raw_fd(&file);
     #[cfg(windows)]
     let fd = std::os::windows::io::AsRawHandle::as_raw_handle(&file);
-    
+
     // Keep file open
     std::mem::forget(file);
-    
+
     let buf = IoBuffer::from_vec(data.to_vec());
     let future = PyFuture::new();
-    
+
     let op = IoOperation::Write {
         fd,
         buf,
         offset: 0,
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     Ok(future)
 }
 
@@ -119,27 +117,25 @@ pub fn async_read_files_batch<R: Reactor + ?Sized>(
 ) -> Result<Vec<PyFuture<Vec<u8>>>> {
     let mut futures = Vec::with_capacity(paths.len());
     let mut ops = Vec::with_capacity(paths.len());
-    
+
     for (i, path) in paths.iter().enumerate() {
-        let file = std::fs::File::open(path)
-            .map_err(|e| ReactorError::Io(e))?;
-        
-        let metadata = file.metadata()
-            .map_err(|e| ReactorError::Io(e))?;
-        
+        let file = std::fs::File::open(path).map_err(|e| ReactorError::Io(e))?;
+
+        let metadata = file.metadata().map_err(|e| ReactorError::Io(e))?;
+
         let size = metadata.len() as usize;
-        
+
         #[cfg(unix)]
         let fd = std::os::unix::io::AsRawFd::as_raw_fd(&file);
         #[cfg(windows)]
         let fd = std::os::windows::io::AsRawHandle::as_raw_handle(&file);
-        
+
         std::mem::forget(file);
-        
+
         let buf = IoBuffer::new(size);
         let future = PyFuture::new();
         futures.push(future);
-        
+
         ops.push(IoOperation::Read {
             fd,
             buf,
@@ -147,10 +143,10 @@ pub fn async_read_files_batch<R: Reactor + ?Sized>(
             user_data: i as u64 + 1,
         });
     }
-    
+
     // Submit all operations in a single batch
     reactor.submit_batch(ops)?;
-    
+
     Ok(futures)
 }
 
@@ -161,19 +157,16 @@ pub fn async_read_files_batch<R: Reactor + ?Sized>(
 /// Accept a connection asynchronously.
 ///
 /// Returns a future that resolves to the accepted socket file descriptor.
-pub fn async_accept<R: Reactor + ?Sized>(
-    reactor: &mut R,
-    listener_fd: Fd,
-) -> Result<PyFuture<Fd>> {
+pub fn async_accept<R: Reactor + ?Sized>(reactor: &mut R, listener_fd: Fd) -> Result<PyFuture<Fd>> {
     let future = PyFuture::new();
-    
+
     let op = IoOperation::Accept {
         fd: listener_fd,
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     Ok(future)
 }
 
@@ -186,15 +179,15 @@ pub fn async_connect<R: Reactor + ?Sized>(
     addr: std::net::SocketAddr,
 ) -> Result<PyFuture<()>> {
     let future = PyFuture::new();
-    
+
     let op = IoOperation::Connect {
         fd: socket_fd,
         addr,
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     Ok(future)
 }
 
@@ -207,7 +200,7 @@ pub fn async_send<R: Reactor + ?Sized>(
     data: &[u8],
 ) -> Result<PyFuture<usize>> {
     let future = PyFuture::new();
-    
+
     let buf = IoBuffer::from_vec(data.to_vec());
     let op = IoOperation::Send {
         fd: socket_fd,
@@ -215,9 +208,9 @@ pub fn async_send<R: Reactor + ?Sized>(
         flags: crate::operation::SendFlags::empty(),
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     Ok(future)
 }
 
@@ -230,16 +223,16 @@ pub fn async_recv<R: Reactor + ?Sized>(
     max_size: usize,
 ) -> Result<PyFuture<Vec<u8>>> {
     let future = PyFuture::new();
-    
+
     let buf = IoBuffer::new(max_size);
     let op = IoOperation::Recv {
         fd: socket_fd,
         buf,
         user_data: 1,
     };
-    
+
     reactor.submit(op)?;
-    
+
     Ok(future)
 }
 
@@ -268,38 +261,34 @@ pub fn async_resolve(hostname: &str) -> PyFuture<DnsResult> {
     let future = PyFuture::new();
     let future_clone = future.clone();
     let hostname = hostname.to_string();
-    
+
     // Spawn a thread for DNS resolution
     // In a production implementation, this would use a thread pool
-    std::thread::spawn(move || {
-        match resolve_hostname(&hostname) {
-            Ok(result) => future_clone.set_result(result),
-            Err(e) => future_clone.set_error(e),
-        }
+    std::thread::spawn(move || match resolve_hostname(&hostname) {
+        Ok(result) => future_clone.set_result(result),
+        Err(e) => future_clone.set_error(e),
     });
-    
+
     future
 }
 
 /// Synchronous hostname resolution (used internally)
 fn resolve_hostname(hostname: &str) -> io::Result<DnsResult> {
     use std::net::ToSocketAddrs;
-    
+
     // Add a dummy port for resolution
     let addr_str = format!("{}:0", hostname);
-    
-    let addresses: Vec<std::net::IpAddr> = addr_str
-        .to_socket_addrs()?
-        .map(|addr| addr.ip())
-        .collect();
-    
+
+    let addresses: Vec<std::net::IpAddr> =
+        addr_str.to_socket_addrs()?.map(|addr| addr.ip()).collect();
+
     if addresses.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             format!("No addresses found for hostname: {}", hostname),
         ));
     }
-    
+
     Ok(DnsResult {
         addresses,
         canonical_name: None, // Would need platform-specific APIs for CNAME
@@ -308,10 +297,7 @@ fn resolve_hostname(hostname: &str) -> io::Result<DnsResult> {
 
 /// Resolve multiple hostnames in parallel.
 pub fn async_resolve_batch(hostnames: &[&str]) -> Vec<PyFuture<DnsResult>> {
-    hostnames
-        .iter()
-        .map(|h| async_resolve(h))
-        .collect()
+    hostnames.iter().map(|h| async_resolve(h)).collect()
 }
 
 // ============================================================================
@@ -332,12 +318,12 @@ impl<T: Clone + Send + 'static> CompletionHandler<T> {
             pending: std::collections::HashMap::new(),
         }
     }
-    
+
     /// Register a future for a user_data ID.
     pub fn register(&mut self, user_data: u64, future: PyFuture<T>) {
         self.pending.insert(user_data, future);
     }
-    
+
     /// Process a completion and resolve the corresponding future.
     pub fn process<F>(&mut self, completion: &Completion, converter: F)
     where
@@ -350,7 +336,7 @@ impl<T: Clone + Send + 'static> CompletionHandler<T> {
             }
         }
     }
-    
+
     /// Get the number of pending futures.
     pub fn pending_count(&self) -> usize {
         self.pending.len()
@@ -366,7 +352,7 @@ impl<T: Clone + Send + 'static> Default for CompletionHandler<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_dns_resolve_localhost() {
         let result = resolve_hostname("localhost");
@@ -374,18 +360,18 @@ mod tests {
         let dns = result.unwrap();
         assert!(!dns.addresses.is_empty());
     }
-    
+
     #[test]
     fn test_completion_handler() {
         let mut handler: CompletionHandler<usize> = CompletionHandler::new();
         let future = PyFuture::new();
-        
+
         handler.register(1, future.clone());
         assert_eq!(handler.pending_count(), 1);
-        
+
         let completion = Completion::success(1, 100);
         handler.process(&completion, |c| Ok(c.bytes()));
-        
+
         assert_eq!(handler.pending_count(), 0);
         assert_eq!(future.try_get().unwrap().unwrap(), 100);
     }

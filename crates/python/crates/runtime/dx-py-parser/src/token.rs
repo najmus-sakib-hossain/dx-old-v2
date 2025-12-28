@@ -56,59 +56,59 @@ pub enum TokenKind {
     Type,
 
     // Operators
-    Plus,           // +
-    Minus,          // -
-    Star,           // *
-    DoubleStar,     // **
-    Slash,          // /
-    DoubleSlash,    // //
-    Percent,        // %
-    At,             // @
-    AtEqual,        // @=
-    Ampersand,      // &
-    Pipe,           // |
-    Caret,          // ^
-    Tilde,          // ~
-    LeftShift,      // <<
-    RightShift,     // >>
+    Plus,        // +
+    Minus,       // -
+    Star,        // *
+    DoubleStar,  // **
+    Slash,       // /
+    DoubleSlash, // //
+    Percent,     // %
+    At,          // @
+    AtEqual,     // @=
+    Ampersand,   // &
+    Pipe,        // |
+    Caret,       // ^
+    Tilde,       // ~
+    LeftShift,   // <<
+    RightShift,  // >>
 
     // Comparison
-    Less,           // <
-    Greater,        // >
-    LessEqual,      // <=
-    GreaterEqual,   // >=
-    Equal,          // ==
-    NotEqual,       // !=
+    Less,         // <
+    Greater,      // >
+    LessEqual,    // <=
+    GreaterEqual, // >=
+    Equal,        // ==
+    NotEqual,     // !=
 
     // Assignment
-    Assign,         // =
-    PlusEqual,      // +=
-    MinusEqual,     // -=
-    StarEqual,      // *=
-    SlashEqual,     // /=
+    Assign,           // =
+    PlusEqual,        // +=
+    MinusEqual,       // -=
+    StarEqual,        // *=
+    SlashEqual,       // /=
     DoubleSlashEqual, // //=
-    PercentEqual,   // %=
-    DoubleStarEqual, // **=
-    AmpersandEqual, // &=
-    PipeEqual,      // |=
-    CaretEqual,     // ^=
-    LeftShiftEqual, // <<=
-    RightShiftEqual, // >>=
-    ColonEqual,     // :=
+    PercentEqual,     // %=
+    DoubleStarEqual,  // **=
+    AmpersandEqual,   // &=
+    PipeEqual,        // |=
+    CaretEqual,       // ^=
+    LeftShiftEqual,   // <<=
+    RightShiftEqual,  // >>=
+    ColonEqual,       // :=
 
     // Delimiters
-    LeftParen,      // (
-    RightParen,     // )
-    LeftBracket,    // [
-    RightBracket,   // ]
-    LeftBrace,      // {
-    RightBrace,     // }
-    Comma,          // ,
-    Colon,          // :
-    Semicolon,      // ;
-    Dot,            // .
-    Arrow,          // ->
-    Ellipsis,       // ...
+    LeftParen,    // (
+    RightParen,   // )
+    LeftBracket,  // [
+    RightBracket, // ]
+    LeftBrace,    // {
+    RightBrace,   // }
+    Comma,        // ,
+    Colon,        // :
+    Semicolon,    // ;
+    Dot,          // .
+    Arrow,        // ->
+    Ellipsis,     // ...
 
     // Special
     Newline,

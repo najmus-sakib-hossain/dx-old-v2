@@ -158,6 +158,7 @@ pub struct RegistryIndex {
     /// Memory-mapped index file
     mmap: Mmap,
     /// Path to index file
+    #[allow(dead_code)]
     path: PathBuf,
     /// Last update time
     last_update: SystemTime,

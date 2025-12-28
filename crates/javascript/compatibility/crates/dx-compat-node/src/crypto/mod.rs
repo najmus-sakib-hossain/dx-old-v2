@@ -19,6 +19,7 @@ pub enum HashAlgorithm {
 
 /// Streaming hash interface (like Node.js crypto.createHash)
 pub struct Hash {
+    #[allow(dead_code)]
     algorithm: HashAlgorithm,
     state: HashState,
 }
@@ -76,6 +77,7 @@ impl Hash {
 
 /// HMAC interface (like Node.js crypto.createHmac)
 pub struct HmacHash {
+    #[allow(dead_code)]
     algorithm: HashAlgorithm,
     state: HmacState,
 }

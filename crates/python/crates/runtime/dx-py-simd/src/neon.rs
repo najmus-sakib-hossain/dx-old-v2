@@ -211,9 +211,7 @@ impl NeonStringEngine {
         if needle.is_empty() {
             return Some(0);
         }
-        haystack
-            .windows(needle.len())
-            .position(|w| w == needle)
+        haystack.windows(needle.len()).position(|w| w == needle)
     }
 
     #[cfg(not(target_arch = "aarch64"))]
@@ -418,10 +416,10 @@ mod tests {
         let engine = NeonStringEngine::new();
         let long_str = "a".repeat(1000);
         let needle = "aaa";
-        
+
         // Should find at position 0
         assert_eq!(engine.find(&long_str, needle), Some(0));
-        
+
         // Test case conversion on long strings
         let upper = "A".repeat(1000);
         assert_eq!(engine.to_lowercase(&upper), long_str);

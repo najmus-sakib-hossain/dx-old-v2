@@ -3,8 +3,8 @@
 //! Provides line number tracking, stack traces, and debugger protocol support.
 
 use crate::pyframe::PyFrame;
-use std::sync::Arc;
 use std::fmt;
+use std::sync::Arc;
 
 /// Line number table entry
 #[derive(Debug, Clone, Copy)]
@@ -26,9 +26,11 @@ pub struct LineTable {
 impl LineTable {
     /// Create a new empty line table
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            entries: Vec::new(),
+        }
     }
-    
+
     /// Add a line entry
     pub fn add(&mut self, start_offset: u32, end_offset: u32, line: u32) {
         self.entries.push(LineEntry {
@@ -37,7 +39,7 @@ impl LineTable {
             line,
         });
     }
-    
+
     /// Get line number for a bytecode offset
     pub fn get_line(&self, offset: u32) -> Option<u32> {
         for entry in &self.entries {
@@ -47,12 +49,12 @@ impl LineTable {
         }
         None
     }
-    
+
     /// Get all entries
     pub fn entries(&self) -> &[LineEntry] {
         &self.entries
     }
-    
+
     /// Build from compressed format (offset, line pairs)
     pub fn from_pairs(pairs: &[(u32, u32)]) -> Self {
         let mut table = Self::new();
@@ -100,11 +102,7 @@ impl TracebackFrame {
 impl fmt::Display for TracebackFrame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let filename = self.filename.as_deref().unwrap_or("<unknown>");
-        write!(
-            f,
-            "  File \"{}\", line {}, in {}",
-            filename, self.lineno, self.func_name
-        )
+        write!(f, "  File \"{}\", line {}, in {}", filename, self.lineno, self.func_name)
     }
 }
 
@@ -119,42 +117,42 @@ impl Traceback {
     pub fn new() -> Self {
         Self { frames: Vec::new() }
     }
-    
+
     /// Create traceback from a frame chain
     pub fn from_frame(frame: Arc<PyFrame>) -> Self {
         let mut tb = Self::new();
         let mut current = Some(frame);
-        
+
         while let Some(f) = current {
             tb.frames.push(TracebackFrame::from_frame(&f));
             current = f.back.clone();
         }
-        
+
         // Reverse so innermost frame is last (Python convention)
         tb.frames.reverse();
         tb
     }
-    
+
     /// Add a frame to the traceback
     pub fn push(&mut self, frame: TracebackFrame) {
         self.frames.push(frame);
     }
-    
+
     /// Get all frames
     pub fn frames(&self) -> &[TracebackFrame] {
         &self.frames
     }
-    
+
     /// Get the innermost (most recent) frame
     pub fn innermost(&self) -> Option<&TracebackFrame> {
         self.frames.last()
     }
-    
+
     /// Get the outermost (oldest) frame
     pub fn outermost(&self) -> Option<&TracebackFrame> {
         self.frames.first()
     }
-    
+
     /// Get depth (number of frames)
     pub fn depth(&self) -> usize {
         self.frames.len()
@@ -191,7 +189,7 @@ impl ExceptionInfo {
             traceback: Traceback::new(),
         }
     }
-    
+
     /// Create with traceback from frame
     pub fn with_frame(
         exc_type: impl Into<String>,
@@ -204,7 +202,7 @@ impl ExceptionInfo {
             traceback: Traceback::from_frame(frame),
         }
     }
-    
+
     /// Format as Python-style exception
     pub fn format(&self) -> String {
         format!("{}{}: {}", self.traceback, self.exc_type, self.message)
@@ -246,7 +244,7 @@ impl Breakpoint {
             enabled: true,
         }
     }
-    
+
     /// Check if breakpoint matches a location
     pub fn matches(&self, filename: &str, line: u32) -> bool {
         self.enabled && self.line == line && self.filename == filename
@@ -291,12 +289,12 @@ impl Debugger {
             step_depth: 0,
         }
     }
-    
+
     /// Get current state
     pub fn state(&self) -> DebugState {
         self.state
     }
-    
+
     /// Add a breakpoint
     pub fn add_breakpoint(&mut self, filename: impl Into<String>, line: u32) -> u32 {
         let id = self.next_bp_id;
@@ -304,7 +302,7 @@ impl Debugger {
         self.breakpoints.push(Breakpoint::new(id, filename, line));
         id
     }
-    
+
     /// Remove a breakpoint
     pub fn remove_breakpoint(&mut self, id: u32) -> bool {
         if let Some(pos) = self.breakpoints.iter().position(|bp| bp.id == id) {
@@ -314,7 +312,7 @@ impl Debugger {
             false
         }
     }
-    
+
     /// Enable/disable a breakpoint
     pub fn set_breakpoint_enabled(&mut self, id: u32, enabled: bool) -> bool {
         if let Some(bp) = self.breakpoints.iter_mut().find(|bp| bp.id == id) {
@@ -324,7 +322,7 @@ impl Debugger {
             false
         }
     }
-    
+
     /// Check if we should break at a location
     pub fn should_break(&mut self, filename: &str, line: u32, depth: usize) -> bool {
         // Check stepping state
@@ -343,7 +341,7 @@ impl Debugger {
             }
             _ => {}
         }
-        
+
         // Check breakpoints
         for bp in &mut self.breakpoints {
             if bp.matches(filename, line) {
@@ -352,32 +350,32 @@ impl Debugger {
                 return true;
             }
         }
-        
+
         false
     }
-    
+
     /// Continue execution
     pub fn continue_execution(&mut self) {
         self.state = DebugState::Running;
     }
-    
+
     /// Step into
     pub fn step_into(&mut self) {
         self.state = DebugState::StepInto;
     }
-    
+
     /// Step over
     pub fn step_over(&mut self, current_depth: usize) {
         self.state = DebugState::StepOver;
         self.step_depth = current_depth;
     }
-    
+
     /// Step out
     pub fn step_out(&mut self, current_depth: usize) {
         self.state = DebugState::StepOut;
         self.step_depth = current_depth;
     }
-    
+
     /// Get all breakpoints
     pub fn breakpoints(&self) -> &[Breakpoint] {
         &self.breakpoints
@@ -393,31 +391,31 @@ impl Default for Debugger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_line_table() {
         let mut table = LineTable::new();
         table.add(0, 10, 1);
         table.add(10, 20, 2);
         table.add(20, 30, 3);
-        
+
         assert_eq!(table.get_line(0), Some(1));
         assert_eq!(table.get_line(5), Some(1));
         assert_eq!(table.get_line(10), Some(2));
         assert_eq!(table.get_line(25), Some(3));
         assert_eq!(table.get_line(100), None);
     }
-    
+
     #[test]
     fn test_line_table_from_pairs() {
         let pairs = vec![(0, 1), (10, 2), (20, 3)];
         let table = LineTable::from_pairs(&pairs);
-        
+
         assert_eq!(table.get_line(5), Some(1));
         assert_eq!(table.get_line(15), Some(2));
         assert_eq!(table.get_line(25), Some(3));
     }
-    
+
     #[test]
     fn test_traceback_frame_display() {
         let frame = TracebackFrame {
@@ -427,13 +425,13 @@ mod tests {
             lineno: 42,
             ip: 100,
         };
-        
+
         let display = format!("{}", frame);
         assert!(display.contains("test.py"));
         assert!(display.contains("42"));
         assert!(display.contains("test_func"));
     }
-    
+
     #[test]
     fn test_traceback_display() {
         let mut tb = Traceback::new();
@@ -451,61 +449,61 @@ mod tests {
             lineno: 20,
             ip: 50,
         });
-        
+
         let display = format!("{}", tb);
         assert!(display.contains("Traceback"));
         assert!(display.contains("outer"));
         assert!(display.contains("inner"));
     }
-    
+
     #[test]
     fn test_exception_info() {
         let exc = ExceptionInfo::new("ValueError", "invalid value");
         assert_eq!(exc.exc_type, "ValueError");
         assert_eq!(exc.message, "invalid value");
     }
-    
+
     #[test]
     fn test_debugger_breakpoints() {
         let mut dbg = Debugger::new();
-        
+
         let id1 = dbg.add_breakpoint("test.py", 10);
-        let id2 = dbg.add_breakpoint("test.py", 20);
-        
+        let _id2 = dbg.add_breakpoint("test.py", 20);
+
         assert_eq!(dbg.breakpoints().len(), 2);
-        
+
         assert!(dbg.should_break("test.py", 10, 0));
         assert_eq!(dbg.state(), DebugState::Paused);
-        
+
         dbg.continue_execution();
         assert_eq!(dbg.state(), DebugState::Running);
-        
+
         assert!(dbg.remove_breakpoint(id1));
         assert!(!dbg.should_break("test.py", 10, 0));
     }
-    
+
     #[test]
     fn test_debugger_stepping() {
         let mut dbg = Debugger::new();
-        
+
         dbg.step_into();
         assert_eq!(dbg.state(), DebugState::StepInto);
-        
+
         // Should break on next instruction
         assert!(dbg.should_break("test.py", 1, 0));
         assert_eq!(dbg.state(), DebugState::Paused);
     }
-    
+
     #[test]
     fn test_debugger_step_over() {
         let mut dbg = Debugger::new();
-        
+
         dbg.step_over(1);
         assert_eq!(dbg.state(), DebugState::StepOver);
-        
+
         // Should not break at deeper level
         assert!(!dbg.should_break("test.py", 1, 2));
-        
+
         // Should break at same or shallower level
         assert!(dbg.should_break("test.py", 1, 1));
     }

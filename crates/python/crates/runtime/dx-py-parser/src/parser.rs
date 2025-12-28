@@ -22,10 +22,7 @@ impl<'a> Parser<'a> {
 
     /// Get current location
     fn location(&self) -> Location {
-        self.current
-            .as_ref()
-            .map(|t| t.location)
-            .unwrap_or_default()
+        self.current.as_ref().map(|t| t.location).unwrap_or_default()
     }
 
     /// Advance to the next token
@@ -79,7 +76,7 @@ impl<'a> Parser<'a> {
         while !self.check(&TokenKind::Eof)? {
             // Skip newlines at module level
             while self.consume(&TokenKind::Newline)? {}
-            
+
             if self.check(&TokenKind::Eof)? {
                 break;
             }
@@ -198,14 +195,14 @@ impl<'a> Parser<'a> {
     /// Parse decorated statement (function or class with decorators)
     fn parse_decorated(&mut self) -> ParseResult<Statement> {
         let mut decorators = Vec::new();
-        
+
         while self.check(&TokenKind::At)? {
             self.advance()?;
             let decorator = self.parse_expression()?;
             self.expect(&TokenKind::Newline)?;
             decorators.push(decorator);
         }
-        
+
         // After decorators, we expect def, async def, or class
         let token = self.peek()?.clone();
         match &token.kind {
@@ -230,10 +227,14 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse function definition with decorators
-    fn parse_function_def_with_decorators(&mut self, is_async: bool, decorators: Vec<Expression>) -> ParseResult<Statement> {
+    fn parse_function_def_with_decorators(
+        &mut self,
+        is_async: bool,
+        decorators: Vec<Expression>,
+    ) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Def)?;
-        
+
         let name = self.parse_identifier()?;
         self.expect(&TokenKind::LeftParen)?;
         let args = self.parse_arguments()?;
@@ -260,12 +261,15 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse class definition with decorators
-    fn parse_class_def_with_decorators(&mut self, decorators: Vec<Expression>) -> ParseResult<Statement> {
+    fn parse_class_def_with_decorators(
+        &mut self,
+        decorators: Vec<Expression>,
+    ) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Class)?;
-        
+
         let name = self.parse_identifier()?;
-        
+
         let (bases, keywords) = if self.consume(&TokenKind::LeftParen)? {
             let (bases, keywords) = self.parse_call_args()?;
             self.expect(&TokenKind::RightParen)?;
@@ -306,7 +310,7 @@ impl<'a> Parser<'a> {
     fn parse_del(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Del)?;
-        
+
         let mut targets = vec![self.parse_expression()?];
         while self.consume(&TokenKind::Comma)? {
             targets.push(self.parse_expression()?);
@@ -344,7 +348,7 @@ impl<'a> Parser<'a> {
     fn parse_if(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::If)?;
-        
+
         let test = self.parse_expression()?;
         self.expect(&TokenKind::Colon)?;
         let body = self.parse_block()?;
@@ -395,7 +399,7 @@ impl<'a> Parser<'a> {
     fn parse_while(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::While)?;
-        
+
         let test = self.parse_expression()?;
         self.expect(&TokenKind::Colon)?;
         let body = self.parse_block()?;
@@ -419,7 +423,7 @@ impl<'a> Parser<'a> {
     fn parse_for(&mut self, is_async: bool) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::For)?;
-        
+
         // Parse target - should be a simple name or tuple, not a full expression
         let target = self.parse_target()?;
         self.expect(&TokenKind::In)?;
@@ -481,7 +485,7 @@ impl<'a> Parser<'a> {
 
     fn parse_except_handler(&mut self) -> ParseResult<ExceptHandler> {
         let location = self.location();
-        
+
         let typ = if !self.check(&TokenKind::Colon)? {
             Some(self.parse_expression()?)
         } else {
@@ -509,7 +513,7 @@ impl<'a> Parser<'a> {
     fn parse_with(&mut self, is_async: bool) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::With)?;
-        
+
         let mut items = vec![self.parse_with_item()?];
         while self.consume(&TokenKind::Comma)? {
             items.push(self.parse_with_item()?);
@@ -557,14 +561,18 @@ impl<'a> Parser<'a> {
         };
 
         self.consume(&TokenKind::Newline)?;
-        Ok(Statement::Raise { exc, cause, location })
+        Ok(Statement::Raise {
+            exc,
+            cause,
+            location,
+        })
     }
 
     /// Parse assert statement
     fn parse_assert(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Assert)?;
-        
+
         let test = self.parse_expression()?;
         let msg = if self.consume(&TokenKind::Comma)? {
             Some(self.parse_expression()?)
@@ -573,14 +581,18 @@ impl<'a> Parser<'a> {
         };
 
         self.consume(&TokenKind::Newline)?;
-        Ok(Statement::Assert { test, msg, location })
+        Ok(Statement::Assert {
+            test,
+            msg,
+            location,
+        })
     }
 
     /// Parse import statement
     fn parse_import(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Import)?;
-        
+
         let mut names = vec![self.parse_alias()?];
         while self.consume(&TokenKind::Comma)? {
             names.push(self.parse_alias()?);
@@ -594,7 +606,7 @@ impl<'a> Parser<'a> {
     fn parse_from_import(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::From)?;
-        
+
         let mut level = 0;
         while self.consume(&TokenKind::Dot)? {
             level += 1;
@@ -650,7 +662,11 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        Ok(Alias { name, asname, location })
+        Ok(Alias {
+            name,
+            asname,
+            location,
+        })
     }
 
     fn parse_dotted_name(&mut self) -> ParseResult<String> {
@@ -666,7 +682,7 @@ impl<'a> Parser<'a> {
     fn parse_global(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Global)?;
-        
+
         let mut names = vec![self.parse_identifier()?];
         while self.consume(&TokenKind::Comma)? {
             names.push(self.parse_identifier()?);
@@ -680,7 +696,7 @@ impl<'a> Parser<'a> {
     fn parse_nonlocal(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Nonlocal)?;
-        
+
         let mut names = vec![self.parse_identifier()?];
         while self.consume(&TokenKind::Comma)? {
             names.push(self.parse_identifier()?);
@@ -698,12 +714,12 @@ impl<'a> Parser<'a> {
         self.expect(&TokenKind::Colon)?;
         self.expect(&TokenKind::Newline)?;
         self.expect(&TokenKind::Indent)?;
-        
+
         let mut cases = Vec::new();
         while self.check(&TokenKind::Case)? {
             cases.push(self.parse_match_case()?);
         }
-        
+
         self.expect(&TokenKind::Dedent)?;
 
         Ok(Statement::Match {
@@ -717,17 +733,17 @@ impl<'a> Parser<'a> {
     fn parse_match_case(&mut self) -> ParseResult<MatchCase> {
         self.expect(&TokenKind::Case)?;
         let pattern = self.parse_pattern()?;
-        
+
         // Parse optional guard
         let guard = if self.consume(&TokenKind::If)? {
             Some(self.parse_expression()?)
         } else {
             None
         };
-        
+
         self.expect(&TokenKind::Colon)?;
         let body = self.parse_block()?;
-        
+
         Ok(MatchCase {
             pattern,
             guard,
@@ -738,7 +754,7 @@ impl<'a> Parser<'a> {
     /// Parse a pattern for match statement
     fn parse_pattern(&mut self) -> ParseResult<Pattern> {
         let pattern = self.parse_or_pattern()?;
-        
+
         // Check for 'as' pattern binding
         if self.consume(&TokenKind::As)? {
             let location = self.location();
@@ -749,18 +765,18 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         Ok(pattern)
     }
 
     /// Parse or-pattern (pattern | pattern | ...)
     fn parse_or_pattern(&mut self) -> ParseResult<Pattern> {
         let mut patterns = vec![self.parse_closed_pattern()?];
-        
+
         while self.consume(&TokenKind::Pipe)? {
             patterns.push(self.parse_closed_pattern()?);
         }
-        
+
         if patterns.len() == 1 {
             Ok(patterns.pop().unwrap())
         } else {
@@ -773,7 +789,7 @@ impl<'a> Parser<'a> {
     fn parse_closed_pattern(&mut self) -> ParseResult<Pattern> {
         let token = self.peek()?.clone();
         let location = token.location;
-        
+
         match &token.kind {
             // Wildcard pattern: _
             TokenKind::Identifier(name) if name == "_" => {
@@ -784,7 +800,7 @@ impl<'a> Parser<'a> {
                     location,
                 })
             }
-            
+
             // Literal patterns: numbers, strings, True, False, None
             TokenKind::Integer(n) => {
                 let n = *n;
@@ -840,7 +856,7 @@ impl<'a> Parser<'a> {
                     location,
                 })
             }
-            
+
             // Negative number literals
             TokenKind::Minus => {
                 self.advance()?;
@@ -880,7 +896,7 @@ impl<'a> Parser<'a> {
                     )),
                 }
             }
-            
+
             // Sequence pattern: [pattern, ...]
             TokenKind::LeftBracket => {
                 self.advance()?;
@@ -888,7 +904,7 @@ impl<'a> Parser<'a> {
                 self.expect(&TokenKind::RightBracket)?;
                 Ok(Pattern::MatchSequence { patterns, location })
             }
-            
+
             // Tuple/group pattern or sequence: (pattern, ...)
             TokenKind::LeftParen => {
                 self.advance()?;
@@ -917,30 +933,32 @@ impl<'a> Parser<'a> {
                     Ok(first)
                 }
             }
-            
+
             // Mapping pattern: {key: pattern, ...}
             TokenKind::LeftBrace => {
                 self.advance()?;
                 self.parse_mapping_pattern(location)
             }
-            
+
             // Star pattern: *name (in sequences)
             TokenKind::Star => {
                 self.advance()?;
                 let name = if matches!(self.peek()?.kind, TokenKind::Identifier(_)) {
                     let id = self.parse_identifier()?;
-                    if id == "_" { None } else { Some(id) }
+                    if id == "_" {
+                        None
+                    } else {
+                        Some(id)
+                    }
                 } else {
                     None
                 };
                 Ok(Pattern::MatchStar { name, location })
             }
-            
+
             // Identifier: capture pattern or class pattern or dotted name value
-            TokenKind::Identifier(_) => {
-                self.parse_name_or_class_pattern()
-            }
-            
+            TokenKind::Identifier(_) => self.parse_name_or_class_pattern(),
+
             _ => Err(ParseError::invalid_syntax(
                 location,
                 &format!("invalid pattern: unexpected {:?}", token.kind),
@@ -951,11 +969,11 @@ impl<'a> Parser<'a> {
     /// Parse sequence pattern items (handles star patterns)
     fn parse_sequence_pattern_items(&mut self) -> ParseResult<Vec<Pattern>> {
         let mut patterns = Vec::new();
-        
+
         if self.check(&TokenKind::RightBracket)? || self.check(&TokenKind::RightParen)? {
             return Ok(patterns);
         }
-        
+
         patterns.push(self.parse_pattern()?);
         while self.consume(&TokenKind::Comma)? {
             if self.check(&TokenKind::RightBracket)? || self.check(&TokenKind::RightParen)? {
@@ -963,7 +981,7 @@ impl<'a> Parser<'a> {
             }
             patterns.push(self.parse_pattern()?);
         }
-        
+
         Ok(patterns)
     }
 
@@ -972,7 +990,7 @@ impl<'a> Parser<'a> {
         let mut keys = Vec::new();
         let mut patterns = Vec::new();
         let mut rest = None;
-        
+
         if !self.check(&TokenKind::RightBrace)? {
             loop {
                 if self.consume(&TokenKind::DoubleStar)? {
@@ -982,15 +1000,15 @@ impl<'a> Parser<'a> {
                     self.consume(&TokenKind::Comma)?;
                     break;
                 }
-                
+
                 // Parse key (must be a literal or attribute)
                 let key = self.parse_pattern_key()?;
                 self.expect(&TokenKind::Colon)?;
                 let pattern = self.parse_pattern()?;
-                
+
                 keys.push(key);
                 patterns.push(pattern);
-                
+
                 if !self.consume(&TokenKind::Comma)? {
                     break;
                 }
@@ -999,7 +1017,7 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        
+
         self.expect(&TokenKind::RightBrace)?;
         Ok(Pattern::MatchMapping {
             keys,
@@ -1013,7 +1031,7 @@ impl<'a> Parser<'a> {
     fn parse_pattern_key(&mut self) -> ParseResult<Expression> {
         let token = self.peek()?.clone();
         let location = token.location;
-        
+
         match &token.kind {
             TokenKind::Integer(n) => {
                 let n = *n;
@@ -1079,14 +1097,14 @@ impl<'a> Parser<'a> {
     fn parse_name_or_class_pattern(&mut self) -> ParseResult<Pattern> {
         let location = self.location();
         let first_name = self.parse_identifier()?;
-        
+
         // Check for dotted name (value pattern or class pattern)
         let mut is_dotted = false;
         let mut expr = Expression::Name {
             id: first_name.clone(),
             location,
         };
-        
+
         while self.consume(&TokenKind::Dot)? {
             is_dotted = true;
             let attr = self.parse_identifier()?;
@@ -1096,7 +1114,7 @@ impl<'a> Parser<'a> {
                 location: self.location(),
             };
         }
-        
+
         // Check for class pattern: Name(patterns...)
         if self.check(&TokenKind::LeftParen)? {
             self.advance()?;
@@ -1110,7 +1128,7 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         // If dotted, it's a value pattern
         if is_dotted {
             return Ok(Pattern::MatchValue {
@@ -1118,7 +1136,7 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         // Simple name is a capture pattern
         Ok(Pattern::MatchAs {
             pattern: None,
@@ -1128,23 +1146,25 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse class pattern arguments
-    fn parse_class_pattern_args(&mut self) -> ParseResult<(Vec<Pattern>, Vec<String>, Vec<Pattern>)> {
+    fn parse_class_pattern_args(
+        &mut self,
+    ) -> ParseResult<(Vec<Pattern>, Vec<String>, Vec<Pattern>)> {
         let mut patterns = Vec::new();
         let mut kwd_attrs = Vec::new();
         let mut kwd_patterns = Vec::new();
         let mut seen_keyword = false;
-        
+
         if self.check(&TokenKind::RightParen)? {
             return Ok((patterns, kwd_attrs, kwd_patterns));
         }
-        
+
         loop {
             // Check for keyword pattern: name=pattern
             if let TokenKind::Identifier(name) = &self.peek()?.kind.clone() {
                 let name = name.clone();
                 let saved_location = self.location();
                 self.advance()?;
-                
+
                 if self.consume(&TokenKind::Assign)? {
                     // Keyword pattern
                     seen_keyword = true;
@@ -1185,7 +1205,7 @@ impl<'a> Parser<'a> {
                 }
                 patterns.push(self.parse_pattern()?);
             }
-            
+
             if !self.consume(&TokenKind::Comma)? {
                 break;
             }
@@ -1193,7 +1213,7 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
-        
+
         Ok((patterns, kwd_attrs, kwd_patterns))
     }
 
@@ -1206,11 +1226,11 @@ impl<'a> Parser<'a> {
         while !self.check(&TokenKind::Dedent)? && !self.check(&TokenKind::Eof)? {
             // Skip blank lines
             while self.consume(&TokenKind::Newline)? {}
-            
+
             if self.check(&TokenKind::Dedent)? || self.check(&TokenKind::Eof)? {
                 break;
             }
-            
+
             body.push(self.parse_statement()?);
         }
 
@@ -1400,7 +1420,7 @@ impl<'a> Parser<'a> {
                 });
             } else {
                 let expr = self.parse_expression()?;
-                
+
                 // Check for keyword argument
                 if let Expression::Name { id, location } = &expr {
                     if self.consume(&TokenKind::Assign)? {
@@ -1442,7 +1462,7 @@ impl<'a> Parser<'a> {
     /// Parse a target for assignment or comprehension (name or tuple of names)
     fn parse_target(&mut self) -> ParseResult<Expression> {
         let location = self.location();
-        
+
         // Check for tuple unpacking
         if self.consume(&TokenKind::LeftParen)? {
             let mut elts = Vec::new();
@@ -1458,7 +1478,7 @@ impl<'a> Parser<'a> {
             self.expect(&TokenKind::RightParen)?;
             return Ok(Expression::Tuple { elts, location });
         }
-        
+
         // Simple name
         let name = self.parse_identifier()?;
         Ok(Expression::Name { id: name, location })
@@ -1470,7 +1490,7 @@ impl<'a> Parser<'a> {
         if self.check(&TokenKind::Yield)? {
             return self.parse_yield_expr();
         }
-        
+
         self.parse_named_expr()
     }
 
@@ -1478,7 +1498,7 @@ impl<'a> Parser<'a> {
     fn parse_yield_expr(&mut self) -> ParseResult<Expression> {
         let location = self.location();
         self.expect(&TokenKind::Yield)?;
-        
+
         // Check for yield from
         if self.consume(&TokenKind::From)? {
             let value = self.parse_expression()?;
@@ -1487,10 +1507,10 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         // Check if there's a value to yield
-        let value = if !self.check(&TokenKind::Newline)? 
-            && !self.check(&TokenKind::Eof)? 
+        let value = if !self.check(&TokenKind::Newline)?
+            && !self.check(&TokenKind::Eof)?
             && !self.check(&TokenKind::RightParen)?
             && !self.check(&TokenKind::Comma)?
             && !self.check(&TokenKind::Colon)?
@@ -1499,14 +1519,14 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        
+
         Ok(Expression::Yield { value, location })
     }
 
     /// Parse named expression (walrus operator :=)
     fn parse_named_expr(&mut self) -> ParseResult<Expression> {
         let expr = self.parse_conditional_expr()?;
-        
+
         // Check for walrus operator
         if self.consume(&TokenKind::ColonEqual)? {
             let location = self.location();
@@ -1525,14 +1545,14 @@ impl<'a> Parser<'a> {
                 ));
             }
         }
-        
+
         Ok(expr)
     }
 
     /// Parse conditional expression (ternary: x if cond else y)
     fn parse_conditional_expr(&mut self) -> ParseResult<Expression> {
         let expr = self.parse_or_expr()?;
-        
+
         // Handle conditional expression: x if cond else y
         if self.consume(&TokenKind::If)? {
             let location = self.location();
@@ -1546,7 +1566,7 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         Ok(expr)
     }
 
@@ -1555,7 +1575,7 @@ impl<'a> Parser<'a> {
         // For comprehensions, we need to parse conditional expressions
         // but stop at 'for' keyword
         let expr = self.parse_or_expr()?;
-        
+
         // Handle conditional expression: x if cond else y
         if self.consume(&TokenKind::If)? {
             let location = self.location();
@@ -1569,7 +1589,7 @@ impl<'a> Parser<'a> {
                 location,
             });
         }
-        
+
         Ok(expr)
     }
 
@@ -1909,11 +1929,12 @@ impl<'a> Parser<'a> {
         if self.check(&TokenKind::Colon)? {
             // Slice starting with :
             self.advance()?;
-            let upper = if !self.check(&TokenKind::Colon)? && !self.check(&TokenKind::RightBracket)? {
-                Some(Box::new(self.parse_expression()?))
-            } else {
-                None
-            };
+            let upper =
+                if !self.check(&TokenKind::Colon)? && !self.check(&TokenKind::RightBracket)? {
+                    Some(Box::new(self.parse_expression()?))
+                } else {
+                    None
+                };
             let step = if self.consume(&TokenKind::Colon)? {
                 if !self.check(&TokenKind::RightBracket)? {
                     Some(Box::new(self.parse_expression()?))
@@ -1934,11 +1955,12 @@ impl<'a> Parser<'a> {
         let lower = self.parse_expression()?;
 
         if self.consume(&TokenKind::Colon)? {
-            let upper = if !self.check(&TokenKind::Colon)? && !self.check(&TokenKind::RightBracket)? {
-                Some(Box::new(self.parse_expression()?))
-            } else {
-                None
-            };
+            let upper =
+                if !self.check(&TokenKind::Colon)? && !self.check(&TokenKind::RightBracket)? {
+                    Some(Box::new(self.parse_expression()?))
+                } else {
+                    None
+                };
             let step = if self.consume(&TokenKind::Colon)? {
                 if !self.check(&TokenKind::RightBracket)? {
                     Some(Box::new(self.parse_expression()?))
@@ -2127,7 +2149,11 @@ impl<'a> Parser<'a> {
                         }
                     }
                     self.expect(&TokenKind::RightBrace)?;
-                    Ok(Expression::Dict { keys, values, location })
+                    Ok(Expression::Dict {
+                        keys,
+                        values,
+                        location,
+                    })
                 } else {
                     // Set
                     let mut elts = vec![first];
@@ -2156,11 +2182,7 @@ impl<'a> Parser<'a> {
                     location,
                 })
             }
-            _ => Err(ParseError::unexpected_token(
-                location,
-                "expression",
-                &token.kind.to_string(),
-            )),
+            _ => Err(ParseError::unexpected_token(location, "expression", &token.kind.to_string())),
         }
     }
 
@@ -2337,7 +2359,10 @@ mod tests {
     fn test_parse_comparison_chain() {
         let mut parser = Parser::new("0 < x < 10");
         let expr = parser.parse_expression().unwrap();
-        if let Expression::Compare { ops, comparators, .. } = expr {
+        if let Expression::Compare {
+            ops, comparators, ..
+        } = expr
+        {
             assert_eq!(ops.len(), 2);
             assert_eq!(comparators.len(), 2);
         } else {
@@ -2356,7 +2381,13 @@ mod tests {
     fn test_parse_unary_ops() {
         let mut parser = Parser::new("-x");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::UnaryOp { op: UnaryOp::USub, .. }));
+        assert!(matches!(
+            expr,
+            Expression::UnaryOp {
+                op: UnaryOp::USub,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -2567,21 +2598,39 @@ mod tests {
         let mut parser = Parser::new("a & b | c ^ d");
         let expr = parser.parse_expression().unwrap();
         // Should parse as (a & b) | (c ^ d) due to precedence
-        assert!(matches!(expr, Expression::BinOp { op: BinOp::BitOr, .. }));
+        assert!(matches!(
+            expr,
+            Expression::BinOp {
+                op: BinOp::BitOr,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn test_parse_shift_operators() {
         let mut parser = Parser::new("x << 2 >> 1");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::BinOp { op: BinOp::RShift, .. }));
+        assert!(matches!(
+            expr,
+            Expression::BinOp {
+                op: BinOp::RShift,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn test_parse_floor_division() {
         let mut parser = Parser::new("x // y");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::BinOp { op: BinOp::FloorDiv, .. }));
+        assert!(matches!(
+            expr,
+            Expression::BinOp {
+                op: BinOp::FloorDiv,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -2610,19 +2659,43 @@ mod tests {
     fn test_parse_constants() {
         let mut parser = Parser::new("True");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::Constant { value: Constant::Bool(true), .. }));
+        assert!(matches!(
+            expr,
+            Expression::Constant {
+                value: Constant::Bool(true),
+                ..
+            }
+        ));
 
         let mut parser = Parser::new("False");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::Constant { value: Constant::Bool(false), .. }));
+        assert!(matches!(
+            expr,
+            Expression::Constant {
+                value: Constant::Bool(false),
+                ..
+            }
+        ));
 
         let mut parser = Parser::new("None");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::Constant { value: Constant::None, .. }));
+        assert!(matches!(
+            expr,
+            Expression::Constant {
+                value: Constant::None,
+                ..
+            }
+        ));
 
         let mut parser = Parser::new("...");
         let expr = parser.parse_expression().unwrap();
-        assert!(matches!(expr, Expression::Constant { value: Constant::Ellipsis, .. }));
+        assert!(matches!(
+            expr,
+            Expression::Constant {
+                value: Constant::Ellipsis,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -2644,7 +2717,14 @@ mod tests {
         let mut parser = Parser::new(source);
         let module = parser.parse_module().unwrap();
         if let Statement::Match { cases, .. } = &module.body[0] {
-            assert!(matches!(cases[0].pattern, Pattern::MatchAs { pattern: None, name: None, .. }));
+            assert!(matches!(
+                cases[0].pattern,
+                Pattern::MatchAs {
+                    pattern: None,
+                    name: None,
+                    ..
+                }
+            ));
         } else {
             panic!("Expected Match statement");
         }
@@ -2656,7 +2736,10 @@ mod tests {
         let mut parser = Parser::new(source);
         let module = parser.parse_module().unwrap();
         if let Statement::Match { cases, .. } = &module.body[0] {
-            if let Pattern::MatchAs { name: Some(name), .. } = &cases[0].pattern {
+            if let Pattern::MatchAs {
+                name: Some(name), ..
+            } = &cases[0].pattern
+            {
                 assert_eq!(name, "y");
             } else {
                 panic!("Expected capture pattern");
@@ -2737,7 +2820,12 @@ mod tests {
         let mut parser = Parser::new(source);
         let module = parser.parse_module().unwrap();
         if let Statement::Match { cases, .. } = &module.body[0] {
-            if let Pattern::MatchAs { pattern: Some(_), name: Some(name), .. } = &cases[0].pattern {
+            if let Pattern::MatchAs {
+                pattern: Some(_),
+                name: Some(name),
+                ..
+            } = &cases[0].pattern
+            {
                 assert_eq!(name, "pair");
             } else {
                 panic!("Expected as pattern");
@@ -2783,7 +2871,13 @@ mod tests {
         let module = parser.parse_module().unwrap();
         if let Statement::Match { cases, .. } = &module.body[0] {
             if let Pattern::MatchValue { value, .. } = &cases[0].pattern {
-                assert!(matches!(value, Expression::UnaryOp { op: UnaryOp::USub, .. }));
+                assert!(matches!(
+                    value,
+                    Expression::UnaryOp {
+                        op: UnaryOp::USub,
+                        ..
+                    }
+                ));
             } else {
                 panic!("Expected value pattern with negative number");
             }

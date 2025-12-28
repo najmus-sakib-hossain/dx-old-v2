@@ -108,10 +108,8 @@ mod reactor_tests {
 
     #[test]
     fn test_completion_error() {
-        let c = Completion::error(
-            42,
-            std::io::Error::new(std::io::ErrorKind::NotFound, "not found"),
-        );
+        let c =
+            Completion::error(42, std::io::Error::new(std::io::ErrorKind::NotFound, "not found"));
         assert!(!c.is_success());
         assert!(c.is_error());
         assert_eq!(c.bytes(), 0);
@@ -221,10 +219,7 @@ mod py_future_tests {
     #[test]
     fn test_py_future_set_error() {
         let future: PyFuture<i32> = PyFuture::new();
-        future.set_error(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "not found",
-        ));
+        future.set_error(std::io::Error::new(std::io::ErrorKind::NotFound, "not found"));
 
         assert!(future.is_ready());
         assert!(future.try_get().unwrap().is_err());

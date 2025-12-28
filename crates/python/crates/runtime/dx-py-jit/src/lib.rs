@@ -59,12 +59,12 @@
 //! 3. Continue execution in interpreter
 //! 4. Re-profile for better specialization
 
-pub mod tier;
-pub mod profile;
 pub mod compiler;
 pub mod osr;
+pub mod profile;
+pub mod tier;
 
-pub use tier::CompilationTier;
-pub use profile::{FunctionProfile, TypeFeedback, PyType};
-pub use compiler::{TieredJit, FunctionId, CompiledFunction};
+pub use compiler::{CompiledFunction, FunctionId, TieredJit};
 pub use osr::OsrManager;
+pub use profile::{FunctionProfile, PyType, TypeFeedback};
+pub use tier::CompilationTier;

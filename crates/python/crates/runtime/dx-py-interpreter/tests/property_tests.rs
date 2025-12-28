@@ -4,12 +4,12 @@
 //! The main property tested is VM execution equivalence: executing bytecode
 //! should produce results consistent with Python semantics.
 
-use proptest::prelude::*;
-use dx_py_interpreter::{VirtualMachine, Dispatcher, InterpreterResult};
-use dx_py_interpreter::opcodes::Opcode;
-use dx_py_core::pylist::PyValue;
 use dx_py_core::pyframe::PyFrame;
-use dx_py_core::pyfunction::{PyFunction, CodeRef, Parameter, ParameterKind};
+use dx_py_core::pyfunction::{CodeRef, Parameter, ParameterKind, PyFunction};
+use dx_py_core::pylist::PyValue;
+use dx_py_interpreter::opcodes::Opcode;
+use dx_py_interpreter::{Dispatcher, InterpreterResult};
+use proptest::prelude::*;
 use std::sync::Arc;
 
 /// Generate arbitrary integer values within a reasonable range
@@ -38,11 +38,13 @@ fn arb_simple_value() -> impl Strategy<Value = PyValue> {
 }
 
 /// Generate arbitrary string values
+#[allow(dead_code)]
 fn arb_string() -> impl Strategy<Value = String> {
     prop::string::string_regex("[a-zA-Z0-9 ]{0,20}").unwrap()
 }
 
 /// Generate arbitrary PyValue including strings
+#[allow(dead_code)]
 fn arb_value() -> impl Strategy<Value = PyValue> {
     prop_oneof![
         Just(PyValue::None),
@@ -83,7 +85,7 @@ fn create_test_function(name: &str, num_locals: u16, num_args: u8) -> Arc<PyFunc
             annotation: None,
         })
         .collect();
-    
+
     Arc::new(PyFunction::new(
         name,
         CodeRef {
@@ -106,12 +108,12 @@ fn execute_bytecode(
 ) -> InterpreterResult<PyValue> {
     let func = create_test_function("test", locals.len() as u16, 0);
     let mut frame = PyFrame::new(func, None);
-    
+
     // Set up locals
     for (i, value) in locals.into_iter().enumerate() {
         frame.set_local(i, value);
     }
-    
+
     let dispatcher = Dispatcher::new(bytecode, constants, names);
     dispatcher.execute(&mut frame)
 }
@@ -131,14 +133,14 @@ proptest! {
             Opcode::BinaryAdd as u8,         // a + b
             Opcode::Return as u8,            // Return result
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(sum) = result {
             prop_assert_eq!(sum, a + b, "Integer addition failed: {} + {} = {} (expected {})", a, b, sum, a + b);
         } else {
@@ -155,14 +157,14 @@ proptest! {
             Opcode::BinarySub as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(diff) = result {
             prop_assert_eq!(diff, a - b);
         } else {
@@ -179,14 +181,14 @@ proptest! {
             Opcode::BinaryMul as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(prod) = result {
             prop_assert_eq!(prod, a * b);
         } else {
@@ -203,14 +205,14 @@ proptest! {
             Opcode::BinaryFloorDiv as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(quot) = result {
             prop_assert_eq!(quot, a / b);
         } else {
@@ -227,14 +229,14 @@ proptest! {
             Opcode::BinaryMod as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(rem) = result {
             prop_assert_eq!(rem, a % b);
         } else {
@@ -251,14 +253,14 @@ proptest! {
             Opcode::BinaryAdd as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Float(a), PyValue::Float(b)],
         ).unwrap();
-        
+
         if let PyValue::Float(sum) = result {
             let expected = a + b;
             prop_assert!((sum - expected).abs() < 1e-10 || (sum.is_nan() && expected.is_nan()),
@@ -277,14 +279,14 @@ proptest! {
             Opcode::BinaryDiv as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Float(a), PyValue::Float(b)],
         ).unwrap();
-        
+
         if let PyValue::Float(quot) = result {
             let expected = a / b;
             prop_assert!((quot - expected).abs() < 1e-10 || (quot.is_nan() && expected.is_nan()),
@@ -302,14 +304,14 @@ proptest! {
             Opcode::UnaryNeg as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a)],
         ).unwrap();
-        
+
         if let PyValue::Int(neg) = result {
             prop_assert_eq!(neg, -a);
         } else {
@@ -325,14 +327,14 @@ proptest! {
             Opcode::UnaryNot as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Bool(a)],
         ).unwrap();
-        
+
         if let PyValue::Bool(neg) = result {
             prop_assert_eq!(neg, !a);
         } else {
@@ -350,20 +352,20 @@ proptest! {
             Opcode::CompareEq as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode_eq,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Bool(eq) = result {
             prop_assert_eq!(eq, a == b);
         } else {
             prop_assert!(false, "Expected Bool result for ==");
         }
-        
+
         // Test less than
         let bytecode_lt = vec![
             Opcode::LoadFast as u8, 0, 0,
@@ -371,14 +373,14 @@ proptest! {
             Opcode::CompareLt as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode_lt,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Bool(lt) = result {
             prop_assert_eq!(lt, a < b);
         } else {
@@ -393,14 +395,14 @@ proptest! {
             Opcode::LoadConst as u8, 0, 0,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![value.clone()],
             vec![],
             vec![],
         ).unwrap();
-        
+
         match (&value, &result) {
             (PyValue::None, PyValue::None) => {}
             (PyValue::Bool(a), PyValue::Bool(b)) => prop_assert_eq!(a, b),
@@ -421,14 +423,14 @@ proptest! {
             Opcode::LoadFast as u8, 0, 0,   // Load from local 0
             Opcode::Return as u8,           // Return
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![value.clone()],
             vec![],
             vec![PyValue::None], // Pre-allocate local
         ).unwrap();
-        
+
         match (&value, &result) {
             (PyValue::None, PyValue::None) => {}
             (PyValue::Bool(a), PyValue::Bool(b)) => prop_assert_eq!(a, b),
@@ -445,26 +447,26 @@ proptest! {
     fn vm_build_tuple(values in prop::collection::vec(arb_int(), 0..5)) {
         let count = values.len();
         let mut bytecode = Vec::new();
-        
+
         // Load all values as constants
         for i in 0..count {
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push(i as u8);
             bytecode.push(0);
         }
-        
+
         // Build tuple
         bytecode.push(Opcode::BuildTuple as u8);
         bytecode.push(count as u8);
         bytecode.push(0);
-        
+
         // Return
         bytecode.push(Opcode::Return as u8);
-        
+
         let constants: Vec<PyValue> = values.iter().map(|&v| PyValue::Int(v)).collect();
-        
+
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
-        
+
         if let PyValue::Tuple(tuple) = result {
             prop_assert_eq!(tuple.len(), count);
             for (i, &expected) in values.iter().enumerate() {
@@ -484,26 +486,26 @@ proptest! {
     fn vm_build_list(values in prop::collection::vec(arb_int(), 0..5)) {
         let count = values.len();
         let mut bytecode = Vec::new();
-        
+
         // Load all values as constants
         for i in 0..count {
             bytecode.push(Opcode::LoadConst as u8);
             bytecode.push(i as u8);
             bytecode.push(0);
         }
-        
+
         // Build list
         bytecode.push(Opcode::BuildList as u8);
         bytecode.push(count as u8);
         bytecode.push(0);
-        
+
         // Return
         bytecode.push(Opcode::Return as u8);
-        
+
         let constants: Vec<PyValue> = values.iter().map(|&v| PyValue::Int(v)).collect();
-        
+
         let result = execute_bytecode(bytecode, constants, vec![], vec![]).unwrap();
-        
+
         if let PyValue::List(list) = result {
             prop_assert_eq!(list.len(), count);
             for (i, &expected) in values.iter().enumerate() {
@@ -537,14 +539,14 @@ proptest! {
             Opcode::LoadConst as u8, 1, 0,     // 10-12: Load 0 (false branch)
             Opcode::Return as u8,              // 13: Return 0
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![PyValue::Int(1), PyValue::Int(0)],
             vec![],
             vec![PyValue::Bool(condition)],
         ).unwrap();
-        
+
         if let PyValue::Int(v) = result {
             let expected = if condition { 1 } else { 0 };
             prop_assert_eq!(v, expected);
@@ -562,14 +564,14 @@ proptest! {
             Opcode::BinaryAnd as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(res) = result {
             prop_assert_eq!(res, a & b);
         } else {
@@ -586,14 +588,14 @@ proptest! {
             Opcode::BinaryOr as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(res) = result {
             prop_assert_eq!(res, a | b);
         } else {
@@ -610,14 +612,14 @@ proptest! {
             Opcode::BinaryXor as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![],
             vec![],
             vec![PyValue::Int(a), PyValue::Int(b)],
         ).unwrap();
-        
+
         if let PyValue::Int(res) = result {
             prop_assert_eq!(res, a ^ b);
         } else {
@@ -634,50 +636,54 @@ mod specific_tests {
     #[test]
     fn test_division_by_zero_int() {
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
             Opcode::BinaryFloorDiv as u8,
             Opcode::Return as u8,
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::Int(10), PyValue::Int(0)],
-            vec![],
-            vec![],
-        );
-        
+
+        let result =
+            execute_bytecode(bytecode, vec![PyValue::Int(10), PyValue::Int(0)], vec![], vec![]);
+
         assert!(result.is_err(), "Division by zero should fail");
     }
 
     #[test]
     fn test_modulo_by_zero() {
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
             Opcode::BinaryMod as u8,
             Opcode::Return as u8,
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::Int(10), PyValue::Int(0)],
-            vec![],
-            vec![],
-        );
-        
+
+        let result =
+            execute_bytecode(bytecode, vec![PyValue::Int(10), PyValue::Int(0)], vec![], vec![]);
+
         assert!(result.is_err(), "Modulo by zero should fail");
     }
 
     #[test]
     fn test_string_concatenation() {
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
             Opcode::BinaryAdd as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
             vec![
@@ -686,8 +692,9 @@ mod specific_tests {
             ],
             vec![],
             vec![],
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         if let PyValue::Str(s) = result {
             assert_eq!(&*s, "hello world");
         } else {
@@ -698,22 +705,24 @@ mod specific_tests {
     #[test]
     fn test_string_repetition() {
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
             Opcode::BinaryMul as u8,
             Opcode::Return as u8,
         ];
-        
+
         let result = execute_bytecode(
             bytecode,
-            vec![
-                PyValue::Str(Arc::from("ab")),
-                PyValue::Int(3),
-            ],
+            vec![PyValue::Str(Arc::from("ab")), PyValue::Int(3)],
             vec![],
             vec![],
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         if let PyValue::Str(s) = result {
             assert_eq!(&*s, "ababab");
         } else {
@@ -725,19 +734,16 @@ mod specific_tests {
     fn test_stack_operations() {
         // Test DUP: push 5, dup, add -> should be 10
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Push 5
-            Opcode::Dup as u8,              // Duplicate
-            Opcode::BinaryAdd as u8,        // Add
+            Opcode::LoadConst as u8,
+            0,
+            0,                       // Push 5
+            Opcode::Dup as u8,       // Duplicate
+            Opcode::BinaryAdd as u8, // Add
             Opcode::Return as u8,
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::Int(5)],
-            vec![],
-            vec![],
-        ).unwrap();
-        
+
+        let result = execute_bytecode(bytecode, vec![PyValue::Int(5)], vec![], vec![]).unwrap();
+
         if let PyValue::Int(v) = result {
             assert_eq!(v, 10);
         } else {
@@ -749,19 +755,20 @@ mod specific_tests {
     fn test_rot2() {
         // Push 1, 2, rot2, return top -> should be 1
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,  // Push 1
-            Opcode::LoadConst as u8, 1, 0,  // Push 2
-            Opcode::Rot2 as u8,             // Swap
-            Opcode::Return as u8,           // Return top (was 1)
+            Opcode::LoadConst as u8,
+            0,
+            0, // Push 1
+            Opcode::LoadConst as u8,
+            1,
+            0,                    // Push 2
+            Opcode::Rot2 as u8,   // Swap
+            Opcode::Return as u8, // Return top (was 1)
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::Int(1), PyValue::Int(2)],
-            vec![],
-            vec![],
-        ).unwrap();
-        
+
+        let result =
+            execute_bytecode(bytecode, vec![PyValue::Int(1), PyValue::Int(2)], vec![], vec![])
+                .unwrap();
+
         if let PyValue::Int(v) = result {
             assert_eq!(v, 1);
         } else {
@@ -772,19 +779,18 @@ mod specific_tests {
     #[test]
     fn test_none_comparison() {
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 0, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
             Opcode::CompareIs as u8,
             Opcode::Return as u8,
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::None],
-            vec![],
-            vec![],
-        ).unwrap();
-        
+
+        let result = execute_bytecode(bytecode, vec![PyValue::None], vec![], vec![]).unwrap();
+
         if let PyValue::Bool(b) = result {
             assert!(b, "None is None should be True");
         } else {
@@ -796,19 +802,20 @@ mod specific_tests {
     fn test_mixed_type_arithmetic() {
         // int + float should produce float
         let bytecode = vec![
-            Opcode::LoadConst as u8, 0, 0,
-            Opcode::LoadConst as u8, 1, 0,
+            Opcode::LoadConst as u8,
+            0,
+            0,
+            Opcode::LoadConst as u8,
+            1,
+            0,
             Opcode::BinaryAdd as u8,
             Opcode::Return as u8,
         ];
-        
-        let result = execute_bytecode(
-            bytecode,
-            vec![PyValue::Int(5), PyValue::Float(2.5)],
-            vec![],
-            vec![],
-        ).unwrap();
-        
+
+        let result =
+            execute_bytecode(bytecode, vec![PyValue::Int(5), PyValue::Float(2.5)], vec![], vec![])
+                .unwrap();
+
         if let PyValue::Float(f) = result {
             assert!((f - 7.5).abs() < 1e-10);
         } else {

@@ -49,13 +49,13 @@
 //! - Epoch enter/exit: ~10ns
 //! - Collection pause: <100μs (no stop-the-world)
 
-pub mod refcount;
-pub mod epoch;
 pub mod cycle;
+pub mod epoch;
+pub mod refcount;
 
-pub use refcount::LockFreeRefCount;
-pub use epoch::EpochGc;
 pub use cycle::CycleDetector;
+pub use epoch::EpochGc;
+pub use refcount::LockFreeRefCount;
 
 /// GC configuration
 ///

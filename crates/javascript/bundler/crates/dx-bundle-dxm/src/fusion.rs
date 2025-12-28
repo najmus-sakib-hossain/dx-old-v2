@@ -3,9 +3,7 @@
 //! This is where DX beats Bun: we don't parse node_modules during bundling.
 //! We just memcpy pre-compiled .dxm files together.
 
-use crate::format::DxmModule;
 use memmap2::Mmap;
-use rayon::prelude::*;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
@@ -191,7 +189,7 @@ pub fn fuse_with_imports(
     config: &FusionConfig,
 ) -> Result<FusionResult, String> {
     use std::time::Instant;
-    let start = Instant::now();
+    let _start = Instant::now();
     
     // Build import map
     let mut import_map = std::collections::HashMap::new();

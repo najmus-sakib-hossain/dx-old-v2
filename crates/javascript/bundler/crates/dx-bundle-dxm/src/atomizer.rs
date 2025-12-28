@@ -58,7 +58,7 @@ pub fn atomize(source: &str, config: &AtomizerConfig) -> AtomizeResult {
     let processed = process_body(source, config);
     
     // Step 4: Calculate export offsets (simplified - real impl would parse AST)
-    for (i, export_name) in exports.iter().enumerate() {
+    for (_i, export_name) in exports.iter().enumerate() {
         // Find the export in the processed code
         if let Some(offset) = find_export_offset(&processed, export_name) {
             module.add_export(export_name, offset as u32, 100); // Simplified length

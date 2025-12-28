@@ -13,7 +13,6 @@ use dx_bundle_cache::WarmCache;
 use dx_bundle_pipeline::{transform, TransformOptions};
 use dx_bundle_scanner::scan_source;
 use dashmap::DashMap;
-use crossbeam_channel::{bounded, Sender, Receiver};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -86,9 +85,9 @@ impl SpeculativeBundler {
             .par_iter()
             .map(|path| {
                 let source = std::fs::read(path)
-                    .map_err(|e| BundleError::module_not_found(path))?;
+                    .map_err(|_e| BundleError::module_not_found(path))?;
                 let scan = scan_source(&source);
-                Ok((path.clone(), source, scan))
+                Ok((path.to_path_buf(), source, scan))
             })
             .collect::<BundleResult<Vec<_>>>()?;
         
@@ -107,7 +106,7 @@ impl SpeculativeBundler {
             });
             
             // Queue for transformation
-            self.pending.insert(module_id, path.clone());
+            self.pending.insert(module_id, path.to_path_buf());
             
             // Extract and queue imports
             for import_pos in scan.imports {
@@ -136,7 +135,7 @@ impl SpeculativeBundler {
         Ok(())
     }
     
-    fn process_module(&self, module_id: ModuleId, path: &Path, options: &ParallelOptions) -> BundleResult<()> {
+    fn process_module(&self, module_id: ModuleId, path: &Path, _options: &ParallelOptions) -> BundleResult<()> {
         // Check cache first
         if let Some(ref cache) = *self.cache {
             if let Some(cached) = cache.get(path) {

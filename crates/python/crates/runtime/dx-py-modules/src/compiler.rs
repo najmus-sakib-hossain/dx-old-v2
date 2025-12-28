@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::format::{
-    DpmHeader, DpmFlags, DpmError, ExportEntry, ExportKind, ImportEntry, ImportFlags,
-};
 use crate::export_table::ExportTable;
+use crate::format::{
+    DpmError, DpmFlags, DpmHeader, ExportEntry, ExportKind, ImportEntry, ImportFlags,
+};
 
 /// Represents a Python module to be compiled
 #[derive(Debug, Default)]
@@ -60,31 +60,33 @@ impl DpmCompiler {
             string_data: Vec::new(),
         }
     }
-    
+
     /// Compile a module definition to DPM binary format
     pub fn compile(&mut self, module: &ModuleDefinition) -> Result<Vec<u8>, DpmError> {
         self.strings.clear();
         self.string_offset = 0;
         self.string_data.clear();
-        
+
         // Build export table first to get the seed
-        let export_defs: Vec<_> = module.exports.iter()
+        let export_defs: Vec<_> = module
+            .exports
+            .iter()
             .enumerate()
             .map(|(i, e)| (e.name.clone(), e.kind, i as u32))
             .collect();
         let export_table = ExportTable::build(&export_defs)?;
-        
+
         // Calculate section sizes and offsets
         let header_size = DpmHeader::size();
-        
+
         // Imports section
         let imports_offset = header_size;
         let imports_size = module.imports.len() * std::mem::size_of::<ImportEntry>();
-        
+
         // Exports section
         let exports_offset = imports_offset + imports_size;
         let exports_size = module.exports.len() * std::mem::size_of::<ExportEntry>();
-        
+
         // Functions/data section (export data)
         let functions_offset = exports_offset + exports_size;
         let mut functions_data = Vec::new();
@@ -96,7 +98,7 @@ impl DpmCompiler {
             functions_data.extend_from_slice(&export.data);
         }
         let functions_size = functions_data.len();
-        
+
         // Init bytecode section
         let init_offset = functions_offset + functions_size;
         let init_size = if module.init_bytecode.is_empty() {
@@ -104,14 +106,14 @@ impl DpmCompiler {
         } else {
             4 + module.init_bytecode.len()
         };
-        
+
         // Type annotations section
         let types_offset = init_offset + init_size;
         let types_size = module.type_annotations.len();
-        
+
         // String table section (at the end)
         let strings_offset = types_offset + types_size;
-        
+
         // Intern all strings
         for import in &module.imports {
             self.intern_string(&import.module_name);
@@ -122,14 +124,18 @@ impl DpmCompiler {
         for export in &module.exports {
             self.intern_string(&export.name);
         }
-        
+
         // Build the binary
         let total_size = strings_offset + self.string_data.len();
         let mut output = Vec::with_capacity(total_size);
-        
+
         // Write header placeholder (will update hash later)
         let mut header = DpmHeader::new();
-        header.flags = if module.is_package { DpmFlags::IS_PACKAGE } else { DpmFlags::empty() };
+        header.flags = if module.is_package {
+            DpmFlags::IS_PACKAGE
+        } else {
+            DpmFlags::empty()
+        };
         if !module.type_annotations.is_empty() {
             header.flags |= DpmFlags::HAS_TYPES;
         }
@@ -138,12 +144,16 @@ impl DpmCompiler {
         header.functions_offset = functions_offset as u32;
         header.classes_offset = 0; // Not used separately
         header.constants_offset = 0; // Not used separately
-        header.type_annotations_offset = if types_size > 0 { types_offset as u32 } else { 0 };
+        header.type_annotations_offset = if types_size > 0 {
+            types_offset as u32
+        } else {
+            0
+        };
         header.init_bytecode_offset = if init_size > 0 { init_offset as u32 } else { 0 };
         header.imports_count = module.imports.len() as u32;
         header.exports_count = module.exports.len() as u32;
         header.export_hash_seed = export_table.seed();
-        
+
         // Write header bytes
         output.extend_from_slice(&header.magic);
         output.extend_from_slice(&header.version.to_le_bytes());
@@ -169,14 +179,16 @@ impl DpmCompiler {
         while output.len() < header_size {
             output.push(0);
         }
-        
+
         // Write imports
         for import in &module.imports {
             let module_offset = self.get_string_offset(&import.module_name, strings_offset);
-            let symbol_offset = import.symbol_name.as_ref()
+            let symbol_offset = import
+                .symbol_name
+                .as_ref()
                 .map(|s| self.get_string_offset(s, strings_offset))
                 .unwrap_or(0);
-            
+
             let mut flags = ImportFlags::empty();
             if import.symbol_name.is_some() {
                 flags |= ImportFlags::FROM_IMPORT;
@@ -190,54 +202,54 @@ impl DpmCompiler {
             if import.alias.is_some() {
                 flags |= ImportFlags::ALIASED;
             }
-            
+
             output.extend_from_slice(&module_offset.to_le_bytes());
             output.extend_from_slice(&symbol_offset.to_le_bytes());
             output.push(flags.bits());
             output.push(import.level);
             output.extend_from_slice(&[0u8; 2]); // reserved
         }
-        
+
         // Write exports
         for (i, export) in module.exports.iter().enumerate() {
             let name_offset = self.get_string_offset(&export.name, strings_offset);
             let name_hash = self.compute_name_hash(&export.name);
-            
+
             output.extend_from_slice(&name_hash.to_le_bytes());
             output.extend_from_slice(&name_offset.to_le_bytes());
             output.push(export.kind as u8);
             output.extend_from_slice(&[0u8; 3]); // reserved
             output.extend_from_slice(&(export_offsets[i] as u32).to_le_bytes());
         }
-        
+
         // Write functions/data
         output.extend_from_slice(&functions_data);
-        
+
         // Write init bytecode
         if !module.init_bytecode.is_empty() {
             output.extend_from_slice(&(module.init_bytecode.len() as u32).to_le_bytes());
             output.extend_from_slice(&module.init_bytecode);
         }
-        
+
         // Write type annotations
         output.extend_from_slice(&module.type_annotations);
-        
+
         // Write string table
         output.extend_from_slice(&self.string_data);
-        
+
         // Compute and update content hash
         let content_hash = blake3::hash(&output[header_size..]);
         output[64 - 32..64].copy_from_slice(content_hash.as_bytes());
-        
+
         Ok(output)
     }
-    
+
     /// Intern a string and return its offset
     fn intern_string(&mut self, s: &str) -> u32 {
         if let Some(&offset) = self.strings.get(s) {
             return offset;
         }
-        
+
         let offset = self.string_offset;
         self.strings.insert(s.to_string(), offset);
         self.string_data.extend_from_slice(s.as_bytes());
@@ -245,12 +257,12 @@ impl DpmCompiler {
         self.string_offset += s.len() as u32 + 1;
         offset
     }
-    
+
     /// Get the absolute offset of a string
     fn get_string_offset(&self, s: &str, base: usize) -> u32 {
         base as u32 + self.strings.get(s).copied().unwrap_or(0)
     }
-    
+
     /// Compute FNV-1a hash for a name
     fn compute_name_hash(&self, name: &str) -> u64 {
         let mut hash: u64 = 14695981039346656037;
@@ -260,11 +272,11 @@ impl DpmCompiler {
         }
         hash
     }
-    
+
     /// Extract imports from Python source (simplified)
     pub fn extract_imports(source: &str) -> Vec<ImportDef> {
         let mut imports = Vec::new();
-        
+
         for line in source.lines() {
             let line = line.trim();
             if line.starts_with("import ") {
@@ -285,10 +297,10 @@ impl DpmCompiler {
                     if parts.len() == 2 {
                         let module = parts[0].trim();
                         let symbols = parts[1].trim();
-                        
+
                         let level = module.chars().take_while(|&c| c == '.').count() as u8;
                         let module_name = module.trim_start_matches('.');
-                        
+
                         if symbols == "*" {
                             imports.push(ImportDef {
                                 module_name: module_name.to_string(),
@@ -313,17 +325,17 @@ impl DpmCompiler {
                 }
             }
         }
-        
+
         imports
     }
-    
+
     /// Extract exports from Python source (simplified - looks for def/class at module level)
     pub fn extract_exports(source: &str) -> Vec<ExportDef> {
         let mut exports = Vec::new();
-        
+
         for line in source.lines() {
             let trimmed = line.trim();
-            
+
             // Function definition at module level (no leading whitespace)
             if line.starts_with("def ") {
                 if let Some(name) = trimmed.strip_prefix("def ") {
@@ -354,7 +366,7 @@ impl DpmCompiler {
             else if !line.starts_with(' ') && !line.starts_with('\t') {
                 if let Some(eq_pos) = line.find('=') {
                     let name = line[..eq_pos].trim();
-                    if !name.is_empty() 
+                    if !name.is_empty()
                         && name.chars().all(|c| c.is_uppercase() || c == '_' || c.is_numeric())
                         && name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false)
                     {
@@ -367,7 +379,7 @@ impl DpmCompiler {
                 }
             }
         }
-        
+
         exports
     }
 }
@@ -381,7 +393,8 @@ impl Default for DpmCompiler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+    use crate::format::DPM_MAGIC;
+
     #[test]
     fn test_extract_imports() {
         let source = r#"
@@ -392,7 +405,7 @@ from . import utils
 from ..base import Base
 from typing import *
 "#;
-        
+
         let imports = DpmCompiler::extract_imports(source);
         assert_eq!(imports.len(), 6);
         assert_eq!(imports[0].module_name, "os");
@@ -402,7 +415,7 @@ from typing import *
         assert_eq!(imports[4].level, 2);
         assert!(imports[5].is_star);
     }
-    
+
     #[test]
     fn test_extract_exports() {
         let source = r#"
@@ -421,39 +434,35 @@ class MyClass:
 class _PrivateClass:
     pass
 "#;
-        
+
         let exports = DpmCompiler::extract_exports(source);
         assert_eq!(exports.len(), 4); // MAX_SIZE, VERSION, public_function, MyClass
     }
-    
+
     #[test]
     fn test_compile_module() {
         let module = ModuleDefinition {
             name: "test_module".to_string(),
             is_package: false,
-            imports: vec![
-                ImportDef {
-                    module_name: "os".to_string(),
-                    symbol_name: None,
-                    alias: None,
-                    is_star: false,
-                    level: 0,
-                },
-            ],
-            exports: vec![
-                ExportDef {
-                    name: "foo".to_string(),
-                    kind: ExportKind::Function,
-                    data: vec![1, 2, 3],
-                },
-            ],
+            imports: vec![ImportDef {
+                module_name: "os".to_string(),
+                symbol_name: None,
+                alias: None,
+                is_star: false,
+                level: 0,
+            }],
+            exports: vec![ExportDef {
+                name: "foo".to_string(),
+                kind: ExportKind::Function,
+                data: vec![1, 2, 3],
+            }],
             init_bytecode: vec![0xF0], // NOP
             type_annotations: Vec::new(),
         };
-        
+
         let mut compiler = DpmCompiler::new();
         let binary = compiler.compile(&module).unwrap();
-        
+
         // Verify magic bytes
         assert_eq!(&binary[0..4], DPM_MAGIC);
     }

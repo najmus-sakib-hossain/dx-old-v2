@@ -14,7 +14,7 @@
 //! │ Body (raw optimized JS bytes)        │
 //! └──────────────────────────────────────┘
 
-use std::io::{Read, Write, Cursor};
+
 
 /// Magic bytes: "DXM\0"
 pub const DXM_MAGIC: [u8; 4] = [0x44, 0x58, 0x4D, 0x00];
@@ -281,7 +281,7 @@ impl DxmModule {
     
     /// Serialize to bytes
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut header = DxmHeader::new(
+        let header = DxmHeader::new(
             self.exports.len() as u32,
             self.import_patches.len() as u32,
             self.body.len() as u32,
@@ -326,7 +326,7 @@ impl DxmModule {
         let export_table_end = export_table_start + (header.export_count as usize * ExportEntry::SIZE);
         
         let import_table_start = export_table_end;
-        let import_table_end = import_table_start + (header.import_patch_count as usize * ImportPatchSlot::SIZE);
+        let _import_table_end = import_table_start + (header.import_patch_count as usize * ImportPatchSlot::SIZE);
         
         let body_start = header.body_offset as usize;
         let body_end = body_start + header.body_len as usize;

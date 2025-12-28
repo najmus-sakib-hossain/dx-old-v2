@@ -1,8 +1,8 @@
 //! PyFrame - Python stack frame
 
-use crate::header::{PyObjectHeader, TypeTag, ObjectFlags};
-use crate::pylist::PyValue;
+use crate::header::{ObjectFlags, PyObjectHeader, TypeTag};
 use crate::pyfunction::PyFunction;
+use crate::pylist::PyValue;
 use crate::PyDict;
 use std::sync::Arc;
 
@@ -41,8 +41,8 @@ pub enum BlockType {
 #[derive(Debug, Clone, Copy)]
 pub struct Block {
     pub block_type: BlockType,
-    pub handler: usize,  // Target IP for break/exception
-    pub level: usize,    // Stack level when block was entered
+    pub handler: usize, // Target IP for break/exception
+    pub level: usize,   // Stack level when block was entered
 }
 
 impl PyFrame {
@@ -50,7 +50,7 @@ impl PyFrame {
     pub fn new(function: Arc<PyFunction>, back: Option<Arc<PyFrame>>) -> Self {
         let num_locals = function.code.num_locals as usize;
         let stack_size = function.code.stack_size as usize;
-        
+
         Self {
             header: PyObjectHeader::new(TypeTag::Frame, ObjectFlags::NONE),
             function,
@@ -63,38 +63,37 @@ impl PyFrame {
             lineno: 0,
         }
     }
-    
+
     /// Push a value onto the stack
     #[inline]
     pub fn push(&mut self, value: PyValue) {
         self.stack.push(value);
     }
-    
+
     /// Pop a value from the stack
     #[inline]
     pub fn pop(&mut self) -> PyValue {
         self.stack.pop().unwrap_or(PyValue::None)
     }
-    
+
     /// Peek at the top of the stack
     #[inline]
     pub fn peek(&self) -> &PyValue {
         self.stack.last().unwrap_or(&PyValue::None)
     }
-    
+
     /// Peek at a value n positions from the top
     #[inline]
     pub fn peek_n(&self, n: usize) -> &PyValue {
-        self.stack.get(self.stack.len().saturating_sub(n + 1))
-            .unwrap_or(&PyValue::None)
+        self.stack.get(self.stack.len().saturating_sub(n + 1)).unwrap_or(&PyValue::None)
     }
-    
+
     /// Get a local variable
     #[inline]
     pub fn get_local(&self, index: usize) -> &PyValue {
         self.locals.get(index).unwrap_or(&PyValue::None)
     }
-    
+
     /// Set a local variable
     #[inline]
     pub fn set_local(&mut self, index: usize, value: PyValue) {
@@ -102,7 +101,7 @@ impl PyFrame {
             self.locals[index] = value;
         }
     }
-    
+
     /// Push a block onto the block stack
     pub fn push_block(&mut self, block_type: BlockType, handler: usize) {
         self.block_stack.push(Block {
@@ -111,24 +110,24 @@ impl PyFrame {
             level: self.stack.len(),
         });
     }
-    
+
     /// Pop a block from the block stack
     pub fn pop_block(&mut self) -> Option<Block> {
         self.block_stack.pop()
     }
-    
+
     /// Unwind the stack to a block level
     pub fn unwind_to(&mut self, level: usize) {
         while self.stack.len() > level {
             self.stack.pop();
         }
     }
-    
+
     /// Get the current block
     pub fn current_block(&self) -> Option<&Block> {
         self.block_stack.last()
     }
-    
+
     /// Find a handler for an exception
     pub fn find_exception_handler(&self) -> Option<&Block> {
         self.block_stack
@@ -136,28 +135,28 @@ impl PyFrame {
             .rev()
             .find(|b| matches!(b.block_type, BlockType::Except | BlockType::Finally))
     }
-    
+
     /// Get stack depth
     #[inline]
     pub fn stack_depth(&self) -> usize {
         self.stack.len()
     }
-    
+
     /// Clear the stack
     pub fn clear_stack(&mut self) {
         self.stack.clear();
     }
-    
+
     /// Get the function name
     pub fn func_name(&self) -> &str {
         &self.function.name
     }
-    
+
     /// Get the qualified name
     pub fn qualname(&self) -> &str {
         &self.function.qualname
     }
-    
+
     /// Get the module name
     pub fn module_name(&self) -> Option<&str> {
         self.function.module.as_deref()
@@ -183,13 +182,15 @@ pub struct FrameIterator {
 
 impl FrameIterator {
     pub fn new(frame: Arc<PyFrame>) -> Self {
-        Self { current: Some(frame) }
+        Self {
+            current: Some(frame),
+        }
     }
 }
 
 impl Iterator for FrameIterator {
     type Item = Arc<PyFrame>;
-    
+
     fn next(&mut self) -> Option<Self::Item> {
         let frame = self.current.take()?;
         self.current = frame.back.clone();
@@ -201,7 +202,7 @@ impl Iterator for FrameIterator {
 mod tests {
     use super::*;
     use crate::pyfunction::{CodeRef, Parameter};
-    
+
     fn make_test_function() -> Arc<PyFunction> {
         Arc::new(PyFunction::new(
             "test_func",
@@ -228,61 +229,61 @@ mod tests {
             ],
         ))
     }
-    
+
     #[test]
     fn test_frame_creation() {
         let func = make_test_function();
         let frame = PyFrame::new(func, None);
-        
+
         assert_eq!(frame.ip, 0);
         assert_eq!(frame.locals.len(), 4);
         assert!(frame.stack.is_empty());
     }
-    
+
     #[test]
     fn test_frame_stack_ops() {
         let func = make_test_function();
         let mut frame = PyFrame::new(func, None);
-        
+
         frame.push(PyValue::Int(1));
         frame.push(PyValue::Int(2));
-        
+
         assert_eq!(frame.stack_depth(), 2);
-        
+
         if let PyValue::Int(v) = frame.pop() {
             assert_eq!(v, 2);
         }
-        
+
         if let PyValue::Int(v) = frame.peek() {
             assert_eq!(*v, 1);
         }
     }
-    
+
     #[test]
     fn test_frame_locals() {
         let func = make_test_function();
         let mut frame = PyFrame::new(func, None);
-        
+
         frame.set_local(0, PyValue::Int(42));
-        
+
         if let PyValue::Int(v) = frame.get_local(0) {
             assert_eq!(*v, 42);
         }
     }
-    
+
     #[test]
     fn test_frame_blocks() {
         let func = make_test_function();
         let mut frame = PyFrame::new(func, None);
-        
+
         frame.push(PyValue::Int(1));
         frame.push_block(BlockType::Loop, 100);
         frame.push(PyValue::Int(2));
         frame.push(PyValue::Int(3));
-        
+
         let block = frame.pop_block().unwrap();
         assert_eq!(block.level, 1);
-        
+
         frame.unwind_to(block.level);
         assert_eq!(frame.stack_depth(), 1);
     }

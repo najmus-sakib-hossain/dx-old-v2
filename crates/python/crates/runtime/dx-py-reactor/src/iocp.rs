@@ -25,12 +25,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT, FALSE,
-    ERROR_IO_PENDING, GetLastError,
+    CloseHandle, GetLastError, ERROR_IO_PENDING, FALSE, HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::System::IO::{
-    CreateIoCompletionPort, GetQueuedCompletionStatusEx, PostQueuedCompletionStatus,
-    OVERLAPPED, OVERLAPPED_ENTRY,
+    CreateIoCompletionPort, GetQueuedCompletionStatusEx, PostQueuedCompletionStatus, OVERLAPPED,
+    OVERLAPPED_ENTRY,
 };
 
 // ReadFile and WriteFile from kernel32
@@ -43,7 +42,7 @@ extern "system" {
         lpNumberOfBytesRead: *mut u32,
         lpOverlapped: *mut OVERLAPPED,
     ) -> i32;
-    
+
     fn WriteFile(
         hFile: HANDLE,
         lpBuffer: *const u8,
@@ -101,9 +100,7 @@ struct PendingIocpOp {
 impl IocpReactor {
     /// Create a new IOCP reactor.
     pub fn new() -> Result<Self> {
-        let iocp = unsafe {
-            CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, 0)
-        };
+        let iocp = unsafe { CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, 0) };
 
         if iocp == 0 {
             return Err(ReactorError::Io(io::Error::last_os_error()));
@@ -121,9 +118,7 @@ impl IocpReactor {
 
     /// Associate a handle with the IOCP.
     pub fn associate(&self, handle: HANDLE, completion_key: usize) -> Result<()> {
-        let result = unsafe {
-            CreateIoCompletionPort(handle, self.iocp, completion_key, 0)
-        };
+        let result = unsafe { CreateIoCompletionPort(handle, self.iocp, completion_key, 0) };
 
         if result == 0 {
             return Err(ReactorError::Io(io::Error::last_os_error()));
@@ -157,48 +152,53 @@ impl IocpReactor {
     }
 
     /// Perform a real async read operation using ReadFile.
-    fn submit_read(&mut self, handle: HANDLE, buf: &mut IoBuffer, offset: u64, user_data: u64) -> Result<()> {
+    fn submit_read(
+        &mut self,
+        handle: HANDLE,
+        buf: &mut IoBuffer,
+        offset: u64,
+        user_data: u64,
+    ) -> Result<()> {
         let overlapped = self.create_overlapped(offset, user_data);
-        
+
         // Associate handle with IOCP if not already done
-        let result = unsafe {
-            CreateIoCompletionPort(handle, self.iocp, user_data as usize, 0)
-        };
+        let result = unsafe { CreateIoCompletionPort(handle, self.iocp, user_data as usize, 0) };
         if result == 0 {
             let err = unsafe { GetLastError() };
             // ERROR_INVALID_PARAMETER (87) means already associated, which is OK
             if err != 87 {
-                unsafe { Self::free_overlapped(overlapped); }
+                unsafe {
+                    Self::free_overlapped(overlapped);
+                }
                 return Err(ReactorError::Io(io::Error::from_raw_os_error(err as i32)));
             }
         }
 
         let mut bytes_read: u32 = 0;
         let success = unsafe {
-            ReadFile(
-                handle,
-                buf.as_mut_ptr(),
-                buf.len() as u32,
-                &mut bytes_read,
-                overlapped,
-            )
+            ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut bytes_read, overlapped)
         };
 
         if success == FALSE {
             let err = unsafe { GetLastError() };
             if err != ERROR_IO_PENDING {
-                unsafe { Self::free_overlapped(overlapped); }
+                unsafe {
+                    Self::free_overlapped(overlapped);
+                }
                 return Err(ReactorError::Io(io::Error::from_raw_os_error(err as i32)));
             }
         }
 
         // Store pending operation
-        self.pending_ops.insert(user_data, PendingIocpOp {
-            handle,
-            overlapped,
-            buf: Some(buf.clone()),
-            op_type: IocpOpType::Read,
-        });
+        self.pending_ops.insert(
+            user_data,
+            PendingIocpOp {
+                handle,
+                overlapped,
+                buf: Some(buf.clone()),
+                op_type: IocpOpType::Read,
+            },
+        );
 
         self.pending.fetch_add(1, Ordering::Relaxed);
         self.stats.ops_submitted += 1;
@@ -206,47 +206,53 @@ impl IocpReactor {
     }
 
     /// Perform a real async write operation using WriteFile.
-    fn submit_write(&mut self, handle: HANDLE, buf: &IoBuffer, offset: u64, user_data: u64) -> Result<()> {
+    fn submit_write(
+        &mut self,
+        handle: HANDLE,
+        buf: &IoBuffer,
+        offset: u64,
+        user_data: u64,
+    ) -> Result<()> {
         let overlapped = self.create_overlapped(offset, user_data);
-        
+
         // Associate handle with IOCP if not already done
-        let result = unsafe {
-            CreateIoCompletionPort(handle, self.iocp, user_data as usize, 0)
-        };
+        let result = unsafe { CreateIoCompletionPort(handle, self.iocp, user_data as usize, 0) };
         if result == 0 {
             let err = unsafe { GetLastError() };
-            if err != 87 { // ERROR_INVALID_PARAMETER means already associated
-                unsafe { Self::free_overlapped(overlapped); }
+            if err != 87 {
+                // ERROR_INVALID_PARAMETER means already associated
+                unsafe {
+                    Self::free_overlapped(overlapped);
+                }
                 return Err(ReactorError::Io(io::Error::from_raw_os_error(err as i32)));
             }
         }
 
         let mut bytes_written: u32 = 0;
         let success = unsafe {
-            WriteFile(
-                handle,
-                buf.as_ptr(),
-                buf.len() as u32,
-                &mut bytes_written,
-                overlapped,
-            )
+            WriteFile(handle, buf.as_ptr(), buf.len() as u32, &mut bytes_written, overlapped)
         };
 
         if success == FALSE {
             let err = unsafe { GetLastError() };
             if err != ERROR_IO_PENDING {
-                unsafe { Self::free_overlapped(overlapped); }
+                unsafe {
+                    Self::free_overlapped(overlapped);
+                }
                 return Err(ReactorError::Io(io::Error::from_raw_os_error(err as i32)));
             }
         }
 
         // Store pending operation
-        self.pending_ops.insert(user_data, PendingIocpOp {
-            handle,
-            overlapped,
-            buf: Some(buf.clone()),
-            op_type: IocpOpType::Write,
-        });
+        self.pending_ops.insert(
+            user_data,
+            PendingIocpOp {
+                handle,
+                overlapped,
+                buf: Some(buf.clone()),
+                op_type: IocpOpType::Write,
+            },
+        );
 
         self.pending.fetch_add(1, Ordering::Relaxed);
         self.stats.ops_submitted += 1;
@@ -263,13 +269,17 @@ impl Reactor for IocpReactor {
         let user_data = op.user_data();
 
         match &op {
-            IoOperation::Read { fd, buf, offset, .. } => {
+            IoOperation::Read {
+                fd, buf, offset, ..
+            } => {
                 let handle = *fd as HANDLE;
                 let mut buf_clone = buf.clone();
                 self.submit_read(handle, &mut buf_clone, *offset, user_data)?;
             }
 
-            IoOperation::Write { fd, buf, offset, .. } => {
+            IoOperation::Write {
+                fd, buf, offset, ..
+            } => {
                 let handle = *fd as HANDLE;
                 self.submit_write(handle, buf, *offset, user_data)?;
             }
@@ -277,7 +287,7 @@ impl Reactor for IocpReactor {
             IoOperation::Accept { fd, .. } => {
                 let handle = *fd as HANDLE;
                 let overlapped = self.create_overlapped(0, user_data);
-                
+
                 self.pending_ops.insert(
                     user_data,
                     PendingIocpOp {
@@ -295,7 +305,7 @@ impl Reactor for IocpReactor {
             IoOperation::Connect { fd, .. } => {
                 let handle = *fd as HANDLE;
                 let overlapped = self.create_overlapped(0, user_data);
-                
+
                 self.pending_ops.insert(
                     user_data,
                     PendingIocpOp {
@@ -425,8 +435,10 @@ impl Reactor for IocpReactor {
 
             // Remove pending operation and free OVERLAPPED
             if let Some(pending_op) = self.pending_ops.remove(&user_data) {
-                unsafe { Self::free_overlapped(pending_op.overlapped); }
-                
+                unsafe {
+                    Self::free_overlapped(pending_op.overlapped);
+                }
+
                 // Update stats based on operation type
                 match pending_op.op_type {
                     IocpOpType::Read | IocpOpType::Recv => {
@@ -438,7 +450,7 @@ impl Reactor for IocpReactor {
                     _ => {}
                 }
             }
-            
+
             self.pending.fetch_sub(1, Ordering::Relaxed);
             self.stats.ops_completed += 1;
 
@@ -486,8 +498,10 @@ impl Reactor for IocpReactor {
 
             // Remove pending operation and free OVERLAPPED
             if let Some(pending_op) = self.pending_ops.remove(&user_data) {
-                unsafe { Self::free_overlapped(pending_op.overlapped); }
-                
+                unsafe {
+                    Self::free_overlapped(pending_op.overlapped);
+                }
+
                 // Update stats based on operation type
                 match pending_op.op_type {
                     IocpOpType::Read | IocpOpType::Recv => {
@@ -499,7 +513,7 @@ impl Reactor for IocpReactor {
                     _ => {}
                 }
             }
-            
+
             self.pending.fetch_sub(1, Ordering::Relaxed);
             self.stats.ops_completed += 1;
 
@@ -567,9 +581,11 @@ impl Drop for IocpReactor {
     fn drop(&mut self) {
         // Free all pending OVERLAPPED structures
         for (_, pending_op) in self.pending_ops.drain() {
-            unsafe { Self::free_overlapped(pending_op.overlapped); }
+            unsafe {
+                Self::free_overlapped(pending_op.overlapped);
+            }
         }
-        
+
         if !self.shutdown.load(Ordering::Relaxed) {
             unsafe {
                 CloseHandle(self.iocp);
@@ -589,8 +605,8 @@ mod tests {
     use super::*;
     use std::fs::File;
     use std::io::Write;
-    use std::os::windows::io::AsRawHandle;
     use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
 
     #[test]
     fn test_iocp_reactor_creation() {
@@ -612,12 +628,12 @@ mod tests {
     #[test]
     fn test_iocp_nop_operation() {
         let mut reactor = IocpReactor::new().unwrap();
-        
+
         let op = IoOperation::Nop { user_data: 42 };
         let result = reactor.submit(op);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 42);
-        
+
         // Poll for completion
         std::thread::sleep(Duration::from_millis(10));
         let completions = reactor.poll();
@@ -630,32 +646,32 @@ mod tests {
         let temp_dir = std::env::temp_dir();
         let temp_file = temp_dir.join("iocp_test_read.txt");
         let test_data = b"Hello, IOCP async I/O!";
-        
+
         {
             let mut file = File::create(&temp_file).unwrap();
             file.write_all(test_data).unwrap();
         }
-        
+
         // Open file for async read with FILE_FLAG_OVERLAPPED
         let file = std::fs::OpenOptions::new()
             .read(true)
             .custom_flags(0x40000000) // FILE_FLAG_OVERLAPPED
             .open(&temp_file)
             .unwrap();
-        
+
         let handle = file.as_raw_handle();
         std::mem::forget(file); // Keep handle open
-        
+
         let mut reactor = IocpReactor::new().unwrap();
         let buf = IoBuffer::new(1024);
-        
+
         let op = IoOperation::Read {
             fd: handle,
             buf: buf.clone(),
             offset: 0,
             user_data: 1,
         };
-        
+
         let result = reactor.submit(op);
         // Note: IOCP file I/O may fail on certain file types or configurations
         // This is expected behavior - the test verifies the code doesn't panic
@@ -667,20 +683,22 @@ mod tests {
                 println!("IOCP read submit returned error (expected for some file types): {:?}", e);
             }
         }
-        
+
         // Clean up
-        unsafe { CloseHandle(handle as HANDLE); }
+        unsafe {
+            CloseHandle(handle as HANDLE);
+        }
         let _ = std::fs::remove_file(&temp_file);
     }
 
     #[test]
     fn test_iocp_stats() {
         let mut reactor = IocpReactor::new().unwrap();
-        
+
         // Submit a NOP
         let op = IoOperation::Nop { user_data: 1 };
         reactor.submit(op).unwrap();
-        
+
         let stats = reactor.stats();
         assert!(stats.ops_submitted >= 1);
     }

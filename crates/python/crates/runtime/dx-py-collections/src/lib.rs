@@ -44,16 +44,15 @@
 //! | filter    | 8μs    | 1.5μs| 2μs  |
 //! | index     | 3μs    | 0.5μs| 0.7μs|
 
+pub mod neon_ops;
 pub mod simd_list;
 pub mod simd_storage;
 pub mod swiss_dict;
-pub mod neon_ops;
 
+pub use neon_ops::{
+    count_i64_neon, filter_gt_i64_neon, index_i64_neon, is_neon_available, map_mul2_i64_neon,
+    sum_f64_neon, sum_i64_neon,
+};
 pub use simd_list::SimdList;
 pub use simd_storage::SimdStorage;
 pub use swiss_dict::SwissDict;
-pub use neon_ops::{
-    sum_i64_neon, sum_f64_neon, filter_gt_i64_neon,
-    map_mul2_i64_neon, index_i64_neon, count_i64_neon,
-    is_neon_available,
-};

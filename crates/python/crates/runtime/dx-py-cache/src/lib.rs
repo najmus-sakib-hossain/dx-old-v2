@@ -5,10 +5,10 @@
 //! - File watching for automatic invalidation
 //! - Memory-mapped storage for fast access
 
-pub mod entry;
 pub mod cache;
+pub mod entry;
 pub mod watcher;
 
-pub use entry::CacheEntry;
 pub use cache::ReactiveCache;
+pub use entry::CacheEntry;
 pub use watcher::CacheWatcher;

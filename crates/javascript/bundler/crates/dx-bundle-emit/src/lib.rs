@@ -4,8 +4,7 @@
 
 use dx_bundle_core::{BundleConfig, ModuleFormat, TransformedModule};
 use dx_bundle_core::error::BundleResult;
-use sourcemap::{SourceMap, SourceMapBuilder};
-use std::io::Write;
+use sourcemap::SourceMapBuilder;
 
 mod source_map;
 pub use source_map::{SourceMapGenerator, SourceMapMerger, generate_source_map};
@@ -145,7 +144,7 @@ impl<'a> BundleEmitter<'a> {
                     builder.set_source_contents(source_id, Some(&content_str));
                     
                     // Map each line
-                    for (line_idx, line) in content_str.lines().enumerate() {
+                    for (line_idx, _line) in content_str.lines().enumerate() {
                         builder.add_raw(
                             *current_line,
                             *current_column,
@@ -247,6 +246,7 @@ impl<'a> BundleEmitter<'a> {
     }
     
     /// Emit single module (legacy method)
+    #[allow(dead_code)]
     fn emit_module(&self, output: &mut Vec<u8>, module: &TransformedModule) -> BundleResult<()> {
         match self.config.format {
             ModuleFormat::ESM => {

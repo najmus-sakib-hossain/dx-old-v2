@@ -10,7 +10,7 @@
 
 use std::ffi::{c_char, c_int, c_void};
 use std::ptr;
-use std::sync::atomic::{AtomicI64, AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 use thiserror::Error;
 
@@ -19,16 +19,16 @@ use thiserror::Error;
 pub enum CExtError {
     #[error("Null pointer")]
     NullPointer,
-    
+
     #[error("Type error: {0}")]
     TypeError(String),
-    
+
     #[error("Attribute error: {0}")]
     AttributeError(String),
-    
+
     #[error("Buffer error: {0}")]
     BufferError(String),
-    
+
     #[error("GIL error: {0}")]
     GilError(String),
 }
@@ -59,7 +59,6 @@ impl PyObject {
     }
 }
 
-
 /// PyTypeObject structure (simplified)
 #[repr(C)]
 pub struct PyTypeObject {
@@ -76,19 +75,22 @@ pub struct PyTypeObject {
     /// Get attribute
     pub tp_getattr: Option<unsafe extern "C" fn(*mut PyObject, *mut c_char) -> *mut PyObject>,
     /// Set attribute
-    pub tp_setattr: Option<unsafe extern "C" fn(*mut PyObject, *mut c_char, *mut PyObject) -> c_int>,
+    pub tp_setattr:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut c_char, *mut PyObject) -> c_int>,
     /// Repr
     pub tp_repr: Option<unsafe extern "C" fn(*mut PyObject) -> *mut PyObject>,
     /// Hash
     pub tp_hash: Option<unsafe extern "C" fn(*mut PyObject) -> isize>,
     /// Call
-    pub tp_call: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject>,
+    pub tp_call:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject>,
     /// Str
     pub tp_str: Option<unsafe extern "C" fn(*mut PyObject) -> *mut PyObject>,
     /// Get attribute (new style)
     pub tp_getattro: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject) -> *mut PyObject>,
     /// Set attribute (new style)
-    pub tp_setattro: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int>,
+    pub tp_setattro:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int>,
     /// Buffer protocol
     pub tp_as_buffer: *mut PyBufferProcs,
     /// Type flags
@@ -100,7 +102,8 @@ pub struct PyTypeObject {
     /// Clear for GC
     pub tp_clear: Option<unsafe extern "C" fn(*mut PyObject) -> c_int>,
     /// Rich compare
-    pub tp_richcompare: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, c_int) -> *mut PyObject>,
+    pub tp_richcompare:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, c_int) -> *mut PyObject>,
     /// Iterator
     pub tp_iter: Option<unsafe extern "C" fn(*mut PyObject) -> *mut PyObject>,
     /// Iterator next
@@ -116,9 +119,11 @@ pub struct PyTypeObject {
     /// Dict
     pub tp_dict: *mut PyObject,
     /// Descriptor get
-    pub tp_descr_get: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject>,
+    pub tp_descr_get:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> *mut PyObject>,
     /// Descriptor set
-    pub tp_descr_set: Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int>,
+    pub tp_descr_set:
+        Option<unsafe extern "C" fn(*mut PyObject, *mut PyObject, *mut PyObject) -> c_int>,
     /// Dict offset
     pub tp_dictoffset: isize,
     /// Init
@@ -126,7 +131,9 @@ pub struct PyTypeObject {
     /// Alloc
     pub tp_alloc: Option<unsafe extern "C" fn(*mut PyTypeObject, isize) -> *mut PyObject>,
     /// New
-    pub tp_new: Option<unsafe extern "C" fn(*mut PyTypeObject, *mut PyObject, *mut PyObject) -> *mut PyObject>,
+    pub tp_new: Option<
+        unsafe extern "C" fn(*mut PyTypeObject, *mut PyObject, *mut PyObject) -> *mut PyObject,
+    >,
     /// Free
     pub tp_free: Option<unsafe extern "C" fn(*mut c_void)>,
 }
@@ -162,7 +169,6 @@ pub struct PyGetSetDef {
     pub doc: *const c_char,
     pub closure: *mut c_void,
 }
-
 
 // =============================================================================
 // Buffer Protocol (PEP 3118)
@@ -219,12 +225,12 @@ impl Py_buffer {
             obj: ptr::null_mut(),
         }
     }
-    
+
     /// Check if buffer is valid
     pub fn is_valid(&self) -> bool {
         !self.buf.is_null()
     }
-    
+
     /// Get buffer as a slice (unsafe - caller must ensure validity)
     pub unsafe fn as_slice<T>(&self) -> Option<&[T]> {
         if self.buf.is_null() || self.len <= 0 {
@@ -233,7 +239,7 @@ impl Py_buffer {
         let count = self.len as usize / std::mem::size_of::<T>();
         Some(std::slice::from_raw_parts(self.buf as *const T, count))
     }
-    
+
     /// Get buffer as a mutable slice (unsafe - caller must ensure validity)
     pub unsafe fn as_mut_slice<T>(&mut self) -> Option<&mut [T]> {
         if self.buf.is_null() || self.len <= 0 || self.readonly != 0 {
@@ -253,7 +259,7 @@ impl Default for Py_buffer {
 /// Buffer flags
 pub mod buffer_flags {
     use std::ffi::c_int;
-    
+
     pub const PyBUF_SIMPLE: c_int = 0;
     pub const PyBUF_WRITABLE: c_int = 0x0001;
     pub const PyBUF_FORMAT: c_int = 0x0004;
@@ -272,7 +278,6 @@ pub mod buffer_flags {
     pub const PyBUF_FULL: c_int = PyBUF_INDIRECT | PyBUF_WRITABLE | PyBUF_FORMAT;
     pub const PyBUF_FULL_RO: c_int = PyBUF_INDIRECT | PyBUF_FORMAT;
 }
-
 
 // =============================================================================
 // GIL Compatibility API
@@ -333,21 +338,22 @@ impl GilState {
     pub fn ensure() -> Self {
         let current_thread = std::thread::current().id();
         let mut holder = GIL_HOLDER.lock().unwrap();
-        
+
         let acquired = if *holder == Some(current_thread) {
             // Already hold the GIL
             false
         } else {
             // Need to acquire
-            while GIL_LOCKED.compare_exchange(
-                false, true, Ordering::Acquire, Ordering::Relaxed
-            ).is_err() {
+            while GIL_LOCKED
+                .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
+            {
                 std::hint::spin_loop();
             }
             *holder = Some(current_thread);
             true
         };
-        
+
         Self {
             acquired,
             prev_state: if acquired {
@@ -357,7 +363,7 @@ impl GilState {
             },
         }
     }
-    
+
     /// Release the GIL (like PyGILState_Release)
     pub fn release(self) {
         if self.acquired {
@@ -366,7 +372,7 @@ impl GilState {
             GIL_LOCKED.store(false, Ordering::Release);
         }
     }
-    
+
     /// Get the previous state
     pub fn prev_state(&self) -> PyGILState_STATE {
         self.prev_state
@@ -385,7 +391,7 @@ impl GilGuard {
             state: Some(GilState::ensure()),
         }
     }
-    
+
     /// Check if GIL is held
     pub fn is_held() -> bool {
         GIL_LOCKED.load(Ordering::Acquire)
@@ -419,7 +425,6 @@ impl Drop for AllowThreads {
         // Re-acquire GIL when dropped
     }
 }
-
 
 // =============================================================================
 // PyObject_* Functions
@@ -477,17 +482,17 @@ pub unsafe extern "C" fn PyObject_GetAttrString(
     if obj.is_null() || name.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     // Try tp_getattr first (old style)
     if let Some(getattr) = (*type_obj).tp_getattr {
         return getattr(obj, name as *mut c_char);
     }
-    
+
     // Would need to convert name to PyObject and use tp_getattro
     ptr::null_mut()
 }
@@ -502,26 +507,23 @@ pub unsafe extern "C" fn PyObject_SetAttrString(
     if obj.is_null() || name.is_null() {
         return -1;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return -1;
     }
-    
+
     // Try tp_setattr first (old style)
     if let Some(setattr) = (*type_obj).tp_setattr {
         return setattr(obj, name as *mut c_char, value);
     }
-    
+
     -1
 }
 
 /// Check if object has attribute
 #[no_mangle]
-pub unsafe extern "C" fn PyObject_HasAttrString(
-    obj: *mut PyObject,
-    name: *const c_char,
-) -> c_int {
+pub unsafe extern "C" fn PyObject_HasAttrString(obj: *mut PyObject, name: *const c_char) -> c_int {
     let attr = PyObject_GetAttrString(obj, name);
     if attr.is_null() {
         0
@@ -540,16 +542,16 @@ pub unsafe extern "C" fn PyObject_GetAttr(
     if obj.is_null() || name.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     if let Some(getattro) = (*type_obj).tp_getattro {
         return getattro(obj, name);
     }
-    
+
     ptr::null_mut()
 }
 
@@ -563,16 +565,16 @@ pub unsafe extern "C" fn PyObject_SetAttr(
     if obj.is_null() || name.is_null() {
         return -1;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return -1;
     }
-    
+
     if let Some(setattro) = (*type_obj).tp_setattro {
         return setattro(obj, name, value);
     }
-    
+
     -1
 }
 
@@ -586,16 +588,16 @@ pub unsafe extern "C" fn PyObject_Call(
     if callable.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*callable).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     if let Some(call) = (*type_obj).tp_call {
         return call(callable, args, kwargs);
     }
-    
+
     ptr::null_mut()
 }
 
@@ -605,16 +607,16 @@ pub unsafe extern "C" fn PyObject_Repr(obj: *mut PyObject) -> *mut PyObject {
     if obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     if let Some(repr) = (*type_obj).tp_repr {
         return repr(obj);
     }
-    
+
     ptr::null_mut()
 }
 
@@ -624,16 +626,16 @@ pub unsafe extern "C" fn PyObject_Str(obj: *mut PyObject) -> *mut PyObject {
     if obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     if let Some(str_fn) = (*type_obj).tp_str {
         return str_fn(obj);
     }
-    
+
     // Fall back to repr
     PyObject_Repr(obj)
 }
@@ -644,16 +646,16 @@ pub unsafe extern "C" fn PyObject_Hash(obj: *mut PyObject) -> isize {
     if obj.is_null() {
         return -1;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return -1;
     }
-    
+
     if let Some(hash) = (*type_obj).tp_hash {
         return hash(obj);
     }
-    
+
     // Default: use pointer as hash
     obj as isize
 }
@@ -664,7 +666,7 @@ pub unsafe extern "C" fn PyObject_IsTrue(obj: *mut PyObject) -> c_int {
     if obj.is_null() {
         return 0;
     }
-    
+
     // Would check __bool__ or __len__
     1
 }
@@ -679,23 +681,23 @@ pub unsafe extern "C" fn PyObject_RichCompare(
     if obj1.is_null() || obj2.is_null() {
         return ptr::null_mut();
     }
-    
+
     let type_obj = (*obj1).ob_type;
     if type_obj.is_null() {
         return ptr::null_mut();
     }
-    
+
     if let Some(richcompare) = (*type_obj).tp_richcompare {
         return richcompare(obj1, obj2, op);
     }
-    
+
     ptr::null_mut()
 }
 
 /// Rich comparison operators
 pub mod compare_ops {
     use std::ffi::c_int;
-    
+
     pub const Py_LT: c_int = 0;
     pub const Py_LE: c_int = 1;
     pub const Py_EQ: c_int = 2;
@@ -703,7 +705,6 @@ pub mod compare_ops {
     pub const Py_GT: c_int = 4;
     pub const Py_GE: c_int = 5;
 }
-
 
 // =============================================================================
 // Buffer Protocol Functions
@@ -719,17 +720,17 @@ pub unsafe extern "C" fn PyObject_GetBuffer(
     if obj.is_null() || view.is_null() {
         return -1;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return -1;
     }
-    
+
     let buffer_procs = (*type_obj).tp_as_buffer;
     if buffer_procs.is_null() {
         return -1;
     }
-    
+
     if let Some(getbuffer) = (*buffer_procs).bf_getbuffer {
         let result = getbuffer(obj, view, flags);
         if result == 0 {
@@ -739,7 +740,7 @@ pub unsafe extern "C" fn PyObject_GetBuffer(
         }
         return result;
     }
-    
+
     -1
 }
 
@@ -749,12 +750,12 @@ pub unsafe extern "C" fn PyBuffer_Release(view: *mut Py_buffer) {
     if view.is_null() {
         return;
     }
-    
+
     let obj = (*view).obj;
     if obj.is_null() {
         return;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if !type_obj.is_null() {
         let buffer_procs = (*type_obj).tp_as_buffer;
@@ -764,7 +765,7 @@ pub unsafe extern "C" fn PyBuffer_Release(view: *mut Py_buffer) {
             }
         }
     }
-    
+
     Py_DecRef(obj);
     (*view).obj = ptr::null_mut();
 }
@@ -775,17 +776,17 @@ pub unsafe extern "C" fn PyObject_CheckBuffer(obj: *mut PyObject) -> c_int {
     if obj.is_null() {
         return 0;
     }
-    
+
     let type_obj = (*obj).ob_type;
     if type_obj.is_null() {
         return 0;
     }
-    
+
     let buffer_procs = (*type_obj).tp_as_buffer;
     if buffer_procs.is_null() {
         return 0;
     }
-    
+
     if (*buffer_procs).bf_getbuffer.is_some() {
         1
     } else {
@@ -795,29 +796,26 @@ pub unsafe extern "C" fn PyObject_CheckBuffer(obj: *mut PyObject) -> c_int {
 
 /// Check if buffer is contiguous
 #[no_mangle]
-pub unsafe extern "C" fn PyBuffer_IsContiguous(
-    view: *const Py_buffer,
-    order: c_char,
-) -> c_int {
+pub unsafe extern "C" fn PyBuffer_IsContiguous(view: *const Py_buffer, order: c_char) -> c_int {
     if view.is_null() {
         return 0;
     }
-    
+
     let view = &*view;
-    
+
     // Simple case: 1D array is always contiguous
     if view.ndim <= 1 {
         return 1;
     }
-    
+
     // Check strides for contiguity
     if view.strides.is_null() {
         return 1; // No strides means C-contiguous
     }
-    
+
     let shape = std::slice::from_raw_parts(view.shape, view.ndim as usize);
     let strides = std::slice::from_raw_parts(view.strides, view.ndim as usize);
-    
+
     match order as u8 as char {
         'C' | 'c' => {
             // C-contiguous: last dimension has stride = itemsize
@@ -843,8 +841,9 @@ pub unsafe extern "C" fn PyBuffer_IsContiguous(
         }
         'A' | 'a' => {
             // Any contiguous
-            if PyBuffer_IsContiguous(view, b'C' as c_char) != 0 ||
-               PyBuffer_IsContiguous(view, b'F' as c_char) != 0 {
+            if PyBuffer_IsContiguous(view, b'C' as c_char) != 0
+                || PyBuffer_IsContiguous(view, b'F' as c_char) != 0
+            {
                 1
             } else {
                 0
@@ -890,7 +889,6 @@ pub extern "C" fn PyGILState_Check() -> c_int {
     }
 }
 
-
 // =============================================================================
 // Type Flags
 // =============================================================================
@@ -921,7 +919,7 @@ pub mod type_flags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_py_buffer_new() {
         let buf = Py_buffer::new();
@@ -929,7 +927,7 @@ mod tests {
         assert_eq!(buf.len, 0);
         assert_eq!(buf.ndim, 0);
     }
-    
+
     #[test]
     fn test_py_buffer_as_slice() {
         let data: Vec<i32> = vec![1, 2, 3, 4, 5];
@@ -938,24 +936,24 @@ mod tests {
         buf.len = (data.len() * std::mem::size_of::<i32>()) as isize;
         buf.itemsize = std::mem::size_of::<i32>() as isize;
         buf.readonly = 1;
-        
+
         unsafe {
             let slice: &[i32] = buf.as_slice().unwrap();
             assert_eq!(slice, &[1, 2, 3, 4, 5]);
         }
     }
-    
+
     #[test]
     fn test_gil_state() {
         // Ensure GIL
         let state = GilState::ensure();
         assert!(GilGuard::is_held());
-        
+
         // Release GIL
         state.release();
         assert!(!GilGuard::is_held());
     }
-    
+
     #[test]
     fn test_gil_guard() {
         {
@@ -965,24 +963,24 @@ mod tests {
         // GIL should be released when guard is dropped
         assert!(!GilGuard::is_held());
     }
-    
+
     #[test]
     fn test_gil_reentrant() {
         let state1 = GilState::ensure();
         assert_eq!(state1.prev_state(), PyGILState_STATE::PyGILState_UNLOCKED);
-        
+
         // Second ensure should see we already hold it
         let state2 = GilState::ensure();
         assert_eq!(state2.prev_state(), PyGILState_STATE::PyGILState_LOCKED);
-        
+
         // Release in reverse order
         state2.release(); // Should not actually release
         assert!(GilGuard::is_held());
-        
+
         state1.release(); // Should actually release
         assert!(!GilGuard::is_held());
     }
-    
+
     #[test]
     fn test_py_object_refcount() {
         let mut type_obj = PyTypeObject {
@@ -1020,20 +1018,20 @@ mod tests {
             tp_new: None,
             tp_free: None,
         };
-        
+
         let mut obj = PyObject::new(&mut type_obj);
-        
+
         unsafe {
             assert_eq!(Py_REFCNT(&obj), 1);
-            
+
             Py_IncRef(&mut obj);
             assert_eq!(Py_REFCNT(&obj), 2);
-            
+
             Py_DecRef(&mut obj);
             assert_eq!(Py_REFCNT(&obj), 1);
         }
     }
-    
+
     #[test]
     fn test_buffer_contiguous_1d() {
         let buf = Py_buffer {
@@ -1049,7 +1047,7 @@ mod tests {
             internal: ptr::null_mut(),
             obj: ptr::null_mut(),
         };
-        
+
         unsafe {
             assert_eq!(PyBuffer_IsContiguous(&buf, b'C' as c_char), 1);
             assert_eq!(PyBuffer_IsContiguous(&buf, b'F' as c_char), 1);

@@ -2,8 +2,8 @@
 
 use crate::opcodes::Opcode;
 use crate::{InterpreterError, InterpreterResult};
-use dx_py_core::pylist::PyValue;
 use dx_py_core::pyframe::PyFrame;
+use dx_py_core::pylist::PyValue;
 use std::sync::Arc;
 
 /// Bytecode dispatcher
@@ -19,36 +19,36 @@ pub struct Dispatcher {
 impl Dispatcher {
     /// Create a new dispatcher
     pub fn new(code: Vec<u8>, constants: Vec<PyValue>, names: Vec<String>) -> Self {
-        Self { code, constants, names }
+        Self {
+            code,
+            constants,
+            names,
+        }
     }
-    
+
     /// Execute bytecode in a frame
     pub fn execute(&self, frame: &mut PyFrame) -> InterpreterResult<PyValue> {
         loop {
             if frame.ip >= self.code.len() {
                 break;
             }
-            
+
             let opcode_byte = self.code[frame.ip];
             frame.ip += 1;
-            
-            let opcode = Opcode::from_byte(opcode_byte)
-                .ok_or_else(|| InterpreterError::Runtime(
-                    format!("Unknown opcode: 0x{:02x}", opcode_byte)
-                ))?;
-            
+
+            let opcode = Opcode::from_byte(opcode_byte).ok_or_else(|| {
+                InterpreterError::Runtime(format!("Unknown opcode: 0x{:02x}", opcode_byte))
+            })?;
+
             // Read argument if needed
             let arg = if opcode.has_arg() && frame.ip + 1 < self.code.len() {
-                let arg = u16::from_le_bytes([
-                    self.code[frame.ip],
-                    self.code[frame.ip + 1],
-                ]);
+                let arg = u16::from_le_bytes([self.code[frame.ip], self.code[frame.ip + 1]]);
                 frame.ip += 2;
                 Some(arg as usize)
             } else {
                 None
             };
-            
+
             match self.dispatch(frame, opcode, arg)? {
                 DispatchResult::Continue => continue,
                 DispatchResult::Return(value) => return Ok(value),
@@ -73,11 +73,11 @@ impl Dispatcher {
                 }
             }
         }
-        
+
         // Return None if we fall through
         Ok(PyValue::None)
     }
-    
+
     /// Dispatch a single opcode
     fn dispatch(
         &self,
@@ -88,7 +88,9 @@ impl Dispatcher {
         match opcode {
             // Stack operations
             Opcode::Nop => {}
-            Opcode::Pop => { frame.pop(); }
+            Opcode::Pop => {
+                frame.pop();
+            }
             Opcode::Dup => {
                 let top = frame.peek().clone();
                 frame.push(top);
@@ -123,46 +125,41 @@ impl Dispatcher {
                 frame.push(c);
                 frame.push(b);
             }
-            
+
             // Load operations
             Opcode::LoadConst => {
-                let idx = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "LOAD_CONST requires argument".into()
-                ))?;
-                let value = self.constants.get(idx)
-                    .cloned()
-                    .unwrap_or(PyValue::None);
+                let idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("LOAD_CONST requires argument".into())
+                })?;
+                let value = self.constants.get(idx).cloned().unwrap_or(PyValue::None);
                 frame.push(value);
             }
             Opcode::LoadFast => {
-                let idx = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "LOAD_FAST requires argument".into()
-                ))?;
+                let idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("LOAD_FAST requires argument".into())
+                })?;
                 let value = frame.get_local(idx).clone();
                 frame.push(value);
             }
             Opcode::LoadName | Opcode::LoadGlobal => {
-                let idx = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "LOAD_NAME requires argument".into()
-                ))?;
-                let name = self.names.get(idx)
-                    .ok_or_else(|| InterpreterError::NameError(
-                        format!("name index {} out of range", idx)
-                    ))?;
-                return Err(InterpreterError::NameError(
-                    format!("name '{}' is not defined", name)
-                ));
+                let idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("LOAD_NAME requires argument".into())
+                })?;
+                let name = self.names.get(idx).ok_or_else(|| {
+                    InterpreterError::NameError(format!("name index {} out of range", idx))
+                })?;
+                return Err(InterpreterError::NameError(format!("name '{}' is not defined", name)));
             }
-            
+
             // Store operations
             Opcode::StoreFast => {
-                let idx = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "STORE_FAST requires argument".into()
-                ))?;
+                let idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("STORE_FAST requires argument".into())
+                })?;
                 let value = frame.pop();
                 frame.set_local(idx, value);
             }
-            
+
             // Binary operations
             Opcode::BinaryAdd => {
                 let b = frame.pop();
@@ -200,7 +197,7 @@ impl Dispatcher {
                 let result = self.binary_mod(&a, &b)?;
                 frame.push(result);
             }
-            
+
             // Unary operations
             Opcode::UnaryNot => {
                 let a = frame.pop();
@@ -211,7 +208,7 @@ impl Dispatcher {
                 let result = self.unary_neg(&a)?;
                 frame.push(result);
             }
-            
+
             // Comparison operations
             Opcode::CompareEq => {
                 let b = frame.pop();
@@ -267,34 +264,33 @@ impl Dispatcher {
                 let a = frame.pop();
                 frame.push(PyValue::Bool(!self.compare_in(&a, &b)?));
             }
-            
+
             // Control flow
             Opcode::Jump => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "JUMP requires argument".into()
-                ))?;
+                let target =
+                    arg.ok_or_else(|| InterpreterError::Runtime("JUMP requires argument".into()))?;
                 frame.ip = target;
             }
             Opcode::JumpIfTrue => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "JUMP_IF_TRUE requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("JUMP_IF_TRUE requires argument".into())
+                })?;
                 if frame.peek().to_bool() {
                     frame.ip = target;
                 }
             }
             Opcode::JumpIfFalse => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "JUMP_IF_FALSE requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("JUMP_IF_FALSE requires argument".into())
+                })?;
                 if !frame.peek().to_bool() {
                     frame.ip = target;
                 }
             }
             Opcode::JumpIfTrueOrPop => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "JUMP_IF_TRUE_OR_POP requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("JUMP_IF_TRUE_OR_POP requires argument".into())
+                })?;
                 if frame.peek().to_bool() {
                     frame.ip = target;
                 } else {
@@ -302,9 +298,9 @@ impl Dispatcher {
                 }
             }
             Opcode::JumpIfFalseOrPop => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "JUMP_IF_FALSE_OR_POP requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("JUMP_IF_FALSE_OR_POP requires argument".into())
+                })?;
                 if !frame.peek().to_bool() {
                     frame.ip = target;
                 } else {
@@ -312,18 +308,18 @@ impl Dispatcher {
                 }
             }
             Opcode::PopJumpIfTrue => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "POP_JUMP_IF_TRUE requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("POP_JUMP_IF_TRUE requires argument".into())
+                })?;
                 let value = frame.pop();
                 if value.to_bool() {
                     frame.ip = target;
                 }
             }
             Opcode::PopJumpIfFalse => {
-                let target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "POP_JUMP_IF_FALSE requires argument".into()
-                ))?;
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("POP_JUMP_IF_FALSE requires argument".into())
+                })?;
                 let value = frame.pop();
                 if !value.to_bool() {
                     frame.ip = target;
@@ -333,7 +329,7 @@ impl Dispatcher {
                 let value = frame.pop();
                 return Ok(DispatchResult::Return(value));
             }
-            
+
             // Generator operations
             Opcode::Yield => {
                 // YIELD_VALUE: Pop TOS and yield it
@@ -343,9 +339,9 @@ impl Dispatcher {
             Opcode::YieldFrom => {
                 // YIELD_FROM: Delegate to a subiterator
                 // arg is the jump target for when the subiterator is exhausted
-                let _target = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "YIELD_FROM requires argument".into()
-                ))?;
+                let _target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("YIELD_FROM requires argument".into())
+                })?;
                 let value = frame.pop();
                 // For now, just yield the value - full implementation requires
                 // tracking the subiterator state
@@ -369,38 +365,34 @@ impl Dispatcher {
                 // For now, just push the object back
                 frame.push(obj);
             }
-            
+
             // Object creation
             Opcode::BuildTuple => {
-                let count = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "BUILD_TUPLE requires argument".into()
-                ))?;
+                let count = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("BUILD_TUPLE requires argument".into())
+                })?;
                 let mut items = Vec::with_capacity(count);
                 for _ in 0..count {
                     items.push(frame.pop());
                 }
                 items.reverse();
-                frame.push(PyValue::Tuple(Arc::new(
-                    dx_py_core::PyTuple::from_values(items)
-                )));
+                frame.push(PyValue::Tuple(Arc::new(dx_py_core::PyTuple::from_values(items))));
             }
             Opcode::BuildList => {
-                let count = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "BUILD_LIST requires argument".into()
-                ))?;
+                let count = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("BUILD_LIST requires argument".into())
+                })?;
                 let mut items = Vec::with_capacity(count);
                 for _ in 0..count {
                     items.push(frame.pop());
                 }
                 items.reverse();
-                frame.push(PyValue::List(Arc::new(
-                    dx_py_core::PyList::from_values(items)
-                )));
+                frame.push(PyValue::List(Arc::new(dx_py_core::PyList::from_values(items))));
             }
             Opcode::BuildDict => {
-                let count = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "BUILD_DICT requires argument".into()
-                ))?;
+                let count = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("BUILD_DICT requires argument".into())
+                })?;
                 let dict = Arc::new(dx_py_core::PyDict::new());
                 // Pop key-value pairs (value first, then key)
                 let mut pairs = Vec::with_capacity(count);
@@ -415,15 +407,13 @@ impl Dispatcher {
                     let py_key = match key {
                         PyValue::Str(s) => PyKey::Str(s),
                         PyValue::Int(i) => PyKey::Int(i),
-                        _ => return Err(InterpreterError::TypeError(
-                            "unhashable type".into()
-                        )),
+                        _ => return Err(InterpreterError::TypeError("unhashable type".into())),
                     };
                     dict.setitem(py_key, value);
                 }
                 frame.push(PyValue::Dict(dict));
             }
-            
+
             // Subscript operations
             Opcode::BinarySubscr => {
                 let index = frame.pop();
@@ -437,7 +427,7 @@ impl Dispatcher {
                 let value = frame.pop();
                 self.store_subscript(&container, &index, value)?;
             }
-            
+
             // More binary operations
             Opcode::BinaryPow => {
                 let b = frame.pop();
@@ -475,7 +465,7 @@ impl Dispatcher {
                 let result = self.binary_xor(&a, &b)?;
                 frame.push(result);
             }
-            
+
             // Unary operations
             Opcode::UnaryPos => {
                 let a = frame.pop();
@@ -487,20 +477,20 @@ impl Dispatcher {
                 let result = self.unary_invert(&a)?;
                 frame.push(result);
             }
-            
+
             // Exception handling
             Opcode::SetupExcept => {
                 // SETUP_EXCEPT: Push an except block onto the block stack
-                let handler = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "SETUP_EXCEPT requires argument".into()
-                ))?;
+                let handler = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("SETUP_EXCEPT requires argument".into())
+                })?;
                 frame.push_block(dx_py_core::pyframe::BlockType::Except, handler);
             }
             Opcode::SetupFinally => {
                 // SETUP_FINALLY: Push a finally block onto the block stack
-                let handler = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "SETUP_FINALLY requires argument".into()
-                ))?;
+                let handler = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("SETUP_FINALLY requires argument".into())
+                })?;
                 frame.push_block(dx_py_core::pyframe::BlockType::Finally, handler);
             }
             Opcode::PopExcept => {
@@ -524,7 +514,7 @@ impl Dispatcher {
                     0 => {
                         // Re-raise the current exception (not implemented yet)
                         return Err(InterpreterError::Runtime(
-                            "bare raise not in exception handler".into()
+                            "bare raise not in exception handler".into(),
                         ));
                     }
                     1 => {
@@ -537,9 +527,10 @@ impl Dispatcher {
                         frame.pop()
                     }
                     _ => {
-                        return Err(InterpreterError::Runtime(
-                            format!("invalid RAISE_VARARGS argument: {}", argc)
-                        ));
+                        return Err(InterpreterError::Runtime(format!(
+                            "invalid RAISE_VARARGS argument: {}",
+                            argc
+                        )));
                     }
                 };
                 return Ok(DispatchResult::Exception(exc));
@@ -564,20 +555,18 @@ impl Dispatcher {
                 let exc_type = frame.pop();
                 let exc = frame.peek();
                 let matches = match (exc, &exc_type) {
-                    (PyValue::Exception(e), PyValue::Str(type_name)) => {
-                        e.is_instance(type_name)
-                    }
+                    (PyValue::Exception(e), PyValue::Str(type_name)) => e.is_instance(type_name),
                     _ => false,
                 };
                 frame.push(PyValue::Bool(matches));
             }
-            
+
             // Context managers
             Opcode::SetupWith => {
                 // SETUP_WITH: Set up a with block
-                let handler = arg.ok_or_else(|| InterpreterError::Runtime(
-                    "SETUP_WITH requires argument".into()
-                ))?;
+                let handler = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("SETUP_WITH requires argument".into())
+                })?;
                 frame.push_block(dx_py_core::pyframe::BlockType::With, handler);
             }
             Opcode::BeforeWith => {
@@ -590,18 +579,19 @@ impl Dispatcher {
                 // For now, just pop the exception and push False (don't suppress)
                 frame.push(PyValue::Bool(false));
             }
-            
+
             // Not yet implemented
             _ => {
-                return Err(InterpreterError::Runtime(
-                    format!("Opcode {:?} not implemented", opcode)
-                ));
+                return Err(InterpreterError::Runtime(format!(
+                    "Opcode {:?} not implemented",
+                    opcode
+                )));
             }
         }
-        
+
         Ok(DispatchResult::Continue)
     }
-    
+
     // Binary operation helpers
     fn binary_add(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
@@ -616,11 +606,12 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for +: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_sub(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x - y)),
@@ -629,11 +620,12 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x - *y as f64)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for -: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_mul(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x * y)),
@@ -649,11 +641,12 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for *: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_div(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -686,11 +679,12 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for /: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_floordiv(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -702,11 +696,12 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for //: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_mod(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -718,21 +713,23 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for %: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn unary_neg(&self, a: &PyValue) -> InterpreterResult<PyValue> {
         match a {
             PyValue::Int(x) => Ok(PyValue::Int(-x)),
             PyValue::Float(x) => Ok(PyValue::Float(-x)),
             _ => Err(InterpreterError::TypeError(format!(
-                "bad operand type for unary -: '{}'", a.type_name()
+                "bad operand type for unary -: '{}'",
+                a.type_name()
             ))),
         }
     }
-    
+
     fn compare_eq(&self, a: &PyValue, b: &PyValue) -> bool {
         match (a, b) {
             (PyValue::None, PyValue::None) => true,
@@ -745,7 +742,7 @@ impl Dispatcher {
             _ => false,
         }
     }
-    
+
     fn compare_lt(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<bool> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(x < y),
@@ -755,11 +752,12 @@ impl Dispatcher {
             (PyValue::Str(x), PyValue::Str(y)) => Ok(x < y),
             _ => Err(InterpreterError::TypeError(format!(
                 "'<' not supported between '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn compare_is(&self, a: &PyValue, b: &PyValue) -> bool {
         match (a, b) {
             (PyValue::None, PyValue::None) => true,
@@ -768,7 +766,7 @@ impl Dispatcher {
             _ => std::ptr::eq(a as *const _, b as *const _),
         }
     }
-    
+
     fn compare_in(&self, item: &PyValue, container: &PyValue) -> InterpreterResult<bool> {
         match container {
             PyValue::Str(s) => {
@@ -798,7 +796,7 @@ impl Dispatcher {
             ))),
         }
     }
-    
+
     fn subscript(&self, container: &PyValue, index: &PyValue) -> InterpreterResult<PyValue> {
         match container {
             PyValue::List(list) => {
@@ -813,7 +811,7 @@ impl Dispatcher {
             }
             PyValue::Tuple(tuple) => {
                 if let PyValue::Int(i) = index {
-                    tuple.getitem(*i).map_err(InterpreterError::Core)
+                    tuple.getitem(*i).map_err(InterpreterError::RuntimeError)
                 } else {
                     Err(InterpreterError::TypeError(format!(
                         "tuple indices must be integers, not {}",
@@ -853,8 +851,13 @@ impl Dispatcher {
             ))),
         }
     }
-    
-    fn store_subscript(&self, container: &PyValue, index: &PyValue, value: PyValue) -> InterpreterResult<()> {
+
+    fn store_subscript(
+        &self,
+        container: &PyValue,
+        index: &PyValue,
+        value: PyValue,
+    ) -> InterpreterResult<()> {
         match container {
             PyValue::List(list) => {
                 if let PyValue::Int(i) = index {
@@ -882,7 +885,7 @@ impl Dispatcher {
             ))),
         }
     }
-    
+
     fn binary_pow(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -897,11 +900,12 @@ impl Dispatcher {
             (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x.powi(*y as i32))),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for **: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_lshift(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -913,11 +917,12 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for <<: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_rshift(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => {
@@ -929,60 +934,66 @@ impl Dispatcher {
             }
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for >>: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_and(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x & y)),
             (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x && *y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for &: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_or(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x | y)),
             (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x || *y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for |: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn binary_xor(&self, a: &PyValue, b: &PyValue) -> InterpreterResult<PyValue> {
         match (a, b) {
             (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x ^ y)),
             (PyValue::Bool(x), PyValue::Bool(y)) => Ok(PyValue::Bool(*x ^ *y)),
             _ => Err(InterpreterError::TypeError(format!(
                 "unsupported operand type(s) for ^: '{}' and '{}'",
-                a.type_name(), b.type_name()
+                a.type_name(),
+                b.type_name()
             ))),
         }
     }
-    
+
     fn unary_pos(&self, a: &PyValue) -> InterpreterResult<PyValue> {
         match a {
             PyValue::Int(x) => Ok(PyValue::Int(*x)),
             PyValue::Float(x) => Ok(PyValue::Float(*x)),
             _ => Err(InterpreterError::TypeError(format!(
-                "bad operand type for unary +: '{}'", a.type_name()
+                "bad operand type for unary +: '{}'",
+                a.type_name()
             ))),
         }
     }
-    
+
     fn unary_invert(&self, a: &PyValue) -> InterpreterResult<PyValue> {
         match a {
             PyValue::Int(x) => Ok(PyValue::Int(!x)),
             PyValue::Bool(x) => Ok(PyValue::Int(if *x { -2 } else { -1 })),
             _ => Err(InterpreterError::TypeError(format!(
-                "bad operand type for unary ~: '{}'", a.type_name()
+                "bad operand type for unary ~: '{}'",
+                a.type_name()
             ))),
         }
     }
@@ -999,8 +1010,8 @@ enum DispatchResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dx_py_core::pyfunction::{PyFunction, CodeRef, Parameter};
-    
+    use dx_py_core::pyfunction::{CodeRef, PyFunction};
+
     fn make_frame() -> PyFrame {
         let func = Arc::new(PyFunction::new(
             "test",
@@ -1015,47 +1026,55 @@ mod tests {
         ));
         PyFrame::new(func, None)
     }
-    
+
     #[test]
     fn test_binary_add() {
         let dispatcher = Dispatcher::new(
             vec![
-                Opcode::LoadConst as u8, 0, 0,  // Load 10
-                Opcode::LoadConst as u8, 1, 0,  // Load 20
-                Opcode::BinaryAdd as u8,        // Add
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load 10
+                Opcode::LoadConst as u8,
+                1,
+                0,                       // Load 20
+                Opcode::BinaryAdd as u8, // Add
             ],
             vec![PyValue::Int(10), PyValue::Int(20)],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         let result = dispatcher.execute(&mut frame).unwrap();
-        
-        if let PyValue::Int(v) = result {
+
+        if let PyValue::Int(_v) = result {
             // Result should be on stack, but we return None at end
             // Let's check the stack instead
         }
-        
+
         // Actually the result is left on stack, and we return None
         // Let's verify the stack has the result
         assert_eq!(frame.stack_depth(), 1);
     }
-    
+
     #[test]
     fn test_comparison() {
         let dispatcher = Dispatcher::new(
             vec![
-                Opcode::LoadConst as u8, 0, 0,  // Load 10
-                Opcode::LoadConst as u8, 1, 0,  // Load 20
-                Opcode::CompareLt as u8,        // 10 < 20
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load 10
+                Opcode::LoadConst as u8,
+                1,
+                0,                       // Load 20
+                Opcode::CompareLt as u8, // 10 < 20
             ],
             vec![PyValue::Int(10), PyValue::Int(20)],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         dispatcher.execute(&mut frame).unwrap();
-        
+
         // Check result on stack
         if let PyValue::Bool(b) = frame.peek() {
             assert!(*b); // 10 < 20 is true
@@ -1063,89 +1082,107 @@ mod tests {
             panic!("Expected Bool");
         }
     }
-    
+
     #[test]
     fn test_yield() {
         let dispatcher = Dispatcher::new(
             vec![
-                Opcode::LoadConst as u8, 0, 0,  // Load 42
-                Opcode::Yield as u8,            // Yield 42
+                Opcode::LoadConst as u8,
+                0,
+                0,                   // Load 42
+                Opcode::Yield as u8, // Yield 42
             ],
             vec![PyValue::Int(42)],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         let result = dispatcher.execute(&mut frame).unwrap();
-        
+
         // Yield should return the yielded value
         if let PyValue::Int(v) = result {
             assert_eq!(v, 42);
         } else {
             panic!("Expected Int(42), got {:?}", result);
         }
-        
+
         // Frame IP should be after the yield instruction
         assert_eq!(frame.ip, 4); // LoadConst(3) + Yield(1)
     }
-    
+
     #[test]
     fn test_return() {
         let dispatcher = Dispatcher::new(
             vec![
-                Opcode::LoadConst as u8, 0, 0,  // Load 100
-                Opcode::Return as u8,           // Return 100
+                Opcode::LoadConst as u8,
+                0,
+                0,                    // Load 100
+                Opcode::Return as u8, // Return 100
             ],
             vec![PyValue::Int(100)],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         let result = dispatcher.execute(&mut frame).unwrap();
-        
+
         if let PyValue::Int(v) = result {
             assert_eq!(v, 100);
         } else {
             panic!("Expected Int(100)");
         }
     }
-    
+
     #[test]
     fn test_exception_raise() {
         use dx_py_core::pyexception::PyException;
-        
+
         let exc = PyException::new("ValueError", "test error");
         let dispatcher = Dispatcher::new(
             vec![
-                Opcode::LoadConst as u8, 0, 0,  // Load exception
-                Opcode::Raise as u8, 1, 0,      // Raise with 1 arg
+                Opcode::LoadConst as u8,
+                0,
+                0, // Load exception
+                Opcode::Raise as u8,
+                1,
+                0, // Raise with 1 arg
             ],
             vec![PyValue::Exception(Arc::new(exc))],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         let result = dispatcher.execute(&mut frame);
-        
+
         // Should return an Exception error
         assert!(matches!(result, Err(crate::InterpreterError::Exception(_))));
     }
-    
+
     #[test]
     fn test_exception_handler() {
         use dx_py_core::pyexception::PyException;
-        
+
         let exc = PyException::new("ValueError", "test error");
         let dispatcher = Dispatcher::new(
             vec![
                 // Setup except handler at offset 12
-                Opcode::SetupExcept as u8, 12, 0,  // 0-2: Setup handler at 12
-                Opcode::LoadConst as u8, 0, 0,     // 3-5: Load exception
-                Opcode::Raise as u8, 1, 0,         // 6-8: Raise
-                Opcode::LoadConst as u8, 1, 0,     // 9-11: Load 999 (skipped)
+                Opcode::SetupExcept as u8,
+                12,
+                0, // 0-2: Setup handler at 12
+                Opcode::LoadConst as u8,
+                0,
+                0, // 3-5: Load exception
+                Opcode::Raise as u8,
+                1,
+                0, // 6-8: Raise
+                Opcode::LoadConst as u8,
+                1,
+                0, // 9-11: Load 999 (skipped)
                 // Handler starts here (offset 12)
-                Opcode::LoadConst as u8, 2, 0,     // 12-14: Load 42
-                Opcode::Return as u8,              // 15: Return
+                Opcode::LoadConst as u8,
+                2,
+                0,                    // 12-14: Load 42
+                Opcode::Return as u8, // 15: Return
             ],
             vec![
                 PyValue::Exception(Arc::new(exc)),
@@ -1154,10 +1191,10 @@ mod tests {
             ],
             vec![],
         );
-        
+
         let mut frame = make_frame();
         let result = dispatcher.execute(&mut frame).unwrap();
-        
+
         // Should have jumped to handler and returned 42
         // Note: The exception is pushed onto the stack, so we need to handle that
         // For now, just verify we didn't get an error

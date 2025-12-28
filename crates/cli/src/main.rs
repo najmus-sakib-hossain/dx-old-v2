@@ -16,7 +16,10 @@ use commands::{
     cache::CacheCommands,
     config::ConfigCommands, 
     dxm::DxmCommands,
-    forge::ForgeCommands, 
+    font::FontCommands,
+    forge::ForgeCommands,
+    icon::IconCommands,
+    media::MediaCommands,
     tools::ToolsCommands
 };
 
@@ -58,6 +61,18 @@ enum Commands {
     /// DX Markdown commands (convert, render, validate, tokens, optimize)
     #[command(subcommand)]
     Dxm(DxmCommands),
+
+    /// Icon commands (search, list, get, component, stats)
+    #[command(subcommand)]
+    Icon(IconCommands),
+
+    /// Font commands (search, download, list, info, providers, health)
+    #[command(subcommand)]
+    Font(FontCommands),
+
+    /// Media commands (search, download, providers, tools, process, scrape)
+    #[command(subcommand)]
+    Media(MediaCommands),
 
     /// Create a new DX project
     New {
@@ -128,6 +143,9 @@ async fn main() -> Result<()> {
         Commands::Config(cmd) => cmd.execute().await,
         Commands::Cache(cmd) => cmd.execute().await,
         Commands::Dxm(cmd) => cmd.execute().await,
+        Commands::Icon(cmd) => cmd.execute().await,
+        Commands::Font(cmd) => cmd.execute().await,
+        Commands::Media(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

@@ -27,6 +27,7 @@ use std::sync::Arc;
 const INDEX_HEADER_SIZE: usize = 64;
 const INDEX_ENTRY_SIZE: usize = 40; // hash(16) + offset(8) + size(8) + flags(8)
 const INITIAL_INDEX_SIZE: usize = 1024; // Start with 1K entries
+#[allow(dead_code)]
 const MAX_INDEX_SIZE: usize = 1024 * 1024; // Max 1M entries
 
 /// Store index header (properly aligned)
@@ -63,9 +64,11 @@ impl Default for IndexEntry {
 
 /// Content-addressed package store
 pub struct DxpStore {
+    #[allow(dead_code)]
     root: PathBuf,
     index_path: PathBuf,
     packages_path: PathBuf,
+    #[allow(dead_code)]
     cache_path: PathBuf,
     index: Arc<RwLock<StoreIndex>>,
     lru_cache: Arc<RwLock<LruCache>>,

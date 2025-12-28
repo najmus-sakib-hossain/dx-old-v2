@@ -1,7 +1,7 @@
 //! Deoptimization handler for JIT bailout
 
-use dx_py_jit::compiler::{FunctionId, ValueLocation};
 use dashmap::DashMap;
+use dx_py_jit::compiler::{FunctionId, ValueLocation};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Deoptimization information for a code address
@@ -60,43 +60,43 @@ impl DeoptHandler {
             ],
         }
     }
-    
+
     /// Register a deoptimization point
     pub fn register(&self, code_addr: usize, info: DeoptInfo) {
         self.deopt_info.insert(code_addr, info);
     }
-    
+
     /// Handle a deoptimization
     ///
     /// Returns the deopt info if found, None otherwise.
     pub fn deoptimize(&self, deopt_point: usize) -> Option<DeoptInfo> {
         let info = self.deopt_info.get(&deopt_point)?.clone();
-        
+
         // Update statistics
         self.deopt_count.fetch_add(1, Ordering::Relaxed);
         let reason_idx = info.reason as usize;
         if reason_idx < self.reason_counts.len() {
             self.reason_counts[reason_idx].fetch_add(1, Ordering::Relaxed);
         }
-        
+
         Some(info)
     }
-    
+
     /// Get deopt info without triggering deoptimization
     pub fn get_info(&self, deopt_point: usize) -> Option<DeoptInfo> {
         self.deopt_info.get(&deopt_point).map(|r| r.clone())
     }
-    
+
     /// Remove deopt points for a function
     pub fn remove_function(&self, func_id: FunctionId) {
         self.deopt_info.retain(|_, info| info.func_id != func_id);
     }
-    
+
     /// Get total deoptimization count
     pub fn total_deopts(&self) -> u64 {
         self.deopt_count.load(Ordering::Relaxed)
     }
-    
+
     /// Get deoptimization count by reason
     pub fn deopts_by_reason(&self, reason: DeoptReason) -> u64 {
         let idx = reason as usize;
@@ -106,7 +106,7 @@ impl DeoptHandler {
             0
         }
     }
-    
+
     /// Get all deopt statistics
     pub fn get_stats(&self) -> DeoptStats {
         DeoptStats {
@@ -119,7 +119,7 @@ impl DeoptHandler {
             unknown: self.reason_counts[5].load(Ordering::Relaxed),
         }
     }
-    
+
     /// Clear all deopt points
     pub fn clear(&self) {
         self.deopt_info.clear();
@@ -167,9 +167,15 @@ impl DeoptFrame {
             stack: Vec::new(),
         }
     }
-    
+
     /// Restore a value from a location
-    pub fn restore_value(&mut self, location: &ValueLocation, registers: &[u64], stack: &[u64], constants: &[u64]) {
+    pub fn restore_value(
+        &mut self,
+        location: &ValueLocation,
+        registers: &[u64],
+        stack: &[u64],
+        constants: &[u64],
+    ) {
         let value = match location {
             ValueLocation::Register(reg) => registers.get(*reg as usize).copied().unwrap_or(0),
             ValueLocation::Stack(offset) => {
@@ -181,7 +187,7 @@ impl DeoptFrame {
             }
             ValueLocation::Constant(idx) => constants.get(*idx as usize).copied().unwrap_or(0),
         };
-        
+
         self.locals.push(value);
     }
 }
@@ -189,83 +195,95 @@ impl DeoptFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_deopt_handler() {
         let handler = DeoptHandler::new();
-        
+
         let info = DeoptInfo {
             func_id: FunctionId(1),
             bytecode_offset: 42,
             value_locations: vec![ValueLocation::Register(0)],
             reason: DeoptReason::TypeGuardFailed,
         };
-        
+
         handler.register(0x1000, info.clone());
-        
+
         let result = handler.deoptimize(0x1000);
         assert!(result.is_some());
-        
+
         let deopt_info = result.unwrap();
         assert_eq!(deopt_info.func_id, FunctionId(1));
         assert_eq!(deopt_info.bytecode_offset, 42);
         assert_eq!(deopt_info.reason, DeoptReason::TypeGuardFailed);
-        
+
         assert_eq!(handler.total_deopts(), 1);
         assert_eq!(handler.deopts_by_reason(DeoptReason::TypeGuardFailed), 1);
     }
-    
+
     #[test]
     fn test_deopt_stats() {
         let handler = DeoptHandler::new();
-        
+
         // Register and trigger various deopts
         for i in 0..5 {
-            handler.register(i, DeoptInfo {
-                func_id: FunctionId(1),
-                bytecode_offset: 0,
-                value_locations: vec![],
-                reason: DeoptReason::TypeGuardFailed,
-            });
+            handler.register(
+                i,
+                DeoptInfo {
+                    func_id: FunctionId(1),
+                    bytecode_offset: 0,
+                    value_locations: vec![],
+                    reason: DeoptReason::TypeGuardFailed,
+                },
+            );
             handler.deoptimize(i);
         }
-        
+
         for i in 5..8 {
-            handler.register(i, DeoptInfo {
-                func_id: FunctionId(1),
-                bytecode_offset: 0,
-                value_locations: vec![],
-                reason: DeoptReason::Overflow,
-            });
+            handler.register(
+                i,
+                DeoptInfo {
+                    func_id: FunctionId(1),
+                    bytecode_offset: 0,
+                    value_locations: vec![],
+                    reason: DeoptReason::Overflow,
+                },
+            );
             handler.deoptimize(i);
         }
-        
+
         let stats = handler.get_stats();
         assert_eq!(stats.total, 8);
         assert_eq!(stats.type_guard_failed, 5);
         assert_eq!(stats.overflow, 3);
     }
-    
+
     #[test]
     fn test_remove_function() {
         let handler = DeoptHandler::new();
-        
-        handler.register(0x1000, DeoptInfo {
-            func_id: FunctionId(1),
-            bytecode_offset: 0,
-            value_locations: vec![],
-            reason: DeoptReason::Unknown,
-        });
-        
-        handler.register(0x2000, DeoptInfo {
-            func_id: FunctionId(2),
-            bytecode_offset: 0,
-            value_locations: vec![],
-            reason: DeoptReason::Unknown,
-        });
-        
+
+        handler.register(
+            0x1000,
+            DeoptInfo {
+                func_id: FunctionId(1),
+                bytecode_offset: 0,
+                value_locations: vec![],
+                reason: DeoptReason::Unknown,
+            },
+        );
+
+        handler.register(
+            0x2000,
+            DeoptInfo {
+                func_id: FunctionId(2),
+                bytecode_offset: 0,
+                value_locations: vec![],
+                reason: DeoptReason::Unknown,
+            },
+        );
+
         handler.remove_function(FunctionId(1));
-        
+
         assert!(handler.get_info(0x1000).is_none());
         assert!(handler.get_info(0x2000).is_some());
     }

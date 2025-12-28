@@ -97,14 +97,7 @@ impl KqueueReactor {
         }];
 
         let ret = unsafe {
-            libc::kevent(
-                self.kq,
-                changelist.as_ptr(),
-                1,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null(),
-            )
+            libc::kevent(self.kq, changelist.as_ptr(), 1, std::ptr::null_mut(), 0, std::ptr::null())
         };
 
         if ret < 0 {
@@ -176,9 +169,7 @@ impl KqueueReactor {
 
     /// Process a completion for an accept operation.
     fn complete_accept(&mut self, user_data: u64, op: &PendingKqueueOp) -> Completion {
-        let result = unsafe {
-            libc::accept(op.fd, std::ptr::null_mut(), std::ptr::null_mut())
-        };
+        let result = unsafe { libc::accept(op.fd, std::ptr::null_mut(), std::ptr::null_mut()) };
 
         if result >= 0 {
             Completion::success(user_data, result as usize)
@@ -197,7 +188,9 @@ impl Reactor for KqueueReactor {
         let user_data = op.user_data();
 
         match &op {
-            IoOperation::Read { fd, buf, offset, .. } => {
+            IoOperation::Read {
+                fd, buf, offset, ..
+            } => {
                 self.register_event(
                     *fd,
                     libc::EVFILT_READ,
@@ -215,7 +208,9 @@ impl Reactor for KqueueReactor {
                 );
             }
 
-            IoOperation::Write { fd, buf, offset, .. } => {
+            IoOperation::Write {
+                fd, buf, offset, ..
+            } => {
                 self.register_event(
                     *fd,
                     libc::EVFILT_WRITE,
@@ -233,7 +228,9 @@ impl Reactor for KqueueReactor {
                 );
             }
 
-            IoOperation::Pread { fd, buf, offset, .. } => {
+            IoOperation::Pread {
+                fd, buf, offset, ..
+            } => {
                 self.register_event(
                     *fd,
                     libc::EVFILT_READ,
@@ -251,7 +248,9 @@ impl Reactor for KqueueReactor {
                 );
             }
 
-            IoOperation::Pwrite { fd, buf, offset, .. } => {
+            IoOperation::Pwrite {
+                fd, buf, offset, ..
+            } => {
                 self.register_event(
                     *fd,
                     libc::EVFILT_WRITE,
@@ -494,14 +493,7 @@ impl Reactor for KqueueReactor {
         }];
 
         let ret = unsafe {
-            libc::kevent(
-                self.kq,
-                changelist.as_ptr(),
-                1,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null(),
-            )
+            libc::kevent(self.kq, changelist.as_ptr(), 1, std::ptr::null_mut(), 0, std::ptr::null())
         };
 
         if ret < 0 {
