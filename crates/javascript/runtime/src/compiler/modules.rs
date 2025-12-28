@@ -446,39 +446,137 @@ impl ModuleResolver {
             ModuleType::CommonJS
         };
 
-        // Parse and compile
-        // TODO: Actual compilation
+        // Extract dependencies using AST-based parsing
+        let dependencies = match module_type {
+            ModuleType::ESModule => {
+                ESModuleParser::extract_imports(&content)
+                    .into_iter()
+                    .filter(|imp| !imp.is_type_only) // Skip type-only imports
+                    .map(|imp| imp.specifier)
+                    .collect()
+            }
+            ModuleType::CommonJS => {
+                CommonJSParser::extract_requires(&content)
+            }
+            ModuleType::JSON => Vec::new(),
+        };
+
+        // Extract exports using AST-based parsing
+        let export_statements = match module_type {
+            ModuleType::ESModule => ESModuleParser::extract_exports(&content),
+            ModuleType::CommonJS => Vec::new(), // CommonJS exports are dynamic
+            ModuleType::JSON => vec![ExportStatement { name: "default".to_string(), is_default: true }],
+        };
+        
+        let mut exports = HashMap::new();
+        for (i, export) in export_statements.iter().enumerate() {
+            exports.insert(export.name.clone(), i);
+        }
+
         let module = Module {
             path: path.clone(),
             module_type,
-            exports: HashMap::new(),
-            dependencies: Vec::new(),
+            exports,
+            dependencies,
         };
 
         Ok(module)
     }
 }
 
-/// ES Module parser
+/// ES Module parser using OXC AST
 pub struct ESModuleParser;
 
 impl ESModuleParser {
-    /// Extract imports from source
+    /// Extract imports from source using proper AST parsing
     pub fn extract_imports(source: &str) -> Vec<ImportStatement> {
+        let allocator = oxc_allocator::Allocator::default();
+        let source_type = oxc_span::SourceType::default().with_module(true);
+        let parsed = oxc_parser::Parser::new(&allocator, source, source_type).parse();
+        
+        if !parsed.errors.is_empty() {
+            // Fall back to simple parsing on error
+            return Self::extract_imports_simple(source);
+        }
+        
+        let mut imports = Vec::new();
+        
+        for stmt in &parsed.program.body {
+            match stmt {
+                oxc_ast::ast::Statement::ImportDeclaration(import_decl) => {
+                    let specifier = import_decl.source.value.to_string();
+                    let mut import_names = Vec::new();
+                    
+                    // Collect imported names
+                    if let Some(specifiers) = &import_decl.specifiers {
+                        for spec in specifiers {
+                            match spec {
+                                oxc_ast::ast::ImportDeclarationSpecifier::ImportSpecifier(s) => {
+                                    import_names.push(s.local.name.to_string());
+                                }
+                                oxc_ast::ast::ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
+                                    import_names.push(s.local.name.to_string());
+                                }
+                                oxc_ast::ast::ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => {
+                                    import_names.push(format!("* as {}", s.local.name));
+                                }
+                            }
+                        }
+                    }
+                    
+                    imports.push(ImportStatement {
+                        specifier,
+                        imports: import_names,
+                        is_type_only: import_decl.import_kind.is_type(),
+                    });
+                }
+                oxc_ast::ast::Statement::ExportNamedDeclaration(export_decl) => {
+                    // Handle re-exports: export { foo } from 'bar'
+                    if let Some(source) = &export_decl.source {
+                        let specifier = source.value.to_string();
+                        let mut import_names = Vec::new();
+                        
+                        for spec in &export_decl.specifiers {
+                            import_names.push(spec.local.name().to_string());
+                        }
+                        
+                        imports.push(ImportStatement {
+                            specifier,
+                            imports: import_names,
+                            is_type_only: export_decl.export_kind.is_type(),
+                        });
+                    }
+                }
+                oxc_ast::ast::Statement::ExportAllDeclaration(export_all) => {
+                    // Handle: export * from 'bar'
+                    let specifier = export_all.source.value.to_string();
+                    imports.push(ImportStatement {
+                        specifier,
+                        imports: vec!["*".to_string()],
+                        is_type_only: export_all.export_kind.is_type(),
+                    });
+                }
+                _ => {}
+            }
+        }
+        
+        imports
+    }
+    
+    /// Simple fallback import extraction (for when AST parsing fails)
+    fn extract_imports_simple(source: &str) -> Vec<ImportStatement> {
         let mut imports = Vec::new();
 
-        // Simple regex-like parsing
         for line in source.lines() {
             let trimmed = line.trim();
             if trimmed.starts_with("import ") {
-                // Parse import statement
-                // TODO: Proper AST-based parsing
                 if let Some(from_pos) = trimmed.find(" from ") {
                     let specifier = &trimmed[from_pos + 6..];
-                    let specifier = specifier.trim().trim_matches('"').trim_matches('\'');
+                    let specifier = specifier.trim().trim_matches('"').trim_matches('\'').trim_matches(';');
                     imports.push(ImportStatement {
                         specifier: specifier.to_string(),
                         imports: Vec::new(),
+                        is_type_only: trimmed.contains("import type "),
                     });
                 }
             }
@@ -487,8 +585,87 @@ impl ESModuleParser {
         imports
     }
 
-    /// Extract exports from source
+    /// Extract exports from source using proper AST parsing
     pub fn extract_exports(source: &str) -> Vec<ExportStatement> {
+        let allocator = oxc_allocator::Allocator::default();
+        let source_type = oxc_span::SourceType::default().with_module(true);
+        let parsed = oxc_parser::Parser::new(&allocator, source, source_type).parse();
+        
+        if !parsed.errors.is_empty() {
+            // Fall back to simple parsing on error
+            return Self::extract_exports_simple(source);
+        }
+        
+        let mut exports = Vec::new();
+        
+        for stmt in &parsed.program.body {
+            match stmt {
+                oxc_ast::ast::Statement::ExportDefaultDeclaration(_) => {
+                    exports.push(ExportStatement {
+                        name: "default".to_string(),
+                        is_default: true,
+                    });
+                }
+                oxc_ast::ast::Statement::ExportNamedDeclaration(export_decl) => {
+                    // Named exports from declaration
+                    if let Some(decl) = &export_decl.declaration {
+                        match decl {
+                            oxc_ast::ast::Declaration::VariableDeclaration(var_decl) => {
+                                for declarator in &var_decl.declarations {
+                                    if let oxc_ast::ast::BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
+                                        exports.push(ExportStatement {
+                                            name: ident.name.to_string(),
+                                            is_default: false,
+                                        });
+                                    }
+                                }
+                            }
+                            oxc_ast::ast::Declaration::FunctionDeclaration(func_decl) => {
+                                if let Some(id) = &func_decl.id {
+                                    exports.push(ExportStatement {
+                                        name: id.name.to_string(),
+                                        is_default: false,
+                                    });
+                                }
+                            }
+                            oxc_ast::ast::Declaration::ClassDeclaration(class_decl) => {
+                                if let Some(id) = &class_decl.id {
+                                    exports.push(ExportStatement {
+                                        name: id.name.to_string(),
+                                        is_default: false,
+                                    });
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    
+                    // Named exports from specifiers
+                    for spec in &export_decl.specifiers {
+                        exports.push(ExportStatement {
+                            name: spec.exported.name().to_string(),
+                            is_default: false,
+                        });
+                    }
+                }
+                oxc_ast::ast::Statement::ExportAllDeclaration(export_all) => {
+                    // export * from 'module' - re-exports all
+                    if let Some(exported) = &export_all.exported {
+                        exports.push(ExportStatement {
+                            name: exported.name().to_string(),
+                            is_default: false,
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        
+        exports
+    }
+    
+    /// Simple fallback export extraction
+    fn extract_exports_simple(source: &str) -> Vec<ExportStatement> {
         let mut exports = Vec::new();
 
         for line in source.lines() {
@@ -509,6 +686,7 @@ impl ESModuleParser {
 pub struct ImportStatement {
     pub specifier: String,
     pub imports: Vec<String>,
+    pub is_type_only: bool,
 }
 
 #[derive(Debug, Clone)]

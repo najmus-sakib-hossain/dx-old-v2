@@ -114,18 +114,18 @@ This implementation plan addresses all remaining incomplete implementations acro
 
 ### Phase 2: Runtime Builtins and Compiler
 
-- [-] 7. Fix Console Timing Builtins
-  - [-] 7.1 Implement console.time with timer storage
+- [x] 7. Fix Console Timing Builtins
+  - [x] 7.1 Implement console.time with timer storage
     - Add lazy_static HashMap for timer storage
     - Store Instant::now() with label key
     - Warn if timer already exists
     - _Requirements: 4.1, 4.4_
-  - [ ] 7.2 Implement console.timeEnd with elapsed calculation
+  - [x] 7.2 Implement console.timeEnd with elapsed calculation
     - Remove timer from storage
     - Calculate and log elapsed milliseconds
     - Warn if timer doesn't exist
     - _Requirements: 4.2, 4.5_
-  - [ ] 7.3 Implement console.timeLog
+  - [x] 7.3 Implement console.timeLog
     - Log elapsed time without removing timer
     - Support additional arguments after label
     - _Requirements: 4.3_
@@ -133,24 +133,24 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 7: Console Timer Round-Trip**
     - **Validates: Requirements 4.1, 4.2**
 
-- [ ] 8. Fix Static Class Blocks
-  - [ ] 8.1 Implement static block lowering
+- [x] 8. Fix Static Class Blocks
+  - [x] 8.1 Implement static block lowering
     - Detect ClassElement::StaticBlock in class body
     - Generate code to execute block during class init
     - Bind this to class constructor
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 8.2 Handle static block exceptions
+  - [x] 8.2 Handle static block exceptions
     - Propagate exceptions from static blocks
     - Prevent class creation on exception
     - _Requirements: 5.4_
 
-- [ ] 9. Fix Free Variable Analysis
-  - [ ] 9.1 Implement proper free variable detection
+- [x] 9. Fix Free Variable Analysis
+  - [x] 9.1 Implement proper free variable detection
     - Walk AST to find variable references
     - Track scope boundaries
     - Identify variables referenced but not declared locally
     - _Requirements: 6.1, 6.2_
-  - [ ] 9.2 Optimize captured variable set
+  - [x] 9.2 Optimize captured variable set
     - Only capture actually used variables
     - Don't capture locally-declared variables
     - _Requirements: 6.3_
@@ -158,18 +158,18 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 3: Closure Capture Correctness**
     - **Validates: Requirements 6.1, 6.2, 6.3**
 
-- [ ] 10. Fix Module Compilation
-  - [ ] 10.1 Implement AST-based import extraction
+- [x] 10. Fix Module Compilation
+  - [x] 10.1 Implement AST-based import extraction
     - Replace string search with OXC AST traversal
     - Handle all import declaration types
     - Extract re-exports correctly
     - _Requirements: 7.2_
-  - [ ] 10.2 Implement actual module compilation
+  - [x] 10.2 Implement actual module compilation
     - Replace placeholder Module with real compilation
     - Lower module AST to MIR
     - Generate native code for module
     - _Requirements: 7.1_
-  - [ ] 10.3 Implement Node.js resolution algorithm
+  - [x] 10.3 Implement Node.js resolution algorithm
     - Resolve relative imports (./foo, ../bar)
     - Resolve package imports (lodash)
     - Follow exports field in package.json
@@ -178,8 +178,8 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 9: Module Resolution Correctness**
     - **Validates: Requirements 7.2, 7.3**
 
-- [ ] 11. Fix Variable Initialization
-  - [ ] 11.1 Handle all ForStatementInit types
+- [-] 11. Fix Variable Initialization
+  - [-] 11.1 Handle all ForStatementInit types
     - Replace TODO skip with proper handling
     - Support VariableDeclaration, Expression, and UsingDeclaration
     - _Requirements: 17.1_

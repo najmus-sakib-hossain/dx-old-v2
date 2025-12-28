@@ -133,6 +133,8 @@ pub struct ClassCompiler {
     classes: Vec<TypeLayout>,
     /// Class methods (as functions)
     methods: Vec<TypedFunction>,
+    /// Static initialization functions (one per class with static blocks)
+    static_initializers: Vec<TypedFunction>,
     /// Next function ID for methods
     next_func_id: u32,
 }
@@ -143,6 +145,7 @@ impl ClassCompiler {
             next_id: 0,
             classes: Vec::new(),
             methods: Vec::new(),
+            static_initializers: Vec::new(),
             next_func_id: starting_func_id,
         }
     }
@@ -160,6 +163,7 @@ impl ClassCompiler {
 
         let mut fields = Vec::new();
         let mut offset = 0u32;
+        let mut static_block_stmts: Vec<&Statement> = Vec::new();
 
         // Process class elements
         for element in &class.body.body {
@@ -206,14 +210,38 @@ impl ClassCompiler {
                         self.methods.push(builder.build());
                     }
                 }
-                ClassElement::StaticBlock(_) => {
-                    // Static initialization block
-                    // TODO: Implement static blocks
+                ClassElement::StaticBlock(static_block) => {
+                    // Collect static block statements to compile later
+                    // Static blocks are executed in source order during class initialization
+                    for stmt in &static_block.body {
+                        static_block_stmts.push(stmt);
+                    }
                 }
                 _ => {
                     // Other element types (accessors, etc.)
                 }
             }
+        }
+
+        // Compile static blocks if any exist
+        if !static_block_stmts.is_empty() {
+            let static_init_name = format!("{}::__static_init__", class_name);
+            let func_id = FunctionId(self.next_func_id);
+            self.next_func_id += 1;
+
+            let mut builder = FunctionBuilder::new(func_id, static_init_name);
+            
+            // Add 'this' parameter bound to the class constructor
+            builder.add_param("this".to_string(), Type::Object(type_id));
+
+            // Compile all static block statements in source order
+            let mut lowerer = StatementLowerer::new(builder);
+            for stmt in static_block_stmts {
+                lowerer.lower_statement(stmt)?;
+            }
+            builder = lowerer.finish();
+
+            self.static_initializers.push(builder.build());
         }
 
         // Create type layout
@@ -246,8 +274,8 @@ impl ClassCompiler {
         }
     }
 
-    /// Get compiled classes and methods
-    pub fn get_classes(self) -> (Vec<TypeLayout>, Vec<TypedFunction>) {
-        (self.classes, self.methods)
+    /// Get compiled classes, methods, and static initializers
+    pub fn get_classes(self) -> (Vec<TypeLayout>, Vec<TypedFunction>, Vec<TypedFunction>) {
+        (self.classes, self.methods, self.static_initializers)
     }
 }

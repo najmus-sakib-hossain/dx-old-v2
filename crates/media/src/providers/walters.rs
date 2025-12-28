@@ -162,6 +162,8 @@ struct WaltersStatus {
     total_count: Option<usize>,
 }
 
+// Fields are read during serde deserialization
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WaltersItem {

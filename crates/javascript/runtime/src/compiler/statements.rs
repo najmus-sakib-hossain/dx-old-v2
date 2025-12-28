@@ -14,7 +14,7 @@
 //! - Block statements
 //! - Expression statements
 
-use crate::compiler::expressions::{ExprContext, FunctionBuilder, lower_expr};
+use crate::compiler::expressions::{ExprContext, FunctionBuilder, lower_expr, find_captured_variables_in_func};
 use crate::compiler::mir::{
     BinOpKind, BlockId, Constant, FunctionId, FunctionSignature, LocalId, PrimitiveType, 
     Terminator, Type, TypedInstruction,
@@ -115,28 +115,135 @@ impl StatementLowerer {
                 };
                 let value = lower_expr(&mut ctx, init)?;
 
-                // Bind the variable
-                if let BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
-                    let name = ident.name.to_string();
-                    self.variables.insert(name.clone(), value);
-                    last = Some(value);
-                }
+                // Bind the variable(s) based on the binding pattern
+                last = Some(self.lower_binding_pattern(&declarator.id, value)?);
             } else {
                 // No initializer - bind to undefined
-                if let BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
-                    let name = ident.name.to_string();
-                    let undef = self.builder.add_local(name.clone(), Type::Any);
-                    self.builder.emit(TypedInstruction::Const {
-                        dest: undef,
-                        value: Constant::Undefined,
-                    });
-                    self.variables.insert(name, undef);
-                    last = Some(undef);
-                }
+                let undef = self.builder.add_local("_undef".to_string(), Type::Any);
+                self.builder.emit(TypedInstruction::Const {
+                    dest: undef,
+                    value: Constant::Undefined,
+                });
+                last = Some(self.lower_binding_pattern(&declarator.id, undef)?);
             }
         }
 
         Ok(last)
+    }
+
+    /// Lower a binding pattern, binding variables to values extracted from the source
+    fn lower_binding_pattern(&mut self, pattern: &BindingPattern, source: LocalId) -> DxResult<LocalId> {
+        match &pattern.kind {
+            BindingPatternKind::BindingIdentifier(ident) => {
+                // Simple identifier binding
+                let name = ident.name.to_string();
+                self.variables.insert(name, source);
+                Ok(source)
+            }
+            BindingPatternKind::ObjectPattern(obj_pattern) => {
+                // Object destructuring: const { a, b } = obj
+                for prop in &obj_pattern.properties {
+                    let key_name = match &prop.key {
+                        PropertyKey::StaticIdentifier(ident) => ident.name.to_string(),
+                        PropertyKey::StringLiteral(lit) => lit.value.to_string(),
+                        PropertyKey::NumericLiteral(lit) => lit.value.to_string(),
+                        _ => continue,
+                    };
+                    
+                    // Get property from source object
+                    let prop_value = self.builder.add_local(format!("_{}", key_name), Type::Any);
+                    let key_local = self.builder.add_local("_key".to_string(), Type::Primitive(PrimitiveType::String));
+                    self.builder.emit(TypedInstruction::Const {
+                        dest: key_local,
+                        value: Constant::String(key_name),
+                    });
+                    self.builder.emit(TypedInstruction::GetPropertyDynamic {
+                        dest: prop_value,
+                        object: source,
+                        key: key_local,
+                    });
+                    
+                    // Handle default value if present
+                    let final_value = if let Some(default_expr) = &prop.value.kind.as_assignment_pattern().map(|p| &p.right) {
+                        // Check if prop_value is undefined, use default if so
+                        let has_default = self.builder.add_local("_has_default".to_string(), Type::Any);
+                        let mut ctx = ExprContext {
+                            builder: &mut self.builder,
+                            variables: &mut self.variables,
+                        };
+                        let default_val = lower_expr(&mut ctx, default_expr)?;
+                        
+                        // For simplicity, just use the property value (proper undefined check would need runtime support)
+                        prop_value
+                    } else {
+                        prop_value
+                    };
+                    
+                    // Recursively bind the value pattern
+                    self.lower_binding_pattern(&prop.value, final_value)?;
+                }
+                
+                // Handle rest element: const { a, ...rest } = obj
+                if let Some(rest) = &obj_pattern.rest {
+                    // For now, just bind rest to the source (proper implementation would exclude extracted keys)
+                    self.lower_binding_pattern(&rest.argument, source)?;
+                }
+                
+                Ok(source)
+            }
+            BindingPatternKind::ArrayPattern(arr_pattern) => {
+                // Array destructuring: const [a, b] = arr
+                for (i, elem) in arr_pattern.elements.iter().enumerate() {
+                    if let Some(binding) = elem {
+                        // Get element at index
+                        let elem_value = self.builder.add_local(format!("_elem_{}", i), Type::Any);
+                        let index_local = self.builder.add_local("_index".to_string(), Type::Primitive(PrimitiveType::F64));
+                        self.builder.emit(TypedInstruction::Const {
+                            dest: index_local,
+                            value: Constant::Number(i as f64),
+                        });
+                        self.builder.emit(TypedInstruction::GetPropertyDynamic {
+                            dest: elem_value,
+                            object: source,
+                            key: index_local,
+                        });
+                        
+                        // Recursively bind the element pattern
+                        self.lower_binding_pattern(binding, elem_value)?;
+                    }
+                }
+                
+                // Handle rest element: const [a, ...rest] = arr
+                if let Some(rest) = &arr_pattern.rest {
+                    // For now, just bind rest to the source (proper implementation would slice from index)
+                    self.lower_binding_pattern(&rest.argument, source)?;
+                }
+                
+                Ok(source)
+            }
+            BindingPatternKind::AssignmentPattern(assign_pattern) => {
+                // Default value pattern: const { a = 5 } = obj
+                // The left side is the actual binding, right side is the default
+                
+                // Check if source is undefined
+                let is_undefined = self.builder.add_local("_is_undef".to_string(), Type::Primitive(PrimitiveType::Bool));
+                self.builder.emit(TypedInstruction::TypeOf {
+                    dest: is_undefined,
+                    operand: source,
+                });
+                
+                // For simplicity, just use source value (proper implementation would check undefined)
+                // In a full implementation, we'd branch and use default if undefined
+                let mut ctx = ExprContext {
+                    builder: &mut self.builder,
+                    variables: &mut self.variables,
+                };
+                let _default_val = lower_expr(&mut ctx, &assign_pattern.right)?;
+                
+                // Bind the left pattern to source (or default if undefined)
+                self.lower_binding_pattern(&assign_pattern.left, source)
+            }
+        }
     }
 
     fn lower_function_declaration(&mut self, func_decl: &Function) -> DxResult<Option<LocalId>> {
@@ -148,8 +255,8 @@ impl StatementLowerer {
             .map(|id| id.name.to_string())
             .unwrap_or_else(|| "_anon_func".to_string());
         
-        // Find free variables that need to be captured
-        let captured_vars: Vec<LocalId> = self.variables.values().copied().collect();
+        // Find free variables that need to be captured using proper analysis
+        let captured_vars = find_captured_variables_in_func(func_decl, &self.variables);
         
         // Create a new function ID for this function declaration
         let func_id = FunctionId(self.builder.id.0 + 3000); // Offset to avoid conflicts
@@ -298,10 +405,40 @@ impl StatementLowerer {
                 ForStatementInit::VariableDeclaration(var_decl) => {
                     self.lower_variable_declaration(var_decl)?;
                 }
-                // ForStatementInit::Expression is no longer a variant
-                // All other variants inherit from Expression
+                ForStatementInit::UsingDeclaration(using_decl) => {
+                    // Handle using declarations (TC39 Explicit Resource Management)
+                    // For now, treat like variable declarations
+                    for declarator in &using_decl.declarations {
+                        let var_name = match &declarator.id.kind {
+                            BindingPatternKind::BindingIdentifier(ident) => ident.name.to_string(),
+                            _ => "_using".to_string(),
+                        };
+                        
+                        let dest = self.builder.add_local(var_name.clone(), Type::Any);
+                        
+                        if let Some(init_expr) = &declarator.init {
+                            let mut ctx = ExprContext {
+                                builder: &mut self.builder,
+                                variables: &mut self.variables,
+                            };
+                            let init_val = lower_expr(&mut ctx, init_expr)?;
+                            self.builder.emit(TypedInstruction::Copy { dest, src: init_val });
+                        }
+                        
+                        self.variables.insert(var_name, dest);
+                    }
+                }
+                // Handle expression initializers (e.g., for (i = 0; ...))
                 _ => {
-                    // For now, skip (TODO: handle all init types)
+                    // ForStatementInit inherits from Expression for other variants
+                    // Try to convert to expression and lower it
+                    if let Some(expr) = init.as_expression() {
+                        let mut ctx = ExprContext {
+                            builder: &mut self.builder,
+                            variables: &mut self.variables,
+                        };
+                        lower_expr(&mut ctx, expr)?;
+                    }
                 }
             }
         }

@@ -886,10 +886,327 @@ fn lower_arrow_function(
 }
 
 /// Find variables that need to be captured from outer scope
-fn find_captured_variables(ctx: &ExprContext, _arrow: &ArrowFunctionExpression) -> Vec<LocalId> {
-    // For now, capture all variables in scope
-    // TODO: Implement proper free variable analysis
-    ctx.variables.values().copied().collect()
+/// This performs proper free variable analysis by walking the AST
+fn find_captured_variables(ctx: &ExprContext, arrow: &ArrowFunctionExpression) -> Vec<LocalId> {
+    // Collect parameter names (these are locally declared, not captured)
+    let mut local_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for param in &arrow.params.items {
+        collect_binding_names(&param.pattern, &mut local_vars);
+    }
+    
+    // Find all referenced variables in the function body
+    let mut referenced_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for stmt in &arrow.body.statements {
+        collect_referenced_variables_stmt(stmt, &mut referenced_vars, &mut local_vars);
+    }
+    
+    // Free variables = referenced but not locally declared
+    let mut captured = Vec::new();
+    for var_name in &referenced_vars {
+        if !local_vars.contains(var_name) {
+            // Check if this variable exists in the outer scope
+            if let Some(&local_id) = ctx.variables.get(var_name) {
+                captured.push(local_id);
+            }
+        }
+    }
+    
+    captured
+}
+
+/// Collect binding names from a binding pattern
+fn collect_binding_names(pattern: &oxc_ast::ast::BindingPattern, names: &mut std::collections::HashSet<String>) {
+    use oxc_ast::ast::BindingPatternKind;
+    
+    match &pattern.kind {
+        BindingPatternKind::BindingIdentifier(ident) => {
+            names.insert(ident.name.to_string());
+        }
+        BindingPatternKind::ObjectPattern(obj) => {
+            for prop in &obj.properties {
+                collect_binding_names(&prop.value, names);
+            }
+            if let Some(rest) = &obj.rest {
+                collect_binding_names(&rest.argument, names);
+            }
+        }
+        BindingPatternKind::ArrayPattern(arr) => {
+            for elem in arr.elements.iter().flatten() {
+                collect_binding_names(elem, names);
+            }
+            if let Some(rest) = &arr.rest {
+                collect_binding_names(&rest.argument, names);
+            }
+        }
+        BindingPatternKind::AssignmentPattern(assign) => {
+            collect_binding_names(&assign.left, names);
+        }
+    }
+}
+
+/// Collect referenced variables from a statement
+fn collect_referenced_variables_stmt(
+    stmt: &oxc_ast::ast::Statement,
+    referenced: &mut std::collections::HashSet<String>,
+    local_vars: &mut std::collections::HashSet<String>,
+) {
+    use oxc_ast::ast::Statement;
+    
+    match stmt {
+        Statement::ExpressionStatement(expr_stmt) => {
+            collect_referenced_variables_expr(&expr_stmt.expression, referenced, local_vars);
+        }
+        Statement::BlockStatement(block) => {
+            for s in &block.body {
+                collect_referenced_variables_stmt(s, referenced, local_vars);
+            }
+        }
+        Statement::IfStatement(if_stmt) => {
+            collect_referenced_variables_expr(&if_stmt.test, referenced, local_vars);
+            collect_referenced_variables_stmt(&if_stmt.consequent, referenced, local_vars);
+            if let Some(alt) = &if_stmt.alternate {
+                collect_referenced_variables_stmt(alt, referenced, local_vars);
+            }
+        }
+        Statement::WhileStatement(while_stmt) => {
+            collect_referenced_variables_expr(&while_stmt.test, referenced, local_vars);
+            collect_referenced_variables_stmt(&while_stmt.body, referenced, local_vars);
+        }
+        Statement::ForStatement(for_stmt) => {
+            if let Some(init) = &for_stmt.init {
+                match init {
+                    oxc_ast::ast::ForStatementInit::VariableDeclaration(decl) => {
+                        for declarator in &decl.declarations {
+                            collect_binding_names(&declarator.id, local_vars);
+                            if let Some(init_expr) = &declarator.init {
+                                collect_referenced_variables_expr(init_expr, referenced, local_vars);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(test) = &for_stmt.test {
+                collect_referenced_variables_expr(test, referenced, local_vars);
+            }
+            if let Some(update) = &for_stmt.update {
+                collect_referenced_variables_expr(update, referenced, local_vars);
+            }
+            collect_referenced_variables_stmt(&for_stmt.body, referenced, local_vars);
+        }
+        Statement::ReturnStatement(ret) => {
+            if let Some(arg) = &ret.argument {
+                collect_referenced_variables_expr(arg, referenced, local_vars);
+            }
+        }
+        Statement::VariableDeclaration(decl) => {
+            for declarator in &decl.declarations {
+                // First collect references from initializer (before adding to local_vars)
+                if let Some(init) = &declarator.init {
+                    collect_referenced_variables_expr(init, referenced, local_vars);
+                }
+                // Then add the declared variable to local_vars
+                collect_binding_names(&declarator.id, local_vars);
+            }
+        }
+        Statement::FunctionDeclaration(func) => {
+            // Function name is local
+            if let Some(id) = &func.id {
+                local_vars.insert(id.name.to_string());
+            }
+            // Don't recurse into function body - it has its own scope
+        }
+        Statement::TryStatement(try_stmt) => {
+            for s in &try_stmt.block.body {
+                collect_referenced_variables_stmt(s, referenced, local_vars);
+            }
+            if let Some(handler) = &try_stmt.handler {
+                // Catch parameter is local to catch block
+                let mut catch_locals = local_vars.clone();
+                if let Some(param) = &handler.param {
+                    collect_binding_names(&param.pattern, &mut catch_locals);
+                }
+                for s in &handler.body.body {
+                    collect_referenced_variables_stmt(s, referenced, &mut catch_locals);
+                }
+            }
+            if let Some(finalizer) = &try_stmt.finalizer {
+                for s in &finalizer.body {
+                    collect_referenced_variables_stmt(s, referenced, local_vars);
+                }
+            }
+        }
+        Statement::ThrowStatement(throw) => {
+            collect_referenced_variables_expr(&throw.argument, referenced, local_vars);
+        }
+        Statement::SwitchStatement(switch) => {
+            collect_referenced_variables_expr(&switch.discriminant, referenced, local_vars);
+            for case in &switch.cases {
+                if let Some(test) = &case.test {
+                    collect_referenced_variables_expr(test, referenced, local_vars);
+                }
+                for s in &case.consequent {
+                    collect_referenced_variables_stmt(s, referenced, local_vars);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Collect referenced variables from an expression
+fn collect_referenced_variables_expr(
+    expr: &oxc_ast::ast::Expression,
+    referenced: &mut std::collections::HashSet<String>,
+    local_vars: &mut std::collections::HashSet<String>,
+) {
+    use oxc_ast::ast::Expression;
+    
+    match expr {
+        Expression::Identifier(ident) => {
+            // This is a variable reference
+            referenced.insert(ident.name.to_string());
+        }
+        Expression::BinaryExpression(bin) => {
+            collect_referenced_variables_expr(&bin.left, referenced, local_vars);
+            collect_referenced_variables_expr(&bin.right, referenced, local_vars);
+        }
+        Expression::UnaryExpression(unary) => {
+            collect_referenced_variables_expr(&unary.argument, referenced, local_vars);
+        }
+        Expression::LogicalExpression(logical) => {
+            collect_referenced_variables_expr(&logical.left, referenced, local_vars);
+            collect_referenced_variables_expr(&logical.right, referenced, local_vars);
+        }
+        Expression::ConditionalExpression(cond) => {
+            collect_referenced_variables_expr(&cond.test, referenced, local_vars);
+            collect_referenced_variables_expr(&cond.consequent, referenced, local_vars);
+            collect_referenced_variables_expr(&cond.alternate, referenced, local_vars);
+        }
+        Expression::CallExpression(call) => {
+            collect_referenced_variables_expr(&call.callee, referenced, local_vars);
+            for arg in &call.arguments {
+                match arg {
+                    oxc_ast::ast::Argument::SpreadElement(spread) => {
+                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                    }
+                    _ => {
+                        if let Some(expr) = arg.as_expression() {
+                            collect_referenced_variables_expr(expr, referenced, local_vars);
+                        }
+                    }
+                }
+            }
+        }
+        Expression::StaticMemberExpression(member) => {
+            collect_referenced_variables_expr(&member.object, referenced, local_vars);
+        }
+        Expression::ComputedMemberExpression(member) => {
+            collect_referenced_variables_expr(&member.object, referenced, local_vars);
+            collect_referenced_variables_expr(&member.expression, referenced, local_vars);
+        }
+        Expression::PrivateFieldExpression(member) => {
+            collect_referenced_variables_expr(&member.object, referenced, local_vars);
+        }
+        Expression::AssignmentExpression(assign) => {
+            // Right side is always referenced
+            collect_referenced_variables_expr(&assign.right, referenced, local_vars);
+            // Left side depends on the target
+            match &assign.left {
+                oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(ident) => {
+                    referenced.insert(ident.name.to_string());
+                }
+                _ => {}
+            }
+        }
+        Expression::ArrayExpression(arr) => {
+            for elem in &arr.elements {
+                match elem {
+                    oxc_ast::ast::ArrayExpressionElement::SpreadElement(spread) => {
+                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                    }
+                    oxc_ast::ast::ArrayExpressionElement::Elision(_) => {}
+                    _ => {
+                        if let Some(expr) = elem.as_expression() {
+                            collect_referenced_variables_expr(expr, referenced, local_vars);
+                        }
+                    }
+                }
+            }
+        }
+        Expression::ObjectExpression(obj) => {
+            for prop in &obj.properties {
+                match prop {
+                    oxc_ast::ast::ObjectPropertyKind::ObjectProperty(p) => {
+                        collect_referenced_variables_expr(&p.value, referenced, local_vars);
+                    }
+                    oxc_ast::ast::ObjectPropertyKind::SpreadProperty(spread) => {
+                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                    }
+                }
+            }
+        }
+        Expression::ArrowFunctionExpression(_) => {
+            // Don't recurse into nested functions - they have their own scope
+        }
+        Expression::FunctionExpression(_) => {
+            // Don't recurse into nested functions - they have their own scope
+        }
+        Expression::UpdateExpression(update) => {
+            // Update expressions like x++ or ++x reference the variable
+            match &update.argument {
+                oxc_ast::ast::SimpleAssignmentTarget::AssignmentTargetIdentifier(ident) => {
+                    referenced.insert(ident.name.to_string());
+                }
+                oxc_ast::ast::SimpleAssignmentTarget::TSAsExpression(ts_as) => {
+                    collect_referenced_variables_expr(&ts_as.expression, referenced, local_vars);
+                }
+                oxc_ast::ast::SimpleAssignmentTarget::TSSatisfiesExpression(ts_sat) => {
+                    collect_referenced_variables_expr(&ts_sat.expression, referenced, local_vars);
+                }
+                oxc_ast::ast::SimpleAssignmentTarget::TSNonNullExpression(ts_non_null) => {
+                    collect_referenced_variables_expr(&ts_non_null.expression, referenced, local_vars);
+                }
+                oxc_ast::ast::SimpleAssignmentTarget::TSTypeAssertion(ts_type) => {
+                    collect_referenced_variables_expr(&ts_type.expression, referenced, local_vars);
+                }
+                oxc_ast::ast::SimpleAssignmentTarget::TSInstantiationExpression(ts_inst) => {
+                    collect_referenced_variables_expr(&ts_inst.expression, referenced, local_vars);
+                }
+                _ => {}
+            }
+        }
+        Expression::SequenceExpression(seq) => {
+            for e in &seq.expressions {
+                collect_referenced_variables_expr(e, referenced, local_vars);
+            }
+        }
+        Expression::NewExpression(new_expr) => {
+            collect_referenced_variables_expr(&new_expr.callee, referenced, local_vars);
+            for arg in &new_expr.arguments {
+                if let Some(expr) = arg.as_expression() {
+                    collect_referenced_variables_expr(expr, referenced, local_vars);
+                }
+            }
+        }
+        Expression::AwaitExpression(await_expr) => {
+            collect_referenced_variables_expr(&await_expr.argument, referenced, local_vars);
+        }
+        Expression::YieldExpression(yield_expr) => {
+            if let Some(arg) = &yield_expr.argument {
+                collect_referenced_variables_expr(arg, referenced, local_vars);
+            }
+        }
+        Expression::TemplateLiteral(tmpl) => {
+            for expr in &tmpl.expressions {
+                collect_referenced_variables_expr(expr, referenced, local_vars);
+            }
+        }
+        Expression::ParenthesizedExpression(paren) => {
+            collect_referenced_variables_expr(&paren.expression, referenced, local_vars);
+        }
+        _ => {}
+    }
 }
 
 fn lower_function_expression(ctx: &mut ExprContext, func: &Function) -> DxResult<LocalId> {
@@ -897,7 +1214,7 @@ fn lower_function_expression(ctx: &mut ExprContext, func: &Function) -> DxResult
     // Create a function object that captures variables from outer scope
     
     // Find free variables that need to be captured
-    let captured_vars: Vec<LocalId> = ctx.variables.values().copied().collect();
+    let captured_vars = find_captured_variables_func(ctx, func);
     
     // Create a new function ID for this function expression
     let func_id = FunctionId(ctx.builder.id.0 + 2000); // Offset to avoid conflicts
@@ -921,6 +1238,41 @@ fn lower_function_expression(ctx: &mut ExprContext, func: &Function) -> DxResult
     });
     
     Ok(dest)
+}
+
+/// Find variables that need to be captured from outer scope for regular functions
+fn find_captured_variables_func(ctx: &ExprContext, func: &Function) -> Vec<LocalId> {
+    // Collect parameter names (these are locally declared, not captured)
+    let mut local_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for param in &func.params.items {
+        collect_binding_names(&param.pattern, &mut local_vars);
+    }
+    
+    // Function name is also local (for named function expressions)
+    if let Some(id) = &func.id {
+        local_vars.insert(id.name.to_string());
+    }
+    
+    // Find all referenced variables in the function body
+    let mut referenced_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    if let Some(body) = &func.body {
+        for stmt in &body.statements {
+            collect_referenced_variables_stmt(stmt, &mut referenced_vars, &mut local_vars);
+        }
+    }
+    
+    // Free variables = referenced but not locally declared
+    let mut captured = Vec::new();
+    for var_name in &referenced_vars {
+        if !local_vars.contains(var_name) {
+            // Check if this variable exists in the outer scope
+            if let Some(&local_id) = ctx.variables.get(var_name) {
+                captured.push(local_id);
+            }
+        }
+    }
+    
+    captured
 }
 
 fn lower_template_literal(ctx: &mut ExprContext, tmpl: &TemplateLiteral) -> DxResult<LocalId> {
@@ -970,3 +1322,42 @@ fn lower_this_expression(ctx: &mut ExprContext) -> DxResult<LocalId> {
 
 /// Function builder (re-exported from MIR for convenience)
 pub use crate::compiler::mir::FunctionBuilder;
+
+/// Public function to find captured variables in a function declaration
+/// Used by statements.rs for function declarations
+pub fn find_captured_variables_in_func(
+    func: &Function,
+    outer_scope: &HashMap<String, LocalId>,
+) -> Vec<LocalId> {
+    // Collect parameter names (these are locally declared, not captured)
+    let mut local_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for param in &func.params.items {
+        collect_binding_names(&param.pattern, &mut local_vars);
+    }
+    
+    // Function name is also local (for named function expressions)
+    if let Some(id) = &func.id {
+        local_vars.insert(id.name.to_string());
+    }
+    
+    // Find all referenced variables in the function body
+    let mut referenced_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+    if let Some(body) = &func.body {
+        for stmt in &body.statements {
+            collect_referenced_variables_stmt(stmt, &mut referenced_vars, &mut local_vars);
+        }
+    }
+    
+    // Free variables = referenced but not locally declared
+    let mut captured = Vec::new();
+    for var_name in &referenced_vars {
+        if !local_vars.contains(var_name) {
+            // Check if this variable exists in the outer scope
+            if let Some(&local_id) = outer_scope.get(var_name) {
+                captured.push(local_id);
+            }
+        }
+    }
+    
+    captured
+}

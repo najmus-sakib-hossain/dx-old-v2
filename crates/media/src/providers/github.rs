@@ -232,6 +232,8 @@ struct GitHubCodeItem {
     score: f64,
 }
 
+// Fields are read during serde deserialization
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct GitHubRepository {
     id: u64,
@@ -244,6 +246,8 @@ struct GitHubRepository {
     stargazers_count: u32,
 }
 
+// Fields are read during serde deserialization
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct GitHubOwner {
     login: String,

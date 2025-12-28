@@ -155,6 +155,8 @@ struct OpenLibraryResponse {
     docs: Vec<OpenLibraryDoc>,
 }
 
+// Fields are read during serde deserialization
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OpenLibraryDoc {
     key: String,

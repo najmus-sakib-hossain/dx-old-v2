@@ -38,6 +38,7 @@ impl BuiltinRegistry {
         self.register("console.error", builtin_console_error);
         self.register("console.time", builtin_console_time);
         self.register("console.timeEnd", builtin_console_time_end);
+        self.register("console.timeLog", builtin_console_time_log);
 
         // Math methods
         self.register("Math.floor", builtin_math_floor);
@@ -142,13 +143,34 @@ fn builtin_console_error(args: &[Value]) -> Value {
     Value::Undefined
 }
 
-fn builtin_console_time(_args: &[Value]) -> Value {
-    // TODO: Implement timing
+fn builtin_console_time(args: &[Value]) -> Value {
+    let label = match args.first() {
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => v.to_string(),
+        None => "default".to_string(),
+    };
+    crate::runtime::console::console_time(&label);
     Value::Undefined
 }
 
-fn builtin_console_time_end(_args: &[Value]) -> Value {
-    // TODO: Implement timing
+fn builtin_console_time_end(args: &[Value]) -> Value {
+    let label = match args.first() {
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => v.to_string(),
+        None => "default".to_string(),
+    };
+    crate::runtime::console::console_time_end(&label);
+    Value::Undefined
+}
+
+fn builtin_console_time_log(args: &[Value]) -> Value {
+    let label = match args.first() {
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => v.to_string(),
+        None => "default".to_string(),
+    };
+    let data = if args.len() > 1 { &args[1..] } else { &[] };
+    crate::runtime::console::console_time_log(&label, data);
     Value::Undefined
 }
 

@@ -24,15 +24,15 @@ pub struct XkcdProvider {
     client: HttpClient,
 }
 
+// Fields are read during serde deserialization
+#[allow(dead_code)]
 /// xkcd comic response.
 #[derive(Debug, Deserialize)]
 struct XkcdComic {
     num: u32,
-    #[allow(dead_code)]
     title: String,
     safe_title: String,
     img: String,
-    #[allow(dead_code)]
     alt: String,
     #[serde(default)]
     year: String,

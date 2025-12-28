@@ -319,6 +319,8 @@ fn format_size(bytes: u64) -> String {
 }
 
 /// Generic hasher that supports multiple algorithms.
+// algorithm field is stored for potential future use in error messages
+#[allow(dead_code)]
 struct Hasher {
     algorithm: ChecksumAlgorithm,
     state: Vec<u8>,

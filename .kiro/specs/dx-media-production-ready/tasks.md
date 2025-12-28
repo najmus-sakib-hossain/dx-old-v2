@@ -22,7 +22,7 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
     - **Property 1: Builder Validation Returns Errors for Missing Fields**
     - **Validates: Requirements 1.1**
 
-  - [-] 1.4 Remove blanket lint suppressions from lib.rs
+  - [x] 1.4 Remove blanket lint suppressions from lib.rs
     - Remove `#![allow(dead_code)]`, `#![allow(unused_variables)]`, etc.
     - Fix or remove dead code
     - Add targeted `#[allow]` only where justified with comments
