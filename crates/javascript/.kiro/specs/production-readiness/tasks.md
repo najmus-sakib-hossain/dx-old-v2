@@ -174,13 +174,13 @@ This implementation plan addresses 24 requirements to achieve production readine
     - Check for newer compatible versions
     - Update package.json and reinstall
     - _Requirements: 7.3_
-  - [-] 7.4 Implement dx list command
+  - [x] 7.4 Implement dx list command
     - Display installed packages with versions
     - _Requirements: 7.6_
-  - [ ] 7.5 Implement dx outdated command
+  - [x] 7.5 Implement dx outdated command
     - Compare installed vs latest versions
     - _Requirements: 7.7_
-  - [ ] 7.6 Implement helpful error messages
+  - [-] 7.6 Implement helpful error messages
     - Include package name, version, and suggestions
     - _Requirements: 7.8_
 

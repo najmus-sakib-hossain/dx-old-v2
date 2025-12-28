@@ -6,29 +6,29 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
 
 ## Tasks
 
-- [ ] 1. Update Dependencies and Remove FlatBuffers
-  - [ ] 1.1 Update Cargo.toml to remove FlatBuffers dependencies
+- [x] 1. Update Dependencies and Remove FlatBuffers
+  - [x] 1.1 Update Cargo.toml to remove FlatBuffers dependencies
     - Remove `flatbuffers` and `flatc-rust` from dependencies and build-dependencies
     - Add `serializer = { path = "../serializer" }` as workspace dependency
     - Add `thiserror = "1.0"` for error handling
     - Add `proptest = "1.0"` as dev-dependency for property testing
     - _Requirements: 1.1, 1.2, 1.3_
 
-  - [ ] 1.2 Remove FlatBuffers generated code and schema
+  - [x] 1.2 Remove FlatBuffers generated code and schema
     - Delete `src/icon_generated.rs`
     - Remove `schema/icon.fbs` (keep for reference in docs if needed)
     - Remove FlatBuffers-related code from `src/lib.rs`
     - _Requirements: 1.1, 1.4_
 
-- [ ] 2. Implement Data Model
-  - [ ] 2.1 Create `src/model.rs` with core data structures
+- [-] 2. Implement Data Model
+  - [x] 2.1 Create `src/model.rs` with core data structures
     - Define `Icon`, `IconSet`, `IconSetInfo`, `Author`, `License` structs
     - Define `SvglIcon` struct for SVG file icons
     - Define `RegistryEntry` and `IconRegistry` structs
     - Implement `Serialize` and `Deserialize` for all structs
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-  - [ ] 2.2 Write property test for data model serialization round-trip
+  - [-] 2.2 Write property test for data model serialization round-trip
     - **Property 1: DX Format Round-Trip Consistency**
     - **Validates: Requirements 2.1, 2.2, 5.4**
 

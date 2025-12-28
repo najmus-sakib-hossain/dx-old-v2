@@ -66,6 +66,14 @@ enum Commands {
         /// Specific package to update (updates all if not specified)
         package: Option<String>,
     },
+    /// List installed packages
+    List {
+        /// Depth of dependency tree to show
+        #[arg(short, long, default_value = "0")]
+        depth: usize,
+    },
+    /// Show packages with newer versions available
+    Outdated,
     /// Run benchmark
     Benchmark {
         /// Number of runs
@@ -119,6 +127,12 @@ async fn main() -> Result<()> {
         }
         Commands::Update { package } => {
             commands::update::run(package.as_deref(), cli.verbose).await?;
+        }
+        Commands::List { depth } => {
+            commands::list::run(depth, cli.verbose).await?;
+        }
+        Commands::Outdated => {
+            commands::outdated::run(cli.verbose).await?;
         }
         Commands::Version => {
             println!("dx v3.0.0 (Binary Dawn Edition)");

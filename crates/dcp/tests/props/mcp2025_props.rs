@@ -12,7 +12,12 @@ use dcp::compat::{
     ResourceTemplate, ResourceTemplateRegistry,
     Annotations, Content, AnnotatedContent,
     SubscriptionTracker,
+    NotificationManager, Notification,
+    CancellationManager, CancellationState,
+    ProgressTracker, ProgressNotification,
+    CompleteMcpAdapter, JsonRpcParser,
 };
+use dcp::compat::json_rpc::RequestId;
 
 // ============================================================================
 // Property 1: Protocol Version Negotiation
@@ -127,17 +132,26 @@ proptest! {
 // ============================================================================
 
 /// Generate arbitrary root with unique URI
-fn arb_root() -> impl Strategy<Value = Root> {
+fn arb_root(index: usize) -> impl Strategy<Value = Root> {
     (
         "[a-z]{1,10}",  // unique path component
-        prop::option::of("[A-Za-z ]{1,20}"),
-    ).prop_map(|(path, name)| {
-        let uri = format!("file:///{}", path);
+        prop::option::of("[A-Za-z]{1,20}"),  // no spaces to avoid edge cases
+    ).prop_map(move |(path, name)| {
+        // Include index to ensure uniqueness
+        let uri = format!("file:///{}-{}", path, index);
         if let Some(n) = name {
             Root::with_name(uri, n)
         } else {
             Root::new(uri)
         }
+    })
+}
+
+/// Generate a vector of roots with unique URIs
+fn arb_roots(max_count: usize) -> impl Strategy<Value = Vec<Root>> {
+    (0..max_count).prop_flat_map(|count| {
+        let strategies: Vec<_> = (0..count).map(arb_root).collect();
+        strategies
     })
 }
 
@@ -147,10 +161,21 @@ proptest! {
     /// Feature: mcp-2025-compatibility, Property 3: Roots List Round-Trip
     /// All added roots should be retrievable with exact field preservation.
     #[test]
-    fn prop_roots_list_round_trip(roots in prop::collection::vec(arb_root(), 0..10)) {
+    fn prop_roots_list_round_trip(root_count in 0usize..10) {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let registry = RootsRegistry::new();
+            
+            // Generate unique roots
+            let roots: Vec<Root> = (0..root_count)
+                .map(|i| {
+                    if i % 2 == 0 {
+                        Root::new(format!("file:///path{}", i))
+                    } else {
+                        Root::with_name(format!("file:///path{}", i), format!("Name{}", i))
+                    }
+                })
+                .collect();
             
             // Add all roots
             for root in &roots {

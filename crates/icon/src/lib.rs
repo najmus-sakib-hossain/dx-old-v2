@@ -1,11 +1,6 @@
 pub mod converters;
 pub mod readers;
 
-// Include generated FlatBuffers code
-#[allow(dead_code, unused_imports)]
-#[path = "icon_generated.rs"]
-pub mod icon_generated;
-
 // Re-export commonly used types
 pub use readers::{IconSetsReader, SvglReader};
 
