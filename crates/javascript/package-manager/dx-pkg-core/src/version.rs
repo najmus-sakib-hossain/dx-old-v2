@@ -1,15 +1,67 @@
+//! Semantic versioning support for package management
+//!
+//! This module provides types and functions for working with semantic versions
+//! and version constraints as used in npm package management.
+//!
+//! # Examples
+//!
+//! ```
+//! use dx_pkg_core::version::{Version, VersionConstraint};
+//!
+//! // Parse a version
+//! let v = Version::parse("1.2.3").unwrap();
+//! assert_eq!(v.major, 1);
+//!
+//! // Parse a constraint and check if a version matches
+//! let constraint = VersionConstraint::parse("^1.0.0").unwrap();
+//! assert!(constraint.matches(&Version::new(1, 5, 0)));
+//! assert!(!constraint.matches(&Version::new(2, 0, 0)));
+//! ```
+
 use crate::error::{Error, Result};
 use std::fmt;
 
-/// Semantic version
+/// A semantic version following the semver specification.
+///
+/// Semantic versions consist of three numeric components:
+/// - `major`: Incremented for incompatible API changes
+/// - `minor`: Incremented for backwards-compatible functionality additions
+/// - `patch`: Incremented for backwards-compatible bug fixes
+///
+/// # Examples
+///
+/// ```
+/// use dx_pkg_core::version::Version;
+///
+/// let v = Version::new(1, 2, 3);
+/// assert_eq!(v.to_string(), "1.2.3");
+///
+/// let parsed = Version::parse("v4.17.21").unwrap();
+/// assert_eq!(parsed.major, 4);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Version {
+    /// Major version number (breaking changes)
     pub major: u32,
+    /// Minor version number (new features, backwards compatible)
     pub minor: u32,
+    /// Patch version number (bug fixes, backwards compatible)
     pub patch: u32,
 }
 
 impl Version {
+    /// Create a new version with the given major, minor, and patch numbers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use dx_pkg_core::version::Version;
+    ///
+    /// let v = Version::new(1, 2, 3);
+    /// assert_eq!(v.major, 1);
+    /// assert_eq!(v.minor, 2);
+    /// assert_eq!(v.patch, 3);
+    /// ```
     pub fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -18,6 +70,29 @@ impl Version {
         }
     }
 
+    /// Parse a version string.
+    ///
+    /// Accepts versions in the following formats:
+    /// - `1.2.3` - Standard semver
+    /// - `v1.2.3` - With 'v' prefix
+    /// - `1.2.3-beta.1` - With prerelease (prerelease is stripped)
+    /// - `1.2` - Two-part version (patch defaults to 0)
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the version string is malformed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use dx_pkg_core::version::Version;
+    ///
+    /// let v = Version::parse("1.2.3").unwrap();
+    /// assert_eq!(v, Version::new(1, 2, 3));
+    ///
+    /// let v = Version::parse("v4.17.21").unwrap();
+    /// assert_eq!(v.major, 4);
+    /// ```
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim_start_matches('v');
         // Handle prerelease versions like "1.0.0-beta.1"
@@ -42,19 +117,79 @@ impl fmt::Display for Version {
     }
 }
 
-/// Version constraint
+/// A version constraint that can match multiple versions.
+///
+/// Version constraints are used in package.json to specify which versions
+/// of a dependency are acceptable. This type supports all npm constraint syntaxes.
+///
+/// # Constraint Types
+///
+/// - `Exact`: Matches exactly one version (e.g., `1.2.3`)
+/// - `Caret`: Allows changes that do not modify the left-most non-zero digit (e.g., `^1.2.3`)
+/// - `Tilde`: Allows patch-level changes (e.g., `~1.2.3`)
+/// - `Range`: Matches versions within a range (e.g., `>=1.0.0 <2.0.0`)
+/// - `Or`: Matches if any sub-constraint matches (e.g., `^1.0.0 || ^2.0.0`)
+/// - `Any`: Matches any version (e.g., `*` or `latest`)
+///
+/// # Examples
+///
+/// ```
+/// use dx_pkg_core::version::{Version, VersionConstraint};
+///
+/// // Caret constraint: ^1.2.3 matches >=1.2.3 <2.0.0
+/// let caret = VersionConstraint::parse("^1.2.3").unwrap();
+/// assert!(caret.matches(&Version::new(1, 5, 0)));
+/// assert!(!caret.matches(&Version::new(2, 0, 0)));
+///
+/// // Tilde constraint: ~1.2.3 matches >=1.2.3 <1.3.0
+/// let tilde = VersionConstraint::parse("~1.2.3").unwrap();
+/// assert!(tilde.matches(&Version::new(1, 2, 9)));
+/// assert!(!tilde.matches(&Version::new(1, 3, 0)));
+///
+/// // OR constraint
+/// let or = VersionConstraint::parse("^1.0.0 || ^2.0.0").unwrap();
+/// assert!(or.matches(&Version::new(1, 5, 0)));
+/// assert!(or.matches(&Version::new(2, 5, 0)));
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub enum VersionConstraint {
+    /// Matches exactly one version
     Exact(Version),
+    /// Matches versions within a range (inclusive)
     Range { min: Version, max: Version },
-    Caret(Version), // ^1.2.3 = >=1.2.3 <2.0.0
-    Tilde(Version), // ~1.2.3 = >=1.2.3 <1.3.0
-    Or(Vec<VersionConstraint>), // 1.0.0 || 2.0.0
-    Any, // * or latest
+    /// Caret constraint: ^1.2.3 = >=1.2.3 <2.0.0
+    Caret(Version),
+    /// Tilde constraint: ~1.2.3 = >=1.2.3 <1.3.0
+    Tilde(Version),
+    /// OR constraint: matches if any sub-constraint matches
+    Or(Vec<VersionConstraint>),
+    /// Matches any version (* or latest)
+    Any,
 }
 
 impl VersionConstraint {
-    /// Parse a version constraint string
+    /// Parse a version constraint string.
+    ///
+    /// Supports all npm version constraint syntaxes:
+    /// - Exact: `1.2.3`, `=1.2.3`
+    /// - Caret: `^1.2.3`
+    /// - Tilde: `~1.2.3`
+    /// - Range: `>=1.0.0`, `<2.0.0`, `1.0.0 - 2.0.0`
+    /// - OR: `^1.0.0 || ^2.0.0`
+    /// - Any: `*`, `latest`, empty string
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the constraint string is malformed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use dx_pkg_core::version::VersionConstraint;
+    ///
+    /// let c = VersionConstraint::parse("^1.0.0").unwrap();
+    /// let any = VersionConstraint::parse("*").unwrap();
+    /// ```
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
         
@@ -143,7 +278,17 @@ impl VersionConstraint {
         Ok(VersionConstraint::Exact(version))
     }
     
-    /// Check if a version satisfies this constraint
+    /// Check if a version satisfies this constraint.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use dx_pkg_core::version::{Version, VersionConstraint};
+    ///
+    /// let constraint = VersionConstraint::parse("^1.2.0").unwrap();
+    /// assert!(constraint.matches(&Version::new(1, 5, 0)));
+    /// assert!(!constraint.matches(&Version::new(2, 0, 0)));
+    /// ```
     pub fn matches(&self, version: &Version) -> bool {
         match self {
             VersionConstraint::Exact(v) => version == v,
@@ -191,12 +336,39 @@ impl fmt::Display for VersionConstraint {
     }
 }
 
-/// Encode version to u64 (major << 40 | minor << 20 | patch)
+/// Encode a version to a u64 for efficient storage and comparison.
+///
+/// The encoding uses bit packing: `major << 40 | minor << 20 | patch`.
+/// This allows versions to be compared using simple integer comparison.
+///
+/// # Examples
+///
+/// ```
+/// use dx_pkg_core::version::{Version, encode_version, decode_version};
+///
+/// let v = Version::new(4, 17, 21);
+/// let encoded = encode_version(&v);
+/// let decoded = decode_version(encoded);
+/// assert_eq!(v, decoded);
+/// ```
 pub fn encode_version(version: &Version) -> u64 {
     ((version.major as u64) << 40) | ((version.minor as u64) << 20) | (version.patch as u64)
 }
 
-/// Decode version from u64
+/// Decode a version from a u64 encoded value.
+///
+/// This is the inverse of [`encode_version`].
+///
+/// # Examples
+///
+/// ```
+/// use dx_pkg_core::version::{Version, encode_version, decode_version};
+///
+/// let v = Version::new(4, 17, 21);
+/// let encoded = encode_version(&v);
+/// let decoded = decode_version(encoded);
+/// assert_eq!(v, decoded);
+/// ```
 pub fn decode_version(encoded: u64) -> Version {
     Version {
         major: ((encoded >> 40) & 0xFFFFFF) as u32,

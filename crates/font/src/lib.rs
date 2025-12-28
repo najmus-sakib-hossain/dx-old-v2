@@ -13,19 +13,25 @@
 //! - CDN URL generation for font preview and usage
 //! - Support for multiple font formats (TTF, OTF, WOFF, WOFF2)
 
-// Allow dead_code for API completeness
-#![allow(dead_code)]
-#![allow(unused_variables)]
-
+pub mod cache;
 pub mod cdn;
 pub mod cli;
 pub mod config;
 pub mod download;
+pub mod error;
+pub mod http;
 pub mod models;
 pub mod providers;
+pub mod rate_limit;
 pub mod search;
+pub mod verify;
 
+pub use cache::CacheManager;
 pub use cdn::{CdnProvider, CdnUrlGenerator, FontCdnUrls};
 pub use download::FontDownloader;
+pub use error::{FontError, FontResult};
+pub use http::RetryClient;
 pub use models::{Font, FontFamily, FontProvider, FontStyle, FontWeight};
+pub use rate_limit::RateLimiter;
 pub use search::FontSearch;
+pub use verify::FileVerifier;

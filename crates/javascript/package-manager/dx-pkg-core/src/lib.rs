@@ -1,17 +1,44 @@
-//! dx-pkg-core: Core types and memory layouts for dx package manager
+//! dx-pkg-core: Core types and utilities for the DX package manager
 //!
-//! This crate provides the fundamental data structures used across all
-//! dx-package-manager crates. All structures use `#[repr(C, packed)]` for
-//! binary compatibility and zero-copy memory mapping.
+//! This crate provides the fundamental data structures and utilities used across
+//! all dx-package-manager crates. It includes:
+//!
+//! - **Version handling**: Semantic versioning and constraint parsing
+//! - **Hash functions**: Fast content hashing with xxHash
+//! - **Binary headers**: Memory-mapped binary format headers
+//! - **Platform utilities**: Cross-platform path handling and symlinks
+//!
+//! # Binary Format
+//!
+//! All structures use `#[repr(C, packed)]` for binary compatibility and
+//! zero-copy memory mapping. This enables extremely fast package loading
+//! by memory-mapping package files directly.
+//!
+//! # Examples
+//!
+//! ```
+//! use dx_pkg_core::version::{Version, VersionConstraint};
+//!
+//! // Parse and compare versions
+//! let v1 = Version::parse("1.2.3").unwrap();
+//! let v2 = Version::new(1, 5, 0);
+//! assert!(v1 < v2);
+//!
+//! // Check version constraints
+//! let constraint = VersionConstraint::parse("^1.0.0").unwrap();
+//! assert!(constraint.matches(&v2));
+//! ```
 
 pub mod error;
 pub mod hash;
 pub mod headers;
+pub mod platform;
 pub mod version;
 
 pub use error::{Error, Result};
 pub use hash::{ContentHash, xxhash64, xxhash128};
 pub use headers::{DxlHeader, DxpHeader, DxrpRequestHeader, DxrpResponseHeader};
+pub use platform::{normalize_path, to_unix_path, is_safe_path, create_symlink, create_junction};
 pub use version::{Version, VersionConstraint, decode_version, encode_version};
 
 /// Magic numbers for binary format identification

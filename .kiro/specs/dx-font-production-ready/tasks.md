@@ -6,92 +6,92 @@ This implementation plan transforms dx-font from a prototype into a production-r
 
 ## Tasks
 
-- [ ] 1. Implement custom error types
-  - [ ] 1.1 Create `src/error.rs` with `FontError` enum
+- [x] 1. Implement custom error types
+  - [x] 1.1 Create `src/error.rs` with `FontError` enum
     - Define all error variants: Network, Provider, Parse, Download, Cache, RateLimit, Validation, AllProvidersFailed, Timeout, Verification
     - Implement `thiserror` derives for all variants
     - Ensure each variant includes relevant context (url, provider name, etc.)
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
-  - [ ] 1.2 Write property test for error context completeness
+  - [x] 1.2 Write property test for error context completeness
     - **Property 1: Error Context Completeness**
     - **Validates: Requirements 2.3, 2.4**
-  - [ ] 1.3 Update `src/lib.rs` to export error types
+  - [x] 1.3 Update `src/lib.rs` to export error types
     - Add `pub mod error;`
     - Export `FontError` and `FontResult` in public API
     - Remove `#![allow(dead_code)]` and `#![allow(unused_variables)]`
     - _Requirements: 1.1, 2.5_
 
-- [ ] 2. Implement cache manager
-  - [ ] 2.1 Create `src/cache.rs` with `CacheManager` struct
+- [x] 2. Implement cache manager
+  - [x] 2.1 Create `src/cache.rs` with `CacheManager` struct
     - Implement `new()`, `get()`, `set()`, `invalidate()`, `clear()`, `is_valid()`
     - Use JSON serialization for cache entries
     - Store cache in user's cache directory via `dirs::cache_dir()`
     - Include timestamp and TTL in cache entries
     - _Requirements: 3.1, 3.2, 3.3, 3.6_
-  - [ ] 2.2 Write property test for cache serialization round-trip
+  - [x] 2.2 Write property test for cache serialization round-trip
     - **Property 2: Cache Serialization Round-Trip**
     - **Validates: Requirements 3.6**
-  - [ ] 2.3 Write property test for cache TTL enforcement
+  - [x] 2.3 Write property test for cache TTL enforcement
     - **Property 3: Cache TTL Enforcement**
     - **Validates: Requirements 3.3, 3.4, 3.5**
-  - [ ] 2.4 Add cache corruption handling
+  - [x] 2.4 Add cache corruption handling
     - Detect invalid JSON in cache files
     - Invalidate corrupted entries and log warning
     - _Requirements: 3.7_
 
-- [ ] 3. Implement rate limiter
-  - [ ] 3.1 Create `src/rate_limit.rs` with `RateLimiter` struct
+- [x] 3. Implement rate limiter
+  - [x] 3.1 Create `src/rate_limit.rs` with `RateLimiter` struct
     - Implement token bucket algorithm
     - Support per-provider rate limits
     - Implement `acquire()`, `try_acquire()`, `record_rate_limit()`
     - Default to 10 requests/second with burst of 20
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
-  - [ ] 3.2 Write property test for token bucket behavior
+  - [x] 3.2 Write property test for token bucket behavior
     - **Property 4: Rate Limiter Token Bucket Behavior**
     - **Validates: Requirements 4.1, 4.2, 4.3**
-  - [ ] 3.3 Implement exponential backoff for 429 responses
+  - [x] 3.3 Implement exponential backoff for 429 responses
     - Track backoff state per provider
     - Implement `record_rate_limit()` to apply backoff
     - _Requirements: 4.5_
 
-- [ ] 4. Implement retry client
-  - [ ] 4.1 Create `src/http.rs` with `RetryClient` struct
+- [x] 4. Implement retry client
+  - [x] 4.1 Create `src/http.rs` with `RetryClient` struct
     - Wrap `reqwest::Client` with retry logic
     - Integrate rate limiter
     - Implement `execute()` and `get()` methods
     - Default to 3 retries with 1 second base delay
     - _Requirements: 7.1, 7.3_
-  - [ ] 4.2 Write property test for retry policy correctness
+  - [x] 4.2 Write property test for retry policy correctness
     - **Property 5: Retry Policy Correctness**
     - **Validates: Requirements 7.1, 7.4, 7.5**
-  - [ ] 4.3 Write property test for exponential backoff growth
+  - [x] 4.3 Write property test for exponential backoff growth
     - **Property 6: Exponential Backoff Growth**
     - **Validates: Requirements 7.2**
-  - [ ] 4.4 Implement retry decision logic
+  - [x] 4.4 Implement retry decision logic
     - Retry on 5xx and 429
     - Do not retry on 4xx (except 429)
     - Include jitter in backoff calculation
     - _Requirements: 7.4, 7.5_
-  - [ ] 4.5 Add retry count to error reporting
+  - [x] 4.5 Add retry count to error reporting
     - Include attempt count in final error
     - _Requirements: 7.6_
 
-- [ ] 5. Checkpoint - Core infrastructure complete
+- [x] 5. Checkpoint - Core infrastructure complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement file verification
-  - [ ] 6.1 Create `src/verify.rs` with `FileVerifier` struct
+- [x] 6. Implement file verification
+  - [x] 6.1 Create `src/verify.rs` with `FileVerifier` struct
     - Implement `verify()`, `verify_not_empty()`, `verify_magic_bytes()`, `verify_zip()`
     - Define magic byte constants for TTF, OTF, WOFF, WOFF2, ZIP
     - _Requirements: 12.1, 12.2, 12.3_
-  - [ ] 6.2 Write property test for file verification correctness
+  - [x] 6.2 Write property test for file verification correctness
     - **Property 8: File Verification Correctness**
     - **Validates: Requirements 12.1, 12.2, 12.3**
-  - [ ] 6.3 Implement cleanup on verification failure
+  - [x] 6.3 Implement cleanup on verification failure
     - Delete partial/invalid files
     - Return descriptive error
     - _Requirements: 12.4_
-  - [ ] 6.4 Write property test for verification failure cleanup
+  - [x] 6.4 Write property test for verification failure cleanup
     - **Property 11: Verification Failure Cleanup**
     - **Validates: Requirements 12.4**
 

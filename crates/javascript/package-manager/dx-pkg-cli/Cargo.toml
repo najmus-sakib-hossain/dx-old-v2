@@ -23,6 +23,7 @@ dx-pkg-layout = { path = "../dx-pkg-layout" }
 dx-pkg-registry = { path = "../dx-pkg-registry" }
 dx-pkg-cache = { path = "../dx-pkg-cache" }
 dx-pkg-install = { path = "../dx-pkg-install" }
+dx-pkg-audit = { path = "../dx-pkg-audit" }
 
 # v3.0 - Binary Dawn innovations
 dx-pkg-registry-index = { path = "../dx-pkg-registry-index" }

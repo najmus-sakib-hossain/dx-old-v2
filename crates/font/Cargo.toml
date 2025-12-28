@@ -63,6 +63,25 @@ regex = "1.10"
 # Directory utilities
 dirs = "5.0"
 
+# Random number generation (for jitter in backoff)
+rand = "0.8"
+
+# Zip archive handling
+zip = "2.4"
+
+[dev-dependencies]
+# Property-based testing
+proptest = "1.4"
+
+# Temporary files for testing
+tempfile = "3.14"
+
+# Async testing
+tokio-test = "0.4"
+
+# HTTP mocking
+wiremock = "0.6"
+
 [[bin]]
 name = "dx-font"
 path = "src/main.rs"

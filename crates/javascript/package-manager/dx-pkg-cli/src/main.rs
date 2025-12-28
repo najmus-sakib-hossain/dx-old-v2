@@ -74,6 +74,8 @@ enum Commands {
     },
     /// Show packages with newer versions available
     Outdated,
+    /// Check for security vulnerabilities
+    Audit,
     /// Run benchmark
     Benchmark {
         /// Number of runs
@@ -133,6 +135,9 @@ async fn main() -> Result<()> {
         }
         Commands::Outdated => {
             commands::outdated::run(cli.verbose).await?;
+        }
+        Commands::Audit => {
+            commands::audit::run(cli.verbose).await?;
         }
         Commands::Version => {
             println!("dx v3.0.0 (Binary Dawn Edition)");

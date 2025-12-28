@@ -269,6 +269,114 @@ impl DxlLock {
         Ok(computed == self.header.checksum)
     }
 
+    /// Comprehensive lockfile integrity verification
+    pub fn verify_integrity(&self) -> Result<LockfileIntegrityReport> {
+        let mut report = LockfileIntegrityReport {
+            checksum_valid: false,
+            header_valid: false,
+            hash_table_valid: false,
+            entries_valid: false,
+            issues: Vec::new(),
+        };
+
+        // 1. Verify magic number
+        if &self.header.magic != dx_pkg_core::DXL_MAGIC {
+            report.issues.push("Invalid magic number".to_string());
+            return Ok(report);
+        }
+        report.header_valid = true;
+
+        // 2. Verify checksum
+        let data_end = self.header.metadata_offset as usize
+            + (self.mmap.len() - self.header.metadata_offset as usize);
+        let data = &self.mmap[std::mem::size_of::<DxlHeader>()..data_end.min(self.mmap.len())];
+        let computed = dx_pkg_core::hash::xxhash128(data);
+        
+        if computed == self.header.checksum {
+            report.checksum_valid = true;
+        } else {
+            report.issues.push(format!(
+                "Checksum mismatch: expected {:032x}, got {:032x}",
+                self.header.checksum, computed
+            ));
+        }
+
+        // 3. Verify hash table structure
+        let table_offset = self.header.hash_table_offset as usize;
+        let table_size = self.header.hash_table_size as usize;
+        let entry_size = std::mem::size_of::<HashEntry>();
+        
+        if table_offset + table_size * entry_size <= self.mmap.len() {
+            report.hash_table_valid = true;
+        } else {
+            report.issues.push("Hash table extends beyond file bounds".to_string());
+        }
+
+        // 4. Verify package entries
+        let entries_offset = self.header.entries_offset as usize;
+        let entry_count = self.header.package_count as usize;
+        let pkg_entry_size = std::mem::size_of::<PackageEntry>();
+        
+        if entries_offset + entry_count * pkg_entry_size <= self.mmap.len() {
+            report.entries_valid = true;
+        } else {
+            report.issues.push("Package entries extend beyond file bounds".to_string());
+        }
+
+        Ok(report)
+    }
+
+    /// Verify that installed packages match lockfile
+    pub fn verify_installed(&self, node_modules: &Path) -> Result<Vec<LockfileMismatch>> {
+        let mut mismatches = Vec::new();
+
+        for (name_hash, entry_offset) in &self.hash_table {
+            let entry = self.read_entry(*entry_offset)?;
+            
+            // Get package name from metadata (simplified - using hash for now)
+            let pkg_name = format!("pkg_{:016x}", name_hash);
+            let pkg_path = node_modules.join(&pkg_name);
+            
+            if !pkg_path.exists() {
+                mismatches.push(LockfileMismatch {
+                    package: pkg_name,
+                    expected_version: decode_version(entry.version).to_string(),
+                    actual_version: None,
+                    issue: "Package not installed".to_string(),
+                });
+            }
+        }
+
+        Ok(mismatches)
+    }
+}
+
+/// Lockfile integrity verification report
+#[derive(Debug, Clone)]
+pub struct LockfileIntegrityReport {
+    pub checksum_valid: bool,
+    pub header_valid: bool,
+    pub hash_table_valid: bool,
+    pub entries_valid: bool,
+    pub issues: Vec<String>,
+}
+
+impl LockfileIntegrityReport {
+    /// Check if all integrity checks passed
+    pub fn is_valid(&self) -> bool {
+        self.checksum_valid && self.header_valid && self.hash_table_valid && self.entries_valid
+    }
+}
+
+/// Mismatch between lockfile and installed packages
+#[derive(Debug, Clone)]
+pub struct LockfileMismatch {
+    pub package: String,
+    pub expected_version: String,
+    pub actual_version: Option<String>,
+    pub issue: String,
+}
+
     // Internal helpers
 
     fn build_hash_table(mmap: &[u8], header: &DxlHeader) -> Result<HashMap<u64, u64>> {
