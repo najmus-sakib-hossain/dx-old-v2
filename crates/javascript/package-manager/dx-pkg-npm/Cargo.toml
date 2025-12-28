@@ -28,6 +28,12 @@ xxhash-rust = { version = "0.8", features = ["xxh3", "xxh64"] }
 # Home directory
 dirs = "5.0"
 
+# Base64 encoding for auth
+base64 = "0.22"
+
+# URL parsing
+url = "2.5"
+
 # Internal deps
 dx-pkg-core = { path = "../dx-pkg-core" }
 

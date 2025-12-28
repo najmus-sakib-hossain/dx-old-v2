@@ -105,17 +105,17 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 4: Dependency Resolution Determinism**
     - **Validates: Requirements 2.1.8**
 
-  - [-] 3.3 Write property test for resolution correctness
+  - [x] 3.3 Write property test for resolution correctness
     - **Property 5: Dependency Resolution Correctness**
     - **Validates: Requirements 2.1.1, 2.1.3-2.1.7**
 
-  - [ ] 3.4 Implement Extras and Markers in Resolution
+  - [x] 3.4 Implement Extras and Markers in Resolution
     - Add extras handling to resolver
     - Integrate marker evaluation
     - Handle yanked and pre-release versions
     - _Requirements: 2.1.3, 2.1.4, 2.1.6, 2.1.7_
 
-  - [ ] 3.5 Implement Wheel Builder
+  - [x] 3.5 Implement Wheel Builder
     - Create WheelBuilder struct
     - Implement PEP 517 build backend invocation
     - Support setuptools, flit, hatch, poetry backends

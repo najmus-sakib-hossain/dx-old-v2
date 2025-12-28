@@ -1351,7 +1351,7 @@ Good, now as we completed the complete-production-launch spec - Is this codebase
 Please study the crates style folder and give me brutal truth about is it production ready, professinal codebase or not - And make sure that it can do all grouping feature where it can search for similar classnames and creates a custom classname that reduces the size of the classnames automatically and also use our dx-serializer instead of flatbuffers - And make sure that we our dx binary dawn game changing css!!!
 
 Please study the crates driven folder and give me brutal truth about is it production ready, professinal codebase or not? - And make sure that it uses our dx-serilaizer, dx-markdown, dx-dcp - Keep the MCP support but just also make sure that it can also support our DCP, our markdown and our serializer correctly - And make sure that it has!!!
-1. driven - CLone current BMAD_METHOD and SPEC github repo and make sure that everything that they can like that it can also support our DCP, our markdown and our serializer correctly - And make sure that it has!!!
+1. driven - I have cLoned current BMAD_METHOD and SPEC github repo - So please study those codebase and make sure that everything that they can - we can do too!!! We will also support our DCP, our markdown and our serializer correctly - And make sure that it has!!!
 2. agent-hooks(Automate repetative tasks with smart triggers)
 3. agenet-stering(Guide agent behaviour and responses)
 4. system-information

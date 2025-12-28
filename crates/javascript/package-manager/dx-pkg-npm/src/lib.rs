@@ -2,22 +2,33 @@
 //!
 //! Uses npm's free public registry API at registry.npmjs.org
 //! No custom infrastructure needed!
+//!
+//! Supports:
+//! - Custom registries via .npmrc configuration
+//! - Scoped package registries (@scope -> registry)
+//! - Authentication tokens (Bearer and Basic)
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 pub mod error;
+pub mod npmrc;
+
 pub use error::{Error, Result};
+pub use npmrc::{NpmrcConfig, AuthToken};
 
 /// npm registry client
 #[derive(Clone)]
 pub struct NpmClient {
     client: Client,
+    #[allow(dead_code)]
     registry_url: String,
     cache_dir: PathBuf,
+    /// Configuration from .npmrc files
+    config: NpmrcConfig,
 }
 
 /// Full package metadata from npm registry
@@ -85,17 +96,44 @@ pub struct AbbreviatedVersion {
 }
 
 impl NpmClient {
-    /// Create new npm client with default registry
+    /// Create new npm client with default registry and .npmrc configuration
     pub fn new() -> Result<Self> {
-        Self::with_registry("https://registry.npmjs.org")
+        let config = NpmrcConfig::load().unwrap_or_else(|_| NpmrcConfig::new());
+        Self::with_config(config)
     }
 
     /// Create npm client with custom registry URL
     pub fn with_registry(url: impl Into<String>) -> Result<Self> {
-        let client = Client::builder()
+        let mut config = NpmrcConfig::load().unwrap_or_else(|_| NpmrcConfig::new());
+        config.registry = url.into();
+        Self::with_config(config)
+    }
+
+    /// Create npm client with explicit configuration
+    pub fn with_config(config: NpmrcConfig) -> Result<Self> {
+        let mut client_builder = Client::builder()
             .user_agent("dx-pkg/1.0.0")
             .timeout(Duration::from_secs(30))
-            .pool_max_idle_per_host(32)
+            .pool_max_idle_per_host(32);
+
+        // Configure proxy if set
+        if let Some(ref proxy_url) = config.proxy {
+            if let Ok(proxy) = reqwest::Proxy::http(proxy_url) {
+                client_builder = client_builder.proxy(proxy);
+            }
+        }
+        if let Some(ref proxy_url) = config.https_proxy {
+            if let Ok(proxy) = reqwest::Proxy::https(proxy_url) {
+                client_builder = client_builder.proxy(proxy);
+            }
+        }
+
+        // Configure SSL verification
+        if !config.strict_ssl {
+            client_builder = client_builder.danger_accept_invalid_certs(true);
+        }
+
+        let client = client_builder
             .build()
             .map_err(|e| Error::NetworkError(format!("Failed to build HTTP client: {}", e)))?;
 
@@ -108,21 +146,42 @@ impl NpmClient {
 
         Ok(Self {
             client,
-            registry_url: url.into(),
+            registry_url: config.registry.clone(),
             cache_dir,
+            config,
         })
+    }
+
+    /// Get the registry URL for a specific package (handles scoped packages)
+    pub fn get_registry_for_package(&self, package_name: &str) -> &str {
+        self.config.get_registry_for_package(package_name)
+    }
+
+    /// Get the configuration
+    pub fn config(&self) -> &NpmrcConfig {
+        &self.config
     }
 
     /// Fetch full package metadata from registry
     pub async fn get_metadata(&self, name: &str) -> Result<NpmPackageMetadata> {
-        let url = format!("{}/{}", self.registry_url, name);
+        let registry = self.config.get_registry_for_package(name);
+        let url = format!("{}/{}", registry, name);
 
-        let response = self
-            .client
-            .get(&url)
+        let mut request = self.client.get(&url);
+        
+        // Add authentication if available
+        if let Some(auth_header) = self.config.get_auth_header(registry) {
+            request = request.header("Authorization", auth_header);
+        }
+
+        let response = request
             .send()
             .await
             .map_err(|e| Error::NetworkError(e.to_string()))?;
+
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(Error::AuthenticationRequired);
+        }
 
         if !response.status().is_success() {
             return Err(Error::PackageNotFound(name.to_string()));
@@ -147,16 +206,27 @@ impl NpmClient {
             return Ok(cached);
         }
 
-        // Cache miss - fetch from npm
-        let url = format!("{}/{}", self.registry_url, name);
+        // Cache miss - fetch from registry
+        let registry = self.config.get_registry_for_package(name);
+        let url = format!("{}/{}", registry, name);
 
-        let response = self
-            .client
+        let mut request = self.client
             .get(&url)
-            .header("Accept", "application/vnd.npm.install-v1+json")
+            .header("Accept", "application/vnd.npm.install-v1+json");
+        
+        // Add authentication if available
+        if let Some(auth_header) = self.config.get_auth_header(registry) {
+            request = request.header("Authorization", auth_header);
+        }
+
+        let response = request
             .send()
             .await
             .map_err(|e| Error::NetworkError(e.to_string()))?;
+
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(Error::AuthenticationRequired);
+        }
 
         if !response.status().is_success() {
             return Err(Error::PackageNotFound(name.to_string()));
@@ -211,12 +281,27 @@ impl NpmClient {
 
     /// Download tarball from npm CDN
     pub async fn download_tarball(&self, url: &str) -> Result<Vec<u8>> {
-        let response = self
-            .client
-            .get(url)
+        let mut request = self.client.get(url);
+        
+        // Add authentication if the URL matches a configured registry
+        // Extract host from URL to check for auth
+        if let Ok(parsed_url) = url::Url::parse(url) {
+            if let Some(host) = parsed_url.host_str() {
+                let registry_url = format!("https://{}", host);
+                if let Some(auth_header) = self.config.get_auth_header(&registry_url) {
+                    request = request.header("Authorization", auth_header);
+                }
+            }
+        }
+
+        let response = request
             .send()
             .await
             .map_err(|e| Error::NetworkError(e.to_string()))?;
+
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(Error::AuthenticationRequired);
+        }
 
         if !response.status().is_success() {
             return Err(Error::DownloadFailed(url.to_string()));

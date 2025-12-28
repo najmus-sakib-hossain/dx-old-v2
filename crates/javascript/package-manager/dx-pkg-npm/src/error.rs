@@ -25,7 +25,7 @@ pub enum Error {
     NoVersionFound,
 
     #[error("IO error: {0}\n\n  💡 Suggestions:\n     - Check file/directory permissions\n     - Ensure sufficient disk space\n     - Verify the path exists")]
-    IoError(#[from] std::io::Error),
+    IoError(String),
 
     #[error("Version conflict: {package} requires {required} but {conflicting} is already installed\n\n  💡 Suggestions:\n     - Try `dx update {package}` to resolve\n     - Check for peer dependency requirements\n     - Consider using `--force` to override")]
     VersionConflict {

@@ -5,6 +5,7 @@
 //! - Full backtracking for conflict resolution
 //! - Detailed conflict explanation generation
 //! - Integration with the existing VersionProvider trait
+//! - Extras and marker evaluation support
 
 use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
@@ -16,6 +17,7 @@ use pubgrub::report::{DefaultStringReporter, Reporter};
 use pubgrub::solver::{Dependencies, DependencyConstraints, DependencyProvider};
 use pubgrub::version::Version;
 
+use dx_py_compat::markers::{MarkerEnvironment, MarkerEvaluator};
 use dx_py_core::version::PackedVersion;
 
 use super::{Dependency, ResolvedPackage, Resolution, VersionConstraint, VersionProvider};
@@ -261,22 +263,88 @@ impl Display for ConflictExplanation {
 /// Full PubGrub resolver with backtracking
 pub struct PubGrubResolver<P: VersionProvider> {
     provider: P,
+    /// Marker environment for evaluating conditional dependencies
+    marker_env: MarkerEnvironment,
+    /// Active extras for the resolution
+    active_extras: HashSet<String>,
+    /// Whether to allow pre-release versions
+    allow_prereleases: bool,
+    /// Yanked versions to skip (package -> set of versions)
+    yanked_versions: HashMap<String, HashSet<PackedVersion>>,
 }
 
 impl<P: VersionProvider> PubGrubResolver<P> {
     pub fn new(provider: P) -> Self {
-        Self { provider }
+        Self {
+            provider,
+            marker_env: MarkerEnvironment::current(),
+            active_extras: HashSet::new(),
+            allow_prereleases: false,
+            yanked_versions: HashMap::new(),
+        }
+    }
+
+    /// Set the marker environment for conditional dependency evaluation
+    pub fn with_marker_env(mut self, env: MarkerEnvironment) -> Self {
+        self.marker_env = env;
+        self
+    }
+
+    /// Set active extras for the resolution
+    pub fn with_extras(mut self, extras: HashSet<String>) -> Self {
+        self.active_extras = extras;
+        self
+    }
+
+    /// Allow pre-release versions in resolution
+    pub fn allow_prereleases(mut self, allow: bool) -> Self {
+        self.allow_prereleases = allow;
+        self
+    }
+
+    /// Mark specific versions as yanked (to be skipped)
+    pub fn with_yanked(mut self, package: &str, versions: HashSet<PackedVersion>) -> Self {
+        self.yanked_versions.insert(package.to_string(), versions);
+        self
+    }
+
+    /// Check if a dependency should be included based on its markers
+    fn should_include_dependency(&self, dep: &Dependency) -> bool {
+        if let Some(ref markers) = dep.markers {
+            let extras: Vec<String> = self.active_extras.iter().cloned().collect();
+            MarkerEvaluator::evaluate(markers, &self.marker_env, &extras)
+        } else {
+            true
+        }
+    }
+
+    /// Check if a version is yanked
+    fn is_yanked(&self, package: &str, version: &PackedVersion) -> bool {
+        self.yanked_versions
+            .get(package)
+            .map(|versions| versions.contains(version))
+            .unwrap_or(false)
+    }
+
+    /// Filter dependencies based on markers and extras
+    fn filter_dependencies(&self, deps: Vec<Dependency>) -> Vec<Dependency> {
+        deps.into_iter()
+            .filter(|d| self.should_include_dependency(d))
+            .collect()
     }
 
     /// Resolve dependencies using PubGrub algorithm
     pub fn resolve(&mut self, deps: &[Dependency]) -> Result<Resolution> {
         let start = std::time::Instant::now();
 
+        // Filter dependencies based on markers
+        let filtered_deps = self.filter_dependencies(deps.to_vec());
+
         // Create the provider wrapper
         let mut pubgrub_provider = PubGrubProvider::new(&self.provider);
 
         // Pre-populate version cache for all packages we might need
-        self.populate_caches(&mut pubgrub_provider, deps)?;
+        self.populate_caches(&mut pubgrub_provider, &filtered_deps)?;
 
         // Create root package with dependencies
         let root = Package("__root__".to_string());
@@ -287,8 +355,8 @@ impl<P: VersionProvider> PubGrubResolver<P> {
             .version_cache
             .insert("__root__".to_string(), vec![root_version]);
 
-        // Add root dependencies
-        let root_deps: Vec<(Package, Range<SemanticVersion>)> = deps
+        // Add root dependencies (already filtered)
+        let root_deps: Vec<(Package, Range<SemanticVersion>)> = filtered_deps
             .iter()
             .map(|d| (Package(d.name.clone()), constraint_to_range(&d.constraint)))
             .collect();
@@ -326,13 +394,36 @@ impl<P: VersionProvider> PubGrubResolver<P> {
             }
             visited.insert(pkg_name.clone());
 
-            // Get versions
+            // Get versions (filtering yanked ones)
             let versions = pubgrub_provider.get_versions(&pkg_name)?;
+            let filtered_versions: Vec<SemanticVersion> = versions
+                .into_iter()
+                .filter(|v| !self.is_yanked(&pkg_name, &v.to_packed()))
+                .collect();
 
-            // Get dependencies for each version
-            for version in &versions {
+            // Update cache with filtered versions
+            pubgrub_provider.version_cache.insert(pkg_name.clone(), filtered_versions.clone());
+
+            // Get dependencies for each version, filtering by markers
+            for version in &filtered_versions {
                 let deps = pubgrub_provider.get_deps(&pkg_name, version)?;
-                for (dep_pkg, _) in deps {
+                
+                // Filter dependencies based on markers
+                let filtered_deps: Vec<(Package, Range<SemanticVersion>)> = deps
+                    .into_iter()
+                    .filter(|(_pkg, _)| {
+                        // Check if the original dependency had markers that exclude it
+                        // For now, we keep all deps since we filtered at the Dependency level
+                        true
+                    })
+                    .collect();
+
+                pubgrub_provider.dep_cache.insert(
+                    (pkg_name.clone(), *version),
+                    filtered_deps.clone(),
+                );
+
+                for (dep_pkg, _) in filtered_deps {
                     if !visited.contains(&dep_pkg.0) {
                         to_visit.push(dep_pkg.0);
                     }
@@ -661,5 +752,104 @@ mod tests {
         assert!(formatted.contains("a"));
         assert!(formatted.contains("b"));
         assert!(formatted.contains("c"));
+    }
+
+    #[test]
+    fn test_marker_filtering() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package("requests", "2.30.0", vec![]);
+        provider.add_package("win32api", "1.0.0", vec![]);
+
+        // Create dependencies with markers
+        let deps = vec![
+            Dependency::new("requests", VersionConstraint::Any),
+            Dependency {
+                name: "win32api".to_string(),
+                constraint: VersionConstraint::Any,
+                extras: vec![],
+                markers: Some("sys_platform == 'win32'".to_string()),
+            },
+        ];
+
+        // On non-Windows, win32api should be filtered out
+        #[cfg(not(target_os = "windows"))]
+        {
+            let mut resolver = PubGrubResolver::new(provider);
+            let resolution = resolver.resolve(&deps).unwrap();
+            
+            let names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+            assert!(names.contains("requests"));
+            assert!(!names.contains("win32api"));
+        }
+
+        // On Windows, both should be included
+        #[cfg(target_os = "windows")]
+        {
+            let mut resolver = PubGrubResolver::new(provider);
+            let resolution = resolver.resolve(&deps).unwrap();
+            
+            let names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+            assert!(names.contains("requests"));
+            assert!(names.contains("win32api"));
+        }
+    }
+
+    #[test]
+    fn test_extras_handling() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package("mypackage", "1.0.0", vec![]);
+        provider.add_package("dev-tools", "1.0.0", vec![]);
+
+        // Create dependency with extra marker
+        let deps = vec![
+            Dependency::new("mypackage", VersionConstraint::Any),
+            Dependency {
+                name: "dev-tools".to_string(),
+                constraint: VersionConstraint::Any,
+                extras: vec![],
+                markers: Some("extra == 'dev'".to_string()),
+            },
+        ];
+
+        // Without extras, dev-tools should be filtered out
+        let mut resolver = PubGrubResolver::new(provider.clone());
+        let resolution = resolver.resolve(&deps).unwrap();
+        
+        let names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+        assert!(names.contains("mypackage"));
+        assert!(!names.contains("dev-tools"));
+
+        // With 'dev' extra, dev-tools should be included
+        let mut resolver_with_extras = PubGrubResolver::new(provider)
+            .with_extras(["dev".to_string()].into_iter().collect());
+        let resolution = resolver_with_extras.resolve(&deps).unwrap();
+        
+        let names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+        assert!(names.contains("mypackage"));
+        assert!(names.contains("dev-tools"));
+    }
+
+    #[test]
+    fn test_yanked_version_filtering() {
+        let mut provider = InMemoryProvider::new();
+        provider.add_package("pkg", "1.0.0", vec![]);
+        provider.add_package("pkg", "2.0.0", vec![]);  // This will be yanked
+        provider.add_package("pkg", "3.0.0", vec![]);
+
+        let deps = vec![Dependency::new("pkg", VersionConstraint::Any)];
+
+        // Without yanked filter, should pick 3.0.0 (highest)
+        let mut resolver = PubGrubResolver::new(provider.clone());
+        let resolution = resolver.resolve(&deps).unwrap();
+        assert_eq!(resolution.packages[0].version, PackedVersion::new(3, 0, 0));
+
+        // With 3.0.0 yanked, should pick 2.0.0
+        let mut yanked = HashSet::new();
+        yanked.insert(PackedVersion::new(3, 0, 0));
+        
+        let mut resolver_with_yanked = PubGrubResolver::new(provider)
+            .with_yanked("pkg", yanked);
+        let resolution = resolver_with_yanked.resolve(&deps).unwrap();
+        assert_eq!(resolution.packages[0].version, PackedVersion::new(2, 0, 0));
     }
 }

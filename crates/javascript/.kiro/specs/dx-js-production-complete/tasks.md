@@ -299,8 +299,8 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - Run prepare for git dependencies
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
-- [ ] 21. Implement Private Registry Support
-  - [ ] 21.1 Parse .npmrc configuration
+- [-] 21. Implement Private Registry Support
+  - [-] 21.1 Parse .npmrc configuration
     - Read registry URLs
     - Read auth tokens
     - Handle scoped registries

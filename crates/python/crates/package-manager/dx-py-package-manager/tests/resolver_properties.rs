@@ -134,6 +134,85 @@ proptest! {
         }
     }
 
+    /// Property 5: Dependency Resolution Correctness
+    /// Validates: Requirements 2.1.1, 2.1.3-2.1.7
+    ///
+    /// For any dependency graph with a valid solution, the resolver SHALL find
+    /// a solution where all version constraints are satisfied.
+    #[test]
+    fn prop_resolution_correctness(
+        seed in any::<u64>(),
+    ) {
+        // Create a provider with packages that have a valid solution
+        let mut provider = InMemoryProvider::new();
+        
+        // Create a simple dependency chain: a -> b -> c
+        // All with compatible versions
+        let a_version = ((seed % 3) + 1) as u32;
+        let b_version = ((seed >> 4) % 3 + 1) as u32;
+        let c_version = ((seed >> 8) % 3 + 1) as u32;
+        
+        // Package c has no dependencies
+        provider.add_package("c", &format!("{}.0.0", c_version), vec![]);
+        provider.add_package("c", &format!("{}.0.0", c_version + 1), vec![]);
+        
+        // Package b depends on c with a range constraint
+        provider.add_package(
+            "b",
+            &format!("{}.0.0", b_version),
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Gte(PackedVersion::new(c_version, 0, 0)),
+            )],
+        );
+        
+        // Package a depends on b with a range constraint
+        provider.add_package(
+            "a",
+            &format!("{}.0.0", a_version),
+            vec![Dependency::new(
+                "b",
+                VersionConstraint::Gte(PackedVersion::new(b_version, 0, 0)),
+            )],
+        );
+        
+        // Request package a
+        let deps = vec![Dependency::new("a", VersionConstraint::Any)];
+        
+        let mut resolver = PubGrubResolver::new(provider.clone());
+        let result = resolver.resolve(&deps);
+        
+        // Resolution should succeed
+        prop_assert!(result.is_ok(), "Resolution should succeed for valid dependency graph");
+        
+        let resolution = result.unwrap();
+        
+        // All requested packages should be in the solution
+        let resolved_names: HashSet<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
+        prop_assert!(resolved_names.contains("a"), "Package 'a' should be resolved");
+        prop_assert!(resolved_names.contains("b"), "Package 'b' should be resolved");
+        prop_assert!(resolved_names.contains("c"), "Package 'c' should be resolved");
+        
+        // Verify version constraints are satisfied
+        let resolved_map: std::collections::HashMap<_, _> = resolution.packages.iter()
+            .map(|p| (p.name.as_str(), &p.version))
+            .collect();
+        
+        // b's version should satisfy a's constraint
+        let b_resolved = resolved_map.get("b").unwrap();
+        prop_assert!(
+            **b_resolved >= PackedVersion::new(b_version, 0, 0),
+            "b's version should satisfy a's constraint"
+        );
+        
+        // c's version should satisfy b's constraint
+        let c_resolved = resolved_map.get("c").unwrap();
+        prop_assert!(
+            **c_resolved >= PackedVersion::new(c_version, 0, 0),
+            "c's version should satisfy b's constraint"
+        );
+    }
+
     /// Property 9: Resolution Hint Cache Correctness
     /// Validates: Requirements 7.1, 7.3
     ///
