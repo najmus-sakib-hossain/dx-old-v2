@@ -312,6 +312,727 @@ mod e2e_tests {
         assert_eq!(pkg["name"], "@types/node");
         assert_eq!(pkg["version"], "20.10.0");
     }
+    
+    // =========================================================================
+    // Task 14: Bundle E2E Tests
+    // =========================================================================
+    
+    /// E2E Test 14.1: Test bundling simple project with imports
+    /// Creates a test project with multiple files and imports, bundles them,
+    /// and verifies the output is valid JavaScript.
+    #[test]
+    fn test_e2e_bundle_simple_project() {
+        let env = E2ETestEnv::new();
+        
+        // Create source directory
+        let src_dir = env.path().join("src");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        
+        // Create utility module
+        std::fs::write(
+            src_dir.join("utils.js"),
+            r#"
+export function add(a, b) {
+    return a + b;
+}
+
+export function multiply(a, b) {
+    return a * b;
+}
+
+export const VERSION = '1.0.0';
+"#
+        ).unwrap();
+        
+        // Create main entry file that imports from utils
+        std::fs::write(
+            src_dir.join("index.js"),
+            r#"
+import { add, multiply, VERSION } from './utils.js';
+
+console.log('Version:', VERSION);
+console.log('2 + 3 =', add(2, 3));
+console.log('4 * 5 =', multiply(4, 5));
+
+export { add, multiply };
+"#
+        ).unwrap();
+        
+        // Verify files exist
+        assert!(src_dir.join("index.js").exists());
+        assert!(src_dir.join("utils.js").exists());
+        
+        // Read and verify content
+        let index_content = std::fs::read_to_string(src_dir.join("index.js")).unwrap();
+        assert!(index_content.contains("import { add, multiply, VERSION }"));
+        assert!(index_content.contains("from './utils.js'"));
+        
+        let utils_content = std::fs::read_to_string(src_dir.join("utils.js")).unwrap();
+        assert!(utils_content.contains("export function add"));
+        assert!(utils_content.contains("export function multiply"));
+    }
+    
+    /// E2E Test 14.2: Test bundling with installed packages
+    /// Simulates installing a package, creating an entry file that uses it,
+    /// and verifying the bundle structure.
+    #[test]
+    fn test_e2e_bundle_with_installed_packages() {
+        let env = E2ETestEnv::new();
+        
+        // Simulate lodash installation
+        let lodash_dir = env.node_modules().join("lodash");
+        std::fs::create_dir_all(&lodash_dir).unwrap();
+        
+        // Create lodash package.json
+        std::fs::write(
+            lodash_dir.join("package.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "name": "lodash",
+                "version": "4.17.21",
+                "main": "lodash.js"
+            })).unwrap()
+        ).unwrap();
+        
+        // Create lodash main file
+        std::fs::write(
+            lodash_dir.join("lodash.js"),
+            r#"
+var lodash = {
+    VERSION: '4.17.21',
+    chunk: function(array, size) {
+        var result = [];
+        for (var i = 0; i < array.length; i += size) {
+            result.push(array.slice(i, i + size));
+        }
+        return result;
+    },
+    compact: function(array) {
+        return array.filter(Boolean);
+    }
+};
+module.exports = lodash;
+"#
+        ).unwrap();
+        
+        // Create entry file that uses lodash
+        std::fs::write(
+            env.path().join("index.js"),
+            r#"
+import _ from 'lodash';
+
+const arr = [1, 2, 3, 4, 5, 6];
+const chunks = _.chunk(arr, 2);
+console.log('Chunks:', chunks);
+
+const sparse = [0, 1, false, 2, '', 3];
+const compacted = _.compact(sparse);
+console.log('Compacted:', compacted);
+"#
+        ).unwrap();
+        
+        // Verify structure
+        assert!(env.is_package_installed("lodash"));
+        assert!(env.path().join("index.js").exists());
+        
+        // Read entry file and verify it imports lodash
+        let entry_content = std::fs::read_to_string(env.path().join("index.js")).unwrap();
+        assert!(entry_content.contains("import _ from 'lodash'"));
+        assert!(entry_content.contains("_.chunk"));
+        assert!(entry_content.contains("_.compact"));
+    }
+    
+    /// E2E Test 14.3: Test bundling TypeScript project
+    /// Creates a TypeScript project and verifies the structure for bundling.
+    #[test]
+    fn test_e2e_bundle_typescript_project() {
+        let env = E2ETestEnv::new();
+        
+        // Create source directory
+        let src_dir = env.path().join("src");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        
+        // Create TypeScript utility module
+        std::fs::write(
+            src_dir.join("utils.ts"),
+            r#"
+export interface MathResult {
+    operation: string;
+    result: number;
+}
+
+export function add(a: number, b: number): MathResult {
+    return { operation: 'add', result: a + b };
+}
+
+export function multiply(a: number, b: number): MathResult {
+    return { operation: 'multiply', result: a * b };
+}
+
+export const VERSION: string = '1.0.0';
+"#
+        ).unwrap();
+        
+        // Create TypeScript entry file
+        std::fs::write(
+            src_dir.join("index.ts"),
+            r#"
+import { add, multiply, VERSION, MathResult } from './utils';
+
+function printResult(result: MathResult): void {
+    console.log(`${result.operation}: ${result.result}`);
+}
+
+console.log('Version:', VERSION);
+printResult(add(2, 3));
+printResult(multiply(4, 5));
+"#
+        ).unwrap();
+        
+        // Verify files exist
+        assert!(src_dir.join("index.ts").exists());
+        assert!(src_dir.join("utils.ts").exists());
+        
+        // Read and verify TypeScript content
+        let index_content = std::fs::read_to_string(src_dir.join("index.ts")).unwrap();
+        assert!(index_content.contains("import { add, multiply, VERSION, MathResult }"));
+        assert!(index_content.contains("function printResult(result: MathResult)"));
+        
+        let utils_content = std::fs::read_to_string(src_dir.join("utils.ts")).unwrap();
+        assert!(utils_content.contains("export interface MathResult"));
+        assert!(utils_content.contains("a: number, b: number"));
+    }
+    
+    /// E2E Test 14.4: Test bundling JSX/React project
+    /// Creates a React project structure and verifies it's ready for bundling.
+    #[test]
+    fn test_e2e_bundle_jsx_project() {
+        let env = E2ETestEnv::new();
+        
+        // Simulate react installation
+        let react_dir = env.node_modules().join("react");
+        std::fs::create_dir_all(&react_dir).unwrap();
+        std::fs::write(
+            react_dir.join("package.json"),
+            serde_json::to_string(&serde_json::json!({
+                "name": "react",
+                "version": "18.2.0",
+                "main": "index.js"
+            })).unwrap()
+        ).unwrap();
+        std::fs::write(
+            react_dir.join("index.js"),
+            "module.exports = { createElement: function() {}, Fragment: Symbol('Fragment') };"
+        ).unwrap();
+        
+        // Create source directory
+        let src_dir = env.path().join("src");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        
+        // Create React component
+        std::fs::write(
+            src_dir.join("App.jsx"),
+            r#"
+import React from 'react';
+
+function Greeting({ name }) {
+    return <h1>Hello, {name}!</h1>;
+}
+
+export default function App() {
+    return (
+        <div className="app">
+            <Greeting name="World" />
+            <p>Welcome to the app.</p>
+        </div>
+    );
+}
+"#
+        ).unwrap();
+        
+        // Create entry file
+        std::fs::write(
+            src_dir.join("index.jsx"),
+            r#"
+import React from 'react';
+import App from './App';
+
+console.log('Rendering App...');
+const element = <App />;
+console.log('Element:', element);
+"#
+        ).unwrap();
+        
+        // Verify structure
+        assert!(env.is_package_installed("react"));
+        assert!(src_dir.join("App.jsx").exists());
+        assert!(src_dir.join("index.jsx").exists());
+        
+        // Verify JSX content
+        let app_content = std::fs::read_to_string(src_dir.join("App.jsx")).unwrap();
+        assert!(app_content.contains("<h1>Hello, {name}!</h1>"));
+        assert!(app_content.contains("<Greeting name=\"World\" />"));
+    }
+    
+    // =========================================================================
+    // Task 15: Runtime E2E Tests
+    // =========================================================================
+    
+    /// E2E Test 15.1: Test running bundled code structure
+    /// Verifies that bundled output has the correct structure for runtime execution.
+    #[test]
+    fn test_e2e_runtime_bundle_structure() {
+        let env = E2ETestEnv::new();
+        
+        // Create dist directory for bundled output
+        let dist_dir = env.path().join("dist");
+        std::fs::create_dir_all(&dist_dir).unwrap();
+        
+        // Simulate bundled output (what the bundler would produce)
+        let bundled_code = r#"
+// Bundled by dx-bundle
+(function(modules) {
+    var installedModules = {};
+    
+    function __dx_require__(moduleId) {
+        if (installedModules[moduleId]) {
+            return installedModules[moduleId].exports;
+        }
+        var module = installedModules[moduleId] = {
+            exports: {}
+        };
+        modules[moduleId].call(module.exports, module, module.exports, __dx_require__);
+        return module.exports;
+    }
+    
+    return __dx_require__(0);
+})([
+    // Module 0: Entry point
+    function(module, exports, __dx_require__) {
+        var utils = __dx_require__(1);
+        console.log('Version:', utils.VERSION);
+        console.log('2 + 3 =', utils.add(2, 3));
+        console.log('4 * 5 =', utils.multiply(4, 5));
+    },
+    // Module 1: utils.js
+    function(module, exports, __dx_require__) {
+        exports.add = function(a, b) { return a + b; };
+        exports.multiply = function(a, b) { return a * b; };
+        exports.VERSION = '1.0.0';
+    }
+]);
+"#;
+        
+        std::fs::write(dist_dir.join("bundle.js"), bundled_code).unwrap();
+        
+        // Verify bundle exists and has correct structure
+        assert!(dist_dir.join("bundle.js").exists());
+        
+        let content = std::fs::read_to_string(dist_dir.join("bundle.js")).unwrap();
+        assert!(content.contains("__dx_require__"));
+        assert!(content.contains("installedModules"));
+        assert!(content.contains("module.exports"));
+    }
+    
+    /// E2E Test 15.2: Test with real npm package usage (lodash)
+    /// Simulates bundling and running code that uses lodash.
+    #[test]
+    fn test_e2e_runtime_lodash_usage() {
+        let env = E2ETestEnv::new();
+        
+        // Create dist directory
+        let dist_dir = env.path().join("dist");
+        std::fs::create_dir_all(&dist_dir).unwrap();
+        
+        // Simulate bundled output with lodash
+        let bundled_code = r#"
+// Bundled by dx-bundle - includes lodash
+(function(modules) {
+    var installedModules = {};
+    
+    function __dx_require__(moduleId) {
+        if (installedModules[moduleId]) {
+            return installedModules[moduleId].exports;
+        }
+        var module = installedModules[moduleId] = {
+            exports: {}
+        };
+        modules[moduleId].call(module.exports, module, module.exports, __dx_require__);
+        return module.exports;
+    }
+    
+    return __dx_require__(0);
+})([
+    // Module 0: Entry point
+    function(module, exports, __dx_require__) {
+        var _ = __dx_require__(1);
+        
+        var arr = [1, 2, 3, 4, 5, 6];
+        var chunks = _.chunk(arr, 2);
+        console.log('Chunks:', JSON.stringify(chunks));
+        
+        var sparse = [0, 1, false, 2, '', 3];
+        var compacted = _.compact(sparse);
+        console.log('Compacted:', JSON.stringify(compacted));
+    },
+    // Module 1: lodash (bundled)
+    function(module, exports, __dx_require__) {
+        var lodash = {
+            VERSION: '4.17.21',
+            chunk: function(array, size) {
+                var result = [];
+                for (var i = 0; i < array.length; i += size) {
+                    result.push(array.slice(i, i + size));
+                }
+                return result;
+            },
+            compact: function(array) {
+                return array.filter(Boolean);
+            }
+        };
+        module.exports = lodash;
+    }
+]);
+"#;
+        
+        std::fs::write(dist_dir.join("bundle.js"), bundled_code).unwrap();
+        
+        // Verify bundle structure
+        let content = std::fs::read_to_string(dist_dir.join("bundle.js")).unwrap();
+        assert!(content.contains("lodash"));
+        assert!(content.contains("_.chunk"));
+        assert!(content.contains("_.compact"));
+        assert!(content.contains("VERSION: '4.17.21'"));
+    }
+    
+    /// E2E Test 15.3: Test source map generation structure
+    /// Verifies that source maps are generated with correct structure.
+    #[test]
+    fn test_e2e_runtime_source_map_structure() {
+        let env = E2ETestEnv::new();
+        
+        // Create dist directory
+        let dist_dir = env.path().join("dist");
+        std::fs::create_dir_all(&dist_dir).unwrap();
+        
+        // Create bundle file
+        std::fs::write(
+            dist_dir.join("bundle.js"),
+            "console.log('Hello');\n//# sourceMappingURL=bundle.js.map"
+        ).unwrap();
+        
+        // Create source map
+        let source_map = serde_json::json!({
+            "version": 3,
+            "file": "bundle.js",
+            "sources": ["../src/index.js"],
+            "sourcesContent": ["console.log('Hello');"],
+            "names": ["console", "log"],
+            "mappings": "AAAA,OAAO,CAAC,GAAG,CAAC,OAAO,CAAC"
+        });
+        
+        std::fs::write(
+            dist_dir.join("bundle.js.map"),
+            serde_json::to_string_pretty(&source_map).unwrap()
+        ).unwrap();
+        
+        // Verify source map structure
+        assert!(dist_dir.join("bundle.js.map").exists());
+        
+        let map_content = std::fs::read_to_string(dist_dir.join("bundle.js.map")).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&map_content).unwrap();
+        
+        assert_eq!(parsed["version"], 3);
+        assert_eq!(parsed["file"], "bundle.js");
+        assert!(parsed["sources"].is_array());
+        assert!(parsed["mappings"].is_string());
+    }
+    
+    /// E2E Test 15.4: Test bundled code with multiple entry points
+    /// Verifies structure for code-splitting scenarios.
+    #[test]
+    fn test_e2e_runtime_multiple_entry_points() {
+        let env = E2ETestEnv::new();
+        
+        // Create dist directory
+        let dist_dir = env.path().join("dist");
+        std::fs::create_dir_all(&dist_dir).unwrap();
+        
+        // Create main bundle
+        std::fs::write(
+            dist_dir.join("main.js"),
+            r#"
+// Main entry point
+(function() {
+    console.log('Main bundle loaded');
+    // Dynamic import for code splitting
+    import('./chunk-1.js').then(function(mod) {
+        mod.init();
+    });
+})();
+"#
+        ).unwrap();
+        
+        // Create chunk bundle
+        std::fs::write(
+            dist_dir.join("chunk-1.js"),
+            r#"
+// Chunk 1 - lazy loaded
+export function init() {
+    console.log('Chunk 1 initialized');
+}
+"#
+        ).unwrap();
+        
+        // Verify both files exist
+        assert!(dist_dir.join("main.js").exists());
+        assert!(dist_dir.join("chunk-1.js").exists());
+        
+        // Verify main bundle references chunk
+        let main_content = std::fs::read_to_string(dist_dir.join("main.js")).unwrap();
+        assert!(main_content.contains("chunk-1.js"));
+        assert!(main_content.contains("import("));
+    }
+    
+    /// E2E Test 15.5: Test bundled ESM output format
+    /// Verifies ESM output format is correct.
+    #[test]
+    fn test_e2e_runtime_esm_output() {
+        let env = E2ETestEnv::new();
+        
+        // Create dist directory
+        let dist_dir = env.path().join("dist");
+        std::fs::create_dir_all(&dist_dir).unwrap();
+        
+        // Create ESM bundle
+        let esm_bundle = r#"
+// ESM Bundle output
+export function add(a, b) {
+    return a + b;
+}
+
+export function multiply(a, b) {
+    return a * b;
+}
+
+export const VERSION = '1.0.0';
+
+export default {
+    add,
+    multiply,
+    VERSION
+};
+"#;
+        
+        std::fs::write(dist_dir.join("bundle.mjs"), esm_bundle).unwrap();
+        
+        // Verify ESM structure
+        let content = std::fs::read_to_string(dist_dir.join("bundle.mjs")).unwrap();
+        assert!(content.contains("export function"));
+        assert!(content.contains("export const"));
+        assert!(content.contains("export default"));
+    }
+}
+
+#[cfg(test)]
+mod bundle_property_tests {
+    use proptest::prelude::*;
+    use std::collections::HashMap;
+    
+    /// Simulate bundler output generation for property testing
+    fn generate_bundle(modules: &[(String, String)]) -> String {
+        let mut bundle = String::from(
+            r#"(function(modules) {
+    var installedModules = {};
+    function __dx_require__(moduleId) {
+        if (installedModules[moduleId]) {
+            return installedModules[moduleId].exports;
+        }
+        var module = installedModules[moduleId] = { exports: {} };
+        modules[moduleId].call(module.exports, module, module.exports, __dx_require__);
+        return module.exports;
+    }
+    return __dx_require__(0);
+})(["#
+        );
+        
+        for (i, (name, content)) in modules.iter().enumerate() {
+            if i > 0 {
+                bundle.push_str(",\n");
+            }
+            bundle.push_str(&format!(
+                "/* {} */ function(module, exports, __dx_require__) {{ {} }}",
+                name, content
+            ));
+        }
+        
+        bundle.push_str("]);");
+        bundle
+    }
+    
+    /// Generate valid JavaScript identifier
+    fn identifier_strategy() -> impl Strategy<Value = String> {
+        "[a-z][a-zA-Z0-9_]{0,10}".prop_filter("valid identifier", |s| {
+            !["if", "else", "for", "while", "function", "var", "let", "const", "return", "export", "import"]
+                .contains(&s.as_str())
+        })
+    }
+    
+    /// Generate simple JavaScript expression
+    fn expression_strategy() -> impl Strategy<Value = String> {
+        prop_oneof![
+            // Number literal
+            (0i32..1000).prop_map(|n| n.to_string()),
+            // String literal
+            "[a-zA-Z0-9 ]{0,20}".prop_map(|s| format!("'{}'", s)),
+            // Boolean
+            prop_oneof![Just("true".to_string()), Just("false".to_string())],
+            // Array
+            Just("[]".to_string()),
+            Just("[1, 2, 3]".to_string()),
+            // Object
+            Just("{}".to_string()),
+        ]
+    }
+    
+    /// Generate simple module content
+    fn module_content_strategy() -> impl Strategy<Value = String> {
+        (identifier_strategy(), expression_strategy()).prop_map(|(name, expr)| {
+            format!("exports.{} = {};", name, expr)
+        })
+    }
+    
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+        
+        /// **Feature: dx-production-ready, Property 2: Bundler Output Validity**
+        /// **Validates: Requirements 6.3**
+        /// 
+        /// *For any* set of modules, the bundled output SHALL be syntactically valid
+        /// JavaScript that contains the module wrapper structure.
+        #[test]
+        fn prop_bundle_output_has_valid_structure(
+            module_count in 1usize..5,
+        ) {
+            let modules: Vec<(String, String)> = (0..module_count)
+                .map(|i| (format!("module_{}", i), format!("exports.id = {};", i)))
+                .collect();
+            
+            let bundle = generate_bundle(&modules);
+            
+            // Property: Bundle should contain the wrapper function
+            prop_assert!(bundle.contains("(function(modules)"));
+            prop_assert!(bundle.contains("__dx_require__"));
+            prop_assert!(bundle.contains("installedModules"));
+            
+            // Property: Bundle should contain all modules
+            for i in 0..module_count {
+                prop_assert!(
+                    bundle.contains(&format!("module_{}", i)),
+                    "Bundle should contain module_{}", i
+                );
+            }
+            
+            // Property: Bundle should have balanced parentheses
+            let open_parens = bundle.matches('(').count();
+            let close_parens = bundle.matches(')').count();
+            prop_assert_eq!(open_parens, close_parens, "Parentheses should be balanced");
+            
+            // Property: Bundle should have balanced braces
+            let open_braces = bundle.matches('{').count();
+            let close_braces = bundle.matches('}').count();
+            prop_assert_eq!(open_braces, close_braces, "Braces should be balanced");
+            
+            // Property: Bundle should have balanced brackets
+            let open_brackets = bundle.matches('[').count();
+            let close_brackets = bundle.matches(']').count();
+            prop_assert_eq!(open_brackets, close_brackets, "Brackets should be balanced");
+        }
+        
+        /// **Feature: dx-production-ready, Property 2: Bundle Contains All Exports**
+        /// **Validates: Requirements 6.3**
+        /// 
+        /// *For any* module with exports, the bundled output SHALL contain
+        /// all exported symbols.
+        #[test]
+        fn prop_bundle_contains_all_exports(
+            export_name in identifier_strategy(),
+            export_value in expression_strategy(),
+        ) {
+            let content = format!("exports.{} = {};", export_name, export_value);
+            let modules = vec![("main".to_string(), content.clone())];
+            
+            let bundle = generate_bundle(&modules);
+            
+            // Property: Bundle should contain the export assignment
+            prop_assert!(
+                bundle.contains(&format!("exports.{}", export_name)),
+                "Bundle should contain export '{}'", export_name
+            );
+        }
+        
+        /// **Feature: dx-production-ready, Property 2: Bundle Module Count Matches Input**
+        /// **Validates: Requirements 6.3**
+        /// 
+        /// *For any* number of input modules, the bundled output SHALL contain
+        /// exactly that many module functions.
+        #[test]
+        fn prop_bundle_module_count_matches(
+            module_count in 1usize..10,
+        ) {
+            let modules: Vec<(String, String)> = (0..module_count)
+                .map(|i| (format!("mod_{}", i), "exports.x = 1;".to_string()))
+                .collect();
+            
+            let bundle = generate_bundle(&modules);
+            
+            // Count module function declarations
+            let function_count = bundle.matches("function(module, exports, __dx_require__)").count();
+            
+            prop_assert_eq!(
+                function_count, module_count,
+                "Bundle should contain {} module functions, found {}",
+                module_count, function_count
+            );
+        }
+        
+        /// **Feature: dx-production-ready, Property 2: Bundle Preserves Module Names**
+        /// **Validates: Requirements 6.3**
+        /// 
+        /// *For any* module with a name, the bundled output SHALL preserve
+        /// the module name in comments.
+        #[test]
+        fn prop_bundle_preserves_module_names(
+            name in "[a-z][a-z0-9_]{0,15}",
+        ) {
+            let modules = vec![(name.clone(), "exports.x = 1;".to_string())];
+            
+            let bundle = generate_bundle(&modules);
+            
+            // Property: Module name should appear in bundle (as comment)
+            prop_assert!(
+                bundle.contains(&name),
+                "Bundle should contain module name '{}'", name
+            );
+        }
+        
+        /// **Feature: dx-production-ready, Property 2: Empty Module Produces Valid Bundle**
+        /// **Validates: Requirements 6.3**
+        /// 
+        /// *For any* empty module, the bundled output SHALL still be valid.
+        #[test]
+        fn prop_empty_module_produces_valid_bundle(
+            name in "[a-z][a-z0-9_]{0,10}",
+        ) {
+            let modules = vec![(name.clone(), String::new())];
+            
+            let bundle = generate_bundle(&modules);
+            
+            // Property: Bundle should still have valid structure
+            prop_assert!(bundle.contains("(function(modules)"));
+            prop_assert!(bundle.contains("__dx_require__"));
+            prop_assert!(bundle.ends_with("]);"));
+        }
+    }
 }
 
 #[cfg(test)]

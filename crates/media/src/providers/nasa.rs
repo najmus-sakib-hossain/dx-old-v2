@@ -117,7 +117,6 @@ impl Provider for NasaImagesProvider {
                 let preview_url = link.as_ref().map(|l| l.href.clone());
 
                 // NASA assets are all public domain
-                
 
                 MediaAsset::builder()
                     .id(data.nasa_id)

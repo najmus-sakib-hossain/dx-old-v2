@@ -171,7 +171,7 @@ pub fn split_zip<P: AsRef<Path>>(inputs: &[P], output: P, part_size_mb: u64) -> 
 /// Calculate optimal split size.
 pub fn calculate_split_size(total_size: u64, max_parts: u32) -> u64 {
     let size_mb = total_size / (1024 * 1024);
-    
+
     (size_mb / max_parts as u64).max(1)
 }
 

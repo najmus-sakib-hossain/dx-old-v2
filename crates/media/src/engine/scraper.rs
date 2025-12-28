@@ -295,8 +295,7 @@ impl Scraper {
                 let segments: Vec<_> = segments.collect();
                 if let Some(last) = segments.last() {
                     // Clean up the filename
-                    let name =
-                        last.split('.').next().unwrap_or(last).replace(['-', '_'], " ");
+                    let name = last.split('.').next().unwrap_or(last).replace(['-', '_'], " ");
                     if !name.is_empty() && name.len() < 100 {
                         return format!("IMG {}", name);
                     }

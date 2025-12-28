@@ -67,6 +67,7 @@ pub struct MultiStageProgress {
     callback: Option<ProgressCallback>,
 }
 
+#[allow(dead_code)]
 impl MultiStageProgress {
     /// Create a new multi-stage progress tracker.
     pub fn new(stage_count: usize) -> Self {
@@ -157,6 +158,7 @@ pub struct ConsoleProgress {
     last_len: std::sync::atomic::AtomicUsize,
 }
 
+#[allow(dead_code)]
 impl ConsoleProgress {
     /// Create a new console progress bar.
     pub fn new(width: usize) -> Self {

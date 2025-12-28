@@ -156,26 +156,24 @@ fn format_json_impl(input: &str, indent: JsonIndent) -> Result<String> {
                 // Check if next non-whitespace is closing bracket
                 let next_meaningful = chars[i + 1..].iter().find(|c| !c.is_whitespace());
 
-                if next_meaningful != Some(&'}') && next_meaningful != Some(&']')
-                    && !compact {
-                        result.push('\n');
-                        for _ in 0..depth {
-                            result.push_str(indent_str);
-                        }
+                if next_meaningful != Some(&'}') && next_meaningful != Some(&']') && !compact {
+                    result.push('\n');
+                    for _ in 0..depth {
+                        result.push_str(indent_str);
                     }
+                }
             }
             '}' | ']' => {
                 depth -= 1;
 
                 // Check if previous non-whitespace was opening bracket
                 let prev = result.trim_end().chars().last();
-                if prev != Some('{') && prev != Some('[')
-                    && !compact {
-                        result.push('\n');
-                        for _ in 0..depth {
-                            result.push_str(indent_str);
-                        }
+                if prev != Some('{') && prev != Some('[') && !compact {
+                    result.push('\n');
+                    for _ in 0..depth {
+                        result.push_str(indent_str);
                     }
+                }
 
                 result.push(*c);
             }

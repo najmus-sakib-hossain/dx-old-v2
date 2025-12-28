@@ -830,6 +830,7 @@ dependencies = [
  "dx-pkg-npm",
  "dx-pkg-registry",
  "dx-pkg-resolve",
+ "proptest",
  "serde_json",
  "tempfile",
  "tokio",
