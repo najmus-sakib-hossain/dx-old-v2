@@ -7,7 +7,7 @@
 //! - Lock images by seed
 //! - No API key required
 //!
-//! URL: https://loremflickr.com
+//! URL: <https://loremflickr.com>
 
 use async_trait::async_trait;
 use std::time::Duration;

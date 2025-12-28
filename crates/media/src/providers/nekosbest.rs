@@ -7,7 +7,7 @@
 //! - No API key required
 //! - Artist attribution included
 //!
-//! API: https://docs.nekos.best/
+//! API: <https://docs.nekos.best/>
 
 use async_trait::async_trait;
 use serde::Deserialize;

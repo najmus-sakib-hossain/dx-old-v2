@@ -6,7 +6,7 @@
 //! - High-resolution images
 //! - CC BY-NC 2.5 License
 //!
-//! API: https://xkcd.com/json.html
+//! API: <https://xkcd.com/json.html>
 
 use async_trait::async_trait;
 use serde::Deserialize;

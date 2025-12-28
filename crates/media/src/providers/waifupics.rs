@@ -7,7 +7,7 @@
 //! - Bulk endpoint for multiple images at once
 //! - No API key required
 //!
-//! API: https://waifu.pics/docs
+//! API: <https://waifu.pics/docs>
 
 use async_trait::async_trait;
 use serde::Deserialize;

@@ -12,17 +12,17 @@ pub struct Config {
     // ─────────────────────────────────────────────────────────────
     // API Keys (Optional - providers work without, but unlock premium access)
     // ─────────────────────────────────────────────────────────────
-    /// Unsplash API key - 5M+ high-quality photos (https://unsplash.com/developers)
+    /// Unsplash API key - 5M+ high-quality photos (<https://unsplash.com/developers>)
     pub unsplash_api_key: Option<String>,
-    /// Pexels API key - 3.5M+ photos & videos (https://www.pexels.com/api)
+    /// Pexels API key - 3.5M+ photos & videos (<https://www.pexels.com/api>)
     pub pexels_api_key: Option<String>,
-    /// Pixabay API key - 4.2M+ images, videos, music (https://pixabay.com/api/docs)
+    /// Pixabay API key - 4.2M+ images, videos, music (<https://pixabay.com/api/docs>)
     pub pixabay_api_key: Option<String>,
-    /// Freesound API key - 600K+ sound effects (https://freesound.org/apiv2/apply)
+    /// Freesound API key - 600K+ sound effects (<https://freesound.org/apiv2/apply>)
     pub freesound_api_key: Option<String>,
-    /// Giphy API key - Millions of GIFs (https://developers.giphy.com)
+    /// Giphy API key - Millions of GIFs (<https://developers.giphy.com>)
     pub giphy_api_key: Option<String>,
-    /// Flickr API key - 100M+ images (https://www.flickr.com/services/api)
+    /// Flickr API key - 100M+ images (<https://www.flickr.com/services/api>)
     pub flickr_api_key: Option<String>,
 
     // ─────────────────────────────────────────────────────────────

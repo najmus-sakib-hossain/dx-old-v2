@@ -7,7 +7,7 @@
 //! - No API key required
 //! - Excellent search syntax
 //!
-//! API: https://scryfall.com/docs/api
+//! API: <https://scryfall.com/docs/api>
 
 use async_trait::async_trait;
 use serde::Deserialize;
