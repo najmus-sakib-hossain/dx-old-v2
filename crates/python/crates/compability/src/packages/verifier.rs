@@ -3,9 +3,8 @@
 //! Verifies that packages like requests, flask, fastapi, pandas, numpy,
 //! sqlalchemy, and django work correctly with DX-Py.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::PathBuf;
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crate::runtime::PythonRuntime;

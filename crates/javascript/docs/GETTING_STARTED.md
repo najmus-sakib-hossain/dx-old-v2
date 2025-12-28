@@ -1,21 +1,19 @@
-# Getting Started with DX
-
-DX is a fast JavaScript/TypeScript toolchain written in Rust.
+# Getting Started
 
 ## Prerequisites
 
 - Rust 1.70+ ([rustup.rs](https://rustup.rs))
+- Git
 
 ## Installation
 
 ```bash
-# Clone and build
-git clone <repo>
+git clone <repository>
 cd dx-javascript
 cargo build --release
 ```
 
-Binaries in `target/release/`:
+Binaries are built to `target/release/`:
 - `dx` - Package manager
 - `dx-js` - Runtime
 - `dx-bundle` - Bundler
@@ -23,72 +21,120 @@ Binaries in `target/release/`:
 
 ## Package Manager
 
+### Create a Project
+
 ```bash
-# Create project
 mkdir my-project && cd my-project
-echo '{"name":"my-project","version":"1.0.0","dependencies":{}}' > package.json
+dx init
+```
 
-# Add packages
-./target/release/dx add lodash
-./target/release/dx add react
-./target/release/dx add typescript --dev
+### Add Dependencies
 
-# Install
-./target/release/dx install
+```bash
+dx add lodash
+dx add react react-dom
+dx add typescript --dev
+```
+
+### Install Dependencies
+
+```bash
+dx install
+```
+
+### Run Scripts
+
+```bash
+dx run build
+dx run test
 ```
 
 ## Runtime
 
+### Run JavaScript
+
 ```bash
-# Create script
-cat > script.js << 'EOF'
-let x = 10;
-let y = 20;
-console.log(x + y);
-console.log(x * y);
-EOF
-
-# Run
-./target/release/dx-js script.js
+dx-js script.js
 ```
 
-Output:
+### Run TypeScript
+
+```bash
+dx-js app.ts
 ```
-30
-200
+
+### Interactive REPL
+
+```bash
+dx-js
+```
+
+### Example Script
+
+```javascript
+// script.js
+const add = (a, b) => a + b;
+console.log(add(1, 2)); // 3
+
+async function main() {
+  const data = await fetch('https://api.example.com/data');
+  console.log(await data.json());
+}
+
+main();
 ```
 
 ## Bundler
 
-```bash
-# Create entry
-mkdir -p src
-cat > src/index.js << 'EOF'
-export const add = (a, b) => a + b;
-console.log(add(1, 2));
-EOF
+### Bundle a File
 
-# Bundle
-./target/release/dx-bundle bundle src/index.js -o dist/bundle.js
+```bash
+dx-bundle bundle src/index.ts -o dist/bundle.js
+```
+
+### With Options
+
+```bash
+dx-bundle bundle src/index.ts \
+  --output dist/bundle.js \
+  --format esm \
+  --minify \
+  --sourcemap
+```
+
+### Watch Mode
+
+```bash
+dx-bundle bundle src/index.ts -o dist/bundle.js --watch
 ```
 
 ## Test Runner
 
-```bash
-# Create test
-mkdir -p tests
-cat > tests/math.test.js << 'EOF'
-test('addition', () => {
-  expect(1 + 1).toBe(2);
-});
-EOF
+### Create a Test
 
-# Run
-./target/release/dx-test
+```javascript
+// tests/math.test.js
+describe('Math', () => {
+  test('adds numbers', () => {
+    expect(1 + 1).toBe(2);
+  });
+});
+```
+
+### Run Tests
+
+```bash
+dx-test
+```
+
+### With Coverage
+
+```bash
+dx-test --coverage
 ```
 
 ## Next Steps
 
-- See [BENCHMARKS.md](./BENCHMARKS.md) for performance data
-- See [API_REFERENCE.md](./API_REFERENCE.md) for API docs
-- Check component READMEs for details
+- [API Reference](./API_REFERENCE.md) - Detailed API documentation
+- [Benchmarks](./BENCHMARKS.md) - Performance information
+- Component READMEs for specific features

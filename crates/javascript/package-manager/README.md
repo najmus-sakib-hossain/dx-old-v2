@@ -1,89 +1,120 @@
 # DX Package Manager
 
-Fast npm-compatible package manager with O(1) warm cache installs.
+npm-compatible package manager with O(1) cached installs.
 
-## Status: Beta
+## Installation
 
-All 182 tests pass. Verified working with real npm packages.
-
-## Verified Working
-
-- ✅ lodash
-- ✅ react  
-- ✅ express
-- ✅ axios
-- ✅ typescript
+```bash
+cargo build --release -p dx-pkg-cli
+```
 
 ## Usage
 
 ```bash
-# Build
-cargo build --release -p dx-pkg-cli
+# Initialize project
+dx init
 
 # Add packages
-./target/release/dx add lodash
-./target/release/dx add react
-./target/release/dx add typescript --dev
+dx add lodash
+dx add react@18
+dx add typescript --dev
 
 # Install all dependencies
-./target/release/dx install
+dx install
 
 # Remove package
-./target/release/dx remove lodash
+dx remove lodash
 
-# List installed
-./target/release/dx list
+# Update packages
+dx update
 
-# Check outdated
-./target/release/dx outdated
+# Run scripts
+dx run build
+dx run test
 
-# Security audit
-./target/release/dx audit
+# Execute commands
+dx exec eslint .
+dx dlx create-react-app my-app
+
+# List packages
+dx list
+dx outdated
+
+# Security
+dx audit
 ```
 
-## Performance
+## Features
 
-| Operation | Time | Notes |
-|-----------|------|-------|
-| Warm install | ~2ms | O(1) symlink to cached layout |
-| Cold install (single pkg) | ~150ms | Download + extract + link |
-| Add package | ~1-2s | Fetch from npm registry |
+### Package Installation
+- npm registry compatible
+- Semantic versioning (^, ~, >=, ranges)
+- Lockfile generation with SHA-512 integrity
+- Content-addressable storage
+- Symlink-based linking (O(1) warm installs)
 
-### How It Works
+### Workspaces
+- Monorepo support via `workspaces` field
+- `workspace:` protocol for local dependencies
+- `--filter` flag for targeted script execution
 
-1. First install downloads and extracts packages to `~/.dx/extracted/`
-2. Creates pre-built layout in cache
-3. Subsequent installs just symlink to cached layout - O(1)
+### Private Registries
+- `.npmrc` configuration support
+- Scoped registry configuration
+- Token and basic authentication
+
+### Lifecycle Scripts
+- preinstall, install, postinstall
+- prepare (for git dependencies)
+- Custom scripts via `dx run`
+
+### Peer Dependencies
+- Automatic peer dependency installation
+- Conflict detection and warnings
+
+## Cache Architecture
 
 ```
 ~/.dx/
 ├── extracted/           # Packages extracted once
 │   ├── lodash-4.17.21/
-│   └── react-19.2.3/
+│   └── react-18.2.0/
 └── layouts/             # Pre-built node_modules
     └── {hash}/          # Symlinked on install
 ```
 
-## Features
+First install downloads and extracts packages. Subsequent installs symlink to cached layouts.
 
-- ✅ npm registry compatible
-- ✅ Semantic versioning (^, ~, ranges)
-- ✅ Lock file generation
-- ✅ Dev dependencies
-- ✅ Content-addressable storage
-- ✅ Symlink/junction-based linking
+## Configuration
 
-## Limitations
+### package.json
 
-- Single package per `add` command (use multiple commands)
-- Some lifecycle scripts may not run
-- Private registries not yet supported
-- Workspaces partially supported
+```json
+{
+  "name": "my-project",
+  "version": "1.0.0",
+  "dependencies": {
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "dx-test"
+  }
+}
+```
 
-## Tests
+### .npmrc
 
-```bash
-cargo test --workspace  # 182 tests pass
+```ini
+registry=https://registry.npmjs.org/
+@myorg:registry=https://npm.myorg.com/
+//npm.myorg.com/:_authToken=${NPM_TOKEN}
 ```
 
 ## License

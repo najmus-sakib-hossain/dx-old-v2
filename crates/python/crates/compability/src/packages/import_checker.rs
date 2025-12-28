@@ -107,7 +107,7 @@ except ModuleNotFoundError as e:
     print("MODULE_NOT_FOUND")
     print(str(e))
     if hasattr(e, 'name'):
-        print(f"MISSING:{e.name}")
+        print("MISSING:" + str(e.name))
     traceback.print_exc()
 except Exception as e:
     print("ERROR")

@@ -1,15 +1,61 @@
-# DX JavaScript Tooling API Reference
+# API Reference
 
-API documentation for DX tools. Note: These are experimental APIs subject to change.
+## Package Manager CLI
 
-## Runtime API
+### Commands
 
-### Basic Usage
+| Command | Description |
+|---------|-------------|
+| `dx init` | Initialize a new project |
+| `dx install` | Install all dependencies |
+| `dx add <pkg>` | Add a package |
+| `dx add <pkg> --dev` | Add a dev dependency |
+| `dx remove <pkg>` | Remove a package |
+| `dx update` | Update packages |
+| `dx run <script>` | Run a package.json script |
+| `dx exec <cmd>` | Run command with node_modules/.bin in PATH |
+| `dx dlx <pkg>` | Download and run a package |
+| `dx list` | List installed packages |
+| `dx outdated` | Show outdated packages |
+| `dx audit` | Security audit |
+
+### Version Syntax
+
+| Syntax | Example | Description |
+|--------|---------|-------------|
+| Exact | `1.2.3` | Exact version |
+| Caret | `^1.2.3` | Compatible (>=1.2.3 <2.0.0) |
+| Tilde | `~1.2.3` | Patch updates (>=1.2.3 <1.3.0) |
+| Range | `>=1.0.0` | Version range |
+| Hyphen | `1.0.0 - 2.0.0` | Inclusive range |
+| Any | `*` | Any version |
+
+## Runtime CLI
+
+### Commands
+
+```bash
+dx-js <file>              # Run a file
+dx-js                     # Start REPL
+dx-js --inspect <file>    # Debug with DevTools
+dx-js --inspect-brk <file> # Break on first line
+```
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `DX_DEBUG` | Enable debug output |
+| `DX_CACHE_DIR` | Custom cache directory |
+| `DX_NO_CACHE` | Disable code cache |
+| `NODE_ENV` | Environment for .env loading |
+
+### Rust API
 
 ```rust
 use dx_js_runtime::{DxRuntime, DxConfig};
 
-// Create runtime with defaults
+// Create runtime
 let mut runtime = DxRuntime::new()?;
 
 // Run a file
@@ -17,80 +63,24 @@ let result = runtime.run_file("script.js")?;
 
 // Run source code
 let result = runtime.run_sync("console.log('hello')", "inline.js")?;
-```
 
-### Configuration
-
-```rust
+// With configuration
 let config = DxConfig {
     cache_dir: PathBuf::from(".dx/cache"),
-    type_check: false,  // Types are stripped, not checked
     workers: 4,
     arena_size: 256 * 1024 * 1024,
 };
 let runtime = DxRuntime::with_config(config)?;
 ```
 
-### Supported Builtins
+## Bundler CLI
 
-| Builtin | Status | Notes |
-|---------|--------|-------|
-| console.log/warn/error | ✅ Working | |
-| console.time/timeEnd | ✅ Working | |
-| JSON.parse/stringify | ✅ Working | |
-| Math.* | ✅ Working | |
-| String methods | ⚠️ Partial | |
-| Array methods | ⚠️ Partial | |
-| Object methods | ⚠️ Partial | |
-| Promise | ⚠️ Partial | |
-| setTimeout/setInterval | ⚠️ Partial | |
-
-## Package Manager API
-
-### CLI Commands
+### Commands
 
 ```bash
-# Install all dependencies
-dx install
-
-# Add a package
-dx add <package>
-dx add <package>@<version>
-dx add <package> --dev
-
-# Remove a package
-dx remove <package>
-
-# Update packages
-dx update
-```
-
-### Version Constraints
-
-| Syntax | Supported | Notes |
-|--------|-----------|-------|
-| `1.2.3` | ✅ | Exact version |
-| `^1.2.3` | ✅ | Compatible with |
-| `~1.2.3` | ✅ | Approximately |
-| `>=1.0.0` | ✅ | Range |
-| `1.0.0 - 2.0.0` | ✅ | Hyphen range |
-| `^1.0.0 \|\| ^2.0.0` | ⚠️ Partial | OR syntax |
-| `*` | ✅ | Any version |
-
-## Bundler API
-
-### CLI Commands
-
-```bash
-# Basic bundle
 dx-bundle bundle <entry> -o <output>
-
-# With options
-dx-bundle bundle src/index.ts \
-  --output dist/bundle.js \
-  --format esm \
-  --minify \
-  --sourcemap
+dx-bundle cache           # Show cache stats
+dx-bundle clear           # Clear cache
 ```
 
 ### Options
@@ -98,77 +88,77 @@ dx-bundle bundle src/index.ts \
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--output, -o` | `dist/bundle.js` | Output file |
-| `--format, -f` | `esm` | esm, cjs, or iife |
+| `--format, -f` | `esm` | Output format (esm, cjs, iife, umd) |
 | `--minify, -m` | `false` | Minify output |
-| `--sourcemap` | `true` | Generate source map |
+| `--sourcemap` | `true` | Generate source maps |
 | `--watch, -w` | `false` | Watch mode |
 | `--target, -t` | `esnext` | Target environment |
 
-### Supported Features
+## Test Runner CLI
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| ES modules | ✅ Working | |
-| CommonJS | ✅ Working | |
-| TypeScript | ✅ Working | Types stripped |
-| JSX | ✅ Working | |
-| JSON imports | ✅ Working | |
-| Dynamic imports | ⚠️ Partial | Literal paths only |
-| Code splitting | ❌ Not implemented | |
-| Tree shaking | ⚠️ Basic | |
-
-## Test Runner API
-
-### CLI Commands
+### Commands
 
 ```bash
-# Run all tests
-dx-test
-
-# Watch mode
-dx-test --watch
-
-# Verbose output
-dx-test --verbose
+dx-test                   # Run all tests
+dx-test <pattern>         # Filter by pattern
+dx-test --watch           # Watch mode
+dx-test --verbose         # Verbose output
+dx-test --coverage        # With coverage
+dx-test --updateSnapshot  # Update snapshots
+dx-test cache             # Show cache stats
+dx-test clear             # Clear cache
 ```
 
-### Test File Format
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `--watch, -w` | Watch for changes |
+| `--verbose, -v` | Verbose output |
+| `--coverage` | Generate coverage report |
+| `--coverage-threshold <n>` | Minimum coverage percentage |
+| `--updateSnapshot, -u` | Update snapshots |
+
+### Test API
 
 ```javascript
-// tests/example.test.js
-test('description', () => {
-  expect(value).toBe(expected);
+// Test definition
+test('description', () => { ... });
+test('description', async () => { ... });
+
+// Grouping
+describe('group', () => {
+  test('test', () => { ... });
 });
+
+// Assertions
+expect(value).toBe(expected);
+expect(value).toEqual(expected);
+expect(value).toBeTruthy();
+expect(value).toBeFalsy();
+expect(value).toBeNull();
+expect(value).toBeUndefined();
+expect(value).toContain(item);
+expect(fn).toThrow();
+expect(value).toMatchSnapshot();
+
+// Mocking
+const fn = jest.fn();
+jest.spyOn(obj, 'method');
+jest.mock('./module');
+
+// Timers
+jest.useFakeTimers();
+jest.advanceTimersByTime(1000);
+jest.runAllTimers();
+jest.useRealTimers();
 ```
-
-### Supported Matchers
-
-```javascript
-expect(value).toBe(expected)        // Strict equality (===)
-expect(value).toEqual(expected)     // Deep equality
-expect(value).toBeTruthy()          // Truthy check
-expect(value).toBeFalsy()           // Falsy check
-expect(value).toBeNull()            // === null
-expect(value).toBeUndefined()       // === undefined
-expect(value).toContain(item)       // Array/string contains
-expect(fn).toThrow()                // Function throws
-```
-
-### Not Supported
-
-- `describe()` blocks (tests are flat)
-- `beforeEach`/`afterEach` hooks
-- `test.skip`/`test.only`
-- Mocking/spying
-- Snapshots
-- Code coverage
 
 ## Error Types
 
 ```rust
 use dx_js_runtime::error::DxError;
 
-// Common error variants
 DxError::ParseError(message)
 DxError::TypeError { message }
 DxError::ReferenceError { name }
@@ -176,43 +166,7 @@ DxError::ModuleNotFound(specifier)
 DxError::PackageInstallError { package, version, reason, suggestion }
 ```
 
-## Platform Support
-
-| Platform | Status | Notes |
-|----------|--------|-------|
-| Linux x86_64 | ✅ Tested | |
-| macOS x86_64 | ⚠️ Should work | Less tested |
-| macOS ARM64 | ⚠️ Should work | Less tested |
-| Windows x86_64 | ✅ Tested | |
-
-## Limitations Summary
-
-### Runtime
-- Not all Node.js APIs
-- No debugger
-- No source maps in errors
-- Limited async support
-
-### Package Manager
-- No lifecycle scripts
-- No private registries
-- Partial workspace support
-- Some version constraints unsupported
-
-### Bundler
-- No code splitting
-- No CSS
-- No assets
-- Basic tree shaking
-
-### Test Runner
-- No mocking
-- No coverage
-- No snapshots
-- Simple assertions only
-
 ## See Also
 
 - [Getting Started](./GETTING_STARTED.md)
 - [Benchmarks](./BENCHMARKS.md)
-- Component READMEs for detailed information

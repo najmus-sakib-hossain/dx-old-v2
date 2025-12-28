@@ -1,81 +1,134 @@
 # DX Bundler
 
-Fast JavaScript/TypeScript bundler written in Rust.
+JavaScript/TypeScript bundler with tree shaking and source maps.
 
-## Status: Beta
+## Installation
 
-All tests pass. Basic bundling works.
+```bash
+cargo build --release -p dx-bundle-cli
+```
 
 ## Usage
 
 ```bash
-# Build
-cargo build --release -p dx-bundle-cli
-
 # Basic bundle
-./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js
+dx-bundle bundle src/index.ts -o dist/bundle.js
 
-# With options
-./target/release/dx-bundle bundle src/index.ts \
-  --output dist/bundle.js \
-  --format esm \
-  --minify \
-  --sourcemap
+# With minification
+dx-bundle bundle src/index.ts -o dist/bundle.js --minify
+
+# Different output format
+dx-bundle bundle src/index.ts -o dist/bundle.js --format cjs
 
 # Watch mode
-./target/release/dx-bundle bundle src/index.ts -o dist/bundle.js --watch
+dx-bundle bundle src/index.ts -o dist/bundle.js --watch
 
-# Cache stats
-./target/release/dx-bundle cache
+# With source maps
+dx-bundle bundle src/index.ts -o dist/bundle.js --sourcemap
+
+# Cache management
+dx-bundle cache
+dx-bundle clear
 ```
 
 ## CLI Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--output, -o` | `dist/bundle.js` | Output file |
-| `--format, -f` | `esm` | esm, cjs, iife, umd |
+| `--output, -o` | `dist/bundle.js` | Output file path |
+| `--format, -f` | `esm` | Output format: esm, cjs, iife, umd |
 | `--minify, -m` | `false` | Minify output |
 | `--sourcemap` | `true` | Generate source maps |
-| `--watch, -w` | `false` | Watch mode |
+| `--watch, -w` | `false` | Watch for changes |
 | `--target, -t` | `esnext` | Target environment |
-
-## Performance
-
-| Operation | Time |
-|-----------|------|
-| Small bundle | ~3ms |
-| SIMD scan | ~0.1ms |
-
-### Architecture
-
-- SIMD pattern matching for imports/exports
-- Parallel module processing
-- Binary cache format
-- Arena allocator
 
 ## Features
 
-- ✅ ES modules (import/export)
-- ✅ CommonJS (require/module.exports)
-- ✅ TypeScript (types stripped)
-- ✅ JSX transformation
-- ✅ Source maps
-- ✅ Watch mode
-- ✅ Multiple output formats
+### Module Support
+- ES modules (import/export)
+- CommonJS (require/module.exports)
+- Dynamic import() with code splitting
+- JSON imports
+- CSS imports
 
-## Limitations
+### Transformations
+- TypeScript (types stripped)
+- JSX transformation
+- Tree shaking (dead code elimination)
+- Minification
 
-- Basic tree shaking
-- No code splitting
-- No CSS bundling
-- Dynamic imports with variables not supported
+### Output
+- Multiple formats (ESM, CJS, IIFE, UMD)
+- Source map generation
+- Code splitting for dynamic imports
 
-## Tests
+### CSS Bundling
+- CSS file imports
+- CSS modules (scoped class names)
+- Asset URL rewriting
+
+## Examples
+
+### Basic Bundle
+
+```javascript
+// src/index.js
+import { add } from './math.js';
+console.log(add(1, 2));
+
+// src/math.js
+export const add = (a, b) => a + b;
+export const unused = () => {}; // Tree shaken
+```
 
 ```bash
-cargo test --workspace
+dx-bundle bundle src/index.js -o dist/bundle.js
 ```
+
+### TypeScript
+
+```typescript
+// src/index.ts
+interface User {
+  name: string;
+}
+
+const greet = (user: User): string => `Hello, ${user.name}`;
+console.log(greet({ name: 'World' }));
+```
+
+```bash
+dx-bundle bundle src/index.ts -o dist/bundle.js
+```
+
+### Code Splitting
+
+```javascript
+// src/index.js
+const loadModule = async () => {
+  const { heavy } = await import('./heavy.js');
+  heavy();
+};
+```
+
+Generates separate chunks for dynamic imports.
+
+### CSS
+
+```javascript
+// src/index.js
+import './styles.css';
+import styles from './component.module.css';
+
+element.className = styles.container;
+```
+
+## Architecture
+
+- SIMD-accelerated import/export scanning
+- Parallel module processing
+- Binary cache format
+- Arena allocator for fast memory management
 
 ## License
 

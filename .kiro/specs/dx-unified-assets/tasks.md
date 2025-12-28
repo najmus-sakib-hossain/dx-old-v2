@@ -1,0 +1,248 @@
+# Implementation Plan: DX Unified Assets Integration
+
+## Overview
+
+This implementation integrates dx-font, dx-media, and dx-icon crates into the unified dx-cli binary and establishes extension infrastructure for future asset picker UI. The plan follows an incremental approach: CLI commands first, then extension bridge, then sample generation.
+
+## Tasks
+
+- [ ] 1. Set up CLI command module structure
+  - [ ] 1.1 Create icon commands module in crates/cli/src/commands/icon.rs
+    - Define IconCommands enum with Search, List, Get, Samples, Component, Stats variants
+    - Add OutputFormat and Framework enums
+    - _Requirements: 1.1-1.7_
+  - [ ] 1.2 Create font commands module in crates/cli/src/commands/font.rs
+    - Define FontCommands enum with Search, Download, List, Info, Samples, Providers, Health variants
+    - _Requirements: 2.1-2.8_
+  - [ ] 1.3 Create media commands module in crates/cli/src/commands/media.rs
+    - Define MediaCommands enum with Search, Download, Providers, Tools, Samples, Process, Scrape variants
+    - _Requirements: 3.1-3.8_
+  - [ ] 1.4 Update commands/mod.rs to export new modules
+    - Add pub mod icon, font, media
+    - _Requirements: 1.1, 2.1, 3.1_
+  - [ ] 1.5 Update main.rs to register new subcommands
+    - Add Icon, Font, Media variants to Commands enum
+    - Wire up command execution
+    - _Requirements: 1.1, 2.1, 3.1_
+
+- [ ] 2. Implement Icon CLI commands
+  - [ ] 2.1 Implement icon search command
+    - Use dx_icon::icons() to get IconReader
+    - Implement search with query filtering
+    - Support --limit, --prefix, --format flags
+    - _Requirements: 1.1, 1.6_
+  - [ ] 2.2 Write property test for icon search relevance
+    - **Property 2: Icon Search Result Relevance**
+    - **Validates: Requirements 1.1**
+  - [ ] 2.3 Implement icon list command
+    - List all icon sets with prefix, name, count
+    - Support --format flag
+    - _Requirements: 1.2_
+  - [ ] 2.4 Implement icon get command
+    - Retrieve specific icon by prefix and id
+    - Return SVG content
+    - Support --format flag
+    - _Requirements: 1.3_
+  - [ ] 2.5 Write property test for icon get returns valid SVG
+    - **Property 3: Icon Get Returns Valid SVG**
+    - **Validates: Requirements 1.3**
+  - [ ] 2.6 Implement icon samples command
+    - Generate sample icons from top icon sets
+    - Return JSON with preview data
+    - _Requirements: 1.4, 4.1_
+  - [ ] 2.7 Implement icon component command
+    - Generate framework-specific component code
+    - Support React, Vue, Svelte, Solid, Qwik, Astro
+    - _Requirements: 1.5_
+  - [ ] 2.8 Write property test for code generation validity
+    - **Property 12: Code Generation Validity**
+    - **Validates: Requirements 1.5**
+  - [ ] 2.9 Implement icon stats command
+    - Display total sets and icons count
+    - _Requirements: 1.7_
+
+- [ ] 3. Checkpoint - Icon commands complete
+  - Ensure all icon tests pass, ask the user if questions arise.
+
+- [ ] 4. Implement Font CLI commands
+  - [ ] 4.1 Implement font search command
+    - Use dx_font::FontSearch for provider queries
+    - Support --limit, --provider, --category, --format flags
+    - _Requirements: 2.1, 2.7_
+  - [ ] 4.2 Write property test for font search relevance
+    - **Property 4: Font Search Result Relevance**
+    - **Validates: Requirements 2.1**
+  - [ ] 4.3 Implement font download command
+    - Use dx_font::FontDownloader
+    - Support --provider, --output, --formats, --subsets flags
+    - _Requirements: 2.2_
+  - [ ] 4.4 Write property test for font download creates files
+    - **Property 5: Font Download Creates Files**
+    - **Validates: Requirements 2.2**
+  - [ ] 4.5 Implement font list command
+    - List fonts with provider and variant info
+    - Support --provider, --limit, --category, --format flags
+    - _Requirements: 2.3_
+  - [ ] 4.6 Implement font info command
+    - Get detailed font information
+    - Return variants, subsets, metadata
+    - _Requirements: 2.4_
+  - [ ] 4.7 Write property test for font info completeness
+    - **Property 6: Font Info Completeness**
+    - **Validates: Requirements 2.4**
+  - [ ] 4.8 Implement font samples command
+    - Generate sample fonts from each provider
+    - Include preview text metadata
+    - _Requirements: 2.5, 4.2_
+  - [ ] 4.9 Implement font providers command
+    - List all font providers with counts
+    - _Requirements: 2.6_
+  - [ ] 4.10 Implement font health command
+    - Check provider health status
+    - _Requirements: 2.8_
+
+- [ ] 5. Checkpoint - Font commands complete
+  - Ensure all font tests pass, ask the user if questions arise.
+
+- [ ] 6. Implement Media CLI commands
+  - [ ] 6.1 Implement media search command
+    - Use dx_media::DxMedia for provider queries
+    - Support --type, --provider, --limit, --format flags
+    - _Requirements: 3.1, 3.7_
+  - [ ] 6.2 Write property test for media search relevance
+    - **Property 7: Media Search Result Relevance**
+    - **Validates: Requirements 3.1**
+  - [ ] 6.3 Implement media download command
+    - Download asset to output directory
+    - Support --output flag
+    - _Requirements: 3.2_
+  - [ ] 6.4 Write property test for media download creates files
+    - **Property 8: Media Download Creates Files**
+    - **Validates: Requirements 3.2**
+  - [ ] 6.5 Implement media providers command
+    - List all media providers with supported types
+    - _Requirements: 3.3_
+  - [ ] 6.6 Implement media tools command
+    - List available processing tools by category
+    - Support --type flag for filtering
+    - _Requirements: 3.4, 6.1-6.5_
+  - [ ] 6.7 Write property test for tools filtering by media type
+    - **Property 14: Tools Filtering by Media Type**
+    - **Validates: Requirements 6.1-6.5**
+  - [ ] 6.8 Implement media samples command
+    - Generate sample media from each provider type
+    - _Requirements: 3.5, 4.3_
+  - [ ] 6.9 Implement media process command
+    - Execute media processing tools
+    - Handle missing dependency errors
+    - _Requirements: 3.6, 6.6_
+  - [ ] 6.10 Write property test for missing dependency error messages
+    - **Property 15: Missing Dependency Error Messages**
+    - **Validates: Requirements 6.6**
+  - [ ] 6.11 Implement media scrape command
+    - Extract media from webpage URLs
+    - Support --type, --depth, --limit flags
+    - _Requirements: 3.8_
+
+- [ ] 7. Checkpoint - Media commands complete
+  - Ensure all media tests pass, ask the user if questions arise.
+
+- [ ] 8. Implement shared output formatting
+  - [ ] 8.1 Create shared OutputFormat handling in crates/cli/src/output.rs
+    - Implement table, json, simple formatters
+    - Create consistent JSON response structures
+    - _Requirements: 7.1-7.6_
+  - [ ] 8.2 Write property test for JSON output validity
+    - **Property 1: JSON Output Validity**
+    - **Validates: Requirements 1.6, 2.7, 3.7, 7.2**
+  - [ ] 8.3 Write property test for format flag acceptance
+    - **Property 16: Format Flag Acceptance**
+    - **Validates: Requirements 7.1**
+  - [ ] 8.4 Write property test for consistent field names
+    - **Property 17: Consistent Field Names**
+    - **Validates: Requirements 7.5**
+  - [ ] 8.5 Write property test for error format consistency
+    - **Property 18: Error Format Consistency**
+    - **Validates: Requirements 7.6**
+
+- [ ] 9. Checkpoint - CLI implementation complete
+  - Ensure all CLI tests pass, ask the user if questions arise.
+
+- [ ] 10. Create extension TypeScript interfaces
+  - [ ] 10.1 Create extension/src/assets/assetTypes.ts
+    - Define IconAsset, FontAsset, MediaAsset interfaces
+    - Define AssetSamples, MediaTool, AssetReference interfaces
+    - _Requirements: 8.1_
+  - [ ] 10.2 Create extension/src/assets/assetBridge.ts
+    - Implement AssetBridge class with CLI invocation
+    - Add caching with configurable TTL
+    - Add error handling with AssetBridgeError
+    - _Requirements: 8.2, 8.5, 8.6_
+  - [ ] 10.3 Write property test for CLI availability check
+    - **Property 19: CLI Availability Check**
+    - **Validates: Requirements 8.5**
+  - [ ] 10.4 Write property test for extension cache TTL
+    - **Property 20: Extension Cache TTL**
+    - **Validates: Requirements 8.6**
+
+- [ ] 11. Implement sample data generation
+  - [ ] 11.1 Implement icon sample generation in CLI
+    - Select representative icons from top 20 sets
+    - Cache results to avoid repeated processing
+    - _Requirements: 4.1, 4.5_
+  - [ ] 11.2 Implement font sample generation in CLI
+    - Select fonts from each provider
+    - Include preview text metadata
+    - _Requirements: 4.2, 4.5_
+  - [ ] 11.3 Implement media sample generation in CLI
+    - Select samples from each media type
+    - Handle provider failures gracefully
+    - _Requirements: 4.3, 4.5, 4.6_
+  - [ ] 11.4 Write property test for sample data completeness
+    - **Property 9: Sample Data Completeness**
+    - **Validates: Requirements 4.1-4.4**
+  - [ ] 11.5 Write property test for sample caching behavior
+    - **Property 10: Sample Caching Behavior**
+    - **Validates: Requirements 4.5**
+  - [ ] 11.6 Write property test for sample error resilience
+    - **Property 11: Sample Error Resilience**
+    - **Validates: Requirements 4.6**
+
+- [ ] 12. Register extension placeholder commands
+  - [ ] 12.1 Create extension/src/assets/index.ts
+    - Export all asset types and bridge
+    - _Requirements: 8.1, 8.2_
+  - [ ] 12.2 Register placeholder webview commands in extension.ts
+    - Add dx.openIconPicker, dx.openFontPicker, dx.openMediaTools commands
+    - Show "Coming soon" message for now
+    - _Requirements: 8.3_
+  - [ ] 12.3 Define message protocol types for future webview
+    - Create AssetPickerMessage interface
+    - Define request/response message types
+    - _Requirements: 8.4_
+
+- [ ] 13. Implement asset reference generation
+  - [ ] 13.1 Add reference generation to icon commands
+    - Generate import statements for each framework
+    - _Requirements: 5.1_
+  - [ ] 13.2 Add reference generation to font commands
+    - Generate CSS font-face or import statements
+    - _Requirements: 5.2_
+  - [ ] 13.3 Add reference generation to media commands
+    - Generate HTML/JSX elements with asset paths
+    - _Requirements: 5.3_
+  - [ ] 13.4 Write property test for asset reference format consistency
+    - **Property 13: Asset Reference Format Consistency**
+    - **Validates: Requirements 5.4**
+
+- [ ] 14. Final checkpoint - Full integration complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- All tasks including property-based tests are required for comprehensive coverage
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation
+- Property tests validate universal correctness properties using proptest (Rust) and fast-check (TypeScript)
+- Unit tests validate specific examples and edge cases
+- The extension UI (icon picker, font picker, media tools tabs) will be implemented later using dx-www framework

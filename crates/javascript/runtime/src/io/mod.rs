@@ -1,8 +1,16 @@
 //! Async I/O with io_uring support
 
 pub mod env;
+pub mod platform;
 
 pub use env::{load_dotenv, load_dotenv_from, EnvLoader};
+pub use platform::{
+    normalize_path, to_unix_path, join_paths,
+    normalize_line_endings, to_native_line_endings,
+    path_separator, line_ending,
+    is_windows, is_macos, is_linux,
+    platform_name, arch_name,
+};
 
 use crate::error::{DxError, DxResult};
 use std::fs::File;

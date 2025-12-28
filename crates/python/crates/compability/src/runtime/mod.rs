@@ -67,4 +67,28 @@ impl PythonRuntime {
         self.capabilities = capabilities;
         self
     }
+
+    /// Get the site-packages directory path
+    pub fn site_packages_path(&self) -> PathBuf {
+        #[cfg(unix)]
+        {
+            self.executable
+                .parent()
+                .and_then(|p| p.parent())
+                .map(|p| {
+                    p.join("lib")
+                        .join(format!("python{}.{}", self.version.major, self.version.minor))
+                        .join("site-packages")
+                })
+                .unwrap_or_else(|| PathBuf::from("site-packages"))
+        }
+        #[cfg(windows)]
+        {
+            self.executable
+                .parent()
+                .and_then(|p| p.parent())
+                .map(|p| p.join("Lib").join("site-packages"))
+                .unwrap_or_else(|| PathBuf::from("site-packages"))
+        }
+    }
 }

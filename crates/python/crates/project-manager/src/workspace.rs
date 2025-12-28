@@ -573,43 +573,64 @@ impl WorkspaceManager {
         let members = self.members()?;
         
         // Build dependency graph
+        // in_degree[X] = number of packages that X depends on (that haven't been processed yet)
+        // graph[X] = list of packages that depend on X (X's dependents)
         let mut in_degree: HashMap<&str, usize> = HashMap::new();
-        let mut graph: HashMap<&str, Vec<&str>> = HashMap::new();
+        let mut dependents: HashMap<&str, Vec<&str>> = HashMap::new();
         
+        // Initialize all members with in_degree 0
         for member in members {
-            in_degree.entry(&member.name).or_insert(0);
-            graph.entry(&member.name).or_default();
+            in_degree.insert(&member.name, 0);
+            dependents.entry(&member.name).or_default();
         }
         
+        // Build the graph: for each member, record its dependencies
+        // inter_deps maps member_name -> list of dependencies
         for (member_name, deps) in &inter_deps {
+            // member_name depends on each dep
+            // So member_name's in_degree increases by the number of deps
+            if let Some(degree) = in_degree.get_mut(member_name.as_str()) {
+                *degree += deps.len();
+            }
+            // Each dep has member_name as a dependent
             for dep in deps {
-                if let Some(degree) = in_degree.get_mut(dep.as_str()) {
-                    *degree += 1;
-                }
-                graph.entry(member_name.as_str()).or_default().push(dep.as_str());
+                dependents.entry(dep.as_str()).or_default().push(member_name.as_str());
             }
         }
         
         // Kahn's algorithm for topological sort
+        // Start with nodes that have no dependencies (in_degree == 0)
         let mut queue: std::collections::VecDeque<&str> = in_degree
             .iter()
             .filter(|(_, &d)| d == 0)
             .map(|(&n, _)| n)
             .collect();
         
+        // Sort the initial queue for deterministic ordering
+        let mut queue_vec: Vec<&str> = queue.drain(..).collect();
+        queue_vec.sort();
+        queue = queue_vec.into_iter().collect();
+        
         let mut sorted_names = Vec::new();
         
         while let Some(name) = queue.pop_front() {
             sorted_names.push(name);
             
-            if let Some(dependents) = graph.get(name) {
-                for &dep in dependents {
-                    if let Some(degree) = in_degree.get_mut(dep) {
+            // For each package that depends on 'name', decrease its in_degree
+            if let Some(deps_of_name) = dependents.get(name) {
+                let mut new_ready: Vec<&str> = Vec::new();
+                for &dependent in deps_of_name {
+                    if let Some(degree) = in_degree.get_mut(dependent) {
                         *degree -= 1;
                         if *degree == 0 {
-                            queue.push_back(dep);
+                            new_ready.push(dependent);
                         }
                     }
+                }
+                // Sort for deterministic ordering
+                new_ready.sort();
+                for dep in new_ready {
+                    queue.push_back(dep);
                 }
             }
         }

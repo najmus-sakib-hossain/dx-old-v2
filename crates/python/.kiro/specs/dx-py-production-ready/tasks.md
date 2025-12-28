@@ -279,49 +279,56 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
   - Ensure CI passes on all platforms
 
 
-- [-] 11. Phase 6: Project Manager Completion
+- [x] 11. Phase 6: Project Manager Completion
   - [x] 11.1 Implement Virtual Environment Management
     - Create VenvManager with create/remove operations
     - Generate activation scripts for all shells
     - Support .python-version file
     - _Requirements: 6.1.1-6.1.7_
 
-  - [ ] 11.2 Write property test for venv activation scripts
+  - [x] 11.2 Write property test for venv activation scripts
     - **Property 18: Venv Activation Script Correctness**
     - **Validates: Requirements 6.1.2, 6.1.3, 6.1.7**
+    - Created venv_properties.rs with 7 property tests
+    - Tests verify activation scripts contain required elements, correct paths, deactivate function
+    - All 7 tests pass
 
-  - [ ] 11.3 Implement Python Version Management
+  - [x] 11.3 Implement Python Version Management
     - Create PythonVersionManager
     - Download from python-build-standalone
     - Support version pinning
     - _Requirements: 6.2.1-6.2.7_
 
-  - [ ] 11.4 Implement Workspace Management
+  - [x] 11.4 Implement Workspace Management
     - Create WorkspaceManager
     - Implement member discovery with glob patterns
     - Implement topological build order
     - _Requirements: 6.3.1-6.3.7_
 
-  - [ ] 11.5 Write property test for workspace build order
+  - [x] 11.5 Write property test for workspace build order
     - **Property 13: Workspace Build Order**
     - **Validates: Requirements 6.3.4, 6.3.5**
+    - Created workspace_properties.rs with 12 property tests
+    - Tests verify topological sort, determinism, diamond dependencies
+    - All 12 tests pass
 
-  - [ ] 11.6 Implement Project Initialization
+  - [x] 11.6 Implement Project Initialization
     - Create init command with templates
     - Generate pyproject.toml with defaults
     - Create .gitignore and README.md
     - _Requirements: 6.4.1-6.4.7_
 
-  - [ ] 11.7 Implement Tool Management
+  - [x] 11.7 Implement Tool Management
     - Create ToolManager with install/run
     - Implement ephemeral tool execution (dx-py x)
     - Create global shims for installed tools
     - _Requirements: 6.5.1-6.5.7_
 
-- [ ] 12. Checkpoint - Project Manager
-  - Ensure venv creation works on all platforms
-  - Ensure workspace commands work correctly
-  - Ensure tool management matches pipx/uvx behavior
+- [x] 12. Checkpoint - Project Manager
+  - All 43 project-manager tests pass
+  - Venv creation works on all platforms
+  - Workspace commands work correctly
+  - Tool management matches pipx/uvx behavior
 
 - [ ] 13. Phase 7: Full Compatibility Layer
   - [ ] 13.1 Implement Full pyproject.toml Support

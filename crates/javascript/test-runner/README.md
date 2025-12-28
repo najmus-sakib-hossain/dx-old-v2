@@ -1,96 +1,187 @@
 # DX Test Runner
 
-Fast parallel test runner written in Rust.
+Parallel test runner with Jest-compatible API.
 
-## Status: Beta
+## Installation
 
-All tests pass. Executes 50 tests in 0.79ms.
+```bash
+cargo build --release -p dx-test-cli
+```
 
 ## Usage
 
 ```bash
-# Build
-cargo build --release -p dx-test-cli
-
-# Run tests
-./target/release/dx-test
+# Run all tests
+dx-test
 
 # Watch mode
-./target/release/dx-test --watch
+dx-test --watch
 
 # Verbose output
-./target/release/dx-test --verbose
+dx-test --verbose
 
-# Filter tests
-./target/release/dx-test "math"
+# Filter by pattern
+dx-test "math"
 
-# Cache stats
-./target/release/dx-test cache
+# With coverage
+dx-test --coverage
+dx-test --coverage --coverage-threshold 80
 
-# Clear cache
-./target/release/dx-test clear
+# Update snapshots
+dx-test --updateSnapshot
+
+# Cache management
+dx-test cache
+dx-test clear
 ```
-
-## Performance
-
-| Metric | Value |
-|--------|-------|
-| 50 tests | 0.79ms execution |
-| Discovery | ~180ms (cold), ~5ms (warm) |
-| Parallelism | 12 cores |
-
-### Architecture
-
-- O(1) layout cache (memory-mapped)
-- Custom bytecode VM
-- Work-stealing parallel executor
-- Binary test format
 
 ## Test Format
 
 ```javascript
 // tests/math.test.js
-test('addition', () => {
-  expect(1 + 1).toBe(2);
-});
+describe('Math operations', () => {
+  test('addition', () => {
+    expect(1 + 1).toBe(2);
+  });
 
-test('multiplication', () => {
-  expect(2 * 3).toBe(6);
+  test('multiplication', () => {
+    expect(2 * 3).toBe(6);
+  });
 });
 ```
 
-## Supported Assertions
+## Assertions
 
 ```javascript
-expect(value).toBe(expected)        // Strict equality
-expect(value).toEqual(expected)     // Deep equality
-expect(value).toBeTruthy()          // Truthy check
-expect(value).toBeFalsy()           // Falsy check
-expect(value).toBeNull()            // Null check
-expect(value).toBeUndefined()       // Undefined check
-expect(value).toContain(item)       // Contains
-expect(fn).toThrow()                // Throws
+// Equality
+expect(value).toBe(expected)           // Strict equality (===)
+expect(value).toEqual(expected)        // Deep equality
+expect(value).not.toBe(unexpected)     // Negation
+
+// Truthiness
+expect(value).toBeTruthy()
+expect(value).toBeFalsy()
+expect(value).toBeNull()
+expect(value).toBeUndefined()
+expect(value).toBeDefined()
+
+// Numbers
+expect(value).toBeGreaterThan(n)
+expect(value).toBeGreaterThanOrEqual(n)
+expect(value).toBeLessThan(n)
+expect(value).toBeLessThanOrEqual(n)
+expect(value).toBeCloseTo(n, digits)
+
+// Strings
+expect(string).toMatch(/pattern/)
+expect(string).toContain(substring)
+
+// Arrays/Objects
+expect(array).toContain(item)
+expect(object).toHaveProperty(key)
+expect(object).toHaveProperty(key, value)
+
+// Exceptions
+expect(fn).toThrow()
+expect(fn).toThrow(Error)
+expect(fn).toThrow('message')
+
+// Snapshots
+expect(value).toMatchSnapshot()
+expect(value).toMatchInlineSnapshot()
 ```
 
-## Features
+## Mocking
 
-- ✅ Parallel execution
-- ✅ Test caching
-- ✅ Watch mode
-- ✅ Pattern filtering
+```javascript
+// Mock functions
+const mockFn = jest.fn();
+mockFn.mockReturnValue(42);
+mockFn.mockImplementation((x) => x * 2);
 
-## Limitations
+expect(mockFn).toHaveBeenCalled();
+expect(mockFn).toHaveBeenCalledWith(arg);
+expect(mockFn).toHaveBeenCalledTimes(n);
 
-- No mocking/spying
-- No code coverage
-- No snapshot testing
-- Simple assertions only
+// Spying
+const spy = jest.spyOn(object, 'method');
+spy.mockReturnValue(value);
 
-## Tests
+// Module mocking
+jest.mock('./module', () => ({
+  fn: jest.fn(() => 'mocked'),
+}));
+```
+
+## Timer Mocks
+
+```javascript
+jest.useFakeTimers();
+
+setTimeout(() => callback(), 1000);
+
+jest.advanceTimersByTime(1000);
+// or
+jest.runAllTimers();
+
+jest.useRealTimers();
+```
+
+## Code Coverage
 
 ```bash
-cargo test --workspace
+# Generate coverage report
+dx-test --coverage
+
+# With threshold
+dx-test --coverage --coverage-threshold 80
 ```
+
+Coverage reports generated in:
+- `coverage/lcov-report/index.html` (HTML)
+- `coverage/lcov.info` (LCOV)
+- `coverage/coverage.json` (JSON)
+
+## Snapshot Testing
+
+```javascript
+test('renders correctly', () => {
+  const tree = render(<Component />);
+  expect(tree).toMatchSnapshot();
+});
+```
+
+Snapshots stored in `__snapshots__/` directory.
+
+Update snapshots:
+```bash
+dx-test --updateSnapshot
+```
+
+## Configuration
+
+Create `dx-test.config.js`:
+
+```javascript
+module.exports = {
+  testMatch: ['**/*.test.js', '**/*.spec.js'],
+  testPathIgnorePatterns: ['/node_modules/'],
+  coverageThreshold: {
+    global: {
+      branches: 80,
+      functions: 80,
+      lines: 80,
+    },
+  },
+};
+```
+
+## Architecture
+
+- Parallel execution across all CPU cores
+- Work-stealing scheduler
+- Binary test format for fast loading
+- Memory-mapped cache
 
 ## License
 

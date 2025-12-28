@@ -318,7 +318,6 @@ impl CompatibilityLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::packages::verifier::TestResult;
 
     #[test]
     fn test_compatibility_level_description() {

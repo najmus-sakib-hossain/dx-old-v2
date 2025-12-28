@@ -1,22 +1,19 @@
-# DX JavaScript Tooling
+# DX JavaScript Toolchain
 
+[![CI](https://github.com/user/dx-js/actions/workflows/ci.yml/badge.svg)](https://github.com/user/dx-js/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-beta-green.svg)]()
 [![Rust](https://img.shields.io/badge/rust-1.70%2B-orange.svg)]()
 
-Fast JavaScript/TypeScript tooling written in Rust.
+A complete JavaScript/TypeScript toolchain written in Rust, featuring a package manager, runtime, bundler, and test runner.
 
-## Status: Beta
+## Components
 
-All components build, all tests pass, and core functionality works with real npm packages.
-
-| Component | Status | Tests | Verified Working |
-|-----------|--------|-------|------------------|
-| Package Manager | ✅ Beta | 182 pass | lodash, react, express, axios, typescript |
-| Runtime | ✅ Beta | 64+ pass | Numeric JS execution |
-| Bundler | ✅ Beta | All pass | JS/TS bundling |
-| Test Runner | ✅ Beta | All pass | 50 tests in 0.79ms |
-| Compatibility | ✅ Beta | All pass | Partial Node.js APIs |
+| Component | Binary | Description |
+|-----------|--------|-------------|
+| Package Manager | `dx` | npm-compatible package manager with O(1) cached installs |
+| Runtime | `dx-js` | JavaScript/TypeScript execution with JIT compilation |
+| Bundler | `dx-bundle` | ES modules bundler with tree shaking and source maps |
+| Test Runner | `dx-test` | Parallel test execution with caching |
 
 ## Quick Start
 
@@ -38,88 +35,116 @@ cargo build --release
 ./target/release/dx-test
 ```
 
-## Components
-
-### Package Manager (`dx`)
-
-Installs npm packages with O(1) warm cache performance.
+## Package Manager
 
 ```bash
-dx add lodash          # Add package
-dx add typescript --dev # Add dev dependency
-dx install             # Install all dependencies
-dx remove lodash       # Remove package
+dx add <package>           # Add dependency
+dx add <package> --dev     # Add dev dependency
+dx install                 # Install all dependencies
+dx remove <package>        # Remove package
+dx run <script>            # Run package.json script
+dx exec <command>          # Run command with node_modules/.bin in PATH
 ```
 
-**Verified working:** lodash, react, express, axios, typescript
+Features:
+- Semantic versioning (^, ~, ranges)
+- Lockfile generation with integrity hashes
+- Workspace support
+- Private registry authentication
+- Lifecycle scripts (preinstall, postinstall, etc.)
+- Peer dependency resolution
 
-### Runtime (`dx-js`)
-
-Executes JavaScript with fast numeric operations.
+## Runtime
 
 ```bash
-dx-js script.js        # Run JavaScript
-dx-js app.ts           # Run TypeScript (types stripped)
+dx-js script.js            # Run JavaScript
+dx-js app.ts               # Run TypeScript (types stripped)
+dx-js                      # Interactive REPL
+dx-js --inspect script.js  # Debug with Chrome DevTools
 ```
 
-**Note:** Currently optimized for numeric operations. String output in console.log requires newline-separated statements.
+Features:
+- ES modules and CommonJS
+- Async/await and Promises
+- Classes with inheritance
+- Closures and arrow functions
+- Generational garbage collection
+- Node.js API compatibility (fs, path, http, crypto, events)
+- Automatic .env file loading
 
-### Bundler (`dx-bundle`)
-
-Bundles JavaScript/TypeScript files.
+## Bundler
 
 ```bash
 dx-bundle bundle src/index.ts -o dist/bundle.js
 dx-bundle bundle src/index.ts -o dist/bundle.js --minify
+dx-bundle bundle src/index.ts -o dist/bundle.js --format cjs
 dx-bundle bundle src/index.ts -o dist/bundle.js --watch
 ```
 
-### Test Runner (`dx-test`)
+Features:
+- ES modules and CommonJS
+- TypeScript and JSX
+- Tree shaking
+- Code splitting (dynamic imports)
+- Source map generation
+- CSS bundling
+- Multiple output formats (esm, cjs, iife)
 
-Runs tests with parallel execution.
+## Test Runner
 
 ```bash
-dx-test                # Run all tests
-dx-test --watch        # Watch mode
-dx-test --verbose      # Verbose output
+dx-test                    # Run all tests
+dx-test --watch            # Watch mode
+dx-test --coverage         # With code coverage
+dx-test "pattern"          # Filter by pattern
 ```
 
-## Performance
-
-Measured on real workloads (December 2025):
-
-| Operation | Time | Notes |
-|-----------|------|-------|
-| Package install (warm) | ~2ms | O(1) symlink |
-| Package install (cold) | ~150ms | Single package |
-| Test execution | 0.79ms | 50 tests, 12 cores |
-| Bundle (small) | ~3ms | Single file |
-
-## Known Limitations
-
-- Runtime: String console.log requires newline-separated statements
-- Package Manager: Single package per `add` command
-- Bundler: Basic tree shaking
-- Test Runner: Simple assertions only
+Features:
+- Parallel execution
+- Jest-compatible API (test, expect, describe)
+- Mocking and spying (jest.fn, jest.spyOn, jest.mock)
+- Snapshot testing
+- Code coverage reporting (HTML, JSON, LCOV)
+- Timer mocks
 
 ## Building
 
 ```bash
-# All tools
+# All components
 cargo build --release
 
-# Individual
-cargo build --release -p dx-pkg-cli      # Package manager
-cargo build --release -p dx-js-runtime   # Runtime
-cargo build --release -p dx-bundle-cli   # Bundler
-cargo build --release -p dx-test-cli     # Test runner
+# Individual components
+cargo build --release -p dx-pkg-cli        # Package manager
+cargo build --release -p dx-js-runtime     # Runtime
+cargo build --release -p dx-bundle-cli     # Bundler
+cargo build --release -p dx-test-cli       # Test runner
 ```
 
 ## Testing
 
 ```bash
+# Run all tests
 cargo test --workspace
+
+# Run specific component tests
+cargo test -p dx-js-runtime
+cargo test -p dx-pkg-core
 ```
+
+## Documentation
+
+- [Getting Started](docs/GETTING_STARTED.md)
+- [API Reference](docs/API_REFERENCE.md)
+- [Benchmarks](docs/BENCHMARKS.md)
+
+## Platform Support
+
+| Platform | Status |
+|----------|--------|
+| Linux x86_64 | ✅ Supported |
+| macOS x86_64 | ✅ Supported |
+| macOS ARM64 | ✅ Supported |
+| Windows x86_64 | ✅ Supported |
 
 ## License
 

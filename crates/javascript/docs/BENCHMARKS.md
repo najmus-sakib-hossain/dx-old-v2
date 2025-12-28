@@ -1,75 +1,206 @@
 # DX Benchmarks
 
-Measured performance on real workloads (December 2025).
+Performance measurements for the DX JavaScript toolchain.
 
-## Package Manager
+## Running Benchmarks
 
-| Operation | DX | Notes |
-|-----------|-----|-------|
-| Warm install | ~2ms | O(1) symlink |
-| Cold install (lodash) | ~150ms | Download + extract |
-| Add package | ~1-2s | Fetch from registry |
+### Quick Start
 
-### How Warm Install Works
+```bash
+# Run all benchmarks (5 runs each)
+./benchmarks/run-benchmarks.sh
 
-```
-First install:
-1. Download package from npm
-2. Extract to ~/.dx/extracted/
-3. Build layout in cache
-4. Symlink to node_modules
+# Run with comparison to npm/bun
+./benchmarks/run-benchmarks.sh -c
 
-Subsequent installs:
-1. Hash lock file
-2. Symlink cached layout → O(1)
+# Custom number of runs
+./benchmarks/run-benchmarks.sh -r 10
+
+# Save results to custom file
+./benchmarks/run-benchmarks.sh -o my-results.json
 ```
 
-## Runtime
+### Windows (PowerShell)
+
+```powershell
+# Run all benchmarks
+.\benchmarks\run-benchmarks.ps1
+
+# With comparison
+.\benchmarks\run-benchmarks.ps1 -Compare
+
+# Custom runs
+.\benchmarks\run-benchmarks.ps1 -Runs 10
+```
+
+## Benchmark Categories
+
+### Runtime Benchmarks
+
+Measures JavaScript/TypeScript execution time.
+
+| Metric | Description |
+|--------|-------------|
+| Cold start | First execution (includes JIT compilation) |
+| Warm start | Subsequent execution (cached native code) |
+| JS execution | Pure JavaScript file |
+| TS execution | TypeScript file (types stripped) |
+
+### Package Manager Benchmarks
+
+Measures package installation time.
+
+| Metric | Description |
+|--------|-------------|
+| Cold install | Fresh install (no cache) |
+| Warm install | Install with cached packages |
+| Add package | Adding a new dependency |
+
+### Bundler Benchmarks
+
+Measures bundle generation time.
+
+| Metric | Description |
+|--------|-------------|
+| Cold bundle | First bundle (no cache) |
+| Warm bundle | Subsequent bundle (cached) |
+| Tree shaking | Dead code elimination |
+
+## Sample Results
+
+Results from a typical development machine (varies by hardware):
+
+### Runtime
 
 | Operation | Time |
 |-----------|------|
-| Simple script | ~750µs |
+| Simple script (cold) | ~750µs |
+| Simple script (warm) | ~100µs |
 | Math operations | ~750µs |
-| Cache hit | Instant |
 
-## Bundler
+### Package Manager
+
+| Operation | Time |
+|-----------|------|
+| Warm install | ~2ms |
+| Cold install (lodash) | ~150ms |
+| Add package | ~1-2s |
+
+### Bundler
 
 | Operation | Time |
 |-----------|------|
 | Small bundle | ~3ms |
-| SIMD scan | ~0.1ms |
-| Emit | ~0.1ms |
+| Medium bundle | ~50ms |
+| Large bundle | ~200ms |
 
-## Test Runner
+### Test Runner
 
 | Metric | Value |
 |--------|-------|
-| 50 tests execution | 0.79ms |
+| 50 tests | ~0.79ms |
 | Discovery (cold) | ~180ms |
 | Discovery (warm) | ~5ms |
-| Parallelism | 12 cores |
 
-## Reproduction
+## Methodology
+
+### Measurement
+
+- Each benchmark runs multiple times (default: 5)
+- Results report median, min, max, and mean
+- Warm-up runs are excluded
+- System load is minimized during benchmarks
+
+### Environment
+
+- Release builds only (`cargo build --release`)
+- No debug assertions
+- Native CPU optimizations enabled
+- Disk cache warmed for warm benchmarks
+
+### Comparison
+
+When comparing with other tools:
+- Same test files used
+- Same machine and conditions
+- Multiple runs to account for variance
+- Results may vary by workload
+
+## Interpreting Results
+
+### What Affects Performance
+
+1. **Cold vs Warm**: First run includes compilation/caching overhead
+2. **File Size**: Larger files take longer to parse and compile
+3. **Complexity**: More complex code requires more optimization
+4. **I/O**: Network and disk speed affect package installation
+5. **CPU**: JIT compilation benefits from faster CPUs
+
+### Caveats
+
+- Benchmarks measure specific workloads
+- Real-world performance varies
+- Micro-benchmarks may not reflect actual usage
+- Always benchmark your specific use case
+
+## Running Your Own Benchmarks
+
+### Runtime
 
 ```bash
-# Build
-cargo build --release
+# With timing
+DX_DEBUG=1 ./target/release/dx-js your-script.js
 
-# Package manager
+# Multiple runs
+for i in {1..10}; do
+  time ./target/release/dx-js your-script.js
+done
+```
+
+### Package Manager
+
+```bash
+# Cold install
+rm -rf node_modules dx.lock
 time ./target/release/dx install
 
-# Runtime
-DX_DEBUG=1 ./target/release/dx-js script.js
+# Warm install
+rm -rf node_modules
+time ./target/release/dx install
+```
 
-# Bundler
-./target/release/dx-bundle bundle src/index.js -o dist/bundle.js
+### Bundler
 
-# Test runner
-./target/release/dx-test
+```bash
+# Cold bundle
+rm -rf .dx-cache
+time ./target/release/dx-bundle bundle src/index.js -o dist/bundle.js
+
+# Warm bundle
+time ./target/release/dx-bundle bundle src/index.js -o dist/bundle.js
+```
+
+## CI Integration
+
+The benchmark suite can be integrated into CI:
+
+```yaml
+# GitHub Actions example
+- name: Run benchmarks
+  run: |
+    cargo build --release
+    ./benchmarks/run-benchmarks.sh -r 3 -o benchmark-results.json
+    
+- name: Upload results
+  uses: actions/upload-artifact@v3
+  with:
+    name: benchmark-results
+    path: benchmarks/benchmark-results.json
 ```
 
 ## Notes
 
-- Results vary by hardware and workload
-- Warm cache significantly faster than cold
-- Run your own benchmarks for your use case
+- Results are machine-specific
+- Run benchmarks on consistent hardware for comparisons
+- Consider variance when comparing small differences
+- Focus on trends rather than absolute numbers

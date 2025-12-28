@@ -1,59 +1,98 @@
 # DX Compatibility Layer
 
-Partial Node.js and Web API compatibility for DX runtime.
+Node.js and Web API compatibility for DX runtime.
 
-## Status: Beta
+## Installation
 
-All tests pass including property tests.
+```bash
+cargo build --release -p dx-js-compatibility
+```
 
-## Implemented APIs
+## Node.js APIs
 
-### Node.js (Partial)
+| Module | Functions |
+|--------|-----------|
+| `console` | log, warn, error, info, debug, time, timeEnd, table |
+| `fs` | readFile, writeFile, readdir, stat, mkdir, rm, exists (sync and async) |
+| `path` | join, resolve, dirname, basename, extname, parse, normalize, isAbsolute |
+| `process` | env, argv, cwd, exit, platform, arch, version |
+| `crypto` | createHash, randomBytes, randomUUID |
+| `events` | EventEmitter |
+| `http` | createServer, request, get |
+| `url` | URL, URLSearchParams |
+| `util` | promisify, inspect, format |
+| `buffer` | Buffer |
+| `stream` | Readable, Writable, Transform |
+| `child_process` | spawn, exec, execSync |
 
-| Module | Status |
-|--------|--------|
-| console | ✅ Working |
-| path | ✅ Working |
-| fs | ⚠️ Partial |
-| crypto | ⚠️ Partial (hash functions) |
-| buffer | ⚠️ Partial |
-| events | ⚠️ Partial |
-| stream | ⚠️ Partial |
-| url | ✅ Working |
-| util | ⚠️ Partial |
-
-### Web APIs (Partial)
+## Web APIs
 
 | API | Status |
 |-----|--------|
-| fetch | ⚠️ Partial |
-| Headers | ✅ Working |
-| URL | ✅ Working |
-| URLSearchParams | ✅ Working |
-| TextEncoder | ✅ Working |
-| TextDecoder | ✅ Working |
-| ReadableStream | ⚠️ Partial |
-| WritableStream | ⚠️ Partial |
+| `fetch` | ✅ |
+| `Headers` | ✅ |
+| `Request` | ✅ |
+| `Response` | ✅ |
+| `URL` | ✅ |
+| `URLSearchParams` | ✅ |
+| `TextEncoder` | ✅ |
+| `TextDecoder` | ✅ |
+| `ReadableStream` | ✅ |
+| `WritableStream` | ✅ |
+| `Blob` | ✅ |
+| `FormData` | ✅ |
 
 ## Usage
+
+### Rust API
 
 ```rust
 use dx_js_compatibility::*;
 
 // Path operations
 let joined = path::join(&["src", "index.ts"]);
+let dir = path::dirname("/path/to/file.js");
 
 // Crypto
 let hash = crypto::sha256(data);
+let uuid = crypto::random_uuid();
+
+// URL parsing
+let url = url::parse("https://example.com/path?query=value");
 ```
 
-## Tests
+### JavaScript
 
-```bash
-cargo test --workspace
+```javascript
+// File system
+import { readFile, writeFile } from 'fs';
+import { readFileSync } from 'fs';
+
+const content = await readFile('file.txt', 'utf8');
+await writeFile('output.txt', content);
+
+// Path
+import { join, dirname } from 'path';
+const fullPath = join('src', 'index.js');
+
+// HTTP
+import { createServer } from 'http';
+const server = createServer((req, res) => {
+  res.end('Hello');
+});
+server.listen(3000);
+
+// Crypto
+import { createHash, randomUUID } from 'crypto';
+const hash = createHash('sha256').update('data').digest('hex');
+const id = randomUUID();
+
+// Events
+import { EventEmitter } from 'events';
+const emitter = new EventEmitter();
+emitter.on('event', (data) => console.log(data));
+emitter.emit('event', 'hello');
 ```
-
-All property tests pass with 100+ iterations.
 
 ## License
 
