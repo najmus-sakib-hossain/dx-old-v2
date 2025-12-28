@@ -161,36 +161,36 @@ This plan transforms DCP from a prototype into a production-ready MCP replacemen
   - [x] 7.5 Add --stdio CLI flag
     - _Requirements: 6.5_
 
-- [ ] 8. Implement SSE Transport
-  - [ ] 8.1 Create SSE endpoint for event streaming
+- [x] 8. Implement SSE Transport
+  - [x] 8.1 Create SSE endpoint for event streaming
     - HTTP GET /events for SSE connection
     - _Requirements: 7.1_
 
-  - [ ] 8.2 Implement SSE event formatting
+  - [x] 8.2 Implement SSE event formatting
     - data: prefix, double-newline terminator
     - _Requirements: 7.2_
 
-  - [ ] 8.3 Write property test for SSE event format
+  - [x] 8.3 Write property test for SSE event format
     - **Property 14: SSE Event Format**
     - **Validates: Requirements 7.2**
 
-  - [ ] 8.4 Add HTTP POST endpoint for client messages
+  - [x] 8.4 Add HTTP POST endpoint for client messages
     - _Requirements: 7.3_
 
-  - [ ] 8.5 Implement reconnection with Last-Event-ID
+  - [x] 8.5 Implement reconnection with Last-Event-ID
     - Buffer events for replay
     - _Requirements: 7.4, 7.5_
 
-  - [ ] 8.6 Write property test for SSE reconnection replay
+  - [x] 8.6 Write property test for SSE reconnection replay
     - **Property 15: SSE Reconnection Replay**
     - **Validates: Requirements 7.4, 7.5**
 
-- [ ] 9. Checkpoint - All Transports Complete
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 9. Checkpoint - All Transports Complete
+  - All 189 unit tests and 167 property tests pass.
 
 
-- [ ] 10. Implement Platform-Native Reactor
-  - [ ] 10.1 Create Reactor trait abstraction
+- [-] 10. Implement Platform-Native Reactor
+  - [-] 10.1 Create Reactor trait abstraction
     - Unified API for poll, register, submit_read, submit_write
     - _Requirements: 12.5_
 

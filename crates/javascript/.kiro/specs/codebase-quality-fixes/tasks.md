@@ -330,21 +330,21 @@ This implementation plan addresses 24 critical weaknesses in the DX JavaScript t
     - _Requirements: 15.4_
 
 - [-] 22. Implement Workspace Regeneration
-  - [ ] 22.1 Detect package.json changes
+  - [x] 22.1 Detect package.json changes
     - Watch for file modifications
     - Trigger regeneration on change
     - _Requirements: 21.1_
-  - [ ] 22.2 Detect added/removed packages
+  - [x] 22.2 Detect added/removed packages
     - Scan for new package.json files
     - Remove entries for deleted packages
     - _Requirements: 21.2_
-  - [ ] 22.3 Update dependency graphs
+  - [x] 22.3 Update dependency graphs
     - Rebuild dependency graph on changes
     - _Requirements: 21.3_
-  - [ ] 22.4 Implement incremental regeneration
+  - [x] 22.4 Implement incremental regeneration
     - Only process changed files
     - _Requirements: 21.5_
-  - [ ] 22.5 Write property test for workspace regeneration idempotence
+  - [-] 22.5 Write property test for workspace regeneration idempotence
     - **Property 17: Workspace Regeneration Idempotence**
     - **Validates: Requirements 21.1, 21.2, 21.3, 21.5**
 

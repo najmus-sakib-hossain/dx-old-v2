@@ -1,3 +1,5 @@
+Please do this for dx-markdown, dx-serializer at crates folder and extension at root folder:
+```markdown
 This is a fantastic insight. Since we control the entire vertical stack (Editor Extension, Compiler, Runtime, and CLI), we can create a **"Phantom Mode"**.
 
 We don't need to "delete" the `.dxm` file (which would lose your source of truth and rich binary data). Instead, we treat the standard `.md` file as a **Shadow Artifact**—visible to GitHub, but **invisible** to you locally.
@@ -839,3 +841,4 @@ This is exactly how:
 ---
 
 Ready to add this to the DXM implementation plan? 🔥
+```
