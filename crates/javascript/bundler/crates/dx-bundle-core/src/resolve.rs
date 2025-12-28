@@ -833,3 +833,178 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::fs;
+    use tempfile::TempDir;
+
+    /// Generate valid JavaScript module names
+    fn arb_module_name() -> impl Strategy<Value = String> {
+        "[a-z][a-z0-9_]{0,10}"
+    }
+
+    /// Generate valid import specifiers
+    fn arb_import_specifier() -> impl Strategy<Value = String> {
+        prop_oneof![
+            // Relative imports
+            Just("./".to_string()).prop_flat_map(|prefix| {
+                arb_module_name().prop_map(move |name| format!("{}{}", prefix, name))
+            }),
+            // Parent imports
+            Just("../".to_string()).prop_flat_map(|prefix| {
+                arb_module_name().prop_map(move |name| format!("{}{}", prefix, name))
+            }),
+            // Package imports
+            arb_module_name(),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 21: Module Resolution Correctness
+        ///
+        /// **Feature: production-readiness, Property 21: Module Resolution Correctness**
+        /// **Validates: Requirements 15.3, 15.4, 15.5**
+        ///
+        /// For any valid import specifier:
+        /// - Relative imports starting with ./ resolve relative to the importing file
+        /// - Relative imports starting with ../ resolve to parent directory
+        /// - Package imports resolve through node_modules
+        #[test]
+        fn prop_relative_import_resolution(
+            module_name in arb_module_name(),
+        ) {
+            let temp_dir = TempDir::new().unwrap();
+            let src_dir = temp_dir.path().join("src");
+            fs::create_dir_all(&src_dir).unwrap();
+
+            // Create a source file
+            let source_file = src_dir.join(format!("{}.js", module_name));
+            fs::write(&source_file, "export const x = 1;").unwrap();
+
+            // Create an importing file
+            let importer = src_dir.join("index.js");
+            fs::write(&importer, format!("import {{ x }} from './{}'", module_name)).unwrap();
+
+            // Resolve the import
+            let mut resolver = ModuleResolver::new(temp_dir.path().to_path_buf());
+            let specifier = format!("./{}", module_name);
+            let result = resolver.resolve(&specifier, &importer);
+
+            // Should resolve to the source file
+            prop_assert!(result.is_ok(), "Failed to resolve: {:?}", result);
+            let resolved = result.unwrap();
+            prop_assert!(
+                resolved.file_name().unwrap().to_string_lossy().starts_with(&module_name),
+                "Resolved path should contain module name"
+            );
+        }
+
+        /// Property 21b: Parent directory resolution
+        ///
+        /// For any valid module name, resolving ../<name> from a subdirectory
+        /// should resolve to the parent directory.
+        #[test]
+        fn prop_parent_import_resolution(
+            module_name in arb_module_name(),
+        ) {
+            let temp_dir = TempDir::new().unwrap();
+            let src_dir = temp_dir.path().join("src");
+            let sub_dir = src_dir.join("sub");
+            fs::create_dir_all(&sub_dir).unwrap();
+
+            // Create a source file in src/
+            let source_file = src_dir.join(format!("{}.js", module_name));
+            fs::write(&source_file, "export const x = 1;").unwrap();
+
+            // Create an importing file in src/sub/
+            let importer = sub_dir.join("index.js");
+            fs::write(&importer, format!("import {{ x }} from '../{}'", module_name)).unwrap();
+
+            // Resolve the import
+            let mut resolver = ModuleResolver::new(temp_dir.path().to_path_buf());
+            let specifier = format!("../{}", module_name);
+            let result = resolver.resolve(&specifier, &importer);
+
+            // Should resolve to the source file in parent directory
+            prop_assert!(result.is_ok(), "Failed to resolve: {:?}", result);
+            let resolved = result.unwrap();
+            
+            // Canonicalize the path to resolve ../ components
+            let canonical = resolved.canonicalize().unwrap_or(resolved.clone());
+            
+            // Verify the resolved path is in the src directory
+            let resolved_parent = canonical.parent();
+            prop_assert!(resolved_parent.is_some(), "Resolved path should have a parent");
+            let parent_name = resolved_parent.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string());
+            prop_assert_eq!(
+                parent_name, Some("src".to_string()),
+                "Resolved path should be in src directory, got: {:?}", canonical
+            );
+        }
+
+        /// Property 21c: Import parsing round-trip
+        ///
+        /// For any valid JavaScript source with imports, parsing should
+        /// correctly extract all import specifiers.
+        #[test]
+        fn prop_import_parsing_extracts_specifiers(
+            specifier in arb_import_specifier(),
+        ) {
+            let source = format!(r#"import {{ foo }} from '{}';"#, specifier);
+            let result = parse_module(&source, "test.js");
+
+            prop_assert!(result.is_ok(), "Failed to parse: {:?}", result);
+            let parsed = result.unwrap();
+            prop_assert_eq!(parsed.imports.len(), 1, "Should have exactly one import");
+            prop_assert_eq!(
+                &parsed.imports[0].specifier, &specifier,
+                "Import specifier should match"
+            );
+        }
+
+        /// Property 21d: Export parsing completeness
+        ///
+        /// For any valid export declaration, parsing should correctly
+        /// extract the exported name.
+        #[test]
+        fn prop_export_parsing_extracts_names(
+            name in arb_module_name(),
+        ) {
+            let source = format!("export const {} = 1;", name);
+            let result = parse_module(&source, "test.js");
+
+            prop_assert!(result.is_ok(), "Failed to parse: {:?}", result);
+            let parsed = result.unwrap();
+            prop_assert!(
+                parsed.exports.iter().any(|e| e.name == name),
+                "Should export the declared name"
+            );
+        }
+
+        /// Property 21e: Package specifier splitting
+        ///
+        /// For any package specifier, splitting should correctly separate
+        /// the package name from the subpath.
+        #[test]
+        fn prop_package_specifier_split(
+            pkg_name in arb_module_name(),
+            subpath in prop::option::of(arb_module_name()),
+        ) {
+            let specifier = match &subpath {
+                Some(sub) => format!("{}/{}", pkg_name, sub),
+                None => pkg_name.clone(),
+            };
+
+            let (name, path) = split_package_specifier(&specifier);
+
+            prop_assert_eq!(name, pkg_name, "Package name should match");
+            prop_assert_eq!(path, subpath, "Subpath should match");
+        }
+    }
+}

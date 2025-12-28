@@ -16,20 +16,20 @@ use crate::model::{Icon, IconRegistry, IconSet, RegistryEntry};
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
 /// use dx_icon::IconReader;
 ///
-/// let reader = IconReader::new();
+/// let mut reader = IconReader::new();
 /// 
 /// // Get a specific icon
 /// if let Some(icon) = reader.get("mdi", "home") {
 ///     println!("Found icon: {}", icon.id);
 /// }
 ///
-/// // Search for icons
-/// let results = reader.search("arrow");
-/// for (prefix, icon) in results {
-///     println!("{}/{}", prefix, icon.id);
+/// // Search for icons within a set
+/// let results = reader.search_in_set("mdi", "arrow");
+/// for icon in results.iter().take(5) {
+///     println!("mdi/{}", icon.id);
 /// }
 /// ```
 pub struct IconReader {

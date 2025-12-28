@@ -339,7 +339,7 @@ This implementation plan addresses 24 requirements to achieve production readine
   - Ensure all tests pass, ask the user if questions arise
 
 
-- [-] 16. Implement Module Resolution
+- [x] 16. Implement Module Resolution
   - [x] 16.1 Implement AST-based import parsing
     - Use proper parser, not string search
     - _Requirements: 15.1_
@@ -355,12 +355,12 @@ This implementation plan addresses 24 requirements to achieve production readine
   - [x] 16.5 Implement conditional exports
     - Parse and follow exports field
     - _Requirements: 15.5_
-  - [-] 16.6 Write property test for module resolution
+  - [x] 16.6 Write property test for module resolution
     - **Property 21: Module Resolution Correctness**
     - **Validates: Requirements 15.3, 15.4, 15.5**
 
-- [ ] 17. Implement TypeScript Support
-  - [ ] 17.1 Implement TSTypeLiteral handling
+- [-] 17. Implement TypeScript Support
+  - [-] 17.1 Implement TSTypeLiteral handling
     - Create proper object types
     - _Requirements: 5.1_
   - [ ] 17.2 Implement TSFunctionType handling

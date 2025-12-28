@@ -6,7 +6,7 @@
 //!
 //! # Quick Start
 //!
-//! ```ignore
+//! ```
 //! use dx_icon::{icons, Icon};
 //!
 //! // Get the icon reader
@@ -16,13 +16,16 @@
 //! if let Some(icon) = reader.get("mdi", "home") {
 //!     // Generate SVG
 //!     let svg = icon.to_svg(24);
+//!     assert!(svg.contains("<svg"));
 //!     
 //!     // Generate React component
 //!     let react = icon.to_react("HomeIcon", true);
+//!     assert!(react.contains("HomeIcon"));
 //! }
 //!
-//! // Search for icons
-//! let results = reader.search("arrow");
+//! // Search for icons within a specific set (faster)
+//! let results = reader.search_in_set("mdi", "arrow");
+//! assert!(results.iter().all(|icon| icon.id.to_lowercase().contains("arrow")));
 //! ```
 //!
 //! # Features
@@ -106,7 +109,7 @@ pub use readers::{IconSetsReader, SvglReader};
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
 /// use dx_icon::icons;
 ///
 /// let mut reader = icons();
@@ -130,13 +133,13 @@ pub fn icons() -> IconReader {
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```
 /// use dx_icon::svgl_icons;
 ///
 /// let reader = svgl_icons();
 /// 
-/// // List available icons
-/// for id in reader.list_icons() {
+/// // List available icons (limited to first 5 for brevity)
+/// for id in reader.list_icons().iter().take(5) {
 ///     println!("SVGL icon: {}", id);
 /// }
 /// ```

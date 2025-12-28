@@ -16,6 +16,34 @@ pub struct TypeScriptAnalyzer {
     interfaces: HashMap<String, InterfaceType>,
     /// Generic type parameters in scope
     generic_params: Vec<String>,
+    /// Object type definitions (for TSTypeLiteral)
+    object_types: HashMap<TypeId, ObjectTypeDefinition>,
+    /// Next available type ID
+    next_type_id: u32,
+}
+
+/// Object type definition for TSTypeLiteral
+#[derive(Debug, Clone)]
+pub struct ObjectTypeDefinition {
+    pub id: TypeId,
+    pub properties: Vec<ObjectProperty>,
+    pub index_signature: Option<IndexSignature>,
+}
+
+/// Property in an object type
+#[derive(Debug, Clone)]
+pub struct ObjectProperty {
+    pub name: String,
+    pub ty: Type,
+    pub optional: bool,
+    pub readonly: bool,
+}
+
+/// Index signature for object types (e.g., [key: string]: number)
+#[derive(Debug, Clone)]
+pub struct IndexSignature {
+    pub key_type: Type,
+    pub value_type: Type,
 }
 
 /// Interface type definition

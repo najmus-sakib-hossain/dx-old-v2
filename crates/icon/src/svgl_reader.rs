@@ -17,19 +17,19 @@ use crate::model::SvglIcon;
 ///
 /// # Example
 ///
-/// ```ignore
-/// use dx_icon::SvglReader;
+/// ```
+/// use dx_icon::svgl_reader::SvglReader;
 ///
 /// let reader = SvglReader::new();
 /// 
-/// // Get a specific icon
+/// // Get a specific icon (if it exists)
 /// if let Some(icon) = reader.get("github") {
 ///     println!("Found icon: {}", icon.id);
 /// }
 ///
 /// // Search for icons
 /// let results = reader.search("google");
-/// for icon in results {
+/// for icon in results.iter().take(5) {
 ///     println!("{}", icon.id);
 /// }
 /// ```
