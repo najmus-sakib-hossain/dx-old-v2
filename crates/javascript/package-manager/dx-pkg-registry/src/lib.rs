@@ -162,7 +162,7 @@ impl DxrpClient {
         }
 
         if response.status != 0x00 {
-            return Err(Error::PackageNotFound(name.to_string()));
+            return Err(Error::package_not_found(name));
         }
 
         let payload = self.read_payload(response).await?;
@@ -223,7 +223,7 @@ impl DxrpClient {
     async fn send_request(&self, request: &DxrpRequest) -> Result<DxrpResponse> {
         let addr = format!("{}:{}", self.host, self.port);
         let mut stream = TcpStream::connect_timeout(
-            &addr.parse().map_err(|_| Error::Network("Invalid address".into()))?,
+            &addr.parse().map_err(|_| Error::network("Invalid address"))?,
             self.timeout,
         )?;
 
@@ -258,7 +258,7 @@ impl DxrpClient {
         response: DxrpResponse,
     ) -> Result<PackageMetadata> {
         if response.status != 0x00 {
-            return Err(Error::PackageNotFound(name.to_string()));
+            return Err(Error::package_not_found(name));
         }
 
         // Read payload
@@ -311,7 +311,7 @@ impl DxrpClient {
     async fn read_payload(&self, response: DxrpResponse) -> Result<Vec<u8>> {
         let addr = format!("{}:{}", self.host, self.port);
         let mut stream = TcpStream::connect_timeout(
-            &addr.parse().map_err(|_| Error::Network("Invalid address".into()))?,
+            &addr.parse().map_err(|_| Error::network("Invalid address"))?,
             self.timeout,
         )?;
 

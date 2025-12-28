@@ -104,7 +104,7 @@ impl ParallelFetcher {
                     let _permit = match semaphore.acquire().await {
                         Ok(permit) => permit,
                         Err(_) => {
-                            return Err(Error::Network("Semaphore closed".into()));
+                            return Err(Error::network("Semaphore closed"));
                         }
                     };
 
@@ -152,10 +152,10 @@ impl ParallelFetcher {
                     // Verify hash
                     let actual_hash = dx_pkg_core::hash::xxhash128(&data);
                     if actual_hash != req.content_hash {
-                        return Err(Error::Integrity(format!(
-                            "Hash mismatch for {}: expected {:x}, got {:x}",
-                            req.name, req.content_hash, actual_hash
-                        )));
+                        return Err(Error::integrity(
+                            &req.name,
+                            format!("expected {:x}, got {:x}", req.content_hash, actual_hash)
+                        ));
                     }
 
                     // Update stats
@@ -173,10 +173,11 @@ impl ParallelFetcher {
                 Err(e) => {
                     attempts += 1;
                     if attempts >= MAX_RETRIES {
-                        return Err(Error::Network(format!(
-                            "Failed to download {} after {} attempts: {}",
-                            req.name, attempts, e
-                        )));
+                        return Err(Error::network_with_context(
+                            format!("Failed to download {} after {} attempts: {}", req.name, attempts, e),
+                            format!("registry://{}:{}", "localhost", 9001),
+                            None
+                        ));
                     }
 
                     // Update retry stats

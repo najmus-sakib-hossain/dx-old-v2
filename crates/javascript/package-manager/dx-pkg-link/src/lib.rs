@@ -214,9 +214,9 @@ impl PackageLinker {
         use std::os::unix::ffi::OsStrExt;
 
         let src = CString::new(source.as_os_str().as_bytes())
-            .map_err(|_| dx_pkg_core::Error::Parse("Invalid source path".into()))?;
+            .map_err(|_| dx_pkg_core::Error::parse("Invalid source path"))?;
         let dst = CString::new(target.as_os_str().as_bytes())
-            .map_err(|_| dx_pkg_core::Error::Parse("Invalid target path".into()))?;
+            .map_err(|_| dx_pkg_core::Error::parse("Invalid target path"))?;
 
         // clonefile() - APFS CoW
         extern "C" {
@@ -226,7 +226,7 @@ impl PackageLinker {
         let result = unsafe { clonefile(src.as_ptr(), dst.as_ptr(), 0) };
 
         if result != 0 {
-            return Err(dx_pkg_core::Error::Io(std::io::Error::last_os_error()));
+            return Err(dx_pkg_core::Error::io_with_path(std::io::Error::last_os_error(), target));
         }
 
         Ok(())
@@ -242,7 +242,7 @@ impl PackageLinker {
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     fn reflink(&self, _source: &Path, _target: &Path) -> Result<()> {
-        Err(dx_pkg_core::Error::Parse("Reflinks not supported on this platform".into()))
+        Err(dx_pkg_core::Error::parse("Reflinks not supported on this platform"))
     }
 
     fn hardlink(&self, source: &Path, target: &Path) -> Result<()> {

@@ -37,7 +37,7 @@ impl PackageVerifier {
     /// Verify Ed25519 signature
     pub fn verify_signature(&self, data: &[u8], signature: &[u8]) -> Result<bool> {
         let sig = Signature::from_slice(signature)
-            .map_err(|_| dx_pkg_core::Error::Parse("Invalid signature".into()))?;
+            .map_err(|_| dx_pkg_core::Error::parse("Invalid signature format"))?;
 
         for key in &self.public_keys {
             if key.verify(data, &sig).is_ok() {

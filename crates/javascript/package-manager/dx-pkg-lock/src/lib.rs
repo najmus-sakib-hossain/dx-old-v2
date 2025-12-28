@@ -175,7 +175,7 @@ impl DxlLock {
             slot = (slot + 1) % self.header.hash_table_size as usize;
         }
 
-        Err(Error::PackageNotFound(name.to_string()))
+        Err(Error::package_not_found(name))
     }
 
     /// Get dependencies of a package (O(1) lookup)
@@ -212,7 +212,7 @@ impl DxlLock {
         }
 
         let entry_offset =
-            entry_offset_found.ok_or_else(|| Error::PackageNotFound(name.to_string()))?;
+            entry_offset_found.ok_or_else(|| Error::package_not_found(name))?;
 
         let entry = self.read_entry(entry_offset)?;
 

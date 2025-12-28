@@ -6,13 +6,17 @@ use std::path::PathBuf;
 /// Bundler error types
 #[derive(Error, Debug)]
 pub enum BundleError {
-    #[error("IO error: {0}")]
-    Io(#[from] std::io::Error),
+    #[error("IO error: {message}\n  Path: {}\n\n  💡 Suggestions:\n     - Check file/directory permissions\n     - Ensure the file exists\n     - Verify the path is correct",
+        path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "<unknown>".to_string()))]
+    Io { 
+        message: String,
+        path: Option<PathBuf>,
+    },
     
-    #[error("Module not found: {path}")]
+    #[error("Module not found: {path}\n\n  💡 Suggestions:\n     - Check if the module is installed: dx add <package>\n     - Verify the import path is correct\n     - Check for typos in the module name")]
     ModuleNotFound { path: PathBuf },
     
-    #[error("Parse error at {file}:{line}:{column}: {message}")]
+    #[error("Parse error at {file}:{line}:{column}: {message}\n\n  💡 Check the syntax at the specified location.\n     Common issues: missing semicolons, unmatched brackets, invalid syntax.")]
     ParseError {
         file: PathBuf,
         line: u32,
@@ -20,26 +24,41 @@ pub enum BundleError {
         message: String,
     },
     
-    #[error("Transform error: {message}")]
+    #[error("Transform error: {message}\n\n  💡 This error occurred during code transformation.\n     Check if the source code uses unsupported syntax.")]
     TransformError { message: String },
     
-    #[error("Circular dependency detected: {chain}")]
+    #[error("Circular dependency detected: {chain}\n\n  💡 Circular dependencies can cause issues.\n     Consider refactoring to break the cycle.")]
     CircularDependency { chain: String },
     
-    #[error("Arena exhausted: requested {requested} bytes, {available} available")]
+    #[error("Arena exhausted: requested {requested} bytes, {available} available\n\n  💡 The bundler ran out of memory.\n     Try bundling smaller chunks or increasing memory limits.")]
     ArenaExhausted { requested: usize, available: usize },
     
-    #[error("Cache corruption: {message}")]
+    #[error("Cache corruption: {message}\n\n  💡 The cache may be corrupted.\n     Try clearing the cache: rm -rf .dx/cache")]
     CacheCorruption { message: String },
     
-    #[error("Invalid binary format: expected {expected}, got {got}")]
+    #[error("Invalid binary format: expected {expected}, got {got}\n\n  💡 The file format is not recognized.\n     This may indicate a corrupted or incompatible file.")]
     InvalidFormat { expected: String, got: String },
     
-    #[error("Resolution failed for '{specifier}' from '{from}'")]
+    #[error("Resolution failed for '{specifier}' from '{from}'\n\n  💡 Suggestions:\n     - Check if the package is installed\n     - Verify the import path is correct\n     - Check for typos in the module specifier")]
     ResolutionFailed { specifier: String, from: PathBuf },
     
-    #[error("Unsupported feature: {feature}")]
+    #[error("Unsupported feature: {feature}\n\n  💡 This feature is not yet supported by the bundler.\n     Consider using an alternative approach or filing a feature request.")]
     UnsupportedFeature { feature: String },
+    
+    #[error("Permission denied: {operation} on {path}\n\n  💡 Suggestions:\n     - Check file/directory permissions\n     - Run with appropriate privileges\n     - Verify the path is not read-only")]
+    PermissionDenied {
+        operation: String,
+        path: PathBuf,
+    },
+}
+
+impl From<std::io::Error> for BundleError {
+    fn from(err: std::io::Error) -> Self {
+        BundleError::Io {
+            message: err.to_string(),
+            path: None,
+        }
+    }
 }
 
 impl BundleError {
@@ -81,6 +100,20 @@ impl BundleError {
         Self::ResolutionFailed {
             specifier: specifier.into(),
             from: from.into(),
+        }
+    }
+    
+    pub fn io_with_path(err: std::io::Error, path: impl Into<PathBuf>) -> Self {
+        Self::Io {
+            message: err.to_string(),
+            path: Some(path.into()),
+        }
+    }
+    
+    pub fn permission_denied(operation: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+        Self::PermissionDenied {
+            operation: operation.into(),
+            path: path.into(),
         }
     }
 }

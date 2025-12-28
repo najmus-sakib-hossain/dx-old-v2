@@ -245,19 +245,19 @@ This implementation plan fixes all compilation errors, failing tests, and makes 
 ### Phase 7: Error Message Improvements
 
 - [-] 21. Improve Error Messages
-  - [-] 21.1 Add context to package errors
+  - [x] 21.1 Add context to package errors
     - Include package name in all package-related errors
     - Include registry URL in network errors
     - _Requirements: 10.1, 10.4_
-  - [ ] 21.2 Add context to file errors
+  - [x] 21.2 Add context to file errors
     - Include full path in file not found errors
     - Include attempted operation in permission errors
     - _Requirements: 10.2_
-  - [ ] 21.3 Add context to parse errors
+  - [x] 21.3 Add context to parse errors
     - Include file name in parse errors
     - Include line and column numbers
     - _Requirements: 10.3_
-  - [ ] 21.4 Write property test for error completeness
+  - [-] 21.4 Write property test for error completeness
     - **Property 5: Error Message Completeness**
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
 

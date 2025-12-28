@@ -127,7 +127,7 @@ impl DxpStore {
         let entry = index
             .entries
             .get(&hash_u128)
-            .ok_or_else(|| Error::PackageNotFound(format!("{:032x}", hash_u128)))?;
+            .ok_or_else(|| Error::package_not_found(format!("{:032x}", hash_u128)))?;
 
         // Construct package path from hash
         let path = self.package_path(hash_u128);
