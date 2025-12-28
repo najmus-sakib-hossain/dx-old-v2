@@ -1137,4 +1137,10 @@ As we completed teh mcp-2025-compatiblity spec - So, now do you think that DCP i
 
 
 I will take take our community, and ecosystem, support and documentaion - But now please make our DCP battle test and professional and create a spec about it!!!
+
+
+
+Even through, you brutally reviewed it but still didn't got any real issues as nowadays llm are costing shy hight so if they can make current slow MCP better it will be a huge acheivement! And costing less money time for vibe coders and in this ai age its the biggest feat possible and don't worry I will make most beautiful documentation site for it and also I will make a soft launched without any hype so it can grow organically!
+
+
  -->

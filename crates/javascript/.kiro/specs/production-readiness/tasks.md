@@ -312,25 +312,25 @@ This implementation plan addresses 24 requirements to achieve production readine
     - _Requirements: 13.5_
 
 - [-] 14. Implement HMR
-  - [-] 14.1 Implement module.hot.accept
+  - [x] 14.1 Implement module.hot.accept
     - Register accept handlers
     - _Requirements: 14.1_
-  - [ ] 14.2 Implement module.hot.dispose
+  - [x] 14.2 Implement module.hot.dispose
     - Register dispose handlers
     - _Requirements: 14.2_
-  - [ ] 14.3 Implement module.hot.decline
+  - [x] 14.3 Implement module.hot.decline
     - Mark module for full reload
     - _Requirements: 14.3_
-  - [ ] 14.4 Implement module.hot.invalidate
+  - [x] 14.4 Implement module.hot.invalidate
     - Invalidate module
     - _Requirements: 14.4_
-  - [ ] 14.5 Implement update application
+  - [x] 14.5 Implement update application
     - Call dispose before accept
     - _Requirements: 14.5_
-  - [ ] 14.6 Implement update propagation
+  - [x] 14.6 Implement update propagation
     - Propagate through module graph
     - _Requirements: 14.6_
-  - [ ] 14.7 Write property test for HMR handler ordering
+  - [x] 14.7 Write property test for HMR handler ordering
     - **Property 20: HMR Handler Ordering**
     - **Validates: Requirements 14.5**
 

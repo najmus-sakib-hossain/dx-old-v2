@@ -861,6 +861,7 @@ dependencies = [
  "dx-compat-shell",
  "dx-compat-sqlite",
  "dx-compat-web",
+ "parking_lot",
  "proptest",
  "tempfile",
  "thiserror 2.0.17",

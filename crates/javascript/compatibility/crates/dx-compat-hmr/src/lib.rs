@@ -18,7 +18,8 @@ mod update;
 pub use error::{HmrError, HmrResult};
 pub use graph::{DependencyGraph, SharedDependencyGraph};
 pub use server::HmrServer;
-pub use update::{HmrUpdate, UpdateType};
+pub use update::{HmrUpdate, PropagationResult, UpdatePropagator, UpdateType};
 
 /// import.meta.hot API.
 pub mod hot;
+pub use hot::{HmrRuntime, HotModule};

@@ -651,7 +651,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Nonlocal { names, location })
     }
 
-    /// Parse match statement (stub)
+    /// Parse match statement with full pattern support
     fn parse_match(&mut self) -> ParseResult<Statement> {
         let location = self.location();
         self.expect(&TokenKind::Match)?;
@@ -660,23 +660,502 @@ impl<'a> Parser<'a> {
         self.expect(&TokenKind::Newline)?;
         self.expect(&TokenKind::Indent)?;
         
-        // For now, just skip the match body
-        let mut depth = 1;
-        while depth > 0 {
-            let token = self.advance()?;
-            match token.kind {
-                TokenKind::Indent => depth += 1,
-                TokenKind::Dedent => depth -= 1,
-                TokenKind::Eof => break,
-                _ => {}
-            }
+        let mut cases = Vec::new();
+        while self.check(&TokenKind::Case)? {
+            cases.push(self.parse_match_case()?);
         }
+        
+        self.expect(&TokenKind::Dedent)?;
 
         Ok(Statement::Match {
             subject,
-            cases: Vec::new(),
+            cases,
             location,
         })
+    }
+
+    /// Parse a single match case
+    fn parse_match_case(&mut self) -> ParseResult<MatchCase> {
+        self.expect(&TokenKind::Case)?;
+        let pattern = self.parse_pattern()?;
+        
+        // Parse optional guard
+        let guard = if self.consume(&TokenKind::If)? {
+            Some(self.parse_expression()?)
+        } else {
+            None
+        };
+        
+        self.expect(&TokenKind::Colon)?;
+        let body = self.parse_block()?;
+        
+        Ok(MatchCase {
+            pattern,
+            guard,
+            body,
+        })
+    }
+
+    /// Parse a pattern for match statement
+    fn parse_pattern(&mut self) -> ParseResult<Pattern> {
+        let pattern = self.parse_or_pattern()?;
+        
+        // Check for 'as' pattern binding
+        if self.consume(&TokenKind::As)? {
+            let location = self.location();
+            let name = self.parse_identifier()?;
+            return Ok(Pattern::MatchAs {
+                pattern: Some(Box::new(pattern)),
+                name: Some(name),
+                location,
+            });
+        }
+        
+        Ok(pattern)
+    }
+
+    /// Parse or-pattern (pattern | pattern | ...)
+    fn parse_or_pattern(&mut self) -> ParseResult<Pattern> {
+        let mut patterns = vec![self.parse_closed_pattern()?];
+        
+        while self.consume(&TokenKind::Pipe)? {
+            patterns.push(self.parse_closed_pattern()?);
+        }
+        
+        if patterns.len() == 1 {
+            Ok(patterns.pop().unwrap())
+        } else {
+            let location = self.location();
+            Ok(Pattern::MatchOr { patterns, location })
+        }
+    }
+
+    /// Parse a closed pattern (not or-pattern)
+    fn parse_closed_pattern(&mut self) -> ParseResult<Pattern> {
+        let token = self.peek()?.clone();
+        let location = token.location;
+        
+        match &token.kind {
+            // Wildcard pattern: _
+            TokenKind::Identifier(name) if name == "_" => {
+                self.advance()?;
+                Ok(Pattern::MatchAs {
+                    pattern: None,
+                    name: None,
+                    location,
+                })
+            }
+            
+            // Literal patterns: numbers, strings, True, False, None
+            TokenKind::Integer(n) => {
+                let n = *n;
+                self.advance()?;
+                Ok(Pattern::MatchValue {
+                    value: Expression::Constant {
+                        value: Constant::Int(n),
+                        location,
+                    },
+                    location,
+                })
+            }
+            TokenKind::Float(n) => {
+                let n = *n;
+                self.advance()?;
+                Ok(Pattern::MatchValue {
+                    value: Expression::Constant {
+                        value: Constant::Float(n),
+                        location,
+                    },
+                    location,
+                })
+            }
+            TokenKind::String(s) => {
+                let s = s.clone();
+                self.advance()?;
+                Ok(Pattern::MatchValue {
+                    value: Expression::Constant {
+                        value: Constant::Str(s),
+                        location,
+                    },
+                    location,
+                })
+            }
+            TokenKind::True => {
+                self.advance()?;
+                Ok(Pattern::MatchSingleton {
+                    value: Constant::Bool(true),
+                    location,
+                })
+            }
+            TokenKind::False => {
+                self.advance()?;
+                Ok(Pattern::MatchSingleton {
+                    value: Constant::Bool(false),
+                    location,
+                })
+            }
+            TokenKind::None => {
+                self.advance()?;
+                Ok(Pattern::MatchSingleton {
+                    value: Constant::None,
+                    location,
+                })
+            }
+            
+            // Negative number literals
+            TokenKind::Minus => {
+                self.advance()?;
+                let next = self.peek()?.clone();
+                match next.kind {
+                    TokenKind::Integer(n) => {
+                        self.advance()?;
+                        Ok(Pattern::MatchValue {
+                            value: Expression::UnaryOp {
+                                op: UnaryOp::USub,
+                                operand: Box::new(Expression::Constant {
+                                    value: Constant::Int(n),
+                                    location: next.location,
+                                }),
+                                location,
+                            },
+                            location,
+                        })
+                    }
+                    TokenKind::Float(n) => {
+                        self.advance()?;
+                        Ok(Pattern::MatchValue {
+                            value: Expression::UnaryOp {
+                                op: UnaryOp::USub,
+                                operand: Box::new(Expression::Constant {
+                                    value: Constant::Float(n),
+                                    location: next.location,
+                                }),
+                                location,
+                            },
+                            location,
+                        })
+                    }
+                    _ => Err(ParseError::invalid_syntax(
+                        location,
+                        "expected number after '-' in pattern",
+                    )),
+                }
+            }
+            
+            // Sequence pattern: [pattern, ...]
+            TokenKind::LeftBracket => {
+                self.advance()?;
+                let patterns = self.parse_sequence_pattern_items()?;
+                self.expect(&TokenKind::RightBracket)?;
+                Ok(Pattern::MatchSequence { patterns, location })
+            }
+            
+            // Tuple/group pattern or sequence: (pattern, ...)
+            TokenKind::LeftParen => {
+                self.advance()?;
+                if self.check(&TokenKind::RightParen)? {
+                    self.advance()?;
+                    return Ok(Pattern::MatchSequence {
+                        patterns: Vec::new(),
+                        location,
+                    });
+                }
+                let first = self.parse_pattern()?;
+                if self.consume(&TokenKind::Comma)? {
+                    // Tuple pattern
+                    let mut patterns = vec![first];
+                    while !self.check(&TokenKind::RightParen)? {
+                        patterns.push(self.parse_pattern()?);
+                        if !self.consume(&TokenKind::Comma)? {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RightParen)?;
+                    Ok(Pattern::MatchSequence { patterns, location })
+                } else {
+                    // Grouping parentheses
+                    self.expect(&TokenKind::RightParen)?;
+                    Ok(first)
+                }
+            }
+            
+            // Mapping pattern: {key: pattern, ...}
+            TokenKind::LeftBrace => {
+                self.advance()?;
+                self.parse_mapping_pattern(location)
+            }
+            
+            // Star pattern: *name (in sequences)
+            TokenKind::Star => {
+                self.advance()?;
+                let name = if self.check(&TokenKind::Identifier(_))? {
+                    let id = self.parse_identifier()?;
+                    if id == "_" { None } else { Some(id) }
+                } else {
+                    None
+                };
+                Ok(Pattern::MatchStar { name, location })
+            }
+            
+            // Identifier: capture pattern or class pattern or dotted name value
+            TokenKind::Identifier(_) => {
+                self.parse_name_or_class_pattern()
+            }
+            
+            _ => Err(ParseError::invalid_syntax(
+                location,
+                &format!("invalid pattern: unexpected {:?}", token.kind),
+            )),
+        }
+    }
+
+    /// Parse sequence pattern items (handles star patterns)
+    fn parse_sequence_pattern_items(&mut self) -> ParseResult<Vec<Pattern>> {
+        let mut patterns = Vec::new();
+        
+        if self.check(&TokenKind::RightBracket)? || self.check(&TokenKind::RightParen)? {
+            return Ok(patterns);
+        }
+        
+        patterns.push(self.parse_pattern()?);
+        while self.consume(&TokenKind::Comma)? {
+            if self.check(&TokenKind::RightBracket)? || self.check(&TokenKind::RightParen)? {
+                break;
+            }
+            patterns.push(self.parse_pattern()?);
+        }
+        
+        Ok(patterns)
+    }
+
+    /// Parse mapping pattern: {key: pattern, **rest}
+    fn parse_mapping_pattern(&mut self, location: Location) -> ParseResult<Pattern> {
+        let mut keys = Vec::new();
+        let mut patterns = Vec::new();
+        let mut rest = None;
+        
+        if !self.check(&TokenKind::RightBrace)? {
+            loop {
+                if self.consume(&TokenKind::DoubleStar)? {
+                    // **rest pattern
+                    let name = self.parse_identifier()?;
+                    rest = if name == "_" { None } else { Some(name) };
+                    self.consume(&TokenKind::Comma)?;
+                    break;
+                }
+                
+                // Parse key (must be a literal or attribute)
+                let key = self.parse_pattern_key()?;
+                self.expect(&TokenKind::Colon)?;
+                let pattern = self.parse_pattern()?;
+                
+                keys.push(key);
+                patterns.push(pattern);
+                
+                if !self.consume(&TokenKind::Comma)? {
+                    break;
+                }
+                if self.check(&TokenKind::RightBrace)? {
+                    break;
+                }
+            }
+        }
+        
+        self.expect(&TokenKind::RightBrace)?;
+        Ok(Pattern::MatchMapping {
+            keys,
+            patterns,
+            rest,
+            location,
+        })
+    }
+
+    /// Parse a pattern key (literal or dotted name)
+    fn parse_pattern_key(&mut self) -> ParseResult<Expression> {
+        let token = self.peek()?.clone();
+        let location = token.location;
+        
+        match &token.kind {
+            TokenKind::Integer(n) => {
+                let n = *n;
+                self.advance()?;
+                Ok(Expression::Constant {
+                    value: Constant::Int(n),
+                    location,
+                })
+            }
+            TokenKind::String(s) => {
+                let s = s.clone();
+                self.advance()?;
+                Ok(Expression::Constant {
+                    value: Constant::Str(s),
+                    location,
+                })
+            }
+            TokenKind::True => {
+                self.advance()?;
+                Ok(Expression::Constant {
+                    value: Constant::Bool(true),
+                    location,
+                })
+            }
+            TokenKind::False => {
+                self.advance()?;
+                Ok(Expression::Constant {
+                    value: Constant::Bool(false),
+                    location,
+                })
+            }
+            TokenKind::None => {
+                self.advance()?;
+                Ok(Expression::Constant {
+                    value: Constant::None,
+                    location,
+                })
+            }
+            TokenKind::Identifier(_) => {
+                // Dotted name for attribute access
+                let mut expr = Expression::Name {
+                    id: self.parse_identifier()?,
+                    location,
+                };
+                while self.consume(&TokenKind::Dot)? {
+                    let attr = self.parse_identifier()?;
+                    expr = Expression::Attribute {
+                        value: Box::new(expr),
+                        attr,
+                        location: self.location(),
+                    };
+                }
+                Ok(expr)
+            }
+            _ => Err(ParseError::invalid_syntax(
+                location,
+                "expected literal or name as mapping pattern key",
+            )),
+        }
+    }
+
+    /// Parse name pattern, class pattern, or dotted name value pattern
+    fn parse_name_or_class_pattern(&mut self) -> ParseResult<Pattern> {
+        let location = self.location();
+        let first_name = self.parse_identifier()?;
+        
+        // Check for dotted name (value pattern or class pattern)
+        let mut is_dotted = false;
+        let mut expr = Expression::Name {
+            id: first_name.clone(),
+            location,
+        };
+        
+        while self.consume(&TokenKind::Dot)? {
+            is_dotted = true;
+            let attr = self.parse_identifier()?;
+            expr = Expression::Attribute {
+                value: Box::new(expr),
+                attr,
+                location: self.location(),
+            };
+        }
+        
+        // Check for class pattern: Name(patterns...)
+        if self.check(&TokenKind::LeftParen)? {
+            self.advance()?;
+            let (patterns, kwd_attrs, kwd_patterns) = self.parse_class_pattern_args()?;
+            self.expect(&TokenKind::RightParen)?;
+            return Ok(Pattern::MatchClass {
+                cls: expr,
+                patterns,
+                kwd_attrs,
+                kwd_patterns,
+                location,
+            });
+        }
+        
+        // If dotted, it's a value pattern
+        if is_dotted {
+            return Ok(Pattern::MatchValue {
+                value: expr,
+                location,
+            });
+        }
+        
+        // Simple name is a capture pattern
+        Ok(Pattern::MatchAs {
+            pattern: None,
+            name: Some(first_name),
+            location,
+        })
+    }
+
+    /// Parse class pattern arguments
+    fn parse_class_pattern_args(&mut self) -> ParseResult<(Vec<Pattern>, Vec<String>, Vec<Pattern>)> {
+        let mut patterns = Vec::new();
+        let mut kwd_attrs = Vec::new();
+        let mut kwd_patterns = Vec::new();
+        let mut seen_keyword = false;
+        
+        if self.check(&TokenKind::RightParen)? {
+            return Ok((patterns, kwd_attrs, kwd_patterns));
+        }
+        
+        loop {
+            // Check for keyword pattern: name=pattern
+            if let TokenKind::Identifier(name) = &self.peek()?.kind.clone() {
+                let name = name.clone();
+                let saved_location = self.location();
+                self.advance()?;
+                
+                if self.consume(&TokenKind::Assign)? {
+                    // Keyword pattern
+                    seen_keyword = true;
+                    kwd_attrs.push(name);
+                    kwd_patterns.push(self.parse_pattern()?);
+                } else {
+                    // Not a keyword pattern, backtrack
+                    // We need to parse this as a regular pattern
+                    // Since we already consumed the identifier, we need to handle it
+                    if seen_keyword {
+                        return Err(ParseError::invalid_syntax(
+                            saved_location,
+                            "positional pattern follows keyword pattern",
+                        ));
+                    }
+                    // Create a capture pattern from the identifier
+                    let pattern = if name == "_" {
+                        Pattern::MatchAs {
+                            pattern: None,
+                            name: None,
+                            location: saved_location,
+                        }
+                    } else {
+                        Pattern::MatchAs {
+                            pattern: None,
+                            name: Some(name),
+                            location: saved_location,
+                        }
+                    };
+                    patterns.push(pattern);
+                }
+            } else {
+                if seen_keyword {
+                    return Err(ParseError::invalid_syntax(
+                        self.location(),
+                        "positional pattern follows keyword pattern",
+                    ));
+                }
+                patterns.push(self.parse_pattern()?);
+            }
+            
+            if !self.consume(&TokenKind::Comma)? {
+                break;
+            }
+            if self.check(&TokenKind::RightParen)? {
+                break;
+            }
+        }
+        
+        Ok((patterns, kwd_attrs, kwd_patterns))
     }
 
     /// Parse a block of statements

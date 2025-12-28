@@ -105,7 +105,7 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Implement `total_icons()` and `total_sets()` accessors
     - _Requirements: 4.2, 4.4, 4.5, 4.6_
 
-  - [ ] 8.2 Write property test for icon lookup correctness
+  - [-] 8.2 Write property test for icon lookup correctness
     - **Property 6: Icon Lookup Correctness**
     - **Validates: Requirements 4.4**
 

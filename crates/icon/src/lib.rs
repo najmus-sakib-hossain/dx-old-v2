@@ -12,6 +12,8 @@ pub mod svgl_reader;
 mod model_props;
 #[cfg(test)]
 mod dx_format_props;
+#[cfg(test)]
+mod reader_props;
 
 // Re-export commonly used types
 pub use error::{IconError, Result};

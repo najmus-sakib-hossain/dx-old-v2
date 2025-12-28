@@ -2,10 +2,13 @@
 //!
 //! Tests:
 //! - Property 16: HMR Dependency Invalidation
+//! - Property 20: HMR Handler Ordering
 
-use dx_compat_hmr::DependencyGraph;
+use dx_compat_hmr::{DependencyGraph, HotModule};
 use proptest::prelude::*;
-use std::collections::HashSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use parking_lot::RwLock;
 
 /// Generate valid module names.
 fn arb_module_name() -> impl Strategy<Value = String> {
@@ -134,13 +137,112 @@ proptest! {
         graph.add_dependency(&modules[2], &modules[0]);
 
         // All modules in the cycle should be dependents of any module in the cycle
-        let dependents = graph.get_dependents(&modules[0]);
+        let _dependents = graph.get_dependents(&modules[0]);
 
         // Should include the other modules in the cycle
         // (the implementation may or may not include all due to cycle handling)
         prop_assert!(graph.has_module(&modules[0]));
         prop_assert!(graph.has_module(&modules[1]));
         prop_assert!(graph.has_module(&modules[2]));
+    }
+
+    /// Property 20: HMR Handler Ordering
+    ///
+    /// **Feature: production-readiness, Property 20: HMR Handler Ordering**
+    /// **Validates: Requirements 14.5**
+    ///
+    /// For any HMR update:
+    /// - Dispose handlers MUST be called before accept handlers
+    /// - All dispose handlers complete before any accept handler runs
+    #[test]
+    fn prop_hmr_handler_ordering(
+        num_dispose in 1usize..5,
+        num_accept in 1usize..5,
+    ) {
+        let hot = HotModule::new();
+        
+        // Track the order of handler execution
+        let execution_order = Arc::new(RwLock::new(Vec::new()));
+        let counter = Arc::new(AtomicUsize::new(0));
+        
+        // Register dispose handlers
+        for i in 0..num_dispose {
+            let order = Arc::clone(&execution_order);
+            let cnt = Arc::clone(&counter);
+            hot.dispose(move |_data| {
+                let _seq = cnt.fetch_add(1, Ordering::SeqCst);
+                order.write().push(format!("dispose_{}", i));
+            });
+        }
+        
+        // Register accept handlers
+        for i in 0..num_accept {
+            let order = Arc::clone(&execution_order);
+            let cnt = Arc::clone(&counter);
+            hot.accept(move |_modules| {
+                let _seq = cnt.fetch_add(1, Ordering::SeqCst);
+                order.write().push(format!("accept_{}", i));
+            });
+        }
+        
+        // Apply update
+        let handled = hot.apply_update(&["test.js".to_string()]);
+        prop_assert!(handled, "Update should be handled");
+        
+        // Verify ordering
+        let order = execution_order.read();
+        
+        // All dispose handlers should come before all accept handlers
+        let mut seen_accept = false;
+        for entry in order.iter() {
+            if entry.starts_with("accept_") {
+                seen_accept = true;
+            } else if entry.starts_with("dispose_") {
+                prop_assert!(
+                    !seen_accept,
+                    "Dispose handler '{}' called after accept handler", entry
+                );
+            }
+        }
+        
+        // All handlers should have been called
+        prop_assert_eq!(
+            order.len(),
+            num_dispose + num_accept,
+            "All handlers should be called"
+        );
+    }
+
+    /// Property 20b: Dispose handlers can pass data to accept handlers
+    #[test]
+    fn prop_hmr_dispose_data_preservation(
+        key in "[a-z]{1,10}",
+        value in "[a-z0-9]{1,20}",
+    ) {
+        let hot = HotModule::new();
+        
+        // Dispose handler stores data
+        let key_clone = key.clone();
+        let value_clone = value.clone();
+        hot.dispose(move |data| {
+            data.insert(key_clone.clone(), value_clone.clone());
+        });
+        
+        // Accept handler reads data (in real HMR, the new module would read from hot.data)
+        hot.accept(move |_| {
+            // For this test, we verify the data was stored
+        });
+        
+        // Apply update
+        hot.apply_update(&["test.js".to_string()]);
+        
+        // Verify data was stored
+        let data = hot.data.read();
+        prop_assert_eq!(
+            data.get(&key),
+            Some(&value),
+            "Dispose handler should store data for new module"
+        );
     }
 }
 
