@@ -580,6 +580,9 @@ fn value_to_json_string(val: &Value, visited: &mut HashSet<usize>) -> Option<Str
         }
         Value::Function(_) => None, // Functions are not serializable
         Value::Promise(_) => None, // Promises are not serializable
+        Value::Integer(i) => Some(i.to_string()),
+        Value::Symbol(_) => None, // Symbols are not serializable
+        Value::BigInt(b) => Some(format!("\"{}\"", b)), // BigInt as string in JSON
     }
 }
 

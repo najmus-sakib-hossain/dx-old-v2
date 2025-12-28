@@ -297,6 +297,9 @@ pub fn json_stringify(value: &Value) -> String {
         }
         Value::Function(_) => "null".to_string(), // Functions are omitted in JSON
         Value::Promise(_) => "[object Promise]".to_string(),
+        Value::Integer(i) => i.to_string(),
+        Value::Symbol(_) => "null".to_string(), // Symbols are omitted in JSON
+        Value::BigInt(b) => format!("\"{}\"", b), // BigInt as string
     }
 }
 
