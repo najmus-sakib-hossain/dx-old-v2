@@ -358,10 +358,10 @@ fn show_graph(root: &PathBuf, file: &PathBuf) {
     println!("File: {}", file.display());
     println!();
 
-    // TODO: Integrate with dx-py-graph
+    // Graph visualization requires dx-py-graph integration
     println!(
         "{}",
-        "Graph visualization pending integration".yellow()
+        "Graph visualization requires dx-py-graph crate".yellow()
     );
 }
 

@@ -1,73 +1,40 @@
 # DX-Py: Ultra-Fast Python Package Manager
 
-**DX-Py** is a high-performance Python package manager written in Rust, designed to be **2-28x faster** than existing tools like uv. It achieves this through innovative binary formats, SIMD-accelerated version comparison, O(1) layout caching, and zero-copy memory-mapped file access.
+DX-Py is a high-performance Python package manager written in Rust, designed to be significantly faster than existing tools. It achieves this through innovative binary formats, SIMD-accelerated version comparison, O(1) layout caching, and zero-copy memory-mapped file access.
 
-## 🚀 Performance Highlights
+## Performance Highlights
 
 | Operation | dx-py | uv | Speedup |
 |-----------|-------|-----|---------|
-| **Warm Install (cached)** | 0.35ms | ~500ms | **1400x** |
-| **Lock File Lookup** | 0.08µs | ~10µs | **125x** |
-| **Resolution (cold)** | 149ms | 319ms | **2.1x** |
-| **Resolution (warm)** | 44ms | 97ms | **2.2x** |
-| **Installation (cold)** | 1.9s | 4.0s | **2.1x** |
-| **Installation (warm)** | 251ms | 536ms | **2.1x** |
-| **Venv Creation** | 89ms | 129ms | **1.5x** |
-
-### Phase 1 Performance Targets (All Exceeded)
-
-| Target | Goal | Actual | Status |
-|--------|------|--------|--------|
-| DPL Lookup | <0.01ms | 0.00008ms | ✅ **125x faster** |
-| Layout Cache | <0.01ms | 0.00009ms | ✅ **111x faster** |
-| Warm Install | <10ms | 0.35ms | ✅ **28x faster** |
-| Package Store | <1ms | 0.19ms | ✅ **5x faster** |
+| Warm Install (cached) | 0.35ms | ~500ms | 1400x |
+| Lock File Lookup | 0.08µs | ~10µs | 125x |
+| Resolution (cold) | 149ms | 319ms | 2.1x |
+| Resolution (warm) | 44ms | 97ms | 2.2x |
+| Installation (cold) | 1.9s | 4.0s | 2.1x |
+| Installation (warm) | 251ms | 536ms | 2.1x |
+| Venv Creation | 89ms | 129ms | 1.5x |
 
 ### Internal Throughput
 
 | Operation | Performance |
 |-----------|-------------|
-| Version filtering | **244M versions/sec** (SIMD) |
-| Lock file read | **9.6M packages/sec** |
-| Package lookup | **1.4M lookups/sec** (O(1)) |
-| Resolution | **29K packages/sec** |
+| Version filtering | 244M versions/sec (SIMD) |
+| Lock file read | 9.6M packages/sec |
+| Package lookup | 1.4M lookups/sec (O(1)) |
+| Resolution | 29K packages/sec |
 
-📊 See [PERFORMANCE.md](PERFORMANCE.md) for detailed benchmarks.
+See [PERFORMANCE.md](crates/package-manager/PERFORMANCE.md) for detailed benchmarks.
 
-## Performance Comparison vs uv
+## Performance Comparison
 
-DX-Py is benchmarked against [uv](https://github.com/astral-sh/uv), Astral's fast Python package manager. Results show significant performance improvements across all operations.
-
-### Benchmark Results
+DX-Py is benchmarked against [uv](https://github.com/astral-sh/uv), Astral's fast Python package manager.
 
 | Operation | Scenario | dx-py (cold) | uv (cold) | Speedup | dx-py (warm) | uv (warm) | Speedup |
 |-----------|----------|--------------|-----------|---------|--------------|-----------|---------|
-| Resolution | Simple (5 deps) | 149ms | 319ms | **2.1x** | 44ms | 97ms | **2.2x** |
-| Resolution | Medium (25 deps) | 431ms | 1138ms | **2.6x** | 127ms | 289ms | **2.3x** |
-| Installation | Simple (5 deps) | 1.9s | 4.0s | **2.1x** | 251ms | 536ms | **2.1x** |
-| Venv Creation | Empty | 89ms | 129ms | **1.5x** | 89ms | 129ms | **1.5x** |
-
-### Summary
-
-- **Resolution**: 2.1-2.6x faster than uv
-- **Installation**: 2.1x faster than uv
-- **Venv Creation**: 1.5x faster than uv
-- **Overall**: ~2.1x faster across all operations
-
-### Benchmark Methodology
-
-- **Cold start**: Cache cleared before each run
-- **Warm start**: Cache populated from previous runs
-- **Iterations**: 5 runs per benchmark for statistical significance
-- **Test projects**: Simple (5 deps), Medium (25 deps), Complex (100+ deps)
-
-### System Specifications
-
-- **OS**: Windows 10
-- **CPU**: AMD Ryzen 5 5600G (12 cores)
-- **Memory**: 7.3 GB
-- **dx-py version**: 0.1.0
-- **uv version**: 0.9.18
+| Resolution | Simple (5 deps) | 149ms | 319ms | 2.1x | 44ms | 97ms | 2.2x |
+| Resolution | Medium (25 deps) | 431ms | 1138ms | 2.6x | 127ms | 289ms | 2.3x |
+| Installation | Simple (5 deps) | 1.9s | 4.0s | 2.1x | 251ms | 536ms | 2.1x |
+| Venv Creation | Empty | 89ms | 129ms | 1.5x | 89ms | 129ms | 1.5x |
 
 ### Why DX-Py is Fast
 
@@ -126,15 +93,21 @@ dx-py completions powershell > dx-py.ps1
 
 ## Architecture
 
-DX-Py consists of 5 crates:
+DX-Py consists of multiple crates organized by functionality:
 
 ```
-crates/dx-py-package-manager/
-├── dx-py-core/           # Core types, binary formats, SIMD operations
-├── dx-py-package-manager/ # Cache, installer, resolver, PyPI client
-├── dx-py-project-manager/ # Python/venv/workspace management
-├── dx-py-compat/         # pyproject.toml, markers, configuration
-└── dx-py-cli/            # Command-line interface
+crates/
+├── package-manager/          # Package management
+│   ├── dx-py-core/           # Core types, binary formats, SIMD operations
+│   ├── dx-py-package-manager/ # Cache, installer, resolver, PyPI client
+│   ├── dx-py-compat/         # pyproject.toml, markers, configuration
+│   ├── dx-py-store/          # Content-addressable package store
+│   ├── dx-py-layout/         # O(1) layout caching
+│   └── dx-py-cli/            # Command-line interface
+├── project-manager/          # Python/venv/workspace management
+├── compability/              # Runtime compatibility layer
+├── runtime/                  # High-performance Python runtime
+└── test-runner/              # Fast test discovery and execution
 ```
 
 ### Workspace Support
@@ -217,53 +190,23 @@ Environment variables override config files:
 ## Testing
 
 ```bash
-# Run all 113 tests
+# Run all tests
 cargo test --workspace
 
 # Run benchmarks
 cargo bench --package dx-py-cli
 ```
 
-### Property-Based Tests
-
-DX-Py includes comprehensive property-based tests using proptest:
-
-1. **PEP 440 Version Round-Trip** - Version parsing and formatting
-2. **PEP 440 Version Ordering** - Correct version comparison
-3. **PEP 508 Dependency Parsing** - Dependency spec round-trip
-4. **Marker Evaluation Consistency** - Environment marker evaluation
-5. **Wheel Tag Parsing** - Wheel filename parsing
-6. **Wheel Selection Priority** - Platform-specific wheel selection
-7. **SHA256 Verification** - Download integrity verification
-8. **Cleanup on Failure** - Atomic operations and rollback
-9. **Configuration Layering** - Config precedence (env > project > global)
-10. **Workspace Member Enumeration** - Glob pattern matching
-11. **Activation Script Validity** - Shell script generation
-
-### Integration Tests
-
-Integration tests verify real-world functionality (require network):
-
-```bash
-# Run integration tests
-cargo test --test integration_tests -- --ignored
-```
-
-- PyPI package resolution (requests, flask, numpy)
-- Wheel download and installation
-- Virtual environment creation
-- Package uninstallation
-
 ## Comparison with uv
 
 | Feature | dx-py | uv |
 |---------|-------|-----|
-| Binary lock format | ✅ DPL (O(1) lookup) | ❌ TOML |
-| Binary package format | ✅ DPP (zero-copy) | ❌ Wheel |
-| SIMD version comparison | ✅ AVX2 | ❌ |
-| Resolution hint cache | ✅ Delta resolution | ❌ |
-| Memory-mapped files | ✅ | ✅ |
-| Content-addressable cache | ✅ BLAKE3 | ✅ |
+| Binary lock format | DPL (O(1) lookup) | TOML |
+| Binary package format | DPP (zero-copy) | Wheel |
+| SIMD version comparison | AVX2 | No |
+| Resolution hint cache | Delta resolution | No |
+| Memory-mapped files | Yes | Yes |
+| Content-addressable cache | BLAKE3 | Yes |
 
 ## License
 
@@ -271,7 +214,7 @@ MIT OR Apache-2.0
 
 ## Contributing
 
-Contributions are welcome! Please ensure all tests pass before submitting PRs:
+Contributions are welcome. Please ensure all tests pass before submitting PRs:
 
 ```bash
 cargo test --workspace

@@ -223,7 +223,7 @@ impl DpbCompiler {
             Constant::Code(_) => {
                 // Nested code objects are handled separately
                 data.push(ConstantType::Code as u8);
-                // TODO: Serialize nested code object
+                // Nested code object serialization is not yet implemented
             }
             Constant::Ellipsis => {
                 data.push(ConstantType::Ellipsis as u8);

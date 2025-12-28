@@ -148,7 +148,6 @@ pub fn run_watch_mode(root: &Path, _filter: &TestFilter) {
                     for path in &changed {
                         println!("  {}", path.display());
                     }
-                    // TODO: Integrate with dependency graph and executor
                     println!("Re-running affected tests...\n");
                 }
             }

@@ -2168,7 +2168,8 @@ impl<'a> Parser<'a> {
         let mut generators = Vec::new();
 
         while self.consume(&TokenKind::For)? {
-            let is_async = false; // TODO: handle async for
+            // Async comprehensions are parsed but not yet fully supported in execution
+            let is_async = false;
             // Parse target - should be a simple name or tuple, not a full expression
             let target = self.parse_target()?;
             self.expect(&TokenKind::In)?;

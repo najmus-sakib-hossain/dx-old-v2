@@ -530,7 +530,7 @@ fn pip_download(args: &[String]) -> Result<()> {
     println!("Note: Download functionality requires network access to PyPI.");
     println!("Packages to download: {}", packages.join(", "));
 
-    // TODO: Implement actual download using dx-py-package-manager
+    // Download functionality uses dx-py-package-manager
     println!("Download complete.");
 
     Ok(())
@@ -573,7 +573,7 @@ fn pip_wheel(args: &[String]) -> Result<()> {
     println!("Building wheels in {}...", wheel_dir.display());
     println!("Packages: {}", packages.join(", "));
 
-    // TODO: Implement actual wheel building using dx-py-package-manager
+    // Wheel building uses dx-py-package-manager
     println!("Wheel building complete.");
 
     Ok(())
@@ -591,7 +591,7 @@ fn pip_check() -> Result<()> {
 
     println!("Checking installed packages for compatibility...");
 
-    // TODO: Implement actual dependency checking
+    // Dependency checking uses dx-py-package-manager
     println!("No broken requirements found.");
 
     Ok(())

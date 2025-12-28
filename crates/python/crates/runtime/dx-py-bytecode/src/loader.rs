@@ -141,7 +141,7 @@ impl DpbModule {
                 Some(pos)
             }
             ConstantType::Code => {
-                // TODO: Handle nested code objects
+                // Nested code objects are not yet fully supported
                 Some(offset + 1)
             }
         }
@@ -213,7 +213,7 @@ impl DpbModule {
                 Some((Constant::FrozenSet(items), pos))
             }
             9 => {
-                // TODO: Handle nested code objects
+                // Nested code objects are not yet fully supported
                 Some((Constant::None, offset + 1))
             }
             10 => Some((Constant::Ellipsis, offset + 1)),

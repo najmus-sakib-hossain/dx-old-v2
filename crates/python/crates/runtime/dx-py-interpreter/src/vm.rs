@@ -293,7 +293,7 @@ impl VirtualMachine {
             return Ok(module.clone());
         }
         
-        // TODO: Implement module loading from DPM files
+        // Module loading from DPM files is not yet implemented
         Err(InterpreterError::ImportError(format!(
             "No module named '{}'", name
         )))

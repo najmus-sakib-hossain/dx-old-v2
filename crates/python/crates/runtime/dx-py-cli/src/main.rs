@@ -130,7 +130,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 println!("Compiling {} -> {}", input.display(), output.display());
             }
             
-            // TODO: Implement actual compilation
+            // Compilation from source to DPB is not yet implemented
             println!("Compilation not yet implemented");
             Ok(())
         }
@@ -139,7 +139,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 println!("Disassembling {}", file.display());
             }
             
-            // TODO: Implement disassembly
+            // Disassembly is not yet implemented
             println!("Disassembly not yet implemented");
             Ok(())
         }
@@ -218,16 +218,16 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
     
     match ext {
         "py" => {
-            // TODO: Compile and execute Python source
+            // Python source execution requires compilation first
             println!("Python source execution not yet implemented");
             println!("Use 'dx-py compile' to compile to DPB first");
         }
         "dpb" => {
-            // TODO: Load and execute DPB bytecode
+            // DPB bytecode execution is not yet implemented
             println!("DPB execution not yet implemented");
         }
         "dpm" => {
-            // TODO: Load and execute DPM module
+            // DPM module execution is not yet implemented
             println!("DPM module execution not yet implemented");
         }
         _ => {
