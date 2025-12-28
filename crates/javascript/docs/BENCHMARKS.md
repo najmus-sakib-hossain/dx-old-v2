@@ -2,6 +2,8 @@
 
 This document describes the benchmark methodology and results for DX JavaScript tooling.
 
+> **⚠️ Disclaimer**: Performance results may vary based on hardware, operating system, and workload characteristics. The benchmarks documented here were run under specific conditions and should be considered representative rather than guaranteed. Always run your own benchmarks to verify performance for your specific use case.
+
 ## Benchmark Methodology
 
 ### Test Environment

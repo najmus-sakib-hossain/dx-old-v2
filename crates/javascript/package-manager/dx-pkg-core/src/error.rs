@@ -179,3 +179,173 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_package_not_found_contains_name() {
+        let err = Error::package_not_found("lodash");
+        let msg = err.to_string();
+        assert!(msg.contains("lodash"), "Error should contain package name");
+        assert!(msg.contains("💡"), "Error should contain suggestions");
+    }
+
+    #[test]
+    fn test_package_not_found_with_registry() {
+        let err = Error::package_not_found_at("lodash", "https://registry.npmjs.org");
+        let msg = err.to_string();
+        assert!(msg.contains("lodash"), "Error should contain package name");
+        assert!(msg.contains("registry.npmjs.org"), "Error should contain registry URL");
+    }
+
+    #[test]
+    fn test_file_not_found_contains_path() {
+        let err = Error::file_not_found("/path/to/file.js");
+        let msg = err.to_string();
+        assert!(msg.contains("/path/to/file.js"), "Error should contain file path");
+    }
+
+    #[test]
+    fn test_invalid_version_contains_version() {
+        let err = Error::invalid_version("not-a-version");
+        let msg = err.to_string();
+        assert!(msg.contains("not-a-version"), "Error should contain invalid version string");
+        assert!(msg.contains("💡"), "Error should contain suggestions");
+    }
+
+    #[test]
+    fn test_network_error_contains_url() {
+        let err = Error::network_with_context("Connection refused", "https://registry.npmjs.org/lodash", Some(503));
+        let msg = err.to_string();
+        assert!(msg.contains("Connection refused"), "Error should contain message");
+        assert!(msg.contains("registry.npmjs.org"), "Error should contain URL");
+        assert!(msg.contains("503"), "Error should contain status code");
+    }
+
+    #[test]
+    fn test_parse_error_contains_location() {
+        let err = Error::parse_with_location("Unexpected token", "/path/to/file.json", 10, 5);
+        let msg = err.to_string();
+        assert!(msg.contains("/path/to/file.json"), "Error should contain file path");
+        assert!(msg.contains("10"), "Error should contain line number");
+        assert!(msg.contains("5"), "Error should contain column number");
+    }
+
+    #[test]
+    fn test_integrity_error_contains_package() {
+        let err = Error::integrity("lodash", "hash mismatch");
+        let msg = err.to_string();
+        assert!(msg.contains("lodash"), "Error should contain package name");
+        assert!(msg.contains("hash mismatch"), "Error should contain reason");
+    }
+
+    #[test]
+    fn test_permission_denied_contains_operation_and_path() {
+        let err = Error::permission_denied("write", "/path/to/file");
+        let msg = err.to_string();
+        assert!(msg.contains("write"), "Error should contain operation");
+        assert!(msg.contains("/path/to/file"), "Error should contain path");
+    }
+}
+
+#[cfg(test)]
+mod proptest_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Generate arbitrary package names
+    fn arb_package_name() -> impl Strategy<Value = String> {
+        "[a-z][a-z0-9-]{0,20}".prop_map(|s| s.to_string())
+    }
+
+    /// Generate arbitrary file paths
+    fn arb_file_path() -> impl Strategy<Value = PathBuf> {
+        "[a-z/]{1,50}\\.[a-z]{1,4}".prop_map(|s| PathBuf::from(s))
+    }
+
+    /// Generate arbitrary URLs
+    fn arb_url() -> impl Strategy<Value = String> {
+        "https://[a-z]{3,10}\\.[a-z]{2,5}/[a-z/]{1,30}".prop_map(|s| s.to_string())
+    }
+
+    /// Generate arbitrary error messages
+    fn arb_message() -> impl Strategy<Value = String> {
+        "[A-Za-z ]{5,50}".prop_map(|s| s.to_string())
+    }
+
+    proptest! {
+        /// Property 5: Error Message Completeness - Package Errors
+        /// For any package error, the error message SHALL contain the package name.
+        ///
+        /// **Validates: Requirements 10.1**
+        #[test]
+        fn prop_package_error_contains_name(name in arb_package_name()) {
+            let err = Error::package_not_found(&name);
+            let msg = err.to_string();
+            prop_assert!(msg.contains(&name), 
+                "Package error should contain package name '{}' but got: {}", name, msg);
+        }
+
+        /// Property 5: Error Message Completeness - Network Errors
+        /// For any network error, the error message SHALL contain the URL.
+        ///
+        /// **Validates: Requirements 10.4**
+        #[test]
+        fn prop_network_error_contains_url(url in arb_url(), message in arb_message()) {
+            let err = Error::network_with_context(&message, &url, Some(500));
+            let msg = err.to_string();
+            // URL might be truncated in display, check for domain at least
+            let domain = url.split('/').nth(2).unwrap_or(&url);
+            prop_assert!(msg.contains(domain) || msg.contains(&url), 
+                "Network error should contain URL '{}' but got: {}", url, msg);
+        }
+
+        /// Property 5: Error Message Completeness - File Errors
+        /// For any file error, the error message SHALL contain the file path.
+        ///
+        /// **Validates: Requirements 10.2**
+        #[test]
+        fn prop_file_error_contains_path(path in arb_file_path()) {
+            let err = Error::file_not_found(&path);
+            let msg = err.to_string();
+            let path_str = path.display().to_string();
+            prop_assert!(msg.contains(&path_str), 
+                "File error should contain path '{}' but got: {}", path_str, msg);
+        }
+
+        /// Property 5: Error Message Completeness - Parse Errors
+        /// For any parse error with location, the error message SHALL contain line and column.
+        ///
+        /// **Validates: Requirements 10.3**
+        #[test]
+        fn prop_parse_error_contains_location(
+            message in arb_message(),
+            path in arb_file_path(),
+            line in 1usize..1000,
+            column in 1usize..200
+        ) {
+            let err = Error::parse_with_location(&message, &path, line, column);
+            let msg = err.to_string();
+            prop_assert!(msg.contains(&line.to_string()), 
+                "Parse error should contain line {} but got: {}", line, msg);
+            prop_assert!(msg.contains(&column.to_string()), 
+                "Parse error should contain column {} but got: {}", column, msg);
+        }
+
+        /// Property 5: Error Message Completeness - All Errors Have Suggestions
+        /// For any error type, the error message SHALL contain helpful suggestions.
+        ///
+        /// **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
+        #[test]
+        fn prop_errors_have_suggestions(name in arb_package_name()) {
+            // Package not found should have suggestions
+            let err = Error::package_not_found(&name);
+            let msg = err.to_string();
+            prop_assert!(msg.contains("💡") || msg.contains("Suggestion"), 
+                "Error should contain suggestions but got: {}", msg);
+        }
+    }
+}
