@@ -2123,6 +2123,7 @@ dependencies = [
  "clap",
  "colored 2.2.0",
  "console",
+ "criterion",
  "directories",
  "dotenvy",
  "flate2",

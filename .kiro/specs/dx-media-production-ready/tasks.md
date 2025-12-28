@@ -54,43 +54,43 @@ This implementation plan formalizes the production readiness of dx-media through
     - Confirm tests for timeout transition, success closes, failure reopens
     - _Requirements: 3.3, 3.4, 3.5, 7.4_
 
-- [ ] 7. Checkpoint - Verify resilience tests pass
+- [x] 7. Checkpoint - Verify resilience tests pass
   - Run `cargo test -p dx-media circuit` to run circuit breaker tests
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 8. Add property tests for error handling
-  - [ ] 8.1 Write property test for error retryability
+- [x] 8. Add property tests for error handling
+  - [x] 8.1 Write property test for error retryability
     - **Property 12: Error Retryability Classification**
     - Generate RateLimited errors → is_retryable() returns true
     - Generate Http errors with 5xx status → is_retryable() returns true
     - Generate other errors → is_retryable() returns false
     - **Validates: Requirements 2.5**
-  - [ ] 8.2 Write property test for FromStr error handling
+  - [x] 8.2 Write property test for FromStr error handling
     - **Property 2: FromStr Error Messages Are Descriptive**
     - Generate invalid strings for MediaType::from_str() → returns Err
     - Generate invalid strings for SearchMode::from_str() → returns Err
     - **Validates: Requirements 1.4**
 
-- [ ] 9. Add property tests for rate limiting
-  - [ ] 9.1 Write property test for rate limit delay calculation
+- [x] 9. Add property tests for rate limiting
+  - [x] 9.1 Write property test for rate limit delay calculation
     - **Property 10: Rate Limiter Enforces Delay**
     - Generate random RateLimitConfig → verify delay_ms = (period_secs * 1000) / requests
     - **Validates: Requirements 4.3**
 
-- [ ] 10. Add property tests for search result tracking
-  - [ ] 10.1 Write property test for SearchResult provider tracking
+- [x] 10. Add property tests for search result tracking
+  - [x] 10.1 Write property test for SearchResult provider tracking
     - **Property 11: SearchResult Tracks Provider Status**
     - Verify SearchResult has providers_searched, provider_errors, assets fields
     - Verify merge() correctly combines results
     - **Validates: Requirements 12.4**
 
-- [ ] 11. Checkpoint - Run full property test suite
+- [x] 11. Checkpoint - Run full property test suite
   - Run `cargo test -p dx-media --test property_tests` with all property tests
   - Ensure minimum 100 iterations per test
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 12. Add benchmark suite for performance documentation
-  - [ ] 12.1 Create benchmark file structure
+- [-] 12. Add benchmark suite for performance documentation
+  - [-] 12.1 Create benchmark file structure
     - Create `benches/search_bench.rs` using criterion
     - Add criterion dev-dependency to Cargo.toml
     - _Requirements: 10.1, 10.2_

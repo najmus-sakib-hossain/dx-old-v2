@@ -1055,3 +1055,300 @@ proptest! {
         }
     }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 12: Error Retryability Classification
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 12: Error Retryability Classification
+    ///
+    /// *For any* `DxError::RateLimited` or `DxError::Http` with status code 500-599,
+    /// `is_retryable()` SHALL return true.
+    ///
+    /// **Validates: Requirements 2.5**
+    #[test]
+    fn prop_rate_limited_is_retryable(
+        provider in "[a-z]{3,15}",
+        retry_after in 1u64..3600u64,
+    ) {
+        let error = DxError::RateLimited {
+            provider,
+            retry_after_secs: retry_after,
+        };
+        prop_assert!(error.is_retryable(), "RateLimited errors should be retryable");
+    }
+
+    /// Property 12 (5xx errors): HTTP errors with 5xx status codes are retryable.
+    #[test]
+    fn prop_http_5xx_is_retryable(
+        message in "[a-zA-Z0-9 ]{1,50}",
+        status_code in 500u16..600u16,
+    ) {
+        let error = DxError::Http {
+            message,
+            status_code: Some(status_code),
+            source: None,
+        };
+        prop_assert!(error.is_retryable(), "HTTP 5xx errors should be retryable");
+    }
+
+    /// Property 12 (4xx errors): HTTP errors with 4xx status codes are NOT retryable.
+    #[test]
+    fn prop_http_4xx_not_retryable(
+        message in "[a-zA-Z0-9 ]{1,50}",
+        status_code in 400u16..500u16,
+    ) {
+        let error = DxError::Http {
+            message,
+            status_code: Some(status_code),
+            source: None,
+        };
+        prop_assert!(!error.is_retryable(), "HTTP 4xx errors should NOT be retryable");
+    }
+
+    /// Property 12 (other errors): Non-network errors are NOT retryable.
+    #[test]
+    fn prop_other_errors_not_retryable(
+        _field in "(id|provider|media_type|title|download_url|source_url)",
+    ) {
+        // BuilderValidation errors are not retryable
+        let error = DxError::BuilderValidation { field: "id" };
+        prop_assert!(!error.is_retryable(), "BuilderValidation errors should NOT be retryable");
+
+        // InvalidUrl errors are not retryable
+        let error = DxError::InvalidUrl {
+            url: "http://localhost".to_string(),
+            reason: "localhost not allowed".to_string(),
+        };
+        prop_assert!(!error.is_retryable(), "InvalidUrl errors should NOT be retryable");
+
+        // CircuitBreakerOpen errors are not retryable (circuit needs to reset)
+        let error = DxError::CircuitBreakerOpen {
+            provider: "test".to_string(),
+        };
+        prop_assert!(!error.is_retryable(), "CircuitBreakerOpen errors should NOT be retryable");
+    }
+
+    /// Property 12 (HTTP without status): HTTP errors without status code are NOT retryable.
+    #[test]
+    fn prop_http_no_status_not_retryable(
+        message in "[a-zA-Z0-9 ]{1,50}",
+    ) {
+        let error = DxError::Http {
+            message,
+            status_code: None,
+            source: None,
+        };
+        prop_assert!(!error.is_retryable(), "HTTP errors without status code should NOT be retryable");
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 10: Rate Limiter Enforces Delay
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use dx_media::types::RateLimitConfig;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-media-production-ready, Property 10: Rate Limiter Enforces Delay
+    ///
+    /// *For any* `RateLimitConfig` with requests > 0 and period_secs > 0,
+    /// the calculated delay_ms SHALL be `(period_secs * 1000) / requests`.
+    ///
+    /// **Validates: Requirements 4.3**
+    #[test]
+    fn prop_rate_limit_delay_calculation(
+        requests in 1u32..1000u32,
+        period_secs in 1u64..3600u64,
+    ) {
+        let config = RateLimitConfig::new(requests, period_secs);
+        let expected_delay = (period_secs * 1000) / requests as u64;
+        
+        prop_assert_eq!(
+            config.delay_ms(),
+            expected_delay,
+            "delay_ms should equal (period_secs * 1000) / requests"
+        );
+    }
+
+    /// Property 10 (zero requests): Zero requests returns zero delay.
+    #[test]
+    fn prop_rate_limit_zero_requests(
+        period_secs in 1u64..3600u64,
+    ) {
+        let config = RateLimitConfig::new(0, period_secs);
+        prop_assert_eq!(config.delay_ms(), 0, "Zero requests should return zero delay");
+    }
+
+    /// Property 10 (unlimited): Unlimited config has very small delay.
+    #[test]
+    fn prop_rate_limit_unlimited(_seed in 0u32..100u32) {
+        let config = RateLimitConfig::unlimited();
+        // With u32::MAX requests per second, delay should be essentially 0
+        prop_assert!(config.delay_ms() < 1, "Unlimited config should have near-zero delay");
+        prop_assert!(!config.is_limited(), "Unlimited config should report not limited");
+    }
+
+    /// Property 10 (default): Default config has sensible values.
+    #[test]
+    fn prop_rate_limit_default(_seed in 0u32..100u32) {
+        let config = RateLimitConfig::default();
+        // Default is 100 requests per 60 seconds = 600ms delay
+        prop_assert_eq!(config.requests_per_window(), 100, "Default should be 100 requests");
+        prop_assert_eq!(config.window_secs(), 60, "Default should be 60 seconds");
+        prop_assert_eq!(config.delay_ms(), 600, "Default delay should be 600ms");
+        prop_assert!(config.is_limited(), "Default config should be limited");
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROPERTY 11: SearchResult Tracks Provider Status
+// ═══════════════════════════════════════════════════════════════════════════════
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(50))]
+
+    /// Feature: dx-media-production-ready, Property 11: SearchResult Tracks Provider Status
+    ///
+    /// *For any* multi-provider search, the `SearchResult` SHALL contain:
+    /// - All providers that were queried in `providers_searched`
+    /// - All provider failures in `provider_errors`
+    /// - Results from successful providers in `assets`
+    ///
+    /// This test verifies the merge() function correctly combines results.
+    ///
+    /// **Validates: Requirements 12.4**
+    #[test]
+    fn prop_search_result_merge_combines_correctly(
+        query in "[a-zA-Z]{3,20}",
+        providers1 in proptest::collection::vec("[a-z]{3,10}", 1..3),
+        providers2 in proptest::collection::vec("[a-z]{3,10}", 1..3),
+        errors1 in proptest::collection::vec(("[a-z]{3,10}", "[a-zA-Z ]{5,20}"), 0..2),
+        errors2 in proptest::collection::vec(("[a-z]{3,10}", "[a-zA-Z ]{5,20}"), 0..2),
+        count1 in 0usize..100usize,
+        count2 in 0usize..100usize,
+    ) {
+        use dx_media::types::SearchResult;
+
+        // Create first result
+        let mut result1 = SearchResult::new(&query);
+        result1.total_count = count1;
+        result1.providers_searched = providers1.clone();
+        result1.provider_errors = errors1.clone();
+
+        // Create second result
+        let mut result2 = SearchResult::new(&query);
+        result2.total_count = count2;
+        result2.providers_searched = providers2.clone();
+        result2.provider_errors = errors2.clone();
+
+        // Merge
+        result1.merge(result2);
+
+        // Verify total_count is sum
+        prop_assert_eq!(
+            result1.total_count,
+            count1 + count2,
+            "Merged total_count should be sum of both"
+        );
+
+        // Verify providers_searched contains all providers
+        prop_assert_eq!(
+            result1.providers_searched.len(),
+            providers1.len() + providers2.len(),
+            "Merged providers_searched should contain all providers"
+        );
+
+        // Verify provider_errors contains all errors
+        prop_assert_eq!(
+            result1.provider_errors.len(),
+            errors1.len() + errors2.len(),
+            "Merged provider_errors should contain all errors"
+        );
+
+        // Verify all original providers are present
+        for provider in &providers1 {
+            prop_assert!(
+                result1.providers_searched.contains(provider),
+                "Merged result should contain provider from first result: {}", provider
+            );
+        }
+        for provider in &providers2 {
+            prop_assert!(
+                result1.providers_searched.contains(provider),
+                "Merged result should contain provider from second result: {}", provider
+            );
+        }
+    }
+
+    /// Property 11 (merge with assets): Assets are combined correctly.
+    #[test]
+    fn prop_search_result_merge_combines_assets(
+        query in "[a-zA-Z]{3,20}",
+        num_assets1 in 0usize..5usize,
+        num_assets2 in 0usize..5usize,
+    ) {
+        use dx_media::types::SearchResult;
+
+        let mut result1 = SearchResult::new(&query);
+        let mut result2 = SearchResult::new(&query);
+
+        // Add assets to first result
+        for i in 0..num_assets1 {
+            if let Ok(asset) = MediaAsset::builder()
+                .id(format!("r1-asset-{}", i))
+                .provider("provider1")
+                .media_type(MediaType::Image)
+                .title(format!("Asset 1-{}", i))
+                .download_url(format!("https://example.com/1/{}", i))
+                .source_url("https://example.com")
+                .build()
+            {
+                result1.assets.push(asset);
+            }
+        }
+
+        // Add assets to second result
+        for i in 0..num_assets2 {
+            if let Ok(asset) = MediaAsset::builder()
+                .id(format!("r2-asset-{}", i))
+                .provider("provider2")
+                .media_type(MediaType::Video)
+                .title(format!("Asset 2-{}", i))
+                .download_url(format!("https://example.com/2/{}", i))
+                .source_url("https://example.com")
+                .build()
+            {
+                result2.assets.push(asset);
+            }
+        }
+
+        let original_count1 = result1.assets.len();
+        let original_count2 = result2.assets.len();
+
+        // Merge
+        result1.merge(result2);
+
+        // Verify assets are combined
+        prop_assert_eq!(
+            result1.assets.len(),
+            original_count1 + original_count2,
+            "Merged assets should contain all assets from both results"
+        );
+
+        // Verify assets from both providers are present
+        let provider1_count = result1.assets.iter().filter(|a| a.provider == "provider1").count();
+        let provider2_count = result1.assets.iter().filter(|a| a.provider == "provider2").count();
+
+        prop_assert_eq!(provider1_count, original_count1, "All provider1 assets should be present");
+        prop_assert_eq!(provider2_count, original_count2, "All provider2 assets should be present");
+    }
+}

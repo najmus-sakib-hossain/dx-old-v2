@@ -184,3 +184,9 @@ tokio-test = "0.4"
 pretty_assertions = "1"
 wiremock = "0.6"
 proptest = "1.4"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "search_bench"
+harness = false
+path = "benches/search_bench.rs"
