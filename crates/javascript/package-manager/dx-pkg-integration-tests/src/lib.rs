@@ -836,7 +836,6 @@ export default {
 #[cfg(test)]
 mod bundle_property_tests {
     use proptest::prelude::*;
-    use std::collections::HashMap;
     
     /// Simulate bundler output generation for property testing
     fn generate_bundle(modules: &[(String, String)]) -> String {
@@ -1239,7 +1238,6 @@ mod integration_tests {
 
 #[cfg(test)]
 mod performance_tests {
-    use super::*;
     use std::time::Instant;
 
     #[tokio::test]

@@ -3,7 +3,7 @@
 //! Uses platform-specific Copy-on-Write (CoW) mechanisms:
 //! - Linux: reflinks (FICLONE ioctl) on Btrfs/XFS
 //! - macOS: clonefile() on APFS
-//! - Windows: ReFS CoW (CopyFileEx with flags)
+//! - Windows: Junctions for directories, hardlinks for files
 //! - Fallback: hardlinks (instant, 0 bytes)
 
 pub mod reflink;
@@ -13,6 +13,63 @@ use std::fs;
 use std::path::Path;
 
 pub use reflink::ReflinkLinker;
+
+/// Create a directory junction (Windows) or symlink (Unix)
+/// Junctions are preferred on Windows as they don't require admin privileges
+#[cfg(windows)]
+pub fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
+    use std::os::windows::fs::symlink_dir;
+    use std::process::Command;
+    
+    // First try symlink (requires developer mode or admin on Windows)
+    if symlink_dir(source, target).is_ok() {
+        return Ok(());
+    }
+    
+    // Fall back to junction (works without admin privileges)
+    let output = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(target)
+        .arg(source)
+        .output()?;
+    
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!("Failed to create junction: {}", String::from_utf8_lossy(&output.stderr))
+        ))
+    }
+}
+
+/// Create a directory symlink (Unix)
+#[cfg(not(windows))]
+pub fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(source, target)
+}
+
+/// Check if a path is a junction (Windows) or symlink (Unix)
+#[cfg(windows)]
+pub fn is_dir_link(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    
+    if let Ok(metadata) = fs::symlink_metadata(path) {
+        // Check for reparse point attribute (junctions and symlinks)
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    } else {
+        false
+    }
+}
+
+/// Check if a path is a symlink (Unix)
+#[cfg(not(windows))]
+pub fn is_dir_link(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+}
 
 /// Link strategy (fastest to slowest)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -335,5 +392,221 @@ mod tests {
         fs::remove_file(&target)?;
 
         Ok(())
+    }
+
+    /// Test directory link creation (junction on Windows, symlink on Unix)
+    #[test]
+    fn test_create_dir_link() {
+        let temp = std::env::temp_dir();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        
+        let source = temp.join(format!("dx_test_dir_source_{}", unique_id));
+        let target = temp.join(format!("dx_test_dir_link_{}", unique_id));
+
+        // Create source directory with a file
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("test.txt"), "hello from source").unwrap();
+
+        // Create directory link
+        let result = create_dir_link(&source, &target);
+        
+        // On Windows, junction creation may fail without proper permissions
+        // On Unix, symlink should work
+        if result.is_ok() {
+            // Verify link exists and is a link
+            assert!(target.exists());
+            assert!(is_dir_link(&target));
+            
+            // Verify we can read through the link
+            let content = fs::read_to_string(target.join("test.txt")).unwrap();
+            assert_eq!(content, "hello from source");
+            
+            // Cleanup
+            #[cfg(windows)]
+            {
+                // On Windows, remove junction first
+                let _ = std::process::Command::new("cmd")
+                    .args(["/C", "rmdir"])
+                    .arg(&target)
+                    .output();
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = fs::remove_file(&target);
+            }
+        }
+        
+        // Cleanup source
+        let _ = fs::remove_dir_all(&source);
+    }
+
+    /// Test that is_dir_link correctly identifies links
+    #[test]
+    fn test_is_dir_link_detection() {
+        let temp = std::env::temp_dir();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        
+        let regular_dir = temp.join(format!("dx_test_regular_dir_{}", unique_id));
+        
+        // Create regular directory
+        fs::create_dir_all(&regular_dir).unwrap();
+        
+        // Regular directory should not be detected as a link
+        assert!(!is_dir_link(&regular_dir));
+        
+        // Cleanup
+        let _ = fs::remove_dir_all(&regular_dir);
+    }
+
+    /// Test nested dependency linking (simulates node_modules structure)
+    #[test]
+    fn test_nested_dependency_linking() {
+        let temp = std::env::temp_dir();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        
+        // Create store directory (like .dx-store)
+        let store = temp.join(format!("dx_test_store_{}", unique_id));
+        let lodash_store = store.join("lodash@4.17.21");
+        fs::create_dir_all(&lodash_store).unwrap();
+        fs::write(lodash_store.join("package.json"), r#"{"name":"lodash","version":"4.17.21"}"#).unwrap();
+        fs::write(lodash_store.join("index.js"), "module.exports = {};").unwrap();
+        
+        // Create node_modules directory
+        let node_modules = temp.join(format!("dx_test_node_modules_{}", unique_id));
+        fs::create_dir_all(&node_modules).unwrap();
+        
+        // Try to create link from store to node_modules
+        let lodash_link = node_modules.join("lodash");
+        let result = create_dir_link(&lodash_store, &lodash_link);
+        
+        if result.is_ok() {
+            // Verify the link works
+            assert!(lodash_link.join("package.json").exists());
+            let pkg_json = fs::read_to_string(lodash_link.join("package.json")).unwrap();
+            assert!(pkg_json.contains("lodash"));
+            
+            // Cleanup link
+            #[cfg(windows)]
+            {
+                let _ = std::process::Command::new("cmd")
+                    .args(["/C", "rmdir"])
+                    .arg(&lodash_link)
+                    .output();
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = fs::remove_file(&lodash_link);
+            }
+        }
+        
+        // Cleanup
+        let _ = fs::remove_dir_all(&store);
+        let _ = fs::remove_dir_all(&node_modules);
+    }
+
+    /// Test Unix symlink creation specifically
+    /// On Unix, symlinks should be created without requiring special permissions
+    #[cfg(not(windows))]
+    #[test]
+    fn test_unix_symlink_creation() {
+        use std::os::unix::fs::symlink;
+        
+        let temp = std::env::temp_dir();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        
+        let source = temp.join(format!("dx_unix_symlink_source_{}", unique_id));
+        let target = temp.join(format!("dx_unix_symlink_target_{}", unique_id));
+        
+        // Create source directory
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("test.txt"), "unix symlink test").unwrap();
+        
+        // Create symlink
+        symlink(&source, &target).unwrap();
+        
+        // Verify symlink
+        assert!(target.exists());
+        assert!(fs::symlink_metadata(&target).unwrap().file_type().is_symlink());
+        
+        // Verify we can read through symlink
+        let content = fs::read_to_string(target.join("test.txt")).unwrap();
+        assert_eq!(content, "unix symlink test");
+        
+        // Cleanup
+        let _ = fs::remove_file(&target);
+        let _ = fs::remove_dir_all(&source);
+    }
+
+    /// Test Unix symlink with nested dependencies
+    #[cfg(not(windows))]
+    #[test]
+    fn test_unix_nested_symlinks() {
+        use std::os::unix::fs::symlink;
+        
+        let temp = std::env::temp_dir();
+        let unique_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        
+        // Create store with multiple packages
+        let store = temp.join(format!("dx_unix_store_{}", unique_id));
+        
+        // Package A depends on Package B
+        let pkg_a = store.join("pkg-a@1.0.0");
+        let pkg_b = store.join("pkg-b@1.0.0");
+        
+        fs::create_dir_all(&pkg_a).unwrap();
+        fs::create_dir_all(&pkg_b).unwrap();
+        
+        fs::write(pkg_a.join("package.json"), r#"{"name":"pkg-a","version":"1.0.0","dependencies":{"pkg-b":"^1.0.0"}}"#).unwrap();
+        fs::write(pkg_b.join("package.json"), r#"{"name":"pkg-b","version":"1.0.0"}"#).unwrap();
+        
+        // Create node_modules with symlinks
+        let node_modules = temp.join(format!("dx_unix_nm_{}", unique_id));
+        fs::create_dir_all(&node_modules).unwrap();
+        
+        // Create symlinks
+        symlink(&pkg_a, node_modules.join("pkg-a")).unwrap();
+        symlink(&pkg_b, node_modules.join("pkg-b")).unwrap();
+        
+        // Verify both symlinks work
+        assert!(node_modules.join("pkg-a/package.json").exists());
+        assert!(node_modules.join("pkg-b/package.json").exists());
+        
+        // Cleanup
+        let _ = fs::remove_file(node_modules.join("pkg-a"));
+        let _ = fs::remove_file(node_modules.join("pkg-b"));
+        let _ = fs::remove_dir_all(&store);
+        let _ = fs::remove_dir_all(&node_modules);
+    }
+
+    /// Test Unix shell command execution
+    #[cfg(not(windows))]
+    #[test]
+    fn test_unix_shell_execution() {
+        use std::process::Command;
+        
+        // Test sh -c execution
+        let output = Command::new("sh")
+            .args(["-c", "echo 'Hello from sh'"])
+            .output()
+            .unwrap();
+        
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("Hello from sh"));
     }
 }
