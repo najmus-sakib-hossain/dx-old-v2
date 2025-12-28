@@ -6,23 +6,23 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
 
 ## Tasks
 
-- [ ] 1. Foundation: Error Handling Improvements
-  - [ ] 1.1 Add new error variants to DxError
+- [-] 1. Foundation: Error Handling Improvements
+  - [x] 1.1 Add new error variants to DxError
     - Add `MissingDependency`, `BuilderValidation`, `InvalidUrl`, `ContentTypeMismatch`, `CircuitBreakerOpen` variants
     - Implement `with_source()` method for error chaining
     - _Requirements: 1.1, 1.2, 9.1, 9.2, 9.3, 9.4_
 
-  - [ ] 1.2 Convert MediaAssetBuilder to return Result
+  - [x] 1.2 Convert MediaAssetBuilder to return Result
     - Change `build()` to return `Result<MediaAsset, DxError>`
     - Add `build_unchecked()` for test convenience (cfg(test) only)
     - Update all call sites to handle Result
     - _Requirements: 1.1_
 
-  - [ ] 1.3 Write property test for builder validation
+  - [x] 1.3 Write property test for builder validation
     - **Property 1: Builder Validation Returns Errors for Missing Fields**
     - **Validates: Requirements 1.1**
 
-  - [ ] 1.4 Remove blanket lint suppressions from lib.rs
+  - [-] 1.4 Remove blanket lint suppressions from lib.rs
     - Remove `#![allow(dead_code)]`, `#![allow(unused_variables)]`, etc.
     - Fix or remove dead code
     - Add targeted `#[allow]` only where justified with comments

@@ -254,7 +254,9 @@ impl Provider for NekosBestProvider {
                     builder = builder.author(artist);
                 }
 
-                all_assets.push(builder.build());
+                if let Some(asset) = builder.try_build() {
+                    all_assets.push(asset);
+                }
             }
         }
 

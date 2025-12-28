@@ -105,7 +105,7 @@ impl Provider for UnsplashProvider {
         let assets: Vec<MediaAsset> = api_response
             .results
             .into_iter()
-            .map(|photo| {
+            .filter_map(|photo| {
                 MediaAsset::builder()
                     .id(photo.id)
                     .provider("unsplash")
@@ -124,7 +124,7 @@ impl Provider for UnsplashProvider {
                     .license(License::Unsplash)
                     .dimensions(photo.width, photo.height)
                     .tags(photo.tags.into_iter().map(|t| t.title).collect())
-                    .build()
+                    .try_build()
             })
             .collect();
 

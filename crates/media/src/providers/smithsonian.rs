@@ -127,7 +127,7 @@ impl Provider for SmithsonianProvider {
 
                 let guid = descriptive_non_repeating.guid.unwrap_or_else(|| row.id.clone());
 
-                let asset = MediaAsset::builder()
+                MediaAsset::builder()
                     .id(row.id)
                     .provider("smithsonian")
                     .media_type(media_type)
@@ -137,9 +137,7 @@ impl Provider for SmithsonianProvider {
                     .source_url(format!("https://www.si.edu/object/{}", guid))
                     .author("Smithsonian Institution".to_string())
                     .license(License::Cc0)
-                    .build();
-
-                Some(asset)
+                    .try_build()
             })
             .collect();
 

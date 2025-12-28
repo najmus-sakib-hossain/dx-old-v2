@@ -94,7 +94,7 @@ impl Provider for LoremPicsumProvider {
 
         let assets: Vec<MediaAsset> = filtered_images
             .into_iter()
-            .map(|img| {
+            .filter_map(|img| {
                 // Construct download URL with original dimensions
                 let download_url =
                     format!("{}/id/{}/{}/{}", self.base_url(), img.id, img.width, img.height);
@@ -111,7 +111,7 @@ impl Provider for LoremPicsumProvider {
                     .author(img.author)
                     .license(License::Other("Unsplash".to_string()))
                     .dimensions(img.width, img.height)
-                    .build()
+                    .try_build()
             })
             .collect();
 

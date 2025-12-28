@@ -128,9 +128,9 @@ impl Provider for NasaImagesProvider {
                     .author(data.center.unwrap_or_else(|| "NASA".to_string()))
                     .license(License::PublicDomain)
                     .tags(data.keywords.unwrap_or_default())
-                    .build();
+                    .try_build();
 
-                Some(asset)
+                asset
             })
             .collect();
 

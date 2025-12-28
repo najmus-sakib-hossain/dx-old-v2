@@ -118,9 +118,10 @@ impl Provider for ClevelandMuseumProvider {
                             web_image.width.unwrap_or(0) as u32,
                             web_image.height.unwrap_or(0) as u32,
                         )
-                        .build(),
+                        .try_build(),
                 )
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {

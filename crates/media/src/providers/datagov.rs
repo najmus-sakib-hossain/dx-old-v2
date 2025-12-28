@@ -175,9 +175,11 @@ impl Provider for DataGovProvider {
                     .author(author)
                     .license(License::PublicDomain)
                     .tags(tags)
-                    .build();
+                    .try_build();
 
-                assets.push(asset);
+                if let Some(asset) = asset {
+                    assets.push(asset);
+                }
 
                 // Limit results per package to avoid too many from one dataset
                 if assets.len() >= query.count {

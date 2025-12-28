@@ -81,23 +81,24 @@ impl Provider for RandomFoxProvider {
 
             let id = format!("fox_{}", data.image.split('/').last().unwrap_or(&i.to_string()));
 
-            assets.push(
-                MediaAsset::builder()
-                    .id(id)
-                    .provider("randomfox")
-                    .media_type(MediaType::Image)
-                    .title(format!("Fox photo #{}", i + 1))
-                    .download_url(data.image.clone())
-                    .preview_url(data.image.clone())
-                    .source_url(data.link)
-                    .license(License::Other("RandomFox - Free".to_string()))
-                    .tags(vec![
-                        "fox".to_string(),
-                        "animal".to_string(),
-                        "wildlife".to_string(),
-                    ])
-                    .build(),
-            );
+            if let Some(asset) = MediaAsset::builder()
+                .id(id)
+                .provider("randomfox")
+                .media_type(MediaType::Image)
+                .title(format!("Fox photo #{}", i + 1))
+                .download_url(data.image.clone())
+                .preview_url(data.image.clone())
+                .source_url(data.link)
+                .license(License::Other("RandomFox - Free".to_string()))
+                .tags(vec![
+                    "fox".to_string(),
+                    "animal".to_string(),
+                    "wildlife".to_string(),
+                ])
+                .try_build()
+            {
+                assets.push(asset);
+            }
         }
 
         let total = assets.len();

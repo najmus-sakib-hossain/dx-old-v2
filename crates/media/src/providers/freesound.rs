@@ -139,8 +139,9 @@ impl Provider for FreesoundProvider {
                     .license(license)
                     .tags(sound.tags)
                     .file_size(sound.filesize.unwrap_or(0))
-                    .build()
+                    .try_build()
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {

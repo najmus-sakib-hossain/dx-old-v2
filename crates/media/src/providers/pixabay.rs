@@ -105,7 +105,7 @@ impl Provider for PixabayProvider {
         let assets: Vec<MediaAsset> = api_response
             .hits
             .into_iter()
-            .map(|hit| {
+            .filter_map(|hit| {
                 let media_type = if hit.hit_type == "vector/svg" {
                     MediaType::Vector
                 } else {
@@ -138,7 +138,7 @@ impl Provider for PixabayProvider {
                     .license(License::Pixabay)
                     .dimensions(hit.image_width, hit.image_height)
                     .tags(tags)
-                    .build()
+                    .try_build()
             })
             .collect();
 
@@ -174,7 +174,7 @@ impl PixabayProvider {
         let assets: Vec<MediaAsset> = api_response
             .hits
             .into_iter()
-            .map(|hit| {
+            .filter_map(|hit| {
                 let tags: Vec<String> =
                     hit.tags.split(", ").map(|s| s.trim().to_string()).collect();
 
@@ -217,7 +217,7 @@ impl PixabayProvider {
                     .license(License::Pixabay)
                     .dimensions(width, height)
                     .tags(tags)
-                    .build()
+                    .try_build()
             })
             .collect();
 

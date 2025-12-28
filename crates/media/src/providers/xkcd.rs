@@ -75,7 +75,7 @@ impl XkcdProvider {
     }
 
     /// Convert comic to media asset.
-    fn comic_to_asset(&self, comic: XkcdComic) -> MediaAsset {
+    fn comic_to_asset(&self, comic: XkcdComic) -> Option<MediaAsset> {
         MediaAsset::builder()
             .id(format!("xkcd_{}", comic.num))
             .provider(self.name().to_string())
@@ -86,7 +86,7 @@ impl XkcdProvider {
             .source_url(format!("https://xkcd.com/{}", comic.num))
             .license(License::CcByNc)
             .author("Randall Munroe")
-            .build()
+            .try_build()
     }
 }
 
@@ -160,7 +160,7 @@ impl Provider for XkcdProvider {
         let assets: Vec<_> = results
             .into_iter()
             .filter_map(|r| r.ok())
-            .map(|comic| self.comic_to_asset(comic))
+            .filter_map(|comic| self.comic_to_asset(comic))
             .collect();
 
         Ok(SearchResult {

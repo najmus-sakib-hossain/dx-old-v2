@@ -160,7 +160,7 @@ impl Provider for WikimediaCommonsProvider {
                     })
                     .unwrap_or(License::Other("Various".to_string()));
 
-                let asset = MediaAsset::builder()
+                MediaAsset::builder()
                     .id(page.pageid.to_string())
                     .provider("wikimedia")
                     .media_type(media_type)
@@ -171,9 +171,7 @@ impl Provider for WikimediaCommonsProvider {
                     .author(info.user.unwrap_or_else(|| "Unknown".to_string()))
                     .license(license)
                     .dimensions(info.width.unwrap_or(0), info.height.unwrap_or(0))
-                    .build();
-
-                Some(asset)
+                    .try_build()
             })
             .collect();
 

@@ -113,25 +113,26 @@ impl Provider for RoboHashProvider {
                 .map(|(_, name)| *name)
                 .unwrap_or("robots");
 
-            assets.push(
-                MediaAsset::builder()
-                    .id(format!("robohash_{}_{}_{}", set, seed_base, i))
-                    .provider("robohash")
-                    .media_type(MediaType::Image)
-                    .title(format!("RoboHash {} - {}", set_name, seed))
-                    .download_url(url_300)
-                    .preview_url(url_preview)
-                    .source_url(format!("{}/{}", self.base_url(), seed))
-                    .license(License::CcBy)
-                    .tags(vec![
-                        "avatar".to_string(),
-                        set_name.to_string(),
-                        "generated".to_string(),
-                        "robohash".to_string(),
-                    ])
-                    .dimensions(300, 300)
-                    .build(),
-            );
+            if let Some(asset) = MediaAsset::builder()
+                .id(format!("robohash_{}_{}_{}", set, seed_base, i))
+                .provider("robohash")
+                .media_type(MediaType::Image)
+                .title(format!("RoboHash {} - {}", set_name, seed))
+                .download_url(url_300)
+                .preview_url(url_preview)
+                .source_url(format!("{}/{}", self.base_url(), seed))
+                .license(License::CcBy)
+                .tags(vec![
+                    "avatar".to_string(),
+                    set_name.to_string(),
+                    "generated".to_string(),
+                    "robohash".to_string(),
+                ])
+                .dimensions(300, 300)
+                .try_build()
+            {
+                assets.push(asset);
+            }
         }
 
         let total = assets.len();

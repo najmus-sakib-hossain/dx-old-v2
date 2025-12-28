@@ -133,9 +133,10 @@ impl Provider for DplaProvider {
                                 .as_ref()
                                 .and_then(|v| v.first().map(|s| s.as_str())),
                         ))
-                        .build(),
+                        .try_build(),
                 )
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {

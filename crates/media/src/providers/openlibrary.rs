@@ -105,20 +105,18 @@ impl Provider for OpenLibraryProvider {
                     doc.title.clone()
                 };
 
-                Some(
-                    MediaAsset::builder()
-                        .id(format!("openlibrary_{}", doc.key.replace("/works/", "")))
-                        .provider("openlibrary")
-                        .media_type(MediaType::Image)
-                        .title(title_with_author)
-                        .download_url(large_url)
-                        .preview_url(medium_url)
-                        .source_url(format!("{}{}", self.base_url(), doc.key))
-                        .author(authors)
-                        .license(License::Other("Open Library".to_string()))
-                        .tags(doc.subject.unwrap_or_default().into_iter().take(5).collect())
-                        .build(),
-                )
+                MediaAsset::builder()
+                    .id(format!("openlibrary_{}", doc.key.replace("/works/", "")))
+                    .provider("openlibrary")
+                    .media_type(MediaType::Image)
+                    .title(title_with_author)
+                    .download_url(large_url)
+                    .preview_url(medium_url)
+                    .source_url(format!("{}{}", self.base_url(), doc.key))
+                    .author(authors)
+                    .license(License::Other("Open Library".to_string()))
+                    .tags(doc.subject.unwrap_or_default().into_iter().take(5).collect())
+                    .try_build()
             })
             .collect();
 

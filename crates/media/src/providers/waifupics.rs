@@ -139,7 +139,7 @@ impl Provider for WaifuPicsProvider {
             .into_iter()
             .take(count)
             .enumerate()
-            .map(|(i, url)| {
+            .filter_map(|(i, url)| {
                 let is_gif = Self::is_gif(&url);
                 let id = format!("waifupics_{}_{}", category, i);
 
@@ -156,7 +156,7 @@ impl Provider for WaifuPicsProvider {
                     .preview_url(url.clone())
                     .source_url(url)
                     .license(License::Other("Waifu.pics".to_string()))
-                    .build()
+                    .try_build()
             })
             .collect();
 

@@ -94,23 +94,21 @@ impl Provider for RijksmuseumProvider {
             .filter_map(|obj| {
                 let web_image = obj.webImage?;
 
-                Some(
-                    MediaAsset::builder()
-                        .id(obj.objectNumber.clone())
-                        .provider("rijksmuseum")
-                        .media_type(MediaType::Image)
-                        .title(obj.title)
-                        .download_url(web_image.url.clone())
-                        .preview_url(web_image.url)
-                        .source_url(obj.links.web.unwrap_or_default())
-                        .author(obj.principalOrFirstMaker)
-                        .license(License::Cc0)
-                        .dimensions(
-                            web_image.width.unwrap_or(0) as u32,
-                            web_image.height.unwrap_or(0) as u32,
-                        )
-                        .build(),
-                )
+                MediaAsset::builder()
+                    .id(obj.objectNumber.clone())
+                    .provider("rijksmuseum")
+                    .media_type(MediaType::Image)
+                    .title(obj.title)
+                    .download_url(web_image.url.clone())
+                    .preview_url(web_image.url)
+                    .source_url(obj.links.web.unwrap_or_default())
+                    .author(obj.principalOrFirstMaker)
+                    .license(License::Cc0)
+                    .dimensions(
+                        web_image.width.unwrap_or(0) as u32,
+                        web_image.height.unwrap_or(0) as u32,
+                    )
+                    .try_build()
             })
             .collect();
 

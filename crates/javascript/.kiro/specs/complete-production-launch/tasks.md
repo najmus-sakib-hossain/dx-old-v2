@@ -52,54 +52,54 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 5: TypeOf Correctness**
     - **Validates: Requirements 1.5**
 
-- [-] 3. Fix Runtime Generator and Promise Creation
-  - [-] 3.1 Implement proper CreateGenerator codegen
+- [x] 3. Fix Runtime Generator and Promise Creation
+  - [x] 3.1 Implement proper CreateGenerator codegen
     - Replace function ID placeholder with generator state machine
     - Allocate generator object with state tracking
     - Implement yield/next protocol
     - _Requirements: 1.6_
-  - [ ] 3.2 Implement proper CreatePromise codegen
+  - [x] 3.2 Implement proper CreatePromise codegen
     - Replace 1.0 placeholder with actual Promise object
     - Track pending/fulfilled/rejected state
     - Store resolve/reject callbacks
     - _Requirements: 1.7_
-  - [ ] 3.3 Implement proper CreateAsyncFunction codegen
+  - [x] 3.3 Implement proper CreateAsyncFunction codegen
     - Replace function ID placeholder with async wrapper
     - Return Promise that resolves with function result
     - Handle await points correctly
     - _Requirements: 1.8_
 
-- [ ] 4. Fix Runtime Property Access
-  - [ ] 4.1 Implement proper GetProperty codegen
+- [x] 4. Fix Runtime Property Access
+  - [x] 4.1 Implement proper GetProperty codegen
     - Replace NaN placeholder with actual property retrieval
     - Look up property in object's property map
     - Handle prototype chain lookup
     - _Requirements: 2.1_
-  - [ ] 4.2 Implement proper SetProperty codegen
+  - [x] 4.2 Implement proper SetProperty codegen
     - Replace no-op with actual property assignment
     - Update object's property map
     - Handle property descriptors (writable, configurable)
     - _Requirements: 2.2_
-  - [ ] 4.3 Implement GetPropertyDynamic and SetPropertyDynamic
+  - [x] 4.3 Implement GetPropertyDynamic and SetPropertyDynamic
     - Resolve property name at runtime
     - Support computed property access
     - _Requirements: 2.3, 2.4_
-  - [ ] 4.4 Implement GetCaptured and SetCaptured
+  - [x] 4.4 Implement GetCaptured and SetCaptured
     - Access closure environment by index
     - Update shared captured variables
     - _Requirements: 2.7, 2.8_
 
-- [ ] 5. Fix Runtime Exception Handling
-  - [ ] 5.1 Implement proper Throw codegen
+- [x] 5. Fix Runtime Exception Handling
+  - [x] 5.1 Implement proper Throw codegen
     - Replace trap with exception unwinding
     - Walk exception handler stack
     - Jump to nearest catch block
     - _Requirements: 3.1_
-  - [ ] 5.2 Implement SetupExceptionHandler codegen
+  - [x] 5.2 Implement SetupExceptionHandler codegen
     - Register catch/finally blocks on handler stack
     - Store handler block IDs and local mappings
     - _Requirements: 3.2_
-  - [ ] 5.3 Implement GetException codegen
+  - [x] 5.3 Implement GetException codegen
     - Replace NaN with actual caught exception value
     - Store exception in designated local
     - _Requirements: 3.4_
@@ -107,15 +107,15 @@ This implementation plan addresses all remaining incomplete implementations acro
     - **Property 6: Exception Propagation**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
 
-- [ ] 6. Checkpoint - Verify runtime codegen works
+- [x] 6. Checkpoint - Verify runtime codegen works
   - Run all runtime unit tests
   - Run property tests with 100+ iterations
   - Ensure all tests pass, ask the user if questions arise
 
 ### Phase 2: Runtime Builtins and Compiler
 
-- [ ] 7. Fix Console Timing Builtins
-  - [ ] 7.1 Implement console.time with timer storage
+- [-] 7. Fix Console Timing Builtins
+  - [-] 7.1 Implement console.time with timer storage
     - Add lazy_static HashMap for timer storage
     - Store Instant::now() with label key
     - Warn if timer already exists
@@ -434,7 +434,7 @@ This implementation plan addresses all remaining incomplete implementations acro
     - _Requirements: 20.4_
 
 - [ ] 31. Final Checkpoint - Full Integration Test
-  - Run complete end-to-end workflow
+  - Run complete end-to-end workflow`   
   - Install packages, bundle, run tests
   - Verify all components work together
   - Ensure all tests pass, ask the user if questions arise

@@ -102,8 +102,9 @@ impl Provider for CatApiProvider {
                             .collect(),
                     )
                     .dimensions(cat.width.unwrap_or(0) as u32, cat.height.unwrap_or(0) as u32)
-                    .build()
+                    .try_build()
             })
+            .flatten()
             .collect();
 
         let total = assets.len();

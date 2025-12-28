@@ -97,28 +97,26 @@ impl Provider for WaltersArtMuseumProvider {
                 let preview_url =
                     item.primary_image.small_thumb_path.unwrap_or_else(|| image_url.clone());
 
-                Some(
-                    MediaAsset::builder()
-                        .id(format!("walters_{}", item.object_id))
-                        .provider("walters")
-                        .media_type(MediaType::Image)
-                        .title(item.title.unwrap_or_else(|| "Untitled".to_string()))
-                        .download_url(image_url)
-                        .preview_url(preview_url)
-                        .source_url(format!("https://art.thewalters.org/detail/{}", item.object_id))
-                        .author(item.creator.unwrap_or_default())
-                        .license(License::Cc0)
-                        .tags(
-                            vec![
-                                item.classification.unwrap_or_default(),
-                                item.medium.unwrap_or_default(),
-                            ]
-                            .into_iter()
-                            .filter(|s| !s.is_empty())
-                            .collect(),
-                        )
-                        .build(),
-                )
+                MediaAsset::builder()
+                    .id(format!("walters_{}", item.object_id))
+                    .provider("walters")
+                    .media_type(MediaType::Image)
+                    .title(item.title.unwrap_or_else(|| "Untitled".to_string()))
+                    .download_url(image_url)
+                    .preview_url(preview_url)
+                    .source_url(format!("https://art.thewalters.org/detail/{}", item.object_id))
+                    .author(item.creator.unwrap_or_default())
+                    .license(License::Cc0)
+                    .tags(
+                        vec![
+                            item.classification.unwrap_or_default(),
+                            item.medium.unwrap_or_default(),
+                        ]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect(),
+                    )
+                    .try_build()
             })
             .collect();
 

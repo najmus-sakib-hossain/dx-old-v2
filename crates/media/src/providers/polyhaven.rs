@@ -107,7 +107,7 @@ impl Provider for PolyHavenProvider {
             })
             .skip(start)
             .take(query.count)
-            .map(|(id, asset)| {
+            .filter_map(|(id, asset)| {
                 let media_type = match asset.r#type {
                     0 => MediaType::Image, // HDRI
                     1 => MediaType::Image, // Texture (mapped to Image)
@@ -130,7 +130,7 @@ impl Provider for PolyHavenProvider {
                     .author(asset.authors.into_keys().collect::<Vec<_>>().join(", "))
                     .license(License::Cc0)
                     .tags(asset.tags)
-                    .build()
+                    .try_build()
             })
             .collect();
 

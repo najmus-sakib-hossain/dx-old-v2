@@ -118,8 +118,7 @@ impl Provider for DiceBearProvider {
             // PNG URL (for preview)
             let png_url = format!("{}/{}/png?seed={}&size=200", self.base_url(), style, seed);
 
-            assets.push(
-                MediaAsset::builder()
+            if let Some(asset) = MediaAsset::builder()
                     .id(format!("dicebear_{}_{}", style, i))
                     .provider("dicebear")
                     .media_type(MediaType::Image)
@@ -134,8 +133,10 @@ impl Provider for DiceBearProvider {
                         "generated".to_string(),
                         "svg".to_string(),
                     ])
-                    .build(),
-            );
+                    .try_build()
+            {
+                assets.push(asset);
+            }
         }
 
         let total = assets.len();

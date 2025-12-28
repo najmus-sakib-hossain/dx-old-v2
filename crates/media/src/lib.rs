@@ -43,11 +43,10 @@
 //! - **Graceful Degradation**: Premium providers work when keys are set, invisible otherwise
 //! - **1B+ Assets**: Access to over 1 billion media assets
 
-// Allow dead_code for API completeness - many fields are used for serde deserialization
-#![allow(dead_code)]
-#![allow(unused_variables)]
-#![allow(unused_assignments)]
-#![allow(missing_docs)]
+// Production-ready lint configuration
+// Removed blanket suppressions: dead_code, unused_variables, unused_assignments, missing_docs
+// These are now handled at the item level where justified
+#![warn(missing_docs)]
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
 #![allow(clippy::module_name_repetitions)]

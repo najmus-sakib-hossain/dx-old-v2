@@ -141,6 +141,59 @@ pub enum DxError {
     },
 
     // ─────────────────────────────────────────────────────────────
+    // Dependency Errors
+    // ─────────────────────────────────────────────────────────────
+    /// Missing external dependency (FFmpeg, ImageMagick, etc.).
+    #[error("Missing dependency '{name}': {hint}")]
+    MissingDependency {
+        /// Dependency name.
+        name: String,
+        /// Installation hint.
+        hint: String,
+    },
+
+    // ─────────────────────────────────────────────────────────────
+    // Builder Errors
+    // ─────────────────────────────────────────────────────────────
+    /// Builder validation failed.
+    #[error("Builder validation failed: {field} is required")]
+    BuilderValidation {
+        /// The missing required field.
+        field: &'static str,
+    },
+
+    // ─────────────────────────────────────────────────────────────
+    // Security Errors
+    // ─────────────────────────────────────────────────────────────
+    /// URL validation failed.
+    #[error("Invalid URL '{url}': {reason}")]
+    InvalidUrl {
+        /// The invalid URL.
+        url: String,
+        /// Reason for rejection.
+        reason: String,
+    },
+
+    /// Content type mismatch.
+    #[error("Content type mismatch: expected {expected}, got {actual}")]
+    ContentTypeMismatch {
+        /// Expected content type.
+        expected: String,
+        /// Actual content type received.
+        actual: String,
+    },
+
+    // ─────────────────────────────────────────────────────────────
+    // Resilience Errors
+    // ─────────────────────────────────────────────────────────────
+    /// Circuit breaker is open.
+    #[error("Provider '{provider}' is temporarily disabled due to repeated failures")]
+    CircuitBreakerOpen {
+        /// Provider name.
+        provider: String,
+    },
+
+    // ─────────────────────────────────────────────────────────────
     // Internal Errors
     // ─────────────────────────────────────────────────────────────
     /// Internal error (should not happen).
@@ -160,11 +213,31 @@ impl DxError {
         }
     }
 
+    /// Create a configuration error with a source.
+    pub fn config_with_source<E: std::error::Error + Send + Sync + 'static>(
+        message: impl Into<String>,
+        source: E,
+    ) -> Self {
+        Self::Config {
+            message: message.into(),
+            source: Some(Box::new(source)),
+        }
+    }
+
     /// Create an HTTP error.
     pub fn http(message: impl Into<String>) -> Self {
         Self::Http {
             message: message.into(),
             status_code: None,
+            source: None,
+        }
+    }
+
+    /// Create an HTTP error with status code.
+    pub fn http_with_status(message: impl Into<String>, status_code: u16) -> Self {
+        Self::Http {
+            message: message.into(),
+            status_code: Some(status_code),
             source: None,
         }
     }
@@ -183,6 +256,55 @@ impl DxError {
             path: path.into(),
             message: message.into(),
             source: None,
+        }
+    }
+
+    /// Create a file I/O error with a source.
+    pub fn file_io_with_source(
+        path: impl Into<PathBuf>,
+        message: impl Into<String>,
+        source: std::io::Error,
+    ) -> Self {
+        Self::FileIo {
+            path: path.into(),
+            message: message.into(),
+            source: Some(source),
+        }
+    }
+
+    /// Create a missing dependency error.
+    pub fn missing_dependency(name: impl Into<String>, hint: impl Into<String>) -> Self {
+        Self::MissingDependency {
+            name: name.into(),
+            hint: hint.into(),
+        }
+    }
+
+    /// Create a builder validation error.
+    pub fn builder_validation(field: &'static str) -> Self {
+        Self::BuilderValidation { field }
+    }
+
+    /// Create an invalid URL error.
+    pub fn invalid_url(url: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::InvalidUrl {
+            url: url.into(),
+            reason: reason.into(),
+        }
+    }
+
+    /// Create a content type mismatch error.
+    pub fn content_type_mismatch(expected: impl Into<String>, actual: impl Into<String>) -> Self {
+        Self::ContentTypeMismatch {
+            expected: expected.into(),
+            actual: actual.into(),
+        }
+    }
+
+    /// Create a circuit breaker open error.
+    pub fn circuit_breaker_open(provider: impl Into<String>) -> Self {
+        Self::CircuitBreakerOpen {
+            provider: provider.into(),
         }
     }
 

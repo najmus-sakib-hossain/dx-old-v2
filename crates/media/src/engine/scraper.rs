@@ -235,17 +235,18 @@ impl Scraper {
                     let idx = result.assets.len();
                     let title = self.extract_title_from_url(&url_str);
 
-                    result.assets.push(
-                        MediaAsset::builder()
-                            .id(format!("scraped-{idx}"))
-                            .provider("scraper")
-                            .media_type(MediaType::Image)
-                            .title(title)
-                            .download_url(url_str)
-                            .source_url(base_url.to_string())
-                            .license(License::Other("Unknown - Check source".to_string()))
-                            .build(),
-                    );
+                    if let Some(asset) = MediaAsset::builder()
+                        .id(format!("scraped-{idx}"))
+                        .provider("scraper")
+                        .media_type(MediaType::Image)
+                        .title(title)
+                        .download_url(url_str)
+                        .source_url(base_url.to_string())
+                        .license(License::Other("Unknown - Check source".to_string()))
+                        .try_build()
+                    {
+                        result.assets.push(asset);
+                    }
                 }
             }
         }
@@ -489,8 +490,7 @@ impl Scraper {
             format!("IMG {}", alt)
         };
 
-        Some(
-            MediaAsset::builder()
+        MediaAsset::builder()
                 .id(format!("scraped-{idx}"))
                 .provider("scraper")
                 .media_type(MediaType::Image)
@@ -499,8 +499,7 @@ impl Scraper {
                 .source_url(base_url.to_string())
                 .license(License::Other("Unknown - Check source".to_string()))
                 .dimensions(width.unwrap_or(0), height.unwrap_or(0))
-                .build(),
-        )
+                .try_build()
     }
 
     /// Create a video asset from a URL.
@@ -525,8 +524,7 @@ impl Scraper {
             return None;
         }
 
-        Some(
-            MediaAsset::builder()
+        MediaAsset::builder()
                 .id(format!("scraped-video-{idx}"))
                 .provider("scraper")
                 .media_type(MediaType::Video)
@@ -534,8 +532,7 @@ impl Scraper {
                 .download_url(url_str.clone())
                 .source_url(base_url.to_string())
                 .license(License::Other("Unknown - Check source".to_string()))
-                .build(),
-        )
+                .try_build()
     }
 
     /// Create an audio asset from a URL.
@@ -560,8 +557,7 @@ impl Scraper {
             return None;
         }
 
-        Some(
-            MediaAsset::builder()
+        MediaAsset::builder()
                 .id(format!("scraped-audio-{idx}"))
                 .provider("scraper")
                 .media_type(MediaType::Audio)
@@ -569,8 +565,7 @@ impl Scraper {
                 .download_url(url_str.clone())
                 .source_url(base_url.to_string())
                 .license(License::Other("Unknown - Check source".to_string()))
-                .build(),
-        )
+                .try_build()
     }
 
     /// Extract links from HTML for recursive scraping.

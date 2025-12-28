@@ -75,8 +75,9 @@ impl OpenverseProvider {
                     .license(license)
                     .dimensions(item.width.unwrap_or(0), item.height.unwrap_or(0))
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
-                    .build()
+                    .try_build()
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {
@@ -125,8 +126,9 @@ impl OpenverseProvider {
                     .author_url(item.creator_url.unwrap_or_default())
                     .license(license)
                     .tags(item.tags.into_iter().map(|t| t.name).collect())
-                    .build()
+                    .try_build()
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {

@@ -100,7 +100,7 @@ impl Provider for PexelsProvider {
         let assets: Vec<MediaAsset> = api_response
             .photos
             .into_iter()
-            .map(|photo| {
+            .filter_map(|photo| {
                 // Choose the best quality available
                 let download_url = photo.src.original.clone();
                 let preview_url = photo.src.medium.clone();
@@ -122,7 +122,7 @@ impl Provider for PexelsProvider {
                     .author_url(photo.photographer_url)
                     .license(License::Pexels)
                     .dimensions(photo.width, photo.height)
-                    .build()
+                    .try_build()
             })
             .collect();
 
@@ -158,7 +158,7 @@ impl PexelsProvider {
         let assets: Vec<MediaAsset> = api_response
             .videos
             .into_iter()
-            .map(|video| {
+            .filter_map(|video| {
                 // Get the best quality video file available (prefer HD)
                 let best_file = video
                     .video_files
@@ -188,7 +188,7 @@ impl PexelsProvider {
                     .author_url(video.user.url.clone())
                     .license(License::Pexels)
                     .dimensions(width, height)
-                    .build()
+                    .try_build()
             })
             .collect();
 

@@ -109,8 +109,9 @@ impl Provider for LoremFlickrProvider {
                     .source_url(url)
                     .license(License::CcBy) // Flickr CC photos
                     .dimensions(800, 600)
-                    .build()
+                    .try_build()
             })
+            .flatten()
             .collect();
 
         Ok(SearchResult {

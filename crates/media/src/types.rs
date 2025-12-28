@@ -2,6 +2,7 @@
 //!
 //! This module defines the fundamental data structures used throughout the library.
 
+use crate::error::DxError;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString};
@@ -397,20 +398,19 @@ impl MediaAssetBuilder {
 
     /// Build the media asset.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if required fields (id, provider, media_type, title, download_url, source_url)
-    /// are not set.
-    #[must_use]
-    pub fn build(self) -> MediaAsset {
-        MediaAsset {
-            id: self.id.expect("id is required"),
-            provider: self.provider.expect("provider is required"),
-            media_type: self.media_type.expect("media_type is required"),
-            title: self.title.expect("title is required"),
-            download_url: self.download_url.expect("download_url is required"),
+    /// Returns `DxError::BuilderValidation` if required fields (id, provider, media_type,
+    /// title, download_url, source_url) are not set.
+    pub fn build(self) -> Result<MediaAsset, DxError> {
+        Ok(MediaAsset {
+            id: self.id.ok_or(DxError::builder_validation("id"))?,
+            provider: self.provider.ok_or(DxError::builder_validation("provider"))?,
+            media_type: self.media_type.ok_or(DxError::builder_validation("media_type"))?,
+            title: self.title.ok_or(DxError::builder_validation("title"))?,
+            download_url: self.download_url.ok_or(DxError::builder_validation("download_url"))?,
             preview_url: self.preview_url,
-            source_url: self.source_url.expect("source_url is required"),
+            source_url: self.source_url.ok_or(DxError::builder_validation("source_url"))?,
             author: self.author,
             author_url: self.author_url,
             license: self.license.unwrap_or_default(),
@@ -420,7 +420,29 @@ impl MediaAssetBuilder {
             mime_type: self.mime_type,
             tags: self.tags,
             indexed_at: Utc::now(),
-        }
+        })
+    }
+
+    /// Build the media asset, returning None if required fields are missing.
+    ///
+    /// This is useful in iterator chains where you want to silently skip invalid assets.
+    #[must_use]
+    pub fn try_build(self) -> Option<MediaAsset> {
+        self.build().ok()
+    }
+
+    /// Build the media asset, panicking if required fields are missing.
+    ///
+    /// Use only in tests or when you've validated inputs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if required fields (id, provider, media_type, title, download_url, source_url)
+    /// are not set.
+    #[cfg(test)]
+    #[must_use]
+    pub fn build_unchecked(self) -> MediaAsset {
+        self.build().expect("MediaAssetBuilder missing required fields")
     }
 }
 
