@@ -100,12 +100,12 @@ impl Version {
         let parts: Vec<&str> = s.split('.').collect();
 
         if parts.len() < 2 {
-            return Err(Error::InvalidVersion(s.to_string()));
+            return Err(Error::invalid_version(s));
         }
 
         Ok(Self {
-            major: parts[0].parse().map_err(|_| Error::InvalidVersion(s.to_string()))?,
-            minor: parts[1].parse().map_err(|_| Error::InvalidVersion(s.to_string()))?,
+            major: parts[0].parse().map_err(|_| Error::invalid_version(s))?,
+            minor: parts[1].parse().map_err(|_| Error::invalid_version(s))?,
             patch: parts.get(2).and_then(|p| p.parse().ok()).unwrap_or(0),
         })
     }
@@ -286,7 +286,7 @@ impl VersionConstraint {
                     } else if v.major > 0 {
                         Version::new(v.major - 1, u32::MAX, u32::MAX)
                     } else {
-                        return Err(Error::InvalidVersion(s.to_string()));
+                        return Err(Error::invalid_version(s));
                     };
                     has_max = true;
                 }
@@ -332,7 +332,7 @@ impl VersionConstraint {
             } else if version.major > 0 {
                 Version::new(version.major - 1, u32::MAX, u32::MAX)
             } else {
-                return Err(Error::InvalidVersion(s.to_string()));
+                return Err(Error::invalid_version(s));
             };
             return Ok(VersionConstraint::Range { 
                 min: Version::new(0, 0, 0), 
