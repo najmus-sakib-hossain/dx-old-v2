@@ -24,6 +24,7 @@ memmap2 = "0.9"
 dashmap = "5.5"
 hex = "0.4"
 junction = "1.0"
+pubgrub = "0.2"
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }

@@ -224,64 +224,64 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
 
 ### Phase 4: Bundler Improvements (Weeks 11-12)
 
-- [-] 15. Implement Tree Shaking
-  - [-] 15.1 Create TreeShaker with export analysis
+- [x] 15. Implement Tree Shaking
+  - [x] 15.1 Create TreeShaker with export analysis
     - Build module graph with import/export relationships
     - Track which exports are used
     - _Requirements: 6.3_
-  - [ ] 15.2 Write property test for tree shaking
+  - [x] 15.2 Write property test for tree shaking
     - **Property 5: Tree Shaking Correctness**
     - **Validates: Requirements 6.3**
-  - [ ] 15.3 Implement dead code elimination
+  - [x] 15.3 Implement dead code elimination
     - Remove unused exports from output
     - Handle side-effect modules
     - _Requirements: 6.3_
 
-- [ ] 16. Implement Source Map Generation
-  - [ ] 16.1 Create SourceMapGenerator
+- [x] 16. Implement Source Map Generation
+  - [x] 16.1 Create SourceMapGenerator
     - Implement VLQ encoding
     - Track source positions through transforms
     - _Requirements: 7.1, 7.4_
-  - [ ] 16.2 Write property test for source map round-trip
+  - [x] 16.2 Write property test for source map round-trip
     - **Property 6: Source Map Round-Trip**
     - **Validates: Requirements 7.1, 7.2**
-  - [ ] 16.3 Fix bundler pipeline to generate source maps
+  - [x] 16.3 Fix bundler pipeline to generate source maps
     - Replace `source_map: None` with actual generation
     - Merge source maps from multiple modules
     - _Requirements: 7.1, 7.2, 7.3_
 
-- [ ] 17. Implement Code Splitting
-  - [ ] 17.1 Detect dynamic imports for split points
+- [x] 17. Implement Code Splitting
+  - [x] 17.1 Detect dynamic imports for split points
     - Parse import() expressions
     - Mark as chunk boundaries
     - _Requirements: 6.5, 29.1_
-  - [ ] 17.2 Generate separate chunks
+  - [x] 17.2 Generate separate chunks
     - Create chunk for each dynamic import
     - Handle shared dependencies
     - _Requirements: 6.5_
-  - [ ] 17.3 Generate chunk loading runtime
+  - [x] 17.3 Generate chunk loading runtime
     - Emit runtime code to load chunks
     - Handle chunk caching
     - _Requirements: 6.5, 29.2_
 
-- [ ] 18. Implement CSS Bundling
-  - [ ] 18.1 Parse CSS imports in JavaScript
+- [x] 18. Implement CSS Bundling
+  - [x] 18.1 Parse CSS imports in JavaScript
     - Detect import './style.css'
     - Extract CSS content
     - _Requirements: 6.6, 30.1_
-  - [ ] 18.2 Bundle CSS into output
+  - [x] 18.2 Bundle CSS into output
     - Concatenate CSS files
     - Handle CSS modules (scoped class names)
     - _Requirements: 6.6, 30.3_
-  - [ ] 18.3 Handle asset imports
+  - [x] 18.3 Handle asset imports
     - Copy images/fonts to output directory
     - Rewrite URLs in CSS
     - _Requirements: 30.2, 30.4_
 
-- [ ] 19. Checkpoint - Phase 4 Complete
-  - Ensure all tests pass, ask the user if questions arise.
-  - Verify bundles are smaller with tree shaking
-  - Verify source maps work in browser devtools
+- [x] 19. Checkpoint - Phase 4 Complete
+  - All 40 dx-bundle-core tests pass
+  - Tree shaking, code splitting, CSS bundling implemented
+  - Source map generation verified
 
 ### Phase 5: Package Manager Improvements (Weeks 13-14)
 

@@ -1356,3 +1356,12 @@ Please study the crates driven folder and give me brutal truth about is it produ
 3. agenet-stering(Guide agent behaviour and responses)
 4. system-information
 5. DCP servers(Our MCP server compettitor!!!)
+
+
+
+
+
+About the "6. The fonts/ Directory (WTF?)" dir - I just made a collection of cli figlet fonts there - maybe move that to the crates font dir and just put them with a future usage stuffs. And about the dx-style - At dx extension at root, I want to have hover on geneerated refrence with MDN and link to the outfile file - Maybe show the lines in the output files that has generated on hover and also put MDN refrence and browser compablity for more better user experience - And I want dx-style extesion part of the dx extension to be like the tailwidncss hover with color picker in the classnames and as the grouping is good for looking clean html, jsx,tsx but when user is writing on a line it will show all the grouped css classnames for better usage - make sure that it will show classnames of that grouped classnames of atomic classnames on the only line that user is current has the cursor and has the valid classnames other than as we do automatic grouping so it will look good on the html, and tsx, jsx and others as it will small and clean - Make sure that it will be still grouped but just will only show like that(In the style folder, maybe you can learn about this more) And we don't require to grouping clasnames - It only done when its beneficial as sometime it good to just write atomic classnames - Dx style is not like tailwindcss as its requires you to write thier weired @rule and other stuffs in a css but in other hand that they say that don't require knowing css but dx-style is not like that - Dx style states that all the thing you write with dx-style will be generated to css but it will be if you don't want to look at it then unline using @rule like tailwindcss you don't even have to do that - but you have all the indepences to write css as tailwindcss just generates css in a one way build way but dx-styles generates it in public code facing css so - users can see the css and modify or write custom css in it and even its a generated files thanks to dx and its ecosystem with forge and other helps to have users code in the generated code too - So, please update the dx extension to this dx-style features correctly and create a spec to fix all these problems too:
+```markdown
+
+```

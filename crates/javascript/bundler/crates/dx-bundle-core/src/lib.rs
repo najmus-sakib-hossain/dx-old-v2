@@ -55,6 +55,9 @@ pub mod config;
 pub mod hash;
 pub mod watch;
 pub mod resolve;
+pub mod tree_shake;
+pub mod code_split;
+pub mod css;
 
 pub use arena::{BundleArena, ArenaOutput, with_arena};
 pub use types::*;
@@ -66,3 +69,6 @@ pub use resolve::{
     parse_module, ModuleParseResult, ParsedImport, ParsedExport, ImportedName,
     ModuleResolver, ResolveConditions, PackageJson,
 };
+pub use tree_shake::{TreeShaker, TreeShakeStats, TreeShakenModule, ModuleInfo};
+pub use code_split::{CodeSplitter, CodeSplitStats, ChunkInfo, DynamicImportInfo};
+pub use css::{CssBundler, CssBundleOutput, CssImport, CssModuleExport, AssetReference};

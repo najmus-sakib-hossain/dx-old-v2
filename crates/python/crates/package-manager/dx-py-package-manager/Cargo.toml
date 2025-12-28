@@ -12,6 +12,7 @@ thiserror.workspace = true
 bytemuck.workspace = true
 blake3.workspace = true
 memmap2.workspace = true
+pubgrub.workspace = true
 tempfile = "3.10"
 zip = "0.6"
 hex = "0.4"

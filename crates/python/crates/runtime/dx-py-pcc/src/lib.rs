@@ -8,7 +8,7 @@ pub mod cache;
 pub mod storage;
 
 pub use signature::FunctionSignature;
-pub use artifact::{CachedArtifact, CompilationTier, Relocation};
+pub use artifact::{CachedArtifact, CompilationTier, Relocation, RelocationType};
 pub use cache::PersistentCompilationCache;
 pub use storage::CodeStorage;
 
