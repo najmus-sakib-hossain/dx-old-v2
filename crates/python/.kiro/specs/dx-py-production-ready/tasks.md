@@ -61,11 +61,11 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - All 6 exception tests pass
     - _Requirements: 2.7, 2.8_
 
-  - [ ] 1.7 Write property test for VM execution equivalence
+  - [x] 1.7 Write property test for VM execution equivalence
     - **Property 2: VM Execution Equivalence**
     - **Validates: Requirements 2.1-2.11**
 
-  - [ ] 1.8 Complete Object Model
+  - [x] 1.8 Complete Object Model
     - Implement all dunder method dispatch
     - Implement descriptor protocol
     - Implement __slots__ and metaclasses

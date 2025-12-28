@@ -199,33 +199,33 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - Require ESM from CJS (with limitations)
     - _Requirements: 18.1_
 
-- [ ] 13. Implement Node.js Core Module Stubs
-  - [ ] 13.1 Implement fs module (basic operations)
+- [x] 13. Implement Node.js Core Module Stubs
+  - [x] 13.1 Implement fs module (basic operations)
     - readFile, writeFile, readdir, stat, mkdir, rm
     - Both sync and async versions
     - _Requirements: 18.1_
-  - [ ] 13.2 Implement path module
+  - [x] 13.2 Implement path module
     - join, resolve, dirname, basename, extname, parse
     - _Requirements: 18.2_
-  - [ ] 13.3 Implement process object
+  - [x] 13.3 Implement process object
     - env, argv, cwd, exit, platform, arch
     - _Requirements: 18.1_
-  - [ ] 13.4 Implement other core modules
+  - [x] 13.4 Implement other core modules
     - http (basic server/client)
     - crypto (basic hashing)
     - events (EventEmitter)
     - child_process (spawn, exec)
     - _Requirements: 18.3, 18.4, 18.5, 18.6_
 
-- [ ] 14. Checkpoint - Phase 3 Complete
+- [x] 14. Checkpoint - Phase 3 Complete
   - Ensure all tests pass, ask the user if questions arise.
   - Verify modules load and execute correctly
   - Verify Node.js APIs work for basic use cases
 
 ### Phase 4: Bundler Improvements (Weeks 11-12)
 
-- [ ] 15. Implement Tree Shaking
-  - [ ] 15.1 Create TreeShaker with export analysis
+- [-] 15. Implement Tree Shaking
+  - [-] 15.1 Create TreeShaker with export analysis
     - Build module graph with import/export relationships
     - Track which exports are used
     - _Requirements: 6.3_

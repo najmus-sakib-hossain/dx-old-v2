@@ -1,31 +1,39 @@
 # Dx (Developer Experience) - AI Coding Assistant Instructions
 
 ## Project Overview
-Dx is a comprehensive developer experience ecosystem written in Rust, consisting of multiple specialized tools including dx-style (CSS utility generator), dx-check (linting/formatting), dx-i18n (internationalization), dx-media (asset processing), and others. The system uses FlatBuffers for high-performance binary serialization of TOML configuration files, enabling lightning-fast operations.
+Dx is a comprehensive developer experience ecosystem written in Rust, consisting of multiple specialized tools including dx-style (CSS utility generator), dx-check (linting/formatting), dx-i18n (internationalization), dx-media (asset processing), and others. The system uses DX Serializer for high-performance binary serialization, enabling lightning-fast operations with unified format across the ecosystem.
 
 Dx tools work primarily in the background through intelligent file watching - no manual commands needed. The system automatically detects file changes and performs the appropriate actions (formatting, linting, style generation) through a process called "forging." This saves developers time by eliminating repetitive build commands and manual tooling orchestration.
 
 This specific repository focuses on **dx-style**, currently the most powerful tool in the Dx ecosystem. Dx-style is a high-performance CSS utility generator similar to Tailwind CSS that parses HTML files to extract CSS class names and generates corresponding utility styles on-demand using precompiled binary format for optimal performance.
 
-## Current Status & Roadmap
-- ✅ **Basic dx-style logic**: Complete - HTML parsing, CSS generation, file watching
-- 🚧 **Advanced dx-style features**: In development - animations, theming, synchronization
-- 📋 **Future tools**: dx-check, dx-i18n, dx-media (mentioned for context, implemented separately)
+## Current Status (Production Ready - December 2025)
+- ✅ **DX Serializer Integration**: Unified serialization across DX ecosystem
+- ✅ **Auto-Grouping**: Automatic pattern detection with Jaccard similarity
+- ✅ **Binary Dawn CSS**: Zero-copy binary format for ultra-fast style loading
+- ✅ **14 Property Tests**: Comprehensive correctness validation
+- ✅ **Full Test Suite**: All tests passing
 
 ## Architecture Overview
 
 ### Core Components
-- **Style Engine** (`src/core/engine/`): Loads precompiled styles from `.dx/style/style.bin`
+- **Style Engine** (`src/core/engine/`): Loads precompiled styles from DX Machine format
+- **Serializer** (`src/serializer/`): DX Serializer integration for configuration
+- **Similarity Detector** (`src/similarity/`): Pattern detection with Jaccard similarity
+- **Auto Grouper** (`src/grouping/`): Automatic class grouping and HTML rewriting
+- **Binary Dawn** (`src/binary/dawn.rs`): Zero-copy binary CSS format
 - **Parser** (`src/parser/`): Extracts CSS classes from HTML using fast byte-level parsing
 - **Generator** (`src/generator/`): Creates CSS rules from extracted classes
 - **Watcher** (`src/watcher/`): Monitors file changes with debounced rebuilds
-- **Core** (`src/core/`): Orchestrates style rebuilding and state management
 
 ### Data Flow
 1. HTML files are parsed to extract class names
-2. Classes are matched against the style engine's precompiled rules
-3. CSS utilities are generated and written to output files
-4. File watcher triggers rebuilds on changes
+2. Similarity detector identifies frequently co-occurring patterns
+3. Auto grouper creates optimized class groups
+4. Classes are matched against the style engine's precompiled rules
+5. CSS utilities are generated and written to output files
+6. Binary Dawn format provides zero-copy style loading
+7. File watcher triggers rebuilds on changes
 
 ### Forging System
 Dx implements "forging" - intelligent background processing that automatically:
@@ -36,15 +44,22 @@ Dx implements "forging" - intelligent background processing that automatically:
 
 ## Configuration System
 
-### Main Config (`.dx/config.toml`)
+### Main Config (`.dx/style/config.toml`)
 ```toml
-[paths]
-html_dir = "playgrounds"
-index_file = "playgrounds/index.html"
-css_file = "playgrounds/style.css"
+[auto_grouping]
+enabled = true
+min_occurrences = 3
+similarity_threshold = 0.6
+auto_rewrite = true
+excluded_patterns = ["hover:", "focus:", "dark:"]
 
-[watch]
-debounce_ms = 1
+[binary_dawn]
+enabled = true
+varint_threshold = 128
+
+[output]
+css_path = ".dx/style/output.css"
+binary_path = ".dx/style/style.dxbd"
 ```
 
 ### Style Definitions (`.dx/style/*.toml`)
@@ -81,10 +96,10 @@ items-center = "align-items: center;"
 ```
 
 ### Build Process
-- Style definitions are compiled to FlatBuffers binary during `cargo build`
+- Style definitions are compiled to DX Machine binary during `cargo build`
 - Binary is loaded at runtime by the style engine
 - CSS generation happens on-demand based on HTML class usage
-- TOML configuration files are transformed into high-performance binary format for optimal speed
+- TOML configuration files are transformed into high-performance binary format
 
 ### File Watching & Rebuilding
 - Debounced file watching (default 250ms)
@@ -98,7 +113,7 @@ items-center = "align-items: center;"
 
 ### Adding New Utilities
 1. Define styles in appropriate `.dx/style/*.toml` file
-2. Run `cargo build` to regenerate `style.bin`
+2. Run `cargo build` to regenerate binary
 3. Use classes in HTML - they'll be auto-generated in CSS output
 
 ### Testing Changes
@@ -111,6 +126,7 @@ items-center = "align-items: center;"
 - Fast HTML parsing with `memchr` for byte-level operations
 - Parallel processing with `rayon` for large files
 - Incremental rebuilds avoid regenerating unchanged utilities
+- Binary Dawn format provides zero-copy style access
 
 ## Common Tasks
 
@@ -137,20 +153,12 @@ hover = ":hover"
 focus = ":focus"
 ```
 
-## Current Development Focus
-
-### Advanced dx-style Features (In Development)
-- **Animations**: Keyframe-based animation utilities
-- **Theming**: Dynamic theme switching and custom property management
-- **Synchronization**: Cross-file dependency tracking and coordinated rebuilds
-- **Additional features**: Extended responsive utilities, advanced selectors, and performance optimizations
-
 ## Code Style & Conventions
 
 ### Rust Patterns
 - Extensive use of `AHashMap` and `AHashSet` for performance
 - Memory-mapped file I/O with `memmap2`
-- FlatBuffers for binary serialization
+- DX Serializer for binary serialization
 - Rayon for parallel processing
 - Error handling with `Box<dyn std::error::Error>`
 
@@ -181,13 +189,13 @@ focus = ":focus"
 ## Integration Points
 
 ### External Dependencies
-- **FlatBuffers**: Binary serialization format for high-performance TOML compilation
+- **DX Serializer**: Binary serialization format for high-performance configuration
 - **LightningCSS**: CSS parsing and processing
 - **Notify**: Cross-platform file watching
 - **Tokio**: Async runtime for I/O operations
 
 ### Build Integration
-- Custom build script (`build.rs`) compiles TOML to FlatBuffers
+- Custom build script (`build.rs`) compiles TOML to DX Machine format
 - Cargo features for optional dependencies (`image`, `std`)
 - Development vs production build configurations
 

@@ -158,7 +158,7 @@ let macros = analyze_for_macros(&analyzer.patterns, 10);
 
 ## 📝 Compilation Note
 
-The full `dx-style` lib requires a flatbuffer schema (`.dx/style/style.fbs`) which is part of the larger dx-www system. The hybrid binary module is **fully implemented and tested** via unit tests.
+The dx-style library now uses DX Serializer for configuration serialization, replacing the previous FlatBuffers dependency. The hybrid binary module is **fully implemented and tested** via unit tests.
 
 The standalone demo (`hybrid_standalone.rs`) demonstrates the complete system without dependencies.
 

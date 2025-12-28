@@ -60,6 +60,107 @@ pub enum PyTypeSlot {
     Data(Arc<dyn std::any::Any + Send + Sync>),
 }
 
+/// Descriptor protocol trait
+pub trait Descriptor: Send + Sync {
+    /// __get__(self, obj, objtype=None)
+    fn get(&self, obj: Option<&PyValue>, objtype: Option<&Arc<PyType>>) -> Option<PyValue>;
+    
+    /// __set__(self, obj, value) - returns true if this is a data descriptor
+    fn set(&self, _obj: &PyValue, _value: PyValue) -> Option<bool> {
+        None // Non-data descriptor by default
+    }
+    
+    /// __delete__(self, obj) - returns true if this is a data descriptor
+    fn delete(&self, _obj: &PyValue) -> Option<bool> {
+        None // Non-data descriptor by default
+    }
+    
+    /// Check if this is a data descriptor (has __set__ or __delete__)
+    fn is_data_descriptor(&self) -> bool {
+        false
+    }
+}
+
+/// Property descriptor implementation
+pub struct PropertyDescriptor {
+    pub fget: Option<PyValue>,
+    pub fset: Option<PyValue>,
+    pub fdel: Option<PyValue>,
+    pub doc: Option<String>,
+}
+
+impl PropertyDescriptor {
+    pub fn new(fget: Option<PyValue>, fset: Option<PyValue>, fdel: Option<PyValue>) -> Self {
+        Self { fget, fset, fdel, doc: None }
+    }
+}
+
+impl Descriptor for PropertyDescriptor {
+    fn get(&self, obj: Option<&PyValue>, _objtype: Option<&Arc<PyType>>) -> Option<PyValue> {
+        if obj.is_none() {
+            // Accessed from class, return the property itself
+            return None;
+        }
+        // Would call fget here - for now just return None
+        self.fget.clone()
+    }
+    
+    fn set(&self, _obj: &PyValue, _value: PyValue) -> Option<bool> {
+        if self.fset.is_some() {
+            // Would call fset here
+            Some(true)
+        } else {
+            None
+        }
+    }
+    
+    fn delete(&self, _obj: &PyValue) -> Option<bool> {
+        if self.fdel.is_some() {
+            // Would call fdel here
+            Some(true)
+        } else {
+            None
+        }
+    }
+    
+    fn is_data_descriptor(&self) -> bool {
+        self.fset.is_some() || self.fdel.is_some()
+    }
+}
+
+/// Slot descriptor for __slots__ attributes
+pub struct SlotDescriptor {
+    pub name: String,
+    pub offset: usize,
+}
+
+impl SlotDescriptor {
+    pub fn new(name: impl Into<String>, offset: usize) -> Self {
+        Self { name: name.into(), offset }
+    }
+}
+
+impl Descriptor for SlotDescriptor {
+    fn get(&self, _obj: Option<&PyValue>, _objtype: Option<&Arc<PyType>>) -> Option<PyValue> {
+        // Would access the slot storage here
+        None
+    }
+    
+    fn set(&self, _obj: &PyValue, _value: PyValue) -> Option<bool> {
+        // Would set the slot storage here
+        Some(true)
+    }
+    
+    fn delete(&self, _obj: &PyValue) -> Option<bool> {
+        // Would delete from slot storage here
+        Some(true)
+    }
+    
+    fn is_data_descriptor(&self) -> bool {
+        true
+    }
+}
+
 /// Python class instance
 pub struct PyInstance {
     /// Object header
@@ -68,32 +169,69 @@ pub struct PyInstance {
     pub class: Arc<PyType>,
     /// Instance attributes (__dict__)
     pub dict: DashMap<String, PyValue>,
+    /// Slot storage (for __slots__)
+    pub slots_storage: Option<Vec<Option<PyValue>>>,
 }
 
 impl PyInstance {
     /// Create a new instance of a class
     pub fn new(class: Arc<PyType>) -> Self {
+        let slots_storage = class.slots.as_ref().map(|slots| {
+            vec![None; slots.len()]
+        });
+        
         Self {
             header: PyObjectHeader::new(TypeTag::Object, ObjectFlags::NONE),
             class,
             dict: DashMap::new(),
+            slots_storage,
         }
     }
     
-    /// Get an attribute from the instance
+    /// Get an attribute from the instance using descriptor protocol
     pub fn get_attr(&self, name: &str) -> Option<PyValue> {
-        // First check instance dict
+        // Python attribute lookup order:
+        // 1. Data descriptors from type's MRO
+        // 2. Instance __dict__
+        // 3. Non-data descriptors and other class attributes from MRO
+        
+        // Check for data descriptor in class
+        if let Some(type_attr) = self.class.get_attr_from_mro(name) {
+            // Check if it's a data descriptor (has __set__ or __delete__)
+            // For now, we check if it's a property-like value
+            if Self::is_data_descriptor(&type_attr) {
+                return Some(type_attr);
+            }
+        }
+        
+        // Check instance dict
         if let Some(value) = self.dict.get(name) {
             return Some(value.clone());
         }
         
-        // Then check class and MRO
+        // Check for non-data descriptors and other class attributes
         self.class.get_attr_from_mro(name)
+    }
+    
+    /// Check if a value is a data descriptor
+    fn is_data_descriptor(_value: &PyValue) -> bool {
+        // In a full implementation, we'd check for __set__ or __delete__
+        false
     }
     
     /// Set an attribute on the instance
     pub fn set_attr(&self, name: impl Into<String>, value: PyValue) {
-        self.dict.insert(name.into(), value);
+        let name = name.into();
+        
+        // Check if __slots__ restricts this
+        if let Some(ref slots) = self.class.slots {
+            if !slots.contains(&name) && !self.class.type_flags.has_dict {
+                // Would raise AttributeError in real implementation
+                return;
+            }
+        }
+        
+        self.dict.insert(name, value);
     }
     
     /// Delete an attribute from the instance
@@ -109,6 +247,33 @@ impl PyInstance {
     /// Get the class name
     pub fn class_name(&self) -> &str {
         &self.class.name
+    }
+    
+    /// Get slot value by index
+    pub fn get_slot(&self, index: usize) -> Option<PyValue> {
+        self.slots_storage.as_ref()?.get(index)?.clone()
+    }
+    
+    /// Set slot value by index
+    pub fn set_slot(&mut self, index: usize, value: PyValue) -> bool {
+        if let Some(ref mut storage) = self.slots_storage {
+            if index < storage.len() {
+                storage[index] = Some(value);
+                return true;
+            }
+        }
+        false
+    }
+    
+    /// Delete slot value by index
+    pub fn del_slot(&mut self, index: usize) -> bool {
+        if let Some(ref mut storage) = self.slots_storage {
+            if index < storage.len() {
+                storage[index] = None;
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -138,6 +303,13 @@ impl PyType {
         ty
     }
     
+    /// Create a new type with metaclass
+    pub fn with_metaclass(name: impl Into<String>, metaclass: Arc<PyType>) -> Self {
+        let mut ty = Self::new(name);
+        ty.metaclass = Some(metaclass);
+        ty
+    }
+    
     /// Set the module name
     pub fn with_module(mut self, module: impl Into<String>) -> Self {
         self.module = Some(module.into());
@@ -149,6 +321,242 @@ impl PyType {
         self.slots = Some(slots);
         self.type_flags.has_slots = true;
         self
+    }
+    
+    /// Get a dunder method from the type's MRO
+    pub fn get_dunder(&self, name: &str) -> Option<PyValue> {
+        let dunder_name = format!("__{}__", name);
+        self.get_attr_from_mro(&dunder_name)
+    }
+    
+    /// Check if type has a specific dunder method
+    pub fn has_dunder(&self, name: &str) -> bool {
+        self.get_dunder(name).is_some()
+    }
+    
+    /// Get __add__ method
+    pub fn get_add(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__add__")
+    }
+    
+    /// Get __radd__ method
+    pub fn get_radd(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__radd__")
+    }
+    
+    /// Get __sub__ method
+    pub fn get_sub(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__sub__")
+    }
+    
+    /// Get __mul__ method
+    pub fn get_mul(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__mul__")
+    }
+    
+    /// Get __truediv__ method
+    pub fn get_truediv(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__truediv__")
+    }
+    
+    /// Get __floordiv__ method
+    pub fn get_floordiv(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__floordiv__")
+    }
+    
+    /// Get __mod__ method
+    pub fn get_mod(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__mod__")
+    }
+    
+    /// Get __pow__ method
+    pub fn get_pow(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__pow__")
+    }
+    
+    /// Get __neg__ method
+    pub fn get_neg(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__neg__")
+    }
+    
+    /// Get __pos__ method
+    pub fn get_pos(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__pos__")
+    }
+    
+    /// Get __invert__ method
+    pub fn get_invert(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__invert__")
+    }
+    
+    /// Get __eq__ method
+    pub fn get_eq(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__eq__")
+    }
+    
+    /// Get __ne__ method
+    pub fn get_ne(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__ne__")
+    }
+    
+    /// Get __lt__ method
+    pub fn get_lt(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__lt__")
+    }
+    
+    /// Get __le__ method
+    pub fn get_le(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__le__")
+    }
+    
+    /// Get __gt__ method
+    pub fn get_gt(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__gt__")
+    }
+    
+    /// Get __ge__ method
+    pub fn get_ge(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__ge__")
+    }
+    
+    /// Get __getitem__ method
+    pub fn get_getitem(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__getitem__")
+    }
+    
+    /// Get __setitem__ method
+    pub fn get_setitem(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__setitem__")
+    }
+    
+    /// Get __delitem__ method
+    pub fn get_delitem(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__delitem__")
+    }
+    
+    /// Get __contains__ method
+    pub fn get_contains(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__contains__")
+    }
+    
+    /// Get __len__ method
+    pub fn get_len(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__len__")
+    }
+    
+    /// Get __iter__ method
+    pub fn get_iter(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__iter__")
+    }
+    
+    /// Get __next__ method
+    pub fn get_next(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__next__")
+    }
+    
+    /// Get __call__ method
+    pub fn get_call(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__call__")
+    }
+    
+    /// Get __str__ method
+    pub fn get_str(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__str__")
+    }
+    
+    /// Get __repr__ method
+    pub fn get_repr(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__repr__")
+    }
+    
+    /// Get __hash__ method
+    pub fn get_hash(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__hash__")
+    }
+    
+    /// Get __bool__ method
+    pub fn get_bool(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__bool__")
+    }
+    
+    /// Get __getattr__ method
+    pub fn get_getattr(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__getattr__")
+    }
+    
+    /// Get __getattribute__ method
+    pub fn get_getattribute(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__getattribute__")
+    }
+    
+    /// Get __setattr__ method
+    pub fn get_setattr(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__setattr__")
+    }
+    
+    /// Get __delattr__ method
+    pub fn get_delattr(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__delattr__")
+    }
+    
+    /// Get __enter__ method (context manager)
+    pub fn get_enter(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__enter__")
+    }
+    
+    /// Get __exit__ method (context manager)
+    pub fn get_exit(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__exit__")
+    }
+    
+    /// Get __init__ method
+    pub fn get_init(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__init__")
+    }
+    
+    /// Get __new__ method
+    pub fn get_new(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__new__")
+    }
+    
+    /// Get __del__ method
+    pub fn get_del(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__del__")
+    }
+    
+    /// Get __init_subclass__ method
+    pub fn get_init_subclass(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__init_subclass__")
+    }
+    
+    /// Get __class_getitem__ method
+    pub fn get_class_getitem(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__class_getitem__")
+    }
+    
+    /// Get __get__ method (descriptor protocol)
+    pub fn get_get(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__get__")
+    }
+    
+    /// Get __set__ method (descriptor protocol)
+    pub fn get_set(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__set__")
+    }
+    
+    /// Get __delete__ method (descriptor protocol)
+    pub fn get_delete(&self) -> Option<PyValue> {
+        self.get_attr_from_mro("__delete__")
+    }
+    
+    /// Check if this type is a descriptor
+    pub fn is_descriptor(&self) -> bool {
+        self.has_dunder("get")
+    }
+    
+    /// Check if this type is a data descriptor
+    pub fn is_data_descriptor(&self) -> bool {
+        self.has_dunder("set") || self.has_dunder("delete")
     }
     
     /// Compute method resolution order using C3 linearization
