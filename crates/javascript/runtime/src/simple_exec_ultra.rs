@@ -5,10 +5,14 @@
 
 const MAX_VARS: usize = 32;
 const MAX_OUTPUT: usize = 64;
+const MAX_VAR_NAME_LEN: usize = 64;
 
 // Stack-allocated variable storage (no HashMap overhead!)
+// Uses fixed-size buffers to avoid heap allocation for variable names
 struct VarStore {
-    names: [&'static str; MAX_VARS],
+    // Store variable names inline to avoid Box::leak
+    names: [[u8; MAX_VAR_NAME_LEN]; MAX_VARS],
+    name_lens: [usize; MAX_VARS],
     values: [f64; MAX_VARS],
     count: usize,
 }
@@ -17,23 +21,28 @@ impl VarStore {
     #[inline(always)]
     fn new() -> Self {
         Self {
-            names: [""; MAX_VARS],
+            names: [[0u8; MAX_VAR_NAME_LEN]; MAX_VARS],
+            name_lens: [0; MAX_VARS],
             values: [0.0; MAX_VARS],
             count: 0,
         }
     }
 
     #[inline(always)]
-    fn set(&mut self, name: &'static str, val: f64) {
+    fn set(&mut self, name: &str, val: f64) {
+        let name_bytes = name.as_bytes();
+        let name_len = name_bytes.len().min(MAX_VAR_NAME_LEN);
+        
         // Linear search (faster than HashMap for <32 items!)
         for i in 0..self.count {
-            if self.names[i] == name {
+            if self.name_lens[i] == name_len && &self.names[i][..name_len] == &name_bytes[..name_len] {
                 self.values[i] = val;
                 return;
             }
         }
-        if self.count < MAX_VARS {
-            self.names[self.count] = name;
+        if self.count < MAX_VARS && name_len <= MAX_VAR_NAME_LEN {
+            self.names[self.count][..name_len].copy_from_slice(&name_bytes[..name_len]);
+            self.name_lens[self.count] = name_len;
             self.values[self.count] = val;
             self.count += 1;
         }
@@ -41,8 +50,11 @@ impl VarStore {
 
     #[inline(always)]
     fn get(&self, name: &str) -> Option<f64> {
+        let name_bytes = name.as_bytes();
+        let name_len = name_bytes.len();
+        
         for i in 0..self.count {
-            if self.names[i] == name {
+            if self.name_lens[i] == name_len && &self.names[i][..name_len] == name_bytes {
                 return Some(self.values[i]);
             }
         }
@@ -111,13 +123,11 @@ pub fn execute_js(source: &str) -> String {
         // Fast path variable declaration
         if first == b'c' && line.starts_with("const ") {
             if let Some((name, val)) = parse_var_fast(line, &vars) {
-                let name_leaked: &'static str = Box::leak(name.to_string().into_boxed_str());
-                vars.set(name_leaked, val);
+                vars.set(name, val);
             }
         } else if first == b'l' && line.starts_with("let ") {
             if let Some((name, val)) = parse_var_fast(line, &vars) {
-                let name_leaked: &'static str = Box::leak(name.to_string().into_boxed_str());
-                vars.set(name_leaked, val);
+                vars.set(name, val);
             }
         }
         // Fast path console.log

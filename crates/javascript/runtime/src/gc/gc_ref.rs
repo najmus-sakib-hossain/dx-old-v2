@@ -199,9 +199,9 @@ impl<T> fmt::Pointer for GcRef<T> {
 #[repr(C)]
 pub struct GcString {
     /// Length of the string in bytes
-    len: u32,
+    pub(crate) len: u32,
     /// Hash of the string (cached for fast comparison)
-    hash: u32,
+    pub(crate) hash: u32,
     // String data follows immediately after (flexible array member pattern)
 }
 
@@ -345,8 +345,13 @@ impl GcObject for GcArray {
         for elem in self.as_slice() {
             if let Some(ptr) = elem.as_non_null() {
                 unsafe {
-                    let gc_ref = GcRef::<()>::from_data_ptr(NonNull::new_unchecked(ptr.as_ptr()));
-                    tracer(gc_ref);
+                    // Calculate header pointer from data pointer
+                    let header_ptr = (ptr.as_ptr() as *mut u8)
+                        .sub(GcHeader::header_size()) as *mut GcHeader;
+                    if let Some(header_nn) = NonNull::new(header_ptr) {
+                        let gc_ref = GcRef::<()>::from_header_ptr(header_nn);
+                        tracer(gc_ref);
+                    }
                 }
             }
         }

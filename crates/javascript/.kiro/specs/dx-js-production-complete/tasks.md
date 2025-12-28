@@ -8,7 +8,7 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
 
 ### Phase 1: Runtime Foundation (Weeks 1-4)
 
-- [-] 1. Implement Proper Value Representation
+- [x] 1. Implement Proper Value Representation
   - [x] 1.1 Create NaN-boxed Value type with all JS types
     - Implement Value struct with NaN-boxing for f64, i32, bool, null, undefined, pointers
     - Add type checking methods (is_number, is_string, is_object, etc.)
@@ -17,27 +17,27 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
   - [x] 1.2 Write property test for type coercion
     - **Property 8: Type Coercion Consistency**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6**
-  - [-] 1.3 Implement GcRef smart pointer for heap objects
+  - [x] 1.3 Implement GcRef smart pointer for heap objects
     - Create GcRef<T> with proper lifetime tracking
     - Implement Deref and Drop traits
     - Add write barrier support
     - _Requirements: 2.1, 2.2_
 
-- [ ] 2. Implement Garbage Collector
-  - [ ] 2.1 Create GcHeap with generational collection
+- [x] 2. Implement Garbage Collector
+  - [x] 2.1 Create GcHeap with generational collection
     - Implement young generation (nursery) arena
     - Implement old generation arena
     - Add allocation methods for all object types
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6_
-  - [ ] 2.2 Write property test for GC safety
+  - [x] 2.2 Write property test for GC safety
     - **Property 2: Garbage Collection Safety**
     - **Validates: Requirements 2.1, 2.2, 2.6**
-  - [ ] 2.3 Implement mark-and-sweep collection
+  - [x] 2.3 Implement mark-and-sweep collection
     - Add root set tracking
     - Implement mark phase with tricolor marking
     - Implement sweep phase
     - _Requirements: 2.1, 2.2_
-  - [ ] 2.4 Remove all Box::leak usage from runtime
+  - [x] 2.4 Remove all Box::leak usage from runtime
     - Audit simple_exec_ultra.rs for memory leaks
     - Replace leaked strings with GC-managed strings
     - _Requirements: 2.3_
