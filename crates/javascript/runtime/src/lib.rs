@@ -35,8 +35,6 @@ pub mod io;
 pub mod profiler;
 pub mod runtime;
 pub mod simd;
-pub mod simple_exec;
-pub mod simple_exec_ultra;
 pub mod snapshot;
 pub mod value;
 pub mod wasm;

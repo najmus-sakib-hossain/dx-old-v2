@@ -21,6 +21,7 @@ pub enum ModuleType {
     ESModule,
     CommonJS,
     JSON,
+    WASM,
 }
 
 /// Package.json structure for module resolution
@@ -461,14 +462,14 @@ impl ModuleResolver {
             ModuleType::CommonJS => {
                 CommonJSParser::extract_requires(&content)
             }
-            ModuleType::JSON => Vec::new(),
+            ModuleType::JSON | ModuleType::WASM => Vec::new(),
         };
 
         // Extract exports using AST-based parsing
         let export_statements = match module_type {
             ModuleType::ESModule => ESModuleParser::extract_exports(&content),
             ModuleType::CommonJS => Vec::new(), // CommonJS exports are dynamic
-            ModuleType::JSON => vec![ExportStatement { name: "default".to_string(), is_default: true }],
+            ModuleType::JSON | ModuleType::WASM => vec![ExportStatement { name: "default".to_string(), is_default: true }],
         };
         
         let mut exports = HashMap::new();
@@ -1387,6 +1388,15 @@ impl ModuleLoader {
                 }];
                 (Vec::new(), exports)
             }
+            ModuleType::WASM => {
+                // WASM modules export their functions
+                // For now, we export a default that represents the module instance
+                let exports = vec![ExportStatement {
+                    name: "default".to_string(),
+                    is_default: true,
+                }];
+                (Vec::new(), exports)
+            }
         };
 
         // Update node with parsed info
@@ -1433,6 +1443,7 @@ impl ModuleLoader {
         
         match ext {
             "json" => Ok(ModuleType::JSON),
+            "wasm" => Ok(ModuleType::WASM),
             "mjs" | "mts" => Ok(ModuleType::ESModule),
             "cjs" | "cts" => Ok(ModuleType::CommonJS),
             _ => {

@@ -1,7 +1,6 @@
 // Unit tests for plugin compatibility
 
 use super::plugin::*;
-use std::path::PathBuf;
 use tempfile::TempDir;
 
 #[test]

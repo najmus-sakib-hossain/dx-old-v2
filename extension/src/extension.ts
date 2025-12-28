@@ -32,6 +32,9 @@ import { getForgeClient, ForgeStatusBar, registerForgeCommands } from './forge';
 import { initializeDxCheck, disposeDxCheck } from './check';
 import { registerHoverProvider } from './hoverProvider';
 import { registerDiagnosticsProvider, disposeDiagnosticsProvider } from './diagnosticsProvider';
+import { registerStyleHoverProvider } from './style/styleHoverProvider';
+import { registerCSSMiniViewerCommand } from './style/cssMiniViewer';
+import { initializeOutputMapping } from './style/outputMapping';
 import { PhantomModeManager, registerPhantomModeCommands } from './phantomMode';
 import { BinaryCacheManager, setupCacheOnSave, registerCacheCommands } from './binaryCache';
 import { HologramViewProvider, registerHologramView } from './hologramView';
@@ -131,7 +134,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 16. Register diagnostics provider (Requirements: 5.8, 10.6)
         registerDiagnosticsProvider(context);
 
-        // 17. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
+        // 17. Register style hover provider for dx-style classnames (Requirements: 2.1, 2.2, 2.3)
+        registerStyleHoverProvider(context);
+
+        // 18. Initialize output mapping and CSS mini viewer (Requirements: 3.1-3.10)
+        await initializeOutputMapping(context);
+        registerCSSMiniViewerCommand(context);
+
+        // 19. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
         await initializeHolographicGit(context);
 
         console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git)');

@@ -253,7 +253,8 @@ impl TaggedValue {
             Some(f64::from_bits(self.0))
         } else if self.is_integer() {
             // Convert inline integer to f64
-            Some(self.as_i32().unwrap() as f64)
+            // Safety: is_integer() guarantees as_i32() returns Some
+            self.as_i32().map(|i| i as f64)
         } else {
             None
         }
@@ -327,7 +328,8 @@ impl TaggedValue {
             return n != 0.0 && !n.is_nan();
         }
         if self.is_integer() {
-            return self.as_i32().unwrap() != 0;
+            // Safety: is_integer() guarantees as_i32() returns Some
+            return self.as_i32().map_or(false, |i| i != 0);
         }
         // Strings: would need to check length, but we don't have access here
         // For now, assume non-null pointer means truthy
@@ -509,18 +511,22 @@ impl fmt::Debug for TaggedValue {
             write!(f, "{}", i)
         } else if let Some(n) = self.as_f64() {
             write!(f, "{}", n)
-        } else if self.is_symbol() {
-            write!(f, "Symbol({})", self.as_symbol().unwrap())
-        } else if self.is_string() {
-            write!(f, "String@{:p}", self.as_ptr().unwrap())
-        } else if self.is_object() {
-            write!(f, "Object@{:p}", self.as_ptr().unwrap())
-        } else if self.is_array() {
-            write!(f, "Array@{:p}", self.as_ptr().unwrap())
-        } else if self.is_function() {
-            write!(f, "Function@{:p}", self.as_ptr().unwrap())
-        } else if self.is_bigint() {
-            write!(f, "BigInt@{:p}", self.as_ptr().unwrap())
+        } else if let Some(sym) = self.as_symbol() {
+            write!(f, "Symbol({})", sym)
+        } else if let Some(ptr) = self.as_ptr() {
+            if self.is_string() {
+                write!(f, "String@{:p}", ptr)
+            } else if self.is_object() {
+                write!(f, "Object@{:p}", ptr)
+            } else if self.is_array() {
+                write!(f, "Array@{:p}", ptr)
+            } else if self.is_function() {
+                write!(f, "Function@{:p}", ptr)
+            } else if self.is_bigint() {
+                write!(f, "BigInt@{:p}", ptr)
+            } else {
+                write!(f, "HeapObject@{:p}", ptr)
+            }
         } else {
             write!(f, "TaggedValue(0x{:016x})", self.0)
         }

@@ -7,6 +7,7 @@ pub mod child_process;
 pub mod console;
 pub mod crypto;
 pub mod datetime;
+pub mod dotenv;
 pub mod events;
 pub mod http;
 pub mod memory;

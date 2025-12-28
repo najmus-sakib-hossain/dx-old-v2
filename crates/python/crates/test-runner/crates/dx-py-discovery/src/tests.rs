@@ -15,6 +15,11 @@ mod plugin_tests {
     include!("plugin_tests.rs");
 }
 
+// Include coverage tests
+mod coverage_tests {
+    include!("coverage_tests.rs");
+}
+
 // Property 10: Parametrization Expansion
 // For any parametrized test with N parameter sets, the Test_Runner SHALL generate exactly N test variants
 

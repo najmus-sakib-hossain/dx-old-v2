@@ -104,6 +104,8 @@ impl<T> GcRef<T> {
     /// Get a mutable raw pointer to the object data
     #[inline]
     pub fn as_mut_ptr(&self) -> *mut T {
+        // SAFETY: Object data follows immediately after the header at a fixed offset.
+        // The caller is responsible for ensuring exclusive access when dereferencing.
         unsafe {
             (self.ptr.as_ptr() as *mut u8)
                 .add(GcHeader::header_size()) as *mut T

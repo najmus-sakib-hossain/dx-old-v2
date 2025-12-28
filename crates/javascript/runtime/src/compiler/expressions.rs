@@ -855,6 +855,70 @@ fn lower_update_expression(ctx: &mut ExprContext, update: &UpdateExpression) -> 
 }
 
 fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResult<LocalId> {
+    // Check for builtin calls like Math.floor, console.log, etc.
+    if let Expression::StaticMemberExpression(member) = &call.callee {
+        if let Expression::Identifier(obj_ident) = &member.object {
+            let obj_name = obj_ident.name.as_str();
+            let method_name = member.property.name.as_str();
+            
+            // Check for Math builtins
+            if obj_name == "Math" {
+                let builtin_id = match method_name {
+                    "floor" => Some(FunctionId(u32::MAX - 10)),
+                    "ceil" => Some(FunctionId(u32::MAX - 11)),
+                    "sqrt" => Some(FunctionId(u32::MAX - 12)),
+                    "abs" => Some(FunctionId(u32::MAX - 13)),
+                    "sin" => Some(FunctionId(u32::MAX - 14)),
+                    "cos" => Some(FunctionId(u32::MAX - 15)),
+                    "random" => Some(FunctionId(u32::MAX - 16)),
+                    _ => None,
+                };
+                
+                if let Some(func_id) = builtin_id {
+                    // Lower arguments
+                    let args: Vec<LocalId> = call.arguments
+                        .iter()
+                        .filter_map(|arg| lower_argument(ctx, arg).ok())
+                        .collect();
+                    
+                    let dest = ctx.builder.add_local("_builtin_result".to_string(), Type::Any);
+                    ctx.builder.emit(TypedInstruction::Call {
+                        dest: Some(dest),
+                        function: func_id,
+                        args,
+                    });
+                    return Ok(dest);
+                }
+            }
+            
+            // Check for console builtins
+            if obj_name == "console" {
+                let builtin_id = match method_name {
+                    "log" => Some(FunctionId(u32::MAX - 1)),
+                    "warn" => Some(FunctionId(u32::MAX - 2)),
+                    "error" => Some(FunctionId(u32::MAX - 3)),
+                    _ => None,
+                };
+                
+                if let Some(func_id) = builtin_id {
+                    // Lower arguments
+                    let args: Vec<LocalId> = call.arguments
+                        .iter()
+                        .filter_map(|arg| lower_argument(ctx, arg).ok())
+                        .collect();
+                    
+                    let dest = ctx.builder.add_local("_builtin_result".to_string(), Type::Any);
+                    ctx.builder.emit(TypedInstruction::Call {
+                        dest: Some(dest),
+                        function: func_id,
+                        args,
+                    });
+                    return Ok(dest);
+                }
+            }
+        }
+    }
+    
     // Check if this is a method call (obj.method() or obj[key]())
     // If so, we need to pass the object as `this`
     let (callee, this_arg) = match &call.callee {

@@ -8,7 +8,7 @@ use clap_complete::Shell;
 mod commands;
 
 use commands::{
-    add, build, cache, completions, init, install, lock, publish, python, remove, run, sync, tool,
+    add, build, cache, completions, init, install, lock, pip, publish, python, remove, run, sync, tool,
 };
 
 /// Ultra-fast Python package manager
@@ -17,8 +17,16 @@ use commands::{
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
 pub struct Cli {
+    /// Run a module as a script (like python -m)
+    #[arg(short = 'm', global = true)]
+    module: Option<String>,
+
+    /// Script file to execute
+    #[arg(global = true, value_name = "SCRIPT")]
+    script: Option<String>,
+
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
@@ -147,6 +155,23 @@ enum Commands {
         #[command(subcommand)]
         command: CacheCommands,
     },
+
+    /// pip-compatible commands
+    #[command(subcommand_negates_reqs = true)]
+    Pip {
+        #[command(subcommand)]
+        command: Option<PipCommands>,
+    },
+
+    /// Execute a Python script (shorthand for run python)
+    #[command(name = "exec", hide = true)]
+    Exec {
+        /// Script file to execute
+        script: String,
+        /// Arguments to pass to the script
+        #[arg(trailing_var_arg = true)]
+        args: Vec<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -212,38 +237,194 @@ enum CacheCommands {
     Stats,
 }
 
+#[derive(Subcommand)]
+enum PipCommands {
+    /// Install packages
+    Install {
+        /// Packages to install
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Uninstall packages
+    Uninstall {
+        /// Packages to uninstall
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Output installed packages in requirements format
+    Freeze,
+    /// List installed packages
+    List {
+        /// Additional arguments
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Show information about installed packages
+    Show {
+        /// Packages to show
+        packages: Vec<String>,
+    },
+    /// Download packages
+    Download {
+        /// Packages to download
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Build wheels from requirements
+    Wheel {
+        /// Packages to build
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Verify installed packages have compatible dependencies
+    Check,
+}
+
+/// Run a module as a script (like python -m)
+fn run_module(module: &str, args: &[String]) -> dx_py_core::Result<()> {
+    let mut cmd_args = vec!["python".to_string(), "-m".to_string(), module.to_string()];
+    cmd_args.extend(args.iter().cloned());
+    run::run(&cmd_args)
+}
+
+/// Execute a Python script
+fn run_script(script: &str, args: &[String]) -> dx_py_core::Result<()> {
+    let mut cmd_args = vec!["python".to_string(), script.to_string()];
+    cmd_args.extend(args.iter().cloned());
+    run::run(&cmd_args)
+}
+
 fn main() {
+    // Handle special cases for -m and script execution
+    let args: Vec<String> = std::env::args().collect();
+    
+    // Check for -m flag (module execution)
+    if args.len() > 2 && args[1] == "-m" {
+        let module = &args[2];
+        let module_args: Vec<String> = args[3..].to_vec();
+        let result = run_module(module, &module_args);
+        if let Err(e) = result {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+        return;
+    }
+    
+    // Check if first argument is a .py file (script execution)
+    if args.len() > 1 && args[1].ends_with(".py") && !args[1].starts_with('-') {
+        let script = &args[1];
+        let script_args: Vec<String> = args[2..].to_vec();
+        let result = run_script(script, &script_args);
+        if let Err(e) = result {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let cli = Cli::parse();
 
     let result = match cli.command {
-        Commands::Init { python, name, path } => init::run(&path, name.as_deref(), python.as_deref()),
-        Commands::Add { packages, dev, optional } => add::run(&packages, dev, optional.as_deref()),
-        Commands::Remove { packages, dev } => remove::run(&packages, dev),
-        Commands::Lock { upgrade } => lock::run(upgrade),
-        Commands::Sync { dev, extras, verbose } => sync::run(dev, &extras, verbose),
-        Commands::Install { dev, extras, verbose } => install::run(dev, &extras, verbose),
-        Commands::Run { command } => run::run(&command),
-        Commands::Python { command } => match command {
+        Some(Commands::Init { python, name, path }) => init::run(&path, name.as_deref(), python.as_deref()),
+        Some(Commands::Add { packages, dev, optional }) => add::run(&packages, dev, optional.as_deref()),
+        Some(Commands::Remove { packages, dev }) => remove::run(&packages, dev),
+        Some(Commands::Lock { upgrade }) => lock::run(upgrade),
+        Some(Commands::Sync { dev, extras, verbose }) => sync::run(dev, &extras, verbose),
+        Some(Commands::Install { dev, extras, verbose }) => install::run(dev, &extras, verbose),
+        Some(Commands::Run { command }) => run::run(&command),
+        Some(Commands::Python { command }) => match command {
             PythonCommands::Install { version } => python::install(&version),
             PythonCommands::List => python::list(),
             PythonCommands::Pin { version } => python::pin(&version),
             PythonCommands::Which => python::which(),
         },
-        Commands::Tool { command } => match command {
+        Some(Commands::Tool { command }) => match command {
             ToolCommands::Install { name, python } => tool::install(&name, python.as_deref()),
             ToolCommands::Run { name, args } => tool::run(&name, &args),
             ToolCommands::List => tool::list(),
             ToolCommands::Uninstall { name } => tool::uninstall(&name),
         },
-        Commands::Build { output, wheel, sdist } => build::run(&output, wheel, sdist),
-        Commands::Publish { repository, token, files } => {
+        Some(Commands::Build { output, wheel, sdist }) => build::run(&output, wheel, sdist),
+        Some(Commands::Publish { repository, token, files }) => {
             publish::run(repository.as_deref(), token.as_deref(), &files)
         }
-        Commands::Completions { shell } => completions::run(shell),
-        Commands::Cache { command } => match command {
+        Some(Commands::Completions { shell }) => completions::run(shell),
+        Some(Commands::Cache { command }) => match command {
             CacheCommands::Clean { layouts, store, all } => cache::clean(layouts, store, all),
             CacheCommands::Stats => cache::stats(),
         },
+        Some(Commands::Pip { command }) => match command {
+            Some(PipCommands::Install { args }) => {
+                let mut full_args = vec!["install".to_string()];
+                full_args.extend(args);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Uninstall { args }) => {
+                let mut full_args = vec!["uninstall".to_string()];
+                full_args.extend(args);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Freeze) => pip::run(&["freeze".to_string()]),
+            Some(PipCommands::List { args }) => {
+                let mut full_args = vec!["list".to_string()];
+                full_args.extend(args);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Show { packages }) => {
+                let mut full_args = vec!["show".to_string()];
+                full_args.extend(packages);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Download { args }) => {
+                let mut full_args = vec!["download".to_string()];
+                full_args.extend(args);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Wheel { args }) => {
+                let mut full_args = vec!["wheel".to_string()];
+                full_args.extend(args);
+                pip::run(&full_args)
+            }
+            Some(PipCommands::Check) => pip::run(&["check".to_string()]),
+            None => pip::run(&[]),
+        },
+        Some(Commands::Exec { script, args }) => run_script(&script, &args),
+        None => {
+            // No command provided, show help
+            println!("dx-py - Ultra-fast Python package manager");
+            println!();
+            println!("Usage: dx-py <COMMAND>");
+            println!();
+            println!("Commands:");
+            println!("  init         Initialize a new Python project");
+            println!("  add          Add dependencies to the project");
+            println!("  remove       Remove dependencies from the project");
+            println!("  lock         Generate lock file from dependencies");
+            println!("  sync         Install packages from lock file");
+            println!("  install      Lock and sync (convenience command)");
+            println!("  run          Run a command in the virtual environment");
+            println!("  python       Python version management");
+            println!("  tool         Global tool management (pipx replacement)");
+            println!("  build        Build package for distribution");
+            println!("  publish      Publish package to PyPI");
+            println!("  pip          pip-compatible commands");
+            println!("  completions  Generate shell completions");
+            println!("  cache        Cache management");
+            println!();
+            println!("Options:");
+            println!("  -m <MODULE>  Run a module as a script (like python -m)");
+            println!("  <SCRIPT.py>  Execute a Python script");
+            println!("  -h, --help   Print help");
+            println!("  -V, --version Print version");
+            println!();
+            println!("Examples:");
+            println!("  dx-py init                    # Initialize a new project");
+            println!("  dx-py add requests            # Add a dependency");
+            println!("  dx-py pip install requests    # pip-compatible install");
+            println!("  dx-py -m pytest               # Run pytest module");
+            println!("  dx-py script.py               # Execute a Python script");
+            Ok(())
+        }
     };
 
     if let Err(e) = result {

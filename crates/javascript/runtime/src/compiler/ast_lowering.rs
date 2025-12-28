@@ -85,13 +85,32 @@ impl<'a> AstLowering<'a> {
         // Create statement lowerer
         let mut lowerer = StatementLowerer::new(builder);
 
-        // Lower each statement
+        // Lower each statement, tracking the last expression result
+        let mut last_result = None;
         for stmt in &program.body {
-            lowerer.lower_statement(stmt)?;
+            last_result = lowerer.lower_statement(stmt)?;
+        }
+
+        // If the last statement was an expression, return its value
+        // This enables REPL-style evaluation where the last expression is the result
+        let mut builder = lowerer.finish();
+        if let Some(result) = last_result {
+            // Check if we already have a return terminator with a value
+            let current_block = builder.current_block;
+            let has_return_with_value = builder.blocks.iter()
+                .find(|b| b.id == current_block)
+                .map(|b| matches!(b.terminator, Terminator::Return(Some(_))))
+                .unwrap_or(false);
+            
+            if !has_return_with_value {
+                builder.set_terminator(Terminator::Return(Some(result)));
+            }
+        } else {
+            // No expression result - return undefined (keep the default Return(None))
         }
 
         // Return the finished builder
-        Ok(lowerer.finish())
+        Ok(builder)
     }
 }
 

@@ -8,8 +8,8 @@ license = "MIT OR Apache-2.0"
 description = "Python project lifecycle and workspace management"
 
 [dependencies]
-dx-py-core = { path = "../dx-py-package-manager/dx-py-core" }
-dx-py-package-manager = { path = "../dx-py-package-manager/dx-py-package-manager" }
+dx-py-core = { path = "../package-manager/dx-py-core" }
+dx-py-package-manager = { path = "../package-manager/dx-py-package-manager" }
 thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"

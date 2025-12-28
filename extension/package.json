@@ -217,6 +217,11 @@
         "command": "dx.showTokenDetails",
         "title": "DX: Show Token Details",
         "icon": "$(symbol-number)"
+      },
+      {
+        "command": "dx.style.showCSSViewer",
+        "title": "DX Style: Show CSS Viewer",
+        "icon": "$(eye)"
       }
     ],
     "menus": {
@@ -487,6 +492,11 @@
           ],
           "default": "preview",
           "description": "Hologram View display mode: preview (side panel), split (split editor), or off (disabled)"
+        },
+        "dx.style.outputPath": {
+          "type": "string",
+          "default": "dist/styles.css",
+          "description": "Path to the generated CSS output file for dx-style"
         }
       }
     }

@@ -37,6 +37,7 @@
 
 pub mod config;
 pub mod markers;
+pub mod packages;
 pub mod platform;
 pub mod runtime;
 pub mod uv;
@@ -59,3 +60,6 @@ pub use uv::{UvConfig, UvConfigLoader, PythonPreference};
 
 // Re-export main types from venv
 pub use venv::{VenvBuilder, VenvOptions, VirtualEnvironment, VenvError, PyvenvCfg, ActivationScripts};
+
+// Re-export main types from packages
+pub use packages::{PackageVerifier, VerificationResult, VerificationStatus, ImportChecker, ImportResult, ImportError, CompatibilityReport, PackageCompatibility, CompatibilityLevel};

@@ -7,6 +7,7 @@ pub mod completions;
 pub mod init;
 pub mod install;
 pub mod lock;
+pub mod pip;
 pub mod publish;
 pub mod python;
 pub mod remove;

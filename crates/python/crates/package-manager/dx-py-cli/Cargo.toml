@@ -15,6 +15,7 @@ dx-py-package-manager = { path = "../dx-py-package-manager" }
 dx-py-compat = { path = "../dx-py-compat" }
 dx-py-layout = { path = "../dx-py-layout" }
 dx-py-store = { path = "../dx-py-store" }
+dx-py-workspace = { path = "../../project-manager" }
 clap = { version = "4.4", features = ["derive"] }
 clap_complete = "4.4"
 thiserror.workspace = true

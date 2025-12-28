@@ -231,8 +231,35 @@ pub struct ProcessAPI {
 
 impl ProcessAPI {
     pub fn new() -> Self {
-        // Collect environment variables
-        let env = std::env::vars().collect();
+        // Collect environment variables from system
+        let mut env: HashMap<String, String> = std::env::vars().collect();
+
+        // Load .env files and merge (dotenv values don't override system env)
+        let dotenv_vars = super::dotenv::load_dotenv(None);
+        for (key, value) in dotenv_vars {
+            env.entry(key).or_insert(value);
+        }
+
+        // Collect command line arguments
+        let argv = std::env::args().collect();
+
+        Self {
+            env,
+            argv,
+            exit_code: 0,
+        }
+    }
+
+    /// Create ProcessAPI with custom base path for .env files
+    pub fn with_dotenv_path(base_path: &std::path::Path) -> Self {
+        // Collect environment variables from system
+        let mut env: HashMap<String, String> = std::env::vars().collect();
+
+        // Load .env files from specified path
+        let dotenv_vars = super::dotenv::load_dotenv(Some(base_path));
+        for (key, value) in dotenv_vars {
+            env.entry(key).or_insert(value);
+        }
 
         // Collect command line arguments
         let argv = std::env::args().collect();

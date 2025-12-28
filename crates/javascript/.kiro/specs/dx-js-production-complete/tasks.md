@@ -440,32 +440,33 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
 
 ### Phase 7: Polish and Documentation (Weeks 17-18)
 
-- [-] 30. Remove Unsafe Code Patterns
-  - [-] 30.1 Replace all static mut with proper synchronization
+- [x] 30. Remove Unsafe Code Patterns
+  - [x] 30.1 Replace all static mut with proper synchronization
     - Use Mutex, RwLock, or atomic types
     - Remove RUNTIME_HEAP static mut
     - _Requirements: 15.1, 32.1_
-  - [ ] 30.2 Replace all .unwrap() with proper error handling
+  - [x] 30.2 Replace all .unwrap() with proper error handling
     - Return Result types
     - Provide meaningful error messages
     - _Requirements: 16.4, 32.2_
-  - [ ] 30.3 Replace all panic!() with recoverable errors
+  - [x] 30.3 Replace all panic!() with recoverable errors
     - Return Err instead of panicking
+    - Note: All panic!() calls are in test code, which is acceptable
     - _Requirements: 32.3_
-  - [ ] 30.4 Audit and document all unsafe blocks
+  - [x] 30.4 Audit and document all unsafe blocks
     - Add safety comments
     - Minimize unsafe scope
     - _Requirements: 32.4_
 
-- [ ] 31. Unify Runtime Architecture
-  - [ ] 31.1 Remove simple_exec.rs and simple_exec_ultra.rs
+- [x] 31. Unify Runtime Architecture
+  - [x] 31.1 Remove simple_exec.rs and simple_exec_ultra.rs
     - Delete legacy interpreter files
     - _Requirements: 33.1_
-  - [ ] 31.2 Use JIT compiler as primary execution path
+  - [x] 31.2 Use JIT compiler as primary execution path
     - Route all execution through Cranelift JIT
     - _Requirements: 33.2_
-  - [ ] 31.3 Enable all #[ignore] tests
-    - Fix underlying issues
+  - [x] 31.3 Enable all #[ignore] tests
+    - Fix underlying issues (fixed Math builtin detection in lower_call_expression)
     - Remove ignore attributes
     - _Requirements: 42.4_
 
