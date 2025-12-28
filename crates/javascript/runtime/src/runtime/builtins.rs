@@ -1,7 +1,7 @@
 //! Built-in functions (console, JSON, etc.)
 
 use crate::value::Value;
-use crate::error::DxError;
+use crate::value::object::Object;
 
 /// JavaScript error types
 #[derive(Debug, Clone)]
@@ -213,11 +213,11 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
     if s.starts_with('{') && s.ends_with('}') {
         let inner = s[1..s.len()-1].trim();
         if inner.is_empty() {
-            return Ok(Value::Object(std::collections::HashMap::new()));
+            return Ok(Value::Object(Object::new()));
         }
         
         // Simplified object parsing
-        let mut obj = std::collections::HashMap::new();
+        let mut obj = Object::new();
         
         // Very basic key-value parsing
         for pair in inner.split(',') {
@@ -230,7 +230,7 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
                 if key.starts_with('"') && key.ends_with('"') && key.len() >= 2 {
                     let key_str = key[1..key.len()-1].to_string();
                     let parsed_value = json_parse(value)?;
-                    obj.insert(key_str, parsed_value);
+                    obj.set(key_str, parsed_value);
                 } else {
                     return Err(JsError::syntax_error(
                         format!("Expected property name in JSON at position 1"),
@@ -285,6 +285,7 @@ pub fn json_stringify(value: &Value) -> String {
         }
         Value::Object(obj) => {
             let pairs: Vec<String> = obj
+                .entries()
                 .iter()
                 .map(|(k, v)| format!("\"{}\":{}", k, json_stringify(v)))
                 .collect();
@@ -302,7 +303,7 @@ pub fn json_stringify(value: &Value) -> String {
 /// Object.keys implementation with proper error handling
 pub fn object_keys(value: &Value) -> Result<Vec<String>, JsError> {
     match value {
-        Value::Object(obj) => Ok(obj.keys().cloned().collect()),
+        Value::Object(obj) => Ok(obj.keys_owned()),
         Value::Array(arr) => Ok((0..arr.len()).map(|i| i.to_string()).collect()),
         Value::Null => Err(JsError::type_error(
             "Cannot convert null to object"
@@ -319,7 +320,7 @@ pub fn object_keys(value: &Value) -> Result<Vec<String>, JsError> {
 /// Object.values implementation with proper error handling
 pub fn object_values(value: &Value) -> Result<Vec<Value>, JsError> {
     match value {
-        Value::Object(obj) => Ok(obj.values().cloned().collect()),
+        Value::Object(obj) => Ok(obj.values_cloned()),
         Value::Array(arr) => Ok(arr.clone()),
         Value::Null => Err(JsError::type_error(
             "Cannot convert null to object"
@@ -336,7 +337,7 @@ pub fn object_values(value: &Value) -> Result<Vec<Value>, JsError> {
 /// Object.entries implementation with proper error handling
 pub fn object_entries(value: &Value) -> Result<Vec<(String, Value)>, JsError> {
     match value {
-        Value::Object(obj) => Ok(obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect()),
+        Value::Object(obj) => Ok(obj.entries_cloned()),
         Value::Array(arr) => Ok(arr.iter().enumerate().map(|(i, v)| (i.to_string(), v.clone())).collect()),
         Value::Null => Err(JsError::type_error(
             "Cannot convert null to object"

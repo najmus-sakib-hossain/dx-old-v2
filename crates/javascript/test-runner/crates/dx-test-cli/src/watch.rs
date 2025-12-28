@@ -2,15 +2,15 @@
 //!
 //! Uses notify crate for efficient file system watching.
 
-use notify::{Config, RecommendedWatcher, RecursiveMode, Watcher};
-use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
+use notify::{Config, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_mini::{new_debouncer, DebouncedEventKind, Debouncer};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 /// File watcher for test files
 pub struct TestWatcher {
-    watcher: RecommendedWatcher,
+    _debouncer: Debouncer<RecommendedWatcher>,
     rx: Receiver<Result<Vec<notify_debouncer_mini::DebouncedEvent>, notify::Error>>,
     watched_paths: Vec<PathBuf>,
 }
@@ -27,7 +27,7 @@ impl TestWatcher {
         debouncer.watcher().watch(project_root, RecursiveMode::Recursive)?;
         
         Ok(Self {
-            watcher: debouncer.into_inner().0,
+            _debouncer: debouncer,
             rx,
             watched_paths: vec![project_root.to_path_buf()],
         })

@@ -172,8 +172,8 @@ fn test_image_text_watermark() {
 #[test]
 fn test_image_watermark_options() {
     let options = image::WatermarkOptions::default();
-    // Verify default options are sensible
-    assert!(options.opacity > 0.0 && options.opacity <= 1.0, "Opacity should be between 0 and 1");
+    // Verify default options are sensible (opacity is u8, 0-100)
+    assert!(options.opacity > 0 && options.opacity <= 100, "Opacity should be between 0 and 100");
 }
 
 // =============================================================================

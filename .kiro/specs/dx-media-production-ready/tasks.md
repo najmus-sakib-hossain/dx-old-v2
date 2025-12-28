@@ -173,22 +173,22 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
     - **Property 2: FromStr Error Messages Are Descriptive**
     - **Validates: Requirements 1.4**
 
-  - [-] 11.5 Fix existing smoke tests to have real assertions
+  - [x] 11.5 Fix existing smoke tests to have real assertions
     - Update image_tests.rs to assert on results
     - Update video_tests.rs to assert on results
     - Update audio_tests.rs to assert on results
     - Mark tests requiring external deps with #[ignore]
     - _Requirements: 4.1, 4.3_
 
-  - [ ] 11.6 Add integration tests for provider response parsing
+  - [x] 11.6 Add integration tests for provider response parsing
     - Create fixture files with recorded provider responses
     - Test that responses parse into valid MediaAsset structs
     - _Requirements: 4.4_
 
-- [ ] 12. Checkpoint - Ensure all tests pass
+- [x] 12. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Final Checkpoint - Ensure all tests pass
+- [x] 13. Final Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Run `cargo clippy -- -D warnings` and verify no warnings
   - Run `cargo fmt --check` and verify formatting

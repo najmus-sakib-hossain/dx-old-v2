@@ -2,11 +2,10 @@
 //!
 //! Provides mock functions that track calls and arguments.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
+use std::marker::PhantomData;
 
 /// A mock function that tracks calls
 #[derive(Debug)]
@@ -16,14 +15,16 @@ pub struct MockFn<Args = Vec<String>, Ret = String> {
     /// Arguments from each call
     calls: Mutex<Vec<Args>>,
     /// Return value or implementation
-    implementation: Mutex<MockImplementation<Args, Ret>>,
+    implementation: Mutex<MockImplementation<Ret>>,
     /// Mock name for debugging
     name: String,
+    /// Phantom data for Args type
+    _phantom: PhantomData<Args>,
 }
 
 /// Mock implementation type
 #[derive(Debug)]
-enum MockImplementation<Args, Ret> {
+enum MockImplementation<Ret> {
     /// Return a fixed value
     ReturnValue(Ret),
     /// Return values in sequence
@@ -42,6 +43,7 @@ impl<Args: Clone + Default, Ret: Clone + Default> MockFn<Args, Ret> {
             calls: Mutex::new(Vec::new()),
             implementation: Mutex::new(MockImplementation::ReturnValue(Ret::default())),
             name: name.to_string(),
+            _phantom: PhantomData,
         }
     }
 
