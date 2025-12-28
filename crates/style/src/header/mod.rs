@@ -78,7 +78,8 @@ pub struct Figure<'a> {
 impl DXCliFont {
     #[must_use]
     pub fn default() -> Result<Self, FontError> {
-        let contents = std::include_str!("../../fonts/standard.dx");
+        // The standard.dx font is embedded for CLI header rendering
+        let contents = std::include_str!("fonts/standard.dx");
         parser::parse_font(contents)
     }
 

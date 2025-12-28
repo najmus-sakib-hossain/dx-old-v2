@@ -299,97 +299,97 @@ This implementation plan addresses all 42 identified weaknesses in dx-js to achi
     - Run prepare for git dependencies
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
-- [-] 21. Implement Private Registry Support
-  - [-] 21.1 Parse .npmrc configuration
+- [x] 21. Implement Private Registry Support
+  - [x] 21.1 Parse .npmrc configuration
     - Read registry URLs
     - Read auth tokens
     - Handle scoped registries
     - _Requirements: 9.1, 9.2, 9.3_
-  - [ ] 21.2 Add authentication to registry requests
+  - [x] 21.2 Add authentication to registry requests
     - Add Authorization header with token
     - Support npm token and basic auth
     - _Requirements: 9.2, 9.4_
 
-- [ ] 22. Implement Workspace Support
-  - [ ] 22.1 Discover workspace packages
+- [x] 22. Implement Workspace Support
+  - [x] 22.1 Discover workspace packages
     - Parse workspaces field in package.json
     - Glob pattern matching for workspace paths
     - _Requirements: 10.1_
-  - [ ] 22.2 Link workspace packages
+  - [x] 22.2 Link workspace packages
     - Create symlinks for local packages
     - Handle workspace: protocol in dependencies
     - _Requirements: 10.2, 10.3_
-  - [ ] 22.3 Implement --filter flag for scripts
+  - [x] 22.3 Implement --filter flag for scripts
     - Filter packages by name pattern
     - Run scripts in filtered packages
     - _Requirements: 10.4_
-  - [ ] 22.4 Write property test for workspace handling
+  - [x] 22.4 Write property test for workspace handling
     - **Property: Workspace dependencies resolve to local packages**
     - **Validates: Requirements 10.1, 10.2, 10.3**
 
-- [ ] 23. Implement Additional Package Manager Features
-  - [ ] 23.1 Implement dx run <script>
+- [x] 23. Implement Additional Package Manager Features
+  - [x] 23.1 Implement dx run <script>
     - Execute script from package.json
     - Support pre/post hooks
     - _Requirements: 19.1, 19.5_
-  - [ ] 23.2 Implement bin linking
+  - [x] 23.2 Implement bin linking
     - Link package bin entries to node_modules/.bin
     - Make binaries executable
     - _Requirements: 19.2_
-  - [ ] 23.3 Implement dx exec and dx dlx
+  - [x] 23.3 Implement dx exec and dx dlx
     - Run commands with node_modules/.bin in PATH
     - Download and run packages without installing
     - _Requirements: 19.3, 19.4_
-  - [ ] 23.4 Implement global installation
+  - [x] 23.4 Implement global installation
     - Install to global directory
     - Link binaries to system PATH
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 23.5 Implement peer dependency handling
+  - [x] 23.5 Implement peer dependency handling
     - Auto-install peer dependencies
     - Warn on conflicts
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
-  - [ ] 23.6 Implement multiple package add
+  - [x] 23.6 Implement multiple package add
     - Parse multiple package names from command line
     - Resolve all together
     - _Requirements: 27.1, 27.2_
 
-- [ ] 24. Implement Lockfile Integrity
-  - [ ] 24.1 Add SHA-512 integrity hashes to lockfile
+- [x] 24. Implement Lockfile Integrity
+  - [x] 24.1 Add SHA-512 integrity hashes to lockfile
     - Calculate hash during download
     - Store in lockfile
     - _Requirements: 23.3_
-  - [ ] 24.2 Write property test for lockfile reproducibility
+  - [x] 24.2 Write property test for lockfile reproducibility
     - **Property 7: Lockfile Reproducibility**
     - **Validates: Requirements 23.1, 23.3**
-  - [ ] 24.3 Verify integrity on install
+  - [x] 24.3 Verify integrity on install
     - Check hash before using cached package
     - Fail with clear error on mismatch
     - _Requirements: 23.1, 23.2_
 
-- [ ] 25. Checkpoint - Phase 5 Complete
+- [x] 25. Checkpoint - Phase 5 Complete
   - Ensure all tests pass, ask the user if questions arise.
   - Verify lifecycle scripts run for real packages
   - Verify workspaces work with monorepo projects
 
 ### Phase 6: Test Runner Improvements (Weeks 15-16)
 
-- [ ] 26. Implement Mocking and Spying
-  - [ ] 26.1 Implement jest.fn() mock functions
+- [-] 26. Implement Mocking and Spying
+  - [x] 26.1 Implement jest.fn() mock functions
     - Track calls with arguments
     - Support mockReturnValue, mockImplementation
     - _Requirements: 11.3, 11.5_
-  - [ ] 26.2 Write property test for mock behavior
+  - [x] 26.2 Write property test for mock behavior
     - **Property 9: Test Isolation**
     - **Validates: Requirements 11.1, 11.2, 11.3**
-  - [ ] 26.3 Implement jest.spyOn()
+  - [x] 26.3 Implement jest.spyOn()
     - Wrap existing function
     - Track calls while preserving behavior
     - _Requirements: 11.2_
-  - [ ] 26.4 Implement jest.mock() for modules
+  - [x] 26.4 Implement jest.mock() for modules
     - Replace module exports with mocks
     - Support factory function
     - _Requirements: 11.1_
-  - [ ] 26.5 Implement timer mocks
+  - [x] 26.5 Implement timer mocks
     - jest.useFakeTimers()
     - jest.advanceTimersByTime()
     - jest.runAllTimers()

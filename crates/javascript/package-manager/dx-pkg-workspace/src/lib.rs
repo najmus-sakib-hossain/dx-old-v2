@@ -411,6 +411,206 @@ pub struct ScriptResult {
     pub stderr: String,
 }
 
+/// Filter for selecting workspace packages
+#[derive(Debug, Clone)]
+pub struct WorkspaceFilter {
+    /// Package name patterns (glob-style)
+    pub patterns: Vec<String>,
+    /// Include dependencies of matched packages
+    pub include_dependencies: bool,
+    /// Include dependents of matched packages
+    pub include_dependents: bool,
+}
+
+impl WorkspaceFilter {
+    /// Create a new filter with the given patterns
+    pub fn new(patterns: Vec<String>) -> Self {
+        Self {
+            patterns,
+            include_dependencies: false,
+            include_dependents: false,
+        }
+    }
+
+    /// Create a filter that matches all packages
+    pub fn all() -> Self {
+        Self {
+            patterns: vec!["*".to_string()],
+            include_dependencies: false,
+            include_dependents: false,
+        }
+    }
+
+    /// Include dependencies of matched packages
+    pub fn with_dependencies(mut self) -> Self {
+        self.include_dependencies = true;
+        self
+    }
+
+    /// Include dependents of matched packages
+    pub fn with_dependents(mut self) -> Self {
+        self.include_dependents = true;
+        self
+    }
+
+    /// Check if a package name matches the filter
+    pub fn matches(&self, name: &str) -> bool {
+        for pattern in &self.patterns {
+            if Self::glob_match(pattern, name) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Simple glob matching (supports * and ?)
+    fn glob_match(pattern: &str, name: &str) -> bool {
+        // Handle exact match
+        if pattern == name {
+            return true;
+        }
+
+        // Handle * wildcard (matches everything)
+        if pattern == "*" {
+            return true;
+        }
+
+        // Handle prefix match (e.g., "@scope/*")
+        if pattern.ends_with("/*") {
+            let prefix = &pattern[..pattern.len() - 2];
+            return name.starts_with(prefix);
+        }
+
+        // Handle suffix match (e.g., "*-utils")
+        if pattern.starts_with('*') {
+            let suffix = &pattern[1..];
+            return name.ends_with(suffix);
+        }
+
+        // Handle contains match (e.g., "*core*")
+        if pattern.starts_with('*') && pattern.ends_with('*') && pattern.len() > 2 {
+            let middle = &pattern[1..pattern.len() - 1];
+            return name.contains(middle);
+        }
+
+        false
+    }
+}
+
+impl Workspace {
+    /// Filter packages by name pattern
+    pub fn filter_packages(&self, filter: &WorkspaceFilter) -> Vec<&WorkspacePackage> {
+        let mut matched: HashSet<String> = HashSet::new();
+
+        // First pass: find directly matched packages
+        for pkg in &self.packages {
+            if filter.matches(&pkg.name) {
+                matched.insert(pkg.name.clone());
+            }
+        }
+
+        // Second pass: include dependencies if requested
+        if filter.include_dependencies {
+            let mut to_add = Vec::new();
+            for pkg in &self.packages {
+                if matched.contains(&pkg.name) {
+                    for dep_name in pkg.package_json.dependencies.keys() {
+                        if self.get_package(dep_name).is_some() {
+                            to_add.push(dep_name.clone());
+                        }
+                    }
+                }
+            }
+            matched.extend(to_add);
+        }
+
+        // Third pass: include dependents if requested
+        if filter.include_dependents {
+            let mut to_add = Vec::new();
+            for pkg in &self.packages {
+                for dep_name in pkg.package_json.dependencies.keys() {
+                    if matched.contains(dep_name) {
+                        to_add.push(pkg.name.clone());
+                    }
+                }
+            }
+            matched.extend(to_add);
+        }
+
+        // Return filtered packages
+        self.packages
+            .iter()
+            .filter(|p| matched.contains(&p.name))
+            .collect()
+    }
+
+    /// Run a script in filtered workspace packages
+    pub fn run_script_filtered(&self, script: &str, filter: &WorkspaceFilter) -> Result<Vec<ScriptResult>> {
+        let packages = self.filter_packages(filter);
+        let mut results = Vec::new();
+
+        for pkg in packages {
+            if let Some(cmd) = pkg.package_json.scripts.get(script) {
+                let result = self.run_script_in_package(pkg, script, cmd)?;
+                results.push(result);
+            }
+        }
+
+        Ok(results)
+    }
+
+    /// Check if a package depends on another workspace package
+    pub fn has_workspace_dependency(&self, pkg: &WorkspacePackage, dep_name: &str) -> bool {
+        pkg.package_json.dependencies.contains_key(dep_name)
+            && self.get_package(dep_name).is_some()
+    }
+
+    /// Get all workspace packages that depend on the given package
+    pub fn get_dependents(&self, package_name: &str) -> Vec<&WorkspacePackage> {
+        self.packages
+            .iter()
+            .filter(|p| p.package_json.dependencies.contains_key(package_name))
+            .collect()
+    }
+
+    /// Get topological order of packages (dependencies first)
+    pub fn topological_order(&self) -> Vec<&WorkspacePackage> {
+        let package_names: HashSet<_> = self.packages.iter().map(|p| p.name.clone()).collect();
+        let mut visited = HashSet::new();
+        let mut result = Vec::new();
+
+        fn visit<'a>(
+            pkg: &'a WorkspacePackage,
+            packages: &'a [WorkspacePackage],
+            package_names: &HashSet<String>,
+            visited: &mut HashSet<String>,
+            result: &mut Vec<&'a WorkspacePackage>,
+        ) {
+            if visited.contains(&pkg.name) {
+                return;
+            }
+            visited.insert(pkg.name.clone());
+
+            // Visit dependencies first
+            for dep_name in pkg.package_json.dependencies.keys() {
+                if package_names.contains(dep_name) {
+                    if let Some(dep_pkg) = packages.iter().find(|p| &p.name == dep_name) {
+                        visit(dep_pkg, packages, package_names, visited, result);
+                    }
+                }
+            }
+
+            result.push(pkg);
+        }
+
+        for pkg in &self.packages {
+            visit(pkg, &self.packages, &package_names, &mut visited, &mut result);
+        }
+
+        result
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -512,6 +712,36 @@ packages:
         assert_eq!(patterns.len(), 2);
         assert_eq!(patterns[0], "packages/*");
         assert_eq!(patterns[1], "apps/*");
+    }
+
+    #[test]
+    fn test_workspace_filter_exact_match() {
+        let filter = WorkspaceFilter::new(vec!["@test/core".to_string()]);
+        assert!(filter.matches("@test/core"));
+        assert!(!filter.matches("@test/utils"));
+    }
+
+    #[test]
+    fn test_workspace_filter_wildcard() {
+        let filter = WorkspaceFilter::new(vec!["*".to_string()]);
+        assert!(filter.matches("@test/core"));
+        assert!(filter.matches("lodash"));
+    }
+
+    #[test]
+    fn test_workspace_filter_scope_wildcard() {
+        let filter = WorkspaceFilter::new(vec!["@test/*".to_string()]);
+        assert!(filter.matches("@test/core"));
+        assert!(filter.matches("@test/utils"));
+        assert!(!filter.matches("@other/core"));
+    }
+
+    #[test]
+    fn test_workspace_filter_suffix() {
+        let filter = WorkspaceFilter::new(vec!["*-utils".to_string()]);
+        assert!(filter.matches("string-utils"));
+        assert!(filter.matches("@test/array-utils"));
+        assert!(!filter.matches("utils-core"));
     }
 }
 

@@ -643,8 +643,8 @@ mod prop_tests {
                     baseline_size += sk.len() + sv.len();
                 }
             }
-            for gen in &config.generators {
-                baseline_size += gen.prefix.len() + gen.property.len() + gen.unit.len() + 4; // 4 for f32
+            for generator in &config.generators {
+                baseline_size += generator.prefix.len() + generator.property.len() + generator.unit.len() + 4; // 4 for f32
             }
             for (k, v) in &config.screens {
                 baseline_size += k.len() + v.len();

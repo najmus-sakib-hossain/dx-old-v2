@@ -89,6 +89,9 @@
 /// Cache management for API responses and font metadata.
 pub mod cache;
 
+/// Figlet fonts for ASCII art text rendering in CLI applications.
+pub mod figlet;
+
 /// CDN URL generation for font preview and usage.
 pub mod cdn;
 

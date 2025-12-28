@@ -106,6 +106,8 @@ pub struct PackageInfo {
     pub content_hash: ContentHash,
     pub dependencies: Vec<(String, Version)>,
     pub url: String,
+    /// SHA-512 integrity hash (SRI format: sha512-base64)
+    pub integrity: Option<String>,
 }
 
 impl DxlLock {
@@ -444,12 +446,32 @@ impl DxlLock {
             String::new()
         };
 
+        // Read integrity hash if present
+        let integrity = if entry.integrity_offset > 0 {
+            // Integrity is stored as a fixed-size field after the URL
+            // Format: sha512-<base64>
+            let integrity_start = self.header.metadata_offset as usize + entry.integrity_offset as usize;
+            // SHA-512 base64 is 88 chars + "sha512-" prefix = 95 chars max
+            let integrity_len = 95;
+            if integrity_start + integrity_len <= self.mmap.len() {
+                let bytes = &self.mmap[integrity_start..integrity_start + integrity_len];
+                // Find null terminator or end
+                let end = bytes.iter().position(|&b| b == 0).unwrap_or(integrity_len);
+                String::from_utf8(bytes[..end].to_vec()).ok()
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         Ok(PackageInfo {
             name: name.to_string(),
             version,
             content_hash: entry.content_hash,
             dependencies: Vec::new(), // Lazy load if needed
             url,
+            integrity,
         })
     }
 }
@@ -472,6 +494,19 @@ impl DxlBuilder {
         dependencies: Vec<(String, Version)>,
         url: String,
     ) -> Result<()> {
+        self.add_package_with_integrity(name, version, content_hash, dependencies, url, None)
+    }
+
+    /// Add package to lock file with integrity hash
+    pub fn add_package_with_integrity(
+        &mut self,
+        name: String,
+        version: Version,
+        content_hash: ContentHash,
+        dependencies: Vec<(String, Version)>,
+        url: String,
+        integrity: Option<String>,
+    ) -> Result<()> {
         let name_hash = xxhash64(name.as_bytes());
 
         let data = PackageData {
@@ -480,11 +515,29 @@ impl DxlBuilder {
             content_hash,
             dependencies,
             url,
-            integrity: String::new(),
+            integrity: integrity.unwrap_or_default(),
         };
 
         self.packages.insert(name_hash, data);
         Ok(())
+    }
+
+    /// Calculate SHA-512 integrity hash for package data
+    pub fn calculate_integrity(data: &[u8]) -> String {
+        use sha2::{Sha512, Digest};
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        
+        let mut hasher = Sha512::new();
+        hasher.update(data);
+        let hash = hasher.finalize();
+        let encoded = STANDARD.encode(&hash);
+        format!("sha512-{}", encoded)
+    }
+
+    /// Verify integrity hash matches data
+    pub fn verify_integrity(data: &[u8], expected: &str) -> bool {
+        let calculated = Self::calculate_integrity(data);
+        calculated == expected
     }
 
     /// Write lock file to disk (atomic write-rename)

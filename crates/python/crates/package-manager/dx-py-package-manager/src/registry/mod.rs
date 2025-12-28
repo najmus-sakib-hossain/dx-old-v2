@@ -3,6 +3,13 @@
 //! Provides HTTP client for fetching package metadata and downloading packages
 //! from PyPI and compatible registries.
 
+pub mod private;
+
+pub use private::{
+    CredentialProvider, EnvironmentCredentialProvider, NetrcCredentialProvider,
+    RegistryConfig, RegistryCredentials, RegistryManager, SslConfig,
+};
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

@@ -19,9 +19,9 @@ pub use cache::GlobalCache;
 pub use converter::{DppBuilder, WheelFile};
 pub use download::{DownloadManager, DownloadRequest, DownloadResult, compute_sha256, verify_sha256};
 pub use formats::{DplBuilder, DplLockFile, DppPackage};
-pub use installer::{InstallPackage, InstallFile, InstallResult, InstallStrategy, Installer, WheelInstaller, InstalledPackage, RecordEntry};
+pub use installer::{InstallPackage, InstallFile, InstallResult, InstallStrategy, Installer, WheelInstaller, InstalledPackage, RecordEntry, EditableInstall, EditableInstaller};
 pub use publish::{PublishClient, UploadResult, DEFAULT_REPOSITORY_URL, TEST_PYPI_URL};
-pub use registry::{PyPiClient, AsyncPyPiClient, PyPiPackageInfo, DependencySpec, ReleaseFile, FileDigests, PackageInfo};
+pub use registry::{PyPiClient, AsyncPyPiClient, PyPiPackageInfo, DependencySpec, ReleaseFile, FileDigests, PackageInfo, RegistryManager, RegistryConfig, RegistryCredentials, SslConfig, CredentialProvider, EnvironmentCredentialProvider, NetrcCredentialProvider};
 pub use resolver::{
     ConflictExplanation, Dependency, HintCache, InMemoryProvider, PubGrubResolver, PyPiResolver,
     Resolution, ResolvedPackage, Resolver, ResolutionSnapshot, SemanticVersion, VersionConstraint,

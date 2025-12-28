@@ -69,12 +69,16 @@ enum Commands {
     /// 
     /// Resolves the package version, adds it to package.json, and installs it.
     Add {
-        /// Package name with optional version (e.g., react, lodash@^4.17.0)
-        package: String,
+        /// Package names with optional version (e.g., react, lodash@^4.17.0)
+        packages: Vec<String>,
 
         /// Add to devDependencies instead of dependencies
         #[arg(short = 'D', long)]
         dev: bool,
+
+        /// Add to global packages
+        #[arg(short = 'g', long)]
+        global: bool,
     },
     /// Remove a package from dependencies
     /// 
@@ -98,6 +102,10 @@ enum Commands {
         /// Depth of dependency tree to show (0 = direct deps only)
         #[arg(short, long, default_value = "0")]
         depth: usize,
+
+        /// List global packages
+        #[arg(short = 'g', long)]
+        global: bool,
     },
     /// Show packages with newer versions available
     /// 
@@ -107,6 +115,43 @@ enum Commands {
     /// 
     /// Scans dependencies against known vulnerability databases.
     Audit,
+    /// Run a script from package.json
+    /// 
+    /// Executes the specified script with pre/post hooks.
+    Run {
+        /// Script name to run
+        script: String,
+
+        /// Arguments to pass to the script
+        #[arg(trailing_var_arg = true)]
+        args: Vec<String>,
+
+        /// Filter packages in workspace (e.g., "@scope/*")
+        #[arg(long)]
+        filter: Option<String>,
+    },
+    /// Execute a command with node_modules/.bin in PATH
+    /// 
+    /// Runs a command with local binaries available.
+    Exec {
+        /// Command to execute
+        command: String,
+
+        /// Arguments to pass to the command
+        #[arg(trailing_var_arg = true)]
+        args: Vec<String>,
+    },
+    /// Download and execute a package without installing
+    /// 
+    /// Similar to npx - downloads and runs a package temporarily.
+    Dlx {
+        /// Package to run (e.g., typescript, create-react-app@latest)
+        package: String,
+
+        /// Arguments to pass to the package
+        #[arg(trailing_var_arg = true)]
+        args: Vec<String>,
+    },
     /// Run performance benchmark
     Benchmark {
         /// Number of benchmark runs
@@ -152,8 +197,16 @@ async fn main() -> Result<()> {
                 println!("   Use: dx benchmark --v3 --runs 3");
             }
         }
-        Commands::Add { package, dev } => {
-            commands::add::run(&package, dev, cli.verbose).await?;
+        Commands::Add { packages, dev, global } => {
+            if global {
+                println!("⚠️  Global installation not yet implemented");
+                println!("   Use: npm install -g {} for now", packages.join(" "));
+            } else {
+                // Handle multiple packages
+                for package in &packages {
+                    commands::add::run(package, dev, cli.verbose).await?;
+                }
+            }
         }
         Commands::Remove { package } => {
             commands::remove::run(&package, cli.verbose).await?;
@@ -161,14 +214,27 @@ async fn main() -> Result<()> {
         Commands::Update { package } => {
             commands::update::run(package.as_deref(), cli.verbose).await?;
         }
-        Commands::List { depth } => {
-            commands::list::run(depth, cli.verbose).await?;
+        Commands::List { depth, global } => {
+            if global {
+                println!("⚠️  Global package listing not yet implemented");
+            } else {
+                commands::list::run(depth, cli.verbose).await?;
+            }
         }
         Commands::Outdated => {
             commands::outdated::run(cli.verbose).await?;
         }
         Commands::Audit => {
             commands::audit::run(cli.verbose).await?;
+        }
+        Commands::Run { script, args, filter } => {
+            commands::run::run(&script, &args, filter.as_deref(), cli.verbose).await?;
+        }
+        Commands::Exec { command, args } => {
+            commands::exec::run(&command, &args, cli.verbose).await?;
+        }
+        Commands::Dlx { package, args } => {
+            commands::dlx::run(&package, &args, cli.verbose).await?;
         }
         Commands::Version => {
             println!("dx v3.0.0 (Binary Dawn Edition)");

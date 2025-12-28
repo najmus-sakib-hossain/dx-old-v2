@@ -3,6 +3,10 @@
 //! Installs DPP packages to site-packages using hard links when possible,
 //! falling back to copy when hard links aren't supported (e.g., cross-filesystem).
 
+pub mod editable;
+
+pub use editable::{EditableInstall, EditableInstaller};
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

@@ -178,14 +178,21 @@ impl BinaryDawnWriter {
     /// - Header (12 bytes)
     /// - Entries (variable: varint ID + 4-byte offset + 2-byte length)
     /// - String table (concatenated CSS)
+    ///
+    /// Note: Entries are automatically sorted by ID to enable binary search
+    /// in the reader. This ensures O(log n) lookup performance.
     pub fn build(&self) -> Vec<u8> {
         let mut buffer = Vec::new();
+
+        // Sort entries by ID for binary search compatibility
+        let mut sorted_entries = self.entries.clone();
+        sorted_entries.sort_by_key(|(id, _)| *id);
 
         // Build string table and collect offsets
         let mut string_table = Vec::new();
         let mut entry_data: Vec<(u16, u32, u16)> = Vec::new();
 
-        for (id, css) in &self.entries {
+        for (id, css) in &sorted_entries {
             let offset = string_table.len() as u32;
             let len = css.len() as u16;
             string_table.extend_from_slice(css.as_bytes());
@@ -196,7 +203,7 @@ impl BinaryDawnWriter {
         let checksum = seahash::hash(&string_table) as u32;
 
         // Write header
-        let header = BinaryDawnHeader::new(self.entries.len() as u16, checksum);
+        let header = BinaryDawnHeader::new(sorted_entries.len() as u16, checksum);
         buffer.extend_from_slice(&header.to_bytes());
 
         // Write entries with varint IDs
@@ -303,9 +310,14 @@ impl<'a> BinaryDawnReader<'a> {
     }
 
     /// Zero-copy lookup of CSS by ID using binary search.
+    ///
+    /// This method uses binary search for O(log n) lookup performance.
+    /// Requires entries to be sorted by ID (guaranteed by BinaryDawnWriter).
     pub fn get_css(&self, id: u16) -> Option<&'a str> {
-        // Binary search for the ID
-        let idx = self.entries.iter().position(|e| e.id == id)?;
+        // Binary search for the ID using binary_search_by_key
+        let idx = self.entries
+            .binary_search_by_key(&id, |e| e.id)
+            .ok()?;
         self.get_css_by_index(idx)
     }
 
@@ -625,6 +637,73 @@ mod prop_tests {
                     "Failed to retrieve CSS for ID {}",
                     id
                 );
+            }
+        }
+
+        /// Feature: dx-style-extension-enhancements, Property 8: Binary Search Correctness
+        /// *For any* Binary Dawn file with sorted entries, looking up an ID that exists
+        /// SHALL return the correct CSS, and looking up an ID that doesn't exist SHALL return None.
+        /// **Validates: Requirements 7.1, 7.2**
+        #[test]
+        fn prop_binary_search_correctness(entries in arb_style_entries()) {
+            let mut writer = BinaryDawnWriter::new();
+            for (id, css) in &entries {
+                writer.add_style(*id, css);
+            }
+            let data = writer.build();
+            let reader = BinaryDawnReader::new(&data).unwrap();
+
+            // Collect all IDs that were added
+            let existing_ids: std::collections::HashSet<u16> = entries.iter().map(|(id, _)| *id).collect();
+
+            // Test that existing IDs return correct CSS
+            for (id, css) in &entries {
+                let result = reader.get_css(*id);
+                prop_assert_eq!(
+                    result, Some(css.as_str()),
+                    "Binary search should find existing ID {} with correct CSS",
+                    id
+                );
+            }
+
+            // Test that non-existing IDs return None
+            for test_id in 0u16..100 {
+                if !existing_ids.contains(&test_id) {
+                    let result = reader.get_css(test_id);
+                    prop_assert_eq!(
+                        result, None,
+                        "Binary search should return None for non-existing ID {}",
+                        test_id
+                    );
+                }
+            }
+        }
+
+        /// Feature: dx-style-extension-enhancements, Property 9: Entry Sorting Guarantee
+        /// *For any* set of entries added to BinaryDawnWriter in any order,
+        /// the built binary SHALL have entries sorted by ID.
+        /// **Validates: Requirements 7.3, 7.4**
+        #[test]
+        fn prop_entry_sorting_guarantee(entries in arb_style_entries()) {
+            let mut writer = BinaryDawnWriter::new();
+            for (id, css) in &entries {
+                writer.add_style(*id, css);
+            }
+            let data = writer.build();
+            let reader = BinaryDawnReader::new(&data).unwrap();
+
+            // Verify entries are sorted by ID
+            let mut prev_id: Option<u16> = None;
+            for i in 0..reader.entry_count() {
+                let entry = reader.get_entry(i).unwrap();
+                if let Some(prev) = prev_id {
+                    prop_assert!(
+                        entry.id >= prev,
+                        "Entries not sorted: ID {} at index {} should be >= previous ID {}",
+                        entry.id, i, prev
+                    );
+                }
+                prev_id = Some(entry.id);
             }
         }
     }

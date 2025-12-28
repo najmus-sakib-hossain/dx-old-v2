@@ -6,6 +6,10 @@
 use bytemuck::{Pod, Zeroable};
 use std::time::Duration;
 
+pub mod mock;
+
+pub use mock::{Jest, MockFunction, MockValue, MockCall, Spy, FakeTimers, ModuleMockRegistry};
+
 /// Magic bytes for DX Test Layout format
 pub const DXTL_MAGIC: [u8; 4] = *b"DXTL";
 

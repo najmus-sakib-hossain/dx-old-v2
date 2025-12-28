@@ -6,43 +6,43 @@ This implementation plan covers the enhancement of the DX VS Code extension with
 
 ## Tasks
 
-- [ ] 1. Relocate Figlet Fonts to dx-font Crate
-  - [ ] 1.1 Create figlet/ directory in crates/font
+- [x] 1. Relocate Figlet Fonts to dx-font Crate
+  - [x] 1.1 Create figlet/ directory in crates/font
     - Create `crates/font/figlet/` directory structure
     - _Requirements: 1.2_
-  - [ ] 1.2 Move all .dx font files from crates/style/fonts to crates/font/figlet
+  - [x] 1.2 Move all .dx font files from crates/style/fonts to crates/font/figlet
     - Copy all 400+ .dx font files
     - Verify file count matches original
     - _Requirements: 1.2, 1.4_
-  - [ ] 1.3 Write property test for font migration integrity
+  - [x] 1.3 Write property test for font migration integrity
     - **Property 1: Font Migration Integrity**
     - **Validates: Requirements 1.4**
-  - [ ] 1.4 Add README.md documenting figlet fonts purpose and future usage
+  - [x] 1.4 Add README.md documenting figlet fonts purpose and future usage
     - Document that these are CLI figlet fonts for ASCII art text rendering
     - Note future integration plans with dx-font crate
     - _Requirements: 1.3_
-  - [ ] 1.5 Remove fonts/ directory from crates/style
+  - [x] 1.5 Remove fonts/ directory from crates/style
     - Delete the empty fonts/ directory after migration
     - _Requirements: 1.1_
 
-- [ ] 2. Checkpoint - Verify font migration
+- [x] 2. Checkpoint - Verify font migration
   - Ensure all font files are migrated correctly
   - Verify crates/style/fonts no longer exists
   - Ask the user if questions arise
 
-- [ ] 3. Fix BinaryDawnReader Binary Search
-  - [ ] 3.1 Update BinaryDawnWriter to sort entries by ID before building
+- [-] 3. Fix BinaryDawnReader Binary Search
+  - [x] 3.1 Update BinaryDawnWriter to sort entries by ID before building
     - Modify `build()` method to sort entries by ID
     - Ensure deterministic output for same input
     - _Requirements: 7.3, 7.4_
-  - [ ] 3.2 Update BinaryDawnReader::get_css() to use binary_search_by_key
+  - [x] 3.2 Update BinaryDawnReader::get_css() to use binary_search_by_key
     - Replace `.position()` with `.binary_search_by_key()`
     - Handle the Result type correctly
     - _Requirements: 7.1, 7.2_
-  - [ ] 3.3 Write property test for binary search correctness
+  - [x] 3.3 Write property test for binary search correctness
     - **Property 8: Binary Search Correctness**
     - **Validates: Requirements 7.1, 7.2**
-  - [ ] 3.4 Write property test for entry sorting guarantee
+  - [x] 3.4 Write property test for entry sorting guarantee
     - **Property 9: Entry Sorting Guarantee**
     - **Validates: Requirements 7.3, 7.4**
 

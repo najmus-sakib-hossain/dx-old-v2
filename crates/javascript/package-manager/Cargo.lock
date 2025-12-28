@@ -683,6 +683,7 @@ dependencies = [
  "chrono",
  "clap",
  "console",
+ "dirs",
  "dx-pkg-audit",
  "dx-pkg-cache",
  "dx-pkg-compat",
@@ -700,6 +701,7 @@ dependencies = [
  "dx-pkg-registry-index",
  "dx-pkg-resolve",
  "dx-pkg-store",
+ "dx-pkg-workspace",
  "flate2",
  "futures",
  "indicatif",
@@ -875,9 +877,11 @@ dependencies = [
 name = "dx-pkg-lock"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "bytemuck",
  "dx-pkg-core",
  "memmap2",
+ "sha2",
  "tempfile",
  "thiserror 2.0.17",
 ]
