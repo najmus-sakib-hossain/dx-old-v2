@@ -104,6 +104,23 @@ impl EntangledHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+    
+    // Global counter for unique test names
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+    
+    fn create_test_region() -> (Arc<SharedMemoryRegion>, String) {
+        let counter = TEST_COUNTER.fetch_add(1, AtomicOrdering::SeqCst);
+        let name = format!("test_handle_{}_{}", std::process::id(), counter);
+        let region = Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap());
+        (region, name)
+    }
+    
+    fn cleanup_region(name: &str) {
+        let temp_dir = std::env::temp_dir();
+        let path = temp_dir.join("dx-py-entangled").join(format!("{}.shm", name));
+        let _ = std::fs::remove_file(path);
+    }
     
     #[test]
     fn test_handle_roundtrip() {
@@ -127,8 +144,7 @@ mod tests {
     
     #[test]
     fn test_handle_from_object() {
-        let name = format!("test_handle_{}", std::process::id());
-        let region = Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap());
+        let (region, name) = create_test_region();
         
         let obj = EntangledObject::create(
             region.clone(),
@@ -143,5 +159,9 @@ mod tests {
         assert_eq!(handle.offset, obj.offset());
         assert_eq!(handle.type_info, TypeInfo::Bytes as u8);
         assert_eq!(handle.size, 4);
+        
+        drop(obj);
+        drop(region);
+        cleanup_region(&name);
     }
 }

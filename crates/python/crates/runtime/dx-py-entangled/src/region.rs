@@ -231,10 +231,25 @@ impl Drop for SharedMemoryRegion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+    
+    // Global counter for unique test names
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+    
+    fn unique_name(prefix: &str) -> String {
+        let counter = TEST_COUNTER.fetch_add(1, AtomicOrdering::SeqCst);
+        format!("{}_{}_{}", prefix, std::process::id(), counter)
+    }
+    
+    fn cleanup_region(name: &str) {
+        let temp_dir = std::env::temp_dir();
+        let path = temp_dir.join("dx-py-entangled").join(format!("{}.shm", name));
+        let _ = std::fs::remove_file(path);
+    }
     
     #[test]
     fn test_create_region() {
-        let name = format!("test_create_{}", std::process::id());
+        let name = unique_name("test_create");
         let region = SharedMemoryRegion::create(&name, DEFAULT_SIZE).unwrap();
         
         assert_eq!(region.name(), name);
@@ -242,12 +257,14 @@ mod tests {
         assert_eq!(region.object_count(), 0);
         
         // Cleanup
-        std::fs::remove_file(region.path.clone()).ok();
+        let path = region.path.clone();
+        drop(region);
+        std::fs::remove_file(path).ok();
     }
     
     #[test]
     fn test_allocate_and_write() {
-        let name = format!("test_alloc_{}", std::process::id());
+        let name = unique_name("test_alloc");
         let region = SharedMemoryRegion::create(&name, DEFAULT_SIZE).unwrap();
         
         let offset = region.allocate(100, 8).unwrap();
@@ -260,12 +277,14 @@ mod tests {
         assert_eq!(read_back, &data[..]);
         
         // Cleanup
-        std::fs::remove_file(region.path.clone()).ok();
+        let path = region.path.clone();
+        drop(region);
+        std::fs::remove_file(path).ok();
     }
     
     #[test]
     fn test_open_existing() {
-        let name = format!("test_open_{}", std::process::id());
+        let name = unique_name("test_open");
         
         let path = {
             let region = SharedMemoryRegion::create(&name, DEFAULT_SIZE).unwrap();
@@ -279,12 +298,13 @@ mod tests {
         assert_eq!(region.object_count(), 1);
         
         // Cleanup
+        drop(region);
         std::fs::remove_file(path).ok();
     }
     
     #[test]
     fn test_alignment() {
-        let name = format!("test_align_{}", std::process::id());
+        let name = unique_name("test_align");
         let region = SharedMemoryRegion::create(&name, DEFAULT_SIZE).unwrap();
         
         let off1 = region.allocate(10, 8).unwrap();
@@ -296,6 +316,8 @@ mod tests {
         assert_eq!(off3 % 32, 0);
         
         // Cleanup
-        std::fs::remove_file(region.path.clone()).ok();
+        let path = region.path.clone();
+        drop(region);
+        std::fs::remove_file(path).ok();
     }
 }

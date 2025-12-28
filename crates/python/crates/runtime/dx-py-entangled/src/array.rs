@@ -257,19 +257,31 @@ impl EntangledArray {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
     
-    fn create_test_region() -> Arc<SharedMemoryRegion> {
-        let name = format!("test_array_{}", std::process::id());
-        Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap())
+    // Global counter for unique test names
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+    
+    fn create_test_region() -> (Arc<SharedMemoryRegion>, String) {
+        let counter = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let name = format!("test_array_{}_{}", std::process::id(), counter);
+        let region = Arc::new(SharedMemoryRegion::create(&name, 1024 * 1024).unwrap());
+        (region, name)
+    }
+    
+    fn cleanup_region(name: &str) {
+        let temp_dir = std::env::temp_dir();
+        let path = temp_dir.join("dx-py-entangled").join(format!("{}.shm", name));
+        let _ = std::fs::remove_file(path);
     }
     
     #[test]
     fn test_create_f64_array() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         let shape = vec![2, 3];
         
-        let arr = EntangledArray::from_f64(region, &data, &shape).unwrap();
+        let arr = EntangledArray::from_f64(region.clone(), &data, &shape).unwrap();
         
         assert_eq!(arr.shape(), &[2, 3]);
         assert_eq!(arr.len(), 6);
@@ -278,15 +290,19 @@ mod tests {
         
         let slice = arr.as_f64_slice().unwrap();
         assert_eq!(slice, &data[..]);
+        
+        drop(arr);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_create_i64_array() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![1i64, 2, 3, 4];
         let shape = vec![4];
         
-        let arr = EntangledArray::from_i64(region, &data, &shape).unwrap();
+        let arr = EntangledArray::from_i64(region.clone(), &data, &shape).unwrap();
         
         assert_eq!(arr.shape(), &[4]);
         assert_eq!(arr.len(), 4);
@@ -294,43 +310,60 @@ mod tests {
         
         let slice = arr.as_i64_slice().unwrap();
         assert_eq!(slice, &data[..]);
+        
+        drop(arr);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_add_scalar() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![1.0, 2.0, 3.0];
         
-        let arr = EntangledArray::from_f64(region, &data, &[3]).unwrap();
+        let arr = EntangledArray::from_f64(region.clone(), &data, &[3]).unwrap();
         arr.add_scalar_f64(10.0).unwrap();
         
         let slice = arr.as_f64_slice().unwrap();
         assert_eq!(slice, &[11.0, 12.0, 13.0]);
+        
+        drop(arr);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_mul_scalar() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![2.0, 3.0, 4.0];
         
-        let arr = EntangledArray::from_f64(region, &data, &[3]).unwrap();
+        let arr = EntangledArray::from_f64(region.clone(), &data, &[3]).unwrap();
         arr.mul_scalar_f64(2.0).unwrap();
         
         let slice = arr.as_f64_slice().unwrap();
         assert_eq!(slice, &[4.0, 6.0, 8.0]);
+        
+        drop(arr);
+        drop(region);
+        cleanup_region(&name);
     }
     
     #[test]
     fn test_handle_roundtrip() {
-        let region = create_test_region();
+        let (region, name) = create_test_region();
         let data = vec![1.0, 2.0, 3.0, 4.0];
         
         let arr = EntangledArray::from_f64(region.clone(), &data, &[2, 2]).unwrap();
         let handle = arr.get_handle();
         
-        let arr2 = EntangledArray::open(region, handle.offset).unwrap();
+        let arr2 = EntangledArray::open(region.clone(), handle.offset).unwrap();
         
         assert_eq!(arr2.shape(), arr.shape());
         assert_eq!(arr2.as_f64_slice().unwrap(), arr.as_f64_slice().unwrap());
+        
+        drop(arr);
+        drop(arr2);
+        drop(region);
+        cleanup_region(&name);
     }
 }
