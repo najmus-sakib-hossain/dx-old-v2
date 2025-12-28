@@ -89,7 +89,15 @@ impl OptimizationPipeline {
                         | TypedInstruction::CreateFunction { dest, .. }
                         | TypedInstruction::CreateArray { dest, .. }
                         | TypedInstruction::CreateObject { dest, .. }
+                        | TypedInstruction::CreateGenerator { dest, .. }
+                        | TypedInstruction::GeneratorNext { dest, .. }
+                        | TypedInstruction::CreatePromise { dest, .. }
+                        | TypedInstruction::CreateAsyncFunction { dest, .. }
                         | TypedInstruction::Allocate { dest, .. } => used_locals.contains(dest),
+
+                        // Generator/async instructions that define locals
+                        TypedInstruction::GeneratorYield { dest, .. }
+                        | TypedInstruction::Await { dest, .. } => used_locals.contains(dest),
 
                         // Always keep side-effecting instructions
                         TypedInstruction::Call { .. }
@@ -103,7 +111,10 @@ impl OptimizationPipeline {
                         | TypedInstruction::ArrayPush { .. }
                         | TypedInstruction::Throw { .. }
                         | TypedInstruction::SetupExceptionHandler { .. }
-                        | TypedInstruction::ClearExceptionHandler => true,
+                        | TypedInstruction::ClearExceptionHandler
+                        | TypedInstruction::GeneratorReturn { .. }
+                        | TypedInstruction::PromiseResolve { .. }
+                        | TypedInstruction::PromiseReject { .. } => true,
                     }
                 });
             }

@@ -207,6 +207,64 @@ pub enum TypedInstruction {
         callee: LocalId,
         args: LocalId, // Array of arguments
     },
+
+    /// Generator yield - suspend execution and return value
+    GeneratorYield {
+        dest: LocalId,
+        value: LocalId,
+        resume_block: BlockId,
+    },
+
+    /// Generator return - complete the generator
+    GeneratorReturn {
+        value: Option<LocalId>,
+    },
+
+    /// Create a generator object from a generator function
+    CreateGenerator {
+        dest: LocalId,
+        function_id: FunctionId,
+        captured_vars: Vec<LocalId>,
+    },
+
+    /// Get the next value from a generator
+    GeneratorNext {
+        dest: LocalId,
+        generator: LocalId,
+        send_value: Option<LocalId>,
+    },
+
+    /// Create a Promise
+    CreatePromise {
+        dest: LocalId,
+    },
+
+    /// Resolve a Promise with a value
+    PromiseResolve {
+        promise: LocalId,
+        value: LocalId,
+    },
+
+    /// Reject a Promise with a reason
+    PromiseReject {
+        promise: LocalId,
+        reason: LocalId,
+    },
+
+    /// Await a Promise - suspend until resolved
+    Await {
+        dest: LocalId,
+        promise: LocalId,
+        resume_block: BlockId,
+        reject_block: BlockId,
+    },
+
+    /// Create an async function wrapper
+    CreateAsyncFunction {
+        dest: LocalId,
+        function_id: FunctionId,
+        captured_vars: Vec<LocalId>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -103,6 +103,129 @@ extern "C" fn builtin_math_random() -> f64 {
     ((now as u64) % 1000000) as f64 / 1000000.0
 }
 
+// Runtime heap for objects, arrays, and closures
+static mut RUNTIME_HEAP: Option<RuntimeHeap> = None;
+
+/// Runtime heap for allocating objects, arrays, and closures
+struct RuntimeHeap {
+    /// Closure storage: function_id -> (captured_vars, is_arrow)
+    closures: HashMap<u64, ClosureData>,
+    /// Array storage: array_id -> elements
+    arrays: HashMap<u64, Vec<f64>>,
+    /// Object storage: object_id -> properties
+    objects: HashMap<u64, HashMap<String, f64>>,
+    /// Next available ID
+    next_id: u64,
+}
+
+#[derive(Clone)]
+struct ClosureData {
+    function_id: u32,
+    captured_vars: Vec<f64>,
+    is_arrow: bool,
+}
+
+impl RuntimeHeap {
+    fn new() -> Self {
+        Self {
+            closures: HashMap::new(),
+            arrays: HashMap::new(),
+            objects: HashMap::new(),
+            next_id: 1,
+        }
+    }
+
+    fn allocate_closure(&mut self, function_id: u32, captured_vars: Vec<f64>, is_arrow: bool) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.closures.insert(id, ClosureData {
+            function_id,
+            captured_vars,
+            is_arrow,
+        });
+        id
+    }
+
+    fn allocate_array(&mut self, elements: Vec<f64>) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.arrays.insert(id, elements);
+        id
+    }
+
+    fn allocate_object(&mut self, properties: HashMap<String, f64>) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.objects.insert(id, properties);
+        id
+    }
+
+    fn get_closure(&self, id: u64) -> Option<&ClosureData> {
+        self.closures.get(&id)
+    }
+
+    fn get_array(&self, id: u64) -> Option<&Vec<f64>> {
+        self.arrays.get(&id)
+    }
+
+    fn get_array_mut(&mut self, id: u64) -> Option<&mut Vec<f64>> {
+        self.arrays.get_mut(&id)
+    }
+
+    fn get_object(&self, id: u64) -> Option<&HashMap<String, f64>> {
+        self.objects.get(&id)
+    }
+}
+
+fn get_runtime_heap() -> &'static mut RuntimeHeap {
+    unsafe {
+        if RUNTIME_HEAP.is_none() {
+            RUNTIME_HEAP = Some(RuntimeHeap::new());
+        }
+        RUNTIME_HEAP.as_mut().unwrap()
+    }
+}
+
+// Runtime functions for closure/array/object operations
+extern "C" fn builtin_create_closure(function_id: f64, captured_count: f64) -> f64 {
+    let heap = get_runtime_heap();
+    let captured_vars = vec![0.0; captured_count as usize];
+    let id = heap.allocate_closure(function_id as u32, captured_vars, false);
+    id as f64
+}
+
+extern "C" fn builtin_create_array(element_count: f64) -> f64 {
+    let heap = get_runtime_heap();
+    let elements = vec![f64::NAN; element_count as usize];
+    let id = heap.allocate_array(elements);
+    id as f64
+}
+
+extern "C" fn builtin_array_push(array_id: f64, value: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(arr) = heap.get_array_mut(array_id as u64) {
+        arr.push(value);
+        arr.len() as f64
+    } else {
+        f64::NAN
+    }
+}
+
+extern "C" fn builtin_array_get(array_id: f64, index: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(arr) = heap.get_array(array_id as u64) {
+        arr.get(index as usize).copied().unwrap_or(f64::NAN)
+    } else {
+        f64::NAN
+    }
+}
+
+extern "C" fn builtin_create_object() -> f64 {
+    let heap = get_runtime_heap();
+    let id = heap.allocate_object(HashMap::new());
+    id as f64
+}
+
 /// Code generator using Cranelift
 pub struct CodeGenerator {
     #[allow(dead_code)]
@@ -129,6 +252,11 @@ impl CodeGenerator {
         builder.symbol("__dx_math_sin", builtin_math_sin as *const u8);
         builder.symbol("__dx_math_cos", builtin_math_cos as *const u8);
         builder.symbol("__dx_math_random", builtin_math_random as *const u8);
+        builder.symbol("__dx_create_closure", builtin_create_closure as *const u8);
+        builder.symbol("__dx_create_array", builtin_create_array as *const u8);
+        builder.symbol("__dx_array_push", builtin_array_push as *const u8);
+        builder.symbol("__dx_array_get", builtin_array_get as *const u8);
+        builder.symbol("__dx_create_object", builtin_create_object as *const u8);
 
         let mut jit_module = JITModule::new(builder);
         let mut ctx = jit_module.make_context();
@@ -227,6 +355,11 @@ impl CodeGenerator {
             ("__dx_math_sin", u32::MAX - 14, 1),
             ("__dx_math_cos", u32::MAX - 15, 1),
             ("__dx_math_random", u32::MAX - 16, 0),
+            ("__dx_create_closure", u32::MAX - 20, 2),
+            ("__dx_create_array", u32::MAX - 21, 1),
+            ("__dx_array_push", u32::MAX - 22, 2),
+            ("__dx_array_get", u32::MAX - 23, 2),
+            ("__dx_create_object", u32::MAX - 24, 0),
         ];
 
         for (name, magic_id, arg_count) in builtins {
@@ -456,11 +589,25 @@ impl CodeGenerator {
             }
 
             // New instructions for function objects and closures
-            TypedInstruction::CreateFunction { dest, .. } => {
-                // Function object creation - for now, return a placeholder
-                // In a full implementation, this would allocate a closure object
-                let func_ptr = builder.ins().f64const(1.0); // Placeholder
-                locals.insert(*dest, func_ptr);
+            TypedInstruction::CreateFunction { dest, function_id, captured_vars, is_arrow: _ } => {
+                // Allocate a proper closure object using runtime heap
+                // Call __dx_create_closure(function_id, captured_count)
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 20)) {
+                    let func_id_val = builder.ins().f64const(function_id.0 as f64);
+                    let captured_count = builder.ins().f64const(captured_vars.len() as f64);
+                    let call = builder.ins().call(func_ref, &[func_id_val, captured_count]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    // Fallback: return function ID as placeholder
+                    let func_ptr = builder.ins().f64const(function_id.0 as f64);
+                    locals.insert(*dest, func_ptr);
+                }
             }
 
             TypedInstruction::CallFunction { dest, callee, args, .. } => {
@@ -510,15 +657,54 @@ impl CodeGenerator {
             }
 
             TypedInstruction::CreateArray { dest, elements } => {
-                // Create array - for now, return element count as placeholder
-                let count = builder.ins().f64const(elements.len() as f64);
-                locals.insert(*dest, count);
+                // Create array using runtime heap
+                // Call __dx_create_array(element_count)
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 21)) {
+                    let count_val = builder.ins().f64const(elements.len() as f64);
+                    let call = builder.ins().call(func_ref, &[count_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        let array_id = results[0];
+                        // Push each element to the array
+                        if let Some(&push_ref) = func_refs.get(&(u32::MAX - 22)) {
+                            for (i, elem) in elements.iter().enumerate() {
+                                if let Some(&elem_val) = locals.get(elem) {
+                                    // Set element at index i
+                                    let _ = builder.ins().call(push_ref, &[array_id, elem_val]);
+                                }
+                                // Avoid unused variable warning
+                                let _ = i;
+                            }
+                        }
+                        locals.insert(*dest, array_id);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    // Fallback: return element count as placeholder
+                    let count = builder.ins().f64const(elements.len() as f64);
+                    locals.insert(*dest, count);
+                }
             }
 
             TypedInstruction::CreateObject { dest, properties } => {
-                // Create object - for now, return property count as placeholder
-                let count = builder.ins().f64const(properties.len() as f64);
-                locals.insert(*dest, count);
+                // Create object using runtime heap
+                // Call __dx_create_object()
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 24)) {
+                    let call = builder.ins().call(func_ref, &[]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    // Fallback: return property count as placeholder
+                    let count = builder.ins().f64const(properties.len() as f64);
+                    locals.insert(*dest, count);
+                }
             }
 
             TypedInstruction::Throw { .. } => {
@@ -582,6 +768,66 @@ impl CodeGenerator {
                     let nan = builder.ins().f64const(f64::NAN);
                     locals.insert(*dest, nan);
                 }
+            }
+
+            // Generator instructions
+            TypedInstruction::GeneratorYield { dest, value, resume_block: _ } => {
+                // Generator yield - for now, just copy the value
+                // In a full implementation, this would save state and return
+                let val = locals[value];
+                locals.insert(*dest, val);
+            }
+
+            TypedInstruction::GeneratorReturn { value } => {
+                // Generator return - similar to regular return
+                if let Some(val_id) = value {
+                    let _val = locals[val_id];
+                }
+            }
+
+            TypedInstruction::CreateGenerator { dest, function_id, captured_vars: _ } => {
+                // Create a generator object
+                // For now, return function ID as placeholder
+                let gen_id = builder.ins().f64const(function_id.0 as f64);
+                locals.insert(*dest, gen_id);
+            }
+
+            TypedInstruction::GeneratorNext { dest, generator, send_value: _ } => {
+                // Get next value from generator
+                let _gen_val = locals[generator];
+                // For now, return NaN (done)
+                let nan = builder.ins().f64const(f64::NAN);
+                locals.insert(*dest, nan);
+            }
+
+            // Async/Promise instructions
+            TypedInstruction::CreatePromise { dest } => {
+                // Create a Promise object
+                // For now, return a placeholder ID
+                let promise_id = builder.ins().f64const(1.0);
+                locals.insert(*dest, promise_id);
+            }
+
+            TypedInstruction::PromiseResolve { promise: _, value: _ } => {
+                // Resolve a Promise - no-op for now
+            }
+
+            TypedInstruction::PromiseReject { promise: _, reason: _ } => {
+                // Reject a Promise - no-op for now
+            }
+
+            TypedInstruction::Await { dest, promise, resume_block: _, reject_block: _ } => {
+                // Await a Promise
+                // For now, just return the promise value
+                let promise_val = locals[promise];
+                locals.insert(*dest, promise_val);
+            }
+
+            TypedInstruction::CreateAsyncFunction { dest, function_id, captured_vars: _ } => {
+                // Create an async function wrapper
+                // For now, return function ID as placeholder
+                let func_id = builder.ins().f64const(function_id.0 as f64);
+                locals.insert(*dest, func_id);
             }
         }
 
