@@ -49,6 +49,37 @@ impl Promise {
             // Trigger catch callbacks
         }
     }
+
+    /// Check if the promise is settled (fulfilled or rejected)
+    pub fn is_settled(&self) -> bool {
+        !matches!(self.state, PromiseState::Pending)
+    }
+
+    /// Check if the promise is fulfilled
+    pub fn is_fulfilled(&self) -> bool {
+        matches!(self.state, PromiseState::Fulfilled(_))
+    }
+
+    /// Check if the promise is rejected
+    pub fn is_rejected(&self) -> bool {
+        matches!(self.state, PromiseState::Rejected(_))
+    }
+
+    /// Get the fulfilled value if available
+    pub fn get_value(&self) -> Option<&Value> {
+        match &self.state {
+            PromiseState::Fulfilled(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// Get the rejection reason if available
+    pub fn get_reason(&self) -> Option<&Value> {
+        match &self.state {
+            PromiseState::Rejected(r) => Some(r),
+            _ => None,
+        }
+    }
 }
 
 /// Task types
@@ -216,28 +247,168 @@ impl PromiseAPI {
         promise
     }
 
-    /// Promise.all(promises)
-    pub fn all(_promises: Vec<Promise>) -> Promise {
-        // TODO: Implement Promise.all
+    /// Promise.all(promises) - Resolve when all resolve, reject on first rejection
+    /// 
+    /// Returns a promise that:
+    /// - Resolves with an array of all values when all input promises resolve
+    /// - Rejects with the first rejection reason if any promise rejects
+    /// - Resolves immediately with empty array if input is empty
+    ///
+    /// This implementation works with already-settled promises.
+    pub fn all(promises: Vec<Promise>) -> Promise {
+        if promises.is_empty() {
+            return Self::resolve(Value::Array(vec![]));
+        }
+
+        let mut results = Vec::with_capacity(promises.len());
+
+        for promise in promises {
+            match promise.state {
+                PromiseState::Fulfilled(value) => {
+                    results.push(value);
+                }
+                PromiseState::Rejected(reason) => {
+                    // First rejection - reject the output promise
+                    return Self::reject(reason);
+                }
+                PromiseState::Pending => {
+                    // For pending promises, we return a pending promise
+                    // In a full async implementation, we'd track and wait
+                    return Promise::new();
+                }
+            }
+        }
+
+        // All promises fulfilled - resolve with array of results
+        Self::resolve(Value::Array(results))
+    }
+
+    /// Promise.race(promises) - Settle with first settled promise
+    ///
+    /// Returns a promise that settles as soon as any input promise settles,
+    /// with the value or reason from that promise.
+    pub fn race(promises: Vec<Promise>) -> Promise {
+        for promise in promises {
+            match promise.state {
+                PromiseState::Fulfilled(value) => {
+                    return Self::resolve(value);
+                }
+                PromiseState::Rejected(reason) => {
+                    return Self::reject(reason);
+                }
+                PromiseState::Pending => continue,
+            }
+        }
+        // No settled promises found - return pending
         Promise::new()
     }
 
-    /// Promise.race(promises)
-    pub fn race(_promises: Vec<Promise>) -> Promise {
-        // TODO: Implement Promise.race
-        Promise::new()
+    /// Promise.allSettled(promises) - Wait for all to settle
+    ///
+    /// Returns a promise that resolves after all input promises have settled,
+    /// with an array of objects describing each promise's outcome.
+    pub fn all_settled(promises: Vec<Promise>) -> Promise {
+        if promises.is_empty() {
+            return Self::resolve(Value::Array(vec![]));
+        }
+
+        let mut results = Vec::with_capacity(promises.len());
+        let mut has_pending = false;
+
+        for promise in promises {
+            match promise.state {
+                PromiseState::Fulfilled(value) => {
+                    // Create {status: "fulfilled", value: value}
+                    let mut obj = crate::value::object::Object::new();
+                    obj.set("status".to_string(), Value::String("fulfilled".to_string()));
+                    obj.set("value".to_string(), value);
+                    results.push(Value::Object(obj));
+                }
+                PromiseState::Rejected(reason) => {
+                    // Create {status: "rejected", reason: reason}
+                    let mut obj = crate::value::object::Object::new();
+                    obj.set("status".to_string(), Value::String("rejected".to_string()));
+                    obj.set("reason".to_string(), reason);
+                    results.push(Value::Object(obj));
+                }
+                PromiseState::Pending => {
+                    has_pending = true;
+                    // Add placeholder for pending promise
+                    let mut obj = crate::value::object::Object::new();
+                    obj.set("status".to_string(), Value::String("pending".to_string()));
+                    results.push(Value::Object(obj));
+                }
+            }
+        }
+
+        if has_pending {
+            // In a full async implementation, we'd wait for all to settle
+            // For now, return pending
+            Promise::new()
+        } else {
+            Self::resolve(Value::Array(results))
+        }
     }
 
-    /// Promise.allSettled(promises)
-    pub fn all_settled(_promises: Vec<Promise>) -> Promise {
-        // TODO: Implement Promise.allSettled
-        Promise::new()
+    /// Promise.any(promises) - Resolve with first fulfilled, reject if all reject
+    ///
+    /// Returns a promise that:
+    /// - Resolves with the first fulfilled value
+    /// - Rejects with an AggregateError if all promises reject
+    pub fn any(promises: Vec<Promise>) -> Promise {
+        if promises.is_empty() {
+            // Reject with AggregateError for empty input
+            let mut obj = crate::value::object::Object::new();
+            obj.set("name".to_string(), Value::String("AggregateError".to_string()));
+            obj.set("message".to_string(), Value::String("All promises were rejected".to_string()));
+            obj.set("errors".to_string(), Value::Array(vec![]));
+            return Self::reject(Value::Object(obj));
+        }
+
+        let mut errors = Vec::with_capacity(promises.len());
+        let mut has_pending = false;
+
+        for promise in promises {
+            match promise.state {
+                PromiseState::Fulfilled(value) => {
+                    // First fulfillment wins
+                    return Self::resolve(value);
+                }
+                PromiseState::Rejected(reason) => {
+                    errors.push(reason);
+                }
+                PromiseState::Pending => {
+                    has_pending = true;
+                }
+            }
+        }
+
+        if has_pending {
+            // Some promises still pending - return pending
+            Promise::new()
+        } else {
+            // All promises rejected - create AggregateError
+            let mut obj = crate::value::object::Object::new();
+            obj.set("name".to_string(), Value::String("AggregateError".to_string()));
+            obj.set("message".to_string(), Value::String("All promises were rejected".to_string()));
+            obj.set("errors".to_string(), Value::Array(errors));
+            Self::reject(Value::Object(obj))
+        }
     }
 
-    /// Promise.any(promises)
-    pub fn any(_promises: Vec<Promise>) -> Promise {
-        // TODO: Implement Promise.any
-        Promise::new()
+    /// Check if all promises in a collection are settled
+    pub fn all_settled_check(promises: &[Promise]) -> bool {
+        promises.iter().all(|p| p.is_settled())
+    }
+
+    /// Get the first settled promise from a collection
+    pub fn first_settled(promises: &[Promise]) -> Option<&Promise> {
+        promises.iter().find(|p| p.is_settled())
+    }
+
+    /// Get the first fulfilled promise from a collection
+    pub fn first_fulfilled(promises: &[Promise]) -> Option<&Promise> {
+        promises.iter().find(|p| p.is_fulfilled())
     }
 }
 
@@ -268,5 +439,170 @@ impl TimerAPI {
     /// setImmediate(callback)
     pub fn set_immediate(event_loop: &mut EventLoop, callback: impl FnOnce() + Send + 'static) {
         event_loop.queue_macrotask(callback);
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_promise_resolve() {
+        let promise = PromiseAPI::resolve(Value::Number(42.0));
+        assert!(promise.is_fulfilled());
+        assert_eq!(promise.get_value(), Some(&Value::Number(42.0)));
+    }
+
+    #[test]
+    fn test_promise_reject() {
+        let promise = PromiseAPI::reject(Value::String("error".to_string()));
+        assert!(promise.is_rejected());
+        assert_eq!(promise.get_reason(), Some(&Value::String("error".to_string())));
+    }
+
+    #[test]
+    fn test_promise_all_empty() {
+        let result = PromiseAPI::all(vec![]);
+        assert!(result.is_fulfilled());
+        if let Some(Value::Array(arr)) = result.get_value() {
+            assert!(arr.is_empty());
+        } else {
+            panic!("Expected empty array");
+        }
+    }
+
+    #[test]
+    fn test_promise_all_fulfilled() {
+        let promises = vec![
+            PromiseAPI::resolve(Value::Number(1.0)),
+            PromiseAPI::resolve(Value::Number(2.0)),
+            PromiseAPI::resolve(Value::Number(3.0)),
+        ];
+        let result = PromiseAPI::all(promises);
+        assert!(result.is_fulfilled());
+        if let Some(Value::Array(arr)) = result.get_value() {
+            assert_eq!(arr.len(), 3);
+            assert_eq!(arr[0], Value::Number(1.0));
+            assert_eq!(arr[1], Value::Number(2.0));
+            assert_eq!(arr[2], Value::Number(3.0));
+        } else {
+            panic!("Expected array");
+        }
+    }
+
+    #[test]
+    fn test_promise_all_rejected() {
+        let promises = vec![
+            PromiseAPI::resolve(Value::Number(1.0)),
+            PromiseAPI::reject(Value::String("error".to_string())),
+            PromiseAPI::resolve(Value::Number(3.0)),
+        ];
+        let result = PromiseAPI::all(promises);
+        assert!(result.is_rejected());
+        assert_eq!(result.get_reason(), Some(&Value::String("error".to_string())));
+    }
+
+    #[test]
+    fn test_promise_race_first_fulfilled() {
+        let promises = vec![
+            PromiseAPI::resolve(Value::Number(1.0)),
+            PromiseAPI::resolve(Value::Number(2.0)),
+        ];
+        let result = PromiseAPI::race(promises);
+        assert!(result.is_fulfilled());
+        assert_eq!(result.get_value(), Some(&Value::Number(1.0)));
+    }
+
+    #[test]
+    fn test_promise_race_first_rejected() {
+        let promises = vec![
+            PromiseAPI::reject(Value::String("error".to_string())),
+            PromiseAPI::resolve(Value::Number(2.0)),
+        ];
+        let result = PromiseAPI::race(promises);
+        assert!(result.is_rejected());
+        assert_eq!(result.get_reason(), Some(&Value::String("error".to_string())));
+    }
+
+    #[test]
+    fn test_promise_all_settled_mixed() {
+        let promises = vec![
+            PromiseAPI::resolve(Value::Number(1.0)),
+            PromiseAPI::reject(Value::String("error".to_string())),
+        ];
+        let result = PromiseAPI::all_settled(promises);
+        assert!(result.is_fulfilled());
+        if let Some(Value::Array(arr)) = result.get_value() {
+            assert_eq!(arr.len(), 2);
+            // First should be fulfilled
+            if let Value::Object(obj) = &arr[0] {
+                assert_eq!(obj.get("status"), Some(&Value::String("fulfilled".to_string())));
+            }
+            // Second should be rejected
+            if let Value::Object(obj) = &arr[1] {
+                assert_eq!(obj.get("status"), Some(&Value::String("rejected".to_string())));
+            }
+        } else {
+            panic!("Expected array");
+        }
+    }
+
+    #[test]
+    fn test_promise_any_first_fulfilled() {
+        let promises = vec![
+            PromiseAPI::reject(Value::String("error1".to_string())),
+            PromiseAPI::resolve(Value::Number(2.0)),
+            PromiseAPI::reject(Value::String("error3".to_string())),
+        ];
+        let result = PromiseAPI::any(promises);
+        assert!(result.is_fulfilled());
+        assert_eq!(result.get_value(), Some(&Value::Number(2.0)));
+    }
+
+    #[test]
+    fn test_promise_any_all_rejected() {
+        let promises = vec![
+            PromiseAPI::reject(Value::String("error1".to_string())),
+            PromiseAPI::reject(Value::String("error2".to_string())),
+        ];
+        let result = PromiseAPI::any(promises);
+        assert!(result.is_rejected());
+        if let Some(Value::Object(obj)) = result.get_reason() {
+            assert_eq!(obj.get("name"), Some(&Value::String("AggregateError".to_string())));
+        } else {
+            panic!("Expected AggregateError object");
+        }
+    }
+
+    #[test]
+    fn test_promise_any_empty() {
+        let result = PromiseAPI::any(vec![]);
+        assert!(result.is_rejected());
+    }
+
+    #[test]
+    fn test_event_loop_timer() {
+        let mut event_loop = EventLoop::new();
+        let id = event_loop.set_timeout(0, Duration::from_millis(100));
+        assert_eq!(id, 1);
+        assert!(event_loop.has_pending_work());
+    }
+
+    #[test]
+    fn test_event_loop_clear_timer() {
+        let mut event_loop = EventLoop::new();
+        let id = event_loop.set_timeout(0, Duration::from_millis(100));
+        event_loop.clear_timer(id);
+        assert!(!event_loop.has_pending_work());
+    }
+
+    #[test]
+    fn test_event_loop_interval() {
+        let mut event_loop = EventLoop::new();
+        let id = event_loop.set_interval(0, Duration::from_millis(100));
+        assert_eq!(id, 1);
+        event_loop.clear_timer(id);
+        assert!(!event_loop.has_pending_work());
     }
 }

@@ -6,13 +6,13 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
 
 ## Tasks
 
-- [ ] 1. Implement Protocol Version Negotiation
-  - [ ] 1.1 Create ProtocolVersion enum with version parsing and comparison
+- [-] 1. Implement Protocol Version Negotiation
+  - [x] 1.1 Create ProtocolVersion enum with version parsing and comparison
     - Implement V2024_11_05, V2025_03_26, V2025_06_18 variants
     - Add from_str, as_str, and feature check methods
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 1.2 Write property test for version negotiation
+  - [-] 1.2 Write property test for version negotiation
     - **Property 1: Protocol Version Negotiation**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
 
