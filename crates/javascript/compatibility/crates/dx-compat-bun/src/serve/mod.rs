@@ -225,11 +225,11 @@ pub async fn serve(options: SimpleServeOptions) -> BunResult<Server> {
     let hostname = options.hostname.unwrap_or_else(|| "0.0.0.0".to_string());
     let addr: SocketAddr = format!("{}:{}", hostname, options.port)
         .parse()
-        .map_err(|e| BunError::Serve(format!("Invalid address: {}", e)))?;
+        .map_err(|e| BunError::Server(format!("Invalid address: {}", e)))?;
 
     let listener = TcpListener::bind(addr)
         .await
-        .map_err(|e| BunError::Serve(format!("Failed to bind: {}", e)))?;
+        .map_err(|e| BunError::Server(format!("Failed to bind: {}", e)))?;
 
     let (shutdown_tx, mut shutdown_rx) = oneshot::channel::<()>();
     let fetch_handler = options.fetch;

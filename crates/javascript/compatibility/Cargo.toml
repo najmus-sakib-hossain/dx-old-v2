@@ -15,6 +15,10 @@ members = [
     "crates/dx-compat-html",
 ]
 
+# Force rustls to use ring backend instead of aws-lc-rs to avoid NASM/cmake requirement on Windows
+[workspace.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
 [package]
 name = "dx-js-compatibility"
 version = "0.1.0"

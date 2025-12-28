@@ -64,7 +64,7 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
 - [x] 3. Checkpoint - Clean Filter Complete
   - Ensure all clean filter tests pass, ask the user if questions arise.
 
-- [-] 4. Smudge Filter Implementation
+- [x] 4. Smudge Filter Implementation
   - [x] 4.1 Implement SmudgeFilter struct in `smudge.rs`
     - Define `SmudgeFilter` struct with `max_size` and `auto_refs` fields
     - Implement `new()` constructor with defaults
@@ -125,14 +125,14 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - **Property 8: Filter Input Validation**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4**
 
-- [ ] 7. Repository Initialization
-  - [ ] 7.1 Implement RepoInitializer in `init.rs`
+- [x] 7. Repository Initialization
+  - [x] 7.1 Implement RepoInitializer in `init.rs`
     - Define `RepoInitializer` struct with config fields
     - Define `InitResult` and `InitError` types
     - Implement `new()` constructor
     - _Requirements: 3.1-3.7_
 
-  - [ ] 7.2 Implement git filter configuration
+  - [x] 7.2 Implement git filter configuration
     - Implement `configure_filters()` method
     - Run `git config filter.dxm.clean "dx dxm clean"`
     - Run `git config filter.dxm.smudge "dx dxm smudge"`
@@ -140,34 +140,34 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Support `--global` flag for user-level config
     - _Requirements: 3.1, 3.2, 3.5, 11.1, 11.2_
 
-  - [ ] 7.3 Implement .gitattributes update
+  - [x] 7.3 Implement .gitattributes update
     - Implement `update_gitattributes()` method
     - Append `*.dxm filter=dxm diff=dxm text` if not present
     - Preserve existing content
     - _Requirements: 3.3, 3.6_
 
-  - [ ] 7.4 Implement .dx/config creation
+  - [x] 7.4 Implement .dx/config creation
     - Implement `create_dx_config()` method
     - Create `.dx/` directory if not exists
     - Write config with `dxm_enabled=true`
     - _Requirements: 3.4_
 
-  - [ ] 7.5 Implement pre-commit hook installation
+  - [x] 7.5 Implement pre-commit hook installation
     - Implement `install_hooks()` method
     - Create `.git/hooks/pre-commit` script
     - Make script executable
     - _Requirements: 8.5_
 
-- [ ] 8. Sync Command
-  - [ ] 8.1 Implement sync functionality in `sync.rs`
+- [x] 8. Sync Command
+  - [x] 8.1 Implement sync functionality in `sync.rs`
     - Define `SyncManager` struct
     - Implement `sync_all()` to find all .dxm files
     - Implement `sync_file()` to convert single file
     - Generate .md shadow file next to .dxm source
     - _Requirements: 8.1_
 
-- [ ] 9. CLI Commands
-  - [ ] 9.1 Add DXM commands to dx-cli
+- [x] 9. CLI Commands
+  - [x] 9.1 Add DXM commands to dx-cli
     - Add `DxmCommand` enum to `crates/cli/src/commands/dxm.rs`
     - Implement `clean` subcommand (stdin → stdout)
     - Implement `smudge` subcommand (stdin → stdout)
@@ -175,120 +175,120 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Implement `sync` subcommand
     - _Requirements: 1.1, 2.1, 3.1-3.7, 8.1_
 
-  - [ ] 9.2 Implement text-view command
+  - [x] 9.2 Implement text-view command
     - Implement `text-view` subcommand for semantic diffs
     - Convert DXM to human-readable format
     - Support colorized output when terminal supports it
     - _Requirements: 4.2, 4.3, 4.4_
 
-  - [ ] 9.3 Implement status command
+  - [x] 9.3 Implement status command
     - Implement `status` subcommand
     - Check if git filters are configured
     - Check if .gitattributes has DXM rules
     - Report configuration status
     - _Requirements: 12.5_
 
-  - [ ] 9.4 Implement doctor command
+  - [x] 9.4 Implement doctor command
     - Implement `doctor` subcommand
     - Diagnose common configuration issues
     - Check dx binary is in PATH
     - Check git version compatibility
     - _Requirements: 12.6_
 
-- [ ] 10. Checkpoint - CLI Complete
+- [x] 10. Checkpoint - CLI Complete
   - Ensure all CLI commands work correctly, ask the user if questions arise.
 
-- [ ] 11. VSCode Extension - Phantom Mode
-  - [ ] 11.1 Create `extension/src/phantomMode.ts`
+- [x] 11. VSCode Extension - Phantom Mode
+  - [x] 11.1 Create `extension/src/phantomMode.ts`
     - Define `PhantomModeManager` class
     - Implement `enable()` method to hide .md files
     - Implement `disable()` method to show all files
     - Implement `toggle()` method
     - _Requirements: 5.1, 5.2, 5.4_
 
-  - [ ] 11.2 Implement file exclusion logic
+  - [x] 11.2 Implement file exclusion logic
     - Scan workspace for .dxm files
     - Build exclusion patterns for corresponding .md files
     - Update workspace `files.exclude` settings
     - Preserve user's existing exclusions
     - _Requirements: 5.3, 5.6_
 
-  - [ ] 11.3 Implement file watcher
+  - [x] 11.3 Implement file watcher
     - Watch for .dxm file creation/deletion
     - Update exclusions when files change
     - Unhide .md when .dxm is deleted
     - _Requirements: 5.5_
 
-  - [ ] 11.4 Register phantom mode command
+  - [x] 11.4 Register phantom mode command
     - Register `dx.togglePhantomMode` command
     - Add command to command palette
     - _Requirements: 5.4_
 
-- [ ] 12. VSCode Extension - Binary Cache
-  - [ ] 12.1 Create `extension/src/binaryCache.ts`
+- [x] 12. VSCode Extension - Binary Cache
+  - [x] 12.1 Create `extension/src/binaryCache.ts`
     - Define `BinaryCacheManager` class
     - Implement `generateCache()` method
     - Create `.dx/cache/` directory
     - _Requirements: 7.1, 7.2, 7.3_
 
-  - [ ] 12.2 Implement cache generation on save
+  - [x] 12.2 Implement cache generation on save
     - Hook into `onDidSaveTextDocument` event
     - Generate .dxb binary format
     - Generate .llm token-optimized format
     - _Requirements: 7.1, 7.2, 7.5_
 
-  - [ ] 12.3 Implement gitignore update
+  - [x] 12.3 Implement gitignore update
     - Add `.dx/cache/` to .gitignore if not present
     - _Requirements: 7.4_
 
-  - [ ] 12.4 Write property test for binary cache safety
+  - [x] 12.4 Write property test for binary cache safety
     - **Property 9: Binary Cache Safety**
     - **Validates: Requirements 14.5**
 
-- [ ] 13. VSCode Extension - Hologram View
-  - [ ] 13.1 Create `extension/src/hologramView.ts`
+- [x] 13. VSCode Extension - Hologram View
+  - [x] 13.1 Create `extension/src/hologramView.ts`
     - Define `HologramViewProvider` class
     - Implement `resolveWebviewView()` method
     - Create HTML template for preview
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 13.2 Implement live preview
+  - [x] 13.2 Implement live preview
     - Parse DXM document
     - Render to HTML
     - Update on document change
     - _Requirements: 6.2, 6.5_
 
-  - [ ] 13.3 Create `extension/src/tokenCounter.ts`
+  - [x] 13.3 Create `extension/src/tokenCounter.ts`
     - Define `TokenCounterStatusBar` class
     - Calculate DXM token count
     - Calculate equivalent MD token count
     - Display savings percentage
     - _Requirements: 6.3, 6.4_
 
-  - [ ] 13.4 Write property test for token efficiency
+  - [x] 13.4 Write property test for token efficiency
     - **Property 6: Token Efficiency**
     - **Validates: Requirements 6.4**
 
-  - [ ] 13.5 Implement code folding
+  - [x] 13.5 Implement code folding
     - Register folding range provider for .dxm files
     - Fold sections (headers)
     - Fold code blocks
     - _Requirements: 6.6_
 
-- [ ] 14. VSCode Extension - Settings
-  - [ ] 14.1 Add extension settings
+- [x] 14. VSCode Extension - Settings
+  - [x] 14.1 Add extension settings
     - Add `dx.phantomMode.enabled` setting
     - Add `dx.cache.enabled` setting
     - Add `dx.hologramView.mode` setting
     - _Requirements: 11.3, 11.4, 11.5_
 
-  - [ ] 14.2 Implement settings change handler
+  - [x] 14.2 Implement settings change handler
     - Watch for configuration changes
     - Apply changes without restart
     - _Requirements: 11.6_
 
-- [ ] 15. VSCode Extension - Integration
-  - [ ] 15.1 Wire up extension activation
+- [-] 15. VSCode Extension - Integration
+  - [x] 15.1 Wire up extension activation
     - Initialize PhantomModeManager
     - Initialize BinaryCacheManager
     - Initialize HologramViewProvider
@@ -296,7 +296,7 @@ This implementation plan breaks down the Holographic Git feature into discrete, 
     - Register all commands
     - _Requirements: All VSCode requirements_
 
-  - [ ] 15.2 Add error diagnostics
+  - [-] 15.2 Add error diagnostics
     - Parse DXM documents for errors
     - Display errors in Problems panel
     - Update on document change

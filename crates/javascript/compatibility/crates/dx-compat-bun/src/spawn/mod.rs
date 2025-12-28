@@ -297,9 +297,9 @@ pub async fn spawn(cmd: &[&str], options: Option<SpawnOptions>) -> BunResult<Sub
         command.envs(env);
     }
 
-    command.stdin(options.stdin.into());
-    command.stdout(options.stdout.into());
-    command.stderr(options.stderr.into());
+    command.stdin(options.stdin);
+    command.stdout(options.stdout);
+    command.stderr(options.stderr);
 
     let mut child = command
         .spawn()

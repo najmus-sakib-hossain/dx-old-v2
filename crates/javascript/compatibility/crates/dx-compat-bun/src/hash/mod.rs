@@ -64,7 +64,8 @@ pub fn adler32(data: &[u8]) -> u32 {
 /// Google's CityHash algorithm for fast string hashing.
 #[inline]
 pub fn city_hash_64(data: &[u8]) -> u64 {
-    cityhash_rs::cityhash_110_128(data).0
+    // cityhash_110_128 returns u128, extract lower 64 bits
+    cityhash_rs::cityhash_110_128(data) as u64
 }
 
 /// CityHash128.
@@ -72,7 +73,9 @@ pub fn city_hash_64(data: &[u8]) -> u64 {
 /// Returns a 128-bit hash as a tuple of two u64 values.
 #[inline]
 pub fn city_hash_128(data: &[u8]) -> (u64, u64) {
-    cityhash_rs::cityhash_110_128(data)
+    let hash = cityhash_rs::cityhash_110_128(data);
+    // Split u128 into two u64 values (low, high)
+    (hash as u64, (hash >> 64) as u64)
 }
 
 /// MurmurHash3 32-bit.

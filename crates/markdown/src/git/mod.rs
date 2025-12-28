@@ -32,6 +32,6 @@ pub mod sync;
 // Re-export main types
 pub use clean::{CleanFilter, FilterError};
 pub use detect::{detect_format, DetectedFormat};
-pub use init::{InitError, InitResult, RepoInitializer};
+pub use init::{find_repo_root, InitError, InitResult, RepoInitializer};
 pub use smudge::SmudgeFilter;
 pub use sync::SyncManager;

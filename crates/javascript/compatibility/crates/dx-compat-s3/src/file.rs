@@ -3,24 +3,21 @@
 //! Provides lazy-loading file operations similar to Bun.file().
 
 use crate::error::{S3Error, S3Result};
-use aws_sdk_s3::primitives::ByteStream;
-use aws_sdk_s3::Client;
 use bytes::Bytes;
-use std::sync::Arc;
+use s3::Bucket;
 
 /// S3 file handle for lazy-loading object operations.
 ///
 /// Similar to Bun.file() but for S3 objects.
 pub struct S3File {
-    client: Arc<Client>,
-    bucket: String,
+    bucket: Box<Bucket>,
     key: String,
 }
 
 impl S3File {
     /// Create a new S3 file handle.
-    pub(crate) fn new(client: Arc<Client>, bucket: String, key: String) -> Self {
-        Self { client, bucket, key }
+    pub(crate) fn new(bucket: Box<Bucket>, key: String) -> Self {
+        Self { bucket, key }
     }
 
     /// Get the object key.
@@ -29,25 +26,19 @@ impl S3File {
     }
 
     /// Get the bucket name.
-    pub fn bucket(&self) -> &str {
-        &self.bucket
+    pub fn bucket_name(&self) -> String {
+        self.bucket.name()
     }
 
     /// Check if the object exists.
     pub async fn exists(&self) -> S3Result<bool> {
-        match self.client.head_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
-            .await
-        {
-            Ok(_) => Ok(true),
+        match self.bucket.head_object(&self.key).await {
+            Ok((_, code)) => Ok(code == 200),
             Err(e) => {
-                let service_error = e.into_service_error();
-                if service_error.is_not_found() {
+                if e.to_string().contains("404") {
                     Ok(false)
                 } else {
-                    Err(S3Error::Network(service_error.to_string()))
+                    Err(S3Error::Network(e.to_string()))
                 }
             }
         }
@@ -55,114 +46,77 @@ impl S3File {
 
     /// Get object size in bytes.
     pub async fn size(&self) -> S3Result<u64> {
-        let response = self.client.head_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
+        let (head, code) = self
+            .bucket
+            .head_object(&self.key)
             .await
-            .map_err(|e| {
-                let service_error = e.into_service_error();
-                if service_error.is_not_found() {
-                    S3Error::NoSuchKey(self.key.clone())
-                } else {
-                    S3Error::Network(service_error.to_string())
-                }
-            })?;
+            .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        Ok(response.content_length().unwrap_or(0) as u64)
+        if code == 404 {
+            return Err(S3Error::NoSuchKey(self.key.clone()));
+        }
+
+        Ok(head.content_length.unwrap_or(0) as u64)
     }
 
     /// Get content type.
     pub async fn content_type(&self) -> S3Result<Option<String>> {
-        let response = self.client.head_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
+        let (head, _) = self
+            .bucket
+            .head_object(&self.key)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        Ok(response.content_type().map(|s| s.to_string()))
+        Ok(head.content_type)
     }
 
     /// Read file as text (UTF-8).
     pub async fn text(&self) -> S3Result<String> {
         let bytes = self.array_buffer().await?;
-        String::from_utf8(bytes)
-            .map_err(|e| S3Error::Network(format!("Invalid UTF-8: {}", e)))
+        String::from_utf8(bytes).map_err(|e| S3Error::Network(format!("Invalid UTF-8: {}", e)))
     }
 
     /// Read file as bytes.
     pub async fn array_buffer(&self) -> S3Result<Vec<u8>> {
-        let response = self.client.get_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
+        let response = self
+            .bucket
+            .get_object(&self.key)
             .await
             .map_err(|e| {
-                let service_error = e.into_service_error();
-                if service_error.is_no_such_key() {
+                if e.to_string().contains("NoSuchKey") || e.to_string().contains("404") {
                     S3Error::NoSuchKey(self.key.clone())
                 } else {
-                    S3Error::Network(service_error.to_string())
+                    S3Error::Network(e.to_string())
                 }
             })?;
 
-        let bytes = response.body.collect().await
-            .map_err(|e| S3Error::Network(e.to_string()))?;
-
-        Ok(bytes.to_vec())
+        Ok(response.to_vec())
     }
 
     /// Read file as JSON.
     pub async fn json<T: serde::de::DeserializeOwned>(&self) -> S3Result<T> {
         let text = self.text().await?;
-        serde_json::from_str(&text)
-            .map_err(|e| S3Error::Network(format!("Invalid JSON: {}", e)))
-    }
-
-    /// Get a byte stream for streaming reads.
-    pub async fn stream(&self) -> S3Result<ByteStream> {
-        let response = self.client.get_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
-            .await
-            .map_err(|e| S3Error::Network(e.to_string()))?;
-
-        Ok(response.body)
+        serde_json::from_str(&text).map_err(|e| S3Error::Network(format!("Invalid JSON: {}", e)))
     }
 
     /// Read a range of bytes.
     pub async fn slice(&self, start: u64, end: u64) -> S3Result<Vec<u8>> {
-        let range = format!("bytes={}-{}", start, end - 1);
-
-        let response = self.client.get_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .range(range)
-            .send()
+        let response = self
+            .bucket
+            .get_object_range(&self.key, start, Some(end))
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        let bytes = response.body.collect().await
-            .map_err(|e| S3Error::Network(e.to_string()))?;
-
-        Ok(bytes.to_vec())
+        Ok(response.to_vec())
     }
 
     /// Write data to the object.
     pub async fn write(&self, data: impl Into<Bytes>) -> S3Result<()> {
         let bytes: Bytes = data.into();
-        let body = ByteStream::from(bytes);
-
-        self.client.put_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .body(body)
-            .send()
+        self.bucket
+            .put_object(&self.key, &bytes)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
         Ok(())
     }
 
@@ -180,40 +134,28 @@ impl S3File {
 
     /// Delete the object.
     pub async fn delete(&self) -> S3Result<()> {
-        self.client.delete_object()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .send()
+        self.bucket
+            .delete_object(&self.key)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
         Ok(())
     }
 
     /// Copy to another key.
     pub async fn copy_to(&self, dest_key: &str) -> S3Result<S3File> {
-        let source = format!("{}/{}", self.bucket, self.key);
+        let source = format!("{}/{}", self.bucket.name(), self.key);
 
-        self.client.copy_object()
-            .bucket(&self.bucket)
-            .key(dest_key)
-            .copy_source(source)
-            .send()
+        self.bucket
+            .copy_object_internal(&source, dest_key)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        Ok(S3File::new(
-            Arc::clone(&self.client),
-            self.bucket.clone(),
-            dest_key.to_string(),
-        ))
+        Ok(S3File::new(self.bucket.clone(), dest_key.to_string()))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     // Note: These tests require a running S3-compatible service
     // They are marked as ignored by default
 

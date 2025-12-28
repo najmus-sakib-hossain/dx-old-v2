@@ -12,6 +12,7 @@ pub mod context;
 pub mod dispatch;
 pub mod error;
 pub mod multiplex;
+pub mod observability;
 pub mod protocol;
 pub mod reactor;
 pub mod resource;
@@ -57,4 +58,9 @@ pub use multiplex::{
 pub use shutdown::{
     ShutdownCoordinator, RequestGuard, ShutdownProgress, ShutdownLogger,
     Signal, SignalHandler, setup_default_handlers, wait_for_ctrl_c,
+};
+pub use observability::{
+    PrometheusMetrics, MetricsConfig, RequestMetrics,
+    TracingConfig, init_tracing, create_span, RequestSpan, Tracer, Span, SpanStatus, SpanKind,
+    StructuredLogger, LogConfig, LogEntry, LogLevel, LogFormat,
 };

@@ -36,6 +36,7 @@
     "onLanguage:typescriptreact",
     "onLanguage:javascriptreact",
     "workspaceContains:**/*.dx",
+    "workspaceContains:**/*.dxm",
     "workspaceContains:dx"
   ],
   "main": "./out/extension.js",
@@ -186,6 +187,36 @@
         "command": "dxm.toggleTableStyle",
         "title": "DXM: Toggle Table Style (Unicode/ASCII)",
         "icon": "$(table)"
+      },
+      {
+        "command": "dx.togglePhantomMode",
+        "title": "DX: Toggle Phantom Mode",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "dx.enablePhantomMode",
+        "title": "DX: Enable Phantom Mode",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "dx.disablePhantomMode",
+        "title": "DX: Disable Phantom Mode",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "dx.clearCache",
+        "title": "DX: Clear Binary Cache",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "dx.generateCache",
+        "title": "DX: Generate Cache for Current File",
+        "icon": "$(database)"
+      },
+      {
+        "command": "dx.showTokenDetails",
+        "title": "DX: Show Token Details",
+        "icon": "$(symbol-number)"
       }
     ],
     "menus": {
@@ -194,6 +225,16 @@
           "command": "dx.refreshFromDisk",
           "when": "resourceExtname == .dx || resourceFilename == dx",
           "group": "navigation"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "dx.hologramView",
+          "name": "DXM Preview",
+          "when": "resourceExtname == .dxm"
         }
       ]
     },
@@ -426,6 +467,26 @@
           ],
           "default": "unicode",
           "description": "Table rendering style: unicode (box-drawing) or ascii (pipe tables)"
+        },
+        "dx.phantomMode.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable Phantom Mode to hide shadow .md files that have corresponding .dxm files"
+        },
+        "dx.cache.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic binary cache generation for .dxm files"
+        },
+        "dx.hologramView.mode": {
+          "type": "string",
+          "enum": [
+            "preview",
+            "split",
+            "off"
+          ],
+          "default": "preview",
+          "description": "Hologram View display mode: preview (side panel), split (split editor), or off (disabled)"
         }
       }
     }

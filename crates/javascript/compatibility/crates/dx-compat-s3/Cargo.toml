@@ -6,8 +6,9 @@ description = "S3-compatible object storage for DX"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-aws-sdk-s3 = "1.61"
-aws-config = "1.5"
+# Using rust-s3 instead of aws-sdk-s3 to avoid aws-lc-sys build issues on Windows
+# rust-s3 with tokio-native-tls uses SChannel on Windows, SecureTransport on macOS, OpenSSL on Linux
+rust-s3 = { version = "0.37", default-features = false, features = ["tokio-native-tls", "fail-on-err"] }
 tokio = { version = "1.41", features = ["full"] }
 bytes = "1.9"
 thiserror = "2.0"

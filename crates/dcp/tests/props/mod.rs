@@ -10,6 +10,7 @@ pub mod dispatch_props;
 pub mod mcp_props;
 pub mod memory_props;
 pub mod multiplex_props;
+pub mod observability_props;
 pub mod protocol_props;
 pub mod security_props;
 pub mod server_props;

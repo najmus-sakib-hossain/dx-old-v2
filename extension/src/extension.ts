@@ -4,14 +4,19 @@
  * The unified DX ecosystem extension providing:
  * - Serializer: Seamless editing of .dx files with human-readable display
  * - Forge Integration: Connection to Forge daemon for tool orchestration
+ * - Holographic Git: Phantom Mode, Binary Cache, and Hologram View for .dxm files
  * 
  * Features:
  * - Human Format V3: Clean vertical key-value layout
  * - Multi-format input: Auto-convert JSON, YAML, TOML, CSV to DX
  * - Cache generation: .dx/cache/{filename}.human and .machine files
  * - Forge daemon status bar and commands
+ * - Phantom Mode: Hide shadow .md files from file explorer
+ * - Binary Cache: Auto-generate .dxb and .llm cache files
+ * - Hologram View: Live preview for .dxm files
+ * - Token Counter: Display token efficiency in status bar
  * 
- * Requirements: 1.1-1.7, 3.2-3.4, 6.1
+ * Requirements: 1.1-1.7, 3.2-3.4, 5.1-5.6, 6.1-6.6, 7.1-7.6, 11.3-11.6
  */
 
 import * as vscode from 'vscode';
@@ -27,6 +32,10 @@ import { getForgeClient, ForgeStatusBar, registerForgeCommands } from './forge';
 import { initializeDxCheck, disposeDxCheck } from './check';
 import { registerHoverProvider } from './hoverProvider';
 import { registerDiagnosticsProvider, disposeDiagnosticsProvider } from './diagnosticsProvider';
+import { PhantomModeManager, registerPhantomModeCommands } from './phantomMode';
+import { BinaryCacheManager, setupCacheOnSave, registerCacheCommands } from './binaryCache';
+import { HologramViewProvider, registerHologramView } from './hologramView';
+import { TokenCounterStatusBar, registerTokenCounterCommands } from './tokenCounter';
 
 /**
  * Extension context holding all components
@@ -37,6 +46,11 @@ interface ExtensionContext {
     lensFileSystem: DxLensFileSystem;
     statusBarItem: vscode.StatusBarItem;
     forgeStatusBar?: ForgeStatusBar;
+    // Holographic Git components
+    phantomModeManager?: PhantomModeManager;
+    binaryCacheManager?: BinaryCacheManager;
+    hologramViewProvider?: HologramViewProvider;
+    tokenCounterStatusBar?: TokenCounterStatusBar;
 }
 
 let extensionContext: ExtensionContext | undefined;
@@ -117,7 +131,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 16. Register diagnostics provider (Requirements: 5.8, 10.6)
         registerDiagnosticsProvider(context);
 
-        console.log('DX: Extension activated successfully (V3 format + Forge + Check)');
+        // 17. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
+        await initializeHolographicGit(context);
+
+        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git)');
 
     } catch (error) {
         console.error('DX Serializer: Activation failed:', error);
@@ -813,4 +830,59 @@ function setupForgeFileNotifications(
     );
 
     context.subscriptions.push(watcher);
+}
+
+/**
+ * Initialize Holographic Git components
+ * 
+ * Sets up:
+ * - PhantomModeManager: Hides shadow .md files
+ * - BinaryCacheManager: Generates .dxb and .llm cache files
+ * - HologramViewProvider: Live preview for .dxm files
+ * - TokenCounterStatusBar: Token efficiency display
+ * 
+ * Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6, 11.3-11.6
+ */
+async function initializeHolographicGit(context: vscode.ExtensionContext): Promise<void> {
+    try {
+        // Get workspace root
+        const workspaceFolders = vscode.workspace.workspaceFolders;
+        if (!workspaceFolders || workspaceFolders.length === 0) {
+            console.log('DX: No workspace folder, skipping Holographic Git initialization');
+            return;
+        }
+        const workspaceRoot = workspaceFolders[0].uri.fsPath;
+
+        // 1. Initialize PhantomModeManager (Requirements: 5.1-5.6)
+        const phantomModeManager = new PhantomModeManager(context);
+        context.subscriptions.push(phantomModeManager);
+        registerPhantomModeCommands(context, phantomModeManager);
+
+        // 2. Initialize BinaryCacheManager (Requirements: 7.1-7.6)
+        const binaryCacheManager = new BinaryCacheManager(workspaceRoot);
+        await binaryCacheManager.initialize();
+        context.subscriptions.push(binaryCacheManager);
+        setupCacheOnSave(context, binaryCacheManager);
+        registerCacheCommands(context, binaryCacheManager);
+
+        // 3. Initialize HologramViewProvider (Requirements: 6.1-6.6)
+        const hologramViewProvider = registerHologramView(context, binaryCacheManager);
+
+        // 4. Initialize TokenCounterStatusBar (Requirements: 6.3, 6.4)
+        const tokenCounterStatusBar = new TokenCounterStatusBar();
+        context.subscriptions.push(tokenCounterStatusBar);
+        registerTokenCounterCommands(context, tokenCounterStatusBar);
+
+        // Store in extension context
+        if (extensionContext) {
+            extensionContext.phantomModeManager = phantomModeManager;
+            extensionContext.binaryCacheManager = binaryCacheManager;
+            extensionContext.hologramViewProvider = hologramViewProvider;
+            extensionContext.tokenCounterStatusBar = tokenCounterStatusBar;
+        }
+
+        console.log('DX: Holographic Git components initialized');
+    } catch (error) {
+        console.error('DX: Failed to initialize Holographic Git:', error);
+    }
 }

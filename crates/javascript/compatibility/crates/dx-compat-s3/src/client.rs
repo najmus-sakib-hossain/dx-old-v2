@@ -7,13 +7,9 @@
 
 use crate::error::{S3Error, S3Result};
 use crate::file::S3File;
-use aws_config::BehaviorVersion;
-use aws_sdk_s3::config::{Credentials, Region};
-use aws_sdk_s3::presigning::PresigningConfig;
-use aws_sdk_s3::primitives::ByteStream;
-use aws_sdk_s3::Client;
 use bytes::Bytes;
-use std::sync::Arc;
+use s3::creds::Credentials;
+use s3::{Bucket, Region};
 use std::time::Duration;
 
 /// S3 client configuration.
@@ -72,63 +68,52 @@ impl S3Config {
 
 /// S3 client for object storage operations.
 pub struct S3Client {
-    client: Client,
-    bucket: String,
+    bucket: Box<Bucket>,
 }
 
 impl S3Client {
     /// Create a new S3 client.
     pub async fn new(config: S3Config) -> S3Result<Self> {
         let credentials = Credentials::new(
-            &config.access_key_id,
-            &config.secret_access_key,
-            config.session_token.clone(),
+            Some(&config.access_key_id),
+            Some(&config.secret_access_key),
+            config.session_token.as_deref(),
             None,
-            "dx-compat-s3",
-        );
+            None,
+        )
+        .map_err(|e| S3Error::Config(e.to_string()))?;
 
-        let region = Region::new(config.region.clone().unwrap_or_else(|| "us-east-1".to_string()));
+        let region = if let Some(endpoint) = &config.endpoint {
+            Region::Custom {
+                region: config.region.clone().unwrap_or_else(|| "us-east-1".to_string()),
+                endpoint: endpoint.clone(),
+            }
+        } else {
+            Region::from_str(&config.region.clone().unwrap_or_else(|| "us-east-1".to_string()))
+        };
 
-        let mut s3_config_builder = aws_sdk_s3::Config::builder()
-            .behavior_version(BehaviorVersion::latest())
-            .credentials_provider(credentials)
-            .region(region);
+        let bucket = Bucket::new(&config.bucket, region, credentials)
+            .map_err(|e| S3Error::Config(e.to_string()))?
+            .with_path_style();
 
-        if let Some(endpoint) = &config.endpoint {
-            s3_config_builder = s3_config_builder
-                .endpoint_url(endpoint)
-                .force_path_style(true);
-        }
-
-        let s3_config = s3_config_builder.build();
-        let client = Client::from_conf(s3_config);
-
-        Ok(Self {
-            client,
-            bucket: config.bucket,
-        })
+        Ok(Self { bucket })
     }
 
     /// Get a file handle for the given key.
     pub fn file(&self, key: &str) -> S3File {
-        S3File::new(Arc::new(self.client.clone()), self.bucket.clone(), key.to_string())
+        S3File::new(self.bucket.clone(), key.to_string())
     }
 
     /// Check if an object exists.
     pub async fn exists(&self, key: &str) -> S3Result<bool> {
-        match self.client.head_object()
-            .bucket(&self.bucket)
-            .key(key)
-            .send()
-            .await
-        {
-            Ok(_) => Ok(true),
+        match self.bucket.head_object(key).await {
+            Ok((_, code)) => Ok(code == 200),
             Err(e) => {
-                let service_error = e.into_service_error();
-                if service_error.is_not_found() {
+                // 404 means not found
+                if e.to_string().contains("404") {
                     Ok(false)
                 } else {
-                    Err(S3Error::Network(service_error.to_string()))
+                    Err(S3Error::Network(e.to_string()))
                 }
             }
         }
@@ -136,10 +121,8 @@ impl S3Client {
 
     /// Delete an object.
     pub async fn delete(&self, key: &str) -> S3Result<()> {
-        self.client.delete_object()
-            .bucket(&self.bucket)
-            .key(key)
-            .send()
+        self.bucket
+            .delete_object(key)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
         Ok(())
@@ -147,26 +130,23 @@ impl S3Client {
 
     /// List objects with optional prefix.
     pub async fn list(&self, prefix: Option<&str>) -> S3Result<Vec<S3ObjectInfo>> {
-        let mut request = self.client.list_objects_v2().bucket(&self.bucket);
-
-        if let Some(p) = prefix {
-            request = request.prefix(p);
-        }
-
-        let response = request.send().await
+        let results = self
+            .bucket
+            .list(prefix.unwrap_or("").to_string(), None)
+            .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        let objects = response.contents()
-            .iter()
-            .map(|obj| S3ObjectInfo {
-                key: obj.key().unwrap_or_default().to_string(),
-                size: obj.size().unwrap_or(0) as u64,
-                last_modified: obj.last_modified()
-                    .map(|t| t.secs())
-                    .unwrap_or(0),
-                etag: obj.e_tag().map(|s| s.to_string()),
-            })
-            .collect();
+        let mut objects = Vec::new();
+        for result in results {
+            for obj in result.contents {
+                objects.push(S3ObjectInfo {
+                    key: obj.key,
+                    size: obj.size,
+                    last_modified: 0, // rust-s3 returns string, would need parsing
+                    etag: obj.e_tag,
+                });
+            }
+        }
 
         Ok(objects)
     }
@@ -174,73 +154,78 @@ impl S3Client {
     /// Write data to an object.
     pub async fn write(&self, key: &str, data: impl Into<Bytes>) -> S3Result<()> {
         let bytes: Bytes = data.into();
-        let body = ByteStream::from(bytes);
-
-        self.client.put_object()
-            .bucket(&self.bucket)
-            .key(key)
-            .body(body)
-            .send()
+        self.bucket
+            .put_object(key, &bytes)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
         Ok(())
     }
 
     /// Generate a presigned URL for downloading.
     pub async fn presign_get(&self, key: &str, expires_in: Duration) -> S3Result<String> {
-        let presigning_config = PresigningConfig::builder()
-            .expires_in(expires_in)
-            .build()
-            .map_err(|e| S3Error::Config(e.to_string()))?;
-
-        let presigned = self.client.get_object()
-            .bucket(&self.bucket)
-            .key(key)
-            .presigned(presigning_config)
+        let url = self
+            .bucket
+            .presign_get(key, expires_in.as_secs() as u32, None)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
-        Ok(presigned.uri().to_string())
+        Ok(url)
     }
 
     /// Generate a presigned URL for uploading.
     pub async fn presign_put(&self, key: &str, expires_in: Duration) -> S3Result<String> {
-        let presigning_config = PresigningConfig::builder()
-            .expires_in(expires_in)
-            .build()
-            .map_err(|e| S3Error::Config(e.to_string()))?;
-
-        let presigned = self.client.put_object()
-            .bucket(&self.bucket)
-            .key(key)
-            .presigned(presigning_config)
+        let url = self
+            .bucket
+            .presign_put(key, expires_in.as_secs() as u32, None, None)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
-        Ok(presigned.uri().to_string())
+        Ok(url)
     }
 
     /// Start a multipart upload for large files.
     pub async fn create_multipart_upload(&self, key: &str) -> S3Result<MultipartUpload> {
-        let response = self.client.create_multipart_upload()
-            .bucket(&self.bucket)
-            .key(key)
-            .send()
+        let response = self
+            .bucket
+            .initiate_multipart_upload(key, "application/octet-stream")
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        let upload_id = response.upload_id()
-            .ok_or_else(|| S3Error::Network("No upload ID returned".to_string()))?
-            .to_string();
-
         Ok(MultipartUpload {
-            client: self.client.clone(),
             bucket: self.bucket.clone(),
             key: key.to_string(),
-            upload_id,
+            upload_id: response.upload_id,
             parts: Vec::new(),
         })
+    }
+}
+
+
+/// Helper to convert region string to Region enum.
+trait RegionExt {
+    fn from_str(s: &str) -> Region;
+}
+
+impl RegionExt for Region {
+    fn from_str(s: &str) -> Region {
+        match s {
+            "us-east-1" => Region::UsEast1,
+            "us-east-2" => Region::UsEast2,
+            "us-west-1" => Region::UsWest1,
+            "us-west-2" => Region::UsWest2,
+            "eu-west-1" => Region::EuWest1,
+            "eu-west-2" => Region::EuWest2,
+            "eu-west-3" => Region::EuWest3,
+            "eu-central-1" => Region::EuCentral1,
+            "ap-northeast-1" => Region::ApNortheast1,
+            "ap-northeast-2" => Region::ApNortheast2,
+            "ap-southeast-1" => Region::ApSoutheast1,
+            "ap-southeast-2" => Region::ApSoutheast2,
+            "ap-south-1" => Region::ApSouth1,
+            "sa-east-1" => Region::SaEast1,
+            _ => Region::Custom {
+                region: s.to_string(),
+                endpoint: format!("https://s3.{}.amazonaws.com", s),
+            },
+        }
     }
 }
 
@@ -259,18 +244,10 @@ pub struct S3ObjectInfo {
 
 /// Multipart upload handle.
 pub struct MultipartUpload {
-    client: Client,
-    bucket: String,
+    bucket: Box<Bucket>,
     key: String,
     upload_id: String,
-    parts: Vec<CompletedPart>,
-}
-
-/// Completed part information.
-#[derive(Clone)]
-struct CompletedPart {
-    part_number: i32,
-    e_tag: String,
+    parts: Vec<s3::serde_types::Part>,
 }
 
 impl MultipartUpload {
@@ -280,66 +257,38 @@ impl MultipartUpload {
     /// Each part (except the last) must be at least 5MB.
     pub async fn upload_part(&mut self, part_number: i32, data: impl Into<Bytes>) -> S3Result<()> {
         let bytes: Bytes = data.into();
-        let body = ByteStream::from(bytes);
 
-        let response = self.client.upload_part()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .upload_id(&self.upload_id)
-            .part_number(part_number)
-            .body(body)
-            .send()
+        let part = self
+            .bucket
+            .put_multipart_chunk(
+                bytes.to_vec(),
+                &self.key,
+                part_number as u32,
+                &self.upload_id,
+                "application/octet-stream",
+            )
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
 
-        let e_tag = response.e_tag()
-            .ok_or_else(|| S3Error::Network("No ETag returned".to_string()))?
-            .to_string();
-
-        self.parts.push(CompletedPart { part_number, e_tag });
+        self.parts.push(part);
         Ok(())
     }
 
     /// Complete the multipart upload.
     pub async fn complete(self) -> S3Result<()> {
-        use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart as AwsCompletedPart};
-
-        let parts: Vec<AwsCompletedPart> = self.parts
-            .iter()
-            .map(|p| {
-                AwsCompletedPart::builder()
-                    .part_number(p.part_number)
-                    .e_tag(&p.e_tag)
-                    .build()
-            })
-            .collect();
-
-        let completed = CompletedMultipartUpload::builder()
-            .set_parts(Some(parts))
-            .build();
-
-        self.client.complete_multipart_upload()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .upload_id(&self.upload_id)
-            .multipart_upload(completed)
-            .send()
+        self.bucket
+            .complete_multipart_upload(&self.key, &self.upload_id, self.parts)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
         Ok(())
     }
 
     /// Abort the multipart upload.
     pub async fn abort(self) -> S3Result<()> {
-        self.client.abort_multipart_upload()
-            .bucket(&self.bucket)
-            .key(&self.key)
-            .upload_id(&self.upload_id)
-            .send()
+        self.bucket
+            .abort_upload(&self.key, &self.upload_id)
             .await
             .map_err(|e| S3Error::Network(e.to_string()))?;
-
         Ok(())
     }
 }

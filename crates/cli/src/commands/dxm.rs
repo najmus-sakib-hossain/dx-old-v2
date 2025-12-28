@@ -1,17 +1,20 @@
 //! DXM (DX Markdown) Commands
 //!
-//! Commands for working with DX Markdown files.
+//! Commands for working with DX Markdown files, including Git filter integration.
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
 use console::style;
+use std::env;
 use std::fs;
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
 use dx_markdown::{
     LlmSerializer, HumanSerializer, BinaryBuilder,
     to_markdown, compare_efficiency, auto_parse, detect_format,
     ReferenceGraph, TokenDistribution,
+    git::{CleanFilter, SmudgeFilter, RepoInitializer, SyncManager, find_repo_root},
 };
 
 /// DXM (DX Markdown) commands
@@ -74,6 +77,52 @@ pub enum DxmCommands {
         #[arg(short, long, default_value = "2")]
         min_occurrences: usize,
     },
+
+    // === Git Filter Commands (Holographic Git) ===
+
+    /// Git clean filter: DXM → Markdown (for staging)
+    Clean {
+        /// Read from file instead of stdin
+        #[arg(short, long)]
+        input: Option<PathBuf>,
+    },
+
+    /// Git smudge filter: Markdown → DXM (for checkout)
+    Smudge {
+        /// Read from file instead of stdin
+        #[arg(short, long)]
+        input: Option<PathBuf>,
+    },
+
+    /// Initialize DXM support in repository
+    Init {
+        /// Configure at user level (global)
+        #[arg(long)]
+        global: bool,
+
+        /// Install pre-commit hooks
+        #[arg(long)]
+        hooks: bool,
+    },
+
+    /// Sync all .dxm files to .md shadows
+    Sync {
+        /// Specific files to sync (defaults to all .dxm files)
+        files: Vec<PathBuf>,
+    },
+
+    /// Show DXM configuration status
+    Status,
+
+    /// Diagnose configuration issues
+    Doctor,
+
+    /// Convert DXM to human-readable text (for git diff)
+    TextView {
+        /// Input file (defaults to stdin)
+        #[arg(short, long)]
+        input: Option<PathBuf>,
+    },
 }
 
 impl DxmCommands {
@@ -93,6 +142,28 @@ impl DxmCommands {
             }
             DxmCommands::Optimize { input, output, min_occurrences } => {
                 optimize_file(&input, output.as_ref(), min_occurrences).await
+            }
+            // Git filter commands
+            DxmCommands::Clean { input } => {
+                run_clean_filter(input.as_ref()).await
+            }
+            DxmCommands::Smudge { input } => {
+                run_smudge_filter(input.as_ref()).await
+            }
+            DxmCommands::Init { global, hooks } => {
+                run_init(global, hooks).await
+            }
+            DxmCommands::Sync { files } => {
+                run_sync(&files).await
+            }
+            DxmCommands::Status => {
+                run_status().await
+            }
+            DxmCommands::Doctor => {
+                run_doctor().await
+            }
+            DxmCommands::TextView { input } => {
+                run_text_view(input.as_ref()).await
             }
         }
     }
@@ -539,4 +610,439 @@ fn html_escape(s: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
+}
+
+
+// === Git Filter Command Implementations ===
+
+/// Run the clean filter (DXM → Markdown)
+async fn run_clean_filter(input: Option<&PathBuf>) -> Result<()> {
+    let filter = CleanFilter::new();
+
+    // Read input from file or stdin
+    let content = if let Some(path) = input {
+        fs::read_to_string(path)
+            .with_context(|| format!("Failed to read input file: {}", path.display()))?
+    } else {
+        let mut buffer = String::new();
+        io::stdin().read_to_string(&mut buffer)
+            .context("Failed to read from stdin")?;
+        buffer
+    };
+
+    // Convert DXM to Markdown
+    match filter.dxm_to_markdown(&content) {
+        Ok(markdown) => {
+            // Write to stdout (for git filter)
+            io::stdout().write_all(markdown.as_bytes())
+                .context("Failed to write to stdout")?;
+            Ok(())
+        }
+        Err(e) => {
+            // On error, output error to stderr and exit with non-zero
+            eprintln!("Clean filter error: {}", e);
+            Err(anyhow::anyhow!("Clean filter failed: {}", e))
+        }
+    }
+}
+
+/// Run the smudge filter (Markdown → DXM)
+async fn run_smudge_filter(input: Option<&PathBuf>) -> Result<()> {
+    let filter = SmudgeFilter::new();
+
+    // Read input from file or stdin
+    let content = if let Some(path) = input {
+        fs::read_to_string(path)
+            .with_context(|| format!("Failed to read input file: {}", path.display()))?
+    } else {
+        let mut buffer = String::new();
+        io::stdin().read_to_string(&mut buffer)
+            .context("Failed to read from stdin")?;
+        buffer
+    };
+
+    // Convert Markdown to DXM (with graceful degradation)
+    match filter.markdown_to_dxm(&content) {
+        Ok(dxm) => {
+            io::stdout().write_all(dxm.as_bytes())
+                .context("Failed to write to stdout")?;
+        }
+        Err(e) => {
+            // Graceful degradation: pass through original content
+            eprintln!("Warning: Smudge filter error (passing through): {}", e);
+            io::stdout().write_all(content.as_bytes())
+                .context("Failed to write to stdout")?;
+        }
+    }
+    Ok(())
+}
+
+/// Initialize DXM support in repository
+async fn run_init(global: bool, hooks: bool) -> Result<()> {
+    let repo_root = if global {
+        // For global config, use current directory as placeholder
+        env::current_dir().context("Failed to get current directory")?
+    } else {
+        // Find repository root
+        let cwd = env::current_dir().context("Failed to get current directory")?;
+        find_repo_root(&cwd)
+            .ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?
+    };
+
+    println!(
+        "{} Initializing DXM support{}...",
+        style("⚙").cyan(),
+        if global { " (global)" } else { "" }
+    );
+
+    let initializer = RepoInitializer::new(&repo_root)
+        .with_global(global)
+        .with_hooks(hooks);
+
+    match initializer.init() {
+        Ok(result) => {
+            println!();
+            println!("{} DXM initialized successfully!", style("✓").green());
+            println!();
+
+            if result.filters_configured {
+                println!("  {} Git filters configured", style("✓").green());
+            }
+            if result.gitattributes_updated {
+                println!("  {} .gitattributes updated", style("✓").green());
+            }
+            if result.dx_config_created {
+                println!("  {} .dx/config created", style("✓").green());
+            }
+            if result.hooks_installed {
+                println!("  {} Pre-commit hook installed", style("✓").green());
+            }
+
+            println!();
+            println!("  Usage:");
+            println!("    Create .dxm files and commit them normally.");
+            println!("    Git will automatically convert to Markdown for storage.");
+            println!();
+
+            Ok(())
+        }
+        Err(e) => {
+            println!("{} Initialization failed: {}", style("✗").red(), e);
+            Err(anyhow::anyhow!("Initialization failed: {}", e))
+        }
+    }
+}
+
+/// Sync .dxm files to .md shadows
+async fn run_sync(files: &[PathBuf]) -> Result<()> {
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    let repo_root = find_repo_root(&cwd)
+        .ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?;
+
+    let manager = SyncManager::new(&repo_root);
+
+    if files.is_empty() {
+        // Sync all .dxm files
+        println!(
+            "{} Syncing all .dxm files...",
+            style("⚙").cyan()
+        );
+
+        match manager.sync_all() {
+            Ok(synced) => {
+                println!();
+                println!(
+                    "{} Synced {} files",
+                    style("✓").green(),
+                    synced.len()
+                );
+                for path in &synced {
+                    println!("  {}", style(path.display()).dim());
+                }
+                Ok(())
+            }
+            Err(e) => {
+                println!("{} Sync failed: {}", style("✗").red(), e);
+                Err(anyhow::anyhow!("Sync failed: {}", e))
+            }
+        }
+    } else {
+        // Sync specific files
+        println!(
+            "{} Syncing {} files...",
+            style("⚙").cyan(),
+            files.len()
+        );
+
+        let mut synced = Vec::new();
+        let mut errors = Vec::new();
+
+        for file in files {
+            match manager.sync_file(file) {
+                Ok(md_path) => synced.push(md_path),
+                Err(e) => errors.push((file.clone(), e)),
+            }
+        }
+
+        println!();
+        if !synced.is_empty() {
+            println!(
+                "{} Synced {} files",
+                style("✓").green(),
+                synced.len()
+            );
+            for path in &synced {
+                println!("  {}", style(path.display()).dim());
+            }
+        }
+
+        if !errors.is_empty() {
+            println!();
+            println!("{} {} files failed:", style("✗").red(), errors.len());
+            for (path, err) in &errors {
+                println!("  {}: {}", path.display(), err);
+            }
+            return Err(anyhow::anyhow!("Some files failed to sync"));
+        }
+
+        Ok(())
+    }
+}
+
+/// Show DXM configuration status
+async fn run_status() -> Result<()> {
+    use std::process::Command;
+
+    println!(
+        "{} DXM Configuration Status",
+        style("📋").cyan()
+    );
+    println!();
+
+    // Check git filter configuration
+    let clean_filter = Command::new("git")
+        .args(["config", "--get", "filter.dxm.clean"])
+        .output();
+
+    let smudge_filter = Command::new("git")
+        .args(["config", "--get", "filter.dxm.smudge"])
+        .output();
+
+    let diff_textconv = Command::new("git")
+        .args(["config", "--get", "diff.dxm.textconv"])
+        .output();
+
+    // Check .gitattributes
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    let gitattributes_path = cwd.join(".gitattributes");
+    let has_gitattributes = gitattributes_path.exists() && {
+        fs::read_to_string(&gitattributes_path)
+            .map(|content| content.contains("*.dxm filter=dxm"))
+            .unwrap_or(false)
+    };
+
+    // Check .dx/config
+    let dx_config_path = cwd.join(".dx").join("config");
+    let has_dx_config = dx_config_path.exists();
+
+    // Display status
+    println!("  Git Filters:");
+    
+    if let Ok(output) = clean_filter {
+        if output.status.success() {
+            let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            println!("    {} filter.dxm.clean = {}", style("✓").green(), value);
+        } else {
+            println!("    {} filter.dxm.clean not configured", style("✗").red());
+        }
+    }
+
+    if let Ok(output) = smudge_filter {
+        if output.status.success() {
+            let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            println!("    {} filter.dxm.smudge = {}", style("✓").green(), value);
+        } else {
+            println!("    {} filter.dxm.smudge not configured", style("✗").red());
+        }
+    }
+
+    if let Ok(output) = diff_textconv {
+        if output.status.success() {
+            let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            println!("    {} diff.dxm.textconv = {}", style("✓").green(), value);
+        } else {
+            println!("    {} diff.dxm.textconv not configured", style("✗").red());
+        }
+    }
+
+    println!();
+    println!("  Repository Files:");
+    
+    if has_gitattributes {
+        println!("    {} .gitattributes has DXM rules", style("✓").green());
+    } else {
+        println!("    {} .gitattributes missing DXM rules", style("✗").red());
+    }
+
+    if has_dx_config {
+        println!("    {} .dx/config exists", style("✓").green());
+    } else {
+        println!("    {} .dx/config not found", style("✗").red());
+    }
+
+    println!();
+    println!("  Run {} to configure DXM support.", style("dx dxm init").cyan());
+
+    Ok(())
+}
+
+/// Diagnose configuration issues
+async fn run_doctor() -> Result<()> {
+    use std::process::Command;
+
+    println!(
+        "{} DXM Doctor - Diagnosing configuration...",
+        style("🔍").cyan()
+    );
+    println!();
+
+    let mut issues = Vec::new();
+    let mut warnings = Vec::new();
+
+    // Check if dx is in PATH
+    let dx_in_path = Command::new("which")
+        .arg("dx")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+        || Command::new("where")
+            .arg("dx")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+
+    if !dx_in_path {
+        issues.push("dx binary not found in PATH - Git filters won't work");
+    }
+
+    // Check git version
+    let git_version = Command::new("git")
+        .args(["--version"])
+        .output();
+
+    match git_version {
+        Ok(output) if output.status.success() => {
+            let version = String::from_utf8_lossy(&output.stdout);
+            println!("  {} Git: {}", style("✓").green(), version.trim());
+        }
+        _ => {
+            issues.push("Git not found or not working");
+        }
+    }
+
+    // Check if in a git repository
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    let repo_root = find_repo_root(&cwd);
+
+    if repo_root.is_none() {
+        warnings.push("Not in a git repository");
+    } else {
+        println!("  {} In git repository", style("✓").green());
+    }
+
+    // Check filter configuration
+    let filter_required = Command::new("git")
+        .args(["config", "--get", "filter.dxm.required"])
+        .output()
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "true")
+        .unwrap_or(false);
+
+    if filter_required {
+        warnings.push("filter.dxm.required=true - commits will fail if dx is not installed");
+    }
+
+    // Check for .dxm files
+    if let Some(root) = &repo_root {
+        let has_dxm_files = walkdir_has_dxm(root);
+        if has_dxm_files {
+            println!("  {} Found .dxm files in repository", style("✓").green());
+        } else {
+            println!("  {} No .dxm files found", style("ℹ").blue());
+        }
+    }
+
+    // Report issues
+    println!();
+    if issues.is_empty() && warnings.is_empty() {
+        println!("{} No issues found!", style("✓").green());
+    } else {
+        if !issues.is_empty() {
+            println!("{} Issues:", style("✗").red());
+            for issue in &issues {
+                println!("  - {}", issue);
+            }
+        }
+        if !warnings.is_empty() {
+            println!();
+            println!("{} Warnings:", style("⚠").yellow());
+            for warning in &warnings {
+                println!("  - {}", warning);
+            }
+        }
+    }
+
+    if !issues.is_empty() {
+        Err(anyhow::anyhow!("Configuration issues found"))
+    } else {
+        Ok(())
+    }
+}
+
+/// Check if directory contains .dxm files (simple check)
+fn walkdir_has_dxm(root: &PathBuf) -> bool {
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.extension().map(|e| e == "dxm").unwrap_or(false) {
+                return true;
+            }
+            if path.is_dir() {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if !name.starts_with('.') && name != "node_modules" && name != "target" {
+                    if walkdir_has_dxm(&path) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Convert DXM to human-readable text (for git diff)
+async fn run_text_view(input: Option<&PathBuf>) -> Result<()> {
+    // Read input from file or stdin
+    let content = if let Some(path) = input {
+        fs::read(path)
+            .with_context(|| format!("Failed to read input file: {}", path.display()))?
+    } else {
+        let mut buffer = Vec::new();
+        io::stdin().read_to_end(&mut buffer)
+            .context("Failed to read from stdin")?;
+        buffer
+    };
+
+    // Parse the document
+    let doc = auto_parse(&content)
+        .context("Failed to parse DXM document")?;
+
+    // Use human serializer for readable output
+    let serializer = HumanSerializer::default();
+    let output = serializer.serialize(&doc);
+
+    // Write to stdout
+    io::stdout().write_all(output.as_bytes())
+        .context("Failed to write to stdout")?;
+
+    Ok(())
 }
