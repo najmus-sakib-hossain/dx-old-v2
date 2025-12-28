@@ -194,17 +194,17 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - **Property 9: Fixture Resolution Order**
     - **Validates: Requirements 3.2.1-3.2.4, 3.2.7**
 
-  - [ ] 5.5 Implement Parametrization
+  - [x] 5.5 Implement Parametrization
     - Create ParametrizeExpander
     - Handle cartesian product of multiple decorators
     - Support custom IDs and xfail markers
     - _Requirements: 3.3.1-3.3.5_
 
-  - [ ] 5.6 Write property test for parametrization expansion
+  - [x] 5.6 Write property test for parametrization expansion
     - **Property 10: Parametrization Expansion**
     - **Validates: Requirements 3.3.1-3.3.3, 3.3.5**
 
-  - [ ] 5.7 Implement Plugin Compatibility
+  - [-] 5.7 Implement Plugin Compatibility
     - Implement conftest.py hook loading
     - Add pytest-cov integration
     - Add pytest-asyncio support

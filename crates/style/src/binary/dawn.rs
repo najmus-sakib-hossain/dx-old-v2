@@ -114,29 +114,29 @@ impl BinaryDawnEntry {
 /// Errors that can occur when working with Binary Dawn format.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BinaryDawnError {
-    /// Header is too short
+    /// Header is too short (expected at least 16 bytes)
     HeaderTooShort,
-    /// Invalid header (bad magic or version)
+    /// Invalid header (bad magic bytes or unsupported version)
     InvalidHeader,
-    /// Checksum mismatch
+    /// Checksum mismatch - data may be corrupted
     ChecksumMismatch,
-    /// Entry data is corrupted
+    /// Entry data is corrupted or malformed
     CorruptedEntry,
     /// String table offset out of bounds
     InvalidOffset,
-    /// Data is incomplete
+    /// Data is incomplete - file may be truncated
     IncompleteData,
 }
 
 impl std::fmt::Display for BinaryDawnError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::HeaderTooShort => write!(f, "Header too short"),
-            Self::InvalidHeader => write!(f, "Invalid header (bad magic or version)"),
-            Self::ChecksumMismatch => write!(f, "Checksum mismatch"),
-            Self::CorruptedEntry => write!(f, "Corrupted entry data"),
-            Self::InvalidOffset => write!(f, "Invalid string table offset"),
-            Self::IncompleteData => write!(f, "Incomplete data"),
+            Self::HeaderTooShort => write!(f, "Binary Dawn header too short (expected at least 16 bytes). The file may be truncated or not a valid Binary Dawn file."),
+            Self::InvalidHeader => write!(f, "Invalid Binary Dawn header. Expected magic bytes 'DXBD' (0x44584244) and version 1. The file may be corrupted or not a Binary Dawn file."),
+            Self::ChecksumMismatch => write!(f, "Binary Dawn checksum mismatch. The file data may be corrupted. Try regenerating the file."),
+            Self::CorruptedEntry => write!(f, "Corrupted entry data in Binary Dawn file. The entry table may be malformed."),
+            Self::InvalidOffset => write!(f, "Invalid string table offset in Binary Dawn file. An entry references data outside the string table bounds."),
+            Self::IncompleteData => write!(f, "Incomplete Binary Dawn data. The file appears to be truncated or incomplete."),
         }
     }
 }

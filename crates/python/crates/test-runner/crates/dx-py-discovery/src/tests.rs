@@ -1,8 +1,170 @@
 //! Tests for dx-py-discovery
 
 use super::*;
+use dx_py_core::{Marker, TestCase};
 use proptest::prelude::*;
 use tempfile::TempDir;
+
+// Include parametrize tests
+mod parametrize_tests {
+    include!("parametrize_tests.rs");
+}
+
+// Include plugin tests
+mod plugin_tests {
+    include!("plugin_tests.rs");
+}
+
+// Property 10: Parametrization Expansion
+// For any parametrized test with N parameter sets, the Test_Runner SHALL generate exactly N test variants
+
+proptest! {
+    /// Feature: dx-py-production-ready, Property 10: Parametrization Expansion
+    /// Validates: Requirements 3.3.1, 3.3.2, 3.3.3, 3.3.5
+    #[test]
+    fn prop_parametrize_expansion_count(
+        num_sets in 1usize..5,
+        num_params in 1usize..3,
+    ) {
+        // Generate parameter names
+        let param_names: Vec<String> = (0..num_params).map(|i| format!("p{}", i)).collect();
+        let param_names_str = param_names.join(",");
+        
+        // Generate values
+        let values: Vec<Vec<String>> = (0..num_sets)
+            .map(|i| (0..num_params).map(|j| format!("v{}_{}", i, j)).collect())
+            .collect();
+        
+        // Format as Python list
+        let values_str = format!("[{}]", 
+            values.iter()
+                .map(|v| if v.len() == 1 { v[0].clone() } else { format!("({})", v.join(", ")) })
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        
+        // Create test with parametrize marker
+        let test = TestCase::new("test_param", std::path::PathBuf::from("test.py"), 1)
+            .with_marker(Marker::with_args(
+                "pytest.mark.parametrize",
+                vec![format!("\"{}\"", param_names_str), values_str],
+            ));
+        
+        let expander = ParametrizeExpander::new();
+        let expanded = expander.expand(&test);
+        
+        // Property: number of expanded tests equals number of parameter sets
+        prop_assert_eq!(expanded.len(), num_sets,
+            "Expected {} expanded tests, got {}", num_sets, expanded.len());
+        
+        // Property: each expanded test has all parameter values
+        for (idx, exp) in expanded.iter().enumerate() {
+            for param_name in param_names.iter() {
+                prop_assert!(exp.param_values.contains_key(param_name),
+                    "Expanded test {} missing parameter {}", idx, param_name);
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 10: Parametrization Expansion
+    /// Validates: Requirements 3.3.2 (cartesian product)
+    #[test]
+    fn prop_parametrize_cartesian_product(
+        sets1 in 1usize..4,
+        sets2 in 1usize..4,
+    ) {
+        // Create test with two parametrize decorators
+        let values1_str = format!("[{}]", (0..sets1).map(|i| i.to_string()).collect::<Vec<_>>().join(", "));
+        let values2_str = format!("[{}]", (0..sets2).map(|i| format!("\"{}\"", (b'a' + i as u8) as char)).collect::<Vec<_>>().join(", "));
+        
+        let test = TestCase::new("test_param", std::path::PathBuf::from("test.py"), 1)
+            .with_marker(Marker::with_args(
+                "pytest.mark.parametrize",
+                vec!["\"x\"".to_string(), values1_str],
+            ))
+            .with_marker(Marker::with_args(
+                "pytest.mark.parametrize",
+                vec!["\"y\"".to_string(), values2_str],
+            ));
+        
+        let expander = ParametrizeExpander::new();
+        let expanded = expander.expand(&test);
+        
+        // Property: cartesian product produces sets1 * sets2 tests
+        let expected_count = sets1 * sets2;
+        prop_assert_eq!(expanded.len(), expected_count,
+            "Expected {} expanded tests ({}x{}), got {}", expected_count, sets1, sets2, expanded.len());
+        
+        // Property: all combinations are present
+        let mut seen_combinations = std::collections::HashSet::new();
+        for exp in &expanded {
+            let x = exp.param_values.get("x").cloned().unwrap_or_default();
+            let y = exp.param_values.get("y").cloned().unwrap_or_default();
+            seen_combinations.insert((x, y));
+        }
+        prop_assert_eq!(seen_combinations.len(), expected_count,
+            "Expected {} unique combinations, got {}", expected_count, seen_combinations.len());
+    }
+
+    /// Feature: dx-py-production-ready, Property 10: Parametrization Expansion
+    /// Validates: Requirements 3.3.3 (custom IDs)
+    #[test]
+    fn prop_parametrize_unique_ids(
+        num_sets in 1usize..10,
+    ) {
+        // Generate values
+        let values_str = format!("[{}]", 
+            (0..num_sets).map(|i| i.to_string()).collect::<Vec<_>>().join(", ")
+        );
+        
+        let test = TestCase::new("test_param", std::path::PathBuf::from("test.py"), 1)
+            .with_marker(Marker::with_args(
+                "pytest.mark.parametrize",
+                vec!["\"x\"".to_string(), values_str],
+            ));
+        
+        let expander = ParametrizeExpander::new();
+        let expanded = expander.expand(&test);
+        
+        // Property: all expanded tests have unique IDs
+        let ids: std::collections::HashSet<_> = expanded.iter()
+            .map(|e| e.full_id())
+            .collect();
+        
+        prop_assert_eq!(ids.len(), expanded.len(),
+            "Expected {} unique IDs, got {}", expanded.len(), ids.len());
+    }
+
+    /// Feature: dx-py-production-ready, Property 10: Parametrization Expansion
+    /// Validates: Requirements 3.3.5 (correct parameter values)
+    #[test]
+    fn prop_parametrize_correct_values(
+        values in prop::collection::vec(0i32..100, 1..10),
+    ) {
+        let values_str = format!("[{}]", 
+            values.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ")
+        );
+        
+        let test = TestCase::new("test_param", std::path::PathBuf::from("test.py"), 1)
+            .with_marker(Marker::with_args(
+                "pytest.mark.parametrize",
+                vec!["\"x\"".to_string(), values_str],
+            ));
+        
+        let expander = ParametrizeExpander::new();
+        let expanded = expander.expand(&test);
+        
+        // Property: expanded tests have correct parameter values
+        prop_assert_eq!(expanded.len(), values.len());
+        
+        for (idx, exp) in expanded.iter().enumerate() {
+            let expected_value = values[idx].to_string();
+            let actual_value = exp.param_values.get("x").cloned().unwrap_or_default();
+            prop_assert_eq!(&actual_value, &expected_value,
+                "Test {} has wrong value: expected {}, got {}", idx, &expected_value, &actual_value);
+        }
+    }
+}
 
 // Property 1: Test Function Detection
 // For any Python source with functions, only test_* or *_test or decorated functions are detected

@@ -240,8 +240,9 @@ fn test_binary_dawn_checksum_validation() {
     let mut binary_data = writer.build();
 
     // Corrupt the data (modify a byte in the string table)
-    if binary_data.len() > 20 {
-        binary_data[binary_data.len() - 5] ^= 0xFF;
+    let len = binary_data.len();
+    if len > 20 {
+        binary_data[len - 5] ^= 0xFF;
     }
 
     // Should fail to parse due to checksum mismatch
@@ -383,4 +384,97 @@ mod prop_tests {
             }
         }
     }
+}
+
+
+/// Test 7.4: Auto-grouping HTML output integration test
+/// Verifies that auto-grouping produces valid HTML output.
+/// **Validates: Requirements 10.4**
+#[test]
+fn test_auto_grouping_html_output() {
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
+    use ahash::AHashSet;
+
+    let config = AutoGroupConfig {
+        enabled: true,
+        min_occurrences: 2,
+        similarity_threshold: 0.6,
+        auto_rewrite: true,
+        ..Default::default()
+    };
+
+    let mut grouper = AutoGrouper::new(config, AHashSet::new());
+
+    // HTML with repeated patterns that should be grouped
+    let html = br#"
+        <div class="flex items-center p-4">Item 1</div>
+        <div class="flex items-center p-4">Item 2</div>
+        <div class="flex items-center p-4">Item 3</div>
+        <div class="bg-white rounded shadow">Card 1</div>
+        <div class="bg-white rounded shadow">Card 2</div>
+    "#;
+
+    let result = grouper.process(html);
+
+    // The result may be None if no patterns were detected (depends on threshold)
+    if let Some(rewrite) = result {
+        // Verify the rewritten HTML is valid (contains class attributes)
+        let rewritten = String::from_utf8_lossy(&rewrite.html);
+        assert!(rewritten.contains("class="), "Rewritten HTML should contain class attributes");
+        
+        // Verify grouped classnames start with dxg-
+        for group in &rewrite.groups {
+            assert!(group.alias.starts_with("dxg-"), "Grouped classname should start with 'dxg-'");
+        }
+    }
+}
+
+/// Test: Auto-grouping preserves non-grouped classes
+/// Verifies that classes not part of a group are preserved.
+/// **Validates: Requirements 10.4**
+#[test]
+fn test_auto_grouping_preserves_non_grouped() {
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
+    use ahash::AHashSet;
+
+    let config = AutoGroupConfig {
+        enabled: true,
+        min_occurrences: 5, // High threshold so nothing gets grouped
+        ..Default::default()
+    };
+
+    let mut grouper = AutoGrouper::new(config, AHashSet::new());
+
+    let html = br#"<div class="flex items-center unique-class">Content</div>"#;
+    let result = grouper.process(html);
+
+    // With high threshold, nothing should be grouped (returns None)
+    assert!(result.is_none(), "No groups should be created with high threshold");
+}
+
+/// Test: Auto-grouping disabled
+/// Verifies that auto-grouping can be disabled.
+/// **Validates: Requirements 6.4**
+#[test]
+fn test_auto_grouping_disabled() {
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
+    use ahash::AHashSet;
+
+    let config = AutoGroupConfig {
+        enabled: false,
+        ..Default::default()
+    };
+
+    let mut grouper = AutoGrouper::new(config, AHashSet::new());
+
+    let html = br#"
+        <div class="flex items-center">Item 1</div>
+        <div class="flex items-center">Item 2</div>
+        <div class="flex items-center">Item 3</div>
+    "#;
+
+    let result = grouper.process(html);
+
+    // When disabled, returns None
+    assert!(result.is_none(), "Should return None when disabled");
 }

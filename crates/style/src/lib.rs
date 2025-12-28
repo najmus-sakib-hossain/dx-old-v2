@@ -26,6 +26,49 @@ pub mod prelude {
     pub use crate::serializer::*;
 }
 
+/// Errors that can occur during style compilation.
+#[derive(Debug)]
+pub enum StyleError {
+    /// Failed to read the input file
+    InputReadError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// Failed to write the output file
+    OutputWriteError {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// Style engine is not initialized
+    EngineNotInitialized,
+}
+
+impl std::fmt::Display for StyleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InputReadError { path, source } => {
+                write!(f, "Failed to read input file {:?}: {}", path, source)
+            }
+            Self::OutputWriteError { path, source } => {
+                write!(f, "Failed to write output file {:?}: {}", path, source)
+            }
+            Self::EngineNotInitialized => {
+                write!(f, "Style engine is not initialized")
+            }
+        }
+    }
+}
+
+impl std::error::Error for StyleError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InputReadError { source, .. } => Some(source),
+            Self::OutputWriteError { source, .. } => Some(source),
+            Self::EngineNotInitialized => None,
+        }
+    }
+}
+
 /// Compile CSS from HTML input to Binary Dawn format output.
 ///
 /// This function:
@@ -39,25 +82,44 @@ pub mod prelude {
 ///
 /// # Returns
 /// * `Ok(())` on success
-/// * `Err(String)` with error message on failure
-pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), String> {
+/// * `Err(StyleError)` with detailed error information on failure
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use std::path::PathBuf;
+/// use style::compile;
+///
+/// let input = PathBuf::from("index.html");
+/// let output = PathBuf::from("styles.dxbd");
+///
+/// match compile(input, output) {
+///     Ok(()) => println!("Compilation successful!"),
+///     Err(e) => eprintln!("Compilation failed: {}", e),
+/// }
+/// ```
+pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), StyleError> {
     use crate::binary::dawn::BinaryDawnWriter;
     use crate::parser::extract_classes_fast;
     use std::fs;
 
     // Read input HTML file
-    let html_bytes = fs::read(&input)
-        .map_err(|e| format!("Failed to read input file {:?}: {}", input, e))?;
+    let html_bytes = fs::read(&input).map_err(|e| StyleError::InputReadError {
+        path: input.clone(),
+        source: e,
+    })?;
 
     // Extract classes from HTML
     let extracted = extract_classes_fast(&html_bytes, 256);
-    
+
     if extracted.classes.is_empty() {
         // Write empty Binary Dawn file
         let writer = BinaryDawnWriter::new();
         let data = writer.build();
-        fs::write(&output, &data)
-            .map_err(|e| format!("Failed to write output file {:?}: {}", output, e))?;
+        fs::write(&output, &data).map_err(|e| StyleError::OutputWriteError {
+            path: output.clone(),
+            source: e,
+        })?;
         return Ok(());
     }
 
@@ -81,8 +143,10 @@ pub fn compile(input: PathBuf, output: PathBuf) -> Result<(), String> {
 
     // Build and write Binary Dawn output
     let data = writer.build();
-    fs::write(&output, &data)
-        .map_err(|e| format!("Failed to write output file {:?}: {}", output, e))?;
+    fs::write(&output, &data).map_err(|e| StyleError::OutputWriteError {
+        path: output.clone(),
+        source: e,
+    })?;
 
     Ok(())
 }
@@ -158,5 +222,21 @@ mod tests {
                 assert!(reader.is_ok(), "Output should be valid Binary Dawn format");
             }
         }
+    }
+
+    /// Test that StyleError provides useful error messages.
+    #[test]
+    fn test_style_error_display() {
+        use std::io::{Error, ErrorKind};
+        
+        let io_error = Error::new(ErrorKind::NotFound, "file not found");
+        let input_error = StyleError::InputReadError {
+            path: PathBuf::from("/test/input.html"),
+            source: io_error,
+        };
+        
+        let display = format!("{}", input_error);
+        assert!(display.contains("input.html"), "Error should mention the file path");
+        assert!(display.contains("file not found"), "Error should include the source error");
     }
 }
