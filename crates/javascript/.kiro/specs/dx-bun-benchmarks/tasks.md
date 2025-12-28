@@ -53,7 +53,7 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
   - Verify runner can detect tools and build DX
 
 - [-] 4. Implement runtime benchmark suite
-  - [-] 4.1 Create runtime fixtures
+  - [x] 4.1 Create runtime fixtures
     - Create `fibonacci.js` for CPU-intensive benchmark
     - Create `json-parse.js` for JSON operations
     - Create `async-concurrent.js` for async benchmarks
@@ -61,7 +61,7 @@ This implementation plan creates a comprehensive benchmark suite comparing the D
     - Create `hello.js`, `hello.ts` for startup benchmarks
     - _Requirements: 1.1, 1.2, 1.3, 2.3, 2.4, 2.5_
 
-  - [ ] 4.2 Implement runtime benchmark script (`suites/runtime/bench.ps1`)
+  - [x] 4.2 Implement runtime benchmark script (`suites/runtime/bench.ps1`)
     - Implement CPU benchmark (fibonacci)
     - Implement startup time benchmarks (cold/warm)
     - Implement memory usage benchmarks
