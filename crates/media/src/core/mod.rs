@@ -8,10 +8,10 @@ mod cache;
 mod pipeline;
 mod progress;
 
-pub use buffer::{MediaBuffer, MappedBuffer};
-pub use cache::{ConversionCache, CacheEntry, CacheKey};
+pub use buffer::{MappedBuffer, MediaBuffer};
+pub use cache::{CacheEntry, CacheKey, ConversionCache};
 pub use pipeline::{MediaPipeline, PipelineStage};
-pub use progress::{ProgressTracker, ProgressCallback};
+pub use progress::{ProgressCallback, ProgressTracker};
 
 use std::path::PathBuf;
 use thiserror::Error;

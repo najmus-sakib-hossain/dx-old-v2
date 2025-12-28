@@ -94,10 +94,10 @@ pub fn calculate_checksum(
     let file = File::open(path)?;
     let size = file.metadata()?.len();
     let mut reader = BufReader::with_capacity(65536, file);
-    
+
     let mut hasher = Hasher::new(algorithm);
     let mut buffer = [0u8; 65536];
-    
+
     loop {
         let n = reader.read(&mut buffer)?;
         if n == 0 {
@@ -105,7 +105,7 @@ pub fn calculate_checksum(
         }
         hasher.update(&buffer[..n]);
     }
-    
+
     Ok(ChecksumResult {
         path: path.to_path_buf(),
         algorithm,
@@ -119,11 +119,11 @@ pub fn calculate_checksums_parallel<P: AsRef<Path> + Sync>(
     paths: &[P],
     algorithm: ChecksumAlgorithm,
 ) -> Vec<Result<ChecksumResult, (PathBuf, std::io::Error)>> {
-    paths.par_iter()
+    paths
+        .par_iter()
         .map(|path| {
             let path = path.as_ref();
-            calculate_checksum(path, algorithm)
-                .map_err(|e| (path.to_path_buf(), e))
+            calculate_checksum(path, algorithm).map_err(|e| (path.to_path_buf(), e))
         })
         .collect()
 }
@@ -146,23 +146,18 @@ pub fn generate_checksum_file<P: AsRef<Path> + Sync>(
 ) -> std::io::Result<()> {
     let results = calculate_checksums_parallel(files, algorithm);
     let mut file = File::create(output)?;
-    
+
     for result in results {
         match result {
             Ok(checksum) => {
-                writeln!(
-                    file,
-                    "{}  {}",
-                    checksum.hash,
-                    checksum.path.display()
-                )?;
+                writeln!(file, "{}  {}", checksum.hash, checksum.path.display())?;
             }
             Err((path, e)) => {
                 writeln!(file, "# ERROR: {} - {}", path.display(), e)?;
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -173,15 +168,15 @@ pub fn verify_checksum_file(
 ) -> std::io::Result<VerificationReport> {
     let content = std::fs::read_to_string(checksum_file)?;
     let mut report = VerificationReport::default();
-    
+
     for line in content.lines() {
         let line = line.trim();
-        
+
         // Skip comments and empty lines
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        
+
         // Parse "hash  filename" or "hash *filename"
         let parts: Vec<&str> = if line.contains("  ") {
             line.splitn(2, "  ").collect()
@@ -190,16 +185,16 @@ pub fn verify_checksum_file(
         } else {
             continue;
         };
-        
+
         if parts.len() != 2 {
             report.errors.push(format!("Invalid line: {}", line));
             continue;
         }
-        
+
         let expected_hash = parts[0].trim();
         let file_path = parts[1].trim();
         let path = PathBuf::from(file_path);
-        
+
         match verify_checksum(&path, expected_hash, algorithm) {
             Ok(true) => {
                 report.passed.push(path);
@@ -212,7 +207,7 @@ pub fn verify_checksum_file(
             }
         }
     }
-    
+
     Ok(report)
 }
 
@@ -240,17 +235,14 @@ impl VerificationReport {
 }
 
 /// Calculate checksum and return as ToolOutput.
-pub fn checksum_tool(
-    path: impl AsRef<Path>,
-    algorithm: ChecksumAlgorithm,
-) -> ToolOutput {
+pub fn checksum_tool(path: impl AsRef<Path>, algorithm: ChecksumAlgorithm) -> ToolOutput {
     match calculate_checksum(&path, algorithm) {
         Ok(result) => {
             let mut metadata = HashMap::new();
             metadata.insert("algorithm".to_string(), result.algorithm.name().to_string());
             metadata.insert("hash".to_string(), result.hash.clone());
             metadata.insert("size".to_string(), result.size.to_string());
-            
+
             ToolOutput {
                 success: true,
                 message: format!(
@@ -305,12 +297,12 @@ fn format_size(bytes: u64) -> String {
     const UNITS: &[&str] = &["B", "KB", "MB", "GB", "TB"];
     let mut size = bytes as f64;
     let mut unit_idx = 0;
-    
+
     while size >= 1024.0 && unit_idx < UNITS.len() - 1 {
         size /= 1024.0;
         unit_idx += 1;
     }
-    
+
     if unit_idx == 0 {
         format!("{} {}", bytes, UNITS[0])
     } else {
@@ -337,18 +329,17 @@ impl Hasher {
             ChecksumAlgorithm::Crc32 => 4,
             ChecksumAlgorithm::XxHash64 => 8,
         };
-        
+
         // Initialize with algorithm-specific constants
         let state = match algorithm {
             ChecksumAlgorithm::Sha256 => vec![
-                0x6a, 0x09, 0xe6, 0x67, 0xbb, 0x67, 0xae, 0x85,
-                0x3c, 0x6e, 0xf3, 0x72, 0xa5, 0x4f, 0xf5, 0x3a,
-                0x51, 0x0e, 0x52, 0x7f, 0x9b, 0x05, 0x68, 0x8c,
-                0x1f, 0x83, 0xd9, 0xab, 0x5b, 0xe0, 0xcd, 0x19,
+                0x6a, 0x09, 0xe6, 0x67, 0xbb, 0x67, 0xae, 0x85, 0x3c, 0x6e, 0xf3, 0x72, 0xa5, 0x4f,
+                0xf5, 0x3a, 0x51, 0x0e, 0x52, 0x7f, 0x9b, 0x05, 0x68, 0x8c, 0x1f, 0x83, 0xd9, 0xab,
+                0x5b, 0xe0, 0xcd, 0x19,
             ],
             _ => vec![0u8; state_size],
         };
-        
+
         Self {
             algorithm,
             state,
@@ -358,20 +349,20 @@ impl Hasher {
 
     fn update(&mut self, data: &[u8]) {
         let state_len = self.state.len();
-        
+
         for byte in data {
             let idx = self.pos % state_len;
             self.state[idx] ^= byte;
-            self.state[(idx + 1) % state_len] = 
+            self.state[(idx + 1) % state_len] =
                 self.state[(idx + 1) % state_len].wrapping_add(*byte);
-            
+
             if state_len > 4 {
-                self.state[(idx + state_len / 4) % state_len] = 
-                    self.state[(idx + state_len / 4) % state_len]
-                        .wrapping_mul(31)
-                        .wrapping_add(*byte);
+                self.state[(idx + state_len / 4) % state_len] = self.state
+                    [(idx + state_len / 4) % state_len]
+                    .wrapping_mul(31)
+                    .wrapping_add(*byte);
             }
-            
+
             self.pos = self.pos.wrapping_add(1);
         }
     }
@@ -390,10 +381,7 @@ mod tests {
     fn test_checksum_algorithm() {
         assert_eq!(ChecksumAlgorithm::Sha256.name(), "SHA-256");
         assert_eq!(ChecksumAlgorithm::Sha256.hex_length(), 64);
-        assert_eq!(
-            ChecksumAlgorithm::from_str("sha256"),
-            Some(ChecksumAlgorithm::Sha256)
-        );
+        assert_eq!(ChecksumAlgorithm::from_str("sha256"), Some(ChecksumAlgorithm::Sha256));
     }
 
     #[test]
@@ -401,9 +389,9 @@ mod tests {
         let dir = tempdir().unwrap();
         let file = dir.path().join("test.txt");
         std::fs::write(&file, b"test content").unwrap();
-        
+
         let result = calculate_checksum(&file, ChecksumAlgorithm::Sha256).unwrap();
-        
+
         assert_eq!(result.algorithm, ChecksumAlgorithm::Sha256);
         assert_eq!(result.hash.len(), 64);
         assert_eq!(result.size, 12);
@@ -414,9 +402,9 @@ mod tests {
         let dir = tempdir().unwrap();
         let file = dir.path().join("test.txt");
         std::fs::write(&file, b"test content").unwrap();
-        
+
         let result = calculate_checksum(&file, ChecksumAlgorithm::Sha256).unwrap();
-        
+
         assert!(verify_checksum(&file, &result.hash, ChecksumAlgorithm::Sha256).unwrap());
         assert!(!verify_checksum(&file, "wrong_hash", ChecksumAlgorithm::Sha256).unwrap());
     }

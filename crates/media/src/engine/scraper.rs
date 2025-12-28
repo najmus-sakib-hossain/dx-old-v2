@@ -491,15 +491,15 @@ impl Scraper {
         };
 
         MediaAsset::builder()
-                .id(format!("scraped-{idx}"))
-                .provider("scraper")
-                .media_type(MediaType::Image)
-                .title(title)
-                .download_url(url_str.clone())
-                .source_url(base_url.to_string())
-                .license(License::Other("Unknown - Check source".to_string()))
-                .dimensions(width.unwrap_or(0), height.unwrap_or(0))
-                .try_build()
+            .id(format!("scraped-{idx}"))
+            .provider("scraper")
+            .media_type(MediaType::Image)
+            .title(title)
+            .download_url(url_str.clone())
+            .source_url(base_url.to_string())
+            .license(License::Other("Unknown - Check source".to_string()))
+            .dimensions(width.unwrap_or(0), height.unwrap_or(0))
+            .try_build()
     }
 
     /// Create a video asset from a URL.
@@ -525,14 +525,14 @@ impl Scraper {
         }
 
         MediaAsset::builder()
-                .id(format!("scraped-video-{idx}"))
-                .provider("scraper")
-                .media_type(MediaType::Video)
-                .title(format!("Video {}", idx + 1))
-                .download_url(url_str.clone())
-                .source_url(base_url.to_string())
-                .license(License::Other("Unknown - Check source".to_string()))
-                .try_build()
+            .id(format!("scraped-video-{idx}"))
+            .provider("scraper")
+            .media_type(MediaType::Video)
+            .title(format!("Video {}", idx + 1))
+            .download_url(url_str.clone())
+            .source_url(base_url.to_string())
+            .license(License::Other("Unknown - Check source".to_string()))
+            .try_build()
     }
 
     /// Create an audio asset from a URL.
@@ -558,14 +558,14 @@ impl Scraper {
         }
 
         MediaAsset::builder()
-                .id(format!("scraped-audio-{idx}"))
-                .provider("scraper")
-                .media_type(MediaType::Audio)
-                .title(format!("Audio {}", idx + 1))
-                .download_url(url_str.clone())
-                .source_url(base_url.to_string())
-                .license(License::Other("Unknown - Check source".to_string()))
-                .try_build()
+            .id(format!("scraped-audio-{idx}"))
+            .provider("scraper")
+            .media_type(MediaType::Audio)
+            .title(format!("Audio {}", idx + 1))
+            .download_url(url_str.clone())
+            .source_url(base_url.to_string())
+            .license(License::Other("Unknown - Check source".to_string()))
+            .try_build()
     }
 
     /// Extract links from HTML for recursive scraping.

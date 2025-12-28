@@ -165,7 +165,8 @@ fn test_image_text_watermark() {
     let input = fixture.create_test_image("test.pgm");
     let output = fixture.path("watermarked.pgm");
 
-    let result = image::add_text_watermark(&input, &output, "© 2025", image::WatermarkPosition::BottomRight);
+    let result =
+        image::add_text_watermark(&input, &output, "© 2025", image::WatermarkPosition::BottomRight);
     assert!(result.is_ok(), "Text watermark should succeed: {:?}", result.err());
 }
 
@@ -173,7 +174,10 @@ fn test_image_text_watermark() {
 fn test_image_watermark_options() {
     let options = image::WatermarkOptions::default();
     // Verify default options are sensible (opacity is u8, 0-100)
-    assert!(options.opacity > 0 && options.opacity <= 100, "Opacity should be between 0 and 100");
+    assert!(
+        options.opacity > 0 && options.opacity <= 100,
+        "Opacity should be between 0 and 100"
+    );
 }
 
 // =============================================================================

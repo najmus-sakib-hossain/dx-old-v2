@@ -228,7 +228,9 @@ impl DxMedia {
 
                     match result {
                         Ok(Ok(_)) => HealthCheckResult::success(&name, latency, circuit_state),
-                        Ok(Err(e)) => HealthCheckResult::failure(&name, e.to_string(), circuit_state),
+                        Ok(Err(e)) => {
+                            HealthCheckResult::failure(&name, e.to_string(), circuit_state)
+                        }
                         Err(_) => HealthCheckResult::failure(
                             &name,
                             format!("Timeout after {}ms", timeout.as_millis()),

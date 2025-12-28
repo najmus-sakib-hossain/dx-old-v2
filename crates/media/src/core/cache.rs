@@ -96,7 +96,7 @@ impl ConversionCache {
     pub fn get(&self, key: &CacheKey) -> Option<CacheEntry> {
         let index = self.index.read().ok()?;
         let entry = index.get(key)?;
-        
+
         if entry.is_valid() {
             Some(entry.clone())
         } else {
@@ -124,10 +124,7 @@ impl ConversionCache {
                 hasher.update(params);
                 hasher.finalize()
             },
-            created_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs(),
+            created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
             size: data.len() as u64,
         };
 
@@ -198,10 +195,12 @@ impl ConversionCache {
         }
 
         // Need to evict some entries (LRU based on creation time)
-        let mut entries: Vec<_> = self.index.read()
+        let mut entries: Vec<_> = self
+            .index
+            .read()
             .map(|i| i.iter().map(|(k, v)| (*k, v.clone())).collect())
             .unwrap_or_default();
-        
+
         entries.sort_by_key(|(_, e)| e.created_at);
 
         let mut freed = 0u64;

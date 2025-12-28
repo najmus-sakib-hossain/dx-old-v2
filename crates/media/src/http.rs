@@ -317,7 +317,6 @@ impl ResponseExt for Response {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // URL VALIDATION (SSRF Prevention)
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -367,10 +366,7 @@ pub fn validate_url(url: &str) -> Result<url::Url> {
     // Check for private/local addresses (SSRF prevention)
     if let Some(host) = parsed.host_str() {
         if is_private_host(host) {
-            return Err(DxError::invalid_url(
-                url,
-                "Private/local addresses not allowed",
-            ));
+            return Err(DxError::invalid_url(url, "Private/local addresses not allowed"));
         }
     } else {
         return Err(DxError::invalid_url(url, "URL must have a host"));
@@ -459,21 +455,15 @@ pub fn verify_content_type(content_type: &str, expected: MediaType) -> Result<()
 
     let valid = match expected {
         MediaType::Image => {
-            main_type.starts_with("image/")
-                || main_type == "application/octet-stream" // Some servers don't set proper type
+            main_type.starts_with("image/") || main_type == "application/octet-stream" // Some servers don't set proper type
         }
         MediaType::Video => {
-            main_type.starts_with("video/")
-                || main_type == "application/octet-stream"
+            main_type.starts_with("video/") || main_type == "application/octet-stream"
         }
         MediaType::Audio => {
-            main_type.starts_with("audio/")
-                || main_type == "application/octet-stream"
+            main_type.starts_with("audio/") || main_type == "application/octet-stream"
         }
-        MediaType::Gif => {
-            main_type == "image/gif"
-                || main_type == "application/octet-stream"
-        }
+        MediaType::Gif => main_type == "image/gif" || main_type == "application/octet-stream",
         MediaType::Vector => {
             main_type == "image/svg+xml"
                 || main_type.starts_with("image/")
@@ -545,10 +535,7 @@ pub fn verify_content_type(content_type: &str, expected: MediaType) -> Result<()
 /// ```
 pub fn sanitize_filename(filename: &str) -> String {
     // First, remove path traversal sequences
-    let sanitized = filename
-        .replace("../", "")
-        .replace("..\\", "")
-        .replace("..", "");
+    let sanitized = filename.replace("../", "").replace("..\\", "").replace("..", "");
 
     // Replace unsafe characters with underscores
     let sanitized: String = sanitized
@@ -587,11 +574,7 @@ pub fn sanitize_filename(filename: &str) -> String {
     let result = result.trim_start_matches('.');
 
     // Ensure not empty
-    let result = if result.is_empty() {
-        "unnamed"
-    } else {
-        result
-    };
+    let result = if result.is_empty() { "unnamed" } else { result };
 
     // Truncate to 255 characters
     if result.len() > 255 {

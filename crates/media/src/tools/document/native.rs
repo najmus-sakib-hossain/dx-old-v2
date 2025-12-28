@@ -2,11 +2,11 @@
 //!
 //! This module provides native Rust document handling
 //! as an alternative to external tools like Ghostscript.
-//! 
+//!
 //! Enable with the `document-core` feature flag.
 
-use std::path::Path;
 use std::collections::HashMap;
+use std::path::Path;
 
 use crate::tools::ToolOutput;
 
@@ -33,44 +33,48 @@ pub struct PdfInfo {
 #[cfg(feature = "document-core")]
 pub fn pdf_info_native(input: impl AsRef<Path>) -> std::io::Result<PdfInfo> {
     use lopdf::Document;
-    
+
     let input = input.as_ref();
     let doc = Document::load(input)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-    
+
     let page_count = doc.get_pages().len();
     let version = doc.version.clone();
     let is_encrypted = doc.is_encrypted();
-    
+
     // Extract metadata from document info dictionary
     let mut title = None;
     let mut author = None;
     let mut creator = None;
     let mut producer = None;
-    
+
     if let Ok(info) = doc.trailer.get(b"Info") {
         if let Ok(info_ref) = info.as_reference() {
             if let Ok(info_dict) = doc.get_dictionary(info_ref) {
-                title = info_dict.get(b"Title")
+                title = info_dict
+                    .get(b"Title")
                     .ok()
                     .and_then(|o| o.as_str().ok())
                     .map(|s| String::from_utf8_lossy(s).to_string());
-                author = info_dict.get(b"Author")
+                author = info_dict
+                    .get(b"Author")
                     .ok()
                     .and_then(|o| o.as_str().ok())
                     .map(|s| String::from_utf8_lossy(s).to_string());
-                creator = info_dict.get(b"Creator")
+                creator = info_dict
+                    .get(b"Creator")
                     .ok()
                     .and_then(|o| o.as_str().ok())
                     .map(|s| String::from_utf8_lossy(s).to_string());
-                producer = info_dict.get(b"Producer")
+                producer = info_dict
+                    .get(b"Producer")
                     .ok()
                     .and_then(|o| o.as_str().ok())
                     .map(|s| String::from_utf8_lossy(s).to_string());
             }
         }
     }
-    
+
     Ok(PdfInfo {
         page_count,
         version,
@@ -90,33 +94,33 @@ pub fn pdf_merge_native(
     output: impl AsRef<Path>,
 ) -> std::io::Result<ToolOutput> {
     use lopdf::Document;
-    
+
     if inputs.is_empty() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "No input files provided"
+            "No input files provided",
         ));
     }
-    
+
     let output = output.as_ref();
-    
+
     // For now, just copy the first document
     // Full merge requires more complex page copying logic
     let first = inputs[0].as_ref();
     let mut doc = Document::load(first)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-    
+
     // Save document
     doc.save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-    
+
     let page_count = doc.get_pages().len();
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("input_count".to_string(), inputs.len().to_string());
     metadata.insert("page_count".to_string(), page_count.to_string());
     metadata.insert("note".to_string(), "Basic merge - first document only".to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -134,20 +138,20 @@ pub fn pdf_merge_native(
 #[cfg(feature = "document-core")]
 pub fn pdf_extract_text_native(input: impl AsRef<Path>) -> std::io::Result<String> {
     use lopdf::Document;
-    
+
     let input = input.as_ref();
     let doc = Document::load(input)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-    
+
     let mut text = String::new();
-    
+
     for (page_num, _) in doc.get_pages() {
         if let Ok(content) = doc.extract_text(&[page_num]) {
             text.push_str(&content);
             text.push('\n');
         }
     }
-    
+
     Ok(text)
 }
 
@@ -159,14 +163,14 @@ pub fn pdf_to_text_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let text = pdf_extract_text_native(input)?;
     std::fs::write(output, &text)?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("char_count".to_string(), text.len().to_string());
     metadata.insert("line_count".to_string(), text.lines().count().to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -188,34 +192,34 @@ pub fn pdf_delete_pages_native(
     pages_to_delete: &[u32],
 ) -> std::io::Result<ToolOutput> {
     use lopdf::Document;
-    
+
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let mut doc = Document::load(input)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-    
+
     let original_count = doc.get_pages().len();
-    
+
     // Delete pages (in reverse order to maintain indices)
     let mut pages: Vec<u32> = pages_to_delete.to_vec();
     pages.sort();
     pages.reverse();
-    
+
     for page_num in pages {
         doc.delete_pages(&[page_num]);
     }
-    
+
     doc.save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-    
+
     let new_count = doc.get_pages().len();
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("original_pages".to_string(), original_count.to_string());
     metadata.insert("deleted_pages".to_string(), pages_to_delete.len().to_string());
     metadata.insert("final_pages".to_string(), new_count.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -238,19 +242,19 @@ pub fn markdown_to_html_native(
     output: impl AsRef<Path>,
     include_wrapper: bool,
 ) -> std::io::Result<ToolOutput> {
-    use pulldown_cmark::{html, Options, Parser};
-    
+    use pulldown_cmark::{Options, Parser, html};
+
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let markdown = std::fs::read_to_string(input)?;
-    
+
     let options = Options::all();
     let parser = Parser::new_ext(&markdown, options);
-    
+
     let mut html_output = String::new();
     html::push_html(&mut html_output, parser);
-    
+
     let final_html = if include_wrapper {
         format!(
             r#"<!DOCTYPE html>
@@ -281,14 +285,14 @@ pub fn markdown_to_html_native(
     } else {
         html_output.clone()
     };
-    
+
     std::fs::write(output, &final_html)?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("input_size".to_string(), markdown.len().to_string());
     metadata.insert("output_size".to_string(), final_html.len().to_string());
     metadata.insert("wrapped".to_string(), include_wrapper.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -306,17 +310,17 @@ pub fn markdown_to_html_native(
 #[cfg(feature = "document-core")]
 pub fn parse_markdown_native(input: impl AsRef<Path>) -> std::io::Result<MarkdownContent> {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-    
+
     let input = input.as_ref();
     let markdown = std::fs::read_to_string(input)?;
-    
+
     let options = Options::all();
     let parser = Parser::new_ext(&markdown, options);
-    
+
     let mut content = MarkdownContent::default();
     let mut current_heading_level = 0;
     let mut in_code_block = false;
-    
+
     for event in parser {
         match event {
             Event::Start(Tag::Heading { level, .. }) => {
@@ -346,10 +350,10 @@ pub fn parse_markdown_native(input: impl AsRef<Path>) -> std::io::Result<Markdow
             _ => {}
         }
     }
-    
+
     content.word_count = markdown.split_whitespace().count();
     content.line_count = markdown.lines().count();
-    
+
     Ok(content)
 }
 
@@ -375,7 +379,7 @@ pub struct MarkdownContent {
 pub fn pdf_info_native(_input: impl AsRef<Path>) -> std::io::Result<PdfInfo> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -386,7 +390,7 @@ pub fn pdf_merge_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -394,7 +398,7 @@ pub fn pdf_merge_native(
 pub fn pdf_extract_text_native(_input: impl AsRef<Path>) -> std::io::Result<String> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -405,7 +409,7 @@ pub fn pdf_to_text_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -417,7 +421,7 @@ pub fn pdf_delete_pages_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -429,7 +433,7 @@ pub fn markdown_to_html_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }
 
@@ -437,6 +441,6 @@ pub fn markdown_to_html_native(
 pub fn parse_markdown_native(_input: impl AsRef<Path>) -> std::io::Result<MarkdownContent> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native document processing requires the 'document-core' feature"
+        "Native document processing requires the 'document-core' feature",
     ))
 }

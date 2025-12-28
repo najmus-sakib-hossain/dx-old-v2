@@ -97,10 +97,16 @@ pub mod cli;
 pub use config::Config;
 pub use engine::DxMedia;
 pub use error::{DxError, Result};
-pub use types::{HealthCheckResult, HealthReport, License, MediaAsset, MediaType, SearchMode, SearchQuery, SearchResult};
+pub use types::{
+    HealthCheckResult, HealthReport, License, MediaAsset, MediaType, SearchMode, SearchQuery,
+    SearchResult,
+};
 
 // Re-export engine components
-pub use engine::{CircuitBreaker, CircuitState, Downloader, FileManager, ScrapeOptions, ScrapeResult, Scraper, SearchEngine};
+pub use engine::{
+    CircuitBreaker, CircuitState, Downloader, FileManager, ScrapeOptions, ScrapeResult, Scraper,
+    SearchEngine,
+};
 
 // Re-export FREE providers (10 providers with 890M+ assets - NO API KEYS REQUIRED)
 pub use providers::{
@@ -152,8 +158,8 @@ pub use http::{sanitize_filename, validate_url, verify_content_type};
 
 // Re-export dependency checking utilities
 pub use deps::{
-    check_all_dependencies, check_dependency, check_tool_dependency, find_dependency_for_tool,
-    DependencyCheckResult, DependencyInfo, DependencyReport, DEPENDENCIES,
+    DEPENDENCIES, DependencyCheckResult, DependencyInfo, DependencyReport, check_all_dependencies,
+    check_dependency, check_tool_dependency, find_dependency_for_tool,
 };
 
 /// Library version

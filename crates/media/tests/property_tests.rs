@@ -3,7 +3,7 @@
 //! These tests verify universal correctness properties across randomly generated inputs.
 
 use dx_media::error::DxError;
-use dx_media::types::{MediaAsset, MediaAssetBuilder, MediaType, License};
+use dx_media::types::{License, MediaAsset, MediaAssetBuilder, MediaType};
 use proptest::prelude::*;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -55,13 +55,13 @@ fn arb_url() -> impl Strategy<Value = String> {
 /// Generate a complete MediaAssetBuilder with all required fields set.
 fn arb_complete_builder() -> impl Strategy<Value = MediaAssetBuilder> {
     (
-        arb_non_empty_string(),  // id
-        arb_non_empty_string(),  // provider
-        arb_media_type(),        // media_type
-        arb_non_empty_string(),  // title
-        arb_url(),               // download_url
-        arb_url(),               // source_url
-        arb_license(),           // license
+        arb_non_empty_string(), // id
+        arb_non_empty_string(), // provider
+        arb_media_type(),       // media_type
+        arb_non_empty_string(), // title
+        arb_url(),              // download_url
+        arb_url(),              // source_url
+        arb_license(),          // license
     )
         .prop_map(|(id, provider, media_type, title, download_url, source_url, license)| {
             MediaAsset::builder()
@@ -83,10 +83,10 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
     /// Feature: dx-media-production-ready, Property 1: Builder Validation Returns Errors for Missing Fields
-    /// 
-    /// *For any* MediaAssetBuilder with one or more required fields unset, calling `build()` 
+    ///
+    /// *For any* MediaAssetBuilder with one or more required fields unset, calling `build()`
     /// SHALL return `Err(DxError::BuilderValidation)` with the name of the first missing field.
-    /// 
+    ///
     /// **Validates: Requirements 1.1**
     #[test]
     fn prop_builder_with_all_fields_succeeds(builder in arb_complete_builder()) {
@@ -110,7 +110,7 @@ proptest! {
             .download_url(download_url)
             .source_url(source_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "id", "Missing id should report 'id' field");
@@ -135,7 +135,7 @@ proptest! {
             .download_url(download_url)
             .source_url(source_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "provider", "Missing provider should report 'provider' field");
@@ -160,7 +160,7 @@ proptest! {
             .download_url(download_url)
             .source_url(source_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "media_type", "Missing media_type should report 'media_type' field");
@@ -185,7 +185,7 @@ proptest! {
             .download_url(download_url)
             .source_url(source_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "title", "Missing title should report 'title' field");
@@ -210,7 +210,7 @@ proptest! {
             .title(title)
             .source_url(source_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "download_url", "Missing download_url should report 'download_url' field");
@@ -235,7 +235,7 @@ proptest! {
             .title(title)
             .download_url(download_url)
             .build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 prop_assert_eq!(field, "source_url", "Missing source_url should report 'source_url' field");
@@ -248,7 +248,7 @@ proptest! {
     #[test]
     fn prop_empty_builder_fails(_seed in 0u32..100u32) {
         let result = MediaAsset::builder().build();
-        
+
         match result {
             Err(DxError::BuilderValidation { field }) => {
                 // First missing field should be "id" since that's checked first
@@ -259,7 +259,6 @@ proptest! {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 5: Filename Sanitization Produces Safe Output
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -268,27 +267,27 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
     /// Feature: dx-media-production-ready, Property 5: Filename Sanitization Produces Safe Output
-    /// 
+    ///
     /// *For any* input string, the sanitized filename SHALL:
     /// - Contain only alphanumeric characters, underscores, hyphens, and periods
     /// - Not start with a period (hidden file)
     /// - Not be empty
     /// - Be at most 255 characters
-    /// 
+    ///
     /// **Validates: Requirements 5.3, 10.1**
     #[test]
     fn prop_filename_sanitization_produces_safe_output(input in ".*") {
         let sanitized = dx_media::sanitize_filename(&input);
-        
+
         // Property: Not empty
         prop_assert!(!sanitized.is_empty(), "Sanitized filename should not be empty");
-        
+
         // Property: Max 255 characters
         prop_assert!(sanitized.len() <= 255, "Sanitized filename should be at most 255 characters");
-        
+
         // Property: Does not start with a period (hidden file)
         prop_assert!(!sanitized.starts_with('.'), "Sanitized filename should not start with a period");
-        
+
         // Property: Contains only safe characters
         prop_assert!(
             sanitized.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.'),
@@ -308,7 +307,7 @@ proptest! {
             format!("{}..\\..\\..\\{}", prefix, suffix),
             format!("{}../{}", prefix, suffix),
         ];
-        
+
         for input in inputs {
             let sanitized = dx_media::sanitize_filename(&input);
             prop_assert!(!sanitized.contains(".."), "Sanitized filename should not contain '..'");
@@ -342,10 +341,10 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
     /// Feature: dx-media-production-ready, Property 8: URL Validation Rejects Invalid URLs
-    /// 
+    ///
     /// *For any* string that is not a valid HTTP/HTTPS URL or points to a private/local address,
     /// `validate_url()` SHALL return `Err(DxError::InvalidUrl)`.
-    /// 
+    ///
     /// **Validates: Requirements 10.2**
     #[test]
     fn prop_url_validation_accepts_valid_public_urls(
@@ -382,7 +381,7 @@ proptest! {
             format!("http://127.0.0.1/{}", path),
             format!("https://127.0.0.1/{}", path),
         ];
-        
+
         for url in localhost_variants {
             let result = dx_media::validate_url(&url);
             match result {
@@ -407,7 +406,7 @@ proptest! {
             Err(DxError::InvalidUrl { .. }) => { /* expected */ }
             _ => prop_assert!(false, "Private IP (10.x.x.x) should be rejected: {}", url_10),
         }
-        
+
         // 192.168.x.x range
         let url_192 = format!("http://192.168.{}.{}/{}", octet3, octet4, path);
         let result = dx_media::validate_url(&url_192);
@@ -438,10 +437,10 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
     /// Feature: dx-media-production-ready, Property 9: Content-Type Verification Rejects Mismatches
-    /// 
+    ///
     /// *For any* content-type string that does not match the expected MediaType,
     /// `verify_content_type()` SHALL return `Err(DxError::ContentTypeMismatch)`.
-    /// 
+    ///
     /// **Validates: Requirements 10.4**
     #[test]
     fn prop_content_type_accepts_matching_image_types(
@@ -511,7 +510,6 @@ proptest! {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 6: Circuit Breaker Opens After Threshold Failures
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -523,11 +521,11 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(50))]
 
     /// Feature: dx-media-production-ready, Property 6: Circuit Breaker Opens After Threshold Failures
-    /// 
+    ///
     /// *For any* sequence of N consecutive failures where N >= failure_threshold,
     /// the circuit breaker SHALL transition to Open state and reject subsequent
     /// requests until the reset timeout passes.
-    /// 
+    ///
     /// **Validates: Requirements 7.1**
     #[test]
     fn prop_circuit_breaker_opens_after_threshold(
@@ -535,38 +533,38 @@ proptest! {
         extra_failures in 0u32..5u32,
     ) {
         let cb = CircuitBreaker::new(threshold, Duration::from_secs(60));
-        
+
         // Initially closed
         prop_assert_eq!(cb.state(), CircuitState::Closed);
         prop_assert!(cb.allow_request());
-        
+
         // Record failures up to threshold - 1
         for i in 0..threshold.saturating_sub(1) {
             cb.record_failure();
             prop_assert_eq!(
-                cb.state(), 
-                CircuitState::Closed, 
-                "Circuit should remain closed after {} failures (threshold: {})", 
-                i + 1, 
+                cb.state(),
+                CircuitState::Closed,
+                "Circuit should remain closed after {} failures (threshold: {})",
+                i + 1,
                 threshold
             );
         }
-        
+
         // Record the threshold failure - should open
         cb.record_failure();
         prop_assert_eq!(
-            cb.state(), 
-            CircuitState::Open, 
-            "Circuit should open after {} failures", 
+            cb.state(),
+            CircuitState::Open,
+            "Circuit should open after {} failures",
             threshold
         );
-        
+
         // Additional failures should keep it open
         for _ in 0..extra_failures {
             cb.record_failure();
             prop_assert_eq!(cb.state(), CircuitState::Open);
         }
-        
+
         // Requests should be rejected when open (with non-zero timeout)
         prop_assert!(!cb.allow_request(), "Requests should be rejected when circuit is open");
     }
@@ -578,13 +576,13 @@ proptest! {
         failures_before_success in 1u32..10u32,
     ) {
         let cb = CircuitBreaker::new(threshold, Duration::from_secs(60));
-        
+
         // Record some failures (but not enough to open)
         let failures_to_record = failures_before_success.min(threshold - 1);
         for _ in 0..failures_to_record {
             cb.record_failure();
         }
-        
+
         // Success should reset
         cb.record_success();
         prop_assert_eq!(cb.failure_count(), 0, "Success should reset failure count");
@@ -596,13 +594,13 @@ proptest! {
     fn prop_circuit_breaker_half_open_transition(threshold in 1u32..5u32) {
         // Use 0 timeout for immediate transition
         let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
-        
+
         // Open the circuit
         for _ in 0..threshold {
             cb.record_failure();
         }
         prop_assert_eq!(cb.state(), CircuitState::Open);
-        
+
         // With 0 timeout, allow_request should transition to half-open
         prop_assert!(cb.allow_request(), "Should allow request after timeout");
         prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
@@ -612,16 +610,16 @@ proptest! {
     #[test]
     fn prop_circuit_breaker_half_open_success_closes(threshold in 1u32..5u32) {
         let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
-        
+
         // Open the circuit
         for _ in 0..threshold {
             cb.record_failure();
         }
-        
+
         // Transition to half-open
         cb.allow_request();
         prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
-        
+
         // Success should close
         cb.record_success();
         prop_assert_eq!(cb.state(), CircuitState::Closed);
@@ -632,38 +630,37 @@ proptest! {
     #[test]
     fn prop_circuit_breaker_half_open_failure_reopens(threshold in 1u32..5u32) {
         let cb = CircuitBreaker::new(threshold, Duration::from_secs(0));
-        
+
         // Open the circuit
         for _ in 0..threshold {
             cb.record_failure();
         }
-        
+
         // Transition to half-open
         cb.allow_request();
         prop_assert_eq!(cb.state(), CircuitState::HalfOpen);
-        
+
         // Failure should reopen
         cb.record_failure();
         prop_assert_eq!(cb.state(), CircuitState::Open);
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 2: FromStr Error Messages Are Descriptive
 // ═══════════════════════════════════════════════════════════════════════════════
 
-use std::str::FromStr;
 use dx_media::types::SearchMode;
+use std::str::FromStr;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(50))]
 
     /// Feature: dx-media-production-ready, Property 2: FromStr Error Messages Are Descriptive
-    /// 
+    ///
     /// *For any* invalid string input to `MediaType::from_str()` or `SearchMode::from_str()`,
     /// the returned error SHALL contain the invalid input value in its message.
-    /// 
+    ///
     /// **Validates: Requirements 1.4**
     #[test]
     fn prop_media_type_from_str_valid(
@@ -713,10 +710,10 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(50))]
 
     /// Feature: dx-media-production-ready, Property 3: MediaAsset Serialization Round-Trip
-    /// 
+    ///
     /// *For any* valid MediaAsset, serializing to JSON and deserializing back SHALL produce
     /// an equivalent MediaAsset (all fields equal).
-    /// 
+    ///
     /// **Validates: Requirements 5.1**
     #[test]
     fn prop_media_asset_serialization_roundtrip(
@@ -739,22 +736,22 @@ proptest! {
             .download_url(download_url.clone())
             .source_url(source_url.clone())
             .license(license.clone());
-        
+
         if let Some(ref a) = author {
             builder = builder.author(a.clone());
         }
         if let (Some(w), Some(h)) = (width, height) {
             builder = builder.dimensions(w, h);
         }
-        
+
         let asset = builder.build().expect("Builder should succeed with all required fields");
-        
+
         // Serialize to JSON
         let json = serde_json::to_string(&asset).expect("Serialization should succeed");
-        
+
         // Deserialize back
         let deserialized: MediaAsset = serde_json::from_str(&json).expect("Deserialization should succeed");
-        
+
         // Verify all fields match
         prop_assert_eq!(&asset.id, &deserialized.id, "ID should match");
         prop_assert_eq!(&asset.provider, &deserialized.provider, "Provider should match");
@@ -778,11 +775,11 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
     /// Feature: dx-media-production-ready, Property 4: SearchQuery Builder Produces Valid Queries
-    /// 
+    ///
     /// *For any* combination of valid inputs (non-empty query string, valid media type,
     /// positive count, positive page), the SearchQuery builder SHALL produce a SearchQuery
     /// where all fields match the inputs.
-    /// 
+    ///
     /// **Validates: Requirements 5.2**
     #[test]
     fn prop_search_query_builder_produces_valid_queries(
@@ -795,7 +792,7 @@ proptest! {
             .media_type(media_type)
             .count(count)
             .page(page);
-        
+
         prop_assert_eq!(&query.query, &query_str, "Query string should match");
         prop_assert_eq!(query.media_type, Some(media_type), "Media type should match");
         prop_assert_eq!(query.count, count, "Count should match");
@@ -806,7 +803,7 @@ proptest! {
     #[test]
     fn prop_search_query_defaults(query_str in "[a-zA-Z0-9 ]{1,50}") {
         let query = SearchQuery::new(&query_str);
-        
+
         prop_assert_eq!(&query.query, &query_str, "Query string should match");
         prop_assert!(query.media_type.is_none(), "Default media type should be None");
         prop_assert!(query.count > 0, "Default count should be positive");
@@ -821,7 +818,7 @@ proptest! {
         media_type in arb_media_type(),
     ) {
         let query = SearchQuery::for_type(&query_str, media_type);
-        
+
         prop_assert_eq!(&query.query, &query_str, "Query string should match");
         prop_assert_eq!(query.media_type, Some(media_type), "Media type should be set");
     }
@@ -834,11 +831,10 @@ proptest! {
     ) {
         let mode = if use_quality { SearchMode::Quality } else { SearchMode::Quantity };
         let query = SearchQuery::new(&query_str).mode(mode);
-        
+
         prop_assert_eq!(query.mode, mode, "Search mode should match");
     }
 }
-
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 7: Timeout Does Not Block Other Providers
@@ -853,13 +849,13 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(50))]
 
     /// Feature: dx-media-production-ready, Property 7: Timeout Does Not Block Other Providers
-    /// 
+    ///
     /// *For any* search where one provider times out, the SearchResult SHALL still contain
     /// results from providers that responded successfully, and the timed-out provider
     /// SHALL appear in `provider_errors`.
-    /// 
+    ///
     /// This test verifies the data structure supports mixed success/failure scenarios.
-    /// 
+    ///
     /// **Validates: Requirements 7.3**
     #[test]
     fn prop_search_result_supports_partial_success(
@@ -869,13 +865,13 @@ proptest! {
         assets_per_provider in 1usize..10usize,
     ) {
         use dx_media::types::SearchResult;
-        
+
         let mut result = SearchResult::new(&query);
-        
+
         // Add successful providers with assets
         for provider in &successful_providers {
             result.providers_searched.push(provider.clone());
-            
+
             // Add some assets from this provider
             for i in 0..assets_per_provider {
                 if let Ok(asset) = MediaAsset::builder()
@@ -892,7 +888,7 @@ proptest! {
                 }
             }
         }
-        
+
         // Add failed providers (simulating timeouts)
         for provider in &failed_providers {
             result.providers_searched.push(provider.clone());
@@ -901,24 +897,24 @@ proptest! {
                 format!("Provider timed out (>5s)"),
             ));
         }
-        
+
         // Verify the result structure
         prop_assert!(
             !result.assets.is_empty(),
             "Result should contain assets from successful providers"
         );
-        
+
         prop_assert!(
             !result.provider_errors.is_empty(),
             "Result should contain errors from failed providers"
         );
-        
+
         prop_assert_eq!(
             result.providers_searched.len(),
             successful_providers.len() + failed_providers.len(),
             "All providers should be recorded as searched"
         );
-        
+
         // Verify assets are from successful providers only
         for asset in &result.assets {
             prop_assert!(
@@ -926,7 +922,7 @@ proptest! {
                 "Assets should only come from successful providers"
             );
         }
-        
+
         // Verify errors are from failed providers only
         for (provider, _) in &result.provider_errors {
             prop_assert!(
@@ -944,24 +940,24 @@ proptest! {
     ) {
         use dx_media::types::SearchResult;
         use std::collections::HashMap;
-        
+
         let mut result = SearchResult::new(&query);
         let mut expected_timings: HashMap<String, u64> = HashMap::new();
-        
+
         // Simulate recording timings for each provider
         for (i, provider) in providers.iter().enumerate() {
             let timing = (i as u64 + 1) * 100; // 100ms, 200ms, 300ms, etc.
             result.provider_timings.insert(provider.clone(), timing);
             expected_timings.insert(provider.clone(), timing);
         }
-        
+
         // Verify all timings are recorded
         prop_assert_eq!(
             result.provider_timings.len(),
             providers.len(),
             "All provider timings should be recorded"
         );
-        
+
         for provider in &providers {
             prop_assert!(
                 result.provider_timings.contains_key(provider),
@@ -970,5 +966,3 @@ proptest! {
         }
     }
 }
-
-

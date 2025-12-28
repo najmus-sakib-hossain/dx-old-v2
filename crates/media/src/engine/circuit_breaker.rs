@@ -3,8 +3,8 @@
 //! Implements the circuit breaker pattern to prevent cascading failures
 //! when providers become unavailable or start failing.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// Circuit breaker state.
@@ -95,8 +95,7 @@ impl CircuitBreaker {
     /// Increments the failure count and opens the circuit if the threshold is reached.
     pub fn record_failure(&self) {
         let count = self.failure_count.fetch_add(1, Ordering::Relaxed) + 1;
-        self.last_failure
-            .store(Self::current_timestamp(), Ordering::Relaxed);
+        self.last_failure.store(Self::current_timestamp(), Ordering::Relaxed);
 
         let current_state = *self.state.read().unwrap();
         if current_state == CircuitState::HalfOpen {

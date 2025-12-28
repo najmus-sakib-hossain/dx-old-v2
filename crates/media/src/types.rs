@@ -760,7 +760,11 @@ impl HealthCheckResult {
 
     /// Create a failed health check result.
     #[must_use]
-    pub fn failure(provider: impl Into<String>, error: impl Into<String>, circuit_state: &str) -> Self {
+    pub fn failure(
+        provider: impl Into<String>,
+        error: impl Into<String>,
+        circuit_state: &str,
+    ) -> Self {
         Self {
             provider: provider.into(),
             available: false,
@@ -827,11 +831,7 @@ impl HealthReport {
     /// Get the average latency of healthy providers.
     #[must_use]
     pub fn average_latency_ms(&self) -> Option<u64> {
-        let latencies: Vec<u64> = self
-            .providers
-            .iter()
-            .filter_map(|p| p.latency_ms)
-            .collect();
+        let latencies: Vec<u64> = self.providers.iter().filter_map(|p| p.latency_ms).collect();
 
         if latencies.is_empty() {
             None

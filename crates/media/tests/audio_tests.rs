@@ -118,7 +118,10 @@ fn test_silence_options() {
 fn test_split_method_enum() {
     let methods = [
         audio::SplitMethod::Duration(60.0),
-        audio::SplitMethod::Silence { threshold_db: -40.0, min_duration: 0.5 },
+        audio::SplitMethod::Silence {
+            threshold_db: -40.0,
+            min_duration: 0.5,
+        },
         audio::SplitMethod::Timestamps(vec![10.0, 30.0, 60.0]),
         audio::SplitMethod::EqualParts(5),
     ];
@@ -147,14 +150,26 @@ fn test_audio_effect_enum() {
     let effects = [
         audio::AudioEffect::Speed(1.5),
         audio::AudioEffect::Pitch(1.2),
-        audio::AudioEffect::Echo { delay: 0.5, decay: 0.5 },
-        audio::AudioEffect::Reverb { room_size: 0.8, damping: 0.5 },
+        audio::AudioEffect::Echo {
+            delay: 0.5,
+            decay: 0.5,
+        },
+        audio::AudioEffect::Reverb {
+            room_size: 0.8,
+            damping: 0.5,
+        },
         audio::AudioEffect::LowPass(3000),
         audio::AudioEffect::HighPass(100),
-        audio::AudioEffect::BandPass { low: 100, high: 3000 },
+        audio::AudioEffect::BandPass {
+            low: 100,
+            high: 3000,
+        },
         audio::AudioEffect::BassBoost(5.0),
         audio::AudioEffect::TrebleBoost(3.0),
-        audio::AudioEffect::Compressor { threshold: -20.0, ratio: 4.0 },
+        audio::AudioEffect::Compressor {
+            threshold: -20.0,
+            ratio: 4.0,
+        },
         audio::AudioEffect::Distortion(0.5),
         audio::AudioEffect::Flanger,
         audio::AudioEffect::Phaser,

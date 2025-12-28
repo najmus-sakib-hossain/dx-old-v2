@@ -2,18 +2,18 @@
 //!
 //! This module provides high-performance native Rust image processing
 //! as an alternative to external tools like ImageMagick.
-//! 
+//!
 //! Enable with the `image-core` feature flag.
 
 #[cfg(feature = "image-core")]
 use image::{ImageFormat, ImageReader};
 
-use std::path::Path;
 use crate::tools::ToolOutput;
 use std::collections::HashMap;
+use std::path::Path;
 
 /// Native image format conversion.
-/// 
+///
 /// Converts between image formats using pure Rust.
 /// Supports: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF
 #[cfg(feature = "image-core")]
@@ -24,15 +24,16 @@ pub fn convert_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     // Load image
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     // Detect output format from extension
-    let format = output.extension()
+    let format = output
+        .extension()
         .and_then(|e| e.to_str())
         .and_then(|e| match e.to_lowercase().as_str() {
             "png" => Some(ImageFormat::Png),
@@ -44,11 +45,10 @@ pub fn convert_native(
             "tiff" | "tif" => Some(ImageFormat::Tiff),
             _ => None,
         })
-        .ok_or_else(|| std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "Unsupported output format"
-        ))?;
-    
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "Unsupported output format")
+        })?;
+
     // Save with appropriate encoder
     match format {
         ImageFormat::Jpeg => {
@@ -64,12 +64,12 @@ pub fn convert_native(
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
         }
     }
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("width".to_string(), img.width().to_string());
     metadata.insert("height".to_string(), img.height().to_string());
     metadata.insert("format".to_string(), format!("{:?}", format));
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -85,7 +85,7 @@ pub fn convert_native(
 }
 
 /// Native image resizing.
-/// 
+///
 /// Resize images using high-quality Lanczos3 filter.
 #[cfg(feature = "image-core")]
 pub fn resize_native(
@@ -97,14 +97,14 @@ pub fn resize_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let (orig_w, orig_h) = (img.width(), img.height());
-    
+
     let (new_w, new_h) = match (width, height, keep_aspect) {
         (Some(w), Some(h), false) => (w, h),
         (Some(w), Some(h), true) => {
@@ -123,31 +123,29 @@ pub fn resize_native(
         }
         (None, None, _) => (orig_w, orig_h),
     };
-    
+
     let resized = img.resize_exact(new_w, new_h, image::imageops::FilterType::Lanczos3);
-    
-    resized.save(output)
+
+    resized
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("original_width".to_string(), orig_w.to_string());
     metadata.insert("original_height".to_string(), orig_h.to_string());
     metadata.insert("new_width".to_string(), new_w.to_string());
     metadata.insert("new_height".to_string(), new_h.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
-        message: format!(
-            "Resized {}x{} -> {}x{}",
-            orig_w, orig_h, new_w, new_h
-        ),
+        message: format!("Resized {}x{} -> {}x{}", orig_w, orig_h, new_w, new_h),
         output_paths: vec![output.to_path_buf()],
         metadata,
     })
 }
 
 /// Native image compression.
-/// 
+///
 /// Compress images with quality control.
 #[cfg(feature = "image-core")]
 pub fn compress_native(
@@ -157,36 +155,36 @@ pub fn compress_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let original_size = std::fs::metadata(input)?.len();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     // Save as JPEG with specified quality
     let file = std::fs::File::create(output)?;
     let mut writer = std::io::BufWriter::new(file);
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, quality);
     img.write_with_encoder(encoder)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     drop(writer);
-    
+
     let new_size = std::fs::metadata(output)?.len();
     let savings = if original_size > 0 {
         ((original_size - new_size) as f64 / original_size as f64 * 100.0) as i32
     } else {
         0
     };
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("original_size".to_string(), original_size.to_string());
     metadata.insert("compressed_size".to_string(), new_size.to_string());
     metadata.insert("savings_percent".to_string(), savings.to_string());
     metadata.insert("quality".to_string(), quality.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -209,15 +207,15 @@ pub fn extract_palette_native(
     num_colors: usize,
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let rgba = img.to_rgba8();
     let mut color_counts: HashMap<(u8, u8, u8), usize> = HashMap::new();
-    
+
     // Quantize colors (5-bit per channel for grouping)
     for pixel in rgba.pixels() {
         let r = (pixel[0] / 8) * 8;
@@ -225,25 +223,25 @@ pub fn extract_palette_native(
         let b = (pixel[2] / 8) * 8;
         *color_counts.entry((r, g, b)).or_insert(0) += 1;
     }
-    
+
     let mut sorted: Vec<_> = color_counts.into_iter().collect();
     sorted.sort_by(|a, b| b.1.cmp(&a.1));
-    
+
     let total: usize = sorted.iter().map(|(_, c)| c).sum();
-    
+
     let mut metadata = HashMap::new();
     let mut colors_str = Vec::new();
-    
+
     for (i, ((r, g, b), count)) in sorted.into_iter().take(num_colors).enumerate() {
         let hex = format!("#{:02X}{:02X}{:02X}", r, g, b);
         let percentage = (count as f64 / total as f64 * 100.0) as u32;
-        
+
         metadata.insert(format!("color_{}", i), hex.clone());
         metadata.insert(format!("color_{}_percent", i), percentage.to_string());
-        
+
         colors_str.push(format!("{} ({}%)", hex, percentage));
     }
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Extracted {} colors: {}", num_colors, colors_str.join(", ")),
@@ -260,17 +258,17 @@ pub fn grayscale_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let gray = img.grayscale();
-    
+
     gray.save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Applied grayscale filter to {}", input.display()),
@@ -288,20 +286,21 @@ pub fn blur_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let blurred = img.blur(sigma);
-    
-    blurred.save(output)
+
+    blurred
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("sigma".to_string(), sigma.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Applied blur (sigma={}) to {}", sigma, input.display()),
@@ -319,20 +318,21 @@ pub fn brightness_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let adjusted = img.brighten(value);
-    
-    adjusted.save(output)
+
+    adjusted
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("brightness".to_string(), value.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Adjusted brightness ({:+}) on {}", value, input.display()),
@@ -350,20 +350,21 @@ pub fn contrast_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let adjusted = img.adjust_contrast(value);
-    
-    adjusted.save(output)
+
+    adjusted
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("contrast".to_string(), value.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Adjusted contrast ({:+.1}) on {}", value, input.display()),
@@ -380,17 +381,18 @@ pub fn flip_horizontal_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let flipped = img.fliph();
-    
-    flipped.save(output)
+
+    flipped
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Flipped {} horizontally", input.display()),
@@ -407,17 +409,18 @@ pub fn flip_vertical_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let flipped = img.flipv();
-    
-    flipped.save(output)
+
+    flipped
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Flipped {} vertically", input.display()),
@@ -435,28 +438,31 @@ pub fn rotate_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let rotated = match degrees {
         90 => img.rotate90(),
         180 => img.rotate180(),
         270 => img.rotate270(),
-        _ => return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "Rotation must be 90, 180, or 270 degrees"
-        )),
+        _ => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Rotation must be 90, 180, or 270 degrees",
+            ));
+        }
     };
-    
-    rotated.save(output)
+
+    rotated
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("rotation".to_string(), degrees.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!("Rotated {} by {} degrees", input.display(), degrees),
@@ -477,29 +483,27 @@ pub fn crop_native(
 ) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
     let output = output.as_ref();
-    
+
     let img = ImageReader::open(input)?
         .with_guessed_format()?
         .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let cropped = img.crop_imm(x, y, width, height);
-    
-    cropped.save(output)
+
+    cropped
+        .save(output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("x".to_string(), x.to_string());
     metadata.insert("y".to_string(), y.to_string());
     metadata.insert("width".to_string(), width.to_string());
     metadata.insert("height".to_string(), height.to_string());
-    
+
     Ok(ToolOutput {
         success: true,
-        message: format!(
-            "Cropped {} to {}x{} at ({}, {})",
-            input.display(), width, height, x, y
-        ),
+        message: format!("Cropped {} to {}x{} at ({}, {})", input.display(), width, height, x, y),
         output_paths: vec![output.to_path_buf()],
         metadata,
     })
@@ -509,19 +513,19 @@ pub fn crop_native(
 #[cfg(feature = "image-core")]
 pub fn info_native(input: impl AsRef<Path>) -> std::io::Result<ToolOutput> {
     let input = input.as_ref();
-    
-    let reader = ImageReader::open(input)?
-        .with_guessed_format()?;
-    
+
+    let reader = ImageReader::open(input)?.with_guessed_format()?;
+
     let format = reader.format().map(|f| format!("{:?}", f));
-    
-    let img = reader.decode()
+
+    let img = reader
+        .decode()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    
+
     let (width, height) = (img.width(), img.height());
     let color_type = format!("{:?}", img.color());
     let file_size = std::fs::metadata(input)?.len();
-    
+
     let mut metadata = HashMap::new();
     metadata.insert("width".to_string(), width.to_string());
     metadata.insert("height".to_string(), height.to_string());
@@ -530,7 +534,7 @@ pub fn info_native(input: impl AsRef<Path>) -> std::io::Result<ToolOutput> {
     if let Some(ref fmt) = format {
         metadata.insert("format".to_string(), fmt.clone());
     }
-    
+
     Ok(ToolOutput {
         success: true,
         message: format!(
@@ -555,7 +559,7 @@ pub fn convert_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native image processing requires the 'image-core' feature"
+        "Native image processing requires the 'image-core' feature",
     ))
 }
 
@@ -569,7 +573,7 @@ pub fn resize_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native image processing requires the 'image-core' feature"
+        "Native image processing requires the 'image-core' feature",
     ))
 }
 
@@ -581,6 +585,6 @@ pub fn compress_native(
 ) -> std::io::Result<ToolOutput> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        "Native image processing requires the 'image-core' feature"
+        "Native image processing requires the 'image-core' feature",
     ))
 }

@@ -6,7 +6,7 @@ This implementation plan transforms the `dx-media` crate from a prototype into a
 
 ## Tasks
 
-- [-] 1. Foundation: Error Handling Improvements
+- [x] 1. Foundation: Error Handling Improvements
   - [x] 1.1 Add new error variants to DxError
     - Add `MissingDependency`, `BuilderValidation`, `InvalidUrl`, `ContentTypeMismatch`, `CircuitBreakerOpen` variants
     - Implement `with_source()` method for error chaining

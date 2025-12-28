@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{Read, Write, BufReader, BufWriter};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -31,7 +31,7 @@ impl Default for BinaryCacheConfig {
             cache_dir: directories::BaseDirs::new()
                 .map(|d| d.cache_dir().join("dx-media").join("binary"))
                 .unwrap_or_else(|| PathBuf::from(".dx-cache/binary")),
-            max_size: 2 * 1024 * 1024 * 1024, // 2 GB
+            max_size: 2 * 1024 * 1024 * 1024,           // 2 GB
             ttl: Duration::from_secs(7 * 24 * 60 * 60), // 7 days
             dedup_enabled: true,
             dir_depth: 2,
@@ -91,7 +91,7 @@ impl BinaryCache {
         // Simple hash combining content and params
         let mut hasher = SimpleHasher::new();
         hasher.update(content);
-        
+
         // Sort params for consistent hashing
         let mut sorted_params: Vec<_> = params.iter().collect();
         sorted_params.sort_by_key(|(k, _)| *k);
@@ -99,19 +99,19 @@ impl BinaryCache {
             hasher.update(k.as_bytes());
             hasher.update(v.as_bytes());
         }
-        
+
         hasher.finalize_hex()
     }
 
     /// Get the cache path for a key.
     fn cache_path(&self, key: &str) -> PathBuf {
         let mut path = self.config.cache_dir.clone();
-        
+
         // Create subdirectory structure based on hash prefix
         for i in 0..self.config.dir_depth.min(key.len() / 2) {
             path.push(&key[i * 2..i * 2 + 2]);
         }
-        
+
         path.push(format!("{}.bin", key));
         path
     }
@@ -121,11 +121,9 @@ impl BinaryCache {
         if let Ok(index) = self.index.read() {
             if let Some(meta) = index.get(key) {
                 // Check TTL
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
-                
+                let now =
+                    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+
                 if now - meta.created_at < self.config.ttl.as_secs() {
                     return self.cache_path(key).exists();
                 }
@@ -153,10 +151,8 @@ impl BinaryCache {
         // Update access time
         if let Ok(mut index) = self.index.write() {
             if let Some(meta) = index.get_mut(key) {
-                meta.accessed_at = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
+                meta.accessed_at =
+                    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
             }
         }
 
@@ -186,10 +182,7 @@ impl BinaryCache {
         writer.flush()?;
 
         // Update index
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         let meta = CacheMetadata {
             hash: key.to_string(),
@@ -214,7 +207,7 @@ impl BinaryCache {
     /// Remove an entry from cache.
     pub fn remove(&self, key: &str) -> std::io::Result<()> {
         let path = self.cache_path(key);
-        
+
         if let Ok(mut index) = self.index.write() {
             if let Some(meta) = index.remove(key) {
                 if let Ok(mut size) = self.current_size.write() {
@@ -265,16 +258,18 @@ impl BinaryCache {
     /// Ensure there's enough space for new data.
     fn ensure_space(&self, needed: u64) -> std::io::Result<()> {
         let current = self.current_size.read().map(|s| *s).unwrap_or(0);
-        
+
         if current + needed <= self.config.max_size {
             return Ok(());
         }
 
         // Need to evict entries (LRU based on access time)
-        let mut entries: Vec<_> = self.index.read()
+        let mut entries: Vec<_> = self
+            .index
+            .read()
             .map(|i| i.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
             .unwrap_or_default();
-        
+
         entries.sort_by_key(|(_, e)| e.accessed_at);
 
         let mut freed = 0u64;
@@ -294,11 +289,10 @@ impl BinaryCache {
     /// Rebuild index from disk.
     fn rebuild_index(&self) -> std::io::Result<()> {
         let mut total_size = 0u64;
-        
+
         if self.config.cache_dir.exists() {
-            for entry in walkdir::WalkDir::new(&self.config.cache_dir)
-                .into_iter()
-                .filter_map(|e| e.ok())
+            for entry in
+                walkdir::WalkDir::new(&self.config.cache_dir).into_iter().filter_map(|e| e.ok())
             {
                 if entry.path().extension().and_then(|e| e.to_str()) == Some("bin") {
                     if let Ok(metadata) = entry.metadata() {
@@ -347,7 +341,8 @@ impl SimpleHasher {
         for byte in data {
             self.state[self.pos % 32] ^= byte;
             self.state[(self.pos + 1) % 32] = self.state[(self.pos + 1) % 32].wrapping_add(*byte);
-            self.state[(self.pos + 7) % 32] = self.state[(self.pos + 7) % 32].wrapping_mul(31).wrapping_add(*byte);
+            self.state[(self.pos + 7) % 32] =
+                self.state[(self.pos + 7) % 32].wrapping_mul(31).wrapping_add(*byte);
             self.pos = self.pos.wrapping_add(1);
         }
     }

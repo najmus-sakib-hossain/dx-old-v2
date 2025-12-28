@@ -119,21 +119,21 @@ impl Provider for DiceBearProvider {
             let png_url = format!("{}/{}/png?seed={}&size=200", self.base_url(), style, seed);
 
             if let Some(asset) = MediaAsset::builder()
-                    .id(format!("dicebear_{}_{}", style, i))
-                    .provider("dicebear")
-                    .media_type(MediaType::Image)
-                    .title(format!("{} avatar - {}", style, seed))
-                    .download_url(svg_url)
-                    .preview_url(png_url)
-                    .source_url(format!("https://www.dicebear.com/styles/{}", style))
-                    .license(License::Cc0)
-                    .tags(vec![
-                        "avatar".to_string(),
-                        style.to_string(),
-                        "generated".to_string(),
-                        "svg".to_string(),
-                    ])
-                    .try_build()
+                .id(format!("dicebear_{}_{}", style, i))
+                .provider("dicebear")
+                .media_type(MediaType::Image)
+                .title(format!("{} avatar - {}", style, seed))
+                .download_url(svg_url)
+                .preview_url(png_url)
+                .source_url(format!("https://www.dicebear.com/styles/{}", style))
+                .license(License::Cc0)
+                .tags(vec![
+                    "avatar".to_string(),
+                    style.to_string(),
+                    "generated".to_string(),
+                    "svg".to_string(),
+                ])
+                .try_build()
             {
                 assets.push(asset);
             }

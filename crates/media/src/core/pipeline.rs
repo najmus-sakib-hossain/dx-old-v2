@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{
+    CoreConfig, CoreError, CoreResult,
     buffer::MediaBuffer,
     cache::{CacheKey, ConversionCache},
     progress::ProgressTracker,
-    CoreConfig, CoreError, CoreResult,
 };
 
 /// A stage in the processing pipeline.
@@ -152,7 +152,7 @@ impl MediaPipeline {
     pub fn check_cache(&self) -> Option<PathBuf> {
         let cache = self.cache.as_ref()?;
         let input = self.input.as_ref()?;
-        
+
         let key = CacheKey::generate(input.as_bytes(), &self.params);
         cache.get(&key).map(|e| e.path)
     }
@@ -234,7 +234,7 @@ mod tests {
     #[test]
     fn test_pipeline_basic() {
         let input_data = b"test input data";
-        
+
         let result = MediaPipeline::new()
             .input_bytes(input_data.to_vec())
             .param("operation", "test")

@@ -323,11 +323,7 @@ impl ProviderRegistry {
             .iter()
             .filter(|(name, p)| {
                 p.is_available()
-                    && self
-                        .circuit_breakers
-                        .get(*name)
-                        .map(|cb| cb.allow_request())
-                        .unwrap_or(true)
+                    && self.circuit_breakers.get(*name).map(|cb| cb.allow_request()).unwrap_or(true)
             })
             .map(|(_, p)| p.clone())
             .collect()
@@ -341,12 +337,11 @@ impl ProviderRegistry {
         provider_name: &str,
         query: &SearchQuery,
     ) -> Result<SearchResult> {
-        let provider =
-            self.get(provider_name).ok_or_else(|| DxError::ProviderApi {
-                provider: provider_name.to_string(),
-                message: "Provider not found".to_string(),
-                status_code: 404,
-            })?;
+        let provider = self.get(provider_name).ok_or_else(|| DxError::ProviderApi {
+            provider: provider_name.to_string(),
+            message: "Provider not found".to_string(),
+            status_code: 404,
+        })?;
 
         // Check circuit breaker before making request
         if let Some(cb) = self.circuit_breakers.get(provider_name) {

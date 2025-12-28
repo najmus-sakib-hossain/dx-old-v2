@@ -2,9 +2,9 @@
 //!
 //! Fast, zero-allocation format detection for media files.
 
-use std::path::Path;
 use std::fs::File;
 use std::io::Read;
+use std::path::Path;
 
 /// Media format categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -139,7 +139,9 @@ impl BinaryFormat {
             Self::Pdf => "application/pdf",
             Self::Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            Self::Pptx => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            Self::Pptx => {
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            }
             Self::Odt => "application/vnd.oasis.opendocument.text",
             Self::Rtf => "application/rtf",
             Self::Zip => "application/zip",
@@ -159,8 +161,16 @@ impl BinaryFormat {
     pub fn is_image(&self) -> bool {
         matches!(
             self,
-            Self::Png | Self::Jpeg | Self::Gif | Self::WebP | Self::Bmp |
-            Self::Tiff | Self::Ico | Self::Avif | Self::Heic | Self::Svg
+            Self::Png
+                | Self::Jpeg
+                | Self::Gif
+                | Self::WebP
+                | Self::Bmp
+                | Self::Tiff
+                | Self::Ico
+                | Self::Avif
+                | Self::Heic
+                | Self::Svg
         )
     }
 
@@ -168,8 +178,7 @@ impl BinaryFormat {
     pub fn is_video(&self) -> bool {
         matches!(
             self,
-            Self::Mp4 | Self::Webm | Self::Mkv | Self::Avi |
-            Self::Mov | Self::Flv | Self::Wmv
+            Self::Mp4 | Self::Webm | Self::Mkv | Self::Avi | Self::Mov | Self::Flv | Self::Wmv
         )
     }
 
@@ -177,26 +186,27 @@ impl BinaryFormat {
     pub fn is_audio(&self) -> bool {
         matches!(
             self,
-            Self::Mp3 | Self::Wav | Self::Flac | Self::Ogg |
-            Self::Aac | Self::M4a | Self::Wma
+            Self::Mp3 | Self::Wav | Self::Flac | Self::Ogg | Self::Aac | Self::M4a | Self::Wma
         )
     }
 
     /// Check if this is a document format.
     pub fn is_document(&self) -> bool {
-        matches!(
-            self,
-            Self::Pdf | Self::Docx | Self::Xlsx | Self::Pptx |
-            Self::Odt | Self::Rtf
-        )
+        matches!(self, Self::Pdf | Self::Docx | Self::Xlsx | Self::Pptx | Self::Odt | Self::Rtf)
     }
 
     /// Check if this is an archive format.
     pub fn is_archive(&self) -> bool {
         matches!(
             self,
-            Self::Zip | Self::Gzip | Self::Bzip2 | Self::Xz |
-            Self::Tar | Self::Rar | Self::SevenZip | Self::Zstd
+            Self::Zip
+                | Self::Gzip
+                | Self::Bzip2
+                | Self::Xz
+                | Self::Tar
+                | Self::Rar
+                | Self::SevenZip
+                | Self::Zstd
         )
     }
 }
@@ -224,48 +234,171 @@ impl FormatDetector {
         Self {
             signatures: vec![
                 // Images
-                MediaSignature { pattern: &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], offset: 0, format: BinaryFormat::Png },
-                MediaSignature { pattern: &[0xFF, 0xD8, 0xFF], offset: 0, format: BinaryFormat::Jpeg },
-                MediaSignature { pattern: b"GIF87a", offset: 0, format: BinaryFormat::Gif },
-                MediaSignature { pattern: b"GIF89a", offset: 0, format: BinaryFormat::Gif },
-                MediaSignature { pattern: b"RIFF", offset: 0, format: BinaryFormat::WebP }, // + WEBP at offset 8
-                MediaSignature { pattern: b"BM", offset: 0, format: BinaryFormat::Bmp },
-                MediaSignature { pattern: &[0x49, 0x49, 0x2A, 0x00], offset: 0, format: BinaryFormat::Tiff }, // Little-endian
-                MediaSignature { pattern: &[0x4D, 0x4D, 0x00, 0x2A], offset: 0, format: BinaryFormat::Tiff }, // Big-endian
-                MediaSignature { pattern: &[0x00, 0x00, 0x01, 0x00], offset: 0, format: BinaryFormat::Ico },
-
+                MediaSignature {
+                    pattern: &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+                    offset: 0,
+                    format: BinaryFormat::Png,
+                },
+                MediaSignature {
+                    pattern: &[0xFF, 0xD8, 0xFF],
+                    offset: 0,
+                    format: BinaryFormat::Jpeg,
+                },
+                MediaSignature {
+                    pattern: b"GIF87a",
+                    offset: 0,
+                    format: BinaryFormat::Gif,
+                },
+                MediaSignature {
+                    pattern: b"GIF89a",
+                    offset: 0,
+                    format: BinaryFormat::Gif,
+                },
+                MediaSignature {
+                    pattern: b"RIFF",
+                    offset: 0,
+                    format: BinaryFormat::WebP,
+                }, // + WEBP at offset 8
+                MediaSignature {
+                    pattern: b"BM",
+                    offset: 0,
+                    format: BinaryFormat::Bmp,
+                },
+                MediaSignature {
+                    pattern: &[0x49, 0x49, 0x2A, 0x00],
+                    offset: 0,
+                    format: BinaryFormat::Tiff,
+                }, // Little-endian
+                MediaSignature {
+                    pattern: &[0x4D, 0x4D, 0x00, 0x2A],
+                    offset: 0,
+                    format: BinaryFormat::Tiff,
+                }, // Big-endian
+                MediaSignature {
+                    pattern: &[0x00, 0x00, 0x01, 0x00],
+                    offset: 0,
+                    format: BinaryFormat::Ico,
+                },
                 // Video
-                MediaSignature { pattern: b"ftyp", offset: 4, format: BinaryFormat::Mp4 },
-                MediaSignature { pattern: &[0x1A, 0x45, 0xDF, 0xA3], offset: 0, format: BinaryFormat::Webm }, // Also MKV
-                MediaSignature { pattern: b"RIFF", offset: 0, format: BinaryFormat::Avi }, // + AVI at offset 8
-                MediaSignature { pattern: b"FLV", offset: 0, format: BinaryFormat::Flv },
-
+                MediaSignature {
+                    pattern: b"ftyp",
+                    offset: 4,
+                    format: BinaryFormat::Mp4,
+                },
+                MediaSignature {
+                    pattern: &[0x1A, 0x45, 0xDF, 0xA3],
+                    offset: 0,
+                    format: BinaryFormat::Webm,
+                }, // Also MKV
+                MediaSignature {
+                    pattern: b"RIFF",
+                    offset: 0,
+                    format: BinaryFormat::Avi,
+                }, // + AVI at offset 8
+                MediaSignature {
+                    pattern: b"FLV",
+                    offset: 0,
+                    format: BinaryFormat::Flv,
+                },
                 // Audio
-                MediaSignature { pattern: &[0xFF, 0xFB], offset: 0, format: BinaryFormat::Mp3 },
-                MediaSignature { pattern: &[0xFF, 0xFA], offset: 0, format: BinaryFormat::Mp3 },
-                MediaSignature { pattern: &[0xFF, 0xF3], offset: 0, format: BinaryFormat::Mp3 },
-                MediaSignature { pattern: &[0xFF, 0xF2], offset: 0, format: BinaryFormat::Mp3 },
-                MediaSignature { pattern: b"ID3", offset: 0, format: BinaryFormat::Mp3 },
-                MediaSignature { pattern: b"RIFF", offset: 0, format: BinaryFormat::Wav }, // + WAVE at offset 8
-                MediaSignature { pattern: b"fLaC", offset: 0, format: BinaryFormat::Flac },
-                MediaSignature { pattern: b"OggS", offset: 0, format: BinaryFormat::Ogg },
-
+                MediaSignature {
+                    pattern: &[0xFF, 0xFB],
+                    offset: 0,
+                    format: BinaryFormat::Mp3,
+                },
+                MediaSignature {
+                    pattern: &[0xFF, 0xFA],
+                    offset: 0,
+                    format: BinaryFormat::Mp3,
+                },
+                MediaSignature {
+                    pattern: &[0xFF, 0xF3],
+                    offset: 0,
+                    format: BinaryFormat::Mp3,
+                },
+                MediaSignature {
+                    pattern: &[0xFF, 0xF2],
+                    offset: 0,
+                    format: BinaryFormat::Mp3,
+                },
+                MediaSignature {
+                    pattern: b"ID3",
+                    offset: 0,
+                    format: BinaryFormat::Mp3,
+                },
+                MediaSignature {
+                    pattern: b"RIFF",
+                    offset: 0,
+                    format: BinaryFormat::Wav,
+                }, // + WAVE at offset 8
+                MediaSignature {
+                    pattern: b"fLaC",
+                    offset: 0,
+                    format: BinaryFormat::Flac,
+                },
+                MediaSignature {
+                    pattern: b"OggS",
+                    offset: 0,
+                    format: BinaryFormat::Ogg,
+                },
                 // Documents
-                MediaSignature { pattern: b"%PDF", offset: 0, format: BinaryFormat::Pdf },
-                MediaSignature { pattern: &[0x50, 0x4B, 0x03, 0x04], offset: 0, format: BinaryFormat::Zip }, // Also DOCX/XLSX/PPTX
-                MediaSignature { pattern: b"{\\rtf", offset: 0, format: BinaryFormat::Rtf },
-
+                MediaSignature {
+                    pattern: b"%PDF",
+                    offset: 0,
+                    format: BinaryFormat::Pdf,
+                },
+                MediaSignature {
+                    pattern: &[0x50, 0x4B, 0x03, 0x04],
+                    offset: 0,
+                    format: BinaryFormat::Zip,
+                }, // Also DOCX/XLSX/PPTX
+                MediaSignature {
+                    pattern: b"{\\rtf",
+                    offset: 0,
+                    format: BinaryFormat::Rtf,
+                },
                 // Archives
-                MediaSignature { pattern: &[0x1F, 0x8B], offset: 0, format: BinaryFormat::Gzip },
-                MediaSignature { pattern: &[0x42, 0x5A, 0x68], offset: 0, format: BinaryFormat::Bzip2 },
-                MediaSignature { pattern: &[0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00], offset: 0, format: BinaryFormat::Xz },
-                MediaSignature { pattern: b"ustar", offset: 257, format: BinaryFormat::Tar },
-                MediaSignature { pattern: b"Rar!", offset: 0, format: BinaryFormat::Rar },
-                MediaSignature { pattern: &[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], offset: 0, format: BinaryFormat::SevenZip },
-                MediaSignature { pattern: &[0x28, 0xB5, 0x2F, 0xFD], offset: 0, format: BinaryFormat::Zstd },
-
+                MediaSignature {
+                    pattern: &[0x1F, 0x8B],
+                    offset: 0,
+                    format: BinaryFormat::Gzip,
+                },
+                MediaSignature {
+                    pattern: &[0x42, 0x5A, 0x68],
+                    offset: 0,
+                    format: BinaryFormat::Bzip2,
+                },
+                MediaSignature {
+                    pattern: &[0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00],
+                    offset: 0,
+                    format: BinaryFormat::Xz,
+                },
+                MediaSignature {
+                    pattern: b"ustar",
+                    offset: 257,
+                    format: BinaryFormat::Tar,
+                },
+                MediaSignature {
+                    pattern: b"Rar!",
+                    offset: 0,
+                    format: BinaryFormat::Rar,
+                },
+                MediaSignature {
+                    pattern: &[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C],
+                    offset: 0,
+                    format: BinaryFormat::SevenZip,
+                },
+                MediaSignature {
+                    pattern: &[0x28, 0xB5, 0x2F, 0xFD],
+                    offset: 0,
+                    format: BinaryFormat::Zstd,
+                },
                 // Other
-                MediaSignature { pattern: &[0x00, 0x61, 0x73, 0x6D], offset: 0, format: BinaryFormat::Wasm },
+                MediaSignature {
+                    pattern: &[0x00, 0x61, 0x73, 0x6D],
+                    offset: 0,
+                    format: BinaryFormat::Wasm,
+                },
             ],
         }
     }
@@ -340,7 +473,7 @@ mod tests {
         assert!(BinaryFormat::Mp3.is_audio());
         assert!(BinaryFormat::Pdf.is_document());
         assert!(BinaryFormat::Zip.is_archive());
-        
+
         assert_eq!(BinaryFormat::Png.extension(), "png");
         assert_eq!(BinaryFormat::Png.mime_type(), "image/png");
     }

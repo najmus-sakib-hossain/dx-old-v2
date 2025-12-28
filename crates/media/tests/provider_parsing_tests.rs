@@ -55,8 +55,8 @@ struct NasaLink {
 #[test]
 fn test_nasa_response_parsing() {
     let json = include_str!("fixtures/nasa_response.json");
-    let response: NasaSearchResponse = serde_json::from_str(json)
-        .expect("NASA response should parse successfully");
+    let response: NasaSearchResponse =
+        serde_json::from_str(json).expect("NASA response should parse successfully");
 
     // Verify metadata
     assert_eq!(response.collection.metadata.total_hits, 2, "Should have 2 total hits");
@@ -128,8 +128,8 @@ struct OpenverseTag {
 #[test]
 fn test_openverse_response_parsing() {
     let json = include_str!("fixtures/openverse_response.json");
-    let response: OpenverseSearchResponse = serde_json::from_str(json)
-        .expect("Openverse response should parse successfully");
+    let response: OpenverseSearchResponse =
+        serde_json::from_str(json).expect("Openverse response should parse successfully");
 
     // Verify pagination
     assert_eq!(response.result_count, 2);
@@ -214,8 +214,8 @@ struct PixabayHit {
 #[test]
 fn test_pixabay_response_parsing() {
     let json = include_str!("fixtures/pixabay_response.json");
-    let response: PixabaySearchResponse = serde_json::from_str(json)
-        .expect("Pixabay response should parse successfully");
+    let response: PixabaySearchResponse =
+        serde_json::from_str(json).expect("Pixabay response should parse successfully");
 
     // Verify totals
     assert_eq!(response.total, 500);
@@ -257,8 +257,8 @@ fn test_nasa_empty_response() {
         }
     }"#;
 
-    let response: NasaSearchResponse = serde_json::from_str(json)
-        .expect("Empty NASA response should parse successfully");
+    let response: NasaSearchResponse =
+        serde_json::from_str(json).expect("Empty NASA response should parse successfully");
 
     assert_eq!(response.collection.items.len(), 0);
     assert_eq!(response.collection.metadata.total_hits, 0);
@@ -274,8 +274,8 @@ fn test_openverse_empty_response() {
         "results": []
     }"#;
 
-    let response: OpenverseSearchResponse = serde_json::from_str(json)
-        .expect("Empty Openverse response should parse successfully");
+    let response: OpenverseSearchResponse =
+        serde_json::from_str(json).expect("Empty Openverse response should parse successfully");
 
     assert_eq!(response.results.len(), 0);
     assert_eq!(response.result_count, 0);
@@ -289,8 +289,8 @@ fn test_pixabay_empty_response() {
         "hits": []
     }"#;
 
-    let response: PixabaySearchResponse = serde_json::from_str(json)
-        .expect("Empty Pixabay response should parse successfully");
+    let response: PixabaySearchResponse =
+        serde_json::from_str(json).expect("Empty Pixabay response should parse successfully");
 
     assert_eq!(response.hits.len(), 0);
     assert_eq!(response.total, 0);

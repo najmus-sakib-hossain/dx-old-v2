@@ -3,8 +3,8 @@
 //! Provides a thread-safe way to report progress from media
 //! processing operations to UI components or CLI progress bars.
 
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A callback type for progress updates.
 pub type ProgressCallback = Arc<dyn Fn(f32, &str) + Send + Sync>;
@@ -115,7 +115,8 @@ impl MultiStageProgress {
             return 0.0;
         }
 
-        let weighted_sum: f32 = self.progress
+        let weighted_sum: f32 = self
+            .progress
             .iter()
             .zip(self.weights.iter())
             .map(|(p, w)| {
@@ -163,20 +164,14 @@ impl ConsoleProgress {
         let empty = self.width - filled;
         let percentage = (progress * 100.0) as u32;
 
-        format!(
-            "\r[{}{}] {:3}% {}",
-            "█".repeat(filled),
-            "░".repeat(empty),
-            percentage,
-            message
-        )
+        format!("\r[{}{}] {:3}% {}", "█".repeat(filled), "░".repeat(empty), percentage, message)
     }
 
     /// Print progress to stdout (with carriage return for updating).
     pub fn print(&self, progress: f32, message: &str) {
         let output = self.render(progress, message);
         let output_len = output.len();
-        
+
         // Clear any extra characters from previous longer messages
         let last = self.last_len.swap(output_len, Ordering::SeqCst);
         let padding = if last > output_len {
@@ -199,8 +194,8 @@ impl ConsoleProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicU32;
     use std::sync::Arc;
+    use std::sync::atomic::AtomicU32;
 
     #[test]
     fn test_progress_tracker() {

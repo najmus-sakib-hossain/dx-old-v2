@@ -84,10 +84,7 @@ pub const DEPENDENCIES: &[DependencyInfo] = &[
         binary: "gs",
         version_flag: "--version",
         install_hint: "Install via: brew install ghostscript (macOS), apt install ghostscript (Ubuntu), choco install ghostscript (Windows)",
-        required_by: &[
-            "document::pdf_compress",
-            "document::pdf_to_image",
-        ],
+        required_by: &["document::pdf_compress", "document::pdf_to_image"],
     },
     DependencyInfo {
         name: "7-Zip",
@@ -135,21 +132,13 @@ impl DependencyReport {
     /// Get list of missing dependency names.
     #[must_use]
     pub fn missing(&self) -> Vec<&str> {
-        self.results
-            .iter()
-            .filter(|r| !r.available)
-            .map(|r| r.name.as_str())
-            .collect()
+        self.results.iter().filter(|r| !r.available).map(|r| r.name.as_str()).collect()
     }
 
     /// Get list of available dependency names.
     #[must_use]
     pub fn available(&self) -> Vec<&str> {
-        self.results
-            .iter()
-            .filter(|r| r.available)
-            .map(|r| r.name.as_str())
-            .collect()
+        self.results.iter().filter(|r| r.available).map(|r| r.name.as_str()).collect()
     }
 
     /// Get the count of available dependencies.
@@ -189,12 +178,12 @@ impl DependencyReport {
 /// ```
 pub fn check_dependency(dep: &DependencyInfo) -> Result<String, DxError> {
     let mut cmd = Command::new(dep.binary);
-    
+
     // Only add version flag if it's not empty
     if !dep.version_flag.is_empty() {
         cmd.arg(dep.version_flag);
     }
-    
+
     match cmd.output() {
         Ok(output) if output.status.success() || !output.stdout.is_empty() => {
             // Extract first line of version output
@@ -209,23 +198,13 @@ pub fn check_dependency(dep: &DependencyInfo) -> Result<String, DxError> {
             // Some tools output version to stderr
             let stderr = String::from_utf8_lossy(&output.stderr);
             if !stderr.is_empty() {
-                let version = stderr
-                    .lines()
-                    .next()
-                    .unwrap_or("unknown version")
-                    .to_string();
+                let version = stderr.lines().next().unwrap_or("unknown version").to_string();
                 Ok(version)
             } else {
-                Err(DxError::missing_dependency(
-                    dep.name,
-                    dep.install_hint,
-                ))
+                Err(DxError::missing_dependency(dep.name, dep.install_hint))
             }
         }
-        Err(_) => Err(DxError::missing_dependency(
-            dep.name,
-            dep.install_hint,
-        )),
+        Err(_) => Err(DxError::missing_dependency(dep.name, dep.install_hint)),
     }
 }
 
@@ -251,21 +230,19 @@ pub fn check_dependency(dep: &DependencyInfo) -> Result<String, DxError> {
 pub fn check_all_dependencies() -> DependencyReport {
     let results = DEPENDENCIES
         .iter()
-        .map(|dep| {
-            match check_dependency(dep) {
-                Ok(version) => DependencyCheckResult {
-                    name: dep.name.to_string(),
-                    available: true,
-                    version: Some(version),
-                    error: None,
-                },
-                Err(e) => DependencyCheckResult {
-                    name: dep.name.to_string(),
-                    available: false,
-                    version: None,
-                    error: Some(e.to_string()),
-                },
-            }
+        .map(|dep| match check_dependency(dep) {
+            Ok(version) => DependencyCheckResult {
+                name: dep.name.to_string(),
+                available: true,
+                version: Some(version),
+                error: None,
+            },
+            Err(e) => DependencyCheckResult {
+                name: dep.name.to_string(),
+                available: false,
+                version: None,
+                error: Some(e.to_string()),
+            },
         })
         .collect();
 
@@ -283,9 +260,7 @@ pub fn check_all_dependencies() -> DependencyReport {
 /// The `DependencyInfo` if found, or `None` if no dependency is required.
 #[must_use]
 pub fn find_dependency_for_tool(tool_name: &str) -> Option<&'static DependencyInfo> {
-    DEPENDENCIES.iter().find(|dep| {
-        dep.required_by.iter().any(|t| *t == tool_name)
-    })
+    DEPENDENCIES.iter().find(|dep| dep.required_by.iter().any(|t| *t == tool_name))
 }
 
 /// Check if a specific tool's dependency is available.
@@ -323,10 +298,10 @@ mod tests {
     #[test]
     fn test_check_all_dependencies_returns_report() {
         let report = check_all_dependencies();
-        
+
         // Should have results for all dependencies
         assert_eq!(report.results.len(), DEPENDENCIES.len());
-        
+
         // Each result should have a name
         for result in &report.results {
             assert!(!result.name.is_empty());

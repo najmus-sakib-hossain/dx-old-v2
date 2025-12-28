@@ -3,11 +3,11 @@
 //! Provides real-time file change detection for automated
 //! media processing workflows.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use std::collections::HashSet;
 
 use crate::tools::ToolOutput;
 
@@ -90,7 +90,7 @@ impl Default for WatcherConfig {
 }
 
 /// Simple file watcher using polling.
-/// 
+///
 /// Note: For production use with native events, use the `notify` crate.
 pub struct FileWatcher {
     /// Configuration.
@@ -111,7 +111,7 @@ impl FileWatcher {
     /// Create a new file watcher.
     pub fn new(config: WatcherConfig) -> Self {
         let (tx, rx) = channel();
-        
+
         Self {
             config,
             watched_paths: Arc::new(Mutex::new(HashSet::new())),
@@ -130,25 +130,25 @@ impl FileWatcher {
     /// Add a path to watch.
     pub fn watch(&mut self, path: impl AsRef<Path>) -> std::io::Result<()> {
         let path = path.as_ref().canonicalize()?;
-        
+
         if let Ok(mut paths) = self.watched_paths.lock() {
             paths.insert(path.clone());
         }
-        
+
         // Scan initial state
         self.scan_directory(&path)?;
-        
+
         Ok(())
     }
 
     /// Remove a path from watching.
     pub fn unwatch(&mut self, path: impl AsRef<Path>) -> std::io::Result<()> {
         let path = path.as_ref().canonicalize()?;
-        
+
         if let Ok(mut paths) = self.watched_paths.lock() {
             paths.remove(&path);
         }
-        
+
         Ok(())
     }
 
@@ -164,17 +164,19 @@ impl FileWatcher {
 
     /// Poll for changes once.
     pub fn poll(&self) -> std::io::Result<Vec<FileEvent>> {
-        let paths: Vec<PathBuf> = self.watched_paths.lock()
+        let paths: Vec<PathBuf> = self
+            .watched_paths
+            .lock()
             .map(|p| p.iter().cloned().collect())
             .unwrap_or_default();
-        
+
         let mut events = Vec::new();
-        
+
         for path in paths {
             let dir_events = self.poll_directory(&path)?;
             events.extend(dir_events);
         }
-        
+
         Ok(events)
     }
 
@@ -185,15 +187,14 @@ impl FileWatcher {
         let states = Arc::clone(&self.file_states);
         let tx = self.event_tx.clone();
         let running = Arc::clone(&self.running);
-        
+
         *running.lock().unwrap() = true;
-        
+
         std::thread::spawn(move || {
             while *running.lock().unwrap() {
-                let paths: Vec<PathBuf> = watched.lock()
-                    .map(|p| p.iter().cloned().collect())
-                    .unwrap_or_default();
-                
+                let paths: Vec<PathBuf> =
+                    watched.lock().map(|p| p.iter().cloned().collect()).unwrap_or_default();
+
                 for path in paths {
                     if let Ok(events) = poll_directory_impl(&path, &states, &config) {
                         for event in events {
@@ -203,7 +204,7 @@ impl FileWatcher {
                         }
                     }
                 }
-                
+
                 std::thread::sleep(config.poll_interval);
             }
         })
@@ -225,34 +226,32 @@ impl FileWatcher {
                 .map(|e| e.path().to_path_buf())
                 .collect::<Vec<_>>()
         } else {
-            std::fs::read_dir(path)?
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .collect()
+            std::fs::read_dir(path)?.filter_map(|e| e.ok()).map(|e| e.path()).collect()
         };
-        
+
         let mut states = self.file_states.lock().unwrap();
-        
+
         for entry in entries {
             if !entry.is_file() {
                 continue;
             }
-            
+
             if !self.should_watch(&entry) {
                 continue;
             }
-            
+
             if let Ok(meta) = entry.metadata() {
-                let mtime = meta.modified()
+                let mtime = meta
+                    .modified()
                     .ok()
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                
+
                 states.insert(entry, mtime);
             }
         }
-        
+
         Ok(())
     }
 
@@ -269,34 +268,33 @@ impl FileWatcher {
 
 /// Check if a file should be watched.
 fn should_watch_impl(path: &Path, config: &WatcherConfig) -> bool {
-    let name = path.file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("");
-    
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+
     // Check hidden files
     if config.ignore_hidden && name.starts_with('.') {
         return false;
     }
-    
+
     // Check extensions
     if !config.extensions.is_empty() {
-        let ext = path.extension()
+        let ext = path
+            .extension()
             .and_then(|e| e.to_str())
             .map(|e| e.to_lowercase())
             .unwrap_or_default();
-        
+
         if !config.extensions.iter().any(|e| e.to_lowercase() == ext) {
             return false;
         }
     }
-    
+
     // Check ignore patterns (simple glob matching)
     for pattern in &config.ignore_patterns {
         if matches_glob(name, pattern) {
             return false;
         }
     }
-    
+
     true
 }
 
@@ -308,7 +306,7 @@ fn poll_directory_impl(
 ) -> std::io::Result<Vec<FileEvent>> {
     let mut events = Vec::new();
     let mut current_files: HashSet<PathBuf> = HashSet::new();
-    
+
     let entries = if config.recursive {
         walkdir::WalkDir::new(path)
             .into_iter()
@@ -316,32 +314,30 @@ fn poll_directory_impl(
             .map(|e| e.path().to_path_buf())
             .collect::<Vec<_>>()
     } else {
-        std::fs::read_dir(path)?
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .collect()
+        std::fs::read_dir(path)?.filter_map(|e| e.ok()).map(|e| e.path()).collect()
     };
-    
+
     let mut states_guard = states.lock().unwrap();
-    
+
     for entry in entries {
         if !entry.is_file() {
             continue;
         }
-        
+
         if !should_watch_impl(&entry, config) {
             continue;
         }
-        
+
         current_files.insert(entry.clone());
-        
-        let mtime = entry.metadata()
+
+        let mtime = entry
+            .metadata()
             .ok()
             .and_then(|m| m.modified().ok())
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        
+
         match states_guard.get(&entry) {
             Some(&old_mtime) if old_mtime != mtime => {
                 events.push(FileEvent::Modified(entry.clone()));
@@ -354,18 +350,19 @@ fn poll_directory_impl(
             _ => {}
         }
     }
-    
+
     // Check for deleted files
-    let deleted: Vec<PathBuf> = states_guard.keys()
+    let deleted: Vec<PathBuf> = states_guard
+        .keys()
         .filter(|p| p.starts_with(path) && !current_files.contains(*p))
         .cloned()
         .collect();
-    
+
     for path in deleted {
         states_guard.remove(&path);
         events.push(FileEvent::Deleted(path));
     }
-    
+
     Ok(events)
 }
 
@@ -374,20 +371,20 @@ fn matches_glob(name: &str, pattern: &str) -> bool {
     if pattern == "*" {
         return true;
     }
-    
+
     if let Some(suffix) = pattern.strip_prefix("*.") {
         return name.ends_with(&format!(".{}", suffix));
     }
-    
+
     if let Some(prefix) = pattern.strip_suffix("*") {
         return name.starts_with(prefix);
     }
-    
+
     if pattern.contains("/*") {
         // Skip path patterns for now
         return false;
     }
-    
+
     name == pattern
 }
 
@@ -402,13 +399,13 @@ where
 {
     let mut watcher = FileWatcher::new(config);
     watcher.watch(dir)?;
-    
+
     let handle = watcher.start_polling();
-    
+
     while let Some(event) = watcher.next_event() {
         let _output = processor(&event);
     }
-    
+
     handle.join().ok();
     Ok(())
 }
@@ -416,8 +413,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
     use std::io::Write;
+    use tempfile::tempdir;
 
     #[test]
     fn test_file_event() {
@@ -430,14 +427,14 @@ mod tests {
     #[test]
     fn test_watcher_poll() {
         let dir = tempdir().unwrap();
-        
+
         let mut watcher = FileWatcher::default_watcher();
         watcher.watch(dir.path()).unwrap();
-        
+
         // Create a new file
         let file = dir.path().join("test.txt");
         std::fs::write(&file, b"content").unwrap();
-        
+
         // Poll should detect the new file
         let events = watcher.poll().unwrap();
         assert!(events.iter().any(|e| e.is_created()));
