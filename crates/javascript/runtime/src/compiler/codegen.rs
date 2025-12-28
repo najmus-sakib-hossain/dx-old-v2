@@ -12,6 +12,15 @@ use cranelift_codegen::ir::{FuncRef, TrapCode};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+
+/// Simple string hash function for property keys
+fn hash_string(s: &str) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    let mut hasher = DefaultHasher::new();
+    s.hash(&mut hasher);
+    hasher.finish()
+}
 
 // Alias to avoid name collision with our mir::FunctionBuilder
 use cranelift::prelude::FunctionBuilder as CraneliftFunctionBuilder;
@@ -114,6 +123,10 @@ struct RuntimeHeap {
     arrays: HashMap<u64, Vec<f64>>,
     /// Object storage: object_id -> properties
     objects: HashMap<u64, HashMap<String, f64>>,
+    /// Generator storage: generator_id -> generator state
+    generators: HashMap<u64, GeneratorData>,
+    /// Promise storage: promise_id -> promise state
+    promises: HashMap<u64, PromiseData>,
     /// Next available ID
     next_id: u64,
 }
@@ -123,6 +136,35 @@ struct ClosureData {
     function_id: u32,
     captured_vars: Vec<f64>,
     is_arrow: bool,
+}
+
+#[derive(Clone)]
+struct GeneratorData {
+    function_id: u32,
+    captured_vars: Vec<f64>,
+    state: GeneratorState,
+    current_value: f64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum GeneratorState {
+    Suspended,
+    Executing,
+    Completed,
+}
+
+#[derive(Clone)]
+struct PromiseData {
+    state: PromiseState,
+    value: f64,
+    callbacks: Vec<u64>, // Closure IDs for then/catch callbacks
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum PromiseState {
+    Pending,
+    Fulfilled,
+    Rejected,
 }
 
 impl RuntimeHeap {
@@ -175,6 +217,14 @@ impl RuntimeHeap {
     fn get_object(&self, id: u64) -> Option<&HashMap<String, f64>> {
         self.objects.get(&id)
     }
+
+    fn get_object_mut(&mut self, id: u64) -> Option<&mut HashMap<String, f64>> {
+        self.objects.get_mut(&id)
+    }
+
+    fn get_closure_mut(&mut self, id: u64) -> Option<&mut ClosureData> {
+        self.closures.get_mut(&id)
+    }
 }
 
 fn get_runtime_heap() -> &'static mut RuntimeHeap {
@@ -189,7 +239,7 @@ fn get_runtime_heap() -> &'static mut RuntimeHeap {
 // Runtime functions for closure/array/object operations
 extern "C" fn builtin_create_closure(function_id: f64, captured_count: f64) -> f64 {
     let heap = get_runtime_heap();
-    let captured_vars = vec![0.0; captured_count as usize];
+    let captured_vars = vec![f64::NAN; captured_count as usize];
     let id = heap.allocate_closure(function_id as u32, captured_vars, false);
     id as f64
 }
@@ -220,10 +270,140 @@ extern "C" fn builtin_array_get(array_id: f64, index: f64) -> f64 {
     }
 }
 
+extern "C" fn builtin_array_set(array_id: f64, index: f64, value: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(arr) = heap.get_array_mut(array_id as u64) {
+        let idx = index as usize;
+        if idx < arr.len() {
+            arr[idx] = value;
+            value
+        } else {
+            // Extend array if needed
+            while arr.len() <= idx {
+                arr.push(f64::NAN);
+            }
+            arr[idx] = value;
+            value
+        }
+    } else {
+        f64::NAN
+    }
+}
+
 extern "C" fn builtin_create_object() -> f64 {
     let heap = get_runtime_heap();
     let id = heap.allocate_object(HashMap::new());
     id as f64
+}
+
+extern "C" fn builtin_object_set(object_id: f64, key_hash: f64, value: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(obj) = heap.get_object_mut(object_id as u64) {
+        // Use key_hash as string key for now (would need proper string interning)
+        let key = format!("prop_{}", key_hash as u64);
+        obj.insert(key, value);
+        value
+    } else {
+        f64::NAN
+    }
+}
+
+extern "C" fn builtin_object_get(object_id: f64, key_hash: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(obj) = heap.get_object(object_id as u64) {
+        let key = format!("prop_{}", key_hash as u64);
+        obj.get(&key).copied().unwrap_or(f64::NAN)
+    } else {
+        f64::NAN
+    }
+}
+
+extern "C" fn builtin_set_captured(closure_id: f64, index: f64, value: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(closure) = heap.get_closure_mut(closure_id as u64) {
+        let idx = index as usize;
+        if idx < closure.captured_vars.len() {
+            closure.captured_vars[idx] = value;
+        }
+    }
+    value
+}
+
+extern "C" fn builtin_get_captured(closure_id: f64, index: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(closure) = heap.get_closure(closure_id as u64) {
+        let idx = index as usize;
+        closure.captured_vars.get(idx).copied().unwrap_or(f64::NAN)
+    } else {
+        f64::NAN
+    }
+}
+
+extern "C" fn builtin_set_arrow(closure_id: f64) -> f64 {
+    let heap = get_runtime_heap();
+    if let Some(closure) = heap.get_closure_mut(closure_id as u64) {
+        closure.is_arrow = true;
+    }
+    closure_id
+}
+
+// Thread-local storage for the current `this` binding
+thread_local! {
+    static CURRENT_THIS: std::cell::RefCell<f64> = const { std::cell::RefCell::new(f64::NAN) };
+}
+
+extern "C" fn builtin_get_this() -> f64 {
+    CURRENT_THIS.with(|this| *this.borrow())
+}
+
+extern "C" fn builtin_set_this(value: f64) -> f64 {
+    CURRENT_THIS.with(|this| {
+        *this.borrow_mut() = value;
+    });
+    value
+}
+
+// Type constants for typeof
+const TYPE_UNDEFINED: f64 = 0.0;
+const TYPE_NUMBER: f64 = 1.0;
+const TYPE_STRING: f64 = 2.0;
+const TYPE_BOOLEAN: f64 = 3.0;
+const TYPE_OBJECT: f64 = 4.0;
+const TYPE_FUNCTION: f64 = 5.0;
+const TYPE_SYMBOL: f64 = 6.0;
+const TYPE_BIGINT: f64 = 7.0;
+
+extern "C" fn builtin_typeof(value: f64) -> f64 {
+    let heap = get_runtime_heap();
+    
+    // Check if it's NaN (undefined in our representation)
+    if value.is_nan() {
+        return TYPE_UNDEFINED;
+    }
+    
+    // Check if it's a heap object by ID
+    let id = value as u64;
+    
+    // Check if it's a closure (function)
+    if heap.closures.contains_key(&id) {
+        return TYPE_FUNCTION;
+    }
+    
+    // Check if it's an array (arrays are objects in JS)
+    if heap.arrays.contains_key(&id) {
+        return TYPE_OBJECT;
+    }
+    
+    // Check if it's an object
+    if heap.objects.contains_key(&id) {
+        return TYPE_OBJECT;
+    }
+    
+    // Check for boolean (0.0 or 1.0 could be boolean, but we treat all numbers as numbers)
+    // In a full implementation, we'd have tagged values
+    
+    // Default to number
+    TYPE_NUMBER
 }
 
 /// Code generator using Cranelift
@@ -256,7 +436,16 @@ impl CodeGenerator {
         builder.symbol("__dx_create_array", builtin_create_array as *const u8);
         builder.symbol("__dx_array_push", builtin_array_push as *const u8);
         builder.symbol("__dx_array_get", builtin_array_get as *const u8);
+        builder.symbol("__dx_array_set", builtin_array_set as *const u8);
         builder.symbol("__dx_create_object", builtin_create_object as *const u8);
+        builder.symbol("__dx_object_set", builtin_object_set as *const u8);
+        builder.symbol("__dx_object_get", builtin_object_get as *const u8);
+        builder.symbol("__dx_set_captured", builtin_set_captured as *const u8);
+        builder.symbol("__dx_get_captured", builtin_get_captured as *const u8);
+        builder.symbol("__dx_set_arrow", builtin_set_arrow as *const u8);
+        builder.symbol("__dx_get_this", builtin_get_this as *const u8);
+        builder.symbol("__dx_set_this", builtin_set_this as *const u8);
+        builder.symbol("__dx_typeof", builtin_typeof as *const u8);
 
         let mut jit_module = JITModule::new(builder);
         let mut ctx = jit_module.make_context();
@@ -360,6 +549,15 @@ impl CodeGenerator {
             ("__dx_array_push", u32::MAX - 22, 2),
             ("__dx_array_get", u32::MAX - 23, 2),
             ("__dx_create_object", u32::MAX - 24, 0),
+            ("__dx_set_captured", u32::MAX - 25, 3),
+            ("__dx_set_arrow", u32::MAX - 26, 1),
+            ("__dx_array_set", u32::MAX - 27, 3),
+            ("__dx_object_set", u32::MAX - 28, 3),
+            ("__dx_object_get", u32::MAX - 29, 2),
+            ("__dx_get_captured", u32::MAX - 30, 2),
+            ("__dx_get_this", u32::MAX - 31, 0),
+            ("__dx_set_this", u32::MAX - 32, 1),
+            ("__dx_typeof", u32::MAX - 33, 1),
         ];
 
         for (name, magic_id, arg_count) in builtins {
@@ -589,7 +787,7 @@ impl CodeGenerator {
             }
 
             // New instructions for function objects and closures
-            TypedInstruction::CreateFunction { dest, function_id, captured_vars, is_arrow: _ } => {
+            TypedInstruction::CreateFunction { dest, function_id, captured_vars, is_arrow } => {
                 // Allocate a proper closure object using runtime heap
                 // Call __dx_create_closure(function_id, captured_count)
                 if let Some(&func_ref) = func_refs.get(&(u32::MAX - 20)) {
@@ -598,7 +796,26 @@ impl CodeGenerator {
                     let call = builder.ins().call(func_ref, &[func_id_val, captured_count]);
                     let results = builder.inst_results(call);
                     if !results.is_empty() {
-                        locals.insert(*dest, results[0]);
+                        let closure_id = results[0];
+                        
+                        // Store captured variables in the closure
+                        if let Some(&set_captured_ref) = func_refs.get(&(u32::MAX - 25)) {
+                            for (i, var_id) in captured_vars.iter().enumerate() {
+                                if let Some(&var_val) = locals.get(var_id) {
+                                    let idx = builder.ins().f64const(i as f64);
+                                    builder.ins().call(set_captured_ref, &[closure_id, idx, var_val]);
+                                }
+                            }
+                        }
+                        
+                        // Set is_arrow flag if needed
+                        if *is_arrow {
+                            if let Some(&set_arrow_ref) = func_refs.get(&(u32::MAX - 26)) {
+                                builder.ins().call(set_arrow_ref, &[closure_id]);
+                            }
+                        }
+                        
+                        locals.insert(*dest, closure_id);
                     } else {
                         let nan = builder.ins().f64const(f64::NAN);
                         locals.insert(*dest, nan);
@@ -665,17 +882,17 @@ impl CodeGenerator {
                     let results = builder.inst_results(call);
                     if !results.is_empty() {
                         let array_id = results[0];
-                        // Push each element to the array
-                        if let Some(&push_ref) = func_refs.get(&(u32::MAX - 22)) {
+                        
+                        // Set each element at its index using array_set
+                        if let Some(&array_set_ref) = func_refs.get(&(u32::MAX - 27)) {
                             for (i, elem) in elements.iter().enumerate() {
                                 if let Some(&elem_val) = locals.get(elem) {
-                                    // Set element at index i
-                                    let _ = builder.ins().call(push_ref, &[array_id, elem_val]);
+                                    let idx = builder.ins().f64const(i as f64);
+                                    builder.ins().call(array_set_ref, &[array_id, idx, elem_val]);
                                 }
-                                // Avoid unused variable warning
-                                let _ = i;
                             }
                         }
+                        
                         locals.insert(*dest, array_id);
                     } else {
                         let nan = builder.ins().f64const(f64::NAN);
@@ -695,7 +912,21 @@ impl CodeGenerator {
                     let call = builder.ins().call(func_ref, &[]);
                     let results = builder.inst_results(call);
                     if !results.is_empty() {
-                        locals.insert(*dest, results[0]);
+                        let object_id = results[0];
+                        
+                        // Set each property using object_set
+                        if let Some(&object_set_ref) = func_refs.get(&(u32::MAX - 28)) {
+                            for (key, value_id) in properties {
+                                if let Some(&value_val) = locals.get(value_id) {
+                                    // Hash the key string for storage
+                                    let key_hash = hash_string(key);
+                                    let key_hash_val = builder.ins().f64const(key_hash as f64);
+                                    builder.ins().call(object_set_ref, &[object_id, key_hash_val, value_val]);
+                                }
+                            }
+                        }
+                        
+                        locals.insert(*dest, object_id);
                     } else {
                         let nan = builder.ins().f64const(f64::NAN);
                         locals.insert(*dest, nan);
@@ -731,20 +962,42 @@ impl CodeGenerator {
             }
 
             TypedInstruction::GetThis { dest } => {
-                // Get the current `this` binding
-                // For now, return NaN as a placeholder
-                // In a full implementation, this would access the this binding from the call frame
-                let nan = builder.ins().f64const(f64::NAN);
-                locals.insert(*dest, nan);
+                // Get the current `this` binding from thread-local storage
+                if let Some(&get_this_ref) = func_refs.get(&(u32::MAX - 31)) {
+                    let call = builder.ins().call(get_this_ref, &[]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    // Fallback: return NaN (undefined)
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
             }
 
             TypedInstruction::TypeOf { dest, operand } => {
-                // TypeOf operator - return type string
-                // For now, return a placeholder (would need runtime type checking)
-                let _operand_val = locals[operand];
-                // Return 1.0 as placeholder for "number" type
-                let type_val = builder.ins().f64const(1.0);
-                locals.insert(*dest, type_val);
+                // TypeOf operator - call runtime typeof function
+                if let Some(&typeof_ref) = func_refs.get(&(u32::MAX - 33)) {
+                    let operand_val = locals[operand];
+                    let call = builder.ins().call(typeof_ref, &[operand_val]);
+                    let results = builder.inst_results(call);
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        // Fallback: return TYPE_NUMBER
+                        let type_val = builder.ins().f64const(1.0);
+                        locals.insert(*dest, type_val);
+                    }
+                } else {
+                    // Fallback: return TYPE_NUMBER (1.0)
+                    let _operand_val = locals[operand];
+                    let type_val = builder.ins().f64const(1.0);
+                    locals.insert(*dest, type_val);
+                }
             }
 
             TypedInstruction::ArraySpread { dest, source } => {
