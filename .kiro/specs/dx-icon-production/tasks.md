@@ -20,7 +20,7 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Remove FlatBuffers-related code from `src/lib.rs`
     - _Requirements: 1.1, 1.4_
 
-- [-] 2. Implement Data Model
+- [x] 2. Implement Data Model
   - [x] 2.1 Create `src/model.rs` with core data structures
     - Define `Icon`, `IconSet`, `IconSetInfo`, `Author`, `License` structs
     - Define `SvglIcon` struct for SVG file icons
@@ -28,19 +28,19 @@ This implementation plan migrates the `dx-icon` crate from FlatBuffers to DX Ser
     - Implement `Serialize` and `Deserialize` for all structs
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-  - [-] 2.2 Write property test for data model serialization round-trip
+  - [x] 2.2 Write property test for data model serialization round-trip
     - **Property 1: DX Format Round-Trip Consistency**
     - **Validates: Requirements 2.1, 2.2, 5.4**
 
-- [ ] 3. Implement Error Handling
-  - [ ] 3.1 Create `src/error.rs` with IconError enum
+- [x] 3. Implement Error Handling
+  - [x] 3.1 Create `src/error.rs` with IconError enum
     - Define `SetNotFound`, `IconNotFound`, `MissingField`, `ParseError`, `ConversionError`, `IoError`, `DxError` variants
     - Implement `From` traits for std::io::Error, serde_json::Error, serializer::DxError
     - Define `Result<T>` type alias
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ] 4. Implement DX Serializer Integration
-  - [ ] 4.1 Create `src/dx_format.rs` with conversion functions
+- [-] 4. Implement DX Serializer Integration
+  - [-] 4.1 Create `src/dx_format.rs` with conversion functions
     - Implement `iconset_to_document()` - convert IconSet to DxDocument
     - Implement `document_to_iconset()` - convert DxDocument to IconSet
     - Implement `iconset_to_llm()` - serialize to DX LLM text format

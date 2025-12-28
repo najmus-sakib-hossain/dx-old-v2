@@ -605,6 +605,308 @@ proptest! {
 }
 
 // ============================================================================
+// Property 9: List Changed Notifications
+// **Validates: Requirements 7.1, 7.2, 7.3, 7.5**
+// For any change to tools, resources, or prompts lists, the server SHALL
+// emit the appropriate list_changed notification.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 9: List Changed Notifications
+    /// NotificationManager should emit correct notifications for list changes.
+    #[test]
+    fn prop_list_changed_notifications(notification_type in 0..4i32) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let manager = NotificationManager::new();
+            let mut receiver = manager.subscribe();
+            
+            // Send notification based on type
+            match notification_type {
+                0 => manager.notify_tools_changed(),
+                1 => manager.notify_resources_changed(),
+                2 => manager.notify_prompts_changed(),
+                _ => manager.notify_roots_changed(),
+            };
+            
+            // Should receive the notification
+            let result = tokio::time::timeout(
+                std::time::Duration::from_millis(100),
+                receiver.recv()
+            ).await;
+            
+            prop_assert!(result.is_ok(), "Should receive notification");
+            let notification = result.unwrap().unwrap();
+            
+            // Verify correct notification type
+            match notification_type {
+                0 => prop_assert!(matches!(notification, Notification::ToolsListChanged)),
+                1 => prop_assert!(matches!(notification, Notification::ResourcesListChanged)),
+                2 => prop_assert!(matches!(notification, Notification::PromptsListChanged)),
+                _ => prop_assert!(matches!(notification, Notification::RootsListChanged)),
+            }
+            
+            Ok(())
+        })?;
+    }
+
+    /// Feature: mcp-2025-compatibility, Property 9: Notification JSON-RPC format
+    /// Notifications should serialize to valid JSON-RPC format.
+    #[test]
+    fn prop_notification_json_rpc_format(notification_type in 0..4i32) {
+        let notification = match notification_type {
+            0 => Notification::ToolsListChanged,
+            1 => Notification::ResourcesListChanged,
+            2 => Notification::PromptsListChanged,
+            _ => Notification::RootsListChanged,
+        };
+        
+        let json = notification.to_json_rpc();
+        
+        // Should be valid JSON
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        
+        // Should have jsonrpc field
+        prop_assert_eq!(&parsed["jsonrpc"], "2.0");
+        
+        // Should have method field
+        prop_assert!(parsed["method"].is_string());
+        
+        // Should NOT have id field (notifications don't have id)
+        prop_assert!(parsed.get("id").is_none());
+    }
+}
+
+// ============================================================================
+// Property 10: Cancellation Handling
+// **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
+// For any cancellation request, the server SHALL track cancellation state
+// and handle cancellation of completed requests gracefully.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 10: Cancellation Handling
+    /// CancellationManager should track and cancel requests correctly.
+    #[test]
+    fn prop_cancellation_handling(request_id in 1i64..1000) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let manager = CancellationManager::new();
+            let id = RequestId::Number(request_id);
+            
+            // Create token
+            let token = manager.create_token(id.clone()).await;
+            
+            // Initially active
+            prop_assert_eq!(token.state(), CancellationState::Active,
+                "Token should be active initially");
+            prop_assert!(!token.is_cancelled(), "Should not be cancelled initially");
+            prop_assert!(!token.is_completed(), "Should not be completed initially");
+            
+            // Cancel the request
+            let cancelled = manager.cancel(&id, Some("test reason".to_string())).await;
+            prop_assert!(cancelled, "Cancel should succeed for active request");
+            
+            // Should be cancelled now
+            prop_assert_eq!(token.state(), CancellationState::Cancelled,
+                "Token should be cancelled after cancel");
+            prop_assert!(token.is_cancelled(), "Should be cancelled");
+            prop_assert!(!token.is_completed(), "Should not be completed");
+            
+            // Cancelling again should fail (already cancelled)
+            let cancelled_again = manager.cancel(&id, None).await;
+            prop_assert!(!cancelled_again, "Cancel should fail for already cancelled request");
+            
+            Ok(())
+        })?;
+    }
+
+    /// Feature: mcp-2025-compatibility, Property 10: Cancellation of completed requests
+    /// Cancelling a completed request should be handled gracefully.
+    #[test]
+    fn prop_cancellation_completed_request(request_id in 1i64..1000) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let manager = CancellationManager::new();
+            let id = RequestId::Number(request_id);
+            
+            // Create token
+            let token = manager.create_token(id.clone()).await;
+            
+            // Complete the request
+            let completed = token.complete();
+            prop_assert!(completed, "Complete should succeed for active request");
+            prop_assert_eq!(token.state(), CancellationState::Completed,
+                "Token should be completed");
+            
+            // Cancelling completed request should fail gracefully
+            let cancelled = manager.cancel(&id, None).await;
+            prop_assert!(!cancelled, "Cancel should fail for completed request");
+            
+            // State should still be completed
+            prop_assert_eq!(token.state(), CancellationState::Completed,
+                "Token should still be completed");
+            
+            Ok(())
+        })?;
+    }
+
+    /// Feature: mcp-2025-compatibility, Property 10: Cancellation reason preservation
+    /// Cancellation reason should be preserved.
+    #[test]
+    fn prop_cancellation_reason(request_id in 1i64..1000, reason in "[a-z ]{1,50}") {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let manager = CancellationManager::new();
+            let id = RequestId::Number(request_id);
+            
+            let token = manager.create_token(id.clone()).await;
+            manager.cancel(&id, Some(reason.clone())).await;
+            
+            let stored_reason = token.reason().await;
+            prop_assert_eq!(stored_reason, Some(reason),
+                "Cancellation reason should be preserved");
+            
+            Ok(())
+        })?;
+    }
+}
+
+// ============================================================================
+// Property 11: Progress Notifications
+// **Validates: Requirements 9.1, 9.2, 9.3, 9.4**
+// For any request with a progressToken, the server SHALL emit progress
+// notifications and a final notification on completion.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 11: Progress Notifications
+    /// ProgressTracker should emit notifications on progress updates.
+    #[test]
+    fn prop_progress_notifications(
+        token in "[a-z0-9-]{1,20}",
+        progress_values in prop::collection::vec(0.0f64..=1.0f64, 1..5)
+    ) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let tracker = ProgressTracker::new();
+            let mut receiver = tracker.subscribe();
+            
+            // Start tracking
+            tracker.start(&token, Some(100)).await;
+            prop_assert!(tracker.is_tracking(&token).await,
+                "Should be tracking after start");
+            
+            // Update progress and verify notifications
+            for progress in &progress_values {
+                tracker.update(&token, *progress).await;
+                
+                let result = tokio::time::timeout(
+                    std::time::Duration::from_millis(100),
+                    receiver.recv()
+                ).await;
+                
+                prop_assert!(result.is_ok(), "Should receive progress notification");
+                let notification = result.unwrap().unwrap();
+                prop_assert_eq!(&notification.progress_token, &token,
+                    "Progress token should match");
+            }
+            
+            // Complete and verify final notification
+            tracker.complete(&token).await;
+            
+            let result = tokio::time::timeout(
+                std::time::Duration::from_millis(100),
+                receiver.recv()
+            ).await;
+            
+            prop_assert!(result.is_ok(), "Should receive completion notification");
+            let notification = result.unwrap().unwrap();
+            prop_assert_eq!(notification.progress, 1.0,
+                "Completion notification should have progress 1.0");
+            
+            Ok(())
+        })?;
+    }
+
+    /// Feature: mcp-2025-compatibility, Property 11: Progress value clamping
+    /// Progress values should be clamped to [0.0, 1.0].
+    #[test]
+    fn prop_progress_value_clamping(
+        token in "[a-z0-9-]{1,20}",
+        progress in -10.0f64..10.0f64
+    ) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let tracker = ProgressTracker::new();
+            tracker.start(&token, None).await;
+            tracker.update(&token, progress).await;
+            
+            let state = tracker.get(&token).await;
+            prop_assert!(state.is_some(), "Should have state after update");
+            
+            let p = state.unwrap().progress;
+            prop_assert!(p >= 0.0 && p <= 1.0,
+                "Progress {} should be clamped to [0.0, 1.0], got {}", progress, p);
+            
+            Ok(())
+        })?;
+    }
+}
+
+// ============================================================================
+// Property 12: Ping Response
+// **Validates: Requirements 10.1, 10.2, 10.3**
+// For any ping request, the server SHALL return an empty result object.
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: mcp-2025-compatibility, Property 12: Ping Response
+    /// Ping requests should return empty result object.
+    #[test]
+    fn prop_ping_response(request_id in 1i64..1000) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let adapter = CompleteMcpAdapter::new();
+            
+            // Create ping request
+            let request_json = format!(
+                r#"{{"jsonrpc":"2.0","method":"ping","id":{}}}"#,
+                request_id
+            );
+            
+            let router = dcp::dispatch::BinaryTrieRouter::new();
+            let result = adapter.handle_request(&request_json, &router).await;
+            
+            prop_assert!(result.is_ok(), "Ping should not error");
+            let response = result.unwrap();
+            prop_assert!(response.is_some(), "Ping should return response");
+            
+            let response_str = response.unwrap();
+            let parsed = JsonRpcParser::parse_response(&response_str).unwrap();
+            
+            prop_assert!(parsed.is_success(), "Ping should succeed");
+            
+            // Result should be empty object
+            let result_value = parsed.result.unwrap();
+            prop_assert!(result_value.is_object(), "Result should be object");
+            prop_assert!(result_value.as_object().unwrap().is_empty(),
+                "Result should be empty object");
+            
+            Ok(())
+        })?;
+    }
+}
+
+// ============================================================================
 // Additional unit tests
 // ============================================================================
 

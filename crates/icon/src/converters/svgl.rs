@@ -167,50 +167,7 @@ impl SvgIcon {
         svg_to_astro(&self.svg_content)
     }
 
-    pub fn build_collection(icons: &[SvgIcon]) -> Vec<u8> {
-        use crate::icon_generated::dx_icon::{
-            SvglCollection, SvglCollectionArgs, SvglIcon, SvglIconArgs,
-        };
-        use flatbuffers::FlatBufferBuilder;
-
-        let mut builder = FlatBufferBuilder::new();
-
-        let mut fb_icons = Vec::new();
-        // Sort by filename for determinism
-        let mut sorted_icons: Vec<&SvgIcon> = icons.iter().collect();
-        sorted_icons.sort_by(|a, b| a.filename.cmp(&b.filename));
-
-        for icon in sorted_icons {
-            let id = builder.create_string(&icon.filename);
-            let filename = builder.create_string(&icon.filename);
-            let svg_content = builder.create_string(&icon.svg_content);
-            let viewbox = icon.viewbox.as_ref().map(|v| builder.create_string(v));
-
-            let fb_icon = SvglIcon::create(
-                &mut builder,
-                &SvglIconArgs {
-                    id: Some(id),
-                    filename: Some(filename),
-                    svg_content: Some(svg_content),
-                    viewbox,
-                    width: icon.width.unwrap_or(0),
-                    height: icon.height.unwrap_or(0),
-                },
-            );
-            fb_icons.push(fb_icon);
-        }
-
-        let icons_vec = builder.create_vector(&fb_icons);
-        let collection = SvglCollection::create(
-            &mut builder,
-            &SvglCollectionArgs {
-                icons: Some(icons_vec),
-            },
-        );
-
-        builder.finish(collection, None);
-        builder.finished_data().to_vec()
-    }
+    // Note: build_collection() removed - DX Serializer conversion will be in dx_format.rs (Task 4)
 }
 
 #[cfg(test)]

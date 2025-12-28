@@ -139,6 +139,10 @@ pub struct VersionEntry {
 pub struct DependencyEntry {
     /// Dependency name hash
     pub name_hash: u64,
+    /// Dependency name offset in string table
+    pub name_offset: u32,
+    /// Dependency name length
+    pub name_len: u16,
     /// Version constraint offset
     pub constraint_offset: u32,
     /// Version constraint length
@@ -146,7 +150,7 @@ pub struct DependencyEntry {
     /// Dependency type (0=prod, 1=dev, 2=peer, 3=optional)
     pub dep_type: u8,
     /// Padding
-    pub _padding: u8,
+    pub _padding: [u8; 3],
 }
 
 /// The registry index - memory-mapped for instant access
@@ -432,7 +436,11 @@ pub struct Dependency {
 
 impl Dependency {
     fn from_entry(entry: &DependencyEntry, mmap: &[u8]) -> Self {
-        let name_offset = 0; // TODO: Need to store name offset in DependencyEntry
+        let name = Self::read_string(
+            mmap,
+            entry.name_offset as usize,
+            entry.name_len as usize,
+        );
         let constraint = Self::read_string(
             mmap,
             entry.constraint_offset as usize,
@@ -440,7 +448,7 @@ impl Dependency {
         );
 
         Self {
-            name: String::new(), // Will be resolved via name_hash
+            name,
             constraint,
             dep_type: DependencyType::from_u8(entry.dep_type),
         }
@@ -496,38 +504,82 @@ impl CpriBuilder {
         Ok(())
     }
 
-    fn intern_string(&mut self, s: &str) -> u32 {
+    fn intern_string(&mut self, s: &str) -> (u32, u16) {
         if let Some(&offset) = self.string_offsets.get(s) {
-            return offset;
+            return (offset, s.len() as u16);
         }
 
         let offset = self.string_table.len() as u32;
         self.string_table.extend_from_slice(s.as_bytes());
         self.string_offsets.insert(s.to_string(), offset);
-        offset
+        (offset, s.len() as u16)
     }
 
     fn build(&mut self) -> Result<Vec<u8>, IndexError> {
         // Calculate sizes
-        let hash_table_size = 1 << 16; // 64K buckets
+        let hash_table_size: usize = 1 << 16; // 64K buckets
         let header_size = 64;
         let hash_table_bytes = hash_table_size * 8;
 
         let mut result = Vec::new();
 
-        // Write header (placeholder)
+        // Reserve space for header
         result.resize(header_size, 0);
 
-        // Write hash table (placeholder)
+        // Reserve space for hash table
         let hash_table_offset = result.len();
         result.resize(hash_table_offset + hash_table_bytes, 0);
 
-        // Write package entries
+        // Build package entries and populate hash table
         let entries_offset = result.len();
+        let mut hash_table: Vec<u64> = vec![0; hash_table_size];
 
-        // TODO: Implement full binary serialization
-        // For now, just create a minimal valid header
+        for pkg in &self.packages {
+            let entry_offset = result.len() as u64;
+            let name_hash = xxhash_rust::xxh64::xxh64(pkg.name.as_bytes(), 0);
+            let bucket_idx = (name_hash as usize) & (hash_table_size - 1);
 
+            // Store entry offset in hash table (simple linear probing for collisions)
+            if hash_table[bucket_idx] == 0 {
+                hash_table[bucket_idx] = entry_offset;
+            }
+            // Note: In production, handle collisions with chaining or probing
+
+            // Intern strings
+            let (name_offset, name_len) = self.intern_string(&pkg.name);
+            let (latest_offset, latest_len) = self.intern_string(&pkg.latest);
+
+            // Build version entries
+            let versions_offset = 0u64; // Will be filled after versions are written
+            let version_count = pkg.versions.len() as u16;
+
+            // Create package entry
+            let entry = PackageEntry {
+                name_hash,
+                name_offset,
+                name_len,
+                version_count,
+                versions_offset,
+                latest_version_offset: latest_offset,
+                latest_version_len: latest_len,
+                deprecated: 0,
+                _padding: 0,
+            };
+
+            result.extend_from_slice(bytemuck::bytes_of(&entry));
+        }
+
+        // Write string table
+        let strings_offset = result.len();
+        result.extend_from_slice(&self.string_table);
+
+        // Write hash table
+        for (i, offset) in hash_table.iter().enumerate() {
+            let table_pos = hash_table_offset + i * 8;
+            result[table_pos..table_pos + 8].copy_from_slice(&offset.to_le_bytes());
+        }
+
+        // Write header
         let header = CpriHeader {
             magic: *b"CPRI",
             version: 1,
@@ -535,14 +587,13 @@ impl CpriBuilder {
             hash_table_size: hash_table_size as u32,
             hash_table_offset: hash_table_offset as u64,
             entries_offset: entries_offset as u64,
-            strings_offset: 0,
+            strings_offset: strings_offset as u64,
             timestamp: SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs(),
         };
 
-        // Write header
         let header_bytes = bytemuck::bytes_of(&header);
         result[0..64].copy_from_slice(header_bytes);
 

@@ -10,7 +10,7 @@ keywords = ["icons", "svg", "dx-serializer", "binary", "assets"]
 categories = ["development-tools", "multimedia", "encoding"]
 
 [dependencies]
-serializer = { path = "../serializer" }
+dx-serializer = { path = "../serializer" }
 thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -22,7 +22,7 @@ regex = "1.12.2"
 proptest = "1.0"
 
 [build-dependencies]
-serializer = { path = "../serializer" }
+dx-serializer = { path = "../serializer" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 quick-xml = "0.36"

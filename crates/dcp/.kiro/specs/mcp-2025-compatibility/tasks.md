@@ -112,107 +112,107 @@ This plan adds support for MCP 2025 specification features (2025-03-26 and 2025-
 - [x] 7. Checkpoint - Elicitation and Resources
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 8. Implement Enhanced Structured Output
-  - [ ] 8.1 Create Annotations struct with audience and priority fields
+- [x] 8. Implement Enhanced Structured Output
+  - [x] 8.1 Create Annotations struct with audience and priority fields
     - Audience as list of role strings
     - Priority as 0.0-1.0 float
     - _Requirements: 5.2_
 
-  - [ ] 8.2 Create AnnotatedContent wrapping Content with annotations
+  - [x] 8.2 Create AnnotatedContent wrapping Content with annotations
     - Preserve annotations in serialization
     - _Requirements: 5.1_
 
-  - [ ] 8.3 Update EnhancedToolResult with isError field
+  - [x] 8.3 Update EnhancedToolResult with isError field
     - Support error indication in tool results
     - _Requirements: 5.4_
 
-  - [ ] 8.4 Ensure annotation preservation in MCP/DCP translation
+  - [x] 8.4 Ensure annotation preservation in MCP/DCP translation
     - Round-trip annotations through adapter
     - _Requirements: 5.3_
 
-  - [ ] 8.5 Write property test for annotation preservation
+  - [x] 8.5 Write property test for annotation preservation
     - **Property 8: Annotation Preservation**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4**
 
 - [x] 9. Implement List Changed Notifications
-  - [ ] 9.1 Create NotificationManager with broadcast support
+  - [x] 9.1 Create NotificationManager with broadcast support
     - Support tools, resources, prompts list_changed
     - _Requirements: 7.1, 7.2, 7.3_
 
-  - [ ] 9.2 Wire notification emission to registry changes
+  - [x] 9.2 Wire notification emission to registry changes
     - Emit on tool/resource/prompt add/remove
     - _Requirements: 7.5_
 
-  - [ ] 9.3 Update capability declaration with listChanged indicators
+  - [x] 9.3 Update capability declaration with listChanged indicators
     - Include listChanged: true for each feature
     - _Requirements: 7.4_
 
-  - [ ] 9.4 Write property test for list changed notifications
+  - [x] 9.4 Write property test for list changed notifications
     - **Property 9: List Changed Notifications**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.5**
 
-- [ ] 10. Implement Cancellation Support
-  - [ ] 10.1 Create CancellationToken and CancellationManager
+- [x] 10. Implement Cancellation Support
+  - [x] 10.1 Create CancellationToken and CancellationManager
     - Track cancellation state per request
     - Support cancellation notification
     - _Requirements: 8.1, 8.3_
 
-  - [ ] 10.2 Implement notifications/cancelled handler
+  - [x] 10.2 Implement notifications/cancelled handler
     - Abort in-progress requests
     - Include optional reason field
     - _Requirements: 8.2, 8.4_
 
-  - [ ] 10.3 Handle cancellation of completed requests gracefully
+  - [x] 10.3 Handle cancellation of completed requests gracefully
     - Ignore cancellation if request already completed
     - _Requirements: 8.5_
 
-  - [ ] 10.4 Write property test for cancellation handling
+  - [x] 10.4 Write property test for cancellation handling
     - **Property 10: Cancellation Handling**
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
 
-- [ ] 11. Checkpoint - Notifications and Cancellation
+- [x] 11. Checkpoint - Notifications and Cancellation
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. Implement Progress Notifications
-  - [ ] 12.1 Create ProgressNotification and ProgressTracker
+- [x] 12. Implement Progress Notifications
+  - [x] 12.1 Create ProgressNotification and ProgressTracker
     - Track progress per progressToken
     - Support progress (0.0-1.0) and optional total
     - _Requirements: 9.2_
 
-  - [ ] 12.2 Implement progress notification emission
+  - [x] 12.2 Implement progress notification emission
     - Send notifications when progress updates
     - Send final notification on completion
     - _Requirements: 9.1, 9.4_
 
-  - [ ] 12.3 Wire progressToken from request _meta to tracker
+  - [x] 12.3 Wire progressToken from request _meta to tracker
     - Extract progressToken from request metadata
     - Enable progress tracking for requests with token
     - _Requirements: 9.3_
 
-  - [ ] 12.4 Write property test for progress notifications
+  - [x] 12.4 Write property test for progress notifications
     - **Property 11: Progress Notifications**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4**
 
-- [ ] 13. Implement Ping/Pong Keep-Alive
-  - [ ] 13.1 Implement ping method handler
+- [x] 13. Implement Ping/Pong Keep-Alive
+  - [x] 13.1 Implement ping method handler
     - Return empty result object
     - _Requirements: 10.1, 10.2_
 
-  - [ ] 13.2 Add configurable ping timeout
+  - [x] 13.2 Add configurable ping timeout
     - Timeout for ping response
     - _Requirements: 10.3_
 
-  - [ ] 13.3 Write property test for ping response
+  - [x] 13.3 Write property test for ping response
     - **Property 12: Ping Response**
     - **Validates: Requirements 10.1, 10.2, 10.3**
 
-- [ ] 14. Create ExtendedMcpAdapter
-  - [ ] 14.1 Create ExtendedMcpAdapter integrating all new handlers
+- [x] 14. Create ExtendedMcpAdapter
+  - [x] 14.1 Create ExtendedMcpAdapter integrating all new handlers
     - Compose base adapter with new feature handlers
     - Route methods based on negotiated version
     - _Requirements: All_
 
-  - [ ] 14.2 Update main dispatch to use ExtendedMcpAdapter
+  - [x] 14.2 Update main dispatch to use ExtendedMcpAdapter
     - Replace CompleteMcpAdapter with ExtendedMcpAdapter
     - Maintain backward compatibility
     - _Requirements: All_

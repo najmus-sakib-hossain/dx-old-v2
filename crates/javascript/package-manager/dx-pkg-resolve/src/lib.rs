@@ -190,7 +190,6 @@ pub struct Dependency {
 }
 
 /// Version constraint types
-/// Version constraint types
 #[derive(Debug, Clone)]
 pub enum VersionConstraint {
     Exact(Version),
@@ -198,6 +197,169 @@ pub enum VersionConstraint {
     Caret(Version), // ^1.2.3 (>=1.2.3 <2.0.0)
     Tilde(Version), // ~1.2.3 (>=1.2.3 <1.3.0)
     Latest,
+}
+
+/// Version conflict information
+#[derive(Debug, Clone)]
+pub struct VersionConflict {
+    pub package: String,
+    pub required_by: Vec<(String, String)>, // (requirer, constraint)
+    pub resolved_versions: Vec<String>,
+}
+
+/// Peer dependency validation result
+#[derive(Debug, Clone)]
+pub struct PeerValidation {
+    pub package: String,
+    pub peer_dep: String,
+    pub required: String,
+    pub installed: Option<String>,
+    pub satisfied: bool,
+}
+
+impl LocalResolver {
+    /// Detect version conflicts in resolved graph
+    pub fn detect_conflicts(&self, graph: &ResolvedGraph) -> Vec<VersionConflict> {
+        let mut requirements: HashMap<String, Vec<(String, String)>> = HashMap::new();
+        let mut resolved_versions: HashMap<String, HashSet<String>> = HashMap::new();
+
+        // Collect all requirements
+        for pkg in &graph.packages {
+            resolved_versions
+                .entry(pkg.name.clone())
+                .or_default()
+                .insert(pkg.version.clone());
+
+            for (dep_name, constraint) in &pkg.dependencies {
+                requirements
+                    .entry(dep_name.clone())
+                    .or_default()
+                    .push((pkg.name.clone(), constraint.clone()));
+            }
+        }
+
+        // Find conflicts (packages with multiple resolved versions)
+        let mut conflicts = Vec::new();
+        for (name, versions) in &resolved_versions {
+            if versions.len() > 1 {
+                conflicts.push(VersionConflict {
+                    package: name.clone(),
+                    required_by: requirements.get(name).cloned().unwrap_or_default(),
+                    resolved_versions: versions.iter().cloned().collect(),
+                });
+            }
+        }
+
+        conflicts
+    }
+
+    /// Validate peer dependencies
+    pub fn validate_peer_deps(
+        &self,
+        graph: &ResolvedGraph,
+        peer_deps: &HashMap<String, HashMap<String, String>>,
+    ) -> Vec<PeerValidation> {
+        let mut validations = Vec::new();
+
+        for (pkg_name, peers) in peer_deps {
+            for (peer_name, required_constraint) in peers {
+                let installed = graph.get(peer_name).map(|p| p.version.clone());
+                let satisfied = if let Some(ref ver) = installed {
+                    Self::version_satisfies(ver, required_constraint)
+                } else {
+                    false
+                };
+
+                validations.push(PeerValidation {
+                    package: pkg_name.clone(),
+                    peer_dep: peer_name.clone(),
+                    required: required_constraint.clone(),
+                    installed,
+                    satisfied,
+                });
+            }
+        }
+
+        validations
+    }
+
+    /// Check if a version satisfies a constraint
+    fn version_satisfies(version: &str, constraint: &str) -> bool {
+        if constraint == "*" || constraint == "latest" {
+            return true;
+        }
+
+        let req = match semver::VersionReq::parse(constraint) {
+            Ok(r) => r,
+            Err(_) => return false,
+        };
+
+        let ver = match semver::Version::parse(version) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+
+        req.matches(&ver)
+    }
+
+    /// Resolve with optional dependency handling
+    pub async fn resolve_with_optional(
+        &mut self,
+        dependencies: &HashMap<String, String>,
+        optional_deps: &HashMap<String, String>,
+    ) -> Result<(ResolvedGraph, Vec<String>)> {
+        // First resolve required dependencies
+        let mut graph = self.resolve(dependencies).await?;
+
+        // Try to resolve optional dependencies, collecting failures
+        let mut failed_optional = Vec::new();
+
+        for (name, constraint) in optional_deps {
+            match self.resolve_single(name, constraint).await {
+                Ok(pkg) => {
+                    // Queue transitive deps
+                    let mut transitive = HashMap::new();
+                    for (dep_name, dep_constraint) in &pkg.dependencies {
+                        if graph.get(dep_name).is_none() {
+                            transitive.insert(dep_name.clone(), dep_constraint.clone());
+                        }
+                    }
+                    graph.add(pkg);
+
+                    // Resolve transitive deps (ignore failures for optional)
+                    if let Ok(trans_graph) = self.resolve(&transitive).await {
+                        for trans_pkg in trans_graph.packages {
+                            if graph.get(&trans_pkg.name).is_none() {
+                                graph.add(trans_pkg);
+                            }
+                        }
+                    }
+                }
+                Err(_) => {
+                    failed_optional.push(name.clone());
+                }
+            }
+        }
+
+        Ok((graph, failed_optional))
+    }
+
+    /// Resolve a single package
+    async fn resolve_single(&mut self, name: &str, constraint: &str) -> Result<ResolvedPackage> {
+        let metadata = self.npm.get_abbreviated(name).await
+            .with_context(|| format!("Failed to fetch metadata for {}", name))?;
+
+        let version = Self::find_best_version(&metadata, constraint)?;
+        let version_info = metadata.versions.get(&version)
+            .ok_or_else(|| anyhow::anyhow!("Version {} not found for {}", version, name))?;
+
+        Ok(ResolvedPackage {
+            name: name.to_string(),
+            version,
+            tarball_url: version_info.dist.tarball.clone(),
+            dependencies: version_info.dependencies.clone(),
+        })
+    }
 }
 
 #[cfg(test)]

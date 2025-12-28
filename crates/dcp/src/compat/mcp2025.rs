@@ -1482,6 +1482,268 @@ impl Default for ProgressTracker {
 
 
 // ============================================================================
+// Extended MCP Adapter
+// ============================================================================
+
+/// Configuration for ping timeout
+#[derive(Debug, Clone)]
+pub struct PingConfig {
+    /// Timeout in seconds for ping response
+    pub timeout_secs: u64,
+}
+
+impl Default for PingConfig {
+    fn default() -> Self {
+        Self { timeout_secs: 30 }
+    }
+}
+
+/// Extended MCP adapter integrating all MCP 2025 features.
+///
+/// This adapter composes all the new feature handlers and routes methods
+/// based on the negotiated protocol version.
+pub struct ExtendedMcpAdapter {
+    /// Protocol version negotiator
+    version_negotiator: VersionNegotiator,
+    /// Negotiated protocol version
+    negotiated_version: RwLock<ProtocolVersion>,
+    /// Roots registry
+    roots: Arc<RootsRegistry>,
+    /// Elicitation handler
+    elicitation: Arc<ElicitationHandler>,
+    /// Resource template registry
+    resource_templates: Arc<ResourceTemplateRegistry>,
+    /// Subscription tracker
+    subscriptions: Arc<SubscriptionTracker>,
+    /// Notification manager
+    notifications: Arc<NotificationManager>,
+    /// Cancellation manager
+    cancellation: Arc<CancellationManager>,
+    /// Progress tracker
+    progress: Arc<ProgressTracker>,
+    /// Ping configuration
+    ping_config: PingConfig,
+}
+
+impl ExtendedMcpAdapter {
+    /// Create a new extended adapter with default configuration
+    pub fn new() -> Self {
+        Self {
+            version_negotiator: VersionNegotiator::new(),
+            negotiated_version: RwLock::new(ProtocolVersion::default()),
+            roots: Arc::new(RootsRegistry::new()),
+            elicitation: Arc::new(ElicitationHandler::new()),
+            resource_templates: Arc::new(ResourceTemplateRegistry::new()),
+            subscriptions: Arc::new(SubscriptionTracker::new()),
+            notifications: Arc::new(NotificationManager::new()),
+            cancellation: Arc::new(CancellationManager::new()),
+            progress: Arc::new(ProgressTracker::new()),
+            ping_config: PingConfig::default(),
+        }
+    }
+
+    /// Create with custom ping timeout
+    pub fn with_ping_timeout(mut self, timeout_secs: u64) -> Self {
+        self.ping_config.timeout_secs = timeout_secs;
+        self
+    }
+
+    /// Create with custom elicitation timeout
+    pub fn with_elicitation_timeout(mut self, timeout_secs: u64) -> Self {
+        self.elicitation = Arc::new(ElicitationHandler::with_timeout(timeout_secs));
+        self
+    }
+
+    // ========================================================================
+    // Accessors
+    // ========================================================================
+
+    /// Get the version negotiator
+    pub fn version_negotiator(&self) -> &VersionNegotiator {
+        &self.version_negotiator
+    }
+
+    /// Get the negotiated protocol version
+    pub async fn negotiated_version(&self) -> ProtocolVersion {
+        *self.negotiated_version.read().await
+    }
+
+    /// Set the negotiated protocol version
+    pub async fn set_negotiated_version(&self, version: ProtocolVersion) {
+        *self.negotiated_version.write().await = version;
+    }
+
+    /// Get the roots registry
+    pub fn roots(&self) -> Arc<RootsRegistry> {
+        Arc::clone(&self.roots)
+    }
+
+    /// Get the elicitation handler
+    pub fn elicitation(&self) -> Arc<ElicitationHandler> {
+        Arc::clone(&self.elicitation)
+    }
+
+    /// Get the resource template registry
+    pub fn resource_templates(&self) -> Arc<ResourceTemplateRegistry> {
+        Arc::clone(&self.resource_templates)
+    }
+
+    /// Get the subscription tracker
+    pub fn subscriptions(&self) -> Arc<SubscriptionTracker> {
+        Arc::clone(&self.subscriptions)
+    }
+
+    /// Get the notification manager
+    pub fn notifications(&self) -> Arc<NotificationManager> {
+        Arc::clone(&self.notifications)
+    }
+
+    /// Get the cancellation manager
+    pub fn cancellation(&self) -> Arc<CancellationManager> {
+        Arc::clone(&self.cancellation)
+    }
+
+    /// Get the progress tracker
+    pub fn progress(&self) -> Arc<ProgressTracker> {
+        Arc::clone(&self.progress)
+    }
+
+    /// Get the ping configuration
+    pub fn ping_config(&self) -> &PingConfig {
+        &self.ping_config
+    }
+
+    // ========================================================================
+    // Version Negotiation
+    // ========================================================================
+
+    /// Negotiate protocol version from client request
+    pub async fn negotiate_version(&self, requested: &str) -> ProtocolVersion {
+        let version = self.version_negotiator.negotiate(requested);
+        *self.negotiated_version.write().await = version;
+        version
+    }
+
+    /// Check if a feature is available in the negotiated version
+    pub async fn supports_roots(&self) -> bool {
+        self.negotiated_version.read().await.supports_roots()
+    }
+
+    /// Check if elicitation is available
+    pub async fn supports_elicitation(&self) -> bool {
+        self.negotiated_version.read().await.supports_elicitation()
+    }
+
+    /// Check if progress notifications are available
+    pub async fn supports_progress(&self) -> bool {
+        self.negotiated_version.read().await.supports_progress()
+    }
+
+    /// Check if structured output is available
+    pub async fn supports_structured_output(&self) -> bool {
+        self.negotiated_version.read().await.supports_structured_output()
+    }
+
+    // ========================================================================
+    // Capability Building
+    // ========================================================================
+
+    /// Build capabilities object based on negotiated version
+    pub async fn build_capabilities(&self) -> serde_json::Value {
+        let version = *self.negotiated_version.read().await;
+        
+        let mut capabilities = serde_json::json!({
+            "tools": { "listChanged": true },
+            "resources": { "subscribe": true, "listChanged": true },
+            "prompts": { "listChanged": true },
+            "logging": {}
+        });
+        
+        if version.supports_roots() {
+            capabilities["roots"] = serde_json::json!({ "listChanged": true });
+        }
+        
+        if version.supports_elicitation() {
+            capabilities["elicitation"] = serde_json::json!({});
+        }
+        
+        capabilities
+    }
+
+    // ========================================================================
+    // Request Handling Helpers
+    // ========================================================================
+
+    /// Check if a method is available in the current version
+    pub async fn is_method_available(&self, method: &str) -> bool {
+        let version = *self.negotiated_version.read().await;
+        
+        match method {
+            "roots/list" => version.supports_roots(),
+            "elicitation/create" => version.supports_elicitation(),
+            // All other methods are available in all versions
+            _ => true,
+        }
+    }
+
+    /// Create a cancellation token for a request
+    pub async fn create_cancellation_token(&self, request_id: RequestId) -> Arc<CancellationToken> {
+        self.cancellation.create_token(request_id).await
+    }
+
+    /// Start progress tracking for a request
+    pub async fn start_progress(&self, token: &str, total: Option<u64>) {
+        self.progress.start(token, total).await;
+    }
+
+    /// Update progress for a request
+    pub async fn update_progress(&self, token: &str, progress: f64) -> bool {
+        self.progress.update(token, progress).await
+    }
+
+    /// Complete progress tracking for a request
+    pub async fn complete_progress(&self, token: &str) -> bool {
+        self.progress.complete(token).await
+    }
+
+    // ========================================================================
+    // Notification Helpers
+    // ========================================================================
+
+    /// Notify that tools list has changed
+    pub fn notify_tools_changed(&self) {
+        self.notifications.notify_tools_changed();
+    }
+
+    /// Notify that resources list has changed
+    pub fn notify_resources_changed(&self) {
+        self.notifications.notify_resources_changed();
+    }
+
+    /// Notify that prompts list has changed
+    pub fn notify_prompts_changed(&self) {
+        self.notifications.notify_prompts_changed();
+    }
+
+    /// Notify that roots list has changed
+    pub fn notify_roots_changed(&self) {
+        self.notifications.notify_roots_changed();
+    }
+
+    /// Subscribe to all notifications
+    pub fn subscribe_notifications(&self) -> broadcast::Receiver<Notification> {
+        self.notifications.subscribe()
+    }
+}
+
+impl Default for ExtendedMcpAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+
+// ============================================================================
 // Tests
 // ============================================================================
 

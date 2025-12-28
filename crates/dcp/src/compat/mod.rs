@@ -22,6 +22,7 @@ pub use mcp2025::{
     SubscriptionTracker,
     CancellationState, CancellationToken, CancellationManager,
     ProgressState, ProgressTracker,
+    PingConfig, ExtendedMcpAdapter,
 };
 pub use sse::{SseEvent, SseEventType, SseTransport};
 pub use stdio::{MessageFramer, StdioTransport};

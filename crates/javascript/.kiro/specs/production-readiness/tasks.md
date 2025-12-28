@@ -159,7 +159,7 @@ This implementation plan addresses 24 requirements to achieve production readine
   - Ensure all tests pass, ask the user if questions arise
 
 
-- [-] 7. Implement Package Manager CLI Commands
+- [x] 7. Implement Package Manager CLI Commands
   - [x] 7.1 Implement dx add command
     - Parse package@version spec
     - Resolve version from registry
@@ -180,35 +180,35 @@ This implementation plan addresses 24 requirements to achieve production readine
   - [x] 7.5 Implement dx outdated command
     - Compare installed vs latest versions
     - _Requirements: 7.7_
-  - [-] 7.6 Implement helpful error messages
+  - [x] 7.6 Implement helpful error messages
     - Include package name, version, and suggestions
     - _Requirements: 7.8_
 
-- [ ] 8. Implement Package Extraction
-  - [ ] 8.1 Implement tarball extraction
+- [x] 8. Implement Package Extraction
+  - [x] 8.1 Implement tarball extraction
     - Use flate2 for gzip decompression
     - Use tar crate for archive extraction
     - Handle "package/" prefix in npm tarballs
     - _Requirements: 8.1_
-  - [ ] 8.2 Preserve file permissions
+  - [x] 8.2 Preserve file permissions
     - Set Unix permissions from tar header
     - _Requirements: 8.5_
-  - [ ] 8.3 Handle symlinks
+  - [x] 8.3 Handle symlinks
     - Create symlinks for tar symlink entries
     - _Requirements: 8.5_
-  - [ ] 8.4 Implement hardlink extraction
+  - [x] 8.4 Implement hardlink extraction
     - Use hardlinks from cache when supported
     - _Requirements: 8.2_
-  - [ ] 8.5 Implement extraction error handling
+  - [x] 8.5 Implement extraction error handling
     - Provide descriptive errors on failure
     - _Requirements: 8.4_
-  - [ ] 8.6 Write property test for extraction integrity
+  - [ ]* 8.6 Write property test for extraction integrity
     - **Property 14: Package Extraction Integrity**
     - **Validates: Requirements 8.1, 8.5, 8.6**
 
 
-- [ ] 9. Implement Registry and Resolution
-  - [ ] 9.1 Implement metadata parsing
+- [-] 9. Implement Registry and Resolution
+  - [x] 9.1 Implement metadata parsing
     - Parse dependencies from npm metadata JSON
     - Return actual dependencies, not empty vec
     - _Requirements: 9.1_
