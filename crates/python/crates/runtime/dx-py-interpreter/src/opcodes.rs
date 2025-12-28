@@ -98,6 +98,29 @@ pub enum Opcode {
     // Iteration (0x90-0x9F)
     GetIter = 0x90,
     ForIter = 0x91,
+    
+    // Generator/Coroutine operations (0xA0-0xAF)
+    Yield = 0xA0,
+    YieldFrom = 0xA1,
+    GetAwaitable = 0xA2,
+    GetAiter = 0xA3,
+    GetAnext = 0xA4,
+    
+    // Exception handling (0xB0-0xBF)
+    SetupExcept = 0xB0,
+    SetupFinally = 0xB1,
+    PopExcept = 0xB2,
+    EndFinally = 0xB3,
+    Raise = 0xB4,
+    Reraise = 0xB5,
+    PushExcInfo = 0xB6,
+    PopExcInfo = 0xB7,
+    CheckExcMatch = 0xB8,
+    
+    // Context managers (0xC0-0xCF)
+    SetupWith = 0xC0,
+    BeforeWith = 0xC1,
+    WithExceptStart = 0xC2,
 }
 
 impl Opcode {
@@ -189,6 +212,26 @@ impl Opcode {
             0x90 => Some(Opcode::GetIter),
             0x91 => Some(Opcode::ForIter),
             
+            0xA0 => Some(Opcode::Yield),
+            0xA1 => Some(Opcode::YieldFrom),
+            0xA2 => Some(Opcode::GetAwaitable),
+            0xA3 => Some(Opcode::GetAiter),
+            0xA4 => Some(Opcode::GetAnext),
+            
+            0xB0 => Some(Opcode::SetupExcept),
+            0xB1 => Some(Opcode::SetupFinally),
+            0xB2 => Some(Opcode::PopExcept),
+            0xB3 => Some(Opcode::EndFinally),
+            0xB4 => Some(Opcode::Raise),
+            0xB5 => Some(Opcode::Reraise),
+            0xB6 => Some(Opcode::PushExcInfo),
+            0xB7 => Some(Opcode::PopExcInfo),
+            0xB8 => Some(Opcode::CheckExcMatch),
+            
+            0xC0 => Some(Opcode::SetupWith),
+            0xC1 => Some(Opcode::BeforeWith),
+            0xC2 => Some(Opcode::WithExceptStart),
+            
             _ => None,
         }
     }
@@ -233,6 +276,11 @@ impl Opcode {
                 | Opcode::BuildSlice
                 | Opcode::UnpackSequence
                 | Opcode::ForIter
+                | Opcode::YieldFrom
+                | Opcode::SetupExcept
+                | Opcode::SetupFinally
+                | Opcode::SetupWith
+                | Opcode::Raise
         )
     }
 }

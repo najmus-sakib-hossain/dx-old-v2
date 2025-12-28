@@ -60,6 +60,9 @@ pub enum InterpreterError {
     
     #[error("{0}")]
     RuntimeError(#[from] RuntimeError),
+    
+    #[error("Exception: {0:?}")]
+    Exception(dx_py_core::pylist::PyValue),
 }
 
 pub type InterpreterResult<T> = Result<T, InterpreterError>;

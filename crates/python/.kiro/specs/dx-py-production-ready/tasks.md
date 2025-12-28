@@ -40,16 +40,25 @@ This implementation plan transforms DX-Py from a prototype into a production-rea
     - All 9 type tests pass
     - _Requirements: 2.3, 2.4_
 
-  - [ ] 1.5 Implement Generators and Async
-    - Create PyGenerator struct with send/throw/close
-    - Implement yield and yield from opcodes
-    - Create PyCoroutine for async/await
+  - [x] 1.5 Implement Generators and Async
+    - Created PyGenerator struct with send/throw/close in pygenerator.rs
+    - Created PyCoroutine for async/await with full state machine
+    - Added GeneratorState and CoroutineState enums
+    - Added Yield, YieldFrom, GetAwaitable, GetAiter, GetAnext opcodes
+    - Implemented yield handling in dispatcher with DispatchResult::Yield
+    - All 8 generator/coroutine tests pass
     - _Requirements: 2.5, 2.6_
 
-  - [ ] 1.6 Implement Exception Handling
-    - Implement try/except/finally bytecode
-    - Implement exception propagation through call stack
-    - Implement context managers (with statement)
+  - [x] 1.6 Implement Exception Handling
+    - Created PyException struct with exc_type, message, args, traceback
+    - Implemented exception chaining (cause, context, suppress_context)
+    - Implemented exception hierarchy checking (is_instance, is_subclass_of)
+    - Added standard exception constructors (type_error, value_error, etc.)
+    - Added exception opcodes: SetupExcept, SetupFinally, PopExcept, EndFinally, Raise, Reraise, PushExcInfo, PopExcInfo, CheckExcMatch
+    - Added context manager opcodes: SetupWith, BeforeWith, WithExceptStart
+    - Implemented exception propagation through call stack with handler lookup
+    - Added Exception variant to PyValue and InterpreterError
+    - All 6 exception tests pass
     - _Requirements: 2.7, 2.8_
 
   - [ ] 1.7 Write property test for VM execution equivalence

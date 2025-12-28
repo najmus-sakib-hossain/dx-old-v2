@@ -2,6 +2,7 @@ pub mod analyzer;
 pub mod api;
 pub mod combos;
 pub mod csstext;
+pub mod dawn;
 pub mod hybrid;
 /// Binary Style System
 ///
@@ -12,6 +13,7 @@ pub mod hybrid;
 /// Level 3: Pre-Computed Style Combinations
 /// Level 4: Varint Encoding
 /// Level 5: Binary CSS Values (Nuclear Option)
+/// Level 6: Binary Dawn Format (Zero-copy CSS)
 pub mod ids;
 pub mod values;
 pub mod varint;
@@ -29,3 +31,8 @@ pub use values::{
     AlignItemsValue, ColorValue, CssProperty, DisplayValue, apply_binary_css, encode_properties,
 };
 pub use varint::{decode_id_list, decode_varint, encode_id_list, encode_varint};
+
+// Binary Dawn format exports
+pub use dawn::{
+    BinaryDawnEntry, BinaryDawnError, BinaryDawnHeader, BinaryDawnReader, BinaryDawnWriter,
+};

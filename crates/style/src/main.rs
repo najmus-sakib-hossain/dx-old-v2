@@ -10,6 +10,7 @@ mod core;
 mod datasource;
 mod generator;
 mod parser;
+mod serializer;
 mod telemetry;
 mod watcher;
 

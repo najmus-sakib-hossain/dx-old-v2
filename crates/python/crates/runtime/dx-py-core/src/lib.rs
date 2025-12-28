@@ -24,6 +24,8 @@ pub mod pydict;
 pub mod pytuple;
 pub mod pyfunction;
 pub mod pyframe;
+pub mod pygenerator;
+pub mod pyexception;
 pub mod builtins;
 pub mod stdlib;
 pub mod debug;
@@ -38,6 +40,8 @@ pub use pydict::PyDict;
 pub use pytuple::PyTuple;
 pub use pyfunction::PyFunction;
 pub use pyframe::PyFrame;
+pub use pygenerator::{PyGenerator, PyCoroutine, GeneratorState, CoroutineState, GeneratorResult, CoroutineResult};
+pub use pyexception::{PyException, exceptions};
 pub use debug::{Traceback, TracebackFrame, ExceptionInfo, LineTable, Debugger};
 pub use error::{RuntimeError, RuntimeResult};
 

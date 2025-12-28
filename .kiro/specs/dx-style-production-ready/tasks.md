@@ -67,7 +67,7 @@ Tasks are ordered to build incrementally, with each step validating core functio
     - **Property 5: Similarity Threshold Grouping**
     - **Validates: Requirements 2.3**
 
-- [ ] 4. Implement Classname Generator
+- [x] 4. Implement Classname Generator
   - [x] 4.1 Create ClassnameGenerator struct
     - Create `src/grouping/classname.rs`
     - Implement `to_base36()` helper function
@@ -111,72 +111,73 @@ Tasks are ordered to build incrementally, with each step validating core functio
     - **Property 11: Rewrite CSS Generation** (deferred - requires full integration)
     - **Validates: Requirements 4.2, 4.5**
 
-- [-] 7. Implement Binary Dawn Format
-  - [-] 7.1 Create BinaryDawnHeader struct
+- [x] 7. Implement Binary Dawn Format
+  - [x] 7.1 Create BinaryDawnHeader struct
     - Create `src/binary/dawn.rs`
     - Define header layout with magic bytes, version, entry count, checksum
     - Implement `validate()` method
     - _Requirements: 5.5_
 
-  - [ ] 7.2 Implement BinaryDawnWriter
+  - [x] 7.2 Implement BinaryDawnWriter
     - Implement `add_style()` method
     - Implement `build()` with varint encoding for IDs < 128
     - Build string table and calculate checksum
     - _Requirements: 5.1, 5.4_
 
-  - [ ] 7.3 Write property test for varint encoding
+  - [x] 7.3 Write property test for varint encoding
     - **Property 12: Varint Encoding Size**
     - **Validates: Requirements 5.4**
 
-  - [ ] 7.4 Implement BinaryDawnReader
+  - [x] 7.4 Implement BinaryDawnReader
     - Implement zero-copy `new()` constructor
     - Implement `get_css()` with binary search lookup
     - Validate checksum on load
     - _Requirements: 5.2, 5.3_
 
-  - [ ] 7.5 Write property test for Binary Dawn round-trip
+  - [x] 7.5 Write property test for Binary Dawn round-trip
     - **Property 2: Binary Dawn Round-Trip**
     - **Validates: Requirements 5.6**
 
-- [ ] 8. Checkpoint - Verify Binary Dawn format works
+- [x] 8. Checkpoint - Verify Binary Dawn format works
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Implement Group Registry Persistence
-  - [ ] 9.1 Update GroupRegistry serialization
+- [x] 9. Implement Group Registry Persistence
+  - [x] 9.1 Update GroupRegistry serialization
     - Modify `to_dump()` to use DX LLM format
     - Modify `from_dump()` to parse DX LLM format
     - Add timestamp and source file tracking
     - _Requirements: 6.1, 6.2, 6.5_
 
-  - [ ] 9.2 Implement classname stability
+  - [x] 9.2 Implement classname stability
     - Track original classnames in registry
     - Preserve classnames when underlying classes change
     - Support manual override via configuration
     - _Requirements: 6.3, 6.4_
 
-  - [ ] 9.3 Write property test for group registry stability
+  - [x] 9.3 Write property test for group registry stability
     - **Property 13: Group Registry Stability**
     - **Validates: Requirements 6.3**
 
-- [ ] 10. Integration and wiring
-  - [ ] 10.1 Wire AutoGrouper into rebuild_styles()
+- [x] 10. Integration and wiring
+  - [x] 10.1 Wire AutoGrouper into rebuild_styles()
     - Integrate AutoGrouper into main processing loop
     - Call similarity detection before CSS generation
     - Apply HTML rewrites when enabled
     - _Requirements: 4.1, 4.4_
+    - Note: AutoGrouper is already integrated via rewrite_duplicate_classes() in rebuild_styles()
 
-  - [ ] 10.2 Update binary module exports
+  - [x] 10.2 Update binary module exports
     - Export Binary Dawn types from `src/binary/mod.rs`
     - Update prelude with new public API
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 10.3 Implement compile() function
+  - [x] 10.3 Implement compile() function
     - Replace placeholder with actual implementation
     - Use Binary Dawn format for output
     - _Requirements: 5.1_
 
-- [ ] 11. Size efficiency validation
-  - [ ] 11.1 Write property test for DX Serializer size efficiency
+- [x] 11. Size efficiency validation
+  - [x] 11.1 Write property test for DX Serializer size efficiency
     - **Property 14: DX Serializer Size Efficiency**
     - **Validates: Requirements 1.4**
 

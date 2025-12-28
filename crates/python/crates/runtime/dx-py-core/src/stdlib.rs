@@ -134,6 +134,12 @@ fn value_to_json(value: &PyValue) -> CoreResult<String> {
                 .collect();
             Ok(format!("[{}]", items?.join(",")))
         }
+        PyValue::Exception(e) => {
+            // Serialize exception as a dict with type and message
+            Ok(format!("{{\"type\":\"{}\",\"message\":\"{}\"}}", 
+                escape_json_string(&e.exc_type), 
+                escape_json_string(&e.message)))
+        }
     }
 }
 

@@ -16,6 +16,7 @@ pub enum PyValue {
     List(Arc<PyList>),
     Tuple(Arc<crate::PyTuple>),
     Dict(Arc<crate::PyDict>),
+    Exception(Arc<crate::pyexception::PyException>),
 }
 
 impl PyValue {
@@ -29,6 +30,7 @@ impl PyValue {
             PyValue::List(_) => "list",
             PyValue::Tuple(_) => "tuple",
             PyValue::Dict(_) => "dict",
+            PyValue::Exception(_) => "exception",
         }
     }
     
@@ -42,6 +44,7 @@ impl PyValue {
             PyValue::List(l) => !l.is_empty(),
             PyValue::Tuple(t) => !t.is_empty(),
             PyValue::Dict(d) => !d.is_empty(),
+            PyValue::Exception(_) => true,
         }
     }
 }
@@ -57,6 +60,7 @@ impl std::fmt::Debug for PyValue {
             PyValue::List(_) => write!(f, "[...]"),
             PyValue::Tuple(_) => write!(f, "(...)"),
             PyValue::Dict(_) => write!(f, "{{...}}"),
+            PyValue::Exception(e) => write!(f, "<{}: {}>", e.exc_type, e.message),
         }
     }
 }

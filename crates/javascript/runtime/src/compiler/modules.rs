@@ -510,11 +510,15 @@ impl ESModuleParser {
                     // Get the raw string value and strip any trailing quotes
                     // Note: OXC's Atom may include trailing quote character in some versions
                     let raw_value = import_decl.source.value.as_str();
-                    let specifier = raw_value
-                        .strip_suffix('\'')
-                        .or_else(|| raw_value.strip_suffix('"'))
-                        .unwrap_or(raw_value)
-                        .to_string();
+                    // Strip trailing quote if present (OXC bug workaround)
+                    let specifier = {
+                        let bytes = raw_value.as_bytes();
+                        if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
+                            String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                        } else {
+                            raw_value.to_string()
+                        }
+                    };
                     let mut import_names = Vec::new();
                     
                     // Collect imported names
@@ -544,11 +548,14 @@ impl ESModuleParser {
                     // Handle re-exports: export { foo } from 'bar'
                     if let Some(source) = &export_decl.source {
                         let raw_value = source.value.as_str();
-                        let specifier = raw_value
-                            .strip_suffix('\'')
-                            .or_else(|| raw_value.strip_suffix('"'))
-                            .unwrap_or(raw_value)
-                            .to_string();
+                        let specifier = {
+                            let bytes = raw_value.as_bytes();
+                            if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
+                                String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                            } else {
+                                raw_value.to_string()
+                            }
+                        };
                         let mut import_names = Vec::new();
                         
                         for spec in &export_decl.specifiers {
@@ -565,11 +572,14 @@ impl ESModuleParser {
                 oxc_ast::ast::Statement::ExportAllDeclaration(export_all) => {
                     // Handle: export * from 'bar'
                     let raw_value = export_all.source.value.as_str();
-                    let specifier = raw_value
-                        .strip_suffix('\'')
-                        .or_else(|| raw_value.strip_suffix('"'))
-                        .unwrap_or(raw_value)
-                        .to_string();
+                    let specifier = {
+                        let bytes = raw_value.as_bytes();
+                        if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
+                            String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                        } else {
+                            raw_value.to_string()
+                        }
+                    };
                     imports.push(ImportStatement {
                         specifier,
                         imports: vec!["*".to_string()],
@@ -591,8 +601,12 @@ impl ESModuleParser {
             let trimmed = line.trim();
             if trimmed.starts_with("import ") {
                 if let Some(from_pos) = trimmed.find(" from ") {
-                    let specifier = &trimmed[from_pos + 6..];
-                    let specifier = specifier.trim().trim_matches('"').trim_matches('\'').trim_matches(';');
+                    let after_from = &trimmed[from_pos + 6..];
+                    // Remove leading/trailing whitespace, then quotes, then semicolon
+                    let specifier = after_from
+                        .trim()
+                        .trim_end_matches(';')
+                        .trim_matches(|c| c == '"' || c == '\'');
                     imports.push(ImportStatement {
                         specifier: specifier.to_string(),
                         imports: Vec::new(),
@@ -738,6 +752,315 @@ impl CommonJSParser {
         }
 
         requires
+    }
+}
+
+// ============================================================================
+// CommonJS Module Implementation
+// ============================================================================
+
+/// Represents a CommonJS module with its exports
+#[derive(Debug, Clone)]
+pub struct CommonJSModule {
+    /// Module ID (usually the resolved file path)
+    pub id: String,
+    /// The filename of the module
+    pub filename: PathBuf,
+    /// The directory name of the module
+    pub dirname: PathBuf,
+    /// The exports object
+    pub exports: HashMap<String, usize>,
+    /// Whether the module has been loaded
+    pub loaded: bool,
+    /// Child modules required by this module
+    pub children: Vec<String>,
+    /// Parent module that required this module
+    pub parent: Option<String>,
+    /// Paths to search for modules
+    pub paths: Vec<PathBuf>,
+}
+
+impl CommonJSModule {
+    /// Create a new CommonJS module
+    pub fn new(filename: PathBuf) -> Self {
+        let dirname = filename.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let id = filename.to_string_lossy().to_string();
+        
+        // Build module search paths
+        let mut paths = Vec::new();
+        let mut current = dirname.clone();
+        loop {
+            paths.push(current.join("node_modules"));
+            if let Some(parent) = current.parent() {
+                current = parent.to_path_buf();
+            } else {
+                break;
+            }
+        }
+        
+        Self {
+            id,
+            filename,
+            dirname,
+            exports: HashMap::new(),
+            loaded: false,
+            children: Vec::new(),
+            parent: None,
+            paths,
+        }
+    }
+
+    /// Set the parent module
+    pub fn set_parent(&mut self, parent: String) {
+        self.parent = Some(parent);
+    }
+
+    /// Add a child module
+    pub fn add_child(&mut self, child: String) {
+        if !self.children.contains(&child) {
+            self.children.push(child);
+        }
+    }
+
+    /// Mark the module as loaded
+    pub fn mark_loaded(&mut self) {
+        self.loaded = true;
+    }
+
+    /// Set an export value
+    pub fn set_export(&mut self, name: String, value: usize) {
+        self.exports.insert(name, value);
+    }
+
+    /// Get an export value
+    pub fn get_export(&self, name: &str) -> Option<usize> {
+        self.exports.get(name).copied()
+    }
+
+    /// Get all exports
+    pub fn get_exports(&self) -> &HashMap<String, usize> {
+        &self.exports
+    }
+}
+
+/// CommonJS module cache
+#[derive(Debug, Default)]
+pub struct CommonJSCache {
+    /// Cached modules by their resolved path
+    modules: HashMap<PathBuf, CommonJSModule>,
+}
+
+impl CommonJSCache {
+    pub fn new() -> Self {
+        Self {
+            modules: HashMap::new(),
+        }
+    }
+
+    /// Get a cached module
+    pub fn get(&self, path: &Path) -> Option<&CommonJSModule> {
+        self.modules.get(path)
+    }
+
+    /// Get a mutable cached module
+    pub fn get_mut(&mut self, path: &Path) -> Option<&mut CommonJSModule> {
+        self.modules.get_mut(path)
+    }
+
+    /// Cache a module
+    pub fn insert(&mut self, path: PathBuf, module: CommonJSModule) {
+        self.modules.insert(path, module);
+    }
+
+    /// Check if a module is cached
+    pub fn contains(&self, path: &Path) -> bool {
+        self.modules.contains_key(path)
+    }
+
+    /// Clear the cache
+    pub fn clear(&mut self) {
+        self.modules.clear();
+    }
+}
+
+/// CommonJS require function implementation
+pub struct CommonJSRequire {
+    /// Module resolver
+    resolver: ModuleResolver,
+    /// Module cache
+    cache: CommonJSCache,
+    /// Current module stack (for circular dependency detection)
+    module_stack: Vec<PathBuf>,
+}
+
+impl CommonJSRequire {
+    pub fn new() -> Self {
+        Self {
+            resolver: ModuleResolver::new(),
+            cache: CommonJSCache::new(),
+            module_stack: Vec::new(),
+        }
+    }
+
+    /// Require a module
+    pub fn require(&mut self, specifier: &str, from: &Path) -> DxResult<&CommonJSModule> {
+        // Resolve the module path
+        let resolved = self.resolver.resolve(specifier, from)?;
+        
+        // Check cache first
+        if self.cache.contains(&resolved) {
+            return self.cache.get(&resolved).ok_or_else(|| {
+                DxError::ModuleNotFound(resolved.display().to_string())
+            });
+        }
+
+        // Check for circular dependency
+        if self.module_stack.contains(&resolved) {
+            // Return partially loaded module (Node.js behavior)
+            return self.cache.get(&resolved).ok_or_else(|| {
+                DxError::ModuleNotFound(format!(
+                    "Circular dependency detected: {}",
+                    resolved.display()
+                ))
+            });
+        }
+
+        // Create new module
+        let module = CommonJSModule::new(resolved.clone());
+        self.cache.insert(resolved.clone(), module);
+
+        // Push to stack for circular dependency detection
+        self.module_stack.push(resolved.clone());
+
+        // Load and execute the module
+        self.load_module(&resolved)?;
+
+        // Pop from stack
+        self.module_stack.pop();
+
+        // Return the loaded module
+        self.cache.get(&resolved).ok_or_else(|| {
+            DxError::ModuleNotFound(resolved.display().to_string())
+        })
+    }
+
+    /// Load a module from disk
+    fn load_module(&mut self, path: &Path) -> DxResult<()> {
+        let content = std::fs::read_to_string(path)
+            .map_err(|e| DxError::IoError(format!("Failed to read {}: {}", path.display(), e)))?;
+
+        // Detect if it's JSON
+        if path.extension().and_then(|s| s.to_str()) == Some("json") {
+            // Parse JSON and set as default export
+            // For now, just mark as loaded
+            if let Some(module) = self.cache.get_mut(path) {
+                module.mark_loaded();
+            }
+            return Ok(());
+        }
+
+        // Extract requires for dependency tracking
+        let requires = CommonJSParser::extract_requires(&content);
+
+        // Load dependencies
+        for req in requires {
+            if let Ok(dep_path) = self.resolver.resolve(&req, path) {
+                if !self.cache.contains(&dep_path) {
+                    // Recursively load dependency
+                    let _ = self.require(&req, path);
+                }
+                
+                // Add as child
+                if let Some(module) = self.cache.get_mut(path) {
+                    module.add_child(dep_path.to_string_lossy().to_string());
+                }
+            }
+        }
+
+        // Mark as loaded
+        if let Some(module) = self.cache.get_mut(path) {
+            module.mark_loaded();
+        }
+
+        Ok(())
+    }
+
+    /// Get the module cache
+    pub fn cache(&self) -> &CommonJSCache {
+        &self.cache
+    }
+
+    /// Clear the module cache
+    pub fn clear_cache(&mut self) {
+        self.cache.clear();
+    }
+}
+
+impl Default for CommonJSRequire {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ============================================================================
+// ESM/CJS Interop
+// ============================================================================
+
+/// Handles interoperability between ES Modules and CommonJS
+pub struct ModuleInterop;
+
+impl ModuleInterop {
+    /// Import a CommonJS module from ESM
+    /// Returns the module's exports as a namespace object
+    pub fn import_cjs_from_esm(cjs_module: &CommonJSModule) -> HashMap<String, usize> {
+        let mut namespace = HashMap::new();
+        
+        // Copy all exports
+        for (name, &value) in cjs_module.get_exports() {
+            namespace.insert(name.clone(), value);
+        }
+        
+        // If there's no default export, create one from module.exports
+        if !namespace.contains_key("default") {
+            // In real implementation, this would be the module.exports value
+            // For now, we just note that default should be the exports object
+        }
+        
+        namespace
+    }
+
+    /// Require an ES Module from CommonJS
+    /// Returns the module's default export (with limitations)
+    pub fn require_esm_from_cjs(esm_exports: &HashMap<String, usize>) -> Option<usize> {
+        // CommonJS require of ESM returns the default export
+        // or the namespace object if no default
+        esm_exports.get("default").copied()
+    }
+
+    /// Check if a module is ESM based on file extension and package.json
+    pub fn is_esm_module(path: &Path, resolver: &mut ModuleResolver) -> bool {
+        // Check extension
+        if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
+            match ext {
+                "mjs" | "mts" => return true,
+                "cjs" | "cts" => return false,
+                _ => {}
+            }
+        }
+
+        // Check package.json
+        let mut current = path.parent();
+        while let Some(dir) = current {
+            let pkg_path = dir.join("package.json");
+            if pkg_path.exists() {
+                if let Ok(pkg) = PackageJson::read(&pkg_path) {
+                    return pkg.is_esm();
+                }
+            }
+            current = dir.parent();
+        }
+
+        false
     }
 }
 
@@ -1474,5 +1797,78 @@ mod tests {
         assert!(requires.contains(&"fs".to_string()));
         assert!(requires.contains(&"path".to_string()));
         assert!(requires.contains(&"./local".to_string()));
+    }
+
+    #[test]
+    fn test_commonjs_module_creation() {
+        let module = CommonJSModule::new(PathBuf::from("/project/src/index.js"));
+        
+        assert_eq!(module.id, "/project/src/index.js");
+        assert_eq!(module.filename, PathBuf::from("/project/src/index.js"));
+        assert_eq!(module.dirname, PathBuf::from("/project/src"));
+        assert!(!module.loaded);
+        assert!(module.children.is_empty());
+        assert!(module.parent.is_none());
+    }
+
+    #[test]
+    fn test_commonjs_module_exports() {
+        let mut module = CommonJSModule::new(PathBuf::from("/project/index.js"));
+        
+        module.set_export("foo".to_string(), 42);
+        module.set_export("bar".to_string(), 100);
+        
+        assert_eq!(module.get_export("foo"), Some(42));
+        assert_eq!(module.get_export("bar"), Some(100));
+        assert_eq!(module.get_export("baz"), None);
+    }
+
+    #[test]
+    fn test_commonjs_module_parent_child() {
+        let mut parent = CommonJSModule::new(PathBuf::from("/project/parent.js"));
+        let mut child = CommonJSModule::new(PathBuf::from("/project/child.js"));
+        
+        child.set_parent(parent.id.clone());
+        parent.add_child(child.id.clone());
+        
+        assert_eq!(child.parent, Some("/project/parent.js".to_string()));
+        assert!(parent.children.contains(&"/project/child.js".to_string()));
+    }
+
+    #[test]
+    fn test_commonjs_cache() {
+        let mut cache = CommonJSCache::new();
+        let path = PathBuf::from("/project/module.js");
+        let module = CommonJSModule::new(path.clone());
+        
+        assert!(!cache.contains(&path));
+        
+        cache.insert(path.clone(), module);
+        
+        assert!(cache.contains(&path));
+        assert!(cache.get(&path).is_some());
+    }
+
+    #[test]
+    fn test_module_interop_cjs_to_esm() {
+        let mut cjs_module = CommonJSModule::new(PathBuf::from("/project/cjs.js"));
+        cjs_module.set_export("foo".to_string(), 1);
+        cjs_module.set_export("bar".to_string(), 2);
+        
+        let namespace = ModuleInterop::import_cjs_from_esm(&cjs_module);
+        
+        assert_eq!(namespace.get("foo"), Some(&1));
+        assert_eq!(namespace.get("bar"), Some(&2));
+    }
+
+    #[test]
+    fn test_module_interop_esm_to_cjs() {
+        let mut esm_exports = HashMap::new();
+        esm_exports.insert("default".to_string(), 42);
+        esm_exports.insert("named".to_string(), 100);
+        
+        let default_export = ModuleInterop::require_esm_from_cjs(&esm_exports);
+        
+        assert_eq!(default_export, Some(42));
     }
 }

@@ -245,6 +245,7 @@ fn format_value(value: &PyValue) -> String {
                 .collect();
             format!("{{{}}}", items.join(", "))
         }
+        PyValue::Exception(e) => format!("{}: {}", e.exc_type, e.message),
     }
 }
 
