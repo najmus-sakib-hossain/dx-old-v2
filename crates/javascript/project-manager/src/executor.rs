@@ -564,4 +564,216 @@ mod tests {
         assert_eq!(output.exit_code, 0);
         assert!(executor.is_completed(2));
     }
+
+    /// Test that shell commands work correctly on the current platform
+    #[test]
+    fn test_platform_shell_execution() {
+        // Create a task graph with platform-specific commands
+        #[cfg(windows)]
+        let cmd = "echo Hello from Windows";
+        #[cfg(not(windows))]
+        let cmd = "echo Hello from Unix";
+        
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "shell-test".to_string(),
+                    package_idx: 0,
+                    command: cmd.to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_eq!(output.exit_code, 0);
+        
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("Hello"));
+    }
+
+    /// Test that environment variables work in shell commands
+    #[test]
+    fn test_shell_environment_variables() {
+        // Use platform-specific environment variable syntax
+        #[cfg(windows)]
+        let cmd = "echo %PATH%";
+        #[cfg(not(windows))]
+        let cmd = "echo $PATH";
+        
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "env-test".to_string(),
+                    package_idx: 0,
+                    command: cmd.to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_eq!(output.exit_code, 0);
+        
+        // PATH should be non-empty
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(!stdout.trim().is_empty());
+    }
+
+    /// Test that command chaining works on the current platform
+    #[test]
+    fn test_shell_command_chaining() {
+        // Use platform-specific command chaining
+        #[cfg(windows)]
+        let cmd = "echo first & echo second";
+        #[cfg(not(windows))]
+        let cmd = "echo first && echo second";
+        
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "chain-test".to_string(),
+                    package_idx: 0,
+                    command: cmd.to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_eq!(output.exit_code, 0);
+        
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("first"));
+        assert!(stdout.contains("second"));
+    }
+
+    /// Test that failing commands return non-zero exit code
+    #[test]
+    fn test_shell_command_failure() {
+        // Use a command that will fail on all platforms
+        #[cfg(windows)]
+        let cmd = "exit /b 1";
+        #[cfg(not(windows))]
+        let cmd = "exit 1";
+        
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "fail-test".to_string(),
+                    package_idx: 0,
+                    command: cmd.to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_ne!(output.exit_code, 0);
+    }
+
+    /// Test Unix-specific shell features
+    #[cfg(not(windows))]
+    #[test]
+    fn test_unix_shell_features() {
+        // Test pipe support
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "pipe-test".to_string(),
+                    package_idx: 0,
+                    command: "echo 'hello world' | tr 'a-z' 'A-Z'".to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_eq!(output.exit_code, 0);
+        
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("HELLO WORLD"));
+    }
+
+    /// Test Unix shell with subshell
+    #[cfg(not(windows))]
+    #[test]
+    fn test_unix_subshell() {
+        let mut data = TaskGraphData {
+            tasks: vec![
+                TaskData {
+                    name: "subshell-test".to_string(),
+                    package_idx: 0,
+                    command: "(echo 'in subshell')".to_string(),
+                    definition_hash: [0; 8],
+                    frame_budget_us: 0,
+                    cacheable: false,
+                },
+            ],
+            dependency_edges: vec![],
+            topological_order: vec![0],
+            parallel_groups: vec![],
+        };
+        data.compute_parallel_groups();
+        
+        let bytes = BtgSerializer::serialize(&data).unwrap();
+        let mut executor = TaskExecutor::new();
+        executor.load_from_bytes(&bytes).unwrap();
+        
+        let output = executor.execute(0).unwrap();
+        assert_eq!(output.exit_code, 0);
+        
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("in subshell"));
+    }
 }

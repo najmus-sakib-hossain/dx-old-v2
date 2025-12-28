@@ -340,4 +340,276 @@ mod tests {
         assert!(dst.exists());
         assert_eq!(fs::read_to_string(&dst).unwrap(), "hello");
     }
+
+    /// Test path normalization with forward slashes on Windows
+    #[test]
+    fn test_normalize_forward_slashes() {
+        let path = normalize_path("node_modules/lodash/index.js");
+        
+        // Should work on all platforms
+        assert!(path.to_string_lossy().contains("node_modules"));
+        assert!(path.to_string_lossy().contains("lodash"));
+        assert!(path.to_string_lossy().contains("index.js"));
+        
+        // On Windows, should convert to backslashes
+        #[cfg(windows)]
+        {
+            assert!(path.to_string_lossy().contains("\\"));
+        }
+        
+        // On Unix, should keep forward slashes
+        #[cfg(not(windows))]
+        {
+            assert!(path.to_string_lossy().contains("/"));
+        }
+    }
+
+    /// Test path normalization with backslashes on Unix
+    #[test]
+    fn test_normalize_backslashes() {
+        let path = normalize_path("node_modules\\lodash\\index.js");
+        
+        // Should work on all platforms
+        assert!(path.to_string_lossy().contains("node_modules"));
+        assert!(path.to_string_lossy().contains("lodash"));
+        assert!(path.to_string_lossy().contains("index.js"));
+        
+        // On Unix, should convert to forward slashes
+        #[cfg(not(windows))]
+        {
+            assert!(path.to_string_lossy().contains("/"));
+        }
+    }
+
+    /// Test join_paths with mixed separators
+    #[test]
+    fn test_join_paths_mixed_separators() {
+        let temp = TempDir::new().unwrap();
+        let base = temp.path();
+        
+        // Join with forward slashes
+        let path1 = join_paths(base, "foo/bar/baz.txt");
+        assert!(path1.to_string_lossy().contains("foo"));
+        assert!(path1.to_string_lossy().contains("bar"));
+        assert!(path1.to_string_lossy().contains("baz.txt"));
+        
+        // Join with backslashes
+        let path2 = join_paths(base, "foo\\bar\\baz.txt");
+        assert!(path2.to_string_lossy().contains("foo"));
+        assert!(path2.to_string_lossy().contains("bar"));
+        assert!(path2.to_string_lossy().contains("baz.txt"));
+    }
+
+    /// Test that file operations work with normalized paths
+    #[test]
+    fn test_file_operations_with_normalized_paths() {
+        let temp = TempDir::new().unwrap();
+        
+        // Create directory structure using forward slashes
+        let dir_path = join_paths(temp.path(), "a/b/c");
+        fs::create_dir_all(&dir_path).unwrap();
+        
+        // Create file using forward slashes
+        let file_path = join_paths(temp.path(), "a/b/c/test.txt");
+        fs::write(&file_path, "hello").unwrap();
+        
+        // Read file using backslashes (should still work after normalization)
+        let read_path = join_paths(temp.path(), "a\\b\\c\\test.txt");
+        let content = fs::read_to_string(&read_path).unwrap();
+        assert_eq!(content, "hello");
+    }
+
+    /// Test to_unix_path round-trip
+    #[test]
+    fn test_unix_path_round_trip() {
+        let original = "node_modules/lodash/index.js";
+        let path = normalize_path(original);
+        let unix = to_unix_path(&path);
+        
+        // Should get back the original Unix-style path
+        assert_eq!(unix, original);
+    }
+
+    /// Test path safety with various attack patterns
+    #[test]
+    fn test_path_safety_attacks() {
+        // Path traversal attacks
+        assert!(!is_safe_path(Path::new("../../../etc/passwd")));
+        assert!(!is_safe_path(Path::new("foo/../../bar")));
+        assert!(!is_safe_path(Path::new("..\\..\\windows\\system32")));
+        
+        // Safe paths
+        assert!(is_safe_path(Path::new("node_modules/lodash")));
+        assert!(is_safe_path(Path::new("./src/index.js")));
+        assert!(is_safe_path(Path::new("@types/node/index.d.ts")));
+    }
+
+    /// Test platform detection
+    #[test]
+    fn test_platform_detection() {
+        // At least one of these should be true
+        let is_known_platform = is_windows() || is_macos() || is_linux();
+        
+        // On CI, we should be on a known platform
+        // This test just verifies the functions don't panic
+        let _ = is_known_platform;
+        
+        // Verify path separator matches platform
+        let sep = path_separator();
+        #[cfg(windows)]
+        assert_eq!(sep, '\\');
+        #[cfg(not(windows))]
+        assert_eq!(sep, '/');
+    }
+
+    /// Test executable extension
+    #[test]
+    fn test_executable_extension() {
+        let ext = executable_extension();
+        
+        #[cfg(windows)]
+        assert_eq!(ext, ".exe");
+        
+        #[cfg(not(windows))]
+        assert_eq!(ext, "");
+    }
+}
+
+/// Property-based tests for cross-platform path handling
+/// **Property 4: Cross-Platform Path Handling**
+/// **Validates: Requirements 7.4**
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Generate valid path components (no special characters that would break paths)
+    fn valid_path_component() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9_-]{1,20}".prop_map(|s| s)
+    }
+
+    /// Generate a valid relative path with 1-4 components
+    fn valid_relative_path() -> impl Strategy<Value = String> {
+        prop::collection::vec(valid_path_component(), 1..=4)
+            .prop_map(|components| components.join("/"))
+    }
+
+    proptest! {
+        /// Property: normalize_path followed by to_unix_path should produce a valid Unix path
+        /// *For any* valid path string, normalizing and converting back to Unix format
+        /// should produce a path with forward slashes only
+        #[test]
+        fn prop_normalize_then_unix_produces_forward_slashes(path in valid_relative_path()) {
+            let normalized = normalize_path(&path);
+            let unix = to_unix_path(&normalized);
+            
+            // Should not contain backslashes
+            prop_assert!(!unix.contains('\\'), "Unix path should not contain backslashes: {}", unix);
+            
+            // Should contain forward slashes if multi-component
+            if path.contains('/') {
+                prop_assert!(unix.contains('/'), "Multi-component path should contain forward slashes: {}", unix);
+            }
+        }
+
+        /// Property: normalize_path preserves all path components
+        /// *For any* valid path, all original components should be present after normalization
+        #[test]
+        fn prop_normalize_preserves_components(path in valid_relative_path()) {
+            let components: Vec<&str> = path.split('/').collect();
+            let normalized = normalize_path(&path);
+            let normalized_str = normalized.to_string_lossy();
+            
+            for component in components {
+                prop_assert!(
+                    normalized_str.contains(component),
+                    "Component '{}' missing from normalized path '{}'",
+                    component,
+                    normalized_str
+                );
+            }
+        }
+
+        /// Property: to_unix_path is idempotent
+        /// *For any* path, converting to Unix format twice should produce the same result
+        #[test]
+        fn prop_to_unix_path_idempotent(path in valid_relative_path()) {
+            let normalized = normalize_path(&path);
+            let unix1 = to_unix_path(&normalized);
+            let unix2 = to_unix_path(&PathBuf::from(&unix1));
+            
+            prop_assert_eq!(unix1, unix2, "to_unix_path should be idempotent");
+        }
+
+        /// Property: join_paths produces valid paths
+        /// *For any* base path and relative path, joining should produce a path
+        /// that contains both the base and relative components
+        #[test]
+        fn prop_join_paths_contains_both(
+            base_component in valid_path_component(),
+            relative in valid_relative_path()
+        ) {
+            let base = PathBuf::from(&base_component);
+            let joined = join_paths(&base, &relative);
+            let joined_str = joined.to_string_lossy();
+            
+            // Should contain base
+            prop_assert!(
+                joined_str.contains(&base_component),
+                "Joined path should contain base: {} not in {}",
+                base_component,
+                joined_str
+            );
+            
+            // Should contain all relative components
+            for component in relative.split('/') {
+                prop_assert!(
+                    joined_str.contains(component),
+                    "Joined path should contain relative component: {} not in {}",
+                    component,
+                    joined_str
+                );
+            }
+        }
+
+        /// Property: is_safe_path rejects all path traversal attempts
+        /// *For any* path containing "..", it should be rejected as unsafe
+        #[test]
+        fn prop_safe_path_rejects_traversal(
+            prefix in valid_relative_path(),
+            suffix in valid_relative_path()
+        ) {
+            // Create a path with traversal
+            let traversal_path = format!("{}/../{}", prefix, suffix);
+            let path = Path::new(&traversal_path);
+            
+            prop_assert!(
+                !is_safe_path(path),
+                "Path with traversal should be unsafe: {}",
+                traversal_path
+            );
+        }
+
+        /// Property: Safe paths remain safe after normalization
+        /// *For any* safe relative path, it should remain safe after normalization
+        #[test]
+        fn prop_safe_paths_stay_safe(path in valid_relative_path()) {
+            let original_path = Path::new(&path);
+            
+            // Our generated paths should be safe
+            prop_assert!(
+                is_safe_path(original_path),
+                "Generated path should be safe: {}",
+                path
+            );
+            
+            // After normalization, should still be safe
+            let normalized = normalize_path(&path);
+            prop_assert!(
+                is_safe_path(&normalized),
+                "Normalized path should be safe: {}",
+                normalized.display()
+            );
+        }
+    }
 }
