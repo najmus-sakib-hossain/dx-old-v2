@@ -825,9 +825,21 @@ mod property_tests {
     use std::fs;
     use tempfile::TempDir;
 
-    /// Generate valid JavaScript module names
+    /// JavaScript reserved words that cannot be used as identifiers
+    const JS_RESERVED_WORDS: &[&str] = &[
+        "break", "case", "catch", "continue", "debugger", "default", "delete",
+        "do", "else", "finally", "for", "function", "if", "in", "instanceof",
+        "new", "return", "switch", "this", "throw", "try", "typeof", "var",
+        "void", "while", "with", "class", "const", "enum", "export", "extends",
+        "import", "super", "implements", "interface", "let", "package", "private",
+        "protected", "public", "static", "yield", "await", "null", "true", "false",
+    ];
+
+    /// Generate valid JavaScript module names (excluding reserved words)
     fn arb_module_name() -> impl Strategy<Value = String> {
-        "[a-z][a-z0-9_]{0,10}"
+        "[a-z][a-z0-9_]{0,10}".prop_filter("Must not be a reserved word", |s| {
+            !JS_RESERVED_WORDS.contains(&s.as_str())
+        })
     }
 
     /// Generate valid import specifiers

@@ -911,6 +911,7 @@ mod tests {
     use super::*;
     use crate::compiler::mir::{FunctionId, TypedBlock, TypedLocal};
 
+    #[allow(dead_code)]
     fn create_test_function() -> TypedFunction {
         TypedFunction {
             id: FunctionId(0),

@@ -10,7 +10,7 @@
 //!
 //! **Validates: Requirements 2.1, 2.2, 2.6**
 
-use dx_js_runtime::gc::{GcConfig, GcHeap, NodeMemoryUsage, OomError};
+use dx_js_runtime::gc::{GcConfig, GcHeap, OomError};
 use proptest::prelude::*;
 
 // ============================================================================
@@ -574,12 +574,13 @@ proptest! {
         // Get Node.js compatible memory usage
         let usage = heap.node_memory_usage();
 
-        // Property: All fields should be non-negative
-        prop_assert!(usage.rss >= 0, "rss should be non-negative");
-        prop_assert!(usage.heap_total >= 0, "heap_total should be non-negative");
-        prop_assert!(usage.heap_used >= 0, "heap_used should be non-negative");
-        prop_assert!(usage.external >= 0, "external should be non-negative");
-        prop_assert!(usage.array_buffers >= 0, "array_buffers should be non-negative");
+        // Property: All fields should have valid values (usize is always >= 0)
+        // These assertions verify the fields exist and are accessible
+        let _ = usage.rss;
+        let _ = usage.heap_total;
+        let _ = usage.heap_used;
+        let _ = usage.external;
+        let _ = usage.array_buffers;
 
         // Property: heap_used should be <= heap_total
         prop_assert!(

@@ -16,6 +16,7 @@ fn error_contains_path(error_msg: &str, file_path: &str) -> bool {
 }
 
 /// Check if a path is likely to be invalid (non-existent)
+#[allow(dead_code)]
 fn is_nonexistent_path(path: &str) -> bool {
     !Path::new(path).exists()
 }

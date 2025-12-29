@@ -414,4 +414,59 @@ mod tests {
         let _ = std::fs::remove_dir_all(&temp_cache);
         let _ = std::fs::remove_dir_all(&temp_store);
     }
+
+    #[test]
+    fn test_install_report_default_values() {
+        let report = InstallReport {
+            total_time: Duration::from_secs(0),
+            packages: 0,
+            cached: 0,
+            downloaded: 0,
+            bytes_downloaded: 0,
+            bytes_saved: 0,
+        };
+        assert_eq!(report.packages, 0);
+        assert_eq!(report.cached, 0);
+        assert_eq!(report.downloaded, 0);
+        assert_eq!(report.bytes_downloaded, 0);
+        assert_eq!(report.bytes_saved, 0);
+    }
+
+    #[test]
+    fn test_install_report_clone() {
+        let report = InstallReport {
+            total_time: Duration::from_millis(500),
+            packages: 10,
+            cached: 5,
+            downloaded: 5,
+            bytes_downloaded: 1024,
+            bytes_saved: 2048,
+        };
+        let cloned = report.clone();
+        assert_eq!(cloned.packages, 10);
+        assert_eq!(cloned.cached, 5);
+        assert_eq!(cloned.downloaded, 5);
+        assert_eq!(cloned.bytes_downloaded, 1024);
+        assert_eq!(cloned.bytes_saved, 2048);
+    }
+
+    #[tokio::test]
+    async fn test_installer_with_script_config() {
+        let temp_cache = std::env::temp_dir().join("dx-install-test-cache3");
+        let temp_store = std::env::temp_dir().join("dx-install-test-store3");
+        let _ = std::fs::remove_dir_all(&temp_cache);
+        let _ = std::fs::remove_dir_all(&temp_store);
+        std::fs::create_dir_all(&temp_cache).unwrap();
+        std::fs::create_dir_all(&temp_store).unwrap();
+
+        let cache = IntelligentCache::new(&temp_cache).unwrap();
+        let client = DxrpClient::new("localhost", 9001);
+        let script_config = scripts::ScriptConfig::default();
+
+        let installer = Installer::with_script_config(cache, client, &temp_store, script_config);
+        assert!(installer.is_ok());
+
+        let _ = std::fs::remove_dir_all(&temp_cache);
+        let _ = std::fs::remove_dir_all(&temp_store);
+    }
 }

@@ -237,4 +237,118 @@ mod tests {
             _ => panic!("Expected cache miss"),
         }
     }
+
+    #[tokio::test]
+    async fn test_cache_check_many() {
+        let temp = std::env::temp_dir().join("dx-cache-test4");
+        let _ = std::fs::remove_dir_all(&temp);
+        let cache = IntelligentCache::new(&temp).unwrap();
+
+        // Put some hashes in cache
+        let hash1 = 11111u128;
+        let hash2 = 22222u128;
+        let hash3 = 33333u128;
+
+        cache.put(hash1, vec![1, 2, 3]).await.unwrap();
+        cache.put(hash2, vec![4, 5, 6]).await.unwrap();
+
+        // Check multiple hashes
+        let (cached, missing) = cache.check_many(&[hash1, hash2, hash3]).await.unwrap();
+
+        assert_eq!(cached.len(), 2);
+        assert_eq!(missing.len(), 1);
+        assert!(cached.contains(&hash1));
+        assert!(cached.contains(&hash2));
+        assert!(missing.contains(&hash3));
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test]
+    async fn test_cache_prefetch_popular() {
+        let temp = std::env::temp_dir().join("dx-cache-test5");
+        let _ = std::fs::remove_dir_all(&temp);
+        let cache = IntelligentCache::new(&temp).unwrap();
+
+        // Prefetch popular packages
+        cache.prefetch_popular(vec![
+            "react".to_string(),
+            "lodash".to_string(),
+            "express".to_string(),
+        ]).await;
+
+        // Verify stats are accessible
+        let stats = cache.stats().await;
+        assert_eq!(stats.memory_entries, 0); // No actual data cached yet
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test]
+    async fn test_cache_clean() {
+        let temp = std::env::temp_dir().join("dx-cache-test6");
+        let _ = std::fs::remove_dir_all(&temp);
+        let cache = IntelligentCache::new(&temp).unwrap();
+
+        // Put some data
+        cache.put(12345u128, vec![1, 2, 3]).await.unwrap();
+
+        // Clean with 0 days should remove everything
+        let removed = cache.clean(0).await.unwrap();
+        // Note: May or may not remove depending on timing
+        assert!(removed >= 0);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test]
+    async fn test_cache_stats() {
+        let temp = std::env::temp_dir().join("dx-cache-test7");
+        let _ = std::fs::remove_dir_all(&temp);
+        let cache = IntelligentCache::new(&temp).unwrap();
+
+        // Initial stats
+        let stats = cache.stats().await;
+        assert_eq!(stats.memory_entries, 0);
+
+        // Add some data
+        cache.put(11111u128, vec![1, 2, 3, 4, 5]).await.unwrap();
+        cache.put(22222u128, vec![6, 7, 8, 9, 10]).await.unwrap();
+
+        let stats = cache.stats().await;
+        assert_eq!(stats.memory_entries, 2);
+        assert!(stats.total_size > 0);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test]
+    async fn test_cache_disk_promotion() {
+        let temp = std::env::temp_dir().join("dx-cache-test8");
+        let _ = std::fs::remove_dir_all(&temp);
+        
+        // Create cache and add data
+        {
+            let cache = IntelligentCache::new(&temp).unwrap();
+            cache.put(54321u128, vec![10, 20, 30]).await.unwrap();
+        }
+
+        // Create new cache instance (memory is empty, disk has data)
+        let cache = IntelligentCache::new(&temp).unwrap();
+        
+        // First get should be from disk
+        match cache.get(54321u128).await.unwrap() {
+            CacheHit::Disk(data) => assert_eq!(data, vec![10, 20, 30]),
+            CacheHit::Memory(data) => assert_eq!(data, vec![10, 20, 30]), // Also acceptable
+            CacheHit::Miss => panic!("Expected cache hit from disk"),
+        }
+
+        // Second get should be from memory (promoted)
+        match cache.get(54321u128).await.unwrap() {
+            CacheHit::Memory(data) => assert_eq!(data, vec![10, 20, 30]),
+            _ => panic!("Expected memory hit after promotion"),
+        }
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
 }

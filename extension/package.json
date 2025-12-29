@@ -252,6 +252,81 @@
         "command": "dx.generator.showStats",
         "title": "DX: Show Generator Stats",
         "icon": "$(graph)"
+      },
+      {
+        "command": "dx.driven.init",
+        "title": "DX Driven: Initialize",
+        "icon": "$(add)"
+      },
+      {
+        "command": "dx.driven.sync",
+        "title": "DX Driven: Sync Rules",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "dx.driven.validate",
+        "title": "DX Driven: Validate Rules",
+        "icon": "$(check)"
+      },
+      {
+        "command": "dx.driven.refresh",
+        "title": "DX Driven: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "dx.driven.specInit",
+        "title": "DX Driven: Create Spec",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "dx.driven.hooksCreate",
+        "title": "DX Driven: Create Hook",
+        "icon": "$(add)"
+      },
+      {
+        "command": "dx.driven.steeringCreate",
+        "title": "DX Driven: Create Steering File",
+        "icon": "$(add)"
+      },
+      {
+        "command": "dx.dcp.startServer",
+        "title": "DX DCP: Start Server",
+        "icon": "$(play)"
+      },
+      {
+        "command": "dx.dcp.stopServer",
+        "title": "DX DCP: Stop Server",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "dx.dcp.refresh",
+        "title": "DX DCP: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "dx.dcp.registerTool",
+        "title": "DX DCP: Register Tool",
+        "icon": "$(add)"
+      },
+      {
+        "command": "dx.dcp.invokeTool",
+        "title": "DX DCP: Invoke Tool",
+        "icon": "$(play)"
+      },
+      {
+        "command": "dx.dcp.runBenchmarks",
+        "title": "DX DCP: Run Benchmarks",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "dx.dcp.showMcpStatus",
+        "title": "DX DCP: Show MCP Compatibility",
+        "icon": "$(info)"
+      },
+      {
+        "command": "dx.dcp.showInfo",
+        "title": "DX DCP: Show Info",
+        "icon": "$(info)"
       }
     ],
     "menus": {
@@ -276,6 +351,21 @@
           "id": "dx.hologramView",
           "name": "DXM Preview",
           "when": "resourceExtname == .dxm"
+        },
+        {
+          "id": "dx.drivenView",
+          "name": "Driven",
+          "icon": "$(robot)"
+        },
+        {
+          "id": "dx.generatorView",
+          "name": "Generator",
+          "icon": "$(file-code)"
+        },
+        {
+          "id": "dx.dcpView",
+          "name": "DCP",
+          "icon": "$(plug)"
         }
       ]
     },

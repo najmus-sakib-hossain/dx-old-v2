@@ -666,6 +666,104 @@ mod tests {
         assert!(!result.passed);
         assert!(result.issues.iter().any(|i| i.category == IssueCategory::ChecksumMismatch));
     }
+
+    #[test]
+    fn test_security_capabilities_clone() {
+        let caps = SecurityCapabilities::default();
+        let cloned = caps.clone();
+        assert_eq!(cloned.max_package_size, caps.max_package_size);
+        assert_eq!(cloned.allow_scripts, caps.allow_scripts);
+    }
+
+    #[test]
+    fn test_hash_algorithm_from_prefix() {
+        assert_eq!(HashAlgorithm::from_integrity_prefix("sha512-abc"), Some(HashAlgorithm::Sha512));
+        assert_eq!(HashAlgorithm::from_integrity_prefix("sha256-xyz"), Some(HashAlgorithm::Sha256));
+        assert_eq!(HashAlgorithm::from_integrity_prefix("xxhash64-123"), Some(HashAlgorithm::XxHash64));
+        assert_eq!(HashAlgorithm::from_integrity_prefix("xxhash128-456"), Some(HashAlgorithm::XxHash128));
+        assert_eq!(HashAlgorithm::from_integrity_prefix("invalid-hash"), None);
+    }
+
+    #[test]
+    fn test_integrity_info_constructors() {
+        let sha512 = IntegrityInfo::sha512("test_hash");
+        assert_eq!(sha512.algorithm, HashAlgorithm::Sha512);
+        assert_eq!(sha512.hash, "test_hash");
+
+        let sha256 = IntegrityInfo::sha256("another_hash");
+        assert_eq!(sha256.algorithm, HashAlgorithm::Sha256);
+        assert_eq!(sha256.hash, "another_hash");
+    }
+
+    #[test]
+    fn test_xxhash_verification() {
+        let data = b"test data for xxhash";
+        let hash = dx_pkg_core::hash::xxhash64(data);
+        let hex_hash = format!("{:016x}", hash);
+
+        assert!(ChecksumVerifier::verify_xxhash64(data, &hex_hash).unwrap());
+        assert!(!ChecksumVerifier::verify_xxhash64(b"wrong data", &hex_hash).unwrap());
+    }
+
+    #[test]
+    fn test_xxhash128_verification() {
+        let data = b"test data for xxhash128";
+        let hash = dx_pkg_core::hash::xxhash128(data);
+        let hex_hash = format!("{:032x}", hash);
+
+        assert!(ChecksumVerifier::verify_xxhash128(data, &hex_hash).unwrap());
+        assert!(!ChecksumVerifier::verify_xxhash128(b"wrong data", &hex_hash).unwrap());
+    }
+
+    #[test]
+    fn test_audit_result_fields() {
+        let result = AuditResult {
+            passed: true,
+            issues: vec![],
+            risk_score: 0,
+        };
+        assert!(result.passed);
+        assert!(result.issues.is_empty());
+        assert_eq!(result.risk_score, 0);
+    }
+
+    #[test]
+    fn test_security_issue_severity() {
+        let issue = SecurityIssue {
+            severity: Severity::Critical,
+            category: IssueCategory::PathTraversal,
+            description: "Test issue".to_string(),
+        };
+        assert_eq!(issue.severity, Severity::Critical);
+        assert_eq!(issue.category, IssueCategory::PathTraversal);
+    }
+
+    #[test]
+    fn test_network_access_check() {
+        let caps = SecurityCapabilities::default();
+        let auditor = SecurityAuditor::new(caps);
+
+        assert!(auditor.check_network_access("registry.dx.dev").is_ok());
+        assert!(auditor.check_network_access("evil.com").is_err());
+    }
+
+    #[test]
+    fn test_empty_integrity_string() {
+        let caps = SecurityCapabilities::for_install("./node_modules");
+        let auditor = SecurityAuditor::new(caps);
+
+        // Empty integrity string should pass (no verification)
+        let result = auditor
+            .audit_package_with_integrity(
+                Path::new("./node_modules/test"),
+                b"data",
+                "",
+                4,
+            )
+            .unwrap();
+
+        assert!(result.passed);
+    }
 }
 
 #[cfg(test)]

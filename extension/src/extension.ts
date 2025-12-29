@@ -50,7 +50,19 @@ import {
     registerGeneratorCommands,
     registerGeneratorHoverProvider,
     registerStatusBarCommands,
+    GeneratorTreeDataProvider,
+    registerGeneratorPanelCommands,
+    registerGeneratorCodeActions,
 } from './generator';
+import {
+    DrivenTreeDataProvider,
+    DrivenStatusBar,
+    registerDrivenCommands,
+} from './driven';
+import {
+    DcpTreeDataProvider,
+    registerDcpCommands,
+} from './dcp';
 
 /**
  * Extension context holding all components
@@ -69,6 +81,12 @@ interface ExtensionContext {
     // Generator components
     generatorRegistry?: TemplateRegistry;
     generatorStatusBar?: GeneratorStatusBar;
+    generatorTreeDataProvider?: GeneratorTreeDataProvider;
+    // Driven components
+    drivenTreeDataProvider?: DrivenTreeDataProvider;
+    drivenStatusBar?: DrivenStatusBar;
+    // DCP components
+    dcpTreeDataProvider?: DcpTreeDataProvider;
 }
 
 let extensionContext: ExtensionContext | undefined;
@@ -168,7 +186,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 22. Initialize Generator integration (Requirements: 2.1-2.6, 10.4)
         await initializeGenerator(context);
 
-        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator)');
+        // 23. Initialize Driven integration (Requirements: 9.1-9.10)
+        await initializeDriven(context);
+
+        // 24. Initialize DCP integration (Requirements: 11.1-11.10)
+        await initializeDcp(context);
+
+        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator + Driven + DCP)');
 
     } catch (error) {
         console.error('DX Serializer: Activation failed:', error);
@@ -930,8 +954,9 @@ async function initializeHolographicGit(context: vscode.ExtensionContext): Promi
  * - ParameterInput: Parameter input dialogs
  * - GeneratorTriggerProvider: Trigger detection and execution
  * - GeneratorStatusBar: Token savings display
+ * - GeneratorTreeDataProvider: Tree view for Generator panel
  * 
- * Requirements: 2.1-2.6, 10.4
+ * Requirements: 2.1-2.6, 10.1-10.10
  */
 async function initializeGenerator(context: vscode.ExtensionContext): Promise<void> {
     try {
@@ -960,14 +985,106 @@ async function initializeGenerator(context: vscode.ExtensionContext): Promise<vo
         // 7. Register hover provider
         registerGeneratorHoverProvider(context, registry, triggerProvider);
 
+        // 8. Register code action provider
+        registerGeneratorCodeActions(context, registry, triggerProvider);
+
+        // 9. Initialize TreeDataProvider for panel
+        const treeDataProvider = new GeneratorTreeDataProvider(registry, statusBar);
+        const treeView = vscode.window.createTreeView('dx.generatorView', {
+            treeDataProvider,
+            showCollapseAll: true,
+        });
+        context.subscriptions.push(treeView);
+
+        // 10. Register panel commands
+        registerGeneratorPanelCommands(context, treeDataProvider);
+
         // Store in extension context
         if (extensionContext) {
             extensionContext.generatorRegistry = registry;
             extensionContext.generatorStatusBar = statusBar;
+            extensionContext.generatorTreeDataProvider = treeDataProvider;
         }
 
         console.log('DX: Generator integration initialized');
     } catch (error) {
         console.error('DX: Failed to initialize Generator:', error);
+    }
+}
+
+
+/**
+ * Initialize Driven integration
+ * 
+ * Sets up:
+ * - DrivenTreeDataProvider: Tree view for Driven panel
+ * - DrivenStatusBar: Sync status display
+ * - Commands for driven operations
+ * 
+ * Requirements: 9.1-9.10
+ */
+async function initializeDriven(context: vscode.ExtensionContext): Promise<void> {
+    try {
+        // 1. Initialize TreeDataProvider
+        const treeDataProvider = new DrivenTreeDataProvider();
+
+        // 2. Register tree view
+        const treeView = vscode.window.createTreeView('dx.drivenView', {
+            treeDataProvider,
+            showCollapseAll: true,
+        });
+        context.subscriptions.push(treeView);
+
+        // 3. Initialize status bar
+        const statusBar = new DrivenStatusBar();
+        context.subscriptions.push(statusBar);
+
+        // 4. Register commands
+        registerDrivenCommands(context, treeDataProvider);
+
+        // Store in extension context
+        if (extensionContext) {
+            extensionContext.drivenTreeDataProvider = treeDataProvider;
+            extensionContext.drivenStatusBar = statusBar;
+        }
+
+        console.log('DX: Driven integration initialized');
+    } catch (error) {
+        console.error('DX: Failed to initialize Driven:', error);
+    }
+}
+
+/**
+ * Initialize DCP integration
+ * 
+ * Sets up:
+ * - DcpTreeDataProvider: Tree view for DCP panel
+ * - Commands for DCP operations
+ * 
+ * Requirements: 11.1-11.10
+ */
+async function initializeDcp(context: vscode.ExtensionContext): Promise<void> {
+    try {
+        // 1. Initialize TreeDataProvider
+        const treeDataProvider = new DcpTreeDataProvider();
+
+        // 2. Register tree view
+        const treeView = vscode.window.createTreeView('dx.dcpView', {
+            treeDataProvider,
+            showCollapseAll: true,
+        });
+        context.subscriptions.push(treeView);
+
+        // 3. Register commands
+        registerDcpCommands(context, treeDataProvider);
+
+        // Store in extension context
+        if (extensionContext) {
+            extensionContext.dcpTreeDataProvider = treeDataProvider;
+        }
+
+        console.log('DX: DCP integration initialized');
+    } catch (error) {
+        console.error('DX: Failed to initialize DCP:', error);
     }
 }
