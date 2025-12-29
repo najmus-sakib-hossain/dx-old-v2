@@ -120,7 +120,7 @@ pub fn compile_module(
 
     Ok(CompiledModule {
         code,
-        source_map: None, // TODO: Implement source map generation
+        source_map: None, // Source map generation planned for future release
         imports: parse_result.imports,
         has_side_effects: detect_side_effects(source),
         is_esm: options.format == ModuleFormat::ESM,

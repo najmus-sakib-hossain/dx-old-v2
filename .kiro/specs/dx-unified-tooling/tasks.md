@@ -62,7 +62,7 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
 - [x] 3. Checkpoint - Ensure driven core CLI tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 4. Implement Driven spec-driven development commands
+- [x] 4. Implement Driven spec-driven development commands
   - [x] 4.1 Implement `dx driven spec init` command
     - Create spec directory with auto-numbering
     - Create git branch if configured
@@ -90,55 +90,58 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
     - Load and apply constitution to spec generation
     - _Requirements: 2.8_
 
-- [ ] 5. Implement Driven hooks system
-  - [ ] 5.1 Implement hook data structures and persistence
+- [x] 5. Implement Driven hooks system
+  - [x] 5.1 Implement hook data structures and persistence
     - Define Hook struct with trigger and action types
     - Implement TOML serialization/deserialization
     - Store in `.driven/hooks/` directory
     - _Requirements: 3.10_
-  - [ ] 5.2 Implement `dx driven hooks list` command
+  - [x] 5.2 Implement `dx driven hooks list` command
     - Display all hooks with status
     - _Requirements: 3.1_
-  - [ ] 5.3 Implement `dx driven hooks create` command
+  - [x] 5.3 Implement `dx driven hooks create` command
     - Interactive hook creation
     - Support all trigger types (file-save, manual, session, message)
     - _Requirements: 3.2, 3.5, 3.6, 3.7, 3.8_
-  - [ ] 5.4 Implement `dx driven hooks enable/disable` commands
+  - [x] 5.4 Implement `dx driven hooks enable/disable` commands
     - Toggle hook state
     - Persist state changes
     - _Requirements: 3.3, 3.4_
-  - [ ] 5.5 Write property test for hook state consistency
+  - [x] 5.5 Write property test for hook state consistency
     - **Property 2: Hook State Consistency**
     - **Validates: Requirements 3.3, 3.4, 3.10**
-  - [ ] 5.6 Implement hook trigger execution engine
+    - Tests: `prop_hook_state_consistency`, `prop_hook_state_persistence`
+  - [x] 5.6 Implement hook trigger execution engine
     - Match events to hooks
     - Execute actions (shell command or message)
     - _Requirements: 3.9_
-  - [ ] 5.7 Write property test for hook trigger execution
+  - [x] 5.7 Write property test for hook trigger execution
     - **Property 3: Hook Trigger Execution**
     - **Validates: Requirements 3.5, 3.6, 3.7, 3.8, 3.9**
+    - Tests: `prop_hook_trigger_execution_once`, `prop_manual_hook_trigger_execution`, `prop_disabled_hook_no_execution`
 
-- [ ] 6. Implement Driven steering system
-  - [ ] 6.1 Implement steering file data structures
+- [x] 6. Implement Driven steering system
+  - [x] 6.1 Implement steering file data structures
     - Define SteeringFile struct with inclusion modes
     - Support frontmatter parsing
     - _Requirements: 4.4, 4.5, 4.6_
-  - [ ] 6.2 Implement `dx driven steering list` command
+  - [x] 6.2 Implement `dx driven steering list` command
     - Display steering files with inclusion mode
     - _Requirements: 4.1_
-  - [ ] 6.3 Implement `dx driven steering create` command
+  - [x] 6.3 Implement `dx driven steering create` command
     - Create steering file with template
     - _Requirements: 4.2_
-  - [ ] 6.4 Implement file reference resolution
+  - [x] 6.4 Implement file reference resolution
     - Parse `#[[file:<path>]]` syntax
     - Resolve and inline referenced content
     - _Requirements: 4.7_
-  - [ ] 6.5 Write property test for steering inclusion modes
+  - [x] 6.5 Write property test for steering inclusion modes
     - **Property 4: Steering Inclusion Modes**
     - **Validates: Requirements 4.4, 4.5, 4.6, 4.7**
+    - Tests: `prop_always_rules_always_apply`, `prop_file_match_rules_apply_on_match`, `prop_manual_rules_apply_on_key`, `prop_file_references_are_parsed`, `prop_steering_rule_roundtrip`
 
-- [ ] 7. Checkpoint - Ensure driven CLI tests pass
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 7. Checkpoint - Ensure driven CLI tests pass
+  - All driven module tests pass (hooks, steering, property tests)
 
 - [ ] 8. Enhance Generator CLI with trigger system
   - [ ] 8.1 Implement trigger pattern configuration

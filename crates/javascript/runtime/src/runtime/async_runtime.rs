@@ -406,7 +406,14 @@ impl EventLoop {
                 if self.timers[i].execute_at <= now {
                     let timer = self.timers.remove(i);
                     // Execute timer callback
-                    // TODO: Call the actual function
+                    // The callback is a function pointer to a no-arg, no-return function
+                    // Safety: The callback pointer was provided by the caller and is expected
+                    // to be a valid function pointer for the lifetime of the timer
+                    if timer.callback != 0 {
+                        let callback_fn: extern "C" fn() =
+                            unsafe { std::mem::transmute(timer.callback) };
+                        callback_fn();
+                    }
 
                     // Re-schedule if interval
                     if let Some(interval) = timer.interval {

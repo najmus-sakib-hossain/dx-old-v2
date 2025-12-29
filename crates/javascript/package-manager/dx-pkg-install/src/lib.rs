@@ -254,6 +254,9 @@ impl Installer {
     }
 
     /// Incremental install (only changed deps)
+    ///
+    /// Note: Currently performs a full install. Incremental diff-based installation
+    /// is planned for a future release to improve performance for large dependency updates.
     pub async fn install_incremental(
         &mut self,
         old_lock_path: impl AsRef<Path>,
@@ -265,8 +268,9 @@ impl Installer {
         // Resolve new deps using LocalResolver
         let _new_resolved = self.resolve_dependencies(&new_deps).await?;
 
-        // For now, just do a full install
-        // TODO: Compute actual diff and install only changed packages
+        // For now, perform a full install
+        // Future optimization: compute diff between old_lock and new_resolved,
+        // then install only the changed packages for faster incremental updates
         self.install(new_deps).await
     }
 

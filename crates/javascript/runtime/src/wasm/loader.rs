@@ -25,8 +25,10 @@ impl WasmLoader {
     pub fn load_file(&mut self, path: &Path) -> DxResult<&WasmModule> {
         let path_str = path.to_string_lossy().to_string();
 
+        // Check if already loaded
         if self.modules.contains_key(&path_str) {
-            return Ok(self.modules.get(&path_str).unwrap());
+            // Safe: we just verified the key exists
+            return Ok(self.modules.get(&path_str).expect("key verified to exist"));
         }
 
         let bytes = std::fs::read(path)
@@ -34,18 +36,22 @@ impl WasmLoader {
 
         let module = self.parse_wasm(&bytes, &path_str)?;
         self.modules.insert(path_str.clone(), module);
-        Ok(self.modules.get(&path_str).unwrap())
+        // Safe: we just inserted the key
+        Ok(self.modules.get(&path_str).expect("key was just inserted"))
     }
 
     /// Load a WebAssembly module from bytes
     pub fn load_bytes(&mut self, bytes: &[u8], name: &str) -> DxResult<&WasmModule> {
+        // Check if already loaded
         if self.modules.contains_key(name) {
-            return Ok(self.modules.get(name).unwrap());
+            // Safe: we just verified the key exists
+            return Ok(self.modules.get(name).expect("key verified to exist"));
         }
 
         let module = self.parse_wasm(bytes, name)?;
         self.modules.insert(name.to_string(), module);
-        Ok(self.modules.get(name).unwrap())
+        // Safe: we just inserted the key
+        Ok(self.modules.get(name).expect("key was just inserted"))
     }
 
     /// Parse WebAssembly binary format

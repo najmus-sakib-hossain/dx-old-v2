@@ -1895,6 +1895,7 @@ dependencies = [
  "clap",
  "console",
  "dirs",
+ "dx-driven",
  "dx-font",
  "dx-forge",
  "dx-generator",
@@ -1904,12 +1905,15 @@ dependencies = [
  "dx-serializer",
  "dx-style",
  "dx-www-compiler",
+ "hex",
  "num_cpus",
  "proptest",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "toml 0.8.23",
 ]
 
 [[package]]

@@ -1498,7 +1498,92 @@ mod property_tests {
             prop_assert_eq!(&hooks[0].id, "test-hook");
         }
 
-        /// Property 9: Hook Condition Filtering
+        /// Property 3: Hook Trigger Execution
+        /// *For any* configured hook with a matching trigger event, the hook's action
+        /// SHALL be executed exactly once per trigger occurrence.
+        /// **Validates: Requirements 3.5, 3.6, 3.7, 3.8, 3.9**
+        #[test]
+        fn prop_hook_trigger_execution_once(
+            ext in arb_extension(),
+            num_triggers in 1usize..5,
+        ) {
+            let mut engine = HookEngine::new();
+            
+            // Create a hook that matches the extension
+            let pattern = format!("**/*.{}", ext);
+            let hook = AgentHook::new("exec-hook")
+                .with_trigger(HookTrigger::FileChange {
+                    patterns: vec![pattern],
+                })
+                .with_action(HookAction::new("test-agent", "Test message"));
+            engine.register_hook(hook).unwrap();
+            
+            // Trigger multiple times with matching files
+            let mut total_executions = 0;
+            for i in 0..num_triggers {
+                let test_path = PathBuf::from(format!("src/file{}.{}", i, ext));
+                let results = engine.trigger_file_change(&test_path);
+                total_executions += results.len();
+            }
+            
+            // Each trigger should execute exactly once
+            prop_assert_eq!(total_executions, num_triggers,
+                "Expected {} executions, got {}", num_triggers, total_executions);
+        }
+
+        /// Property 3b: Manual hook trigger execution
+        /// *For any* manual hook, triggering it SHALL execute exactly once.
+        /// **Validates: Requirements 3.6, 3.9**
+        #[test]
+        fn prop_manual_hook_trigger_execution(
+            command in "[a-z_]+",
+        ) {
+            let mut engine = HookEngine::new();
+            
+            // Create a manual hook
+            let hook = AgentHook::new("manual-hook")
+                .with_trigger(HookTrigger::Manual {
+                    command: command.clone(),
+                })
+                .with_action(HookAction::new("test-agent", "Manual trigger"));
+            engine.register_hook(hook).unwrap();
+            
+            // Trigger the manual hook
+            let results = engine.trigger_manual(&command);
+            
+            // Should execute exactly once
+            prop_assert_eq!(results.len(), 1,
+                "Manual hook should execute exactly once, got {}", results.len());
+            prop_assert!(results[0].success,
+                "Manual hook execution should succeed");
+        }
+
+        /// Property 3c: Disabled hooks should not execute
+        /// *For any* disabled hook, triggering it SHALL NOT execute.
+        /// **Validates: Requirements 3.3, 3.4**
+        #[test]
+        fn prop_disabled_hook_no_execution(
+            ext in arb_extension(),
+        ) {
+            let mut engine = HookEngine::new();
+            
+            // Create a disabled hook
+            let pattern = format!("**/*.{}", ext);
+            let hook = AgentHook::new("disabled-hook")
+                .with_trigger(HookTrigger::FileChange {
+                    patterns: vec![pattern],
+                })
+                .with_enabled(false);
+            engine.register_hook(hook).unwrap();
+            
+            // Try to trigger
+            let test_path = PathBuf::from(format!("src/test.{}", ext));
+            let results = engine.trigger_file_change(&test_path);
+            
+            // Should not execute
+            prop_assert_eq!(results.len(), 0,
+                "Disabled hook should not execute, got {} executions", results.len());
+        }        /// Property 9: Hook Condition Filtering
         /// *For any* hook with a condition, the hook action SHALL execute if and only if
         /// the condition evaluates to true.
         /// **Validates: Requirements 3.8**
@@ -1643,8 +1728,7 @@ mod property_tests {
             let json = serde_json::to_string(&hook).expect("Should serialize");
             
             // Deserialize back
-            let loaded: AgentHook = serde_json::from_str(&json).expect("Should deser
-ialize");
+            let loaded: AgentHook = serde_json::from_str(&json).expect("Should deserialize");
             
             // Verify fields match
             prop_assert_eq!(loaded.id, id);
@@ -1659,6 +1743,79 @@ ialize");
                     prop_assert!(patterns[0].ends_with(&ext));
                 }
                 _ => prop_assert!(false, "Wrong trigger type"),
+            }
+        }
+
+        /// Property 2: Hook State Consistency
+        /// *For any* hook, enabling then disabling (or vice versa) SHALL result in the hook
+        /// being in the final requested state, and the state SHALL persist across operations.
+        /// **Validates: Requirements 3.3, 3.4, 3.10**
+        #[test]
+        fn prop_hook_state_consistency(
+            id in "[a-z_]+",
+            initial_enabled in any::<bool>(),
+            operations in prop::collection::vec(any::<bool>(), 1..10),
+        ) {
+            let mut engine = HookEngine::new();
+            
+            // Create a hook with initial state
+            let hook = AgentHook::new(id.clone())
+                .with_enabled(initial_enabled);
+            engine.register_hook(hook).unwrap();
+            
+            // Apply a sequence of enable/disable operations
+            let mut expected_state = initial_enabled;
+            for enable in &operations {
+                if *enable {
+                    engine.enable_hook(&id).unwrap();
+                    expected_state = true;
+                } else {
+                    engine.disable_hook(&id).unwrap();
+                    expected_state = false;
+                }
+                
+                // Verify state after each operation
+                let hook = engine.get_hook(&id).unwrap();
+                prop_assert_eq!(hook.enabled, expected_state,
+                    "Hook state mismatch after operation: expected {}, got {}",
+                    expected_state, hook.enabled);
+            }
+            
+            // Final state should match the last operation
+            let final_hook = engine.get_hook(&id).unwrap();
+            prop_assert_eq!(final_hook.enabled, expected_state);
+        }
+
+        /// Property 2b: Hook state persists through serialization
+        /// *For any* hook state change, the state SHALL persist through save/load cycle.
+        /// **Validates: Requirements 3.3, 3.4, 3.10**
+        #[test]
+        fn prop_hook_state_persistence(
+            id in "[a-z_]+",
+            name in "[a-zA-Z ]+",
+            enabled_sequence in prop::collection::vec(any::<bool>(), 1..5),
+        ) {
+            // Start with a hook
+            let mut hook = AgentHook::new(id.clone())
+                .with_name(name.clone())
+                .with_enabled(true);
+            
+            // Apply state changes and verify persistence after each
+            for enabled in enabled_sequence {
+                hook.enabled = enabled;
+                
+                // Serialize
+                let json = serde_json::to_string(&hook).expect("Should serialize");
+                
+                // Deserialize
+                let loaded: AgentHook = serde_json::from_str(&json).expect("Should deserialize");
+                
+                // State should persist
+                prop_assert_eq!(loaded.enabled, enabled,
+                    "Hook enabled state did not persist: expected {}, got {}",
+                    enabled, loaded.enabled);
+                prop_assert_eq!(loaded.id, id.clone());
+                prop_assert_eq!(loaded.name, name.clone());
             }
         }
     }

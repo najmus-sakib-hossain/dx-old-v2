@@ -33,7 +33,7 @@ dx-icon = { path = "../icon" }
 dx-font = { path = "../font" }
 dx-media = { path = "../media" }
 dx-generator = { path = "../generator", features = ["serde-compat"] }
-driven = { path = "../driven" }
+dx-driven = { path = "../driven" }
 
 [dev-dependencies]
 proptest = "1.4"

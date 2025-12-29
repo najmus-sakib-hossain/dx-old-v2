@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-bun"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-compile"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-ffi"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "libloading",
  "proptest",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-hmr"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "notify",
  "parking_lot",
@@ -726,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-html"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "lol_html",
  "proptest",
@@ -735,7 +735,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-macro"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "parking_lot",
  "proptest",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-node"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-plugin"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "parking_lot",
  "proptest",
@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-s3"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bytes",
  "proptest",
@@ -807,7 +807,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-shell"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "proptest",
  "serde",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-sqlite"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "lru",
  "parking_lot",
@@ -830,7 +830,7 @@ dependencies = [
 
 [[package]]
 name = "dx-compat-web"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bytes",
  "flate2",
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "dx-js-compatibility"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bytes",
  "criterion",
