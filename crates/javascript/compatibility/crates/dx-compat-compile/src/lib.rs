@@ -728,10 +728,10 @@ mod tests {
 
     #[test]
     fn test_target_from_str() {
-        assert_eq!(Target::from_str("linux-x64"), Some(Target::LinuxX64));
-        assert_eq!(Target::from_str("macos-arm64"), Some(Target::MacosArm64));
-        assert_eq!(Target::from_str("windows-x64"), Some(Target::WindowsX64));
-        assert_eq!(Target::from_str("invalid"), None);
+        assert_eq!("linux-x64".parse::<Target>(), Ok(Target::LinuxX64));
+        assert_eq!("macos-arm64".parse::<Target>(), Ok(Target::MacosArm64));
+        assert_eq!("windows-x64".parse::<Target>(), Ok(Target::WindowsX64));
+        assert!("invalid".parse::<Target>().is_err());
     }
 
     #[test]

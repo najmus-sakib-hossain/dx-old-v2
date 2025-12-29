@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/user/dx-js/main/docs/logo.svg" alt="DX JavaScript Toolchain" width="200"/>
-</p>
-
 <h1 align="center">DX JavaScript Toolchain</h1>
 
 <p align="center">
@@ -9,10 +5,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/user/dx-js/actions/workflows/ci.yml"><img src="https://github.com/user/dx-js/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.70%2B-orange.svg" alt="Rust"></a>
-  <a href="https://github.com/user/dx-js/releases"><img src="https://img.shields.io/github/v/release/user/dx-js" alt="Release"></a>
+  <img src="https://img.shields.io/badge/version-0.0.1--alpha-yellow.svg" alt="Version">
 </p>
 
 <p align="center">
@@ -26,10 +21,16 @@
 
 ---
 
-> ⚠️ **Early Development Notice (v0.0.1)**
+> ⚠️ **Pre-Alpha Software (v0.0.1)**
 > 
-> DX-JS is in early development. Many features are experimental or incomplete.
-> APIs may change without notice. Please test thoroughly before using in production environments.
+> DX-JS is in early development. Many features are experimental, incomplete, or not yet implemented.
+> APIs may change without notice. **Not recommended for production use.**
+> 
+> **Known Limitations:**
+> - BigInt: Not implemented
+> - dynamic import(): Not implemented  
+> - fs.watch(): Not implemented
+> - Many Node.js APIs are stubs or partial implementations
 
 ## Overview
 
@@ -82,7 +83,7 @@ cargo build --release
 
 ### Pre-built Binaries
 
-Download from the [releases page](https://github.com/user/dx-js/releases).
+Pre-built binaries are not yet available. Build from source for now.
 
 ## Quick Start
 
