@@ -280,7 +280,7 @@ impl HumanFormatter {
         };
 
         let content = self.format_inlines(&sb.content);
-        
+
         // Split content into lines and prefix each with >
         let content_lines: Vec<&str> = content.lines().collect();
         if content_lines.is_empty() {
@@ -296,7 +296,6 @@ impl HumanFormatter {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -333,13 +332,13 @@ mod tests {
     #[test]
     fn test_format_header() {
         let formatter = HumanFormatter::new();
-        
+
         let header = HeaderNode {
             level: 2,
             content: vec![InlineNode::Text("Test Header".to_string())],
             priority: None,
         };
-        
+
         let output = formatter.format_header(&header);
         assert_eq!(output, "## Test Header");
     }
@@ -347,13 +346,13 @@ mod tests {
     #[test]
     fn test_format_header_with_priority() {
         let formatter = HumanFormatter::new();
-        
+
         let header = HeaderNode {
             level: 1,
             content: vec![InlineNode::Text("Important".to_string())],
             priority: Some(Priority::Critical),
         };
-        
+
         let output = formatter.format_header(&header);
         assert_eq!(output, "# Important [!!!]");
     }
@@ -361,7 +360,7 @@ mod tests {
     #[test]
     fn test_format_inline_styles() {
         let formatter = HumanFormatter::new();
-        
+
         let inlines = vec![
             InlineNode::Bold(vec![InlineNode::Text("bold".to_string())]),
             InlineNode::Text(" and ".to_string()),
@@ -371,7 +370,7 @@ mod tests {
             InlineNode::Text(" and ".to_string()),
             InlineNode::Code("code".to_string()),
         ];
-        
+
         let output = formatter.format_inlines(&inlines);
         assert_eq!(output, "**bold** and *italic* and ~~strike~~ and `code`");
     }
@@ -379,13 +378,13 @@ mod tests {
     #[test]
     fn test_format_code_block() {
         let formatter = HumanFormatter::new();
-        
+
         let cb = CodeBlockNode {
             language: Some("rust".to_string()),
             content: "fn main() {\n    println!(\"Hello\");\n}".to_string(),
             priority: None,
         };
-        
+
         let output = formatter.format_code_block(&cb);
         assert!(output.starts_with("```rust\n"));
         assert!(output.ends_with("\n```"));
@@ -395,14 +394,14 @@ mod tests {
     #[test]
     fn test_format_code_block_preserves_content() {
         let formatter = HumanFormatter::new();
-        
+
         let content = "fn main() {\n    // Special chars: <>&\"'\n    let x = 42;\n}";
         let cb = CodeBlockNode {
             language: Some("rust".to_string()),
             content: content.to_string(),
             priority: None,
         };
-        
+
         let output = formatter.format_code_block(&cb);
         // Content should be preserved exactly
         assert!(output.contains(content));
@@ -411,7 +410,7 @@ mod tests {
     #[test]
     fn test_format_list_unordered() {
         let formatter = HumanFormatter::new();
-        
+
         let list = ListNode {
             ordered: false,
             items: vec![
@@ -425,7 +424,7 @@ mod tests {
                 },
             ],
         };
-        
+
         let output = formatter.format_list(&list);
         assert!(output.contains("- First"));
         assert!(output.contains("- Second"));
@@ -434,7 +433,7 @@ mod tests {
     #[test]
     fn test_format_list_ordered() {
         let formatter = HumanFormatter::new();
-        
+
         let list = ListNode {
             ordered: true,
             items: vec![
@@ -448,7 +447,7 @@ mod tests {
                 },
             ],
         };
-        
+
         let output = formatter.format_list(&list);
         assert!(output.contains("1. First"));
         assert!(output.contains("2. Second"));
@@ -457,7 +456,7 @@ mod tests {
     #[test]
     fn test_format_semantic_blocks() {
         let formatter = HumanFormatter::new();
-        
+
         let test_cases = vec![
             (SemanticBlockType::Warning, "WARNING"),
             (SemanticBlockType::Info, "INFO"),
@@ -465,17 +464,21 @@ mod tests {
             (SemanticBlockType::Quote, "QUOTE"),
             (SemanticBlockType::Example, "EXAMPLE"),
         ];
-        
+
         for (block_type, expected_label) in test_cases {
             let sb = SemanticBlockNode {
                 block_type,
                 content: vec![InlineNode::Text("Test content".to_string())],
                 priority: None,
             };
-            
+
             let output = formatter.format_semantic_block(&sb);
-            assert!(output.contains(&format!("> [!{}]", expected_label)),
-                "Expected label {} not found in output: {}", expected_label, output);
+            assert!(
+                output.contains(&format!("> [!{}]", expected_label)),
+                "Expected label {} not found in output: {}",
+                expected_label,
+                output
+            );
             assert!(output.contains("> Test content"));
         }
     }
@@ -483,13 +486,13 @@ mod tests {
     #[test]
     fn test_format_reference() {
         let formatter = HumanFormatter::new();
-        
+
         let inlines = vec![
             InlineNode::Text("See ".to_string()),
             InlineNode::Reference("doc".to_string()),
             InlineNode::Text(" for details.".to_string()),
         ];
-        
+
         let output = formatter.format_inlines(&inlines);
         assert_eq!(output, "See [^doc] for details.");
     }
@@ -498,18 +501,18 @@ mod tests {
     fn test_format_document() {
         let formatter = HumanFormatter::new();
         let doc = create_test_doc();
-        
+
         let output = formatter.format(&doc);
-        
+
         // Check meta section
         assert!(output.contains("[meta]"));
         assert!(output.contains("version = 1.0"));
         assert!(output.contains("tokens = 100"));
-        
+
         // Check refs section
         assert!(output.contains("[refs]"));
         assert!(output.contains("doc = https://docs.example.com"));
-        
+
         // Check content
         assert!(output.contains("# Hello World [!!!]"));
         assert!(output.contains("**bold**"));
@@ -518,17 +521,24 @@ mod tests {
     #[test]
     fn test_format_table_unicode() {
         let formatter = HumanFormatter::new();
-        
+
         let table = TableNode {
             schema: vec![
-                ColumnDef { name: "id".to_string(), type_hint: None },
-                ColumnDef { name: "name".to_string(), type_hint: None },
+                ColumnDef {
+                    name: "id".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "name".to_string(),
+                    type_hint: None,
+                },
             ],
-            rows: vec![
-                vec![CellValue::Integer(1), CellValue::Text("Alice".to_string())],
-            ],
+            rows: vec![vec![
+                CellValue::Integer(1),
+                CellValue::Text("Alice".to_string()),
+            ]],
         };
-        
+
         let output = formatter.format_table_unicode(&table);
         assert!(output.contains('┌'));
         assert!(output.contains('│'));
@@ -538,24 +548,30 @@ mod tests {
     #[test]
     fn test_format_table_ascii() {
         let formatter = HumanFormatter::new();
-        
+
         let table = TableNode {
             schema: vec![
-                ColumnDef { name: "id".to_string(), type_hint: None },
-                ColumnDef { name: "name".to_string(), type_hint: None },
+                ColumnDef {
+                    name: "id".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "name".to_string(),
+                    type_hint: None,
+                },
             ],
-            rows: vec![
-                vec![CellValue::Integer(1), CellValue::Text("Alice".to_string())],
-            ],
+            rows: vec![vec![
+                CellValue::Integer(1),
+                CellValue::Text("Alice".to_string()),
+            ]],
         };
-        
+
         let output = formatter.format_table_ascii(&table);
         assert!(output.contains('|'));
         assert!(output.contains('-'));
         assert!(!output.contains('┌'));
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests {
@@ -590,11 +606,11 @@ mod prop_tests {
             ],
             "[a-zA-Z0-9 \n\t!@#$%^&*()_+=\\[\\]{}|;:',.<>?/-]{0,200}",
         )
-        .prop_map(|(language, content)| CodeBlockNode {
-            language,
-            content,
-            priority: None,
-        })
+            .prop_map(|(language, content)| CodeBlockNode {
+                language,
+                content,
+                priority: None,
+            })
     }
 
     /// Generate a random semantic block
@@ -609,11 +625,11 @@ mod prop_tests {
             ],
             prop::collection::vec(arb_inline_node(), 1..=3),
         )
-        .prop_map(|(block_type, content)| SemanticBlockNode {
-            block_type,
-            content,
-            priority: None,
-        })
+            .prop_map(|(block_type, content)| SemanticBlockNode {
+                block_type,
+                content,
+                priority: None,
+            })
     }
 
     proptest! {

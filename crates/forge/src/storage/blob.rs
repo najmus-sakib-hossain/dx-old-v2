@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::fs;
 
-use crate::platform_io::{create_platform_io, PlatformIO};
+use crate::platform_io::{PlatformIO, create_platform_io};
 
 /// Threshold for using memory-mapped I/O (1MB)
 const MMAP_THRESHOLD: u64 = 1024 * 1024;
@@ -103,8 +103,7 @@ impl Blob {
         // Safety: We're only reading the file, and the file won't be modified
         // while we're reading it (single-threaded access pattern)
         let mmap = unsafe {
-            Mmap::map(&file)
-                .with_context(|| format!("Failed to mmap file: {}", path.display()))?
+            Mmap::map(&file).with_context(|| format!("Failed to mmap file: {}", path.display()))?
         };
 
         Ok(mmap.to_vec())
@@ -241,12 +240,14 @@ impl Blob {
                     Ok(data) => data,
                     Err(_) => {
                         // Fall back to regular decompression
-                        let original_size = self.metadata.original_size.unwrap_or(self.metadata.size) as i32;
+                        let original_size =
+                            self.metadata.original_size.unwrap_or(self.metadata.size) as i32;
                         lz4::block::decompress(&self.content, Some(original_size))?
                     }
                 }
             } else {
-                let original_size = self.metadata.original_size.unwrap_or(self.metadata.size) as i32;
+                let original_size =
+                    self.metadata.original_size.unwrap_or(self.metadata.size) as i32;
                 lz4::block::decompress(&self.content, Some(original_size))?
             }
         } else {
@@ -424,8 +425,7 @@ impl BlobRepository {
     /// Load blob from local cache using platform-native I/O
     pub async fn load_local(&self, hash: &str) -> Result<Blob> {
         let blob_path = self.get_blob_path(hash);
-        let binary = self.io.read_all(&blob_path).await
-            .context("Blob not found in cache")?;
+        let binary = self.io.read_all(&blob_path).await.context("Blob not found in cache")?;
 
         let blob = Blob::from_binary(&binary)?;
 
@@ -438,8 +438,7 @@ impl BlobRepository {
     /// Load blob without integrity verification (for performance-critical paths)
     pub async fn load_local_unchecked(&self, hash: &str) -> Result<Blob> {
         let blob_path = self.get_blob_path(hash);
-        let binary = self.io.read_all(&blob_path).await
-            .context("Blob not found in cache")?;
+        let binary = self.io.read_all(&blob_path).await.context("Blob not found in cache")?;
 
         Blob::from_binary(&binary)
     }

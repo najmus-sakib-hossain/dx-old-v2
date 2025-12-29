@@ -21,9 +21,9 @@
 //! println!("Available fonts: {:?}", fonts);
 //! ```
 
-use std::path::PathBuf;
 use std::fs;
 use std::io;
+use std::path::PathBuf;
 
 /// Returns the path to the figlet fonts directory.
 ///
@@ -39,7 +39,7 @@ pub fn fonts_dir() -> PathBuf {
 pub fn list_fonts() -> io::Result<Vec<String>> {
     let dir = fonts_dir();
     let mut fonts = Vec::new();
-    
+
     if dir.exists() {
         for entry in fs::read_dir(&dir)? {
             let entry = entry?;
@@ -53,7 +53,7 @@ pub fn list_fonts() -> io::Result<Vec<String>> {
             }
         }
     }
-    
+
     fonts.sort();
     Ok(fonts)
 }
@@ -69,11 +69,7 @@ pub fn list_fonts() -> io::Result<Vec<String>> {
 /// The path to the font file, or `None` if the font doesn't exist.
 pub fn font_path(name: &str) -> Option<PathBuf> {
     let path = fonts_dir().join(format!("{}.dx", name));
-    if path.exists() {
-        Some(path)
-    } else {
-        None
-    }
+    if path.exists() { Some(path) } else { None }
 }
 
 /// Reads the content of a font file.

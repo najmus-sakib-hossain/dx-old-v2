@@ -1276,7 +1276,7 @@ mod property_tests {
         /// Property: Spy preserves original behavior by default
         #[test]
         fn prop_spy_preserves_original(
-            input in any::<f64>()
+            input in -1e100f64..1e100f64  // Constrain to avoid overflow when multiplying by 2
         ) {
             let spy = Spy::with_original(move |args| {
                 if let Some(MockValue::Number(n)) = args.first() {
@@ -1289,7 +1289,11 @@ mod property_tests {
             let result = spy.call(vec![MockValue::Number(input)]);
 
             if let MockValue::Number(n) = result {
-                prop_assert!((n - input * 2.0).abs() < f64::EPSILON || (n.is_nan() && (input * 2.0).is_nan()));
+                let expected = input * 2.0;
+                // Use relative tolerance for floating point comparison
+                let tolerance = if expected.abs() < 1e-10 { 1e-15 } else { expected.abs() * 1e-10 };
+                prop_assert!((n - expected).abs() < tolerance || (n.is_nan() && expected.is_nan()),
+                    "Expected {} but got {}", expected, n);
             } else {
                 prop_assert!(false, "Expected Number result");
             }

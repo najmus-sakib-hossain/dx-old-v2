@@ -4,9 +4,9 @@
 //! for the current platform.
 
 use std::sync::Arc;
-use tracing::{info, debug};
+use tracing::{debug, info};
 
-use super::{PlatformIO, FallbackBackend, IoBackend, Platform, PlatformInfo};
+use super::{FallbackBackend, IoBackend, Platform, PlatformIO, PlatformInfo};
 
 #[cfg(target_os = "linux")]
 use super::IoUringBackend;
@@ -154,7 +154,6 @@ mod tests {
         assert!(!name.is_empty());
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests

@@ -66,16 +66,16 @@ impl RetryPolicy {
         if attempt == 0 {
             return Duration::ZERO;
         }
-        
-        let delay_secs = self.initial_delay.as_secs_f64() 
-            * self.backoff_multiplier.powi(attempt as i32 - 1);
-        
+
+        let delay_secs =
+            self.initial_delay.as_secs_f64() * self.backoff_multiplier.powi(attempt as i32 - 1);
+
         Duration::from_secs_f64(delay_secs.min(self.max_delay.as_secs_f64()))
     }
 }
 
 /// Execute with retry logic and exponential backoff
-/// 
+///
 /// Returns the result along with timing information for each attempt.
 pub async fn with_retry<F, T, E>(policy: &RetryPolicy, mut operation: F) -> Result<T>
 where
@@ -102,7 +102,7 @@ where
 
                 // Calculate next delay with exponential backoff
                 let delay = policy.delay_for_attempt(attempts);
-                
+
                 // Validate exponential growth (delay should be >= last delay)
                 debug_assert!(
                     delay >= last_delay || delay == policy.max_delay,
@@ -110,7 +110,7 @@ where
                     delay,
                     last_delay
                 );
-                
+
                 tracing::warn!(
                     attempt = attempts,
                     max_attempts = policy.max_attempts,
@@ -353,11 +353,7 @@ pub struct ForgeError {
 
 impl ForgeError {
     /// Create a new ForgeError
-    pub fn new(
-        category: ErrorCategory,
-        message: impl Into<String>,
-        context: ErrorContext,
-    ) -> Self {
+    pub fn new(category: ErrorCategory, message: impl Into<String>, context: ErrorContext) -> Self {
         Self {
             category,
             message: message.into(),
@@ -612,13 +608,13 @@ mod tests {
 
         // Attempt 0 should have no delay
         assert_eq!(policy.delay_for_attempt(0), Duration::ZERO);
-        
+
         // Attempt 1 should have initial delay
         assert_eq!(policy.delay_for_attempt(1), Duration::from_millis(100));
-        
+
         // Attempt 2 should be 2x initial
         assert_eq!(policy.delay_for_attempt(2), Duration::from_millis(200));
-        
+
         // Attempt 3 should be 4x initial
         assert_eq!(policy.delay_for_attempt(3), Duration::from_millis(400));
     }
@@ -628,13 +624,9 @@ mod tests {
         let context = ErrorContext::new("test_operation")
             .with_file("/test/path.txt")
             .with_backend("fallback");
-        
-        let error = ForgeError::new(
-            ErrorCategory::FileSystem,
-            "File not found",
-            context,
-        );
-        
+
+        let error = ForgeError::new(ErrorCategory::FileSystem, "File not found", context);
+
         let suggestions = error.suggestions();
         assert!(!suggestions.is_empty());
         assert!(suggestions.iter().any(|s| s.contains("permission") || s.contains("path")));
@@ -690,7 +682,7 @@ mod property_tests {
         fn prop_error_categorization_completeness((msg, expected_category) in error_message_strategy()) {
             let error = anyhow::anyhow!("{}", msg);
             let category = categorize_error(&error);
-            
+
             // Category must be one of the valid categories
             let valid_categories = [
                 ErrorCategory::Network,
@@ -701,10 +693,10 @@ mod property_tests {
                 ErrorCategory::Timeout,
                 ErrorCategory::Unknown,
             ];
-            
+
             prop_assert!(valid_categories.contains(&category),
                 "Category {:?} is not a valid category", category);
-            
+
             // For known error messages, verify correct categorization
             prop_assert_eq!(category, expected_category,
                 "Error '{}' should be {:?} but was {:?}", msg, expected_category, category);
@@ -715,7 +707,7 @@ mod property_tests {
         fn prop_any_error_gets_categorized(msg in "[a-zA-Z0-9 ]{1,100}") {
             let error = anyhow::anyhow!("{}", msg);
             let category = categorize_error(&error);
-            
+
             // Must be assigned exactly one category
             let valid_categories = [
                 ErrorCategory::Network,
@@ -726,7 +718,7 @@ mod property_tests {
                 ErrorCategory::Timeout,
                 ErrorCategory::Unknown,
             ];
-            
+
             prop_assert!(valid_categories.contains(&category),
                 "Category {:?} is not valid", category);
         }
@@ -749,12 +741,12 @@ mod property_tests {
                 backoff_multiplier: multiplier,
                 max_delay: Duration::from_millis(max_delay_ms),
             };
-            
+
             let mut prev_delay = Duration::ZERO;
-            
+
             for attempt in 0..max_attempts {
                 let delay = policy.delay_for_attempt(attempt);
-                
+
                 if attempt == 0 {
                     // First attempt has no delay
                     prop_assert_eq!(delay, Duration::ZERO,
@@ -771,12 +763,12 @@ mod property_tests {
                         "Delay should grow exponentially: attempt {} delay {:?} < prev {:?}",
                         attempt, delay, prev_delay
                     );
-                    
+
                     // Delay should never exceed max
                     prop_assert!(delay <= policy.max_delay,
                         "Delay {:?} exceeds max {:?}", delay, policy.max_delay);
                 }
-                
+
                 prev_delay = delay;
             }
         }
@@ -794,10 +786,10 @@ mod property_tests {
                     backoff_multiplier: 2.0,
                     max_delay: Duration::from_secs(1),
                 };
-                
+
                 let mut attempt_count = 0;
                 let target_failures = num_failures;
-                
+
                 let operation = || {
                     attempt_count += 1;
                     if attempt_count <= target_failures {
@@ -806,26 +798,26 @@ mod property_tests {
                         Ok(())
                     }
                 };
-                
+
                 let start = Instant::now();
                 let result = with_retry(&policy, operation).await;
                 let elapsed = start.elapsed();
-                
+
                 prop_assert!(result.is_ok(), "Operation should eventually succeed");
-                
+
                 // Calculate expected minimum delay
                 let mut expected_min_delay = Duration::ZERO;
                 for i in 1..=target_failures {
                     expected_min_delay += policy.delay_for_attempt(i as u32);
                 }
-                
+
                 // Allow some tolerance for timing
                 let tolerance = Duration::from_millis(50);
                 prop_assert!(
                     elapsed >= expected_min_delay.saturating_sub(tolerance),
                     "Elapsed {:?} should be >= expected {:?}", elapsed, expected_min_delay
                 );
-                
+
                 Ok(())
             })?;
         }
@@ -841,13 +833,13 @@ mod property_tests {
             retry_count in 0..10u32,
         ) {
             let mut context = ErrorContext::new(operation.clone());
-            
+
             if let Some(ref path) = file_path {
                 context = context.with_file(path);
             }
             context = context.with_retry_count(retry_count);
             context = context.with_backend("test_backend");
-            
+
             // Create ForgeError for each category
             let categories = [
                 ErrorCategory::Network,
@@ -858,39 +850,39 @@ mod property_tests {
                 ErrorCategory::Timeout,
                 ErrorCategory::Unknown,
             ];
-            
+
             for category in categories {
                 let error = ForgeError::new(
                     category,
                     format!("Test error for {:?}", category),
                     context.clone(),
                 );
-                
+
                 // Verify non-empty message
                 prop_assert!(!error.message.is_empty(),
                     "Error message should not be empty");
-                
+
                 // Verify valid category
                 prop_assert_eq!(error.category, category,
                     "Category should match");
-                
+
                 // Verify timestamp is set (not zero)
                 prop_assert!(error.context.timestamp.timestamp() > 0,
                     "Timestamp should be set");
-                
+
                 // Verify operation is preserved
                 prop_assert_eq!(&error.context.operation, &operation,
                     "Operation should be preserved");
-                
+
                 // Verify suggestions are non-empty
                 let suggestions = error.suggestions();
                 prop_assert!(!suggestions.is_empty(),
                     "Suggestions should not be empty for category {:?}", category);
-                
+
                 // Verify platform is set
                 prop_assert!(!error.context.platform.is_empty(),
                     "Platform should be set");
-                
+
                 // Verify backend is set
                 prop_assert!(!error.context.backend.is_empty(),
                     "Backend should be set");
@@ -908,13 +900,13 @@ mod property_tests {
                 msg.clone(),
                 context,
             );
-            
+
             let display = error.to_string();
-            
+
             // Display should contain category name
             prop_assert!(display.contains("filesystem"),
                 "Display should contain category name");
-            
+
             // Display should contain message
             prop_assert!(display.contains(&msg),
                 "Display should contain message");
@@ -927,7 +919,7 @@ mod property_tests {
         assert!(ErrorCategory::Network.is_retryable());
         assert!(ErrorCategory::FileSystem.is_retryable());
         assert!(ErrorCategory::Timeout.is_retryable());
-        
+
         assert!(!ErrorCategory::Configuration.is_retryable());
         assert!(!ErrorCategory::Validation.is_retryable());
         assert!(!ErrorCategory::Dependency.is_retryable());
@@ -941,13 +933,9 @@ mod property_tests {
             .with_file("/test/file.txt")
             .with_backend("fallback")
             .with_retry_count(2);
-        
-        let error = ForgeError::new(
-            ErrorCategory::FileSystem,
-            "File not found",
-            context,
-        );
-        
+
+        let error = ForgeError::new(ErrorCategory::FileSystem, "File not found", context);
+
         // Verify all fields are accessible for structured logging
         assert_eq!(error.category.name(), "filesystem");
         assert_eq!(error.message, "File not found");

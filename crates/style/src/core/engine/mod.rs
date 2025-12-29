@@ -88,7 +88,7 @@ impl StyleEngine {
         // Read the DX Machine format file
         let file = File::open(path)?;
         let mmap = unsafe { Mmap::map(&file)? };
-        
+
         // Deserialize using DX Serializer
         let config = StyleConfig::from_binary(&mmap)
             .map_err(|e| format!("Failed to parse style.dxm: {}", e))?;
@@ -99,10 +99,7 @@ impl StyleEngine {
             if name.is_empty() || css.is_empty() {
                 continue;
             }
-            precompiled.insert(
-                name.clone(),
-                css.trim_end().trim_end_matches(';').to_string(),
-            );
+            precompiled.insert(name.clone(), css.trim_end().trim_end_matches(';').to_string());
         }
 
         // Add dynamic styles to precompiled
@@ -114,11 +111,8 @@ impl StyleEngine {
                     format!("{}-{}", key, suffix)
                 };
                 if !name.is_empty() {
-                    let css = format!(
-                        "{}: {}",
-                        entry.property,
-                        value.trim_end().trim_end_matches(';')
-                    );
+                    let css =
+                        format!("{}: {}", entry.property, value.trim_end().trim_end_matches(';'));
                     precompiled.insert(name, css);
                 }
             }
@@ -131,7 +125,8 @@ impl StyleEngine {
         let states: AHashMap<String, String> = config.states.into_iter().collect();
 
         // Convert container queries
-        let container_queries: AHashMap<String, String> = config.container_queries.into_iter().collect();
+        let container_queries: AHashMap<String, String> =
+            config.container_queries.into_iter().collect();
 
         // Convert colors
         let colors: AHashMap<String, String> = config.colors.into_iter().collect();
@@ -141,12 +136,16 @@ impl StyleEngine {
             None
         } else {
             Some(
-                config.generators.iter().map(|g| GeneratorMeta {
-                    prefix: g.prefix.clone(),
-                    property: g.property.clone(),
-                    multiplier: g.multiplier,
-                    unit: g.unit.clone(),
-                }).collect()
+                config
+                    .generators
+                    .iter()
+                    .map(|g| GeneratorMeta {
+                        prefix: g.prefix.clone(),
+                        property: g.property.clone(),
+                        multiplier: g.multiplier,
+                        unit: g.unit.clone(),
+                    })
+                    .collect(),
             )
         };
 

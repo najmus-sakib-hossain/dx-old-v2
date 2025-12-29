@@ -80,11 +80,7 @@ impl fmt::Display for SafetyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BufferTooSmall { needed, actual } => {
-                write!(
-                    f,
-                    "buffer too small: needed {} bytes, got {}",
-                    needed, actual
-                )
+                write!(f, "buffer too small: needed {} bytes, got {}", needed, actual)
             }
             Self::Misaligned { needed, actual } => {
                 write!(
@@ -185,10 +181,12 @@ pub fn check_bounds(offset: usize, size: usize, length: usize) -> Result<(), Saf
 /// assert!(check_slice_bounds::<u64>(0, 5, buffer.len()).is_err());
 /// ```
 #[inline(always)]
-pub fn check_slice_bounds<T>(offset: usize, count: usize, length: usize) -> Result<(), SafetyError> {
-    let size = size_of::<T>()
-        .checked_mul(count)
-        .ok_or(SafetyError::Overflow)?;
+pub fn check_slice_bounds<T>(
+    offset: usize,
+    count: usize,
+    length: usize,
+) -> Result<(), SafetyError> {
+    let size = size_of::<T>().checked_mul(count).ok_or(SafetyError::Overflow)?;
     check_bounds(offset, size, length)
 }
 
@@ -361,10 +359,7 @@ mod tests {
 
     #[test]
     fn test_check_bounds_overflow() {
-        assert!(matches!(
-            check_bounds(usize::MAX, 1, 100),
-            Err(SafetyError::Overflow)
-        ));
+        assert!(matches!(check_bounds(usize::MAX, 1, 100), Err(SafetyError::Overflow)));
     }
 
     #[test]
@@ -383,11 +378,14 @@ mod tests {
         let ptr = aligned.as_ptr() as *const u8;
         // SAFETY: We're just testing alignment, not dereferencing
         let misaligned = unsafe { ptr.add(1) };
-        
+
         let result = check_alignment::<u64>(misaligned);
         assert!(matches!(
             result,
-            Err(SafetyError::Misaligned { needed: 8, actual: 1 })
+            Err(SafetyError::Misaligned {
+                needed: 8,
+                actual: 1
+            })
         ));
     }
 
@@ -395,7 +393,7 @@ mod tests {
     fn test_safe_read() {
         let value: u64 = 0x1234567890ABCDEF;
         let bytes = value.to_le_bytes();
-        
+
         let read_value: &u64 = safe_read(&bytes).unwrap();
         assert_eq!(*read_value, value);
     }
@@ -404,10 +402,8 @@ mod tests {
     fn test_safe_read_slice() {
         let values: [u32; 4] = [1, 2, 3, 4];
         // SAFETY: Creating a byte view of the array
-        let bytes = unsafe {
-            core::slice::from_raw_parts(values.as_ptr() as *const u8, 16)
-        };
-        
+        let bytes = unsafe { core::slice::from_raw_parts(values.as_ptr() as *const u8, 16) };
+
         let read_values: &[u32] = safe_read_slice(bytes, 4).unwrap();
         assert_eq!(read_values, &[1, 2, 3, 4]);
     }
@@ -418,19 +414,13 @@ mod tests {
             needed: 8,
             actual: 4,
         };
-        assert_eq!(
-            err.to_string(),
-            "buffer too small: needed 8 bytes, got 4"
-        );
+        assert_eq!(err.to_string(), "buffer too small: needed 8 bytes, got 4");
 
         let err = SafetyError::Misaligned {
             needed: 8,
             actual: 3,
         };
-        assert_eq!(
-            err.to_string(),
-            "pointer misaligned: needed 8 byte alignment, offset is 3"
-        );
+        assert_eq!(err.to_string(), "pointer misaligned: needed 8 byte alignment, offset is 3");
 
         let err = SafetyError::OffsetOutOfBounds {
             offset: 10,

@@ -13,7 +13,7 @@ impl Middleware for TimingMiddleware {
         req.start_time = Some(Instant::now());
         Ok(())
     }
-    
+
     fn after(req: &Request, res: &mut Response) {
         if let Some(start_time) = req.start_time {
             let duration = start_time.elapsed();

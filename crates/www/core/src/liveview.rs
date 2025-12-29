@@ -63,7 +63,11 @@ impl BinaryPatch {
 
     /// Create a new patch
     pub fn new(target: u16, op: PatchOp, value_len: u8) -> Self {
-        Self { target, op, value_len }
+        Self {
+            target,
+            op,
+            value_len,
+        }
     }
 
     /// Create a SetText patch
@@ -111,7 +115,12 @@ impl BinaryPatch {
     /// Serialize patch header to bytes
     pub fn to_bytes(&self) -> [u8; Self::HEADER_SIZE] {
         let target_bytes = self.target.to_le_bytes();
-        [target_bytes[0], target_bytes[1], self.op as u8, self.value_len]
+        [
+            target_bytes[0],
+            target_bytes[1],
+            self.op as u8,
+            self.value_len,
+        ]
     }
 
     /// Deserialize patch header from bytes
@@ -122,7 +131,11 @@ impl BinaryPatch {
         let target = u16::from_le_bytes([bytes[0], bytes[1]]);
         let op = PatchOp::from_u8(bytes[2])?;
         let value_len = bytes[3];
-        Some(Self { target, op, value_len })
+        Some(Self {
+            target,
+            op,
+            value_len,
+        })
     }
 
     /// Get total message size (header + value)
@@ -259,13 +272,13 @@ mod tests {
     #[test]
     fn test_patch_batch() {
         let mut batch = PatchBatch::new();
-        
+
         let (patch1, value1) = BinaryPatch::set_text(1, "Hi");
         batch.add(&patch1, &value1);
-        
+
         let (patch2, value2) = BinaryPatch::set_text(2, "World");
         batch.add(&patch2, &value2);
-        
+
         assert_eq!(batch.count(), 2);
         // 4 + 2 + 4 + 5 = 15 bytes
         assert_eq!(batch.size(), 15);
@@ -274,23 +287,23 @@ mod tests {
     #[test]
     fn test_patch_reader() {
         let mut batch = PatchBatch::new();
-        
+
         let (patch1, value1) = BinaryPatch::set_text(1, "A");
         batch.add(&patch1, &value1);
-        
+
         let (patch2, value2) = BinaryPatch::set_text(2, "B");
         batch.add(&patch2, &value2);
-        
+
         let mut reader = PatchReader::new(batch.data());
-        
+
         let (p1, v1) = reader.next().unwrap();
         assert_eq!(p1.target, 1);
         assert_eq!(v1, b"A");
-        
+
         let (p2, v2) = reader.next().unwrap();
         assert_eq!(p2.target, 2);
         assert_eq!(v2, b"B");
-        
+
         assert!(reader.next().is_none());
     }
 
@@ -304,7 +317,6 @@ mod tests {
         assert!(total <= 8, "Increment patch should be ~8 bytes or less");
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -332,7 +344,7 @@ mod property_tests {
                 _ => PatchOp::SetText,
             };
             let patch = BinaryPatch::new(target, op, value_len);
-            
+
             // Header size must always be 4 bytes
             prop_assert_eq!(BinaryPatch::HEADER_SIZE, 4);
             prop_assert_eq!(patch.to_bytes().len(), 4);
@@ -347,12 +359,12 @@ mod property_tests {
             let text = value.to_string();
             let (patch, value_bytes) = BinaryPatch::set_text(target, &text);
             let total_size = patch.total_size();
-            
+
             // For values up to 999999, text is at most 6 chars
             // Header (4) + text (1-6) = 5-10 bytes
             // Most common case (0-99) is 4 + 1-2 = 5-6 bytes
             prop_assert!(total_size <= 10, "Increment patch should be small: {} bytes", total_size);
-            
+
             // Verify value matches
             prop_assert_eq!(value_bytes, text.as_bytes());
         }
@@ -365,14 +377,13 @@ mod property_tests {
             let patch = BinaryPatch::new(target, PatchOp::SetText, value_len);
             let bytes = patch.to_bytes();
             let restored = BinaryPatch::from_bytes(&bytes).unwrap();
-            
+
             prop_assert_eq!(restored.target, target);
             prop_assert_eq!(restored.op, PatchOp::SetText);
             prop_assert_eq!(restored.value_len, value_len);
         }
     }
 }
-
 
 #[cfg(test)]
 mod property_tests_application {
@@ -392,15 +403,15 @@ mod property_tests_application {
             text in "[a-zA-Z0-9 ]{1,50}",
         ) {
             let (patch, value) = BinaryPatch::set_text(target, &text);
-            
+
             // Verify patch metadata
             prop_assert_eq!(patch.target, target);
             prop_assert_eq!(patch.op, PatchOp::SetText);
             prop_assert_eq!(patch.value_len as usize, text.len());
-            
+
             // Verify value is the text bytes
             prop_assert_eq!(&value[..], text.as_bytes());
-            
+
             // Verify we can reconstruct the text
             let reconstructed = std::str::from_utf8(&value).unwrap();
             prop_assert_eq!(reconstructed, text);
@@ -413,15 +424,15 @@ mod property_tests_application {
             value in prop::collection::vec(any::<u8>(), 0..20),
         ) {
             let (patch, bytes) = BinaryPatch::set_attr(target, attr_id, &value);
-            
+
             // Verify patch metadata
             prop_assert_eq!(patch.target, target);
             prop_assert_eq!(patch.op, PatchOp::SetAttr);
             prop_assert_eq!(patch.value_len as usize, 1 + value.len());
-            
+
             // Verify first byte is attr_id
             prop_assert_eq!(bytes[0], attr_id);
-            
+
             // Verify remaining bytes are the value
             prop_assert_eq!(&bytes[1..], &value[..]);
         }
@@ -433,16 +444,16 @@ mod property_tests_application {
             data in prop::collection::vec(any::<u8>(), 0..20),
         ) {
             let (patch, bytes) = BinaryPatch::insert(target, template_id, &data);
-            
+
             // Verify patch metadata
             prop_assert_eq!(patch.target, target);
             prop_assert_eq!(patch.op, PatchOp::Insert);
             prop_assert_eq!(patch.value_len as usize, 2 + data.len());
-            
+
             // Verify template_id is encoded correctly
             let decoded_template_id = u16::from_le_bytes([bytes[0], bytes[1]]);
             prop_assert_eq!(decoded_template_id, template_id);
-            
+
             // Verify data follows
             prop_assert_eq!(&bytes[2..], &data[..]);
         }
@@ -454,16 +465,16 @@ mod property_tests_application {
             data in prop::collection::vec(any::<u8>(), 0..20),
         ) {
             let (patch, bytes) = BinaryPatch::replace(target, template_id, &data);
-            
+
             // Verify patch metadata
             prop_assert_eq!(patch.target, target);
             prop_assert_eq!(patch.op, PatchOp::Replace);
             prop_assert_eq!(patch.value_len as usize, 2 + data.len());
-            
+
             // Verify template_id is encoded correctly
             let decoded_template_id = u16::from_le_bytes([bytes[0], bytes[1]]);
             prop_assert_eq!(decoded_template_id, template_id);
-            
+
             // Verify data follows
             prop_assert_eq!(&bytes[2..], &data[..]);
         }
@@ -473,7 +484,7 @@ mod property_tests_application {
             target in 0u16..=1000u16,
         ) {
             let patch = BinaryPatch::remove(target);
-            
+
             prop_assert_eq!(patch.target, target);
             prop_assert_eq!(patch.op, PatchOp::Remove);
             prop_assert_eq!(patch.value_len, 0);
@@ -488,20 +499,20 @@ mod property_tests_application {
             ),
         ) {
             let mut batch = PatchBatch::new();
-            
+
             for (target, text) in &patches {
                 let (patch, value) = BinaryPatch::set_text(*target, text);
                 batch.add(&patch, &value);
             }
-            
+
             prop_assert_eq!(batch.count() as usize, patches.len());
-            
+
             // Read back all patches
             let reader = PatchReader::new(batch.data());
             let read_patches: Vec<_> = reader.collect();
-            
+
             prop_assert_eq!(read_patches.len(), patches.len());
-            
+
             for (i, (patch, value)) in read_patches.iter().enumerate() {
                 prop_assert_eq!(patch.target, patches[i].0);
                 prop_assert_eq!(patch.op, PatchOp::SetText);

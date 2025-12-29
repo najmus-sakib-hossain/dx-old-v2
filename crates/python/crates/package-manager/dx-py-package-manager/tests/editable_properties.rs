@@ -11,7 +11,7 @@ use std::fs;
 use std::path::PathBuf;
 use tempfile::TempDir;
 
-use dx_py_package_manager::installer::{EditableInstall, EditableInstaller};
+use dx_py_package_manager::installer::EditableInstaller;
 
 /// Generate arbitrary valid package names
 fn arb_package_name() -> impl Strategy<Value = String> {
@@ -339,13 +339,13 @@ fn test_entry_point_generation() {
     let site_packages = TempDir::new().unwrap();
 
     // Create venv-like structure with Scripts/bin directory
+    // Note: scripts_dir is intentionally unused as we can't easily test script
+    // generation without a proper venv structure. This test verifies the basic
+    // install works with scripts defined.
     #[cfg(windows)]
-    let scripts_dir = site_packages.path().parent().unwrap().join("Scripts");
+    let _scripts_dir = site_packages.path().parent().unwrap().join("Scripts");
     #[cfg(not(windows))]
-    let scripts_dir = site_packages.path().parent().unwrap().join("bin");
-
-    // Note: We can't easily test script generation without a proper venv structure
-    // This test verifies the basic install works with scripts defined
+    let _scripts_dir = site_packages.path().parent().unwrap().join("bin");
 
     let pyproject = r#"[project]
 name = "script-pkg"

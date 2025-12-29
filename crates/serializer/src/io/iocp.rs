@@ -20,7 +20,7 @@ use windows_sys::Win32::{
 ///
 /// Uses I/O Completion Ports for high-performance file operations.
 /// IOCP provides excellent scalability for concurrent I/O operations.
-/// 
+///
 /// Note: The current implementation uses blocking I/O as a fallback.
 /// A full async implementation would use overlapped I/O with IOCP.
 pub struct IocpIO {
@@ -46,12 +46,8 @@ impl IocpIO {
     #[cfg(all(target_os = "windows", feature = "async-io"))]
     pub fn new() -> io::Result<Self> {
         unsafe {
-            let completion_port = CreateIoCompletionPort(
-                INVALID_HANDLE_VALUE, 
-                ptr::null_mut(), 
-                0, 
-                0
-            );
+            let completion_port =
+                CreateIoCompletionPort(INVALID_HANDLE_VALUE, ptr::null_mut(), 0, 0);
             if completion_port.is_null() {
                 return Err(io::Error::last_os_error());
             }

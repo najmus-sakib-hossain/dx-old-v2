@@ -191,8 +191,8 @@ impl BinaryAnimation {
     /// Get the eased value for a progress value (0.0 to 1.0)
     #[inline(always)]
     pub fn calculate_progress(&self, progress: f32) -> f32 {
-        let frame_index = ((progress * (FRAMES_PER_CURVE - 1) as f32) as usize)
-            .min(FRAMES_PER_CURVE - 1);
+        let frame_index =
+            ((progress * (FRAMES_PER_CURVE - 1) as f32) as usize).min(FRAMES_PER_CURVE - 1);
         self.calculate_frame(frame_index)
     }
 
@@ -201,7 +201,7 @@ impl BinaryAnimation {
     /// Returns the animation values to apply based on animation type.
     pub fn apply_frame(&self, progress: f32) -> AnimationFrame {
         let eased = self.calculate_progress(progress);
-        
+
         match self.animation_type {
             AnimationType::Fade => AnimationFrame {
                 opacity: Some(eased),
@@ -287,23 +287,13 @@ pub fn lerp(start: f32, end: f32, t: f32) -> f32 {
 /// Fades element from transparent to opaque.
 #[inline]
 pub fn fade() -> BinaryAnimation {
-    BinaryAnimation::new(
-        AnimationType::Fade,
-        300,
-        EasingType::EaseOut,
-        properties::OPACITY,
-    )
+    BinaryAnimation::new(AnimationType::Fade, 300, EasingType::EaseOut, properties::OPACITY)
 }
 
 /// Create a fade animation with custom duration
 #[inline]
 pub fn fade_with_duration(duration_ms: u16) -> BinaryAnimation {
-    BinaryAnimation::new(
-        AnimationType::Fade,
-        duration_ms,
-        EasingType::EaseOut,
-        properties::OPACITY,
-    )
+    BinaryAnimation::new(AnimationType::Fade, duration_ms, EasingType::EaseOut, properties::OPACITY)
 }
 
 /// Create a slide animation
@@ -311,12 +301,7 @@ pub fn fade_with_duration(duration_ms: u16) -> BinaryAnimation {
 /// Slides element from below into position.
 #[inline]
 pub fn slide() -> BinaryAnimation {
-    BinaryAnimation::new(
-        AnimationType::Slide,
-        300,
-        EasingType::EaseOut,
-        properties::TRANSFORM,
-    )
+    BinaryAnimation::new(AnimationType::Slide, 300, EasingType::EaseOut, properties::TRANSFORM)
 }
 
 /// Create a slide animation with custom duration
@@ -335,12 +320,7 @@ pub fn slide_with_duration(duration_ms: u16) -> BinaryAnimation {
 /// Scales element from 0 to full size.
 #[inline]
 pub fn scale() -> BinaryAnimation {
-    BinaryAnimation::new(
-        AnimationType::Scale,
-        300,
-        EasingType::EaseOut,
-        properties::SCALE,
-    )
+    BinaryAnimation::new(AnimationType::Scale, 300, EasingType::EaseOut, properties::SCALE)
 }
 
 /// Create a FLIP animation
@@ -372,7 +352,7 @@ mod tests {
             assert_eq!(curve.len(), FRAMES_PER_CURVE);
             assert_eq!(curve[0], 0.0);
             assert!((curve[FRAMES_PER_CURVE - 1] - 1.0).abs() < 0.001);
-            
+
             for &value in curve {
                 assert!(value >= 0.0 && value <= 1.0);
             }
@@ -415,11 +395,11 @@ mod tests {
     #[test]
     fn test_apply_frame() {
         let anim = fade();
-        
+
         let frame_start = anim.apply_frame(0.0);
         assert!(frame_start.opacity.is_some());
         assert!((frame_start.opacity.unwrap() - 0.0).abs() < 0.01);
-        
+
         let frame_end = anim.apply_frame(1.0);
         assert!((frame_end.opacity.unwrap() - 1.0).abs() < 0.01);
     }
@@ -431,7 +411,6 @@ mod tests {
         assert_eq!(lerp(0.0, 100.0, 0.5), 50.0);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -463,7 +442,7 @@ mod property_tests {
     // **Validates: Requirements 2.1**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_binary_animation_size_invariant(
             animation_type in animation_type_strategy(),
@@ -472,11 +451,11 @@ mod property_tests {
             properties in any::<u32>()
         ) {
             let anim = BinaryAnimation::new(animation_type, duration_ms, easing, properties);
-            
+
             // Size must always be exactly 8 bytes
             prop_assert_eq!(std::mem::size_of::<BinaryAnimation>(), 8);
             prop_assert_eq!(BinaryAnimation::SIZE, 8);
-            
+
             // Serialized form must also be 8 bytes
             let bytes = anim.to_bytes();
             prop_assert_eq!(bytes.len(), 8);
@@ -490,26 +469,26 @@ mod property_tests {
     // **Validates: Requirements 2.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_easing_curves_validity(
             curve_index in 0usize..CURVE_COUNT,
             frame_index in 0usize..FRAMES_PER_CURVE
         ) {
             let curve = &EASING_CURVES[curve_index];
-            
+
             // Each curve must have exactly 60 values
             prop_assert_eq!(curve.len(), 60);
             prop_assert_eq!(curve.len(), FRAMES_PER_CURVE);
-            
+
             // All values must be in range [0.0, 1.0]
             let value = curve[frame_index];
             prop_assert!(value >= 0.0, "Value {} at index {} is below 0.0", value, frame_index);
             prop_assert!(value <= 1.0, "Value {} at index {} is above 1.0", value, frame_index);
-            
+
             // First value must be 0.0
             prop_assert!((curve[0] - 0.0).abs() < 0.001, "First value is not 0.0: {}", curve[0]);
-            
+
             // Last value must be 1.0
             prop_assert!(
                 (curve[FRAMES_PER_CURVE - 1] - 1.0).abs() < 0.001,
@@ -522,7 +501,7 @@ mod property_tests {
     // Round-trip property for BinaryAnimation serialization
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_binary_animation_roundtrip(
             animation_type in animation_type_strategy(),
@@ -533,7 +512,7 @@ mod property_tests {
             let original = BinaryAnimation::new(animation_type, duration_ms, easing, properties);
             let bytes = original.to_bytes();
             let restored = BinaryAnimation::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(original, restored.unwrap());
         }
@@ -542,7 +521,7 @@ mod property_tests {
     // Progress calculation property - eased values should be monotonic for standard easings
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_easing_monotonic(
             easing in easing_type_strategy(),
@@ -555,16 +534,16 @@ mod property_tests {
                 easing,
                 properties::OPACITY
             );
-            
+
             let (p1, p2) = if progress1 <= progress2 {
                 (progress1, progress2)
             } else {
                 (progress2, progress1)
             };
-            
+
             let v1 = anim.calculate_progress(p1);
             let v2 = anim.calculate_progress(p2);
-            
+
             // For all standard easings, if p1 <= p2, then v1 <= v2 (monotonic)
             prop_assert!(
                 v1 <= v2 + 0.001, // Small epsilon for floating point

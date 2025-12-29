@@ -116,15 +116,18 @@ impl Reactor for TokioReactor {
         Box::pin(async move {
             // For now, use a simple implementation
             // In production, you'd use reqwest or similar
-            let url_parsed: url::Url = url
-                .parse()
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+            let url_parsed: url::Url =
+                url.parse().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
             let host = url_parsed
                 .host_str()
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "No host in URL"))?;
 
-            let port = url_parsed.port().unwrap_or(if url_parsed.scheme() == "https" { 443 } else { 80 });
+            let port = url_parsed.port().unwrap_or(if url_parsed.scheme() == "https" {
+                443
+            } else {
+                80
+            });
 
             // Simple HTTP/1.1 GET request
             let request = format!(
@@ -134,19 +137,19 @@ impl Reactor for TokioReactor {
             );
 
             let stream = tokio::net::TcpStream::connect((host, port)).await?;
-            
+
             use tokio::io::{AsyncReadExt, AsyncWriteExt};
-            
+
             let mut stream = stream;
             stream.write_all(request.as_bytes()).await?;
-            
+
             let mut response = Vec::new();
             stream.read_to_end(&mut response).await?;
 
             // Parse response (simplified)
             let response_str = String::from_utf8_lossy(&response);
             let mut lines = response_str.lines();
-            
+
             let status_line = lines.next().unwrap_or("HTTP/1.1 500 Error");
             let status: u16 = status_line
                 .split_whitespace()
@@ -155,7 +158,7 @@ impl Reactor for TokioReactor {
                 .unwrap_or(500);
 
             let mut headers = HashMap::new();
-            
+
             for line in lines {
                 if line.is_empty() {
                     break;
@@ -180,17 +183,24 @@ impl Reactor for TokioReactor {
         })
     }
 
-    fn http_post<'a>(&'a self, url: &'a str, body: &'a [u8]) -> BoxFuture<'a, io::Result<Response>> {
+    fn http_post<'a>(
+        &'a self,
+        url: &'a str,
+        body: &'a [u8],
+    ) -> BoxFuture<'a, io::Result<Response>> {
         Box::pin(async move {
-            let url_parsed: url::Url = url
-                .parse()
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+            let url_parsed: url::Url =
+                url.parse().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
             let host = url_parsed
                 .host_str()
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "No host in URL"))?;
 
-            let port = url_parsed.port().unwrap_or(if url_parsed.scheme() == "https" { 443 } else { 80 });
+            let port = url_parsed.port().unwrap_or(if url_parsed.scheme() == "https" {
+                443
+            } else {
+                80
+            });
 
             let request = format!(
                 "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Length: {}\r\nConnection: close\r\nUser-Agent: dx-cli/1.0\r\n\r\n",
@@ -200,13 +210,13 @@ impl Reactor for TokioReactor {
             );
 
             let stream = tokio::net::TcpStream::connect((host, port)).await?;
-            
+
             use tokio::io::{AsyncReadExt, AsyncWriteExt};
-            
+
             let mut stream = stream;
             stream.write_all(request.as_bytes()).await?;
             stream.write_all(body).await?;
-            
+
             let mut response = Vec::new();
             stream.read_to_end(&mut response).await?;
 

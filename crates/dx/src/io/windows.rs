@@ -62,7 +62,11 @@ impl Reactor for IocpReactor {
         self.fallback.http_get(url)
     }
 
-    fn http_post<'a>(&'a self, url: &'a str, body: &'a [u8]) -> BoxFuture<'a, io::Result<Response>> {
+    fn http_post<'a>(
+        &'a self,
+        url: &'a str,
+        body: &'a [u8],
+    ) -> BoxFuture<'a, io::Result<Response>> {
         self.fallback.http_post(url, body)
     }
 }

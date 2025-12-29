@@ -6,7 +6,7 @@
 //! **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5**
 
 /// Build output for all three tiers
-/// 
+///
 /// The same source file produces three outputs:
 /// - HTML fallback: Works without any JavaScript
 /// - Micro bundle: 338-byte progressive enhancement runtime
@@ -50,7 +50,7 @@ pub struct TierSizes {
 }
 
 /// Client capability detection result
-/// 
+///
 /// Determines which tier to serve based on client capabilities
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClientCapability {
@@ -171,7 +171,7 @@ impl Response {
 }
 
 /// Detect client capability from HTTP request
-/// 
+///
 /// Detection logic:
 /// 1. Check for explicit capability hints (Sec-CH-UA-* headers)
 /// 2. Check Accept header for WASM support
@@ -199,9 +199,9 @@ pub fn detect_capability(request: &Request) -> ClientCapability {
     // Check User-Agent for known patterns
     if let Some(ua) = &request.user_agent {
         let ua_lower = ua.to_lowercase();
-        
+
         // Known bots/crawlers - serve HTML
-        if ua_lower.contains("googlebot") 
+        if ua_lower.contains("googlebot")
             || ua_lower.contains("bingbot")
             || ua_lower.contains("yandexbot")
             || ua_lower.contains("duckduckbot")
@@ -318,8 +318,6 @@ impl Default for BuildOutputBuilder {
     }
 }
 
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,7 +332,7 @@ mod tests {
         let full = vec![0u8; 1000];
 
         let output = BuildOutput::new(html.clone(), micro, full.clone());
-        
+
         assert_eq!(output.html_fallback, html);
         assert_eq!(output.micro_bundle.len(), 338);
         assert_eq!(output.full_bundle.len(), 1000);
@@ -426,16 +424,16 @@ mod tests {
         ) {
             let micro = [0u8; 338];
             let full = vec![0u8; full_size];
-            
+
             let output = BuildOutput::new(html.clone(), micro, full.clone());
-            
+
             // Property: BuildOutput always has exactly three tiers
             // 1. html_fallback is a String
             prop_assert!(!output.html_fallback.is_empty() || html.is_empty());
-            
+
             // 2. micro_bundle is exactly 338 bytes
             prop_assert_eq!(output.micro_bundle.len(), 338);
-            
+
             // 3. full_bundle is a Vec<u8>
             prop_assert_eq!(output.full_bundle.len(), full_size);
         }
@@ -456,7 +454,7 @@ mod tests {
             ])
         ) {
             let mut req = Request::new();
-            
+
             if let Some(ua) = user_agent {
                 req = req.with_user_agent(ua);
             }
@@ -466,9 +464,9 @@ mod tests {
             if let Some(h) = hint {
                 req = req.with_header("X-DX-Capability", h);
             }
-            
+
             let capability = detect_capability(&req);
-            
+
             // Property: Result is exactly one of the three variants
             let is_valid = matches!(
                 capability,
@@ -485,7 +483,7 @@ mod tests {
             let micro = [0u8; 338];
             let full = vec![0u8; full_size];
             let output = BuildOutput::new(html, micro, full);
-            
+
             // Test all three capability types
             for capability in [
                 ClientCapability::NoJS,
@@ -498,9 +496,9 @@ mod tests {
                     ClientCapability::LightJS => req.with_header("X-DX-Capability", "light"),
                     ClientCapability::FullWASM => req.with_header("X-DX-Capability", "wasm"),
                 };
-                
+
                 let response = serve_page(&req, &output);
-                
+
                 // Property: Response always has valid status and content type
                 prop_assert_eq!(response.status, 200);
                 prop_assert!(!response.content_type.is_empty());

@@ -494,7 +494,7 @@ mod tests {
 
         let hash1 = store.put(b"package1")?;
         let hash2 = store.put(b"package2")?;
-        let hash3 = store.put(b"package3")?;
+        let _hash3 = store.put(b"package3")?;
 
         // Keep only hash1 and hash2
         let removed = store.gc(&[hash1, hash2])?;

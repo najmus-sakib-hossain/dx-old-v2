@@ -8,12 +8,12 @@
 use std::mem;
 
 /// Binary schema trait - types shared between server and client
-/// 
+///
 /// Types implementing this trait can be serialized to binary format
 /// where the wire format exactly matches the in-memory representation.
-/// 
+///
 /// # Example
-/// 
+///
 /// ```ignore
 /// #[derive(BinarySchema)]
 /// #[repr(C)]
@@ -24,7 +24,7 @@ use std::mem;
 ///     age: u8,
 /// }
 /// ```
-/// 
+///
 /// The derive macro generates:
 /// - `SIZE` and `ALIGN` constants from the struct layout
 /// - `to_binary()` that copies memory directly
@@ -34,18 +34,18 @@ pub trait BinarySchema: Sized {
     const SIZE: usize;
     /// Alignment requirement of the type
     const ALIGN: usize;
-    
+
     /// Serialize to binary format
-    /// 
+    ///
     /// The output bytes exactly match the in-memory representation.
     fn to_binary(&self) -> Vec<u8>;
-    
+
     /// Deserialize from binary format
-    /// 
+    ///
     /// # Safety
     /// The input bytes must be a valid representation of the type.
     fn from_binary(bytes: &[u8]) -> Self;
-    
+
     /// Check if bytes are valid for this type
     fn is_valid_binary(bytes: &[u8]) -> bool {
         bytes.len() >= Self::SIZE
@@ -53,7 +53,7 @@ pub trait BinarySchema: Sized {
 }
 
 /// Marker trait for types that are safe to transmute from bytes
-/// 
+///
 /// # Safety
 /// Types implementing this trait must:
 /// - Have no padding bytes that could contain uninitialized memory
@@ -77,11 +77,11 @@ unsafe impl SafeTransmute for f64 {}
 impl BinarySchema for u8 {
     const SIZE: usize = mem::size_of::<u8>();
     const ALIGN: usize = mem::align_of::<u8>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         vec![*self]
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         bytes[0]
     }
@@ -90,11 +90,11 @@ impl BinarySchema for u8 {
 impl BinarySchema for u16 {
     const SIZE: usize = mem::size_of::<u16>();
     const ALIGN: usize = mem::align_of::<u16>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         u16::from_le_bytes([bytes[0], bytes[1]])
     }
@@ -103,11 +103,11 @@ impl BinarySchema for u16 {
 impl BinarySchema for u32 {
     const SIZE: usize = mem::size_of::<u32>();
     const ALIGN: usize = mem::align_of::<u32>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
     }
@@ -116,15 +116,14 @@ impl BinarySchema for u32 {
 impl BinarySchema for u64 {
     const SIZE: usize = mem::size_of::<u64>();
     const ALIGN: usize = mem::align_of::<u64>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         u64::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ])
     }
 }
@@ -132,11 +131,11 @@ impl BinarySchema for u64 {
 impl BinarySchema for i8 {
     const SIZE: usize = mem::size_of::<i8>();
     const ALIGN: usize = mem::align_of::<i8>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         vec![*self as u8]
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         bytes[0] as i8
     }
@@ -145,11 +144,11 @@ impl BinarySchema for i8 {
 impl BinarySchema for i16 {
     const SIZE: usize = mem::size_of::<i16>();
     const ALIGN: usize = mem::align_of::<i16>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         i16::from_le_bytes([bytes[0], bytes[1]])
     }
@@ -158,11 +157,11 @@ impl BinarySchema for i16 {
 impl BinarySchema for i32 {
     const SIZE: usize = mem::size_of::<i32>();
     const ALIGN: usize = mem::align_of::<i32>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
     }
@@ -171,15 +170,14 @@ impl BinarySchema for i32 {
 impl BinarySchema for i64 {
     const SIZE: usize = mem::size_of::<i64>();
     const ALIGN: usize = mem::align_of::<i64>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         i64::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ])
     }
 }
@@ -187,11 +185,11 @@ impl BinarySchema for i64 {
 impl BinarySchema for f32 {
     const SIZE: usize = mem::size_of::<f32>();
     const ALIGN: usize = mem::align_of::<f32>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
     }
@@ -200,15 +198,14 @@ impl BinarySchema for f32 {
 impl BinarySchema for f64 {
     const SIZE: usize = mem::size_of::<f64>();
     const ALIGN: usize = mem::align_of::<f64>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         self.to_le_bytes().to_vec()
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         f64::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ])
     }
 }
@@ -216,18 +213,18 @@ impl BinarySchema for f64 {
 impl BinarySchema for bool {
     const SIZE: usize = 1;
     const ALIGN: usize = 1;
-    
+
     fn to_binary(&self) -> Vec<u8> {
         vec![if *self { 1 } else { 0 }]
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         bytes[0] != 0
     }
 }
 
 /// Example struct implementing BinarySchema manually
-/// 
+///
 /// In practice, this would be generated by `#[derive(BinarySchema)]`
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -244,7 +241,7 @@ unsafe impl SafeTransmute for ExampleUser {}
 impl BinarySchema for ExampleUser {
     const SIZE: usize = mem::size_of::<ExampleUser>();
     const ALIGN: usize = mem::align_of::<ExampleUser>();
-    
+
     fn to_binary(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(Self::SIZE);
         bytes.extend_from_slice(&self.id.to_le_bytes());
@@ -254,17 +251,18 @@ impl BinarySchema for ExampleUser {
         bytes.extend_from_slice(&self._padding);
         bytes
     }
-    
+
     fn from_binary(bytes: &[u8]) -> Self {
         Self {
             id: u64::from_le_bytes([
-                bytes[0], bytes[1], bytes[2], bytes[3],
-                bytes[4], bytes[5], bytes[6], bytes[7],
+                bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
             ]),
             name_offset: u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
             name_len: u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]),
             age: bytes[16],
-            _padding: [bytes[17], bytes[18], bytes[19], bytes[20], bytes[21], bytes[22], bytes[23]],
+            _padding: [
+                bytes[17], bytes[18], bytes[19], bytes[20], bytes[21], bytes[22], bytes[23],
+            ],
         }
     }
 }
@@ -285,16 +283,16 @@ impl ExampleUser {
 /// Helper to verify wire format matches memory layout
 pub fn verify_wire_format<T: BinarySchema + SafeTransmute + Copy>(value: &T) -> bool {
     let binary = value.to_binary();
-    
+
     // Check size matches
     if binary.len() != T::SIZE {
         return false;
     }
-    
+
     // Check round-trip
     let restored = T::from_binary(&binary);
     let restored_binary = restored.to_binary();
-    
+
     binary == restored_binary
 }
 
@@ -338,8 +336,6 @@ impl SchemaRegistry {
     }
 }
 
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -373,7 +369,7 @@ mod tests {
         let user = ExampleUser::new(12345, 100, 10, 25);
         let binary = user.to_binary();
         let restored = ExampleUser::from_binary(&binary);
-        
+
         assert_eq!(user, restored);
     }
 
@@ -388,13 +384,13 @@ mod tests {
         let mut registry = SchemaRegistry::new();
         registry.register::<u32>("u32");
         registry.register::<ExampleUser>("ExampleUser");
-        
+
         let u32_info = registry.get("u32").unwrap();
         assert_eq!(u32_info.size, 4);
-        
+
         let user_info = registry.get("ExampleUser").unwrap();
         assert_eq!(user_info.size, 24);
-        
+
         assert!(registry.get("NonExistent").is_none());
     }
 
@@ -515,13 +511,13 @@ mod tests {
             let user = ExampleUser::new(id, name_offset, name_len, age);
             let binary = user.to_binary();
             let restored = ExampleUser::from_binary(&binary);
-            
+
             // Property: Round-trip preserves all fields
             prop_assert_eq!(user.id, restored.id);
             prop_assert_eq!(user.name_offset, restored.name_offset);
             prop_assert_eq!(user.name_len, restored.name_len);
             prop_assert_eq!(user.age, restored.age);
-            
+
             // Property: Binary size matches SIZE constant
             prop_assert_eq!(binary.len(), ExampleUser::SIZE);
         }
@@ -534,7 +530,7 @@ mod tests {
             age: u8
         ) {
             let user = ExampleUser::new(id, name_offset, name_len, age);
-            
+
             // Property: Wire format verification passes
             prop_assert!(verify_wire_format(&user));
         }
@@ -548,7 +544,7 @@ mod tests {
         ) {
             let user = ExampleUser::new(id, name_offset, name_len, age);
             let binary = user.to_binary();
-            
+
             // Property: Serialized size always equals SIZE constant
             prop_assert_eq!(binary.len(), ExampleUser::SIZE);
             prop_assert_eq!(binary.len(), std::mem::size_of::<ExampleUser>());

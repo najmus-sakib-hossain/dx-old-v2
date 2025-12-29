@@ -94,10 +94,7 @@ impl FontProviderTrait for FontsourceProvider {
         }
 
         let fontsource_fonts: Vec<FontsourceFont> = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font list JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font list JSON: {}", e))
         })?;
 
         let fonts: Vec<Font> = fontsource_fonts
@@ -125,29 +122,18 @@ impl FontProviderTrait for FontsourceProvider {
 
     async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let url = format!("{}/{}", self.api_url, font_id);
-        let response = self
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| FontError::network(&url, e))?;
+        let response =
+            self.client.get(&url).send().await.map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             return Err(FontError::provider(
                 self.name(),
-                format!(
-                    "Failed to get font family '{}': status {}",
-                    font_id,
-                    response.status()
-                ),
+                format!("Failed to get font family '{}': status {}", font_id, response.status()),
             ));
         }
 
         let fontsource_font: FontsourceFont = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font family JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font family JSON: {}", e))
         })?;
 
         let mut variants = Vec::new();
@@ -181,10 +167,7 @@ impl FontProviderTrait for FontsourceProvider {
             license: Some(FontLicense::OFL),
             designer: None,
             description: None,
-            preview_url: Some(format!(
-                "https://fontsource.org/fonts/{}",
-                fontsource_font.id
-            )),
+            preview_url: Some(format!("https://fontsource.org/fonts/{}", fontsource_font.id)),
             download_url: Some(format!(
                 "https://cdn.jsdelivr.net/npm/@fontsource/{}/files",
                 fontsource_font.id
@@ -198,10 +181,7 @@ impl FontProviderTrait for FontsourceProvider {
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
         // For Fontsource, we use jsdelivr CDN for direct file access
-        Ok(format!(
-            "https://cdn.jsdelivr.net/npm/@fontsource/{}/files",
-            font_id
-        ))
+        Ok(format!("https://cdn.jsdelivr.net/npm/@fontsource/{}/files", font_id))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

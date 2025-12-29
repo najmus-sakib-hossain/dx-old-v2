@@ -118,10 +118,7 @@ impl DeltaPatcher {
         let actual_hash = compute_sha256(&patched_data);
         if actual_hash != expected_hash {
             return Ok(PatchResult::FallbackRequired {
-                reason: format!(
-                    "Hash mismatch: expected {}, got {}",
-                    expected_hash, actual_hash
-                ),
+                reason: format!("Hash mismatch: expected {}, got {}", expected_hash, actual_hash),
             });
         }
 

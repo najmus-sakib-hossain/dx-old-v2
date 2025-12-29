@@ -100,10 +100,7 @@ mod tests {
             })
             .collect();
 
-        let write_refs: Vec<_> = files
-            .iter()
-            .map(|(p, d)| (p.as_path(), d.as_bytes()))
-            .collect();
+        let write_refs: Vec<_> = files.iter().map(|(p, d)| (p.as_path(), d.as_bytes())).collect();
         let write_results = io.write_batch_sync(&write_refs).unwrap();
         assert!(write_results.iter().all(|r| r.is_ok()));
 

@@ -2,10 +2,10 @@
 //!
 //! Axum route handlers for dx-server
 
-use crate::{ssr, ServerState};
+use crate::{ServerState, ssr};
 use axum::{
     extract::State,
-    http::{header, StatusCode},
+    http::{StatusCode, header},
     response::{Html, IntoResponse},
 };
 

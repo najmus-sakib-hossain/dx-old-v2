@@ -9,7 +9,7 @@ use std::env;
 use std::path::Path;
 use std::time::Duration;
 
-use crate::utils::error::{with_retry, DxError, EnhancedError};
+use crate::utils::error::{DxError, EnhancedError, with_retry};
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PROXY CONFIGURATION
@@ -52,12 +52,7 @@ impl ProxyConfig {
         let no_proxy = env::var("NO_PROXY")
             .or_else(|_| env::var("no_proxy"))
             .ok()
-            .map(|s| {
-                s.split(',')
-                    .map(|h| h.trim().to_string())
-                    .filter(|h| !h.is_empty())
-                    .collect()
-            })
+            .map(|s| s.split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect())
             .unwrap_or_default();
 
         Self {
@@ -145,7 +140,6 @@ impl NetworkClient {
         self
     }
 
-
     /// Perform a GET request with automatic retry
     ///
     /// Uses exponential backoff (1s, 2s, 4s) for transient failures.
@@ -181,7 +175,7 @@ impl NetworkClient {
         // In a real implementation, this would use reqwest or similar HTTP client
         // For now, we simulate the request behavior
         let _ = timeout; // Would be used with actual HTTP client
-        
+
         // Placeholder: In production, this would make actual HTTP requests
         // using reqwest with the configured proxy and timeout
         Err(DxError::Network {
@@ -204,9 +198,7 @@ impl NetworkClient {
 
         with_retry("download", max_retries, || {
             let dest = dest.clone();
-            async move {
-                Self::perform_download(url, &dest).await
-            }
+            async move { Self::perform_download(url, &dest).await }
         })
         .await
     }
@@ -241,7 +233,7 @@ impl NetworkClient {
         // 2. Use Range header to resume from last byte
         // 3. Stream response to file
         // 4. Report progress via callback
-        
+
         Err(DxError::Network {
             message: format!("HTTP client not configured for download: {}", url),
         })
@@ -253,14 +245,17 @@ impl NetworkClient {
     /// Requirement 3.7, 11.4: Detect offline mode
     pub fn is_offline() -> bool {
         // Check for explicit offline mode environment variable
-        if env::var("DX_OFFLINE").map(|v| v == "1" || v.to_lowercase() == "true").unwrap_or(false) {
+        if env::var("DX_OFFLINE")
+            .map(|v| v == "1" || v.to_lowercase() == "true")
+            .unwrap_or(false)
+        {
             return true;
         }
 
         // Try to detect network availability
         // This is a simple heuristic - in production, we might try to
         // connect to a known endpoint or check system network status
-        
+
         #[cfg(target_os = "linux")]
         {
             // On Linux, check if we have any non-loopback interfaces up
@@ -306,7 +301,6 @@ impl NetworkClient {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════
 //  TESTS
 // ═══════════════════════════════════════════════════════════════════════════
@@ -334,7 +328,11 @@ mod tests {
         let config = ProxyConfig {
             http_proxy: Some("http://proxy.example.com:8080".to_string()),
             https_proxy: Some("https://secure-proxy.example.com:8443".to_string()),
-            no_proxy: vec!["localhost".to_string(), "127.0.0.1".to_string(), ".internal.com".to_string()],
+            no_proxy: vec![
+                "localhost".to_string(),
+                "127.0.0.1".to_string(),
+                ".internal.com".to_string(),
+            ],
         };
 
         assert_eq!(config.http_proxy, Some("http://proxy.example.com:8080".to_string()));
@@ -415,9 +413,7 @@ mod tests {
 
     #[test]
     fn test_network_client_builder() {
-        let client = NetworkClient::new()
-            .with_timeout(Duration::from_secs(60))
-            .with_max_retries(5);
+        let client = NetworkClient::new().with_timeout(Duration::from_secs(60)).with_max_retries(5);
 
         assert_eq!(client.timeout, Duration::from_secs(60));
         assert_eq!(client.max_retries, 5);
@@ -425,8 +421,14 @@ mod tests {
 
     #[test]
     fn test_extract_host() {
-        assert_eq!(NetworkClient::extract_host("https://example.com/path"), Some("example.com".to_string()));
-        assert_eq!(NetworkClient::extract_host("http://api.example.com:8080/v1"), Some("api.example.com".to_string()));
+        assert_eq!(
+            NetworkClient::extract_host("https://example.com/path"),
+            Some("example.com".to_string())
+        );
+        assert_eq!(
+            NetworkClient::extract_host("http://api.example.com:8080/v1"),
+            Some("api.example.com".to_string())
+        );
         assert_eq!(NetworkClient::extract_host("https://localhost"), Some("localhost".to_string()));
     }
 
@@ -452,7 +454,7 @@ mod tests {
             .map(|h| h.trim().to_string())
             .filter(|h| !h.is_empty())
             .collect();
-        
+
         assert_eq!(parsed, vec!["localhost", "127.0.0.1", ".internal.com"]);
     }
 
@@ -588,7 +590,7 @@ mod tests {
         ) {
             // Only test when hosts are different
             prop_assume!(host != other_host && !host.ends_with(&format!(".{}", other_host)));
-            
+
             let config = ProxyConfig {
                 http_proxy: Some("http://proxy:8080".to_string()),
                 https_proxy: None,

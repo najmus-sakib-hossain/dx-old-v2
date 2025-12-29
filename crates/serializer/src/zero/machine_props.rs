@@ -5,12 +5,14 @@
 
 #[cfg(test)]
 mod property_tests {
-    use proptest::prelude::*;
-    use crate::zero::slot::{DxZeroSlot, MAX_INLINE_SIZE, INLINE_MARKER, HEAP_MARKER};
+    use crate::error::{DX_MAGIC, DX_VERSION, DxError};
+    use crate::zero::compress::{
+        CompressionLevel, DxCompressed, StreamCompressor, StreamDecompressor,
+    };
     use crate::zero::mmap::{DxMmap, DxMmapBatch};
-    use crate::zero::compress::{DxCompressed, CompressionLevel, StreamCompressor, StreamDecompressor};
     use crate::zero::simd512::{dispatch, portable};
-    use crate::error::{DxError, DX_MAGIC, DX_VERSION};
+    use crate::zero::slot::{DxZeroSlot, HEAP_MARKER, INLINE_MARKER, MAX_INLINE_SIZE};
+    use proptest::prelude::*;
 
     // ========================================================================
     // Property 10: Machine Format String Storage
@@ -28,11 +30,11 @@ mod property_tests {
         #[test]
         fn prop_string_storage_inline_threshold(s in "[ -~]{0,30}") {
             let bytes = s.as_bytes();
-            
+
             if bytes.len() <= MAX_INLINE_SIZE {
                 // Should use inline storage
                 let slot = DxZeroSlot::inline_from_bytes(bytes).unwrap();
-                prop_assert_eq!(slot.data[15], INLINE_MARKER, 
+                prop_assert_eq!(slot.data[15], INLINE_MARKER,
                     "String of {} bytes should be inline (marker 0x00)", bytes.len());
                 prop_assert!(slot.is_inline());
                 prop_assert_eq!(slot.inline_len(), bytes.len());
@@ -82,13 +84,13 @@ mod property_tests {
         fn prop_invalid_magic_detected(byte0 in any::<u8>(), byte1 in any::<u8>()) {
             // Skip valid magic bytes
             prop_assume!(byte0 != DX_MAGIC[0] || byte1 != DX_MAGIC[1]);
-            
+
             let mut data = vec![byte0, byte1, DX_VERSION, 0x04];
             data.extend_from_slice(&[0u8; 28]); // Pad to minimum size
-            
+
             let mmap = DxMmap::from_bytes(data);
             let result = mmap.validate_header();
-            
+
             prop_assert!(result.is_err(), "Invalid magic should be rejected");
         }
 
@@ -97,10 +99,10 @@ mod property_tests {
         fn prop_valid_magic_accepted(_dummy in 0..1u8) {
             let mut data = vec![DX_MAGIC[0], DX_MAGIC[1], DX_VERSION, 0x04];
             data.extend_from_slice(&[0u8; 28]);
-            
+
             let mmap = DxMmap::from_bytes(data);
             let result = mmap.validate_header();
-            
+
             prop_assert!(result.is_ok(), "Valid magic should be accepted");
         }
 
@@ -109,10 +111,10 @@ mod property_tests {
         fn prop_unsupported_version_rejected(version in 2u8..=255u8) {
             let mut data = vec![DX_MAGIC[0], DX_MAGIC[1], version, 0x04];
             data.extend_from_slice(&[0u8; 28]);
-            
+
             let mmap = DxMmap::from_bytes(data);
             let result = mmap.validate_header();
-            
+
             prop_assert!(result.is_err(), "Unsupported version {} should be rejected", version);
         }
     }
@@ -134,7 +136,7 @@ mod property_tests {
             let data = vec![0u8; size];
             let mmap = DxMmap::from_bytes(data);
             let result = mmap.validate_header();
-            
+
             prop_assert!(result.is_err(), "Buffer of {} bytes should fail validation", size);
         }
 
@@ -142,11 +144,11 @@ mod property_tests {
         #[test]
         fn prop_buffer_error_includes_sizes(required in 1usize..1000, available in 0usize..1000) {
             prop_assume!(available < required);
-            
+
             let err = DxError::buffer_too_small(required, available);
             let msg = err.to_string();
-            
-            prop_assert!(msg.contains(&required.to_string()), 
+
+            prop_assert!(msg.contains(&required.to_string()),
                 "Error should contain required size {}", required);
             prop_assert!(msg.contains(&available.to_string()),
                 "Error should contain available size {}", available);
@@ -169,7 +171,7 @@ mod property_tests {
         fn prop_compression_round_trip(data in prop::collection::vec(any::<u8>(), 0..5000)) {
             let mut compressed = DxCompressed::compress(&data);
             let decompressed = compressed.decompress().unwrap();
-            
+
             prop_assert_eq!(decompressed, data.as_slice(),
                 "Decompressed data should match original");
         }
@@ -180,7 +182,7 @@ mod property_tests {
             for level in [CompressionLevel::Fast, CompressionLevel::Default, CompressionLevel::High] {
                 let mut compressed = DxCompressed::compress_level(&data, level);
                 let decompressed = compressed.decompress().unwrap();
-                
+
                 prop_assert_eq!(decompressed, data.as_slice(),
                     "Decompressed data should match original for level {:?}", level);
             }
@@ -193,16 +195,16 @@ mod property_tests {
         ) {
             let mut compressor = StreamCompressor::new(64);
             let mut original = Vec::new();
-            
+
             for chunk in &chunks {
                 compressor.write(chunk);
                 original.extend_from_slice(chunk);
             }
-            
+
             let compressed_chunks = compressor.finish();
             let mut decompressor = StreamDecompressor::new(compressed_chunks);
             let decompressed = decompressor.decompress_all().unwrap();
-            
+
             prop_assert_eq!(decompressed, original,
                 "Streaming decompressed data should match original");
         }
@@ -226,14 +228,14 @@ mod property_tests {
             // Use a pattern that repeats the same byte to trigger RLE compression
             let pattern: Vec<u8> = vec![b'A'; pattern_len];
             let data: Vec<u8> = pattern.iter().cycle().take(pattern_len * repeat_count).cloned().collect();
-            
+
             let compressed = DxCompressed::compress(&data);
             let ratio = compressed.ratio();
-            
+
             // Highly repetitive data (same byte repeated) should compress very well
             // The RLE compression encodes runs of 4+ identical bytes as 3 bytes
             prop_assert!(ratio < 0.6 || data.len() < 100,
-                "Highly repetitive data should achieve at least 40% reduction, got ratio {:.2} for {} bytes", 
+                "Highly repetitive data should achieve at least 40% reduction, got ratio {:.2} for {} bytes",
                 ratio, data.len());
         }
 
@@ -243,7 +245,7 @@ mod property_tests {
             let compressed = DxCompressed::compress(&data);
             let ratio = compressed.ratio();
             let savings = compressed.savings();
-            
+
             // savings = 1.0 - ratio
             let expected_savings = 1.0 - ratio;
             prop_assert!((savings - expected_savings).abs() < 0.0001,
@@ -267,7 +269,7 @@ mod property_tests {
         fn prop_simd_scalar_sum_u64_equivalence(values in prop::collection::vec(0u64..1000000, 0..500)) {
             let simd_sum = dispatch::sum_u64s(&values);
             let scalar_sum = portable::sum_u64s(&values);
-            
+
             prop_assert_eq!(simd_sum, scalar_sum,
                 "SIMD and scalar sum_u64s should produce identical results");
         }
@@ -277,7 +279,7 @@ mod property_tests {
         fn prop_simd_scalar_sum_u32_equivalence(values in prop::collection::vec(0u32..1000000, 0..500)) {
             let simd_sum = dispatch::sum_u32s(&values);
             let scalar_sum = portable::sum_u32s(&values);
-            
+
             prop_assert_eq!(simd_sum, scalar_sum,
                 "SIMD and scalar sum_u32s should produce identical results");
         }
@@ -290,7 +292,7 @@ mod property_tests {
         ) {
             let simd_eq = dispatch::eq_bytes(&a, &b);
             let scalar_eq = portable::eq_bytes(&a, &b);
-            
+
             prop_assert_eq!(simd_eq, scalar_eq,
                 "SIMD and scalar eq_bytes should produce identical results");
         }
@@ -303,7 +305,7 @@ mod property_tests {
         ) {
             let simd_result = dispatch::find_byte(&haystack, needle);
             let scalar_result = portable::find_byte(&haystack, needle);
-            
+
             prop_assert_eq!(simd_result, scalar_result,
                 "SIMD and scalar find_byte should produce identical results");
         }
@@ -324,7 +326,7 @@ mod property_tests {
         #[test]
         fn prop_mmap_data_access_equivalence(data in prop::collection::vec(any::<u8>(), 4..500)) {
             let mmap = DxMmap::from_bytes(data.clone());
-            
+
             // Verify all bytes are accessible and match
             prop_assert_eq!(mmap.as_bytes(), data.as_slice(),
                 "Mmap data should match original bytes");
@@ -340,10 +342,10 @@ mod property_tests {
             len in 1usize..10
         ) {
             prop_assume!(offset + len <= data.len());
-            
+
             let mmap = DxMmap::from_bytes(data.clone());
             let slice = mmap.get_slice(offset, len);
-            
+
             prop_assert!(slice.is_some(), "Valid slice should be accessible");
             prop_assert_eq!(slice.unwrap(), &data[offset..offset + len],
                 "Mmap slice should match original data slice");
@@ -371,28 +373,28 @@ mod property_tests {
             let header_size = 4;
             let total_size = header_size + (record_count * record_size);
             let mut data = vec![0u8; total_size];
-            
+
             // Write header
             data[0] = DX_MAGIC[0];
             data[1] = DX_MAGIC[1];
             data[2] = DX_VERSION;
             data[3] = 0x04;
-            
+
             // Write record IDs
             for i in 0..record_count {
                 let offset = header_size + (i * record_size);
                 let id = (i as u64) * 100;
                 data[offset..offset + 8].copy_from_slice(&id.to_le_bytes());
             }
-            
+
             let mmap = DxMmap::from_bytes(data);
             let batch = DxMmapBatch::new(&mmap, record_size, record_count, header_size);
-            
+
             // Verify iteration yields correct count
             let collected: Vec<_> = batch.iter().collect();
             prop_assert_eq!(collected.len(), record_count,
                 "Batch iteration should yield exactly {} records", record_count);
-            
+
             // Verify each record has correct data
             for (i, reader) in collected.iter().enumerate() {
                 let expected_id = (i as u64) * 100;
@@ -409,32 +411,32 @@ mod property_tests {
             target_index in 0usize..10
         ) {
             prop_assume!(target_index < record_count);
-            
+
             let record_size = 16;
             let header_size = 4;
             let total_size = header_size + (record_count * record_size);
             let mut data = vec![0u8; total_size];
-            
+
             // Write header
             data[0] = DX_MAGIC[0];
             data[1] = DX_MAGIC[1];
             data[2] = DX_VERSION;
             data[3] = 0x04;
-            
+
             // Write unique values to each record
             for i in 0..record_count {
                 let offset = header_size + (i * record_size);
                 let value = (i as u64) * 1000 + 42;
                 data[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
             }
-            
+
             let mmap = DxMmap::from_bytes(data);
             let batch = DxMmapBatch::new(&mmap, record_size, record_count, header_size);
-            
+
             let reader = batch.get(target_index).unwrap();
             let expected_value = (target_index as u64) * 1000 + 42;
             let actual_value = reader.read_u64::<0>();
-            
+
             prop_assert_eq!(actual_value, expected_value,
                 "Record at index {} should have value {}", target_index, expected_value);
         }
@@ -475,7 +477,7 @@ mod property_tests {
         let compressed = DxCompressed::compress(original);
         let wire = compressed.to_wire();
         let restored = DxCompressed::from_wire(&wire).unwrap();
-        
+
         assert_eq!(restored.original_size(), original.len());
         assert_eq!(restored.compressed_size(), compressed.compressed_size());
     }

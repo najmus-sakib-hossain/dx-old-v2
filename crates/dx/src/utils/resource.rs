@@ -101,21 +101,20 @@ impl ResourceManager {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        
+
         let filename = format!("{}_{}.tmp", prefix, timestamp);
         let path = temp_dir.join(filename);
-        
+
         // Create the file
         std::fs::File::create(&path).map_err(|e| DxError::Io {
             message: format!("Failed to create temp file: {}", e),
         })?;
-        
+
         // Register for cleanup
         self.register_temp_file(path.clone());
-        
+
         Ok(path)
     }
-
 
     /// Spawn a child process with limit enforcement
     ///
@@ -128,17 +127,17 @@ impl ResourceManager {
         let _permit = self.process_semaphore.acquire().await.map_err(|_| DxError::Internal {
             message: "Process semaphore closed".to_string(),
         })?;
-        
+
         // Spawn the process
         let child = cmd.spawn().map_err(|e| DxError::Io {
             message: format!("Failed to spawn process: {}", e),
         })?;
-        
+
         // Track the process ID
         if let Ok(mut processes) = self.child_processes.lock() {
             processes.push(child.id());
         }
-        
+
         Ok(child)
     }
 
@@ -148,24 +147,24 @@ impl ResourceManager {
     pub fn try_spawn(&self, cmd: &mut Command) -> Result<Option<Child>, DxError> {
         // Try to acquire permit without blocking
         let permit = self.process_semaphore.try_acquire();
-        
+
         if permit.is_err() {
             return Ok(None);
         }
-        
+
         // Spawn the process
         let child = cmd.spawn().map_err(|e| DxError::Io {
             message: format!("Failed to spawn process: {}", e),
         })?;
-        
+
         // Track the process ID
         if let Ok(mut processes) = self.child_processes.lock() {
             processes.push(child.id());
         }
-        
+
         // Forget the permit so it's not released until the process completes
         std::mem::forget(permit);
-        
+
         Ok(Some(child))
     }
 
@@ -177,25 +176,25 @@ impl ResourceManager {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            
+
             // Get filesystem stats using statvfs
             let metadata = std::fs::metadata(path).map_err(|e| DxError::Io {
                 message: format!("Failed to get path metadata: {}", e),
             })?;
-            
+
             // On Unix, we need to use statvfs which isn't directly available in std
             // For now, return a placeholder that indicates we can't determine space
             let _ = metadata.dev();
-            
+
             // Use a simple heuristic: check if we can write a small file
             Ok(u64::MAX) // Placeholder - actual implementation would use libc::statvfs
         }
-        
+
         #[cfg(windows)]
         {
             use std::ffi::OsStr;
             use std::os::windows::ffi::OsStrExt;
-            
+
             // Get the root of the path
             let path_str = path.to_string_lossy();
             let root = if path_str.len() >= 3 && path_str.chars().nth(1) == Some(':') {
@@ -203,17 +202,15 @@ impl ResourceManager {
             } else {
                 "C:\\".to_string()
             };
-            
+
             // Convert to wide string
-            let wide: Vec<u16> = OsStr::new(&root)
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
-            
+            let wide: Vec<u16> =
+                OsStr::new(&root).encode_wide().chain(std::iter::once(0)).collect();
+
             let mut free_bytes: u64 = 0;
             let mut total_bytes: u64 = 0;
             let mut total_free_bytes: u64 = 0;
-            
+
             // SAFETY: Calling Windows API with valid pointers
             let result = unsafe {
                 winapi::um::fileapi::GetDiskFreeSpaceExW(
@@ -223,16 +220,16 @@ impl ResourceManager {
                     &mut total_free_bytes as *mut u64 as *mut _,
                 )
             };
-            
+
             if result == 0 {
                 return Err(DxError::Io {
                     message: "Failed to get disk space".to_string(),
                 });
             }
-            
+
             Ok(free_bytes)
         }
-        
+
         #[cfg(not(any(unix, windows)))]
         {
             let _ = path;
@@ -272,7 +269,7 @@ impl ResourceManager {
                 let _ = std::fs::remove_file(&path);
             }
         }
-        
+
         // Terminate child processes
         self.terminate_children_sync();
     }
@@ -300,15 +297,15 @@ impl ResourceManager {
     #[cfg(unix)]
     fn terminate_process(pid: u32) {
         use std::os::unix::process::CommandExt;
-        
+
         // Send SIGTERM
         unsafe {
             libc::kill(pid as i32, libc::SIGTERM);
         }
-        
+
         // Wait briefly for graceful shutdown
         std::thread::sleep(Duration::from_millis(100));
-        
+
         // Check if still running and send SIGKILL if necessary
         unsafe {
             // kill with signal 0 checks if process exists
@@ -322,7 +319,7 @@ impl ResourceManager {
     fn terminate_process(pid: u32) {
         use winapi::um::processthreadsapi::{OpenProcess, TerminateProcess};
         use winapi::um::winnt::PROCESS_TERMINATE;
-        
+
         // SAFETY: Calling Windows API with valid parameters
         unsafe {
             let handle = OpenProcess(PROCESS_TERMINATE, 0, pid);
@@ -360,7 +357,6 @@ impl Drop for ResourceManager {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════
 //  TESTS
 // ═══════════════════════════════════════════════════════════════════════════
@@ -393,10 +389,10 @@ mod tests {
     fn test_register_temp_file() {
         let rm = ResourceManager::new(4);
         assert_eq!(rm.temp_file_count(), 0);
-        
+
         rm.register_temp_file(PathBuf::from("/tmp/test1.tmp"));
         assert_eq!(rm.temp_file_count(), 1);
-        
+
         rm.register_temp_file(PathBuf::from("/tmp/test2.tmp"));
         assert_eq!(rm.temp_file_count(), 2);
     }
@@ -404,11 +400,11 @@ mod tests {
     #[test]
     fn test_create_temp_file() {
         let rm = ResourceManager::new(4);
-        
+
         let path = rm.create_temp_file("test").expect("Should create temp file");
         assert!(path.exists());
         assert_eq!(rm.temp_file_count(), 1);
-        
+
         // Cleanup
         let _ = std::fs::remove_file(&path);
     }
@@ -417,10 +413,10 @@ mod tests {
     fn test_unregister_temp_file() {
         let rm = ResourceManager::new(4);
         let path = PathBuf::from("/tmp/test_unregister.tmp");
-        
+
         rm.register_temp_file(path.clone());
         assert_eq!(rm.temp_file_count(), 1);
-        
+
         rm.unregister_temp_file(&path);
         assert_eq!(rm.temp_file_count(), 0);
     }
@@ -428,17 +424,17 @@ mod tests {
     #[test]
     fn test_cleanup_removes_temp_files() {
         let rm = ResourceManager::new(4);
-        
+
         // Create actual temp files
         let path1 = rm.create_temp_file("cleanup_test1").expect("Should create temp file");
         let path2 = rm.create_temp_file("cleanup_test2").expect("Should create temp file");
-        
+
         assert!(path1.exists());
         assert!(path2.exists());
         assert_eq!(rm.temp_file_count(), 2);
-        
+
         rm.cleanup();
-        
+
         assert!(!path1.exists());
         assert!(!path2.exists());
         assert_eq!(rm.temp_file_count(), 0);
@@ -449,7 +445,7 @@ mod tests {
         // Check disk space on current directory
         let result = ResourceManager::check_disk_space(Path::new("."));
         assert!(result.is_ok());
-        
+
         let space = result.unwrap();
         // Should have some space available
         assert!(space > 0);
@@ -466,10 +462,10 @@ mod tests {
     #[tokio::test]
     async fn test_spawn_limited_respects_limit() {
         let rm = ResourceManager::new(2);
-        
+
         // Initially should have 2 slots
         assert_eq!(rm.available_slots(), 2);
-        
+
         // After spawning, should track the process
         // Note: We can't easily test the actual spawning without a real command
         // but we can test the semaphore behavior
@@ -478,10 +474,10 @@ mod tests {
     #[test]
     fn test_try_spawn_returns_none_when_full() {
         let rm = ResourceManager::new(0); // No slots available
-        
+
         let mut cmd = Command::new("echo");
         cmd.arg("test");
-        
+
         let result = rm.try_spawn(&mut cmd);
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -503,14 +499,14 @@ mod tests {
         #[test]
         fn prop_process_limit_enforced(max_processes in 1usize..10) {
             let rm = ResourceManager::new(max_processes);
-            
+
             // Available slots should equal max_processes initially
             prop_assert_eq!(
                 rm.available_slots(),
                 max_processes,
                 "Initial available slots should equal max_processes"
             );
-            
+
             // Max processes should be stored correctly
             prop_assert_eq!(
                 rm.max_processes(),
@@ -522,12 +518,12 @@ mod tests {
         #[test]
         fn prop_temp_file_tracking(num_files in 0usize..20) {
             let rm = ResourceManager::new(4);
-            
+
             // Register files
             for i in 0..num_files {
                 rm.register_temp_file(PathBuf::from(format!("/tmp/test_{}.tmp", i)));
             }
-            
+
             // Count should match
             prop_assert_eq!(
                 rm.temp_file_count(),
@@ -539,17 +535,17 @@ mod tests {
         #[test]
         fn prop_cleanup_clears_all_tracked_files(num_files in 0usize..10) {
             let rm = ResourceManager::new(4);
-            
+
             // Register files (not actual files, just paths)
             for i in 0..num_files {
                 rm.register_temp_file(PathBuf::from(format!("/nonexistent/test_{}.tmp", i)));
             }
-            
+
             prop_assert_eq!(rm.temp_file_count(), num_files);
-            
+
             // Cleanup should clear the list
             rm.cleanup();
-            
+
             prop_assert_eq!(
                 rm.temp_file_count(),
                 0,
@@ -563,23 +559,23 @@ mod tests {
             remove_index in 0usize..10
         ) {
             prop_assume!(remove_index < num_files);
-            
+
             let rm = ResourceManager::new(4);
-            
+
             // Register files
             let paths: Vec<PathBuf> = (0..num_files)
                 .map(|i| PathBuf::from(format!("/tmp/test_{}.tmp", i)))
                 .collect();
-            
+
             for path in &paths {
                 rm.register_temp_file(path.clone());
             }
-            
+
             prop_assert_eq!(rm.temp_file_count(), num_files);
-            
+
             // Unregister one file
             rm.unregister_temp_file(&paths[remove_index]);
-            
+
             prop_assert_eq!(
                 rm.temp_file_count(),
                 num_files - 1,
@@ -590,7 +586,7 @@ mod tests {
         #[test]
         fn prop_semaphore_permits_match_max(max_processes in 1usize..20) {
             let rm = ResourceManager::new(max_processes);
-            
+
             // Available permits should match max_processes
             prop_assert_eq!(
                 rm.available_slots(),
@@ -605,20 +601,20 @@ mod tests {
     async fn test_concurrent_spawn_limit() {
         let rm = Arc::new(ResourceManager::new(2));
         let counter = Arc::new(AtomicUsize::new(0));
-        
+
         // Try to acquire all permits
         let permit1 = rm.process_semaphore.try_acquire();
         assert!(permit1.is_ok());
         counter.fetch_add(1, Ordering::SeqCst);
-        
+
         let permit2 = rm.process_semaphore.try_acquire();
         assert!(permit2.is_ok());
         counter.fetch_add(1, Ordering::SeqCst);
-        
+
         // Third should fail (no permits available)
         let permit3 = rm.process_semaphore.try_acquire();
         assert!(permit3.is_err());
-        
+
         // Counter should be 2 (only 2 permits acquired)
         assert_eq!(counter.load(Ordering::SeqCst), 2);
     }

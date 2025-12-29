@@ -268,7 +268,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
         let pb = pb_download.clone();
 
         tokio::spawn(async move {
-            let mut downloaded: Vec<(String, String, PathBuf, bool)> = Vec::new();
+            let mut _downloaded: Vec<(String, String, PathBuf, bool)> = Vec::new();
             let mut in_flight = FuturesUnordered::new();
             let mut total = 0;
             let mut done = 0;
@@ -341,7 +341,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
     }
 
     // Wait for tasks
-    let (resolved_packages, download_count) =
+    let (resolved_packages, _download_count) =
         tokio::try_join!(async { resolver_handle.await? }, async { downloader_handle.await? })?;
 
     let resolve_time = resolve_start.elapsed();
@@ -351,7 +351,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
     let install_start = Instant::now();
 
     // Three-tier installation with binary cache checking
-    let conversion_jobs = install_packages_threetier(&packages, &cache_dir, &binary_dir)
+    let _conversion_jobs = install_packages_threetier(&packages, &cache_dir, &binary_dir)
         .await
         .context("Failed to install packages")?;
 
@@ -431,7 +431,7 @@ async fn stream_resolve(
 async fn install_packages_threetier(
     packages: &[(String, String, PathBuf, bool)],
     cache_dir: &PathBuf,
-    binary_dir: &PathBuf,
+    _binary_dir: &PathBuf,
 ) -> Result<Vec<ConversionJob>> {
     let node_modules = std::env::current_dir()?.join("node_modules");
     tokio::fs::create_dir_all(&node_modules).await?;
@@ -550,6 +550,7 @@ async fn hardlink_directory(source: &PathBuf, target: &PathBuf) -> Result<()> {
 }
 
 /// Install from binary cache (Optimized I/O)
+#[allow(dead_code)]
 async fn install_from_binary(binary_path: &PathBuf, target_dir: &PathBuf) -> Result<()> {
     let binary_path = binary_path.clone();
     let target_dir = target_dir.clone();
@@ -695,13 +696,14 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
 }
 
 /// Convert packages to binary format in parallel
+#[allow(dead_code)]
 async fn convert_packages_parallel(jobs: Vec<ConversionJob>, binary_dir: &PathBuf) -> Result<()> {
     use futures::stream::{self, StreamExt};
 
     let converter = dx_pkg_converter::PackageConverter::new();
 
     // Convert up to 8 packages concurrently
-    let results: Vec<_> = stream::iter(jobs)
+    let results: Vec<Result<PathBuf>> = stream::iter(jobs)
         .map(|job| {
             let converter = converter.clone();
             let binary_dir = binary_dir.clone();
@@ -795,6 +797,7 @@ fn get_cache_dir() -> PathBuf {
 
 /// Simplified package.json structure
 #[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
 struct PackageJson {
     pub name: Option<String>,
     pub version: Option<String>,

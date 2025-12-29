@@ -163,6 +163,7 @@ fn run_script_command(cmd: &str, args: &[String], cwd: &Path, verbose: bool) -> 
 }
 
 /// List available scripts
+#[allow(dead_code)]
 pub async fn list_scripts(verbose: bool) -> Result<()> {
     let cwd = std::env::current_dir()?;
     let pkg_json_path = find_package_json(&cwd)?;

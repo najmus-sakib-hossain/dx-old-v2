@@ -64,7 +64,6 @@ impl PatternKey {
     }
 }
 
-
 /// A cluster of similar patterns grouped together.
 #[derive(Debug, Clone)]
 pub struct PatternCluster {
@@ -230,7 +229,6 @@ impl<'a> Iterator for ClassAttributeIterator<'a> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,9 +289,11 @@ mod tests {
 
         let patterns = detector.get_groupable_patterns();
         // "flex items-center" appears 3 times (in all three divs)
-        assert!(patterns.iter().any(|(p, c)| {
-            p.classes() == &["flex", "items-center"] && *c >= 2
-        }));
+        assert!(
+            patterns
+                .iter()
+                .any(|(p, c)| { p.classes() == &["flex", "items-center"] && *c >= 2 })
+        );
     }
 
     #[test]
@@ -330,7 +330,6 @@ mod tests {
         assert_eq!(attrs[1], "bg-white");
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests {

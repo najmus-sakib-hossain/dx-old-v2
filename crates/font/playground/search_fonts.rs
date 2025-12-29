@@ -6,7 +6,7 @@
 //! Run with: cargo run --example search_fonts
 
 use anyhow::Result;
-use dx_font::cdn::{get_popular_font_cdn_urls, CdnUrlGenerator};
+use dx_font::cdn::{CdnUrlGenerator, get_popular_font_cdn_urls};
 use dx_font::search::FontSearch;
 use std::time::Instant;
 

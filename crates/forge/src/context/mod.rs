@@ -7,7 +7,7 @@ use anyhow::Result;
 use std::path::Path;
 
 pub use annotations::Annotation;
-pub use traffic_branch::{apply_update, ComponentStateManager, TrafficBranch, UpdateResult};
+pub use traffic_branch::{ComponentStateManager, TrafficBranch, UpdateResult, apply_update};
 
 use crate::crdt::{Anchor, Position};
 use crate::storage::Database;

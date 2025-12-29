@@ -2,7 +2,7 @@
 ///
 /// Shows that DX can convert:
 /// Machine → Human → Machine (lossless)
-use serializer::{format_human, format_machine, Mappings};
+use serializer::{Mappings, format_human, format_machine};
 
 fn main() {
     println!("╔════════════════════════════════════════════════════════════╗");

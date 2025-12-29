@@ -49,7 +49,6 @@ pub struct IconSet {
     pub icons: Vec<Icon>,
 }
 
-
 /// Author information for an icon set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Author {
@@ -213,10 +212,10 @@ mod tests {
     fn test_iconset_add_icon() {
         let info = IconSetInfo::new("Test Icons", 24);
         let mut set = IconSet::new("test", info);
-        
+
         set.add_icon(Icon::new("icon1", "<path/>"));
         set.add_icon(Icon::new("icon2", "<circle/>"));
-        
+
         assert_eq!(set.icons.len(), 2);
         assert_eq!(set.info.total, 2);
     }

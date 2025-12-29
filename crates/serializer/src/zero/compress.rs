@@ -8,8 +8,7 @@
 use super::types::{DxZeroError, Result};
 
 /// Compression level for LZ4
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CompressionLevel {
     /// Fastest compression, larger output (default)
     #[default]
@@ -19,7 +18,6 @@ pub enum CompressionLevel {
     /// Maximum compression, slower
     High,
 }
-
 
 /// Compressed DX-Zero buffer
 ///
@@ -334,8 +332,7 @@ impl StreamCompressor {
 
     /// Get total compressed size
     pub fn total_compressed_size(&self) -> usize {
-        self.chunks.iter().map(|c| c.compressed_size()).sum::<usize>()
-            + self.buffer.len() // Current uncompressed buffer
+        self.chunks.iter().map(|c| c.compressed_size()).sum::<usize>() + self.buffer.len() // Current uncompressed buffer
     }
 }
 

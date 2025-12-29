@@ -113,9 +113,9 @@ pub trait Reactor: Send + Sync + 'static {
     ///
     /// # Returns
     /// The HTTP response
-    fn http_post<'a>(&'a self, url: &'a str, body: &'a [u8]) -> BoxFuture<'a, io::Result<Response>>;
+    fn http_post<'a>(&'a self, url: &'a str, body: &'a [u8])
+    -> BoxFuture<'a, io::Result<Response>>;
 }
-
 
 #[cfg(test)]
 mod tests {

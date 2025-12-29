@@ -4,17 +4,17 @@
 //! Also provides WebSocket server for VS Code extension integration.
 
 use crate::daemon::{DaemonEvent, DaemonState};
-use crate::tools::{ToolRegistry, ToolStatus};
 use crate::dx_cache::DxToolId;
+use crate::tools::{ToolRegistry, ToolStatus};
 use anyhow::Result;
+use futures::{SinkExt, StreamExt};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::broadcast;
-use futures::{SinkExt, StreamExt};
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite;
 
@@ -220,26 +220,26 @@ impl FileChangeTracker {
             max_changes: 100,
         }
     }
-    
+
     /// Track a file change and compute diff
     fn track_change(&mut self, path: &str, change_type: &str) -> TrackedFileChange {
         let diff = self.compute_diff(path, change_type);
-        
+
         let change = TrackedFileChange {
             path: path.to_string(),
             change_type: change_type.to_string(),
             timestamp: chrono::Utc::now().to_rfc3339(),
             diff,
         };
-        
+
         // Add to front of list
         self.changes.insert(0, change.clone());
-        
+
         // Trim to max size
         if self.changes.len() > self.max_changes {
             self.changes.truncate(self.max_changes);
         }
-        
+
         // Update cache with new content
         if change_type != "deleted" {
             if let Ok(content) = std::fs::read_to_string(path) {
@@ -248,14 +248,14 @@ impl FileChangeTracker {
         } else {
             self.file_cache.remove(path);
         }
-        
+
         change
     }
-    
+
     /// Compute diff between cached and current file content
     fn compute_diff(&self, path: &str, change_type: &str) -> Option<FileDiff> {
         use similar::{ChangeTag, TextDiff};
-        
+
         if change_type == "deleted" {
             // For deleted files, show all lines as deletions
             if let Some(old_content) = self.file_cache.get(path) {
@@ -268,16 +268,19 @@ impl FileChangeTracker {
                         old_lines: lines,
                         new_start: 0,
                         new_lines: 0,
-                        content: format!("-{}", old_content.lines().take(10).collect::<Vec<_>>().join("\n-")),
+                        content: format!(
+                            "-{}",
+                            old_content.lines().take(10).collect::<Vec<_>>().join("\n-")
+                        ),
                     }],
                 });
             }
             return None;
         }
-        
+
         // Read current file content
         let new_content = std::fs::read_to_string(path).ok()?;
-        
+
         if change_type == "created" {
             // For new files, show all lines as additions
             let lines = new_content.lines().count() as u32;
@@ -289,15 +292,18 @@ impl FileChangeTracker {
                     old_lines: 0,
                     new_start: 1,
                     new_lines: lines,
-                    content: format!("+{}", new_content.lines().take(10).collect::<Vec<_>>().join("\n+")),
+                    content: format!(
+                        "+{}",
+                        new_content.lines().take(10).collect::<Vec<_>>().join("\n+")
+                    ),
                 }],
             });
         }
-        
+
         // For modified files, compute actual diff
         let old_content = self.file_cache.get(path).map(|s| s.as_str()).unwrap_or("");
         let diff = TextDiff::from_lines(old_content, &new_content);
-        
+
         let mut additions = 0u32;
         let mut deletions = 0u32;
         let mut hunks = Vec::new();
@@ -307,7 +313,7 @@ impl FileChangeTracker {
         let mut hunk_old_lines = 0u32;
         let mut hunk_new_lines = 0u32;
         let mut in_hunk = false;
-        
+
         for (idx, change) in diff.iter_all_changes().enumerate() {
             match change.tag() {
                 ChangeTag::Delete => {
@@ -348,7 +354,7 @@ impl FileChangeTracker {
                 }
             }
         }
-        
+
         // Don't forget the last hunk
         if in_hunk && !current_hunk_content.is_empty() {
             hunks.push(DiffHunk {
@@ -359,22 +365,22 @@ impl FileChangeTracker {
                 content: current_hunk_content,
             });
         }
-        
+
         // Limit hunks to first 5 for performance
         hunks.truncate(5);
-        
+
         Some(FileDiff {
             additions,
             deletions,
             hunks,
         })
     }
-    
+
     /// Get recent changes
     fn get_changes(&self) -> &[TrackedFileChange] {
         &self.changes
     }
-    
+
     /// Clear all tracked changes
     fn clear(&mut self) {
         self.changes.clear();
@@ -413,7 +419,7 @@ impl DaemonServer {
     /// Create a new daemon server
     pub fn new() -> Self {
         let (event_tx, _) = broadcast::channel(1000);
-        
+
         Self {
             tool_registry: Arc::new(ToolRegistry::with_dummy_tools()),
             shutdown: Arc::new(AtomicBool::new(false)),
@@ -475,16 +481,19 @@ impl DaemonServer {
     pub async fn start(&self) -> Result<()> {
         *self.state.write() = DaemonState::Starting;
         self.stats.write().uptime_start = Some(std::time::Instant::now());
-        
+
         // Write PID file
         Self::write_pid_file()?;
 
         let ws_port = Self::ws_port();
-        
+
         println!("╔══════════════════════════════════════════════════════════════╗");
         println!("║        ⚔️  FORGE DAEMON SERVER - Binary Dawn Edition          ║");
         println!("╠══════════════════════════════════════════════════════════════╣");
-        println!("║  Tools Registered: {}                                         ║", self.tool_registry.count());
+        println!(
+            "║  Tools Registered: {}                                         ║",
+            self.tool_registry.count()
+        );
         println!("║  WebSocket Port: {}                                        ║", ws_port);
         println!("╚══════════════════════════════════════════════════════════════╝");
 
@@ -511,13 +520,13 @@ impl DaemonServer {
     #[cfg(unix)]
     async fn start_unix_server(&self) -> Result<()> {
         let socket_path = Self::socket_path();
-        
+
         // Remove existing socket
         let _ = std::fs::remove_file(&socket_path);
-        
+
         let listener = UnixListener::bind(&socket_path)?;
         println!("🔌 IPC Server listening on: {}", socket_path.display());
-        
+
         *self.state.write() = DaemonState::Running;
 
         loop {
@@ -551,7 +560,7 @@ impl DaemonServer {
         let _ = std::fs::remove_file(&socket_path);
         Self::remove_pid_file();
         *self.state.write() = DaemonState::Stopped;
-        
+
         Ok(())
     }
 
@@ -559,10 +568,10 @@ impl DaemonServer {
     async fn start_tcp_server(&self) -> Result<()> {
         let port = Self::ipc_port();
         let addr = format!("127.0.0.1:{}", port);
-        
+
         let listener = TcpListener::bind(&addr).await?;
         println!("🔌 IPC Server listening on: {}", addr);
-        
+
         *self.state.write() = DaemonState::Running;
 
         loop {
@@ -594,7 +603,7 @@ impl DaemonServer {
 
         Self::remove_pid_file();
         *self.state.write() = DaemonState::Stopped;
-        
+
         Ok(())
     }
 
@@ -766,7 +775,7 @@ impl DaemonServerHandler {
 
     fn handle_command(&self, line: &str) -> IpcResponse {
         let cmd: Result<IpcCommand, _> = serde_json::from_str(line.trim());
-        
+
         match cmd {
             Ok(command) => self.execute_command(command),
             Err(e) => IpcResponse::Error {
@@ -778,13 +787,11 @@ impl DaemonServerHandler {
     fn execute_command(&self, cmd: IpcCommand) -> IpcResponse {
         match cmd {
             IpcCommand::Ping => IpcResponse::Pong,
-            
+
             IpcCommand::GetStatus => {
                 let stats = self.stats.read();
-                let uptime = stats.uptime_start
-                    .map(|s| s.elapsed().as_secs())
-                    .unwrap_or(0);
-                
+                let uptime = stats.uptime_start.map(|s| s.elapsed().as_secs()).unwrap_or(0);
+
                 IpcResponse::Status(StatusResponse {
                     state: format!("{:?}", *self.state.read()),
                     uptime_seconds: uptime,
@@ -797,7 +804,7 @@ impl DaemonServerHandler {
                     fs_events: stats.fs_events,
                 })
             }
-            
+
             IpcCommand::ListTools => {
                 let tools = self.tool_registry.list();
                 let tool_responses: Vec<ToolInfoResponse> = tools
@@ -813,17 +820,21 @@ impl DaemonServerHandler {
                         error_count: t.error_count,
                     })
                     .collect();
-                
-                IpcResponse::ToolList { tools: tool_responses }
+
+                IpcResponse::ToolList {
+                    tools: tool_responses,
+                }
             }
-            
+
             IpcCommand::RunTool { name, args: _ } => {
                 // Find tool by name
                 let tool_id = match name.to_lowercase().as_str() {
                     "bundler" | "dx-bundler" => Some(DxToolId::Bundler),
                     "style" | "dx-style" => Some(DxToolId::Style),
                     "test-runner" | "dx-test-runner" | "test" => Some(DxToolId::Test),
-                    "package-manager" | "dx-package-manager" | "node-modules" => Some(DxToolId::NodeModules),
+                    "package-manager" | "dx-package-manager" | "node-modules" => {
+                        Some(DxToolId::NodeModules)
+                    }
                     "serializer" | "dx-serializer" => Some(DxToolId::Serializer),
                     "www" | "dx-www" => Some(DxToolId::Www),
                     _ => None,
@@ -832,14 +843,14 @@ impl DaemonServerHandler {
                 match tool_id {
                     Some(id) => {
                         self.tool_registry.set_status(id, ToolStatus::Running);
-                        
+
                         // Simulate execution (dummy tools)
                         std::thread::sleep(std::time::Duration::from_millis(100));
-                        
+
                         self.tool_registry.record_execution(id, true);
                         self.tool_registry.set_status(id, ToolStatus::Ready);
                         self.stats.write().tools_executed += 1;
-                        
+
                         IpcResponse::ToolResult(ToolResultResponse {
                             success: true,
                             warm_start: true,
@@ -854,7 +865,7 @@ impl DaemonServerHandler {
                     },
                 }
             }
-            
+
             IpcCommand::EnableTool { name } => {
                 let tool_id = self.parse_tool_name(&name);
                 match tool_id {
@@ -867,7 +878,7 @@ impl DaemonServerHandler {
                     },
                 }
             }
-            
+
             IpcCommand::DisableTool { name } => {
                 let tool_id = self.parse_tool_name(&name);
                 match tool_id {
@@ -880,25 +891,29 @@ impl DaemonServerHandler {
                     },
                 }
             }
-            
+
             IpcCommand::GetBranchStatus => {
                 let state = self.branch_state.read();
                 IpcResponse::BranchStatus(BranchStatusResponse {
                     current_color: format!("{:?}", state.current_color),
-                    pending_changes: state.pending_changes.iter().map(|c| PendingChangeResponse {
-                        id: c.id.clone(),
-                        path: c.path.clone(),
-                        change_type: c.change_type.clone(),
-                        color: format!("{:?}", c.color),
-                        timestamp: c.timestamp.to_rfc3339(),
-                        tool: c.tool.clone(),
-                    }).collect(),
+                    pending_changes: state
+                        .pending_changes
+                        .iter()
+                        .map(|c| PendingChangeResponse {
+                            id: c.id.clone(),
+                            path: c.path.clone(),
+                            change_type: c.change_type.clone(),
+                            color: format!("{:?}", c.color),
+                            timestamp: c.timestamp.to_rfc3339(),
+                            tool: c.tool.clone(),
+                        })
+                        .collect(),
                     auto_approved: state.auto_approved,
                     manual_approved: state.manual_approved,
                     rejected: state.rejected,
                 })
             }
-            
+
             IpcCommand::ApproveChange { id } => {
                 let mut state = self.branch_state.write();
                 if let Some(pos) = state.pending_changes.iter().position(|c| c.id == id) {
@@ -917,7 +932,7 @@ impl DaemonServerHandler {
                     }
                 }
             }
-            
+
             IpcCommand::ApproveAllPending => {
                 let mut state = self.branch_state.write();
                 let count = state.pending_changes.len();
@@ -933,7 +948,7 @@ impl DaemonServerHandler {
                 state.manual_approved += count as u64;
                 IpcResponse::Count { count }
             }
-            
+
             IpcCommand::RejectChange { id } => {
                 let mut state = self.branch_state.write();
                 if let Some(pos) = state.pending_changes.iter().position(|c| c.id == id) {
@@ -952,7 +967,7 @@ impl DaemonServerHandler {
                     }
                 }
             }
-            
+
             IpcCommand::RejectAllPending => {
                 let mut state = self.branch_state.write();
                 let count = state.pending_changes.len();
@@ -968,18 +983,13 @@ impl DaemonServerHandler {
                 state.rejected += count as u64;
                 IpcResponse::Count { count }
             }
-            
+
             IpcCommand::GetBranchHistory { limit } => {
                 let state = self.branch_state.read();
-                let entries: Vec<_> = state.history
-                    .iter()
-                    .rev()
-                    .take(limit)
-                    .cloned()
-                    .collect();
+                let entries: Vec<_> = state.history.iter().rev().take(limit).cloned().collect();
                 IpcResponse::BranchHistory { entries }
             }
-            
+
             IpcCommand::GetFileChanges { limit } => {
                 let tracker = self.file_tracker.read();
                 let changes = tracker.get_changes();
@@ -987,51 +997,53 @@ impl DaemonServerHandler {
                 let changes: Vec<_> = changes.iter().take(limit).cloned().collect();
                 IpcResponse::FileChanges { changes }
             }
-            
+
             IpcCommand::GetGitStatus { workspace_path } => {
                 self.get_git_status(workspace_path.as_deref())
             }
-            
+
             IpcCommand::SyncWithGit { workspace_path } => {
                 // Reset file change counter and sync with Git
                 self.stats.write().files_changed = 0;
                 self.file_tracker.write().clear();
-                
+
                 // Get current Git status and populate tracker
                 match self.get_git_status(workspace_path.as_deref()) {
                     IpcResponse::GitStatus(status) => {
-                        let total_changes = status.staged.len() + status.unstaged.len() + status.untracked.len();
+                        let total_changes =
+                            status.staged.len() + status.unstaged.len() + status.untracked.len();
                         self.stats.write().files_changed = total_changes as u64;
                         IpcResponse::GitStatus(status)
                     }
-                    other => other
+                    other => other,
                 }
             }
-            
+
             IpcCommand::ClearFileChanges => {
                 self.file_tracker.write().clear();
                 IpcResponse::Success
             }
-            
+
             IpcCommand::Shutdown { force: _ } => {
                 self.shutdown.store(true, Ordering::SeqCst);
                 *self.state.write() = DaemonState::ShuttingDown;
                 IpcResponse::Success
             }
-            
+
             IpcCommand::FileChanged { path, change_type } => {
                 self.stats.write().files_changed += 1;
-                
+
                 // Track the change with diff
                 let tracked_change = self.file_tracker.write().track_change(&path, &change_type);
-                
-                println!("📝 File changed: {} ({}) [+{} -{} lines]", 
-                    path, 
+
+                println!(
+                    "📝 File changed: {} ({}) [+{} -{} lines]",
+                    path,
                     change_type,
                     tracked_change.diff.as_ref().map(|d| d.additions).unwrap_or(0),
                     tracked_change.diff.as_ref().map(|d| d.deletions).unwrap_or(0)
                 );
-                
+
                 // Return the tracked change with diff info
                 IpcResponse::FileChangeEvent(tracked_change)
             }
@@ -1043,22 +1055,24 @@ impl DaemonServerHandler {
             "bundler" | "dx-bundler" => Some(DxToolId::Bundler),
             "style" | "dx-style" => Some(DxToolId::Style),
             "test-runner" | "dx-test-runner" | "test" => Some(DxToolId::Test),
-            "package-manager" | "dx-package-manager" | "node-modules" => Some(DxToolId::NodeModules),
+            "package-manager" | "dx-package-manager" | "node-modules" => {
+                Some(DxToolId::NodeModules)
+            }
             "serializer" | "dx-serializer" => Some(DxToolId::Serializer),
             "www" | "dx-www" => Some(DxToolId::Www),
             _ => None,
         }
     }
-    
+
     /// Get Git status for the specified workspace directory
     fn get_git_status(&self, workspace_path: Option<&str>) -> IpcResponse {
         use std::process::Command;
-        
+
         // Determine working directory
         let cwd = workspace_path
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-        
+
         // Get current branch
         let branch = Command::new("git")
             .args(["rev-parse", "--abbrev-ref", "HEAD"])
@@ -1066,7 +1080,7 @@ impl DaemonServerHandler {
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_else(|_| "unknown".to_string());
-        
+
         // Get porcelain status
         let status_output = match Command::new("git")
             .args(["status", "--porcelain=v1"])
@@ -1088,26 +1102,26 @@ impl DaemonServerHandler {
                 };
             }
         };
-        
+
         let mut staged: Vec<GitFileStatus> = Vec::new();
         let mut unstaged: Vec<GitFileStatus> = Vec::new();
         let mut untracked: Vec<String> = Vec::new();
-        
+
         for line in status_output.lines() {
             if line.len() < 3 {
                 continue;
             }
-            
+
             let index_status = line.chars().next().unwrap_or(' ');
             let worktree_status = line.chars().nth(1).unwrap_or(' ');
             let path = line[3..].to_string();
-            
+
             // Untracked files
             if index_status == '?' && worktree_status == '?' {
                 untracked.push(path);
                 continue;
             }
-            
+
             // Staged changes (index)
             if index_status != ' ' && index_status != '?' {
                 let status = match index_status {
@@ -1118,17 +1132,17 @@ impl DaemonServerHandler {
                     'C' => "copied",
                     _ => "changed",
                 };
-                
+
                 // Get diff for staged file
                 let diff = self.get_git_diff(&path, true, &cwd);
-                
+
                 staged.push(GitFileStatus {
                     path: path.clone(),
                     status: status.to_string(),
                     diff,
                 });
             }
-            
+
             // Unstaged changes (worktree)
             if worktree_status != ' ' && worktree_status != '?' {
                 let status = match worktree_status {
@@ -1136,10 +1150,10 @@ impl DaemonServerHandler {
                     'D' => "deleted",
                     _ => "changed",
                 };
-                
+
                 // Get diff for unstaged file
                 let diff = self.get_git_diff(&path, false, &cwd);
-                
+
                 unstaged.push(GitFileStatus {
                     path,
                     status: status.to_string(),
@@ -1147,9 +1161,9 @@ impl DaemonServerHandler {
                 });
             }
         }
-        
+
         let is_clean = staged.is_empty() && unstaged.is_empty() && untracked.is_empty();
-        
+
         IpcResponse::GitStatus(GitStatusResponse {
             is_clean,
             branch,
@@ -1158,53 +1172,45 @@ impl DaemonServerHandler {
             untracked,
         })
     }
-    
+
     /// Get diff for a specific file
     fn get_git_diff(&self, path: &str, staged: bool, cwd: &std::path::Path) -> Option<FileDiff> {
         use std::process::Command;
-        
+
         let args = if staged {
             vec!["diff", "--cached", "--numstat", path]
         } else {
             vec!["diff", "--numstat", path]
         };
-        
-        let numstat = Command::new("git")
-            .args(&args)
-            .current_dir(cwd)
-            .output()
-            .ok()?;
-        
+
+        let numstat = Command::new("git").args(&args).current_dir(cwd).output().ok()?;
+
         let numstat_str = String::from_utf8_lossy(&numstat.stdout);
         let parts: Vec<&str> = numstat_str.trim().split('\t').collect();
-        
+
         if parts.len() < 2 {
             return None;
         }
-        
+
         let additions: u32 = parts[0].parse().unwrap_or(0);
         let deletions: u32 = parts[1].parse().unwrap_or(0);
-        
+
         // Get actual diff content (limited)
         let diff_args = if staged {
             vec!["diff", "--cached", "-U3", path]
         } else {
             vec!["diff", "-U3", path]
         };
-        
-        let diff_output = Command::new("git")
-            .args(&diff_args)
-            .current_dir(cwd)
-            .output()
-            .ok()?;
-        
+
+        let diff_output = Command::new("git").args(&diff_args).current_dir(cwd).output().ok()?;
+
         let diff_content = String::from_utf8_lossy(&diff_output.stdout);
-        
+
         // Parse hunks from diff output
         let mut hunks = Vec::new();
         let mut current_hunk: Option<DiffHunk> = None;
         let mut hunk_content = String::new();
-        
+
         for line in diff_content.lines() {
             if line.starts_with("@@") {
                 // Save previous hunk
@@ -1213,16 +1219,16 @@ impl DaemonServerHandler {
                     hunks.push(hunk);
                     hunk_content.clear();
                 }
-                
+
                 // Parse hunk header: @@ -start,lines +start,lines @@
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 if parts.len() >= 3 {
                     let old_range = parts[1].trim_start_matches('-');
                     let new_range = parts[2].trim_start_matches('+');
-                    
+
                     let (old_start, old_lines) = parse_range(old_range);
                     let (new_start, new_lines) = parse_range(new_range);
-                    
+
                     current_hunk = Some(DiffHunk {
                         old_start,
                         old_lines,
@@ -1231,21 +1237,23 @@ impl DaemonServerHandler {
                         content: String::new(),
                     });
                 }
-            } else if current_hunk.is_some() && (line.starts_with('+') || line.starts_with('-') || line.starts_with(' ')) {
+            } else if current_hunk.is_some()
+                && (line.starts_with('+') || line.starts_with('-') || line.starts_with(' '))
+            {
                 hunk_content.push_str(line);
                 hunk_content.push('\n');
             }
         }
-        
+
         // Don't forget the last hunk
         if let Some(mut hunk) = current_hunk {
             hunk.content = hunk_content;
             hunks.push(hunk);
         }
-        
+
         // Limit hunks
         hunks.truncate(5);
-        
+
         Some(FileDiff {
             additions,
             deletions,

@@ -17,6 +17,7 @@ pub struct ConversionJob {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[allow(dead_code)]
 pub enum Priority {
     Low = 0,    // Convert when idle
     Normal = 1, // Convert after install completes
@@ -24,6 +25,7 @@ pub enum Priority {
 }
 
 /// Background converter daemon
+#[allow(dead_code)]
 pub struct BackgroundConverter {
     tx: mpsc::UnboundedSender<ConversionJob>,
 }
@@ -42,12 +44,14 @@ impl BackgroundConverter {
     }
 
     /// Queue a package for background conversion
+    #[allow(dead_code)]
     pub fn queue(&self, job: ConversionJob) -> Result<()> {
         self.tx.send(job)?;
         Ok(())
     }
 
     /// Queue multiple packages at once
+    #[allow(dead_code)]
     pub fn queue_many(&self, jobs: Vec<ConversionJob>) -> Result<()> {
         for job in jobs {
             self.tx.send(job)?;
@@ -120,7 +124,7 @@ impl BackgroundConverter {
 
         // Convert using async runtime
         let runtime = tokio::runtime::Handle::current();
-        let binary_path = runtime.block_on(async {
+        let _binary_path = runtime.block_on(async {
             converter.convert_bytes(&job.name, &job.version, &tgz_data, binary_dir).await
         })?;
 
@@ -149,6 +153,7 @@ pub async fn init_background_converter(binary_dir: PathBuf) {
 }
 
 /// Queue a job with the global converter
+#[allow(dead_code)]
 pub async fn queue_conversion(job: ConversionJob) -> Result<()> {
     let converter = CONVERTER.lock().await;
     if let Some(conv) = converter.as_ref() {
@@ -158,6 +163,7 @@ pub async fn queue_conversion(job: ConversionJob) -> Result<()> {
 }
 
 /// Queue multiple jobs
+#[allow(dead_code)]
 pub async fn queue_conversions(jobs: Vec<ConversionJob>) -> Result<()> {
     let converter = CONVERTER.lock().await;
     if let Some(conv) = converter.as_ref() {

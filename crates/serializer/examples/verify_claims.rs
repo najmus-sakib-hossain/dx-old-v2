@@ -1,10 +1,9 @@
 /// Comprehensive DX Serializer Verification
-/// 
+///
 /// Tests all claims:
 /// 1. 3x+ smaller than TOON for LLMs
 /// 2. More readable than any other format for humans
 /// 3. Works as universal config file (like package.json)
-
 use serializer::converters::json::json_to_dx;
 use std::fs;
 
@@ -25,7 +24,7 @@ fn verify_size_claims() {
     // Load all test files
     let files = vec![
         ("JSON (dx.json)", "../../playground/dx.json"),
-        ("TOON (dx.toon)", "../../playground/dx.toon"),  
+        ("TOON (dx.toon)", "../../playground/dx.toon"),
         ("DX LLM (llm.dx)", "../../playground/llm.dx"),
         ("DX Machine (machine.dx)", "../../playground/machine.dx"),
         ("DX Human (human.dx)", "../../playground/human.dx"),
@@ -45,22 +44,44 @@ fn verify_size_claims() {
         }
     }
 
-    let json_bytes = sizes.iter().find(|(n, _, _)| n.contains("JSON")).map(|(_, b, _)| *b).unwrap_or(1);
-    let toon_bytes = sizes.iter().find(|(n, _, _)| n.contains("TOON")).map(|(_, b, _)| *b).unwrap_or(1);
-    let json_tokens = sizes.iter().find(|(n, _, _)| n.contains("JSON")).map(|(_, _, t)| *t).unwrap_or(1);
-    let toon_tokens = sizes.iter().find(|(n, _, _)| n.contains("TOON")).map(|(_, _, t)| *t).unwrap_or(1);
+    let json_bytes = sizes
+        .iter()
+        .find(|(n, _, _)| n.contains("JSON"))
+        .map(|(_, b, _)| *b)
+        .unwrap_or(1);
+    let toon_bytes = sizes
+        .iter()
+        .find(|(n, _, _)| n.contains("TOON"))
+        .map(|(_, b, _)| *b)
+        .unwrap_or(1);
+    let json_tokens = sizes
+        .iter()
+        .find(|(n, _, _)| n.contains("JSON"))
+        .map(|(_, _, t)| *t)
+        .unwrap_or(1);
+    let toon_tokens = sizes
+        .iter()
+        .find(|(n, _, _)| n.contains("TOON"))
+        .map(|(_, _, t)| *t)
+        .unwrap_or(1);
 
     for (name, bytes, tokens) in &sizes {
         let vs_json = json_bytes as f64 / *bytes as f64;
         let vs_toon = toon_bytes as f64 / *bytes as f64;
-        println!("  {:22} {:6}   {:12}   {:5.2}x    {:5.2}x", 
-            name, bytes, tokens, vs_json, vs_toon);
+        println!(
+            "  {:22} {:6}   {:12}   {:5.2}x    {:5.2}x",
+            name, bytes, tokens, vs_json, vs_toon
+        );
     }
 
     // Verify claim
-    let llm_bytes = sizes.iter().find(|(n, _, _)| n.contains("LLM")).map(|(_, b, _)| *b).unwrap_or(0);
+    let llm_bytes = sizes
+        .iter()
+        .find(|(n, _, _)| n.contains("LLM"))
+        .map(|(_, b, _)| *b)
+        .unwrap_or(0);
     let ratio = toon_bytes as f64 / llm_bytes as f64;
-    
+
     println!("\n  ✅ VERIFIED: DX LLM format is {:.2}x smaller than TOON!", ratio);
     if ratio >= 3.0 {
         println!("  🏆 CLAIM CONFIRMED: 3x+ smaller than TOON");
@@ -121,7 +142,7 @@ fn verify_config_format() {
     println!("\n\n═══ CLAIM 3: Universal Config Format (like package.json) ═══\n");
 
     println!("  📦 package.json capabilities vs dx config:\n");
-    
+
     println!("  Feature                    package.json    dx config");
     println!("  ───────────────────────────────────────────────────────");
     println!("  Name/Version               ✅              ✅");

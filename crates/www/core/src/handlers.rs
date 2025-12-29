@@ -311,11 +311,11 @@ mod tests {
     #[test]
     fn test_handler_manifest() {
         let mut manifest = HandlerManifest::new();
-        
+
         manifest.add_to_group(HandlerRef::new(0, 0), HandlerGroup::Critical);
         manifest.add_to_group(HandlerRef::new(1, 0), HandlerGroup::Critical);
         manifest.add_to_group(HandlerRef::new(2, 0), HandlerGroup::Interactive);
-        
+
         assert_eq!(manifest.total_count(), 3);
         assert_eq!(manifest.chunk_count(), 2);
         assert_eq!(manifest.get_group(HandlerGroup::Critical).len(), 2);
@@ -325,7 +325,7 @@ mod tests {
     fn test_handler_attribute() {
         let attr = handler_attribute(42);
         assert_eq!(attr, "data-dx-click=\"42\"");
-        
+
         let parsed = parse_handler_id("42");
         assert_eq!(parsed, Some(42));
     }
@@ -339,7 +339,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -350,18 +349,18 @@ mod property_tests {
     // **Validates: Requirements 5.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_ref_size_invariant(
             fn_index in any::<u16>(),
             capture_offset in any::<u16>()
         ) {
             let handler = HandlerRef::new(fn_index, capture_offset);
-            
+
             // Size must always be exactly 4 bytes
             prop_assert_eq!(std::mem::size_of::<HandlerRef>(), 4);
             prop_assert_eq!(HandlerRef::SIZE, 4);
-            
+
             // Serialized form must also be 4 bytes
             let bytes = handler.to_bytes();
             prop_assert_eq!(bytes.len(), 4);
@@ -373,18 +372,18 @@ mod property_tests {
     // **Validates: Requirements 4.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_table_validity(
             id in 0u8..=255
         ) {
             // All handler IDs must be valid
             prop_assert!(is_valid_handler(id));
-            
+
             // Handler table must have 256 entries
             prop_assert_eq!(HANDLER_TABLE.len(), 256);
             prop_assert_eq!(HANDLER_TABLE.len(), HANDLER_TABLE_SIZE);
-            
+
             // Invoking any handler should not panic
             // (they all point to noop_handler or real handlers)
             invoke_handler(id);
@@ -396,7 +395,7 @@ mod property_tests {
     // **Validates: Requirements 5.4, 13.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_group_count(
             critical_count in 0usize..10,
@@ -406,7 +405,7 @@ mod property_tests {
             rare_count in 0usize..10
         ) {
             let mut manifest = HandlerManifest::new();
-            
+
             // Add handlers to groups
             for i in 0..critical_count {
                 manifest.add_to_group(HandlerRef::new(i as u16, 0), HandlerGroup::Critical);
@@ -423,14 +422,14 @@ mod property_tests {
             for i in 0..rare_count {
                 manifest.add_to_group(HandlerRef::new(i as u16, 0), HandlerGroup::Rare);
             }
-            
+
             // Total group count is always 5
             prop_assert_eq!(HandlerGroup::COUNT, 5);
-            
+
             // Non-empty chunk count should be between 0 and 5
             let chunk_count = manifest.chunk_count();
             prop_assert!(chunk_count <= 5);
-            
+
             // If we have handlers, chunk count should be at least 1
             if manifest.total_count() > 0 {
                 prop_assert!(chunk_count >= 1);
@@ -441,7 +440,7 @@ mod property_tests {
     // Round-trip property for HandlerRef serialization
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_ref_roundtrip(
             fn_index in any::<u16>(),
@@ -450,7 +449,7 @@ mod property_tests {
             let original = HandlerRef::new(fn_index, capture_offset);
             let bytes = original.to_bytes();
             let restored = HandlerRef::from_bytes(&bytes);
-            
+
             prop_assert_eq!(original, restored);
         }
     }
@@ -458,7 +457,7 @@ mod property_tests {
     // Handler classification completeness
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_classification_completeness(
             is_above_fold in any::<bool>(),
@@ -476,7 +475,7 @@ mod property_tests {
                 is_form_submit,
                 is_navigation,
             };
-            
+
             // Classification should always return a valid group
             let group = metadata.classify();
             prop_assert!(matches!(

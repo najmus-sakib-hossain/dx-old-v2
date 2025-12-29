@@ -25,12 +25,16 @@ impl SuspenseState {
 
     /// Create with all dependencies loading
     pub const fn all_loading() -> Self {
-        Self { loading_flags: u64::MAX }
+        Self {
+            loading_flags: u64::MAX,
+        }
     }
 
     /// Create with specific dependencies loading
     pub const fn with_loading(flags: u64) -> Self {
-        Self { loading_flags: flags }
+        Self {
+            loading_flags: flags,
+        }
     }
 
     /// Mark dependency as loading
@@ -86,9 +90,7 @@ impl SuspenseState {
 
     /// Get list of loading dependency IDs
     pub fn loading_dependencies(&self) -> Vec<u8> {
-        (0..MAX_DEPENDENCIES as u8)
-            .filter(|&n| self.is_loading(n))
-            .collect()
+        (0..MAX_DEPENDENCIES as u8).filter(|&n| self.is_loading(n)).collect()
     }
 
     /// Branchless ready check against a dependency mask
@@ -177,8 +179,7 @@ impl SuspenseTemplate {
             loading_template: u16::from_le_bytes([bytes[0], bytes[1]]),
             ready_template: u16::from_le_bytes([bytes[2], bytes[3]]),
             dependencies: u64::from_le_bytes([
-                bytes[4], bytes[5], bytes[6], bytes[7],
-                bytes[8], bytes[9], bytes[10], bytes[11],
+                bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
             ]),
         })
     }
@@ -228,12 +229,16 @@ impl SuspenseManager {
 
     /// Check if boundary is ready
     pub fn is_ready(&self, boundary_id: usize) -> bool {
-        self.templates.get(boundary_id).map(|t| t.is_ready(&self.state)).unwrap_or(false)
+        self.templates
+            .get(boundary_id)
+            .map(|t| t.is_ready(&self.state))
+            .unwrap_or(false)
     }
 
     /// Get all ready boundaries
     pub fn ready_boundaries(&self) -> Vec<usize> {
-        self.templates.iter()
+        self.templates
+            .iter()
             .enumerate()
             .filter(|(_, t)| t.is_ready(&self.state))
             .map(|(i, _)| i)
@@ -254,15 +259,15 @@ mod tests {
     #[test]
     fn test_suspense_state_basic() {
         let mut state = SuspenseState::new();
-        
+
         assert!(state.all_loaded());
         assert!(!state.any_loading());
-        
+
         state.mark_loading(0);
         assert!(state.is_loading(0));
         assert!(!state.is_loaded(0));
         assert!(state.any_loading());
-        
+
         state.mark_loaded(0);
         assert!(!state.is_loading(0));
         assert!(state.is_loaded(0));
@@ -272,11 +277,11 @@ mod tests {
     #[test]
     fn test_suspense_state_multiple() {
         let mut state = SuspenseState::new();
-        
+
         state.mark_loading(0);
         state.mark_loading(5);
         state.mark_loading(63);
-        
+
         assert_eq!(state.loading_count(), 3);
         assert!(state.is_loading(0));
         assert!(state.is_loading(5));
@@ -287,21 +292,21 @@ mod tests {
     #[test]
     fn test_suspense_state_is_ready() {
         let mut state = SuspenseState::new();
-        
+
         // Dependencies: bits 0 and 1
         let deps = 0b11;
-        
+
         assert!(state.is_ready(deps)); // All loaded
-        
+
         state.mark_loading(0);
         assert!(!state.is_ready(deps)); // Bit 0 loading
-        
+
         state.mark_loaded(0);
         assert!(state.is_ready(deps)); // All loaded again
-        
+
         state.mark_loading(1);
         assert!(!state.is_ready(deps)); // Bit 1 loading
-        
+
         state.mark_loading(2); // Not in deps
         state.mark_loaded(1);
         assert!(state.is_ready(deps)); // Deps satisfied, bit 2 doesn't matter
@@ -319,14 +324,14 @@ mod tests {
     fn test_suspense_template_get_template() {
         let template = SuspenseTemplate::new(10, 20, 0b11);
         let mut state = SuspenseState::new();
-        
+
         // Ready - show content
         assert_eq!(template.get_template(&state), 20);
-        
+
         // Loading - show skeleton
         state.mark_loading(0);
         assert_eq!(template.get_template(&state), 10);
-        
+
         // Loaded again - show content
         state.mark_loaded(0);
         assert_eq!(template.get_template(&state), 20);
@@ -335,22 +340,22 @@ mod tests {
     #[test]
     fn test_suspense_manager() {
         let mut manager = SuspenseManager::new();
-        
+
         let t1 = SuspenseTemplate::single(10, 20, 0);
         let t2 = SuspenseTemplate::single(30, 40, 1);
-        
+
         let id1 = manager.register(t1);
         let id2 = manager.register(t2);
-        
+
         // Both ready initially
         assert!(manager.is_ready(id1));
         assert!(manager.is_ready(id2));
-        
+
         // Start loading dependency 0
         manager.start_loading(0);
         assert!(!manager.is_ready(id1));
         assert!(manager.is_ready(id2));
-        
+
         // Finish loading
         manager.finish_loading(0);
         assert!(manager.is_ready(id1));
@@ -368,52 +373,52 @@ mod property_tests {
     // **Validates: Requirements 11.1, 11.2, 11.3, 11.5**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_suspense_is_ready_correctness(
             loading_flags in any::<u64>(),
             dependencies in any::<u64>()
         ) {
             let state = SuspenseState::with_loading(loading_flags);
-            
+
             // is_ready should return true iff (loading_flags & dependencies) == 0
             let expected = (loading_flags & dependencies) == 0;
             prop_assert_eq!(state.is_ready(dependencies), expected);
         }
-        
+
         #[test]
         fn prop_mark_loaded_clears_bit(
             initial_flags in any::<u64>(),
             dependency_id in 0u8..64
         ) {
             let mut state = SuspenseState::with_loading(initial_flags);
-            
+
             // Mark as loaded
             state.mark_loaded(dependency_id);
-            
+
             // That specific bit should be cleared
             prop_assert!(!state.is_loading(dependency_id));
             prop_assert!(state.is_loaded(dependency_id));
-            
+
             // Verify the bit is actually 0
             let bit_mask = 1u64 << dependency_id;
             prop_assert_eq!(state.loading_flags & bit_mask, 0);
         }
-        
+
         #[test]
         fn prop_mark_loading_sets_bit(
             initial_flags in any::<u64>(),
             dependency_id in 0u8..64
         ) {
             let mut state = SuspenseState::with_loading(initial_flags);
-            
+
             // Mark as loading
             state.mark_loading(dependency_id);
-            
+
             // That specific bit should be set
             prop_assert!(state.is_loading(dependency_id));
             prop_assert!(!state.is_loaded(dependency_id));
-            
+
             // Verify the bit is actually 1
             let bit_mask = 1u64 << dependency_id;
             prop_assert_eq!(state.loading_flags & bit_mask, bit_mask);
@@ -423,7 +428,7 @@ mod property_tests {
     // SuspenseTemplate round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_suspense_template_roundtrip(
             loading_template in any::<u16>(),
@@ -433,7 +438,7 @@ mod property_tests {
             let template = SuspenseTemplate::new(loading_template, ready_template, dependencies);
             let bytes = template.to_bytes();
             let restored = SuspenseTemplate::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(template, restored.unwrap());
         }
@@ -442,7 +447,7 @@ mod property_tests {
     // get_template consistency
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_get_template_consistency(
             loading_template in any::<u16>(),
@@ -452,10 +457,10 @@ mod property_tests {
         ) {
             let template = SuspenseTemplate::new(loading_template, ready_template, dependencies);
             let state = SuspenseState::with_loading(loading_flags);
-            
+
             let result = template.get_template(&state);
             let is_ready = template.is_ready(&state);
-            
+
             if is_ready {
                 prop_assert_eq!(result, ready_template);
             } else {
@@ -467,7 +472,7 @@ mod property_tests {
     // Toggle is self-inverse
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_toggle_self_inverse(
             initial_flags in any::<u64>(),
@@ -475,10 +480,10 @@ mod property_tests {
         ) {
             let mut state = SuspenseState::with_loading(initial_flags);
             let before = state.is_loading(dependency_id);
-            
+
             state.toggle(dependency_id);
             state.toggle(dependency_id);
-            
+
             let after = state.is_loading(dependency_id);
             prop_assert_eq!(before, after);
         }
@@ -487,14 +492,14 @@ mod property_tests {
     // Loading count accuracy
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_loading_count_accuracy(
             flags in any::<u64>()
         ) {
             let state = SuspenseState::with_loading(flags);
             let count = state.loading_count();
-            
+
             // Count should equal popcount of flags
             prop_assert_eq!(count, flags.count_ones());
         }

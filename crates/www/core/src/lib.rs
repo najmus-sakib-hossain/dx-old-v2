@@ -24,35 +24,35 @@ pub mod schema_parser;
 pub mod splitter;
 
 // Binary Dawn Features - Core binary structures
-pub mod reactivity;
 pub mod animation;
+pub mod content;
+pub mod control;
+pub mod cron;
+pub mod di;
+pub mod forms;
+pub mod guards;
 pub mod handlers;
+pub mod islands;
+pub mod jobs;
+pub mod keepalive;
+pub mod liveview;
+pub mod optimistic;
+pub mod reactivity;
 pub mod resumability;
+pub mod router;
 pub mod server_component;
 pub mod streaming;
-pub mod islands;
-pub mod control;
 pub mod suspense;
 pub mod teleport;
-pub mod keepalive;
-pub mod router;
 pub mod transitions;
-pub mod forms;
-pub mod optimistic;
-pub mod liveview;
-pub mod content;
-pub mod di;
-pub mod guards;
-pub mod jobs;
-pub mod cron;
 
 // Binary Dawn Features - Progressive Enhancement and Code Splitting
-pub mod progressive;
 pub mod code_splitting;
+pub mod progressive;
 
 // Binary Dawn Features - Type Safety and Admin
-pub mod types;
 pub mod admin;
+pub mod types;
 
 // OXC-based parser (optional - requires oxc feature)
 #[cfg(feature = "oxc")]

@@ -1,6 +1,6 @@
 //! Pre-allocated response buffer for zero-allocation responses.
 
-use super::{HbtpHeader, HbtpOpcode, HbtpFlags};
+use super::{HbtpFlags, HbtpHeader, HbtpOpcode};
 
 /// Pre-allocated response buffer for HBTP messages.
 ///
@@ -90,12 +90,7 @@ impl ResponseBuffer {
 
     /// Write an RPC error response.
     pub fn write_rpc_error(&mut self, sequence: u16, error: &[u8]) {
-        self.write_header(
-            HbtpOpcode::RpcError,
-            HbtpFlags::empty(),
-            sequence,
-            error.len() as u32,
-        );
+        self.write_header(HbtpOpcode::RpcError, HbtpFlags::empty(), sequence, error.len() as u32);
         self.write_bytes(error);
     }
 

@@ -182,10 +182,7 @@ impl RateLimiter {
             self.update_bucket(provider, bucket).await;
 
             if wait_time > Duration::ZERO {
-                debug!(
-                    "Rate limiter: waiting {:?} for provider '{}'",
-                    wait_time, provider
-                );
+                debug!("Rate limiter: waiting {:?} for provider '{}'", wait_time, provider);
                 tokio::time::sleep(wait_time).await;
             }
         }
@@ -236,10 +233,7 @@ impl RateLimiter {
     pub async fn set_provider_rate(&self, provider: &str, rate: f64, burst: u32) {
         let mut buckets = self.buckets.lock().await;
         buckets.insert(provider.to_string(), TokenBucket::new(rate, burst));
-        debug!(
-            "Set custom rate for provider '{}': {} req/s, burst {}",
-            provider, rate, burst
-        );
+        debug!("Set custom rate for provider '{}': {} req/s, burst {}", provider, rate, burst);
     }
 
     /// Get current token count for a provider (for testing/debugging)
@@ -277,7 +271,6 @@ impl Default for RateLimiter {
         Self::default_production()
     }
 }
-
 
 #[cfg(test)]
 mod tests {

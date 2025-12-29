@@ -102,7 +102,12 @@ impl TransitionConfig {
     pub const FULL_SIZE: usize = Self::BASE_SIZE + MAX_MORPH_PAIRS * 4;
 
     /// Create a new transition config
-    pub fn new(from_route: u16, to_route: u16, transition_type: TransitionType, duration_ms: u16) -> Self {
+    pub fn new(
+        from_route: u16,
+        to_route: u16,
+        transition_type: TransitionType,
+        duration_ms: u16,
+    ) -> Self {
         Self {
             from_route,
             to_route,
@@ -170,14 +175,14 @@ impl TransitionConfig {
         }
         let mut morph_pairs = [MorphPair::default(); MAX_MORPH_PAIRS];
         let morph_count = bytes[6];
-        
+
         for i in 0..morph_count.min(MAX_MORPH_PAIRS as u8) as usize {
             let offset = Self::BASE_SIZE + 1 + i * 4;
             if offset + 4 <= bytes.len() {
                 morph_pairs[i] = MorphPair::from_bytes(&bytes[offset..offset + 4])?;
             }
         }
-        
+
         Some(Self {
             from_route: u16::from_le_bytes([bytes[0], bytes[1]]),
             to_route: u16::from_le_bytes([bytes[2], bytes[3]]),
@@ -268,7 +273,8 @@ impl TransitionManager {
 
     /// Find transition for route pair
     pub fn find(&self, from_route: u16, to_route: u16) -> Option<&TransitionConfig> {
-        self.transitions.iter()
+        self.transitions
+            .iter()
             .find(|t| t.from_route == from_route && t.to_route == to_route)
     }
 
@@ -291,7 +297,7 @@ mod tests {
     #[test]
     fn test_transition_config_fields() {
         let config = TransitionConfig::new(1, 2, TransitionType::Fade, 300);
-        
+
         assert_eq!(config.from_route, 1);
         assert_eq!(config.to_route, 2);
         assert_eq!(config.transition_type, TransitionType::Fade);
@@ -301,12 +307,9 @@ mod tests {
 
     #[test]
     fn test_transition_config_morph() {
-        let pairs = [
-            MorphPair::new(1, 10),
-            MorphPair::new(2, 20),
-        ];
+        let pairs = [MorphPair::new(1, 10), MorphPair::new(2, 20)];
         let config = TransitionConfig::morph(1, 2, 500, &pairs);
-        
+
         assert_eq!(config.transition_type, TransitionType::Morph);
         assert_eq!(config.morph_count, 2);
         assert_eq!(config.get_morph_pairs().len(), 2);
@@ -317,10 +320,10 @@ mod tests {
         let mut config = TransitionConfig::fade(1, 2, 300);
         config.add_morph_pair(10, 20);
         config.add_morph_pair(30, 40);
-        
+
         let bytes = config.to_bytes();
         let restored = TransitionConfig::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(config.from_route, restored.from_route);
         assert_eq!(config.to_route, restored.to_route);
         assert_eq!(config.transition_type, restored.transition_type);
@@ -338,16 +341,16 @@ mod tests {
     #[test]
     fn test_transition_manager() {
         let mut manager = TransitionManager::new();
-        
+
         manager.register(TransitionConfig::fade(1, 2, 300));
         manager.register(TransitionConfig::slide(2, 3, 400));
-        
+
         assert_eq!(manager.count(), 2);
-        
+
         let found = manager.find(1, 2);
         assert!(found.is_some());
         assert_eq!(found.unwrap().transition_type, TransitionType::Fade);
-        
+
         let not_found = manager.find(5, 6);
         assert!(not_found.is_none());
     }
@@ -356,9 +359,9 @@ mod tests {
     fn test_element_snapshot_delta() {
         let from = ElementSnapshot::new(1, 0.0, 0.0, 100.0, 100.0);
         let to = ElementSnapshot::new(1, 50.0, 25.0, 200.0, 150.0);
-        
+
         let delta = from.delta_to(&to);
-        
+
         assert_eq!(delta.dx, 50.0);
         assert_eq!(delta.dy, 25.0);
         assert_eq!(delta.dw, 100.0);
@@ -377,7 +380,7 @@ mod property_tests {
     // **Validates: Requirements 18.1**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_transition_config_fields(
             from_route in any::<u16>(),
@@ -388,12 +391,12 @@ mod property_tests {
         ) {
             let tt = TransitionType::from_u8(transition_type).unwrap();
             let mut config = TransitionConfig::new(from_route, to_route, tt, duration_ms);
-            
+
             // Add morph pairs
             for i in 0..morph_count {
                 config.add_morph_pair(i as u16, (i + 100) as u16);
             }
-            
+
             // Verify all fields are present
             prop_assert_eq!(config.from_route, from_route);
             prop_assert_eq!(config.to_route, to_route);
@@ -406,7 +409,7 @@ mod property_tests {
     // MorphPair round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_morph_pair_roundtrip(
             from_id in any::<u16>(),
@@ -415,7 +418,7 @@ mod property_tests {
             let pair = MorphPair::new(from_id, to_id);
             let bytes = pair.to_bytes();
             let restored = MorphPair::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(pair, restored.unwrap());
         }
@@ -424,7 +427,7 @@ mod property_tests {
     // TransitionType round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_transition_type_roundtrip(
             type_id in 0u8..6
@@ -438,17 +441,17 @@ mod property_tests {
     // TransitionManager find
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(50))]
-        
+
         #[test]
         fn prop_transition_manager_find(
             route_pairs in prop::collection::vec((any::<u16>(), any::<u16>()), 1..10)
         ) {
             let mut manager = TransitionManager::new();
-            
+
             for (from, to) in &route_pairs {
                 manager.register(TransitionConfig::fade(*from, *to, 300));
             }
-            
+
             // All registered transitions should be found
             for (from, to) in &route_pairs {
                 let found = manager.find(*from, *to);

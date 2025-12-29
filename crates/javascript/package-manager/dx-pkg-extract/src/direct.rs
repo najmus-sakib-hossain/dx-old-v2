@@ -270,8 +270,6 @@ impl DirectExtractor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use tempfile::tempdir;
 
     #[test]
     fn test_extract_creates_directories() {

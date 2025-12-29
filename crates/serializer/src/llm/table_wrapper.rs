@@ -105,7 +105,7 @@ impl TableWrapper {
     ) -> Vec<usize> {
         // Start with natural widths (max of header and all cells)
         let mut widths: Vec<usize> = header_widths.to_vec();
-        
+
         for row_widths in cell_widths {
             for (i, &w) in row_widths.iter().enumerate() {
                 if i < widths.len() {
@@ -192,10 +192,7 @@ impl TableWrapper {
         format_cell: impl Fn(&DxLlmValue, &HashMap<String, String>) -> String,
     ) -> Vec<Vec<String>> {
         // Format each cell
-        let formatted_cells: Vec<String> = row
-            .iter()
-            .map(|v| format_cell(v, refs))
-            .collect();
+        let formatted_cells: Vec<String> = row.iter().map(|v| format_cell(v, refs)).collect();
 
         // Wrap each cell
         let wrapped_cells: Vec<Vec<String>> = formatted_cells
@@ -217,7 +214,7 @@ impl TableWrapper {
             for (col_idx, wrapped) in wrapped_cells.iter().enumerate() {
                 let cell_content = wrapped.get(line_idx).cloned().unwrap_or_default();
                 let width = col_widths.get(col_idx).copied().unwrap_or(self.config.min_col_width);
-                
+
                 // Pad to width
                 let padding = width.saturating_sub(cell_content.chars().count());
                 let padded = format!("{}{}", cell_content, " ".repeat(padding));
@@ -241,7 +238,6 @@ impl Default for TableWrapper {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,7 +246,7 @@ mod tests {
     fn test_needs_wrapping_small_table() {
         let wrapper = TableWrapper::new();
         let col_widths = vec![5, 10, 8];
-        
+
         // Total width = 1 + (5+3) + (10+3) + (8+3) = 1 + 8 + 13 + 11 = 33
         assert!(!wrapper.needs_wrapping(&col_widths));
     }
@@ -259,7 +255,7 @@ mod tests {
     fn test_needs_wrapping_wide_table() {
         let config = TableWrapperConfig::new().with_max_width(50);
         let wrapper = TableWrapper::with_config(config);
-        
+
         // Create widths that exceed 50
         let col_widths = vec![20, 20, 20];
         // Total = 1 + (20+3)*3 = 1 + 69 = 70 > 50
@@ -270,7 +266,7 @@ mod tests {
     fn test_wrap_cell_short_content() {
         let wrapper = TableWrapper::new();
         let result = wrapper.wrap_cell("hello", 10);
-        
+
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], "hello");
     }
@@ -279,7 +275,7 @@ mod tests {
     fn test_wrap_cell_long_content() {
         let wrapper = TableWrapper::new();
         let result = wrapper.wrap_cell("hello world", 5);
-        
+
         assert_eq!(result.len(), 3);
         assert_eq!(result[0], "hello");
         assert_eq!(result[1], " worl");
@@ -290,7 +286,7 @@ mod tests {
     fn test_wrap_cell_exact_width() {
         let wrapper = TableWrapper::new();
         let result = wrapper.wrap_cell("hello", 5);
-        
+
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], "hello");
     }
@@ -301,9 +297,9 @@ mod tests {
         let section = DxSection::new(vec!["id".to_string(), "name".to_string()]);
         let header_widths = vec![2, 4];
         let cell_widths = vec![vec![1, 5], vec![2, 6]];
-        
+
         let result = wrapper.calculate_widths(&section, &header_widths, &cell_widths);
-        
+
         // Should use max of header and cells, with min width of 5
         assert_eq!(result[0], 5); // min width
         assert_eq!(result[1], 6); // max cell width
@@ -311,23 +307,21 @@ mod tests {
 
     #[test]
     fn test_calculate_widths_with_shrink() {
-        let config = TableWrapperConfig::new()
-            .with_max_width(50)
-            .with_min_col_width(3);
+        let config = TableWrapperConfig::new().with_max_width(50).with_min_col_width(3);
         let wrapper = TableWrapper::with_config(config);
-        
+
         let section = DxSection::new(vec!["col1".to_string(), "col2".to_string()]);
         let header_widths = vec![20, 20];
         let cell_widths = vec![vec![20, 20]];
-        
+
         let result = wrapper.calculate_widths(&section, &header_widths, &cell_widths);
-        
+
         // The algorithm should attempt to shrink columns
         // Original total = 1 + (20+3)*2 = 47, which is < 50, so no shrink needed
         // Let's verify the widths are reasonable
         assert!(result[0] >= 3); // At least min width
         assert!(result[1] >= 3); // At least min width
-        
+
         // With these inputs, no shrink is actually needed (47 < 50)
         // So widths should remain at 20
         assert_eq!(result[0], 20);
@@ -337,23 +331,18 @@ mod tests {
     #[test]
     fn test_wrap_row_no_wrap_needed() {
         let wrapper = TableWrapper::new();
-        let row = vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("test".to_string()),
-        ];
+        let row = vec![DxLlmValue::Num(1.0), DxLlmValue::Str("test".to_string())];
         let col_widths = vec![5, 10];
         let refs = HashMap::new();
-        
-        let format_cell = |v: &DxLlmValue, _: &HashMap<String, String>| {
-            match v {
-                DxLlmValue::Num(n) => format!("{}", *n as i64),
-                DxLlmValue::Str(s) => s.clone(),
-                _ => String::new(),
-            }
+
+        let format_cell = |v: &DxLlmValue, _: &HashMap<String, String>| match v {
+            DxLlmValue::Num(n) => format!("{}", *n as i64),
+            DxLlmValue::Str(s) => s.clone(),
+            _ => String::new(),
         };
-        
+
         let result = wrapper.wrap_row(&row, &col_widths, &refs, format_cell);
-        
+
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].len(), 2);
     }
@@ -367,20 +356,18 @@ mod tests {
         ];
         let col_widths = vec![5, 10];
         let refs = HashMap::new();
-        
-        let format_cell = |v: &DxLlmValue, _: &HashMap<String, String>| {
-            match v {
-                DxLlmValue::Num(n) => format!("{}", *n as i64),
-                DxLlmValue::Str(s) => s.clone(),
-                _ => String::new(),
-            }
+
+        let format_cell = |v: &DxLlmValue, _: &HashMap<String, String>| match v {
+            DxLlmValue::Num(n) => format!("{}", *n as i64),
+            DxLlmValue::Str(s) => s.clone(),
+            _ => String::new(),
         };
-        
+
         let result = wrapper.wrap_row(&row, &col_widths, &refs, format_cell);
-        
+
         // Should have multiple lines due to wrapping
         assert!(result.len() > 1);
-        
+
         // First column should be padded on continuation lines
         for (i, line) in result.iter().enumerate() {
             if i > 0 {
@@ -393,13 +380,13 @@ mod tests {
     #[test]
     fn test_table_width_calculation() {
         let wrapper = TableWrapper::new();
-        
+
         // Empty table
         assert_eq!(wrapper.calculate_table_width(&[]), 0);
-        
+
         // Single column of width 5: │ xxxxx │ = 1 + 5 + 3 = 9
         assert_eq!(wrapper.calculate_table_width(&[5]), 9);
-        
+
         // Two columns: │ xxx │ yyyy │ = 1 + (3+3) + (4+3) = 1 + 6 + 7 = 14
         assert_eq!(wrapper.calculate_table_width(&[3, 4]), 14);
     }

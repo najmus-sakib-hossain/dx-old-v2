@@ -14,19 +14,19 @@ pub type Task = Box<dyn FnOnce() + Send + 'static>;
 pub struct CoreState {
     /// Core ID (0-indexed).
     id: usize,
-    
+
     /// Reactor configuration.
     config: ReactorConfig,
-    
+
     /// Local work queue (LIFO for cache locality).
     local_queue: Worker<Task>,
-    
+
     /// Stealer for other cores to steal from.
     stealer: Stealer<Task>,
-    
+
     /// Global injector for external task submission.
     injector: Injector<Task>,
-    
+
     /// Whether this core is running.
     running: AtomicBool,
 }
@@ -36,7 +36,7 @@ impl CoreState {
     pub fn new(id: usize, config: ReactorConfig) -> Self {
         let local_queue = Worker::new_lifo();
         let stealer = local_queue.stealer();
-        
+
         Self {
             id,
             config,
@@ -109,20 +109,20 @@ impl CoreState {
     /// This should be called from a thread pinned to this core.
     pub fn run_event_loop(&self, stealers: &[Stealer<Task>]) {
         self.running.store(true, Ordering::Relaxed);
-        
+
         while self.running.load(Ordering::Relaxed) {
             // 1. Try local queue first (best cache locality)
             if let Some(task) = self.pop() {
                 task();
                 continue;
             }
-            
+
             // 2. Try the injector
             if let Some(task) = self.steal_from_injector() {
                 task();
                 continue;
             }
-            
+
             // 3. Try stealing from other cores
             for stealer in stealers {
                 if let Some(task) = self.steal_from(stealer) {
@@ -130,7 +130,7 @@ impl CoreState {
                     break;
                 }
             }
-            
+
             // 4. No work available - could yield or park here
             std::hint::spin_loop();
         }

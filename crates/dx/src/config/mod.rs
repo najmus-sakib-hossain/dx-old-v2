@@ -8,6 +8,6 @@ pub mod dx_config;
 // These are intentionally exported for library consumers even if not used internally
 #[allow(unused_imports)]
 pub use dx_config::{
-    BuildConfig, DevConfig, DxConfig, FontToolConfig, IconToolConfig, MediaToolConfig,
-    ProjectConfig, RuntimeConfig, StyleToolConfig, ToolsConfig, DEFAULT_CONFIG_FILE,
+    BuildConfig, DEFAULT_CONFIG_FILE, DevConfig, DxConfig, FontToolConfig, IconToolConfig,
+    MediaToolConfig, ProjectConfig, RuntimeConfig, StyleToolConfig, ToolsConfig,
 };

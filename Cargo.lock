@@ -1884,8 +1884,10 @@ dependencies = [
  "dx-style",
  "dx-www-compiler",
  "num_cpus",
+ "proptest",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

@@ -30,26 +30,27 @@ pub fn parse_kernel_version(version: &str) -> bool {
     if parts.len() < 3 {
         return false;
     }
-    
+
     // Find the version number (usually at index 2)
-    let version_str = parts.iter()
+    let version_str = parts
+        .iter()
         .find(|s| s.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false))
         .unwrap_or(&"0.0.0");
-    
+
     let version_parts: Vec<u32> = version_str
         .split('.')
         .take(2)
         .filter_map(|s| s.split('-').next()) // Handle "5.15.0-generic"
         .filter_map(|s| s.parse().ok())
         .collect();
-    
+
     if version_parts.len() < 2 {
         return false;
     }
-    
+
     let major = version_parts[0];
     let minor = version_parts[1];
-    
+
     // io_uring requires kernel >= 5.1
     major > 5 || (major == 5 && minor >= 1)
 }
@@ -85,9 +86,7 @@ impl UringReactor {
     /// Create registered buffers for zero-copy I/O.
     fn create_buffers(config: &ReactorConfig) -> Vec<Vec<u8>> {
         if config.zero_copy {
-            (0..config.buffer_count)
-                .map(|_| vec![0u8; config.buffer_size])
-                .collect()
+            (0..config.buffer_count).map(|_| vec![0u8; config.buffer_size]).collect()
         } else {
             Vec::new()
         }
@@ -175,7 +174,7 @@ mod tests {
         assert!(parse_kernel_version("Linux version 5.15.0-generic"));
         assert!(parse_kernel_version("Linux version 6.0.0"));
         assert!(parse_kernel_version("Linux version 5.10.0-amd64"));
-        
+
         assert!(!parse_kernel_version("Linux version 4.19.0"));
         assert!(!parse_kernel_version("Linux version 5.0.0"));
         assert!(!parse_kernel_version("Linux version 4.4.0"));

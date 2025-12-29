@@ -8,10 +8,10 @@
 //! - Cleanup operations
 
 use anyhow::Result;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
-use tokio::sync::{mpsc, Semaphore};
+use tokio::sync::{Semaphore, mpsc};
 
 // ============================================================================
 // TASK PRIORITY
@@ -46,32 +46,17 @@ impl Default for TaskPriority {
 #[derive(Debug, Clone)]
 pub enum WorkerTask {
     /// Warm up cache for a tool
-    WarmCache {
-        tool: String,
-    },
+    WarmCache { tool: String },
     /// Sync to R2 cloud
-    SyncToR2 {
-        tool: String,
-        paths: Vec<String>,
-    },
+    SyncToR2 { tool: String, paths: Vec<String> },
     /// Pull from R2 cloud
-    PullFromR2 {
-        tool: String,
-    },
+    PullFromR2 { tool: String },
     /// Analyze codebase patterns
-    AnalyzePatterns {
-        paths: Vec<String>,
-    },
+    AnalyzePatterns { paths: Vec<String> },
     /// Prefetch a package
-    PrefetchPackage {
-        name: String,
-        version: String,
-    },
+    PrefetchPackage { name: String, version: String },
     /// Clean old cache entries
-    CleanCache {
-        tool: String,
-        max_age_days: u32,
-    },
+    CleanCache { tool: String, max_age_days: u32 },
     /// Clean all caches
     CleanAllCaches,
     /// Build tool cache
@@ -80,9 +65,7 @@ pub enum WorkerTask {
         output_paths: Vec<String>,
     },
     /// Index project files
-    IndexProject {
-        root: String,
-    },
+    IndexProject { root: String },
     /// Custom task
     Custom {
         name: String,
@@ -186,7 +169,7 @@ impl WorkerPool {
                 match task_rx.recv().await {
                     Some(prioritized_task) => {
                         queued_clone.fetch_sub(1, Ordering::SeqCst);
-                        
+
                         // Acquire semaphore permit
                         let permit = sem_clone.clone().acquire_owned().await;
                         if permit.is_err() {
@@ -351,8 +334,8 @@ impl WorkerPool {
 
     /// Wait for all tasks to complete
     pub async fn wait_for_completion(&self) {
-        while self.tasks_queued.load(Ordering::SeqCst) > 0 
-            || self.busy_workers.load(Ordering::SeqCst) > 0 
+        while self.tasks_queued.load(Ordering::SeqCst) > 0
+            || self.busy_workers.load(Ordering::SeqCst) > 0
         {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
@@ -385,7 +368,13 @@ mod tests {
 
     #[test]
     fn test_worker_task_name() {
-        assert_eq!(WorkerTask::WarmCache { tool: "bundler".to_string() }.name(), "WarmCache");
+        assert_eq!(
+            WorkerTask::WarmCache {
+                tool: "bundler".to_string()
+            }
+            .name(),
+            "WarmCache"
+        );
         assert_eq!(WorkerTask::CleanAllCaches.name(), "CleanAllCaches");
     }
 
@@ -394,22 +383,25 @@ mod tests {
         let pool = WorkerPool::new(2);
         assert_eq!(pool.worker_count(), 2);
         assert!(pool.is_running());
-        
+
         pool.stop();
     }
 
     #[tokio::test]
     async fn test_worker_pool_queue() {
         let pool = WorkerPool::new(2);
-        
-        pool.queue(WorkerTask::WarmCache { tool: "test".to_string() }).await;
-        
+
+        pool.queue(WorkerTask::WarmCache {
+            tool: "test".to_string(),
+        })
+        .await;
+
         // Wait a bit for task to process
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        
+
         let stats = pool.stats();
         assert!(stats.tasks_completed >= 1 || stats.tasks_queued > 0);
-        
+
         pool.stop();
     }
 }

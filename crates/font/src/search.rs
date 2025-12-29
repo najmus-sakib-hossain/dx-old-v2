@@ -6,10 +6,10 @@
 use rayon::prelude::*;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tracing::{info_span, instrument, Instrument};
+use tracing::{Instrument, info_span, instrument};
 
-use crate::error::{FontError, FontResult};
 use crate::cdn::{CdnUrlGenerator, FontCdnUrls};
+use crate::error::{FontError, FontResult};
 use crate::models::{FontCategory, FontFamily, FontProvider, SearchQuery, SearchResults};
 use crate::providers::ProviderRegistry;
 
@@ -38,17 +38,18 @@ impl FontSearch {
     #[instrument(skip(self), fields(query = %query))]
     pub async fn search(&self, query: &str) -> FontResult<SearchResults> {
         tracing::info!(query = %query, "Starting font search");
-        
+
         let search_query = SearchQuery {
             query: query.to_string(),
             ..Default::default()
         };
 
-        let result = self.registry
+        let result = self
+            .registry
             .search_all(&search_query)
             .instrument(info_span!("provider_search_all"))
             .await;
-        
+
         match &result {
             Ok(results) => {
                 tracing::info!(
@@ -62,7 +63,7 @@ impl FontSearch {
                 tracing::warn!(query = %query, error = %e, "Search failed");
             }
         }
-        
+
         result
     }
 
@@ -92,7 +93,8 @@ impl FontSearch {
             ..Default::default()
         };
 
-        let mut results = self.registry
+        let mut results = self
+            .registry
             .search_all(&query)
             .instrument(info_span!("provider_search_all"))
             .await?;
@@ -108,12 +110,13 @@ impl FontSearch {
     #[instrument(skip(self))]
     pub async fn list_all(&self) -> FontResult<SearchResults> {
         tracing::info!("Starting to list all fonts from all providers");
-        
-        let result = self.registry
+
+        let result = self
+            .registry
             .list_all_concurrent()
             .instrument(info_span!("provider_list_all"))
             .await;
-        
+
         match &result {
             Ok(results) => {
                 tracing::info!(
@@ -126,7 +129,7 @@ impl FontSearch {
                 tracing::warn!(error = %e, "List all failed");
             }
         }
-        
+
         result
     }
 
@@ -151,7 +154,10 @@ impl FontSearch {
             }
         }
 
-        Err(FontError::provider(provider.name(), format!("Provider not found: {:?}", provider)))
+        Err(FontError::provider(
+            provider.name(),
+            format!("Provider not found: {:?}", provider),
+        ))
     }
 
     /// Get CDN URLs for a font for preview/usage
@@ -200,22 +206,16 @@ impl FontSearch {
         let category_counts: Vec<(Option<FontCategory>, usize)> = results
             .fonts
             .par_iter()
-            .fold(
-                std::collections::HashMap::new,
-                |mut acc, font| {
-                    *acc.entry(font.category.clone()).or_insert(0) += 1;
-                    acc
-                },
-            )
-            .reduce(
-                std::collections::HashMap::new,
-                |mut a, b| {
-                    for (k, v) in b {
-                        *a.entry(k).or_insert(0) += v;
-                    }
-                    a
-                },
-            )
+            .fold(std::collections::HashMap::new, |mut acc, font| {
+                *acc.entry(font.category.clone()).or_insert(0) += 1;
+                acc
+            })
+            .reduce(std::collections::HashMap::new, |mut a, b| {
+                for (k, v) in b {
+                    *a.entry(k).or_insert(0) += v;
+                }
+                a
+            })
             .into_iter()
             .collect();
 

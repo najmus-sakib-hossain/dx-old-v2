@@ -95,8 +95,8 @@ fn example_class_extraction() {
 /// Auto-grouping detects frequently co-occurring class combinations
 /// and groups them into single classnames for smaller HTML output.
 fn example_auto_grouping() {
-    use style::grouping::{AutoGroupConfig, AutoGrouper};
     use ahash::AHashSet;
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
 
     println!("🔄 Example 3: Auto-Grouping");
     println!("─────────────────────────────────────");
@@ -107,7 +107,8 @@ fn example_auto_grouping() {
         min_occurrences: 2,        // Group patterns that appear 2+ times
         similarity_threshold: 0.6, // 60% similarity threshold
         auto_rewrite: true,        // Automatically rewrite HTML
-        excluded_patterns: vec![   // Don't group these patterns
+        excluded_patterns: vec![
+            // Don't group these patterns
             "hover:".to_string(),
             "focus:".to_string(),
         ],

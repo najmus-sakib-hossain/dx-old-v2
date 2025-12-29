@@ -1204,8 +1204,12 @@ mod property_tests {
         ) {
             let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
 
-            for func in &functions {
-                coverage.functions.insert(func.name.clone(), func.clone());
+            // Use unique keys to avoid collisions (functions may have same generated name)
+            for (i, func) in functions.iter().enumerate() {
+                let unique_name = format!("{}_{}", func.name, i);
+                let mut func_with_unique_name = func.clone();
+                func_with_unique_name.name = unique_name.clone();
+                coverage.functions.insert(unique_name, func_with_unique_name);
             }
 
             let covered = functions.iter().filter(|f| f.hit_count > 0).count();

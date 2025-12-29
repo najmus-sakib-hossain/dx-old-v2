@@ -1050,7 +1050,7 @@ proptest! {
 // Validates: Requirements 7.4, 7.5
 // =============================================================================
 
-use dx_py_compability::{parse_and_validate, validate_config};
+use dx_py_compability::validate_config;
 
 proptest! {
     /// Property 11: Invalid index_url should fail validation

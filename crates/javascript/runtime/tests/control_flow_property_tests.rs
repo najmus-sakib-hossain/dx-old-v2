@@ -49,7 +49,7 @@ mod if_else_tests {
         /// Nested if/else should execute correct combination of branches
         #[test]
         fn nested_if_else_executes_correctly(a: bool, b: bool) {
-            let mut result = 0;
+            let result;
 
             if a {
                 if b {
@@ -78,7 +78,7 @@ mod if_else_tests {
         /// Else-if chains should execute first matching branch
         #[test]
         fn else_if_chain_executes_first_match(value in 0i32..10) {
-            let mut result = -1;
+            let result;
 
             if value < 3 {
                 result = 0;

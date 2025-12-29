@@ -98,9 +98,7 @@ pub fn deflate(pretty: &str) -> String {
 #[wasm_bindgen]
 pub fn json_to_dense(json: &str) -> Result<String, JsValue> {
     let deflater = Deflater::new(HologramConfig::default());
-    deflater
-        .json_to_dense(json)
-        .map_err(|e| JsValue::from_str(&e))
+    deflater.json_to_dense(json).map_err(|e| JsValue::from_str(&e))
 }
 
 /// Verify round-trip: checks that deflate(inflate(x)) preserves data
@@ -246,9 +244,7 @@ impl DeflaterJs {
     /// Convert JSON to LLM-dense
     #[wasm_bindgen(js_name = jsonToDense)]
     pub fn json_to_dense(&self, json: &str) -> Result<String, JsValue> {
-        self.inner
-            .json_to_dense(json)
-            .map_err(|e| JsValue::from_str(&e))
+        self.inner.json_to_dense(json).map_err(|e| JsValue::from_str(&e))
     }
 }
 

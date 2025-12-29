@@ -92,10 +92,10 @@ impl<'a> Parser<'a> {
     fn is_alias_definition(&mut self) -> Result<bool> {
         // Save position
         let saved_pos = self.tokenizer.pos();
-        
+
         // Consume $
         self.tokenizer.next_token()?;
-        
+
         // Get alias name (may include dots like c.task)
         let alias_token = self.tokenizer.next_token()?;
         if !matches!(alias_token, Token::Ident(_)) {
@@ -103,15 +103,15 @@ impl<'a> Parser<'a> {
             self.tokenizer.reset_to(saved_pos);
             return Ok(false);
         }
-        
+
         // Check next token
         self.tokenizer.skip_whitespace();
         let next = self.tokenizer.peek_token()?;
         let is_definition = matches!(next, Token::Equals);
-        
+
         // Reset position
         self.tokenizer.reset_to(saved_pos);
-        
+
         Ok(is_definition)
     }
 
@@ -119,7 +119,7 @@ impl<'a> Parser<'a> {
     fn parse_key_value_with_alias(&mut self) -> Result<(String, DxValue)> {
         // Consume $
         self.tokenizer.next_token()?;
-        
+
         // Get the full identifier (may include dots like c.task)
         let full_ident = match self.tokenizer.next_token()? {
             Token::Ident(bytes) => std::str::from_utf8(bytes)?.to_string(),
@@ -127,51 +127,47 @@ impl<'a> Parser<'a> {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: "Expected alias name after $".to_string(),
-                })
+                });
             }
         };
-        
+
         // Split on first dot to get alias and suffix
         let (alias, suffix) = if let Some(dot_pos) = full_ident.find('.') {
             (&full_ident[..dot_pos], Some(&full_ident[dot_pos..]))
         } else {
             (full_ident.as_str(), None)
         };
-        
+
         // Resolve alias
-        let resolved = self.aliases.get(alias).cloned().ok_or_else(|| {
-            DxError::UnknownAlias(alias.to_string())
-        })?;
-        
+        let resolved = self
+            .aliases
+            .get(alias)
+            .cloned()
+            .ok_or_else(|| DxError::UnknownAlias(alias.to_string()))?;
+
         // Build full key
         let key = if let Some(suffix) = suffix {
             format!("{}{}", resolved, suffix)
         } else {
             resolved
         };
-        
+
         // Read operator
         self.tokenizer.skip_whitespace();
         let operator = self.tokenizer.next_token()?;
-        
+
         let value = match operator {
-            Token::Colon => {
-                self.parse_value()?
-            }
-            Token::Bang => {
-                DxValue::Bool(true)
-            }
-            Token::Void => {
-                DxValue::Null
-            }
+            Token::Colon => self.parse_value()?,
+            Token::Bang => DxValue::Bool(true),
+            Token::Void => DxValue::Null,
             _ => {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: format!("Expected :, !, or ? after key, got {:?}", operator),
-                })
+                });
             }
         };
-        
+
         Ok((key, value))
     }
 
@@ -185,7 +181,7 @@ impl<'a> Parser<'a> {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: "Expected alias name after $".to_string(),
-                })
+                });
             }
         };
 
@@ -203,7 +199,7 @@ impl<'a> Parser<'a> {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: "Expected value after alias =".to_string(),
-                })
+                });
             }
         };
 
@@ -248,7 +244,7 @@ impl<'a> Parser<'a> {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: "Expected key".to_string(),
-                })
+                });
             }
         }
 
@@ -287,7 +283,7 @@ impl<'a> Parser<'a> {
                 return Err(DxError::InvalidSyntax {
                     pos: self.tokenizer.pos(),
                     msg: format!("Expected :, =, or > after key, got {:?}", operator),
-                })
+                });
             }
         };
 
@@ -314,7 +310,7 @@ impl<'a> Parser<'a> {
                         return Err(DxError::InvalidSyntax {
                             pos: self.tokenizer.pos(),
                             msg: "Expected number after @".to_string(),
-                        })
+                        });
                     }
                 };
                 self.anchors
@@ -383,12 +379,12 @@ impl<'a> Parser<'a> {
 
             // Check if this line is still part of the table
             let token = self.tokenizer.peek_token()?;
-            
+
             // End of file - we're done
             if matches!(token, Token::Eof) {
                 break;
             }
-            
+
             // Skip empty lines
             if matches!(token, Token::Newline) {
                 self.tokenizer.next_token()?;
@@ -488,7 +484,7 @@ impl<'a> Parser<'a> {
                         return Err(DxError::TypeMismatch {
                             expected: "int".to_string(),
                             got: "other".to_string(),
-                        })
+                        });
                     }
                 },
                 TypeHint::Float => match self.tokenizer.next_token()? {
@@ -498,7 +494,7 @@ impl<'a> Parser<'a> {
                         return Err(DxError::TypeMismatch {
                             expected: "float".to_string(),
                             got: "other".to_string(),
-                        })
+                        });
                     }
                 },
                 TypeHint::Bool => match self.tokenizer.next_token()? {
@@ -508,7 +504,7 @@ impl<'a> Parser<'a> {
                         return Err(DxError::TypeMismatch {
                             expected: "bool".to_string(),
                             got: "other".to_string(),
-                        })
+                        });
                     }
                 },
                 TypeHint::Base62 => {
@@ -524,7 +520,7 @@ impl<'a> Parser<'a> {
                             return Err(DxError::TypeMismatch {
                                 expected: "base62".to_string(),
                                 got: "other".to_string(),
-                            })
+                            });
                         }
                     }
                 }
@@ -554,33 +550,33 @@ impl<'a> Parser<'a> {
 }
 
 /// Parse DX bytes into a value
-/// 
+///
 /// # Errors
-/// 
+///
 /// Returns `DxError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
 pub fn parse(input: &[u8]) -> Result<DxValue> {
     // Defensive: Check input size before parsing
     if input.len() > crate::error::MAX_INPUT_SIZE {
         return Err(DxError::input_too_large(input.len()));
     }
-    
+
     let mut parser = Parser::new(input);
     parser.parse()
 }
 
 /// Parse DX from string
-/// 
+///
 /// # Errors
-/// 
+///
 /// Returns `DxError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
 pub fn parse_str(input: &str) -> Result<DxValue> {
     parse(input.as_bytes())
 }
 
 /// Stream parser for large files
-/// 
+///
 /// # Errors
-/// 
+///
 /// Returns `DxError::InputTooLarge` if input exceeds `MAX_INPUT_SIZE` (100 MB).
 pub fn parse_stream<R: std::io::Read>(reader: R) -> Result<DxValue> {
     let mut buffer = Vec::new();

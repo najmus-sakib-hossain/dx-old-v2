@@ -789,7 +789,7 @@ mod tests {
 
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(42)));
         assert!(
-            matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14).abs() < 0.001)
+            matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14_f64).abs() < 0.001)
         );
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(255)));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(63)));

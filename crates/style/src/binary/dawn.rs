@@ -131,18 +131,35 @@ pub enum BinaryDawnError {
 impl std::fmt::Display for BinaryDawnError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::HeaderTooShort => write!(f, "Binary Dawn header too short (expected at least 16 bytes). The file may be truncated or not a valid Binary Dawn file."),
-            Self::InvalidHeader => write!(f, "Invalid Binary Dawn header. Expected magic bytes 'DXBD' (0x44584244) and version 1. The file may be corrupted or not a Binary Dawn file."),
-            Self::ChecksumMismatch => write!(f, "Binary Dawn checksum mismatch. The file data may be corrupted. Try regenerating the file."),
-            Self::CorruptedEntry => write!(f, "Corrupted entry data in Binary Dawn file. The entry table may be malformed."),
-            Self::InvalidOffset => write!(f, "Invalid string table offset in Binary Dawn file. An entry references data outside the string table bounds."),
-            Self::IncompleteData => write!(f, "Incomplete Binary Dawn data. The file appears to be truncated or incomplete."),
+            Self::HeaderTooShort => write!(
+                f,
+                "Binary Dawn header too short (expected at least 16 bytes). The file may be truncated or not a valid Binary Dawn file."
+            ),
+            Self::InvalidHeader => write!(
+                f,
+                "Invalid Binary Dawn header. Expected magic bytes 'DXBD' (0x44584244) and version 1. The file may be corrupted or not a Binary Dawn file."
+            ),
+            Self::ChecksumMismatch => write!(
+                f,
+                "Binary Dawn checksum mismatch. The file data may be corrupted. Try regenerating the file."
+            ),
+            Self::CorruptedEntry => write!(
+                f,
+                "Corrupted entry data in Binary Dawn file. The entry table may be malformed."
+            ),
+            Self::InvalidOffset => write!(
+                f,
+                "Invalid string table offset in Binary Dawn file. An entry references data outside the string table bounds."
+            ),
+            Self::IncompleteData => write!(
+                f,
+                "Incomplete Binary Dawn data. The file appears to be truncated or incomplete."
+            ),
         }
     }
 }
 
 impl std::error::Error for BinaryDawnError {}
-
 
 /// Writer for creating Binary Dawn files.
 pub struct BinaryDawnWriter {
@@ -232,7 +249,6 @@ impl Default for BinaryDawnWriter {
     }
 }
 
-
 /// Zero-copy reader for Binary Dawn files.
 pub struct BinaryDawnReader<'a> {
     data: &'a [u8],
@@ -264,15 +280,16 @@ impl<'a> BinaryDawnReader<'a> {
             }
 
             // Decode varint ID
-            let (id, consumed) = decode_varint(&data[pos..])
-                .map_err(|_| BinaryDawnError::CorruptedEntry)?;
+            let (id, consumed) =
+                decode_varint(&data[pos..]).map_err(|_| BinaryDawnError::CorruptedEntry)?;
             pos += consumed;
 
             // Read offset (4 bytes)
             if pos + 6 > data.len() {
                 return Err(BinaryDawnError::IncompleteData);
             }
-            let offset = u32::from_le_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]);
+            let offset =
+                u32::from_le_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]);
             pos += 4;
 
             // Read length (2 bytes)
@@ -315,9 +332,7 @@ impl<'a> BinaryDawnReader<'a> {
     /// Requires entries to be sorted by ID (guaranteed by BinaryDawnWriter).
     pub fn get_css(&self, id: u16) -> Option<&'a str> {
         // Binary search for the ID using binary_search_by_key
-        let idx = self.entries
-            .binary_search_by_key(&id, |e| e.id)
-            .ok()?;
+        let idx = self.entries.binary_search_by_key(&id, |e| e.id).ok()?;
         self.get_css_by_index(idx)
     }
 
@@ -352,7 +367,6 @@ impl<'a> BinaryDawnReader<'a> {
         })
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -514,7 +528,6 @@ mod tests {
         assert_eq!(reader.get_css(200), Some(".large { }"));
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests {

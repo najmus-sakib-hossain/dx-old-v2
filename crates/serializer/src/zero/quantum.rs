@@ -18,7 +18,9 @@ pub struct QuantumLayout<T, const FIXED_SIZE: usize, const SLOT_COUNT: usize> {
     _marker: PhantomData<T>,
 }
 
-impl<T, const FIXED_SIZE: usize, const SLOT_COUNT: usize> Default for QuantumLayout<T, FIXED_SIZE, SLOT_COUNT> {
+impl<T, const FIXED_SIZE: usize, const SLOT_COUNT: usize> Default
+    for QuantumLayout<T, FIXED_SIZE, SLOT_COUNT>
+{
     fn default() -> Self {
         Self::new()
     }

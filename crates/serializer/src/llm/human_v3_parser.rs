@@ -40,7 +40,12 @@ impl HumanV3ParseError {
     }
 
     /// Create a new parse error with a hint
-    pub fn with_hint(message: impl Into<String>, line: u32, column: u32, hint: impl Into<String>) -> Self {
+    pub fn with_hint(
+        message: impl Into<String>,
+        line: u32,
+        column: u32,
+        hint: impl Into<String>,
+    ) -> Self {
         Self {
             message: message.into(),
             line,
@@ -130,7 +135,8 @@ impl HumanV3Parser {
                             // Parse regular data section
                             let section_id = self.section_names.name_to_id(&name);
                             let section_char = section_id.chars().next().unwrap_or('?');
-                            let (section, consumed) = self.parse_data_section(&lines, line_idx, &name)?;
+                            let (section, consumed) =
+                                self.parse_data_section(&lines, line_idx, &name)?;
                             doc.sections.insert(section_char, section);
                             line_idx += consumed;
                         }
@@ -139,8 +145,9 @@ impl HumanV3Parser {
                         // Parse nested section
                         let parent_id = self.section_names.name_to_id(&parent);
                         let parent_char = parent_id.chars().next().unwrap_or('?');
-                        let (data, consumed) = self.parse_nested_section(&lines, line_idx, &child)?;
-                        
+                        let (data, consumed) =
+                            self.parse_nested_section(&lines, line_idx, &child)?;
+
                         // Add to nested sections for later merging
                         let nested = nested_sections.entry(parent_char).or_insert_with(|| {
                             NestedSectionData {
@@ -199,10 +206,8 @@ impl HumanV3Parser {
 
         // Check for arrays (pipe separators)
         if trimmed.contains(" | ") {
-            let parts: Vec<DxLlmValue> = trimmed
-                .split(" | ")
-                .map(|p| self.parse_value(p))
-                .collect();
+            let parts: Vec<DxLlmValue> =
+                trimmed.split(" | ").map(|p| self.parse_value(p)).collect();
             return DxLlmValue::Arr(parts);
         }
 
@@ -420,7 +425,10 @@ impl HumanV3Parser {
     }
 
     /// Merge nested sections into a single parent section
-    fn merge_nested_sections(&self, nested: NestedSectionData) -> Result<DxSection, HumanV3ParseError> {
+    fn merge_nested_sections(
+        &self,
+        nested: NestedSectionData,
+    ) -> Result<DxSection, HumanV3ParseError> {
         let mut schema = Vec::new();
         let mut row_values = Vec::new();
 
@@ -502,7 +510,6 @@ struct NestedSectionData {
     subsection_order: Vec<String>,
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -552,10 +559,7 @@ mod tests {
     fn test_parse_value_unquoted_string() {
         let parser = HumanV3Parser::new();
 
-        assert_eq!(
-            parser.parse_value("simple"),
-            DxLlmValue::Str("simple".to_string())
-        );
+        assert_eq!(parser.parse_value("simple"), DxLlmValue::Str("simple".to_string()));
         assert_eq!(
             parser.parse_value("@/path/to/file"),
             DxLlmValue::Str("@/path/to/file".to_string())
@@ -582,10 +586,7 @@ mod tests {
     fn test_parse_value_reference() {
         let parser = HumanV3Parser::new();
 
-        assert_eq!(
-            parser.parse_value("^js"),
-            DxLlmValue::Ref("js".to_string())
-        );
+        assert_eq!(parser.parse_value("^js"), DxLlmValue::Ref("js".to_string()));
     }
 
     #[test]
@@ -664,10 +665,7 @@ python = py | python | python | uv | pip | django
             refs.get("js"),
             Some(&"javascript/typescript|bun|tsc|vite|bun|react".to_string())
         );
-        assert_eq!(
-            refs.get("python"),
-            Some(&"py|python|python|uv|pip|django".to_string())
-        );
+        assert_eq!(refs.get("python"), Some(&"py|python|python|uv|pip|django".to_string()));
     }
 
     #[test]

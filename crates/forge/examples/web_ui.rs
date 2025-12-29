@@ -9,11 +9,11 @@
 
 use anyhow::Result;
 use axum::{
+    Json, Router,
     extract::{Path as AxumPath, State},
-    http::{header, StatusCode},
+    http::{StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};

@@ -2,7 +2,7 @@
 //!
 //! Entry point for the Holographic Server
 
-use dx_www_server::{serve, ServerState};
+use dx_www_server::{ServerState, serve};
 use std::net::SocketAddr;
 use tracing_subscriber;
 

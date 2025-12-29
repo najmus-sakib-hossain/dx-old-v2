@@ -172,29 +172,18 @@ impl FontProviderTrait for FontshareProvider {
 
     async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let url = format!("{}/{}", self.api_url, font_id);
-        let response = self
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| FontError::network(&url, e))?;
+        let response =
+            self.client.get(&url).send().await.map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             return Err(FontError::provider(
                 self.name(),
-                format!(
-                    "Failed to get font family '{}': status {}",
-                    font_id,
-                    response.status()
-                ),
+                format!("Failed to get font family '{}': status {}", font_id, response.status()),
             ));
         }
 
         let fontshare_font: FontshareFont = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font family JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font family JSON: {}", e))
         })?;
 
         let variants: Vec<FontVariant> = fontshare_font
@@ -229,10 +218,7 @@ impl FontProviderTrait for FontshareProvider {
             license: Some(FontLicense::FreeCommercial),
             designer: fontshare_font.designer.and_then(|d| d.name),
             description: fontshare_font.description,
-            preview_url: Some(format!(
-                "https://www.fontshare.com/fonts/{}",
-                fontshare_font.slug
-            )),
+            preview_url: Some(format!("https://www.fontshare.com/fonts/{}", fontshare_font.slug)),
             download_url: Some(format!(
                 "https://www.fontshare.com/fonts/{}/download",
                 fontshare_font.slug
@@ -245,10 +231,7 @@ impl FontProviderTrait for FontshareProvider {
     }
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
-        Ok(format!(
-            "https://www.fontshare.com/fonts/{}/download",
-            font_id
-        ))
+        Ok(format!("https://www.fontshare.com/fonts/{}/download", font_id))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

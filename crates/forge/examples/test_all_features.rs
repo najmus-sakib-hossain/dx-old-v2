@@ -20,9 +20,9 @@ mod legacy {
         context::{ComponentStateManager, TrafficBranch},
         crdt::{Operation, OperationType, Position},
         storage::{
+            Database,
             blob::Blob,
             r2::{R2Config, R2Storage},
-            Database,
         },
         watcher::{ForgeEvent, ForgeWatcher},
     };
@@ -335,8 +335,8 @@ mod legacy {
             Err(e) => {
                 println!("   ⚠ R2 config not loaded: {}", e);
                 println!(
-                "   ℹ Set R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY"
-            );
+                    "   ℹ Set R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY"
+                );
             }
         }
 
@@ -504,7 +504,9 @@ mod legacy {
 
 #[cfg(feature = "legacy_test_suite")]
 fn main() {
-    println!("The legacy `test_all_features` harness is gated behind the `legacy_test_suite` feature and is currently out of date.");
+    println!(
+        "The legacy `test_all_features` harness is gated behind the `legacy_test_suite` feature and is currently out of date."
+    );
     println!("Enable the feature and update the harness before running it.");
 }
 

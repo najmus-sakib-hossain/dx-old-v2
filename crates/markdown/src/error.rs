@@ -70,7 +70,6 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-
 /// Specific parse error variants.
 #[derive(Debug, Clone, Error)]
 pub enum ParseErrorKind {
@@ -150,12 +149,10 @@ impl ParseErrorKind {
                 err
             }
 
-            Self::InvalidHeaderLevel { level, line } => ParseError::new(
-                format!("invalid header level {level} (must be 1-6)"),
-                line,
-                1,
-            )
-            .with_suggestion("use levels 1-6 (e.g., '1|Title' or '2|Section')"),
+            Self::InvalidHeaderLevel { level, line } => {
+                ParseError::new(format!("invalid header level {level} (must be 1-6)"), line, 1)
+                    .with_suggestion("use levels 1-6 (e.g., '1|Title' or '2|Section')")
+            }
 
             Self::TableColumnMismatch {
                 expected,
@@ -180,28 +177,21 @@ impl ParseErrorKind {
             )
             .with_suggestion("split the document into smaller files"),
 
-            Self::RecursionLimitExceeded { depth, max } => ParseError::new(
-                format!("recursion depth {depth} exceeds maximum {max}"),
-                1,
-                1,
-            )
-            .with_suggestion("reduce nesting depth in the document"),
-
-            Self::UnexpectedEof { line } => {
-                ParseError::new("unexpected end of input", line, 1)
-                    .with_suggestion("check for unclosed blocks or missing content")
+            Self::RecursionLimitExceeded { depth, max } => {
+                ParseError::new(format!("recursion depth {depth} exceeds maximum {max}"), 1, 1)
+                    .with_suggestion("reduce nesting depth in the document")
             }
 
-            Self::InvalidEscape { char, line } => ParseError::new(
-                format!("invalid escape sequence '\\{char}'"),
-                line,
-                1,
-            )
-            .with_suggestion("valid escapes: \\!, \\/, \\~, \\@, \\^, \\#, \\\\"),
+            Self::UnexpectedEof { line } => ParseError::new("unexpected end of input", line, 1)
+                .with_suggestion("check for unclosed blocks or missing content"),
+
+            Self::InvalidEscape { char, line } => {
+                ParseError::new(format!("invalid escape sequence '\\{char}'"), line, 1)
+                    .with_suggestion("valid escapes: \\!, \\/, \\~, \\@, \\^, \\#, \\\\")
+            }
         }
     }
 }
-
 
 /// Conversion error for format transformations.
 #[derive(Debug, Clone, Error)]

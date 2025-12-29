@@ -1,7 +1,7 @@
 //! License validator for crate license files and Cargo.toml consistency
 
 use crate::models::{
-    CrateInfo, Violation, ViolationCategory, Severity, Fix, FileChange, ChangeOperation,
+    ChangeOperation, CrateInfo, FileChange, Fix, Severity, Violation, ViolationCategory,
 };
 
 /// Expected license identifier
@@ -15,11 +15,7 @@ const MIT_LICENSE_PATTERNS: &[&str] = &[
 ];
 
 /// Apache license header pattern for detection
-const APACHE_LICENSE_PATTERNS: &[&str] = &[
-    "apache license",
-    "version 2.0",
-    "apache-2.0",
-];
+const APACHE_LICENSE_PATTERNS: &[&str] = &["apache license", "version 2.0", "apache-2.0"];
 
 /// Validator for license files
 pub struct LicenseValidator {
@@ -33,31 +29,31 @@ impl LicenseValidator {
             expected_license: EXPECTED_LICENSE,
         }
     }
-    
+
     /// Validate a crate's license
     pub fn validate(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
-        
+
         // Check license file existence
         violations.extend(self.validate_license_file_exists(crate_info));
-        
+
         // Check license content if file exists
         violations.extend(self.validate_license_content(crate_info));
-        
+
         // Check Cargo.toml license field consistency
         violations.extend(self.validate_cargo_toml_license(crate_info));
-        
+
         violations
     }
-    
+
     /// Validate that a LICENSE file exists
     pub fn validate_license_file_exists(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
-        
+
         let has_license = crate_info.has_file("LICENSE");
         let has_license_mit = crate_info.has_file("LICENSE-MIT");
         let has_license_apache = crate_info.has_file("LICENSE-APACHE");
-        
+
         // Either LICENSE or both LICENSE-MIT and LICENSE-APACHE should exist
         if !has_license && !(has_license_mit && has_license_apache) {
             let fix = Fix::new("Create LICENSE file with MIT OR Apache-2.0 dual license", true)
@@ -67,7 +63,7 @@ impl LicenseValidator {
                         content: self.generate_dual_license_template(),
                     },
                 ));
-            
+
             violations.push(
                 Violation::new(
                     "license-file-missing",
@@ -80,10 +76,14 @@ impl LicenseValidator {
                 .with_fix(fix),
             );
         }
-        
+
         // If only one of MIT/Apache exists, warn about incomplete dual license
         if (has_license_mit && !has_license_apache) || (!has_license_mit && has_license_apache) {
-            let missing = if has_license_mit { "LICENSE-APACHE" } else { "LICENSE-MIT" };
+            let missing = if has_license_mit {
+                "LICENSE-APACHE"
+            } else {
+                "LICENSE-MIT"
+            };
             violations.push(
                 Violation::new(
                     "license-dual-incomplete",
@@ -95,14 +95,14 @@ impl LicenseValidator {
                 .with_file(crate_info.path.join(missing)),
             );
         }
-        
+
         violations
     }
-    
+
     /// Validate license file content matches expected license
     pub fn validate_license_content(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
-        
+
         // Check main LICENSE file
         let license_path = crate_info.path.join("LICENSE");
         if crate_info.has_file("LICENSE") {
@@ -110,7 +110,7 @@ impl LicenseValidator {
                 violations.extend(self.check_license_content(crate_info, &content, "LICENSE"));
             }
         }
-        
+
         // Check LICENSE-MIT if exists
         let mit_path = crate_info.path.join("LICENSE-MIT");
         if crate_info.has_file("LICENSE-MIT") {
@@ -129,7 +129,7 @@ impl LicenseValidator {
                 }
             }
         }
-        
+
         // Check LICENSE-APACHE if exists
         let apache_path = crate_info.path.join("LICENSE-APACHE");
         if crate_info.has_file("LICENSE-APACHE") {
@@ -148,18 +148,23 @@ impl LicenseValidator {
                 }
             }
         }
-        
+
         violations
     }
-    
+
     /// Check license content for a specific file
-    fn check_license_content(&self, crate_info: &CrateInfo, content: &str, filename: &str) -> Vec<Violation> {
+    fn check_license_content(
+        &self,
+        crate_info: &CrateInfo,
+        content: &str,
+        filename: &str,
+    ) -> Vec<Violation> {
         let mut violations = Vec::new();
         let file_path = crate_info.path.join(filename);
-        
+
         let has_mit = self.is_mit_license(content);
         let has_apache = self.is_apache_license(content);
-        
+
         // For dual license, we expect both MIT and Apache references
         if !has_mit && !has_apache {
             violations.push(
@@ -168,34 +173,40 @@ impl LicenseValidator {
                     &crate_info.name,
                     ViolationCategory::License,
                     Severity::Error,
-                    format!("{} does not contain recognizable MIT or Apache 2.0 license text", filename),
+                    format!(
+                        "{} does not contain recognizable MIT or Apache 2.0 license text",
+                        filename
+                    ),
                 )
                 .with_file(&file_path),
             );
         }
-        
+
         violations
     }
-    
+
     /// Validate Cargo.toml license field matches LICENSE file
     pub fn validate_cargo_toml_license(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
         let package = crate_info.package();
         let cargo_path = crate_info.cargo_toml_path();
-        
+
         // Check if license field uses workspace inheritance
         if package.license.is_workspace() {
             // Workspace inheritance is fine, no need to check further
             return violations;
         }
-        
+
         // Check if license field is set
         if let Some(license) = package.license.as_literal() {
             // Normalize license string for comparison
             let normalized = license.to_uppercase().replace(' ', "");
             let expected_normalized = self.expected_license.to_uppercase().replace(' ', "");
-            
-            if normalized != expected_normalized && normalized != "MIT" && normalized != "APACHE-2.0" {
+
+            if normalized != expected_normalized
+                && normalized != "MIT"
+                && normalized != "APACHE-2.0"
+            {
                 violations.push(
                     Violation::new(
                         "license-cargo-mismatch",
@@ -215,22 +226,22 @@ impl LicenseValidator {
                 );
             }
         }
-        
+
         violations
     }
-    
+
     /// Check if content contains MIT license text
     pub fn is_mit_license(&self, content: &str) -> bool {
         let content_lower = content.to_lowercase();
         MIT_LICENSE_PATTERNS.iter().any(|p| content_lower.contains(p))
     }
-    
+
     /// Check if content contains Apache license text
     pub fn is_apache_license(&self, content: &str) -> bool {
         let content_lower = content.to_lowercase();
         APACHE_LICENSE_PATTERNS.iter().any(|p| content_lower.contains(p))
     }
-    
+
     /// Generate a dual license template
     fn generate_dual_license_template(&self) -> String {
         r#"Licensed under either of
@@ -247,7 +258,8 @@ at your option.
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
-"#.to_string()
+"#
+        .to_string()
     }
 }
 
@@ -270,7 +282,8 @@ mod tests {
             PathBuf::from(format!("crates/{}", name)),
             cargo_toml,
             CrateType::Library,
-        ).with_files(files.into_iter().map(PathBuf::from).collect())
+        )
+        .with_files(files.into_iter().map(PathBuf::from).collect())
     }
 
     #[test]
@@ -285,7 +298,7 @@ version = "0.1.0"
 "#,
             vec!["Cargo.toml", "src/lib.rs"],
         );
-        
+
         let violations = validator.validate_license_file_exists(&crate_info);
         assert!(violations.iter().any(|v| v.id == "license-file-missing"));
     }
@@ -302,7 +315,7 @@ version = "0.1.0"
 "#,
             vec!["Cargo.toml", "src/lib.rs", "LICENSE"],
         );
-        
+
         let violations = validator.validate_license_file_exists(&crate_info);
         assert!(violations.is_empty());
     }
@@ -319,7 +332,7 @@ version = "0.1.0"
 "#,
             vec!["Cargo.toml", "src/lib.rs", "LICENSE-MIT", "LICENSE-APACHE"],
         );
-        
+
         let violations = validator.validate_license_file_exists(&crate_info);
         assert!(violations.is_empty());
     }
@@ -336,7 +349,7 @@ version = "0.1.0"
 "#,
             vec!["Cargo.toml", "src/lib.rs", "LICENSE-MIT"],
         );
-        
+
         let violations = validator.validate_license_file_exists(&crate_info);
         assert!(violations.iter().any(|v| v.id == "license-dual-incomplete"));
     }
@@ -344,7 +357,7 @@ version = "0.1.0"
     #[test]
     fn test_mit_license_detection() {
         let validator = LicenseValidator::new();
-        
+
         let mit_content = r#"
 MIT License
 
@@ -352,7 +365,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction...
 "#;
-        
+
         assert!(validator.is_mit_license(mit_content));
         assert!(!validator.is_apache_license(mit_content));
     }
@@ -360,7 +373,7 @@ in the Software without restriction...
     #[test]
     fn test_apache_license_detection() {
         let validator = LicenseValidator::new();
-        
+
         let apache_content = r#"
                                  Apache License
                            Version 2.0, January 2004
@@ -368,7 +381,7 @@ in the Software without restriction...
 
    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 "#;
-        
+
         assert!(validator.is_apache_license(apache_content));
         assert!(!validator.is_mit_license(apache_content));
     }
@@ -386,7 +399,7 @@ license.workspace = true
 "#,
             vec!["Cargo.toml", "LICENSE"],
         );
-        
+
         let violations = validator.validate_cargo_toml_license(&crate_info);
         assert!(violations.is_empty());
     }
@@ -404,7 +417,7 @@ license = "GPL-3.0"
 "#,
             vec!["Cargo.toml", "LICENSE"],
         );
-        
+
         let violations = validator.validate_cargo_toml_license(&crate_info);
         assert!(violations.iter().any(|v| v.id == "license-cargo-mismatch"));
     }
@@ -422,7 +435,7 @@ license = "MIT OR Apache-2.0"
 "#,
             vec!["Cargo.toml", "LICENSE"],
         );
-        
+
         let violations = validator.validate_cargo_toml_license(&crate_info);
         assert!(violations.is_empty());
     }

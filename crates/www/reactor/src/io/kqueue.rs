@@ -5,8 +5,8 @@
 use super::{Completion, Interest, IoHandle, Reactor, ReactorConfig};
 use std::io;
 use std::os::unix::io::RawFd;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// Handle for kqueue registered resources.
@@ -58,7 +58,7 @@ impl KqueueReactor {
             data: 0,
             udata: user_data,
         };
-        
+
         // Note: Mutex::lock() can only fail if the lock is poisoned (another thread panicked while holding it)
         // In that case, we return an error rather than panicking
         self.pending_changes
@@ -78,7 +78,7 @@ impl KqueueReactor {
             data: 0,
             udata: user_data,
         };
-        
+
         self.pending_changes
             .lock()
             .map_err(|_| io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned"))?
@@ -88,10 +88,7 @@ impl KqueueReactor {
 
     /// Get the number of pending changes.
     pub fn pending_count(&self) -> usize {
-        self.pending_changes
-            .lock()
-            .map(|guard| guard.len())
-            .unwrap_or(0)
+        self.pending_changes.lock().map(|guard| guard.len()).unwrap_or(0)
     }
 }
 
@@ -116,7 +113,7 @@ impl Reactor for KqueueReactor {
 
     fn register(&self, fd: RawFd, interest: Interest) -> io::Result<Self::Handle> {
         let user_data = self.next_user_data.fetch_add(1, Ordering::Relaxed);
-        
+
         if interest.is_readable() {
             self.register_read(fd, user_data)?;
         }
@@ -129,9 +126,9 @@ impl Reactor for KqueueReactor {
 
     fn submit(&self) -> io::Result<usize> {
         let changes = {
-            let mut pending = self.pending_changes
-                .lock()
-                .map_err(|_| io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned"))?;
+            let mut pending = self.pending_changes.lock().map_err(|_| {
+                io::Error::new(io::ErrorKind::Other, "pending_changes lock poisoned")
+            })?;
             std::mem::take(&mut *pending)
         };
 
@@ -275,18 +272,18 @@ mod tests {
     fn test_pending_changes_cleared_after_wait() {
         let config = ReactorConfig::default();
         let reactor = KqueueReactor::new(config).unwrap();
-        
+
         // Add some pending changes
         reactor.register_read(0, 1).unwrap();
         reactor.register_write(0, 2).unwrap();
-        
+
         assert_eq!(reactor.pending_count(), 2);
-        
+
         // Wait should submit and clear pending changes
         // Note: This will fail on actual kqueue since fd 0 is stdin
         // but it tests the clearing behavior
         let _ = reactor.wait(Some(Duration::from_millis(0)));
-        
+
         assert_eq!(reactor.pending_count(), 0);
     }
 }

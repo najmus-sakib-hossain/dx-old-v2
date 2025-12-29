@@ -3,7 +3,7 @@
 //! Provides token counting using a tiktoken-compatible algorithm
 //! and comparison between DXM and Markdown token counts.
 
-use crate::markdown::{to_markdown, MarkdownParser};
+use crate::markdown::{MarkdownParser, to_markdown};
 use crate::parser::DxmParser;
 use crate::serializer::LlmSerializer;
 use crate::types::DxmDocument;
@@ -172,7 +172,9 @@ pub fn compare_from_dxm(dxm_text: &str) -> Result<TokenEfficiency, crate::error:
 }
 
 /// Compare token efficiency from Markdown text input.
-pub fn compare_from_markdown(markdown: &str) -> Result<TokenEfficiency, crate::error::ConvertError> {
+pub fn compare_from_markdown(
+    markdown: &str,
+) -> Result<TokenEfficiency, crate::error::ConvertError> {
     let doc = MarkdownParser::parse(markdown)?;
     Ok(compare_efficiency(&doc))
 }
@@ -295,9 +297,9 @@ mod tests {
             content: vec![InlineNode::Text("Hello World".to_string())],
             priority: None,
         }));
-        doc.nodes.push(DxmNode::Paragraph(vec![
-            InlineNode::Text("This is a test paragraph.".to_string()),
-        ]));
+        doc.nodes.push(DxmNode::Paragraph(vec![InlineNode::Text(
+            "This is a test paragraph.".to_string(),
+        )]));
 
         let eff = compare_efficiency(&doc);
         assert!(eff.dxm_tokens > 0);
@@ -312,9 +314,8 @@ mod tests {
             content: vec![InlineNode::Text("Title".to_string())],
             priority: None,
         }));
-        doc.nodes.push(DxmNode::Paragraph(vec![
-            InlineNode::Text("Paragraph text.".to_string()),
-        ]));
+        doc.nodes
+            .push(DxmNode::Paragraph(vec![InlineNode::Text("Paragraph text.".to_string())]));
         doc.nodes.push(DxmNode::CodeBlock(CodeBlockNode {
             language: Some("rust".to_string()),
             content: "fn main() {}".to_string(),

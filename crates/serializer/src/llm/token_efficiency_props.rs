@@ -19,12 +19,13 @@ mod property_tests {
     fn estimate_tokens(text: &str) -> usize {
         // Base estimate: ~0.75 tokens per byte
         let base_estimate = (text.len() as f64 * 0.75) as usize;
-        
+
         // Count special chars that typically tokenize as single tokens
-        let special_count = text.chars()
+        let special_count = text
+            .chars()
             .filter(|&c| c == '•' || c == '→' || c == '|' || c == ':' || c == '\n')
             .count();
-        
+
         // Adjust estimate
         base_estimate.saturating_sub(special_count / 2).max(1)
     }
@@ -33,7 +34,9 @@ mod property_tests {
     fn encode_json(value: &DxValue) -> String {
         fn value_to_json(value: &DxValue) -> String {
             match value {
-                DxValue::String(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
+                DxValue::String(s) => {
+                    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+                }
                 DxValue::Int(n) => n.to_string(),
                 DxValue::Float(n) => n.to_string(),
                 DxValue::Bool(b) => if *b { "true" } else { "false" }.to_string(),
@@ -43,7 +46,9 @@ mod property_tests {
                     format!("[{}]", items.join(","))
                 }
                 DxValue::Object(obj) => {
-                    let items: Vec<String> = obj.fields.iter()
+                    let items: Vec<String> = obj
+                        .fields
+                        .iter()
                         .map(|(k, v)| format!("\"{}\":{}", k, value_to_json(v)))
                         .collect();
                     format!("{{{}}}", items.join(","))
@@ -71,7 +76,9 @@ mod property_tests {
                             output.push_str(&format!("{}[{}]:\n", key, arr.values.len()));
                             for item in &arr.values {
                                 if let DxValue::Object(row) = item {
-                                    let values: Vec<String> = row.fields.iter()
+                                    let values: Vec<String> = row
+                                        .fields
+                                        .iter()
                                         .map(|(_, v)| format_toon_value(v))
                                         .collect();
                                     output.push_str(&format!("  {}\n", values.join(",")));
@@ -103,7 +110,9 @@ mod property_tests {
                 format!("[{}]", items.join(","))
             }
             DxValue::Object(obj) => {
-                let items: Vec<String> = obj.fields.iter()
+                let items: Vec<String> = obj
+                    .fields
+                    .iter()
                     .map(|(k, v)| format!("{}:{}", k, format_toon_value(v)))
                     .collect();
                 format!("{{{}}}", items.join(","))
@@ -115,30 +124,37 @@ mod property_tests {
     /// Generate a dataset with N records
     fn generate_dataset(record_count: usize) -> DxValue {
         let mut records = Vec::new();
-        
+
         for i in 0..record_count {
             let mut obj = DxObject::new();
             obj.insert("id".to_string(), DxValue::Int(i as i64 + 1));
             obj.insert("name".to_string(), DxValue::String(format!("Record_{}", i)));
             obj.insert("email".to_string(), DxValue::String(format!("user{}@example.com", i)));
-            obj.insert("department".to_string(), DxValue::String(
-                match i % 4 {
-                    0 => "Engineering",
-                    1 => "Sales",
-                    2 => "Marketing",
-                    _ => "Operations",
-                }.to_string()
-            ));
+            obj.insert(
+                "department".to_string(),
+                DxValue::String(
+                    match i % 4 {
+                        0 => "Engineering",
+                        1 => "Sales",
+                        2 => "Marketing",
+                        _ => "Operations",
+                    }
+                    .to_string(),
+                ),
+            );
             obj.insert("salary".to_string(), DxValue::Float(50000.0 + (i as f64 * 1000.0)));
             obj.insert("active".to_string(), DxValue::Bool(i % 3 != 0));
             records.push(DxValue::Object(obj));
         }
-        
+
         let mut root = DxObject::new();
-        root.insert("records".to_string(), DxValue::Array(DxArray {
-            values: records,
-            is_stream: false,
-        }));
+        root.insert(
+            "records".to_string(),
+            DxValue::Array(DxArray {
+                values: records,
+                is_stream: false,
+            }),
+        );
         DxValue::Object(root)
     }
 
@@ -157,29 +173,32 @@ mod property_tests {
             ],
             50000.0f64..150000.0,
             proptest::bool::ANY,
-        ).prop_map(|(id, name, email, dept, salary, active)| {
-            let mut obj = DxObject::new();
-            obj.insert("id".to_string(), DxValue::Int(id));
-            obj.insert("name".to_string(), DxValue::String(name));
-            obj.insert("email".to_string(), DxValue::String(email));
-            obj.insert("department".to_string(), DxValue::String(dept.to_string()));
-            obj.insert("salary".to_string(), DxValue::Float(salary));
-            obj.insert("active".to_string(), DxValue::Bool(active));
-            DxValue::Object(obj)
-        })
+        )
+            .prop_map(|(id, name, email, dept, salary, active)| {
+                let mut obj = DxObject::new();
+                obj.insert("id".to_string(), DxValue::Int(id));
+                obj.insert("name".to_string(), DxValue::String(name));
+                obj.insert("email".to_string(), DxValue::String(email));
+                obj.insert("department".to_string(), DxValue::String(dept.to_string()));
+                obj.insert("salary".to_string(), DxValue::Float(salary));
+                obj.insert("active".to_string(), DxValue::Bool(active));
+                DxValue::Object(obj)
+            })
     }
 
     /// Generate a dataset with random records
     fn arb_dataset(min_records: usize, max_records: usize) -> impl Strategy<Value = DxValue> {
-        proptest::collection::vec(arb_record(), min_records..max_records)
-            .prop_map(|records| {
-                let mut root = DxObject::new();
-                root.insert("records".to_string(), DxValue::Array(DxArray {
+        proptest::collection::vec(arb_record(), min_records..max_records).prop_map(|records| {
+            let mut root = DxObject::new();
+            root.insert(
+                "records".to_string(),
+                DxValue::Array(DxArray {
                     values: records,
                     is_stream: false,
-                }));
-                DxValue::Object(root)
-            })
+                }),
+            );
+            DxValue::Object(root)
+        })
     }
 
     proptest! {
@@ -194,14 +213,14 @@ mod property_tests {
         fn prop_token_efficiency_100_records(dataset in arb_dataset(100, 150)) {
             let ultra = encode_ultra(&dataset);
             let json = encode_json(&dataset);
-            
+
             let ultra_tokens = estimate_tokens(&ultra);
             let json_tokens = estimate_tokens(&json);
-            
+
             // DX-Ultra should be significantly more efficient than JSON
             // Target: at least 1.5x efficiency vs JSON
             let efficiency_ratio = json_tokens as f64 / ultra_tokens as f64;
-            
+
             prop_assert!(
                 efficiency_ratio >= 1.3,
                 "DX-Ultra should be at least 1.3x more efficient than JSON.\n\
@@ -221,7 +240,7 @@ mod property_tests {
         fn prop_more_compact_than_json(dataset in arb_dataset(50, 100)) {
             let ultra = encode_ultra(&dataset);
             let json = encode_json(&dataset);
-            
+
             // DX-Ultra should be smaller than JSON
             prop_assert!(
                 ultra.len() <= json.len(),
@@ -242,15 +261,15 @@ mod property_tests {
         ) {
             let small_dataset = generate_dataset(small_count);
             let large_dataset = generate_dataset(large_count);
-            
+
             let small_ultra = encode_ultra(&small_dataset);
             let small_toon = encode_toon_like(&small_dataset);
             let large_ultra = encode_ultra(&large_dataset);
             let large_toon = encode_toon_like(&large_dataset);
-            
+
             let small_ratio = small_toon.len() as f64 / small_ultra.len() as f64;
             let large_ratio = large_toon.len() as f64 / large_ultra.len() as f64;
-            
+
             // Larger datasets should maintain or improve efficiency
             prop_assert!(
                 large_ratio >= small_ratio * 0.9, // Allow 10% variance
@@ -268,22 +287,22 @@ mod property_tests {
     #[test]
     fn test_100_record_efficiency() {
         let dataset = generate_dataset(100);
-        
+
         let ultra = encode_ultra(&dataset);
         let toon = encode_toon_like(&dataset);
         let json = encode_json(&dataset);
-        
+
         let ultra_tokens = estimate_tokens(&ultra);
         let toon_tokens = estimate_tokens(&toon);
         let json_tokens = estimate_tokens(&json);
-        
+
         println!("=== 100 Record Dataset ===");
         println!("DX-Ultra: {} bytes, ~{} tokens", ultra.len(), ultra_tokens);
         println!("TOON-like: {} bytes, ~{} tokens", toon.len(), toon_tokens);
         println!("JSON: {} bytes, ~{} tokens", json.len(), json_tokens);
         println!("Efficiency vs TOON: {:.2}x", toon_tokens as f64 / ultra_tokens as f64);
         println!("Efficiency vs JSON: {:.2}x", json_tokens as f64 / ultra_tokens as f64);
-        
+
         // Verify efficiency
         assert!(ultra.len() < toon.len(), "DX-Ultra should be smaller than TOON");
         assert!(ultra.len() < json.len(), "DX-Ultra should be smaller than JSON");
@@ -296,10 +315,10 @@ mod property_tests {
         obj.insert("active".to_string(), DxValue::Bool(true));
         obj.insert("deleted".to_string(), DxValue::Bool(false));
         let value = DxValue::Object(obj);
-        
+
         let ultra = encode_ultra(&value);
         let toon = encode_toon_like(&value);
-        
+
         // DX-Ultra uses 1/0, TOON uses true/false
         assert!(ultra.contains("1") || ultra.contains("0"));
         assert!(toon.contains("true") || toon.contains("false"));
@@ -311,10 +330,10 @@ mod property_tests {
         let mut obj = DxObject::new();
         obj.insert("value".to_string(), DxValue::Null);
         let value = DxValue::Object(obj);
-        
+
         let ultra = encode_ultra(&value);
         let toon = encode_toon_like(&value);
-        
+
         // DX-Ultra uses ~, TOON uses null
         assert!(ultra.contains("~"));
         assert!(toon.contains("null"));
@@ -331,17 +350,20 @@ mod property_tests {
             obj.insert("name".to_string(), DxValue::String(format!("Item{}", i)));
             records.push(DxValue::Object(obj));
         }
-        
+
         let mut root = DxObject::new();
-        root.insert("items".to_string(), DxValue::Array(DxArray {
-            values: records,
-            is_stream: false,
-        }));
+        root.insert(
+            "items".to_string(),
+            DxValue::Array(DxArray {
+                values: records,
+                is_stream: false,
+            }),
+        );
         let value = DxValue::Object(root);
-        
+
         let ultra = encode_ultra(&value);
         let json = encode_json(&value);
-        
+
         // Table format should be significantly more compact
         let ratio = json.len() as f64 / ultra.len() as f64;
         println!("Table format efficiency: {:.2}x vs JSON", ratio);

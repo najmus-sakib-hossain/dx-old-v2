@@ -154,28 +154,28 @@ impl DpmCompiler {
         header.exports_count = module.exports.len() as u32;
         header.export_hash_seed = export_table.seed();
 
-        // Write header bytes
-        output.extend_from_slice(&header.magic);
-        output.extend_from_slice(&header.version.to_le_bytes());
-        output.extend_from_slice(&header.flags.bits().to_le_bytes());
-        output.extend_from_slice(&header._reserved.to_le_bytes());
-        output.extend_from_slice(&header.imports_offset.to_le_bytes());
-        output.extend_from_slice(&header.exports_offset.to_le_bytes());
-        output.extend_from_slice(&header.functions_offset.to_le_bytes());
-        output.extend_from_slice(&header.classes_offset.to_le_bytes());
-        output.extend_from_slice(&header.constants_offset.to_le_bytes());
-        output.extend_from_slice(&header.type_annotations_offset.to_le_bytes());
-        output.extend_from_slice(&header.init_bytecode_offset.to_le_bytes());
-        output.extend_from_slice(&header.imports_count.to_le_bytes());
-        output.extend_from_slice(&header.exports_count.to_le_bytes());
-        output.extend_from_slice(&header.export_hash_seed.to_le_bytes());
-        // Pad to 64 bytes before hash
-        while output.len() < 64 - 32 {
-            output.push(0);
-        }
-        // Hash placeholder
+        // Write header bytes manually to ensure correct layout
+        // Fields before content_hash: 56 bytes total
+        output.extend_from_slice(&header.magic);                              // 4 bytes
+        output.extend_from_slice(&header.version.to_le_bytes());              // 4 bytes
+        output.extend_from_slice(&header.flags.bits().to_le_bytes());         // 4 bytes
+        output.extend_from_slice(&header._reserved.to_le_bytes());            // 4 bytes
+        output.extend_from_slice(&header.imports_offset.to_le_bytes());       // 4 bytes
+        output.extend_from_slice(&header.exports_offset.to_le_bytes());       // 4 bytes
+        output.extend_from_slice(&header.functions_offset.to_le_bytes());     // 4 bytes
+        output.extend_from_slice(&header.classes_offset.to_le_bytes());       // 4 bytes
+        output.extend_from_slice(&header.constants_offset.to_le_bytes());     // 4 bytes
+        output.extend_from_slice(&header.type_annotations_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.init_bytecode_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.imports_count.to_le_bytes());        // 4 bytes
+        output.extend_from_slice(&header.exports_count.to_le_bytes());        // 4 bytes
+        output.extend_from_slice(&header.export_hash_seed.to_le_bytes());     // 4 bytes
+        // Total so far: 56 bytes
+        // Content hash placeholder (32 bytes)
+        let hash_offset = output.len();
         output.extend_from_slice(&[0u8; 32]);
-        // Pad to header size
+        // Total so far: 88 bytes
+        // Pad to header size (struct is 64-byte aligned, so size is 128 bytes)
         while output.len() < header_size {
             output.push(0);
         }
@@ -215,11 +215,13 @@ impl DpmCompiler {
             let name_offset = self.get_string_offset(&export.name, strings_offset);
             let name_hash = self.compute_name_hash(&export.name);
 
-            output.extend_from_slice(&name_hash.to_le_bytes());
-            output.extend_from_slice(&name_offset.to_le_bytes());
-            output.push(export.kind as u8);
-            output.extend_from_slice(&[0u8; 3]); // reserved
-            output.extend_from_slice(&(export_offsets[i] as u32).to_le_bytes());
+            output.extend_from_slice(&name_hash.to_le_bytes());      // 8 bytes
+            output.extend_from_slice(&name_offset.to_le_bytes());    // 4 bytes
+            output.push(export.kind as u8);                          // 1 byte
+            output.extend_from_slice(&[0u8; 3]);                     // 3 bytes (reserved)
+            output.extend_from_slice(&(export_offsets[i] as u32).to_le_bytes()); // 4 bytes
+            output.extend_from_slice(&[0u8; 4]);                     // 4 bytes (alignment padding)
+            // Total: 24 bytes per ExportEntry
         }
 
         // Write functions/data
@@ -237,9 +239,9 @@ impl DpmCompiler {
         // Write string table
         output.extend_from_slice(&self.string_data);
 
-        // Compute and update content hash
+        // Compute and update content hash (hash is at offset 56, covering content after header)
         let content_hash = blake3::hash(&output[header_size..]);
-        output[64 - 32..64].copy_from_slice(content_hash.as_bytes());
+        output[hash_offset..hash_offset + 32].copy_from_slice(content_hash.as_bytes());
 
         Ok(output)
     }

@@ -156,6 +156,7 @@ mod typeof_tests {
 
     /// Simulated JavaScript value types
     #[derive(Debug, Clone)]
+    #[allow(dead_code)]
     enum JsValue {
         Number(f64),
         String(String),

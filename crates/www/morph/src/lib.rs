@@ -144,9 +144,7 @@ impl Clone for AtomicDirtyMask {
 
 impl std::fmt::Debug for AtomicDirtyMask {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AtomicDirtyMask")
-            .field("value", &self.load())
-            .finish()
+        f.debug_struct("AtomicDirtyMask").field("value", &self.load()).finish()
     }
 }
 
@@ -532,34 +530,28 @@ mod tests {
     #[test]
     fn test_atomic_dirty_mask_size_alignment() {
         // Verify AtomicDirtyMask has same size and alignment as u64
-        assert_eq!(
-            std::mem::size_of::<AtomicDirtyMask>(),
-            std::mem::size_of::<u64>()
-        );
-        assert_eq!(
-            std::mem::align_of::<AtomicDirtyMask>(),
-            std::mem::align_of::<u64>()
-        );
+        assert_eq!(std::mem::size_of::<AtomicDirtyMask>(), std::mem::size_of::<u64>());
+        assert_eq!(std::mem::align_of::<AtomicDirtyMask>(), std::mem::align_of::<u64>());
     }
 
     #[test]
     fn test_atomic_dirty_mask_basic_operations() {
         let mask = AtomicDirtyMask::new();
-        
+
         // Initially not dirty
         assert!(!mask.is_dirty());
         assert_eq!(mask.load(), 0);
-        
+
         // Mark bit 0 dirty
         mask.mark_dirty(0);
         assert!(mask.is_dirty());
         assert!(mask.is_bit_dirty(0));
         assert!(!mask.is_bit_dirty(1));
-        
+
         // Mark bit 5 dirty
         mask.mark_dirty(5);
         assert!(mask.is_bit_dirty(5));
-        
+
         // Take dirty should return value and clear
         let value = mask.take_dirty();
         assert_eq!(value, (1 << 0) | (1 << 5));
@@ -570,15 +562,15 @@ mod tests {
     #[test]
     fn test_counter_state_dirty_tracking() {
         let mut counter = CounterState::new(0, 1);
-        
+
         // Initially not dirty
         assert!(!counter.dirty_mask.is_dirty());
-        
+
         // Increment marks count dirty
         counter.increment();
         assert!(counter.dirty_mask.is_bit_dirty(CounterState::BIT_COUNT));
         assert!(!counter.dirty_mask.is_bit_dirty(CounterState::BIT_STEP));
-        
+
         // Clear and set step
         counter.dirty_mask.clear();
         counter.set_step(5);
@@ -600,22 +592,22 @@ mod props {
         #[test]
         fn atomic_dirty_mask_alignment_safety(initial: u64, bits in prop::collection::vec(0u8..64, 0..10)) {
             let mask = AtomicDirtyMask::with_value(initial);
-            
+
             // Verify alignment is correct
             let ptr = &mask as *const AtomicDirtyMask;
             prop_assert_eq!(ptr as usize % std::mem::align_of::<u64>(), 0);
-            
+
             // Mark multiple bits dirty
             for bit in &bits {
                 mask.mark_dirty(*bit);
             }
-            
+
             // Verify all marked bits are set
             let value = mask.load();
             for bit in &bits {
                 prop_assert!(value & (1u64 << bit) != 0);
             }
-            
+
             // Original bits should still be set
             for bit in 0..64 {
                 if initial & (1u64 << bit) != 0 {
@@ -628,7 +620,7 @@ mod props {
         #[test]
         fn take_dirty_clears_mask(initial: u64) {
             let mask = AtomicDirtyMask::with_value(initial);
-            
+
             let taken = mask.take_dirty();
             prop_assert_eq!(taken, initial);
             prop_assert_eq!(mask.load(), 0);
@@ -639,14 +631,14 @@ mod props {
         #[test]
         fn bit_operations_independent(bit1 in 0u8..64, bit2 in 0u8..64) {
             let mask = AtomicDirtyMask::new();
-            
+
             mask.mark_dirty(bit1);
             prop_assert!(mask.is_bit_dirty(bit1));
-            
+
             if bit1 != bit2 {
                 prop_assert!(!mask.is_bit_dirty(bit2));
             }
-            
+
             mask.mark_dirty(bit2);
             prop_assert!(mask.is_bit_dirty(bit1));
             prop_assert!(mask.is_bit_dirty(bit2));
@@ -656,15 +648,15 @@ mod props {
         #[test]
         fn counter_state_dirty_consistency(count: i32, step: i32, increments in 0usize..10) {
             let mut counter = CounterState::new(count, step);
-            
+
             for _ in 0..increments {
                 counter.increment();
             }
-            
+
             if increments > 0 {
                 prop_assert!(counter.dirty_mask.is_bit_dirty(CounterState::BIT_COUNT));
             }
-            
+
             // Verify count is correct (using wrapping arithmetic to match increment behavior)
             let mut expected_count = count;
             for _ in 0..increments {

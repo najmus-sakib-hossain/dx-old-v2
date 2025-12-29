@@ -64,21 +64,15 @@ impl Config {
     /// - `retry_base_delay_ms` must be greater than 0
     pub fn validate(&self) -> FontResult<()> {
         if self.timeout_seconds == 0 {
-            return Err(FontError::validation(
-                "timeout_seconds must be greater than 0",
-            ));
+            return Err(FontError::validation("timeout_seconds must be greater than 0"));
         }
 
         if self.rate_limit_per_second <= 0.0 {
-            return Err(FontError::validation(
-                "rate_limit_per_second must be positive",
-            ));
+            return Err(FontError::validation("rate_limit_per_second must be positive"));
         }
 
         if self.rate_limit_burst == 0 {
-            return Err(FontError::validation(
-                "rate_limit_burst must be greater than 0",
-            ));
+            return Err(FontError::validation("rate_limit_burst must be greater than 0"));
         }
 
         if self.max_retries == 0 {
@@ -86,15 +80,11 @@ impl Config {
         }
 
         if self.max_concurrent_downloads == 0 {
-            return Err(FontError::validation(
-                "max_concurrent_downloads must be greater than 0",
-            ));
+            return Err(FontError::validation("max_concurrent_downloads must be greater than 0"));
         }
 
         if self.retry_base_delay_ms == 0 {
-            return Err(FontError::validation(
-                "retry_base_delay_ms must be greater than 0",
-            ));
+            return Err(FontError::validation("retry_base_delay_ms must be greater than 0"));
         }
 
         // Validate output_dir is writable (create if needed)
@@ -132,9 +122,7 @@ impl Default for Config {
             max_concurrent_downloads: 5,
             timeout_seconds: 30,
             user_agent: format!("dx-font/{}", env!("CARGO_PKG_VERSION")),
-            cache_dir: dirs::cache_dir()
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join("dx-font"),
+            cache_dir: dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("dx-font"),
             cache_ttl_seconds: 3600, // 1 hour
             rate_limit_per_second: 10.0,
             rate_limit_burst: 20,
@@ -341,7 +329,6 @@ pub mod sources {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,7 +338,7 @@ mod tests {
     fn test_default_config_is_valid() {
         // Default config should produce valid values (except for directory creation in tests)
         let config = Config::default();
-        
+
         // Check all numeric fields are valid
         assert!(config.timeout_seconds > 0);
         assert!(config.rate_limit_per_second > 0.0);
@@ -583,7 +570,7 @@ mod property_tests {
 
             let result = config.validate();
             prop_assert!(result.is_err(), "Zero timeout should fail validation");
-            
+
             if let Err(FontError::Validation { message }) = result {
                 prop_assert!(
                     message.contains("timeout"),
@@ -614,7 +601,7 @@ mod property_tests {
 
             let result = config.validate();
             prop_assert!(result.is_err(), "Non-positive rate limit should fail validation");
-            
+
             if let Err(FontError::Validation { message }) = result {
                 prop_assert!(
                     message.contains("rate_limit"),
@@ -644,7 +631,7 @@ mod property_tests {
 
             let result = config.validate();
             prop_assert!(result.is_err(), "Zero max_retries should fail validation");
-            
+
             if let Err(FontError::Validation { message }) = result {
                 prop_assert!(
                     message.contains("max_retries"),
@@ -674,7 +661,7 @@ mod property_tests {
 
             let result = config.validate();
             prop_assert!(result.is_err(), "Zero rate_limit_burst should fail validation");
-            
+
             if let Err(FontError::Validation { message }) = result {
                 prop_assert!(
                     message.contains("rate_limit_burst"),

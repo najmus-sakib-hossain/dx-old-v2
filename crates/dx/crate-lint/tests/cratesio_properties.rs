@@ -19,7 +19,10 @@ fn description_strategy() -> impl Strategy<Value = Option<String>> {
     prop_oneof![
         Just(None),
         Just(Some("A short description".to_string())),
-        Just(Some("A longer description that provides more context about what this crate does".to_string())),
+        Just(Some(
+            "A longer description that provides more context about what this crate does"
+                .to_string()
+        )),
     ]
 }
 
@@ -33,10 +36,7 @@ fn documentation_strategy() -> impl Strategy<Value = Option<String>> {
 
 /// Strategy for generating homepage URLs
 fn homepage_strategy() -> impl Strategy<Value = Option<String>> {
-    prop_oneof![
-        Just(None),
-        Just(Some("https://example.com".to_string())),
-    ]
+    prop_oneof![Just(None), Just(Some("https://example.com".to_string())),]
 }
 
 /// Helper to create a CrateInfo with specific fields
@@ -51,10 +51,19 @@ fn create_crate_info(
     let desc_line = description.map(|d| format!("description = \"{}\"", d)).unwrap_or_default();
     let doc_line = documentation.map(|d| format!("documentation = \"{}\"", d)).unwrap_or_default();
     let home_line = homepage.map(|h| format!("homepage = \"{}\"", h)).unwrap_or_default();
-    let keywords_line = if has_keywords { "keywords = [\"test\", \"validation\"]" } else { "" };
-    let categories_line = if has_categories { "categories = [\"development-tools\"]" } else { "" };
-    
-    let toml_content = format!(r#"
+    let keywords_line = if has_keywords {
+        "keywords = [\"test\", \"validation\"]"
+    } else {
+        ""
+    };
+    let categories_line = if has_categories {
+        "categories = [\"development-tools\"]"
+    } else {
+        ""
+    };
+
+    let toml_content = format!(
+        r#"
 [package]
 name = "{}"
 version.workspace = true
@@ -67,8 +76,10 @@ repository.workspace = true
 {}
 {}
 {}
-"#, name, desc_line, doc_line, home_line, keywords_line, categories_line);
-    
+"#,
+        name, desc_line, doc_line, home_line, keywords_line, categories_line
+    );
+
     let cargo_toml = CargoToml::parse(&toml_content).unwrap();
     CrateInfo::new(
         name.to_string(),
@@ -93,10 +104,10 @@ proptest! {
             true,
             true,
         );
-        
+
         let validator = MetadataValidator::new(None);
         let violations = validator.validate_required_fields(&crate_info);
-        
+
         // Should have no violations for required fields
         prop_assert!(
             !violations.iter().any(|v| v.id == "metadata-description-missing"),
@@ -118,10 +129,10 @@ proptest! {
             true,
             true,
         );
-        
+
         let validator = MetadataValidator::new(None);
         let violations = validator.validate_required_fields(&crate_info);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id == "metadata-description-missing"),
             "Should have description-missing violation"
@@ -142,10 +153,10 @@ proptest! {
             false, // No keywords
             true,
         );
-        
+
         let validator = MetadataValidator::new(None);
         let violations = validator.validate_keywords(&crate_info);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id.contains("keywords")),
             "Should have keywords violation"
@@ -166,10 +177,10 @@ proptest! {
             true,
             false, // No categories
         );
-        
+
         let validator = MetadataValidator::new(None);
         let violations = validator.validate_categories(&crate_info);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id == "metadata-categories-missing"),
             "Should have categories-missing violation"
@@ -190,10 +201,10 @@ proptest! {
             true,
             true,
         );
-        
+
         let validator = MetadataValidator::new(None);
         let violations = validator.validate_required_fields(&crate_info);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id == "metadata-documentation-missing"),
             "Should have documentation-missing warning"
@@ -212,28 +223,22 @@ fn test_cratesio_ready_crate() {
         true,
         true,
     );
-    
+
     let validator = MetadataValidator::new(None);
-    
+
     // Check all validations
     let required_violations = validator.validate_required_fields(&crate_info);
     let keyword_violations = validator.validate_keywords(&crate_info);
     let category_violations = validator.validate_categories(&crate_info);
     let workspace_violations = validator.validate_workspace_inheritance(&crate_info);
-    
+
     // Should have no critical violations
     assert!(
         !required_violations.iter().any(|v| v.id == "metadata-description-missing"),
         "Should not have description-missing"
     );
-    assert!(
-        keyword_violations.is_empty(),
-        "Should have no keyword violations"
-    );
-    assert!(
-        category_violations.is_empty(),
-        "Should have no category violations"
-    );
+    assert!(keyword_violations.is_empty(), "Should have no keyword violations");
+    assert!(category_violations.is_empty(), "Should have no category violations");
     assert!(
         workspace_violations.is_empty(),
         "Should have no workspace inheritance violations"
@@ -249,7 +254,7 @@ fn test_all_cratesio_fields_checked() {
 name = "minimal-crate"
 version = "0.1.0"
 "#;
-    
+
     let cargo_toml = CargoToml::parse(toml_content).unwrap();
     let crate_info = CrateInfo::new(
         "minimal-crate".to_string(),
@@ -257,10 +262,10 @@ version = "0.1.0"
         cargo_toml,
         CrateType::Library,
     );
-    
+
     let validator = MetadataValidator::new(None);
     let all_violations = validator.validate(&crate_info);
-    
+
     // Should have violations for:
     // - version.workspace
     // - edition.workspace
@@ -272,9 +277,9 @@ version = "0.1.0"
     // - categories
     // - documentation (warning)
     // - homepage (warning)
-    
+
     let violation_ids: Vec<_> = all_violations.iter().map(|v| v.id.as_str()).collect();
-    
+
     assert!(violation_ids.iter().any(|id| id.contains("version")));
     assert!(violation_ids.iter().any(|id| id.contains("edition")));
     assert!(violation_ids.iter().any(|id| id.contains("description")));
@@ -299,7 +304,7 @@ categories = ["development-tools"]
 documentation = "https://docs.rs/test-crate"
 homepage = "https://example.com"
 "#;
-    
+
     let cargo_toml = CargoToml::parse(toml_content).unwrap();
     let crate_info = CrateInfo::new(
         "test-crate".to_string(),
@@ -307,10 +312,10 @@ homepage = "https://example.com"
         cargo_toml,
         CrateType::Library,
     );
-    
+
     let validator = MetadataValidator::new(None);
     let violations = validator.validate(&crate_info);
-    
+
     // Should have no violations
     assert!(
         violations.is_empty(),

@@ -18,9 +18,9 @@
 //! println!("{}", json);
 //! ```
 
+use parking_lot::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use parking_lot::RwLock;
 
 /// Metrics collector for Forge operations
 pub struct MetricsCollector {
@@ -68,7 +68,7 @@ impl MetricsCollector {
     /// Record an I/O operation
     pub fn record_io_operation(&self, duration: Duration, success: bool) {
         self.operations_total.fetch_add(1, Ordering::Relaxed);
-        
+
         if success {
             self.operations_success.fetch_add(1, Ordering::Relaxed);
         } else {
@@ -156,7 +156,7 @@ impl MetricsCollector {
         let hits = self.cache_hits.load(Ordering::Relaxed);
         let misses = self.cache_misses.load(Ordering::Relaxed);
         let total = hits + misses;
-        
+
         if total == 0 {
             0.0
         } else {
@@ -199,7 +199,7 @@ impl MetricsCollector {
         if samples.is_empty() {
             return 0;
         }
-        
+
         let sum: u64 = samples.iter().sum();
         sum / samples.len() as u64
     }
@@ -241,7 +241,6 @@ impl Default for MetricsCollector {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,14 +248,14 @@ mod tests {
     #[test]
     fn test_basic_counters() {
         let metrics = MetricsCollector::new();
-        
+
         assert_eq!(metrics.files_watched(), 0);
         assert_eq!(metrics.operations_total(), 0);
-        
+
         metrics.increment_files_watched();
         metrics.increment_files_watched();
         assert_eq!(metrics.files_watched(), 2);
-        
+
         metrics.decrement_files_watched();
         assert_eq!(metrics.files_watched(), 1);
     }
@@ -264,11 +263,11 @@ mod tests {
     #[test]
     fn test_io_operations() {
         let metrics = MetricsCollector::new();
-        
+
         metrics.record_io_operation(Duration::from_millis(10), true);
         metrics.record_io_operation(Duration::from_millis(20), true);
         metrics.record_io_operation(Duration::from_millis(30), false);
-        
+
         assert_eq!(metrics.operations_total(), 3);
         assert_eq!(metrics.operations_success(), 2);
         assert_eq!(metrics.operations_failed(), 1);
@@ -278,32 +277,32 @@ mod tests {
     #[test]
     fn test_cache_hit_rate() {
         let metrics = MetricsCollector::new();
-        
+
         // No operations yet
         assert_eq!(metrics.cache_hit_rate(), 0.0);
-        
+
         // 3 hits, 1 miss = 75% hit rate
         metrics.record_cache_hit();
         metrics.record_cache_hit();
         metrics.record_cache_hit();
         metrics.record_cache_miss();
-        
+
         assert!((metrics.cache_hit_rate() - 0.75).abs() < 0.001);
     }
 
     #[test]
     fn test_latency_percentiles() {
         let metrics = MetricsCollector::new();
-        
+
         // Add samples: 10, 20, 30, 40, 50, 60, 70, 80, 90, 100
         for i in 1..=10 {
             metrics.record_io_operation(Duration::from_micros(i * 10), true);
         }
-        
+
         // P50 should be around 50-60
         let p50 = metrics.io_latency_p50();
         assert!(p50 >= 50 && p50 <= 60, "P50 was {}", p50);
-        
+
         // P99 should be close to 100
         let p99 = metrics.io_latency_p99();
         assert!(p99 >= 90, "P99 was {}", p99);
@@ -312,13 +311,13 @@ mod tests {
     #[test]
     fn test_export_json() {
         let metrics = MetricsCollector::new();
-        
+
         metrics.set_files_watched(10);
         metrics.record_io_operation(Duration::from_millis(5), true);
         metrics.record_cache_hit();
-        
+
         let json = metrics.export_json();
-        
+
         assert_eq!(json["files_watched"], 10);
         assert_eq!(json["operations_total"], 1);
         assert_eq!(json["cache_hits"], 1);
@@ -327,13 +326,13 @@ mod tests {
     #[test]
     fn test_reset() {
         let metrics = MetricsCollector::new();
-        
+
         metrics.set_files_watched(100);
         metrics.record_io_operation(Duration::from_millis(10), true);
         metrics.record_cache_hit();
-        
+
         metrics.reset();
-        
+
         assert_eq!(metrics.files_watched(), 0);
         assert_eq!(metrics.operations_total(), 0);
         assert_eq!(metrics.cache_hits(), 0);
@@ -362,29 +361,29 @@ mod property_tests {
             cache_misses in 0usize..100usize,
         ) {
             let metrics = MetricsCollector::new();
-            
+
             // Set up metrics
             metrics.set_files_watched(files_watched);
-            
+
             for _ in 0..success_ops {
                 metrics.record_io_operation(Duration::from_millis(10), true);
             }
-            
+
             for _ in 0..failed_ops {
                 metrics.record_io_operation(Duration::from_millis(10), false);
             }
-            
+
             for _ in 0..cache_hits {
                 metrics.record_cache_hit();
             }
-            
+
             for _ in 0..cache_misses {
                 metrics.record_cache_miss();
             }
-            
+
             // Export JSON
             let json = metrics.export_json();
-            
+
             // Verify all required fields are present and valid
             prop_assert!(json.get("files_watched").is_some(),
                 "files_watched should be present");
@@ -394,7 +393,7 @@ mod property_tests {
                 "cache_hit_rate should be present");
             prop_assert!(json.get("errors_total").is_some(),
                 "errors_total should be present");
-            
+
             // Verify values are correct
             prop_assert_eq!(json["files_watched"].as_u64().unwrap(), files_watched);
             prop_assert_eq!(
@@ -402,12 +401,12 @@ mod property_tests {
                 (success_ops + failed_ops) as u64
             );
             prop_assert_eq!(json["errors_total"].as_u64().unwrap(), failed_ops as u64);
-            
+
             // Verify cache hit rate is valid (0.0 to 1.0)
             let hit_rate = json["cache_hit_rate"].as_f64().unwrap();
             prop_assert!(hit_rate >= 0.0 && hit_rate <= 1.0,
                 "Cache hit rate should be between 0 and 1, was {}", hit_rate);
-            
+
             // Verify latency percentiles are present
             prop_assert!(json.get("io_latency_p50_us").is_some());
             prop_assert!(json.get("io_latency_p95_us").is_some());
@@ -420,11 +419,11 @@ mod property_tests {
             ops in prop::collection::vec((1u64..1000u64, any::<bool>()), 1..100),
         ) {
             let metrics = MetricsCollector::new();
-            
+
             let mut expected_total = 0u64;
             let mut expected_success = 0u64;
             let mut expected_failed = 0u64;
-            
+
             for (duration_us, success) in &ops {
                 metrics.record_io_operation(Duration::from_micros(*duration_us), *success);
                 expected_total += 1;
@@ -434,13 +433,13 @@ mod property_tests {
                     expected_failed += 1;
                 }
             }
-            
+
             // Verify consistency
             prop_assert_eq!(metrics.operations_total(), expected_total);
             prop_assert_eq!(metrics.operations_success(), expected_success);
             prop_assert_eq!(metrics.operations_failed(), expected_failed);
             prop_assert_eq!(metrics.errors_total(), expected_failed);
-            
+
             // Total should equal success + failed
             prop_assert_eq!(
                 metrics.operations_total(),
@@ -454,25 +453,25 @@ mod property_tests {
             latencies in prop::collection::vec(1u64..100000u64, 10..100),
         ) {
             let metrics = MetricsCollector::new();
-            
+
             for latency in &latencies {
                 metrics.record_io_operation(Duration::from_micros(*latency), true);
             }
-            
+
             let p50 = metrics.io_latency_p50();
             let p95 = metrics.io_latency_p95();
             let p99 = metrics.io_latency_p99();
-            
+
             // Percentiles should be ordered: P50 <= P95 <= P99
             prop_assert!(p50 <= p95,
                 "P50 ({}) should be <= P95 ({})", p50, p95);
             prop_assert!(p95 <= p99,
                 "P95 ({}) should be <= P99 ({})", p95, p99);
-            
+
             // All percentiles should be within the range of samples
             let min = *latencies.iter().min().unwrap();
             let max = *latencies.iter().max().unwrap();
-            
+
             prop_assert!(p50 >= min && p50 <= max,
                 "P50 ({}) should be within sample range ({}-{})", p50, min, max);
             prop_assert!(p99 >= min && p99 <= max,
@@ -486,16 +485,16 @@ mod property_tests {
             misses in 0u64..1000u64,
         ) {
             let metrics = MetricsCollector::new();
-            
+
             for _ in 0..hits {
                 metrics.record_cache_hit();
             }
             for _ in 0..misses {
                 metrics.record_cache_miss();
             }
-            
+
             let rate = metrics.cache_hit_rate();
-            
+
             if hits + misses == 0 {
                 prop_assert_eq!(rate, 0.0,
                     "Rate should be 0 when no cache operations");

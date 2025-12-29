@@ -12,7 +12,6 @@ use dx_www_auth::TokenGenerator;
 #[cfg(feature = "sync")]
 use dx_sync::ChannelManager;
 
-
 use std::sync::Arc;
 
 /// Cached query result type

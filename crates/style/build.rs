@@ -186,14 +186,13 @@ fn main() {
     let property_css = fs::read_to_string(style_dir.join("property.css")).unwrap_or_default();
 
     // Build DX Document using the LLM format
-    use serializer::{document_to_machine, DxDocument, DxLlmValue};
+    use serializer::{DxDocument, DxLlmValue, document_to_machine};
 
     let mut doc = DxDocument::new();
 
     // Static styles: s:name -> css
     for (name, css) in &static_styles {
-        doc.context
-            .insert(format!("s:{}", name), DxLlmValue::Str(css.clone()));
+        doc.context.insert(format!("s:{}", name), DxLlmValue::Str(css.clone()));
     }
 
     // Dynamic styles: d:key|property|suffix -> value
@@ -234,57 +233,46 @@ fn main() {
             format!("g:{}|{}|m", prefix, property),
             DxLlmValue::Num(config.multiplier as f64),
         );
-        doc.context.insert(
-            format!("g:{}|{}|u", prefix, property),
-            DxLlmValue::Str(config.unit.clone()),
-        );
+        doc.context
+            .insert(format!("g:{}|{}|u", prefix, property), DxLlmValue::Str(config.unit.clone()));
     }
 
     // Screens: sc:name -> value
     for (name, value) in &screens {
-        doc.context
-            .insert(format!("sc:{}", name), DxLlmValue::Str(value.clone()));
+        doc.context.insert(format!("sc:{}", name), DxLlmValue::Str(value.clone()));
     }
 
     // States: st:name -> value
     for (name, value) in &states {
-        doc.context
-            .insert(format!("st:{}", name), DxLlmValue::Str(value.clone()));
+        doc.context.insert(format!("st:{}", name), DxLlmValue::Str(value.clone()));
     }
 
     // Container queries: cq:name -> value
     for (name, value) in &container_queries {
-        doc.context
-            .insert(format!("cq:{}", name), DxLlmValue::Str(value.clone()));
+        doc.context.insert(format!("cq:{}", name), DxLlmValue::Str(value.clone()));
     }
 
     // Colors: c:name -> value
     for (name, value) in &colors {
-        doc.context
-            .insert(format!("c:{}", name), DxLlmValue::Str(value.clone()));
+        doc.context.insert(format!("c:{}", name), DxLlmValue::Str(value.clone()));
     }
 
     // Animation generators: ag:name -> template
     for (name, template) in &animation_generators {
-        doc.context
-            .insert(format!("ag:{}", name), DxLlmValue::Str(template.clone()));
+        doc.context.insert(format!("ag:{}", name), DxLlmValue::Str(template.clone()));
     }
 
     // Properties: p:name|syntax -> syntax, p:name|inherits -> bool, p:name|initial -> value
     for (name, meta) in &properties {
-        doc.context.insert(
-            format!("p:{}|syntax", name),
-            DxLlmValue::Str(meta.syntax.clone()),
-        );
+        doc.context
+            .insert(format!("p:{}|syntax", name), DxLlmValue::Str(meta.syntax.clone()));
         doc.context.insert(
             format!("p:{}|inherits", name),
             DxLlmValue::Bool(meta.inherits.unwrap_or(false)),
         );
         if let Some(ref initial) = meta.initial_value {
-            doc.context.insert(
-                format!("p:{}|initial", name),
-                DxLlmValue::Str(initial.clone()),
-            );
+            doc.context
+                .insert(format!("p:{}|initial", name), DxLlmValue::Str(initial.clone()));
         }
     }
 
@@ -300,12 +288,10 @@ fn main() {
 
     // Base CSS and property CSS
     if !base_css.is_empty() {
-        doc.context
-            .insert("base_css".to_string(), DxLlmValue::Str(base_css));
+        doc.context.insert("base_css".to_string(), DxLlmValue::Str(base_css));
     }
     if !property_css.is_empty() {
-        doc.context
-            .insert("property_css".to_string(), DxLlmValue::Str(property_css));
+        doc.context.insert("property_css".to_string(), DxLlmValue::Str(property_css));
     }
 
     // Serialize to DX Machine format
@@ -341,8 +327,5 @@ fn main() {
         }
     }
 
-    println!(
-        "cargo:rustc-env=DX_STYLE_DXM={}",
-        style_dir.join("style.dxm").to_string_lossy()
-    );
+    println!("cargo:rustc-env=DX_STYLE_DXM={}", style_dir.join("style.dxm").to_string_lossy());
 }

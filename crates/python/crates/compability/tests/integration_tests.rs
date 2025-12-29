@@ -27,7 +27,6 @@ use dx_py_compability::{
     VenvOptions,
     WheelTagGenerator,
 };
-use std::path::PathBuf;
 use tempfile::TempDir;
 
 // =============================================================================
@@ -36,7 +35,7 @@ use tempfile::TempDir;
 
 #[test]
 fn test_runtime_detector_creation() {
-    let detector = RuntimeDetector::new();
+    let _detector = RuntimeDetector::new();
     // Just verify it can be created without panicking
     assert!(true);
 }

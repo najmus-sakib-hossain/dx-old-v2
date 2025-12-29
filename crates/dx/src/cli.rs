@@ -592,7 +592,11 @@ async fn run_dev(args: DevArgs, theme: &Theme) -> Result<()> {
         "│".bright_black(),
         args.port.to_string().cyan(),
         args.host.cyan(),
-        if args.https { "yes".green().to_string() } else { "no".bright_black().to_string() }
+        if args.https {
+            "yes".green().to_string()
+        } else {
+            "no".bright_black().to_string()
+        }
     );
     eprintln!();
 
@@ -644,8 +648,16 @@ async fn run_build(args: BuildArgs, theme: &Theme) -> Result<()> {
         "  {} Output: {} │ Sourcemap: {} │ Minify: {}",
         "│".bright_black(),
         args.output.display().to_string().cyan(),
-        if args.sourcemap { "yes".green().to_string() } else { "no".bright_black().to_string() },
-        if args.no_minify { "no".bright_black().to_string() } else { "yes".green().to_string() }
+        if args.sourcemap {
+            "yes".green().to_string()
+        } else {
+            "no".bright_black().to_string()
+        },
+        if args.no_minify {
+            "no".bright_black().to_string()
+        } else {
+            "yes".green().to_string()
+        }
     );
     eprintln!();
 
@@ -781,14 +793,18 @@ async fn run_test(args: TestArgs, theme: &Theme) -> Result<()> {
 async fn run_deploy(args: DeployArgs, theme: &Theme) -> Result<()> {
     use crate::ui::spinner::Spinner;
 
-    let target_name = args.target.as_ref().map(|t| match t {
-        DeployTarget::Vercel => "Vercel",
-        DeployTarget::Netlify => "Netlify",
-        DeployTarget::Cloudflare => "Cloudflare",
-        DeployTarget::Aws => "AWS",
-        DeployTarget::Gcp => "GCP",
-        DeployTarget::Azure => "Azure",
-    }).unwrap_or("auto-detected");
+    let target_name = args
+        .target
+        .as_ref()
+        .map(|t| match t {
+            DeployTarget::Vercel => "Vercel",
+            DeployTarget::Netlify => "Netlify",
+            DeployTarget::Cloudflare => "Cloudflare",
+            DeployTarget::Aws => "AWS",
+            DeployTarget::Gcp => "GCP",
+            DeployTarget::Azure => "Azure",
+        })
+        .unwrap_or("auto-detected");
 
     theme.print_section(&format!("dx deploy: {}", target_name));
     eprintln!();
@@ -826,11 +842,7 @@ async fn run_deploy(args: DeployArgs, theme: &Theme) -> Result<()> {
             "https://preview-abc123.dx.dev".cyan().bold()
         );
     } else {
-        eprintln!(
-            "  {} Production: {}",
-            "✓".green().bold(),
-            "https://my-app.dx.dev".cyan().bold()
-        );
+        eprintln!("  {} Production: {}", "✓".green().bold(), "https://my-app.dx.dev".cyan().bold());
     }
 
     theme.print_divider();
@@ -856,7 +868,7 @@ async fn run_self(args: SelfArgs, theme: &Theme) -> Result<()> {
 ///
 /// Requirement 6.6: Replace binary atomically
 async fn run_self_update(force: bool, skip_confirm: bool, theme: &Theme) -> Result<()> {
-    use crate::utils::update::{UpdateChecker, CURRENT_VERSION};
+    use crate::utils::update::{CURRENT_VERSION, UpdateChecker};
 
     theme.step(1, 3, "Checking for updates...");
 
@@ -934,10 +946,7 @@ fn run_self_info(theme: &Theme) -> Result<()> {
     theme.info("");
     theme.info("Environment:");
     theme.info(&format!("  CI: {}", if is_ci() { "yes" } else { "no" }));
-    theme.info(&format!(
-        "  Container: {}",
-        if is_container() { "yes" } else { "no" }
-    ));
+    theme.info(&format!("  Container: {}", if is_container() { "yes" } else { "no" }));
 
     // Paths
     theme.info("");
@@ -977,7 +986,7 @@ async fn run_clean(_args: CleanArgs, theme: &Theme) -> Result<()> {
 
 fn run_completions(args: CompletionsArgs) -> Result<()> {
     use clap::CommandFactory;
-    use clap_complete::{generate, Shell};
+    use clap_complete::{Shell, generate};
 
     let mut cmd = Cli::command();
     let shell = match args.shell {
@@ -1077,7 +1086,8 @@ mod tests {
 
     #[test]
     fn test_parse_build_command() {
-        let cli = Cli::try_parse_from(["dx", "build", "-t", "web", "-o", "out", "--sourcemap"]).unwrap();
+        let cli =
+            Cli::try_parse_from(["dx", "build", "-t", "web", "-o", "out", "--sourcemap"]).unwrap();
         if let Some(Commands::Build(args)) = cli.command {
             assert!(matches!(args.target, BuildTarget::Web));
             assert_eq!(args.output, PathBuf::from("out"));

@@ -2,7 +2,7 @@
 //!
 //! Run with: cargo bench --bench dx_vs_toon
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
+use criterion::{Criterion, Throughput, black_box, criterion_group, criterion_main};
 use serializer::*;
 
 // Sample data for benchmarks
@@ -158,10 +158,6 @@ fn benchmark_compression_ratio(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(
-    benches,
-    benchmark_parse_simple,
-    benchmark_compression_ratio
-);
+criterion_group!(benches, benchmark_parse_simple, benchmark_compression_ratio);
 
 criterion_main!(benches);

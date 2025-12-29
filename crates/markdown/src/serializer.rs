@@ -177,7 +177,6 @@ impl LlmSerializer {
         (output, token_count)
     }
 
-
     /// Serialize the brain header.
     fn serialize_brain_header(&self, doc: &DxmDocument) -> String {
         let mut header = String::new();
@@ -284,7 +283,6 @@ impl LlmSerializer {
 
         output
     }
-
 
     /// Serialize inline nodes.
     fn serialize_inlines(&self, inlines: &[InlineNode]) -> String {
@@ -441,7 +439,6 @@ impl LlmSerializer {
     }
 }
 
-
 /// Estimate token count for a string.
 ///
 /// Uses a simple heuristic: ~4 characters per token on average.
@@ -474,7 +471,10 @@ fn estimate_tokens(s: &str) -> usize {
 ///
 /// Use `HumanFormatter::new().format(&doc)` instead of `HumanSerializer::new().serialize(&doc)`.
 #[derive(Debug, Clone)]
-#[deprecated(since = "0.2.0", note = "Use HumanFormatter from human_formatter module instead")]
+#[deprecated(
+    since = "0.2.0",
+    note = "Use HumanFormatter from human_formatter module instead"
+)]
 pub struct HumanSerializer {
     /// Indentation width (spaces)
     pub indent: usize,
@@ -614,7 +614,6 @@ impl HumanSerializer {
 
         output
     }
-
 
     /// Serialize a code block.
     fn serialize_code_block(&self, cb: &CodeBlockNode) -> String {
@@ -775,7 +774,6 @@ impl HumanSerializer {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -852,12 +850,19 @@ mod tests {
         let doc = DxmDocument {
             nodes: vec![DxmNode::Table(TableNode {
                 schema: vec![
-                    ColumnDef { name: "id".to_string(), type_hint: None },
-                    ColumnDef { name: "name".to_string(), type_hint: None },
+                    ColumnDef {
+                        name: "id".to_string(),
+                        type_hint: None,
+                    },
+                    ColumnDef {
+                        name: "name".to_string(),
+                        type_hint: None,
+                    },
                 ],
-                rows: vec![
-                    vec![CellValue::Text("1".to_string()), CellValue::Text("Alice".to_string())],
-                ],
+                rows: vec![vec![
+                    CellValue::Text("1".to_string()),
+                    CellValue::Text("Alice".to_string()),
+                ]],
             })],
             ..Default::default()
         };
@@ -875,9 +880,18 @@ mod tests {
             nodes: vec![DxmNode::List(ListNode {
                 ordered: false,
                 items: vec![
-                    ListItem { content: vec![InlineNode::Text("a".to_string())], nested: None },
-                    ListItem { content: vec![InlineNode::Text("b".to_string())], nested: None },
-                    ListItem { content: vec![InlineNode::Text("c".to_string())], nested: None },
+                    ListItem {
+                        content: vec![InlineNode::Text("a".to_string())],
+                        nested: None,
+                    },
+                    ListItem {
+                        content: vec![InlineNode::Text("b".to_string())],
+                        nested: None,
+                    },
+                    ListItem {
+                        content: vec![InlineNode::Text("c".to_string())],
+                        nested: None,
+                    },
                 ],
             })],
             ..Default::default()
@@ -907,12 +921,19 @@ mod tests {
         let doc = DxmDocument {
             nodes: vec![DxmNode::Table(TableNode {
                 schema: vec![
-                    ColumnDef { name: "id".to_string(), type_hint: None },
-                    ColumnDef { name: "name".to_string(), type_hint: None },
+                    ColumnDef {
+                        name: "id".to_string(),
+                        type_hint: None,
+                    },
+                    ColumnDef {
+                        name: "name".to_string(),
+                        type_hint: None,
+                    },
                 ],
-                rows: vec![
-                    vec![CellValue::Text("1".to_string()), CellValue::Text("Alice".to_string())],
-                ],
+                rows: vec![vec![
+                    CellValue::Text("1".to_string()),
+                    CellValue::Text("Alice".to_string()),
+                ]],
             })],
             ..Default::default()
         };
@@ -1057,7 +1078,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -1084,16 +1104,13 @@ mod prop_tests {
     }
 
     fn header_node_strategy() -> impl Strategy<Value = HeaderNode> {
-        (
-            1u8..=6,
-            "[a-zA-Z ]{1,20}",
-            prop::option::of(priority_strategy()),
-        )
-            .prop_map(|(level, text, priority)| HeaderNode {
+        (1u8..=6, "[a-zA-Z ]{1,20}", prop::option::of(priority_strategy())).prop_map(
+            |(level, text, priority)| HeaderNode {
                 level,
                 content: vec![InlineNode::Text(text)],
                 priority,
-            })
+            },
+        )
     }
 
     fn paragraph_node_strategy() -> impl Strategy<Value = Vec<InlineNode>> {
@@ -1300,7 +1317,6 @@ mod prop_tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests_roundtrip {
     use super::*;
@@ -1311,19 +1327,19 @@ mod prop_tests_roundtrip {
     fn dxm_input_strategy() -> impl Strategy<Value = String> {
         prop_oneof![
             // Simple header
-            (1u8..=6, "[a-zA-Z ]{1,20}").prop_map(|(level, content)| {
-                format!("{}|{}", level, content.trim())
-            }),
+            (1u8..=6, "[a-zA-Z ]{1,20}")
+                .prop_map(|(level, content)| { format!("{}|{}", level, content.trim()) }),
             // Header with priority
-            (1u8..=6, "[a-zA-Z ]{1,20}", priority_marker_strategy()).prop_map(|(level, content, priority)| {
-                format!("{}|{} {}", level, content.trim(), priority)
-            }),
+            (1u8..=6, "[a-zA-Z ]{1,20}", priority_marker_strategy()).prop_map(
+                |(level, content, priority)| {
+                    format!("{}|{} {}", level, content.trim(), priority)
+                }
+            ),
             // Simple paragraph
             "[a-zA-Z ]{5,50}".prop_map(|s| s.trim().to_string()),
             // Semantic block
-            (semantic_prefix_strategy(), "[a-zA-Z ]{1,30}").prop_map(|(prefix, content)| {
-                format!("{}{}", prefix, content.trim())
-            }),
+            (semantic_prefix_strategy(), "[a-zA-Z ]{1,30}")
+                .prop_map(|(prefix, content)| { format!("{}{}", prefix, content.trim()) }),
         ]
     }
 

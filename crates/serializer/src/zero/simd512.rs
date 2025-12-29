@@ -277,7 +277,11 @@ pub mod dispatch {
             unsafe { super::avx512::sum_u64s(data) }
         }
 
-        #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_feature = "avx2",
+            not(target_feature = "avx512f")
+        ))]
         {
             unsafe { super::avx2_fallback::sum_u64s(data) }
         }
@@ -301,15 +305,23 @@ pub mod dispatch {
             match super::runtime::detect_simd_level() {
                 SimdLevel::Avx512 => {
                     #[cfg(target_feature = "avx512f")]
-                    { unsafe { super::avx512::sum_u64s(data) } }
+                    {
+                        unsafe { super::avx512::sum_u64s(data) }
+                    }
                     #[cfg(not(target_feature = "avx512f"))]
-                    { super::portable::sum_u64s(data) }
+                    {
+                        super::portable::sum_u64s(data)
+                    }
                 }
                 SimdLevel::Avx2 => {
                     #[cfg(target_feature = "avx2")]
-                    { unsafe { super::avx2_fallback::sum_u64s(data) } }
+                    {
+                        unsafe { super::avx2_fallback::sum_u64s(data) }
+                    }
                     #[cfg(not(target_feature = "avx2"))]
-                    { super::portable::sum_u64s(data) }
+                    {
+                        super::portable::sum_u64s(data)
+                    }
                 }
                 _ => super::portable::sum_u64s(data),
             }
@@ -341,7 +353,11 @@ pub mod dispatch {
             return false;
         }
 
-        #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "avx512bw"))]
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_feature = "avx512f",
+            target_feature = "avx512bw"
+        ))]
         {
             if a.len() >= 64 {
                 // Use AVX-512 for large comparisons
@@ -365,13 +381,19 @@ pub mod dispatch {
     /// Find byte with best available SIMD
     #[inline]
     pub fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-        #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "avx512bw"))]
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_feature = "avx512f",
+            target_feature = "avx512bw"
+        ))]
         {
             if haystack.len() >= 64 {
                 let chunks = haystack.len() / 64;
                 for i in 0..chunks {
                     let offset = i * 64;
-                    if let Some(pos) = unsafe { super::avx512::find_byte_64(&haystack[offset..], needle) } {
+                    if let Some(pos) =
+                        unsafe { super::avx512::find_byte_64(&haystack[offset..], needle) }
+                    {
                         return Some(offset + pos);
                     }
                 }
@@ -398,7 +420,12 @@ pub mod batch {
     /// * `record_size` - Size of each record in bytes
     /// * `count` - Number of records
     #[inline]
-    pub fn sum_field_u64(data: &[u8], field_offset: usize, record_size: usize, count: usize) -> u64 {
+    pub fn sum_field_u64(
+        data: &[u8],
+        field_offset: usize,
+        record_size: usize,
+        count: usize,
+    ) -> u64 {
         // Extract field values
         let values: Vec<u64> = (0..count)
             .map(|i| {
@@ -421,7 +448,12 @@ pub mod batch {
 
     /// Sum a u32 field across many records
     #[inline]
-    pub fn sum_field_u32(data: &[u8], field_offset: usize, record_size: usize, count: usize) -> u64 {
+    pub fn sum_field_u32(
+        data: &[u8],
+        field_offset: usize,
+        record_size: usize,
+        count: usize,
+    ) -> u64 {
         let values: Vec<u32> = (0..count)
             .map(|i| {
                 let offset = i * record_size + field_offset;
@@ -558,7 +590,7 @@ mod tests {
         // Just verify detection doesn't panic
         let level = runtime::detect_simd_level();
         println!("Detected SIMD level: {:?}", level);
-        
+
         // Verify consistency
         assert_eq!(runtime::detect_simd_level(), level);
     }
@@ -566,11 +598,11 @@ mod tests {
     #[test]
     fn test_runtime_dispatch_equivalence() {
         let data: Vec<u64> = (1..=100).collect();
-        
+
         let compile_time_sum = dispatch::sum_u64s(&data);
         let runtime_sum = dispatch::sum_u64s_runtime(&data);
         let portable_sum = portable::sum_u64s(&data);
-        
+
         // All methods should produce the same result
         assert_eq!(compile_time_sum, portable_sum);
         assert_eq!(runtime_sum, portable_sum);

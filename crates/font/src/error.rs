@@ -109,10 +109,7 @@ impl FontError {
     }
 
     /// Create a provider error
-    pub fn provider(
-        provider: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn provider(provider: impl Into<String>, message: impl Into<String>) -> Self {
         FontError::Provider {
             provider: provider.into(),
             message: message.into(),
@@ -201,9 +198,7 @@ impl FontError {
     pub fn is_retryable(&self) -> bool {
         matches!(
             self,
-            FontError::Network { .. }
-                | FontError::RateLimit { .. }
-                | FontError::Timeout { .. }
+            FontError::Network { .. } | FontError::RateLimit { .. } | FontError::Timeout { .. }
         )
     }
 
@@ -263,28 +258,19 @@ mod tests {
     #[test]
     fn test_provider_error_display() {
         let err = FontError::provider("Google Fonts", "API returned 500");
-        assert_eq!(
-            err.to_string(),
-            "Provider 'Google Fonts' failed: API returned 500"
-        );
+        assert_eq!(err.to_string(), "Provider 'Google Fonts' failed: API returned 500");
     }
 
     #[test]
     fn test_parse_error_display() {
         let err = FontError::parse("Fontsource", "Invalid JSON");
-        assert_eq!(
-            err.to_string(),
-            "Failed to parse response from 'Fontsource': Invalid JSON"
-        );
+        assert_eq!(err.to_string(), "Failed to parse response from 'Fontsource': Invalid JSON");
     }
 
     #[test]
     fn test_download_error_display() {
         let err = FontError::download("roboto", "Connection reset");
-        assert_eq!(
-            err.to_string(),
-            "Download failed for 'roboto': Connection reset"
-        );
+        assert_eq!(err.to_string(), "Download failed for 'roboto': Connection reset");
     }
 
     #[test]
@@ -296,19 +282,13 @@ mod tests {
     #[test]
     fn test_rate_limit_error_display() {
         let err = FontError::rate_limit("DaFont", 60);
-        assert_eq!(
-            err.to_string(),
-            "Rate limit exceeded for 'DaFont', retry after 60s"
-        );
+        assert_eq!(err.to_string(), "Rate limit exceeded for 'DaFont', retry after 60s");
     }
 
     #[test]
     fn test_validation_error_display() {
         let err = FontError::validation("timeout must be greater than 0");
-        assert_eq!(
-            err.to_string(),
-            "Validation error: timeout must be greater than 0"
-        );
+        assert_eq!(err.to_string(), "Validation error: timeout must be greater than 0");
     }
 
     #[test]
@@ -320,10 +300,7 @@ mod tests {
     #[test]
     fn test_verification_error_display() {
         let err = FontError::verification("Invalid magic bytes");
-        assert_eq!(
-            err.to_string(),
-            "File verification failed: Invalid magic bytes"
-        );
+        assert_eq!(err.to_string(), "File verification failed: Invalid magic bytes");
     }
 
     #[test]
@@ -340,10 +317,7 @@ mod tests {
             FontError::provider("Google Fonts", "error").provider_name(),
             Some("Google Fonts")
         );
-        assert_eq!(
-            FontError::parse("Fontsource", "error").provider_name(),
-            Some("Fontsource")
-        );
+        assert_eq!(FontError::parse("Fontsource", "error").provider_name(), Some("Fontsource"));
         assert_eq!(FontError::timeout(30).provider_name(), None);
     }
 }
@@ -372,7 +346,7 @@ mod property_tests {
         ) {
             let err = FontError::provider(&provider, &message);
             let display = err.to_string();
-            
+
             // Provider name must appear in the error message
             prop_assert!(
                 display.contains(&provider),
@@ -380,7 +354,7 @@ mod property_tests {
                 display,
                 provider
             );
-            
+
             // provider_name() method must return the provider
             prop_assert_eq!(err.provider_name(), Some(provider.as_str()));
         }
@@ -392,7 +366,7 @@ mod property_tests {
         ) {
             let err = FontError::parse(&provider, &message);
             let display = err.to_string();
-            
+
             // Provider name must appear in the error message
             prop_assert!(
                 display.contains(&provider),
@@ -400,7 +374,7 @@ mod property_tests {
                 display,
                 provider
             );
-            
+
             // Message must appear in the error message
             prop_assert!(
                 display.contains(&message),
@@ -408,7 +382,7 @@ mod property_tests {
                 display,
                 message
             );
-            
+
             // provider_name() method must return the provider
             prop_assert_eq!(err.provider_name(), Some(provider.as_str()));
         }
@@ -420,7 +394,7 @@ mod property_tests {
         ) {
             let err = FontError::rate_limit(&provider, retry_after);
             let display = err.to_string();
-            
+
             // Provider name must appear in the error message
             prop_assert!(
                 display.contains(&provider),
@@ -428,7 +402,7 @@ mod property_tests {
                 display,
                 provider
             );
-            
+
             // Retry after seconds must appear in the error message
             prop_assert!(
                 display.contains(&retry_after.to_string()),
@@ -436,7 +410,7 @@ mod property_tests {
                 display,
                 retry_after
             );
-            
+
             // provider_name() method must return the provider
             prop_assert_eq!(err.provider_name(), Some(provider.as_str()));
         }
@@ -448,7 +422,7 @@ mod property_tests {
         ) {
             let err = FontError::download(&font_id, &message);
             let display = err.to_string();
-            
+
             // Font ID must appear in the error message
             prop_assert!(
                 display.contains(&font_id),
@@ -456,7 +430,7 @@ mod property_tests {
                 display,
                 font_id
             );
-            
+
             // Message must appear in the error message
             prop_assert!(
                 display.contains(&message),
@@ -472,7 +446,7 @@ mod property_tests {
         ) {
             let err = FontError::cache(&message);
             let display = err.to_string();
-            
+
             // Message must appear in the error message
             prop_assert!(
                 display.contains(&message),
@@ -488,7 +462,7 @@ mod property_tests {
         ) {
             let err = FontError::validation(&message);
             let display = err.to_string();
-            
+
             // Message must appear in the error message
             prop_assert!(
                 display.contains(&message),
@@ -504,7 +478,7 @@ mod property_tests {
         ) {
             let err = FontError::timeout(timeout_secs);
             let display = err.to_string();
-            
+
             // Timeout seconds must appear in the error message
             prop_assert!(
                 display.contains(&timeout_secs.to_string()),
@@ -520,7 +494,7 @@ mod property_tests {
         ) {
             let err = FontError::verification(&message);
             let display = err.to_string();
-            
+
             // Message must appear in the error message
             prop_assert!(
                 display.contains(&message),

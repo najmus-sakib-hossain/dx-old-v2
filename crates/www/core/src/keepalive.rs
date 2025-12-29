@@ -223,21 +223,26 @@ impl KeepAliveManager {
     }
 
     /// Get or create entry for component
-    pub fn get_or_create(&mut self, component_id: u16, offset: u32, size: u32) -> &mut KeepAliveEntry {
+    pub fn get_or_create(
+        &mut self,
+        component_id: u16,
+        offset: u32,
+        size: u32,
+    ) -> &mut KeepAliveEntry {
         self.timestamp += 1;
         let ts = self.timestamp;
-        
+
         // Find existing entry
         if let Some(idx) = self.entries.iter().position(|e| e.component_id == component_id) {
             self.entries[idx].touch(ts);
             return &mut self.entries[idx];
         }
-        
+
         // Evict if at capacity
         if self.entries.len() >= self.max_entries {
             self.evict_lru();
         }
-        
+
         // Create new entry
         let state = ComponentState::new(offset, size);
         let mut entry = KeepAliveEntry::new(component_id, state);
@@ -250,7 +255,7 @@ impl KeepAliveManager {
     pub fn get(&mut self, component_id: u16) -> Option<&mut KeepAliveEntry> {
         self.timestamp += 1;
         let ts = self.timestamp;
-        
+
         if let Some(entry) = self.entries.iter_mut().find(|e| e.component_id == component_id) {
             entry.touch(ts);
             Some(entry)
@@ -273,7 +278,7 @@ impl KeepAliveManager {
     pub fn reactivate(&mut self, component_id: u16) -> bool {
         self.timestamp += 1;
         let ts = self.timestamp;
-        
+
         if let Some(entry) = self.entries.iter_mut().find(|e| e.component_id == component_id) {
             entry.state.reactivate();
             entry.touch(ts);
@@ -300,7 +305,8 @@ impl KeepAliveManager {
 
     /// Check if component is active
     pub fn is_active(&self, component_id: u16) -> bool {
-        self.entries.iter()
+        self.entries
+            .iter()
             .find(|e| e.component_id == component_id)
             .map(|e| e.state.is_active)
             .unwrap_or(false)
@@ -318,10 +324,7 @@ impl KeepAliveManager {
 
     /// Evict least recently used entry
     fn evict_lru(&mut self) {
-        if let Some((idx, _)) = self.entries.iter()
-            .enumerate()
-            .min_by_key(|(_, e)| e.last_access)
-        {
+        if let Some((idx, _)) = self.entries.iter().enumerate().min_by_key(|(_, e)| e.last_access) {
             self.entries.remove(idx);
         }
     }
@@ -345,15 +348,15 @@ mod tests {
     #[test]
     fn test_component_state_basic() {
         let mut state = ComponentState::new(100, 50);
-        
+
         assert!(state.is_active);
         assert_eq!(state.offset, 100);
         assert_eq!(state.size, 50);
         assert_eq!(state.end_offset(), 150);
-        
+
         state.deactivate();
         assert!(!state.is_active);
-        
+
         state.reactivate();
         assert!(state.is_active);
     }
@@ -369,17 +372,17 @@ mod tests {
     #[test]
     fn test_scroll_state() {
         let scroll = ScrollState::new();
-        
+
         assert_eq!(scroll.get_top(), 0);
         assert_eq!(scroll.get_left(), 0);
-        
+
         scroll.set_top(100);
         scroll.set_left(50);
-        
+
         assert_eq!(scroll.get_top(), 100);
         assert_eq!(scroll.get_left(), 50);
         assert_eq!(scroll.get_position(), (100, 50));
-        
+
         scroll.reset();
         assert_eq!(scroll.get_position(), (0, 0));
     }
@@ -387,16 +390,16 @@ mod tests {
     #[test]
     fn test_keep_alive_manager() {
         let mut manager = KeepAliveManager::new(5);
-        
+
         // Create entry
         let entry = manager.get_or_create(1, 0, 100);
         assert!(entry.state.is_active);
-        
+
         // Deactivate
         assert!(manager.deactivate(1));
         assert!(!manager.is_active(1));
         assert!(manager.is_cached(1));
-        
+
         // Reactivate
         assert!(manager.reactivate(1));
         assert!(manager.is_active(1));
@@ -405,21 +408,21 @@ mod tests {
     #[test]
     fn test_keep_alive_lru_eviction() {
         let mut manager = KeepAliveManager::new(3);
-        
+
         // Fill cache
         manager.get_or_create(1, 0, 100);
         manager.get_or_create(2, 100, 100);
         manager.get_or_create(3, 200, 100);
-        
+
         assert_eq!(manager.count(), 3);
-        
+
         // Access 1 and 3 to make 2 the LRU
         manager.get(1);
         manager.get(3);
-        
+
         // Add new entry, should evict 2
         manager.get_or_create(4, 300, 100);
-        
+
         assert_eq!(manager.count(), 3);
         assert!(manager.is_cached(1));
         assert!(!manager.is_cached(2)); // Evicted
@@ -430,16 +433,16 @@ mod tests {
     #[test]
     fn test_scroll_state_persistence() {
         let mut manager = KeepAliveManager::new(5);
-        
+
         // Create and set scroll
         {
             let entry = manager.get_or_create(1, 0, 100);
             entry.scroll.set_position(500, 200);
         }
-        
+
         // Deactivate
         manager.deactivate(1);
-        
+
         // Reactivate and check scroll preserved
         manager.reactivate(1);
         let entry = manager.get(1).unwrap();
@@ -458,30 +461,30 @@ mod property_tests {
     // **Validates: Requirements 8.2, 8.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_state_preservation_roundtrip(
             offset in any::<u32>(),
             size in any::<u32>()
         ) {
             let mut state = ComponentState::new(offset, size);
-            
+
             // Initial state
             let initial_offset = state.offset;
             let initial_size = state.size;
-            
+
             // Deactivate
             state.deactivate();
             prop_assert!(!state.is_active);
-            
+
             // State values should be unchanged
             prop_assert_eq!(state.offset, initial_offset);
             prop_assert_eq!(state.size, initial_size);
-            
+
             // Reactivate
             state.reactivate();
             prop_assert!(state.is_active);
-            
+
             // State values should still be unchanged
             prop_assert_eq!(state.offset, initial_offset);
             prop_assert_eq!(state.size, initial_size);
@@ -494,7 +497,7 @@ mod property_tests {
     // **Validates: Requirements 8.4**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_scroll_state_persistence(
             scroll_top in any::<u32>(),
@@ -502,19 +505,19 @@ mod property_tests {
             component_id in any::<u16>()
         ) {
             let mut manager = KeepAliveManager::new(10);
-            
+
             // Create entry and set scroll
             {
                 let entry = manager.get_or_create(component_id, 0, 100);
                 entry.scroll.set_position(scroll_top, scroll_left);
             }
-            
+
             // Deactivate (unmount)
             manager.deactivate(component_id);
-            
+
             // Reactivate (remount)
             manager.reactivate(component_id);
-            
+
             // Scroll should be preserved
             let entry = manager.get(component_id).unwrap();
             prop_assert_eq!(entry.scroll.get_top(), scroll_top);
@@ -525,7 +528,7 @@ mod property_tests {
     // ComponentState round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_component_state_roundtrip(
             offset in any::<u32>(),
@@ -537,10 +540,10 @@ mod property_tests {
             } else {
                 ComponentState::inactive(offset, size)
             };
-            
+
             let bytes = state.to_bytes();
             let restored = ComponentState::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(state, restored.unwrap());
         }
@@ -549,7 +552,7 @@ mod property_tests {
     // ScrollState atomic operations
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_scroll_state_atomic(
             top1 in any::<u32>(),
@@ -558,15 +561,15 @@ mod property_tests {
             left2 in any::<u32>()
         ) {
             let scroll = ScrollState::new();
-            
+
             // Set first values
             scroll.set_position(top1, left1);
             prop_assert_eq!(scroll.get_position(), (top1, left1));
-            
+
             // Set second values
             scroll.set_position(top2, left2);
             prop_assert_eq!(scroll.get_position(), (top2, left2));
-            
+
             // Reset
             scroll.reset();
             prop_assert_eq!(scroll.get_position(), (0, 0));
@@ -576,18 +579,18 @@ mod property_tests {
     // KeepAlive manager caching
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_keepalive_caching(
             component_ids in prop::collection::vec(any::<u16>(), 1..10)
         ) {
             let mut manager = KeepAliveManager::new(20);
-            
+
             // Add all components
             for &id in &component_ids {
                 manager.get_or_create(id, 0, 100);
             }
-            
+
             // All should be cached
             let unique_ids: std::collections::HashSet<_> = component_ids.iter().collect();
             for &id in &unique_ids {

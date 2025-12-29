@@ -3,7 +3,7 @@
 /// This module provides integration with Cloudflare R2 for blob storage.
 /// Zero egress fees make it perfect for code hosting platforms.
 use anyhow::{Context, Result};
-use reqwest::{header, Client, StatusCode};
+use reqwest::{Client, StatusCode, header};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::time::Duration;
@@ -408,13 +408,7 @@ impl R2Storage {
         // Canonical request
         let canonical_request = format!(
             "{}\n/{}/{}\n\nhost:{}\nx-amz-content-sha256:{}\nx-amz-date:{}\n\nhost;x-amz-content-sha256;x-amz-date\n{}",
-            method,
-            self.config.bucket_name,
-            key,
-            host,
-            body_hash,
-            date,
-            body_hash
+            method, self.config.bucket_name, key, host, body_hash, date, body_hash
         );
 
         let canonical_request_hash = compute_sha256_hex(canonical_request.as_bytes());
@@ -451,9 +445,7 @@ impl R2Storage {
 
         Ok(format!(
             "AWS4-HMAC-SHA256 Credential={}/{}/auto/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={}",
-            self.config.access_key_id,
-            date_short,
-            signature
+            self.config.access_key_id, date_short, signature
         ))
     }
 

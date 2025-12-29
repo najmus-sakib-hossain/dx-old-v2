@@ -1,7 +1,5 @@
 //! Comprehensive integration tests for dx-js-runtime
 
-use dx_js_runtime::*;
-
 #[test]
 fn test_standard_library_integration() {
     // RegExp

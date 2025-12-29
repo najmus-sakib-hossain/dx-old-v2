@@ -33,8 +33,7 @@ use crate::llm::types::{DxDocument, DxLlmValue, DxSection};
 use std::collections::HashMap;
 
 /// Table style for human format output
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TableStyle {
     /// Unicode box-drawing: ┌─┬─┐ │ ├─┼─┤ └─┴─┘
     #[default]
@@ -46,7 +45,6 @@ pub enum TableStyle {
     /// No borders
     Minimal,
 }
-
 
 /// Configuration for human format output
 #[derive(Debug, Clone)]
@@ -64,7 +62,6 @@ pub struct HumanFormatConfig {
     /// Expand abbreviated keys
     pub expand_abbreviations: bool,
 }
-
 
 impl Default for HumanFormatConfig {
     fn default() -> Self {
@@ -173,12 +170,8 @@ impl HumanFormatter {
         let border = "═".repeat(width);
         let spaces = " ".repeat(padding);
 
-        format!(
-            "# {}\n# {}{}\n# {}",
-            border, spaces, title_upper, border
-        )
+        format!("# {}\n# {}{}\n# {}", border, spaces, title_upper, border)
     }
-
 
     /// Format config section with key-value pairs
     fn format_config(
@@ -273,10 +266,8 @@ impl HumanFormatter {
                 }
             }
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_config_value(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_config_value(item, refs)).collect();
                 format!("[{}]", formatted.join(", "))
             }
         }
@@ -296,7 +287,6 @@ impl HumanFormatter {
             _ => format!("Section {}", id.to_uppercase()),
         }
     }
-
 
     /// Format data section as table
     fn format_data_section(
@@ -332,10 +322,18 @@ impl HumanFormatter {
         let col_widths = self.calculate_column_widths(section, context, refs);
 
         match self.config.table_style {
-            TableStyle::Unicode => self.build_unicode_table(section, context, refs, &col_widths, &indent),
-            TableStyle::Ascii => self.build_ascii_table(section, context, refs, &col_widths, &indent),
-            TableStyle::Markdown => self.build_markdown_table(section, context, refs, &col_widths, &indent),
-            TableStyle::Minimal => self.build_minimal_table(section, context, refs, &col_widths, &indent),
+            TableStyle::Unicode => {
+                self.build_unicode_table(section, context, refs, &col_widths, &indent)
+            }
+            TableStyle::Ascii => {
+                self.build_ascii_table(section, context, refs, &col_widths, &indent)
+            }
+            TableStyle::Markdown => {
+                self.build_markdown_table(section, context, refs, &col_widths, &indent)
+            }
+            TableStyle::Minimal => {
+                self.build_minimal_table(section, context, refs, &col_widths, &indent)
+            }
         }
     }
 
@@ -428,7 +426,7 @@ impl HumanFormatter {
                 let width = col_widths.get(i).copied().unwrap_or(3);
                 let cell_len = cell.chars().count();
                 let padding = width.saturating_sub(cell_len);
-                
+
                 // Right-align numbers, center booleans, left-align strings
                 match value {
                     DxLlmValue::Num(_) => {
@@ -437,7 +435,12 @@ impl HumanFormatter {
                     DxLlmValue::Bool(_) | DxLlmValue::Null => {
                         let left_pad = padding / 2;
                         let right_pad = padding - left_pad;
-                        output.push_str(&format!(" {}{}{} │", " ".repeat(left_pad), cell, " ".repeat(right_pad)));
+                        output.push_str(&format!(
+                            " {}{}{} │",
+                            " ".repeat(left_pad),
+                            cell,
+                            " ".repeat(right_pad)
+                        ));
                     }
                     _ => {
                         output.push_str(&format!(" {}{} │", cell, " ".repeat(padding)));
@@ -460,7 +463,6 @@ impl HumanFormatter {
 
         output
     }
-
 
     /// Build ASCII table
     fn build_ascii_table(
@@ -627,7 +629,6 @@ impl HumanFormatter {
         output
     }
 
-
     /// Format cell value for display
     ///
     /// Uses special symbols:
@@ -655,10 +656,8 @@ impl HumanFormatter {
                 }
             }
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_cell_value(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_cell_value(item, refs)).collect();
                 format!("[{}]", formatted.join(", "))
             }
         }
@@ -759,14 +758,8 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "active".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Bool(true),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Bool(false),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Bool(true)]);
+        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Bool(false)]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -780,10 +773,7 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Null,
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Null]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -796,10 +786,9 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "nm".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -818,14 +807,8 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "amount".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Num(100.0),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Num(200.0),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Num(100.0)]);
+        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Num(200.0)]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -840,10 +823,7 @@ mod tests {
         doc.refs.insert("A".to_string(), "Shared Value".to_string());
 
         let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Ref("A".to_string()),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("A".to_string())]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);

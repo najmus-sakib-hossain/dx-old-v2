@@ -3,9 +3,7 @@
 //! This module provides serialization and deserialization of style configuration
 //! using the DX ecosystem's own serialization format, replacing FlatBuffers.
 
-use serializer::{
-    document_to_machine, machine_to_document, DxDocument, DxLlmValue,
-};
+use serializer::{DxDocument, DxLlmValue, document_to_machine, machine_to_document};
 use std::collections::BTreeMap;
 
 /// Error type for serialization operations
@@ -96,7 +94,9 @@ impl StyleConfig {
 
     /// Deserialize from DX Machine format (binary)
     pub fn from_binary(data: &[u8]) -> Result<Self, SerializerError> {
-        let machine = serializer::MachineFormat { data: data.to_vec() };
+        let machine = serializer::MachineFormat {
+            data: data.to_vec(),
+        };
         let doc = machine_to_document(&machine)
             .map_err(|e| SerializerError::DeserializationFailed(e.to_string()))?;
         Self::from_dx_document(&doc)
@@ -108,8 +108,7 @@ impl StyleConfig {
 
         // Static styles: s:name -> css
         for (name, css) in &self.static_styles {
-            doc.context
-                .insert(format!("s:{}", name), DxLlmValue::Str(css.clone()));
+            doc.context.insert(format!("s:{}", name), DxLlmValue::Str(css.clone()));
         }
 
         // Dynamic styles: d:key|property|suffix -> value
@@ -145,73 +144,54 @@ impl StyleConfig {
 
         // Screens: sc:name -> value
         for (name, value) in &self.screens {
-            doc.context
-                .insert(format!("sc:{}", name), DxLlmValue::Str(value.clone()));
+            doc.context.insert(format!("sc:{}", name), DxLlmValue::Str(value.clone()));
         }
 
         // States: st:name -> value
         for (name, value) in &self.states {
-            doc.context
-                .insert(format!("st:{}", name), DxLlmValue::Str(value.clone()));
+            doc.context.insert(format!("st:{}", name), DxLlmValue::Str(value.clone()));
         }
 
         // Container queries: cq:name -> value
         for (name, value) in &self.container_queries {
-            doc.context
-                .insert(format!("cq:{}", name), DxLlmValue::Str(value.clone()));
+            doc.context.insert(format!("cq:{}", name), DxLlmValue::Str(value.clone()));
         }
 
         // Colors: c:name -> value
         for (name, value) in &self.colors {
-            doc.context
-                .insert(format!("c:{}", name), DxLlmValue::Str(value.clone()));
+            doc.context.insert(format!("c:{}", name), DxLlmValue::Str(value.clone()));
         }
 
         // Animation generators: ag:name -> template
         for (name, template) in &self.animation_generators {
-            doc.context
-                .insert(format!("ag:{}", name), DxLlmValue::Str(template.clone()));
+            doc.context.insert(format!("ag:{}", name), DxLlmValue::Str(template.clone()));
         }
 
         // Groups: gd:alias|u -> utilities array, gd:alias|e -> allow_extend, etc.
         for (alias, def) in &self.groups.definitions {
             doc.context.insert(
                 format!("gd:{}|u", alias),
-                DxLlmValue::Arr(
-                    def.utilities
-                        .iter()
-                        .map(|s| DxLlmValue::Str(s.clone()))
-                        .collect(),
-                ),
+                DxLlmValue::Arr(def.utilities.iter().map(|s| DxLlmValue::Str(s.clone())).collect()),
             );
-            doc.context.insert(
-                format!("gd:{}|e", alias),
-                DxLlmValue::Bool(def.allow_extend),
-            );
+            doc.context
+                .insert(format!("gd:{}|e", alias), DxLlmValue::Bool(def.allow_extend));
             doc.context.insert(
                 format!("gd:{}|r", alias),
                 DxLlmValue::Arr(
-                    def.raw_tokens
-                        .iter()
-                        .map(|s| DxLlmValue::Str(s.clone()))
-                        .collect(),
+                    def.raw_tokens.iter().map(|s| DxLlmValue::Str(s.clone())).collect(),
                 ),
             );
             doc.context.insert(
                 format!("gd:{}|d", alias),
                 DxLlmValue::Arr(
-                    def.dev_tokens
-                        .iter()
-                        .map(|s| DxLlmValue::Str(s.clone()))
-                        .collect(),
+                    def.dev_tokens.iter().map(|s| DxLlmValue::Str(s.clone())).collect(),
                 ),
             );
         }
 
         // Cached CSS: gc:alias -> css
         for (alias, css) in &self.groups.cached_css {
-            doc.context
-                .insert(format!("gc:{}", alias), DxLlmValue::Str(css.clone()));
+            doc.context.insert(format!("gc:{}", alias), DxLlmValue::Str(css.clone()));
         }
 
         // Base CSS and property CSS
@@ -220,10 +200,8 @@ impl StyleConfig {
                 .insert("base_css".to_string(), DxLlmValue::Str(self.base_css.clone()));
         }
         if !self.property_css.is_empty() {
-            doc.context.insert(
-                "property_css".to_string(),
-                DxLlmValue::Str(self.property_css.clone()),
-            );
+            doc.context
+                .insert("property_css".to_string(), DxLlmValue::Str(self.property_css.clone()));
         }
 
         doc
@@ -238,7 +216,8 @@ impl StyleConfig {
         let mut generator_units: BTreeMap<String, String> = BTreeMap::new();
 
         // Track dynamic style keys
-        let mut dynamic_values: BTreeMap<(String, String), BTreeMap<String, String>> = BTreeMap::new();
+        let mut dynamic_values: BTreeMap<(String, String), BTreeMap<String, String>> =
+            BTreeMap::new();
 
         // Track group definition parts
         let mut group_utilities: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -260,12 +239,10 @@ impl StyleConfig {
                         let key_name = parts[0].to_string();
                         let property = parts[1].to_string();
                         let suffix = parts[2].to_string();
-                        
+
                         // Ensure the entry exists
-                        dynamic_values
-                            .entry((key_name, property))
-                            .or_default();
-                        
+                        dynamic_values.entry((key_name, property)).or_default();
+
                         // Only add to values if not the empty marker
                         if !(suffix == "_" && v.is_empty()) {
                             let key_name = parts[0].to_string();
@@ -392,10 +369,7 @@ impl StyleConfig {
 
         // Reconstruct dynamic styles
         for ((key_name, property), values) in dynamic_values {
-            config.dynamic_styles.insert(
-                key_name,
-                DynamicEntry { property, values },
-            );
+            config.dynamic_styles.insert(key_name, DynamicEntry { property, values });
         }
 
         // Reconstruct generators
@@ -493,7 +467,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -513,10 +486,7 @@ mod prop_tests {
     }
 
     fn arb_dynamic_entry() -> impl Strategy<Value = DynamicEntry> {
-        (
-            arb_string(),
-            prop::collection::btree_map(arb_string(), arb_css_value(), 0..5),
-        )
+        (arb_string(), prop::collection::btree_map(arb_string(), arb_css_value(), 0..5))
             .prop_map(|(property, values)| DynamicEntry { property, values })
     }
 
@@ -625,13 +595,13 @@ mod prop_tests {
         /// *For any* style configuration, the DX Machine format output SHALL be reasonably
         /// compact (within 2x of JSON representation size as a baseline).
         /// **Validates: Requirements 1.4**
-        /// 
+        ///
         /// Note: Original requirement was 20% smaller than FlatBuffers, but since FlatBuffers
         /// has been removed, we validate against a reasonable size baseline instead.
         #[test]
         fn prop_dx_serializer_size_efficiency(config in arb_style_config()) {
             let binary = config.to_binary().expect("serialization should succeed");
-            
+
             // Calculate a baseline size estimate (sum of all string content)
             let mut baseline_size = 0usize;
             for (k, v) in &config.static_styles {
@@ -677,7 +647,7 @@ mod prop_tests {
                 baseline_size += k.len() + v.len();
             }
             baseline_size += config.base_css.len() + config.property_css.len();
-            
+
             // Binary format should be reasonably efficient
             // Allow up to 3x overhead for metadata/structure (generous for small configs)
             // For empty configs, just verify it serializes
@@ -689,7 +659,7 @@ mod prop_tests {
                     binary.len(), max_allowed, baseline_size
                 );
             }
-            
+
             // Verify the binary is not empty (has at least header)
             prop_assert!(
                 binary.len() >= 4,

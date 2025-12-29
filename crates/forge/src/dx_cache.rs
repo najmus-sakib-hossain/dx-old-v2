@@ -233,10 +233,7 @@ impl DxToolCacheManager {
         let cached_path = cache_subdir.join(&hash[2..]);
         std::fs::write(&cached_path, content)?;
 
-        let now = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
 
         let entry = CacheEntry {
             hash: hash.clone(),
@@ -258,14 +255,12 @@ impl DxToolCacheManager {
     /// Get cached content
     pub fn get_cached_content(&self, tool: DxToolId, hash: &str) -> Result<Option<Vec<u8>>> {
         let key = format!("{}:{}", tool.folder_name(), hash);
-        
+
         let mut index = self.cache_index.write();
         if let Some(entry) = index.get_mut(&key) {
             // Update access time
-            entry.last_accessed = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_secs();
+            entry.last_accessed =
+                SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
 
             // Update hit stats
             let mut stats = self.stats.write();
@@ -302,10 +297,11 @@ impl DxToolCacheManager {
         let start = std::time::Instant::now();
 
         let _tool_dir = self.tool_dirs.get(&tool).context("Tool not found")?;
-        
+
         // Count cached entries for this tool
         let prefix = format!("{}:", tool.folder_name());
-        let entries: Vec<_> = self.cache_index
+        let entries: Vec<_> = self
+            .cache_index
             .read()
             .iter()
             .filter(|(k, _)| k.starts_with(&prefix))
@@ -332,7 +328,7 @@ impl DxToolCacheManager {
     /// Clear cache for a specific tool
     pub fn clear_tool_cache(&self, tool: DxToolId) -> Result<()> {
         let tool_dir = self.tool_dirs.get(&tool).context("Tool not found")?;
-        
+
         // Remove all files in tool directory
         if tool_dir.exists() {
             std::fs::remove_dir_all(tool_dir)?;

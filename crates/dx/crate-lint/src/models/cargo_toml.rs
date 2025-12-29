@@ -74,7 +74,7 @@ impl VersionSpec {
     pub fn is_workspace(&self) -> bool {
         matches!(self, VersionSpec::Workspace(w) if w.workspace)
     }
-    
+
     pub fn as_literal(&self) -> Option<&str> {
         match self {
             VersionSpec::Literal(s) => Some(s),
@@ -129,7 +129,7 @@ impl LicenseSpec {
     pub fn is_workspace(&self) -> bool {
         matches!(self, LicenseSpec::Workspace(w) if w.workspace)
     }
-    
+
     pub fn as_literal(&self) -> Option<&str> {
         match self {
             LicenseSpec::Literal(s) => Some(s),
@@ -168,14 +168,14 @@ impl HomepageSpec {
     pub fn is_workspace(&self) -> bool {
         matches!(self, HomepageSpec::Workspace(w) if w.workspace)
     }
-    
+
     pub fn as_literal(&self) -> Option<&str> {
         match self {
             HomepageSpec::Literal(s) => Some(s),
             _ => None,
         }
     }
-    
+
     pub fn is_set(&self) -> bool {
         !matches!(self, HomepageSpec::Missing)
     }
@@ -195,14 +195,14 @@ impl DocumentationSpec {
     pub fn is_workspace(&self) -> bool {
         matches!(self, DocumentationSpec::Workspace(w) if w.workspace)
     }
-    
+
     pub fn as_literal(&self) -> Option<&str> {
         match self {
             DocumentationSpec::Literal(s) => Some(s),
             _ => None,
         }
     }
-    
+
     pub fn is_set(&self) -> bool {
         !matches!(self, DocumentationSpec::Missing)
     }
@@ -247,21 +247,21 @@ impl Dependency {
             Dependency::Simple(_) => false,
         }
     }
-    
+
     pub fn is_path(&self) -> bool {
         match self {
             Dependency::Detailed(d) => d.path.is_some(),
             Dependency::Simple(_) => false,
         }
     }
-    
+
     pub fn version(&self) -> Option<&str> {
         match self {
             Dependency::Simple(v) => Some(v),
             Dependency::Detailed(d) => d.version.as_deref(),
         }
     }
-    
+
     pub fn path(&self) -> Option<&str> {
         match self {
             Dependency::Detailed(d) => d.path.as_deref(),
@@ -317,27 +317,27 @@ impl CargoToml {
     pub fn parse(content: &str) -> Result<Self, toml::de::Error> {
         toml::from_str(content)
     }
-    
+
     /// Serialize to TOML string
     pub fn to_toml_string(&self) -> Result<String, toml::ser::Error> {
         toml::to_string_pretty(self)
     }
-    
+
     /// Check if this is a workspace root (has [workspace] section)
     pub fn is_workspace_root(&self) -> bool {
         self.workspace.is_some()
     }
-    
+
     /// Check if this is a package (has [package] section)
     pub fn is_package(&self) -> bool {
         self.package.is_some()
     }
-    
+
     /// Get the package name, if this is a package
     pub fn package_name(&self) -> Option<&str> {
         self.package.as_ref().map(|p| p.name.as_str())
     }
-    
+
     /// Get all internal dependencies (those with path or workspace = true)
     pub fn internal_dependencies(&self) -> Vec<(&String, &Dependency)> {
         self.dependencies
@@ -407,7 +407,7 @@ local = { path = "../local" }
         let cargo = CargoToml::parse(content).unwrap();
         let serde = cargo.dependencies.get("serde").unwrap();
         assert_eq!(serde.version(), Some("1.0"));
-        
+
         let local = cargo.dependencies.get("local").unwrap();
         assert!(local.is_path());
         assert_eq!(local.path(), Some("../local"));

@@ -48,8 +48,7 @@ pub fn parse_auto(bytes: &[u8]) -> Result<DxValue, String> {
 }
 
 /// Configuration for format selection
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FormatMode {
     /// Always use DX-Zero binary
     Zero,
@@ -59,7 +58,6 @@ pub enum FormatMode {
     #[default]
     Auto,
 }
-
 
 impl FormatMode {
     /// Parse from string

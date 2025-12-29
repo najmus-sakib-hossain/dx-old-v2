@@ -9,6 +9,7 @@ use tempfile::TempDir;
 use dx_py_store::{PackageStore, StoreError};
 
 /// Generator for valid package names (PEP 503 normalized)
+#[allow(dead_code)]
 fn arb_package_name() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_-]{0,30}".prop_map(|s| s.to_lowercase())
 }

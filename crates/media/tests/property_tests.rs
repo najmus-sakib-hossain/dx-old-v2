@@ -967,7 +967,6 @@ proptest! {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 3b: SearchResult Serialization Round-Trip
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1055,7 +1054,6 @@ proptest! {
         }
     }
 }
-
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 12: Error Retryability Classification
@@ -1147,7 +1145,6 @@ proptest! {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 10: Rate Limiter Enforces Delay
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1170,7 +1167,7 @@ proptest! {
     ) {
         let config = RateLimitConfig::new(requests, period_secs);
         let expected_delay = (period_secs * 1000) / requests as u64;
-        
+
         prop_assert_eq!(
             config.delay_ms(),
             expected_delay,
@@ -1207,7 +1204,6 @@ proptest! {
         prop_assert!(config.is_limited(), "Default config should be limited");
     }
 }
-
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROPERTY 11: SearchResult Tracks Provider Status

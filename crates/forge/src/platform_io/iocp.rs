@@ -11,16 +11,16 @@
 
 #![cfg(target_os = "windows")]
 
+use anyhow::{Context, Result};
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
-use anyhow::{Result, Context};
-use parking_lot::Mutex;
 
-use super::{PlatformIO, WriteOp, EventStream, FileEvent, FileEventKind};
+use super::{EventStream, FileEvent, FileEventKind, PlatformIO, WriteOp};
 
 /// IOCP backend for Windows.
 ///
@@ -72,9 +72,9 @@ impl PlatformIO for IocpBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
-                tokio::fs::create_dir_all(parent)
-                    .await
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                tokio::fs::create_dir_all(parent).await.with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 
@@ -100,9 +100,9 @@ impl PlatformIO for IocpBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
-                tokio::fs::create_dir_all(parent)
-                    .await
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                tokio::fs::create_dir_all(parent).await.with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 
@@ -123,9 +123,7 @@ impl PlatformIO for IocpBackend {
 
         for path in paths {
             let path = path.clone();
-            handles.push(tokio::spawn(async move {
-                tokio::fs::read(&path).await
-            }));
+            handles.push(tokio::spawn(async move { tokio::fs::read(&path).await }));
         }
 
         let mut results = Vec::with_capacity(paths.len());

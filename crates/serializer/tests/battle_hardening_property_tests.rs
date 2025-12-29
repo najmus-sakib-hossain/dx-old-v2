@@ -1,7 +1,7 @@
 //! Property-based tests for DX Serializer Battle Hardening
 //!
 //! Feature: serializer-battle-hardening
-//! 
+//!
 //! This test file contains property tests that verify correctness properties
 //! across many generated inputs using proptest.
 //!
@@ -15,13 +15,11 @@
 
 use proptest::prelude::*;
 use serializer::{
-    parse, encode, format_human, format_machine,
-    DxValue, DxObject, DxError,
+    DxError, DxObject, DxValue, encode, format_human, format_machine, parse,
     tokenizer::{Token, Tokenizer},
     zero::{
-        DxZeroHeader, MAGIC, VERSION,
-        FLAG_LITTLE_ENDIAN, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE,
-        header::HeaderError,
+        DxZeroHeader, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE, FLAG_LITTLE_ENDIAN,
+        MAGIC, VERSION, header::HeaderError,
     },
 };
 
@@ -70,7 +68,7 @@ mod parser_props {
         fn prop_null_byte_handling(input in string_with_null_bytes()) {
             let result = std::panic::catch_unwind(|| parse(&input));
             prop_assert!(result.is_ok(), "Parser panicked on input with null bytes");
-            
+
             if let Ok(Err(e)) = result {
                 let msg = format!("{}", e);
                 prop_assert!(!msg.is_empty(), "Error message should not be empty");
@@ -88,9 +86,9 @@ mod parser_props {
             let invalid_offset = input.len();
             input.push(0xFF);
             input.extend_from_slice(suffix.as_bytes());
-            
+
             let result = parse(&input);
-            
+
             match result {
                 Ok(_) => { /* Handled gracefully */ }
                 Err(DxError::Utf8Error { offset }) => {
@@ -109,12 +107,12 @@ mod parser_props {
         #[test]
         fn prop_error_position_reporting(input in invalid_syntax_input()) {
             let result = parse(input.as_bytes());
-            
+
             // Should return an error for invalid syntax
             if let Err(e) = result {
                 // Check that error has position information
                 let _has_position = e.offset().is_some() || e.location().is_some();
-                
+
                 // For certain error types, position info is expected
                 match &e {
                     DxError::InvalidSyntax { pos, .. } => {
@@ -188,9 +186,10 @@ mod tokenizer_props {
         prop::collection::vec(
             prop_oneof![
                 prop::num::u8::ANY.prop_filter("printable", |&b| b >= 0x20 && b < 0x7F),
-                prop::num::u8::ANY.prop_filter("control", |&b| b < 0x20 && b != 0x09 && b != 0x0A && b != 0x0D),
+                prop::num::u8::ANY
+                    .prop_filter("control", |&b| b < 0x20 && b != 0x09 && b != 0x0A && b != 0x0D),
             ],
-            1..50
+            1..50,
         )
     }
 
@@ -203,12 +202,12 @@ mod tokenizer_props {
         fn prop_integer_overflow_detection(num_str in overflow_number_string()) {
             let input = format!("key:{}", num_str);
             let mut tokenizer = Tokenizer::new(input.as_bytes());
-            
+
             let _ = tokenizer.next_token(); // key
             let _ = tokenizer.next_token(); // :
-            
+
             let result = tokenizer.next_token();
-            
+
             match result {
                 Ok(Token::Int(_)) => {
                     let parsed: Result<i64, _> = num_str.parse();
@@ -238,15 +237,15 @@ mod tokenizer_props {
         fn prop_invalid_float_detection(float_str in malformed_float_string()) {
             let input = format!("key:{}", float_str);
             let mut tokenizer = Tokenizer::new(input.as_bytes());
-            
+
             let _ = tokenizer.next_token(); // key
             let _ = tokenizer.next_token(); // :
-            
+
             let result = tokenizer.next_token();
-            
+
             match result {
                 Ok(Token::Float(f)) => {
-                    prop_assert!(!f.is_nan() || float_str.contains("nan"), 
+                    prop_assert!(!f.is_nan() || float_str.contains("nan"),
                         "Parsed invalid float string {} as {}", float_str, f);
                 }
                 Ok(Token::Int(_)) => {
@@ -272,20 +271,20 @@ mod tokenizer_props {
         #[test]
         fn prop_eof_handling(input in valid_tokenizable_input()) {
             let mut tokenizer = Tokenizer::new(input.as_bytes());
-            
+
             let mut token_count = 0;
             loop {
                 let result = tokenizer.next_token();
                 prop_assert!(result.is_ok(), "Token parsing failed: {:?}", result);
-                
+
                 if matches!(result.unwrap(), Token::Eof) {
                     break;
                 }
-                
+
                 token_count += 1;
                 prop_assert!(token_count < 1000, "Too many tokens, possible infinite loop");
             }
-            
+
             // Subsequent calls should return Eof
             for _ in 0..5 {
                 let result = tokenizer.next_token();
@@ -302,7 +301,7 @@ mod tokenizer_props {
         #[test]
         fn prop_control_character_handling(input in input_with_control_chars()) {
             let mut tokenizer = Tokenizer::new(&input);
-            
+
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut tokens = Vec::new();
                 loop {
@@ -317,7 +316,7 @@ mod tokenizer_props {
                 }
                 tokens
             }));
-            
+
             prop_assert!(result.is_ok(), "Tokenizer panicked on control characters");
         }
     }
@@ -348,12 +347,10 @@ mod roundtrip_props {
     /// Strategy to generate simple key-value DX objects
     fn simple_dx_object() -> impl Strategy<Value = DxValue> {
         prop::collection::vec(
-            (
-                "[a-z][a-z0-9_]{0,10}".prop_map(String::from),
-                simple_dx_value()
-            ),
-            1..5
-        ).prop_map(|pairs| {
+            ("[a-z][a-z0-9_]{0,10}".prop_map(String::from), simple_dx_value()),
+            1..5,
+        )
+        .prop_map(|pairs| {
             let mut obj = DxObject::new();
             for (k, v) in pairs {
                 obj.insert(k, v);
@@ -367,12 +364,10 @@ mod roundtrip_props {
         prop::collection::vec(
             // Use values that start with letters to avoid parsing issues
             ("[a-z][a-z0-9_]{0,10}", "[a-zA-Z][a-zA-Z0-9]{0,20}"),
-            1..10
-        ).prop_map(|pairs| {
-            pairs.iter()
-                .map(|(k, v)| format!("{}:{}", k, v))
-                .collect::<Vec<_>>()
-                .join("\n")
+            1..10,
+        )
+        .prop_map(|pairs| {
+            pairs.iter().map(|(k, v)| format!("{}:{}", k, v)).collect::<Vec<_>>().join("\n")
         })
     }
 
@@ -393,14 +388,14 @@ mod roundtrip_props {
             }
             (DxValue::String(a), DxValue::String(b)) => a == b,
             (DxValue::Array(a), DxValue::Array(b)) => {
-                a.values.len() == b.values.len() &&
-                a.values.iter().zip(b.values.iter()).all(|(x, y)| values_equivalent(x, y))
+                a.values.len() == b.values.len()
+                    && a.values.iter().zip(b.values.iter()).all(|(x, y)| values_equivalent(x, y))
             }
             (DxValue::Object(a), DxValue::Object(b)) => {
-                a.fields.len() == b.fields.len() &&
-                a.fields.iter().all(|(k, v)| {
-                    b.get(k).map(|bv| values_equivalent(v, bv)).unwrap_or(false)
-                })
+                a.fields.len() == b.fields.len()
+                    && a.fields
+                        .iter()
+                        .all(|(k, v)| b.get(k).map(|bv| values_equivalent(v, bv)).unwrap_or(false))
             }
             (DxValue::Int(i), DxValue::Float(f)) | (DxValue::Float(f), DxValue::Int(i)) => {
                 (*i as f64 - f).abs() < 1e-10
@@ -419,12 +414,12 @@ mod roundtrip_props {
             let encoded = encode(&value);
             prop_assert!(encoded.is_ok(), "Encoding failed: {:?}", encoded.err());
             let encoded = encoded.unwrap();
-            
+
             let parsed = parse(&encoded);
-            prop_assert!(parsed.is_ok(), "Parsing failed: {:?}\nEncoded: {:?}", 
+            prop_assert!(parsed.is_ok(), "Parsing failed: {:?}\nEncoded: {:?}",
                 parsed.err(), String::from_utf8_lossy(&encoded));
             let parsed = parsed.unwrap();
-            
+
             prop_assert!(
                 values_equivalent(&value, &parsed),
                 "Round-trip mismatch:\nOriginal: {:?}\nParsed: {:?}\nEncoded: {:?}",
@@ -439,9 +434,9 @@ mod roundtrip_props {
             let human = format_human(&value);
             prop_assert!(human.is_ok(), "Human formatting failed: {:?}", human.err());
             let human = human.unwrap();
-            
+
             let parsed = parse(human.as_bytes());
-            
+
             if let Ok(parsed) = parsed {
                 prop_assert!(
                     values_equivalent(&value, &parsed),
@@ -457,16 +452,16 @@ mod roundtrip_props {
             let original = parse(input.as_bytes());
             prop_assert!(original.is_ok(), "Original parse failed: {:?}", original.err());
             let original = original.unwrap();
-            
+
             let machine = format_machine(&input);
             prop_assert!(machine.is_ok(), "Machine format failed: {:?}", machine.err());
             let machine = machine.unwrap();
-            
+
             let reparsed = parse(&machine);
-            prop_assert!(reparsed.is_ok(), "Machine format parse failed: {:?}\nMachine: {:?}", 
+            prop_assert!(reparsed.is_ok(), "Machine format parse failed: {:?}\nMachine: {:?}",
                 reparsed.err(), String::from_utf8_lossy(&machine));
             let reparsed = reparsed.unwrap();
-            
+
             prop_assert!(
                 values_equivalent(&original, &reparsed),
                 "Machine format round-trip mismatch:\nOriginal: {:?}\nReparsed: {:?}",
@@ -485,37 +480,31 @@ mod binary_props {
 
     /// Strategy to generate bytes with invalid magic
     fn invalid_magic_bytes() -> impl Strategy<Value = Vec<u8>> {
-        prop::collection::vec(prop::num::u8::ANY, 4..20)
-            .prop_filter("not valid magic", |bytes| {
-                bytes.len() >= 2 && (bytes[0] != MAGIC[0] || bytes[1] != MAGIC[1])
-            })
+        prop::collection::vec(prop::num::u8::ANY, 4..20).prop_filter("not valid magic", |bytes| {
+            bytes.len() >= 2 && (bytes[0] != MAGIC[0] || bytes[1] != MAGIC[1])
+        })
     }
 
     /// Strategy to generate bytes with invalid version
     fn invalid_version_bytes() -> impl Strategy<Value = Vec<u8>> {
         (2u8..=255u8)
             .prop_filter("not current version", |&v| v != VERSION)
-            .prop_map(|version| {
-                vec![MAGIC[0], MAGIC[1], version, FLAG_LITTLE_ENDIAN]
-            })
+            .prop_map(|version| vec![MAGIC[0], MAGIC[1], version, FLAG_LITTLE_ENDIAN])
     }
 
     /// Strategy to generate bytes with reserved flags set
     fn reserved_flags_bytes() -> impl Strategy<Value = Vec<u8>> {
         (0b0001_0000u8..=0b1111_0000u8)
-            .prop_map(|reserved| {
-                vec![MAGIC[0], MAGIC[1], VERSION, FLAG_LITTLE_ENDIAN | reserved]
-            })
+            .prop_map(|reserved| vec![MAGIC[0], MAGIC[1], VERSION, FLAG_LITTLE_ENDIAN | reserved])
     }
 
     /// Strategy to generate valid header bytes
     fn valid_header_bytes() -> impl Strategy<Value = Vec<u8>> {
-        prop::collection::vec(prop::num::u8::ANY, 0..100)
-            .prop_map(|mut extra| {
-                let mut bytes = vec![MAGIC[0], MAGIC[1], VERSION, FLAG_LITTLE_ENDIAN];
-                bytes.append(&mut extra);
-                bytes
-            })
+        prop::collection::vec(prop::num::u8::ANY, 0..100).prop_map(|mut extra| {
+            let mut bytes = vec![MAGIC[0], MAGIC[1], VERSION, FLAG_LITTLE_ENDIAN];
+            bytes.append(&mut extra);
+            bytes
+        })
     }
 
     proptest! {
@@ -526,12 +515,12 @@ mod binary_props {
         #[test]
         fn prop_header_validation_invalid_magic(bytes in invalid_magic_bytes()) {
             let result = DxZeroHeader::from_bytes(&bytes);
-            
+
             prop_assert!(
                 result.is_err(),
                 "Invalid magic should be rejected: {:?}", bytes
             );
-            
+
             if let Err(e) = result {
                 match e {
                     HeaderError::InvalidMagic { expected, found } => {
@@ -551,12 +540,12 @@ mod binary_props {
         #[test]
         fn prop_header_validation_invalid_version(bytes in invalid_version_bytes()) {
             let result = DxZeroHeader::from_bytes(&bytes);
-            
+
             prop_assert!(
                 result.is_err(),
                 "Invalid version should be rejected: {:?}", bytes
             );
-            
+
             if let Err(HeaderError::UnsupportedVersion { supported, found }) = result {
                 prop_assert_eq!(supported, VERSION);
                 prop_assert_ne!(found, VERSION);
@@ -566,12 +555,12 @@ mod binary_props {
         #[test]
         fn prop_header_validation_reserved_flags(bytes in reserved_flags_bytes()) {
             let result = DxZeroHeader::from_bytes(&bytes);
-            
+
             prop_assert!(
                 result.is_err(),
                 "Reserved flags should be rejected: {:?}", bytes
             );
-            
+
             prop_assert!(
                 matches!(result, Err(HeaderError::ReservedFlagsSet)),
                 "Expected ReservedFlagsSet error, got {:?}", result
@@ -581,12 +570,12 @@ mod binary_props {
         #[test]
         fn prop_header_validation_valid(bytes in valid_header_bytes()) {
             let result = DxZeroHeader::from_bytes(&bytes);
-            
+
             prop_assert!(
                 result.is_ok(),
                 "Valid header should be accepted: {:?}", result.err()
             );
-            
+
             let header = result.unwrap();
             prop_assert_eq!(header.magic, MAGIC);
             prop_assert_eq!(header.version, VERSION);
@@ -605,13 +594,13 @@ mod binary_props {
             buffer[1] = MAGIC[1];
             buffer[2] = VERSION;
             buffer[3] = FLAG_LITTLE_ENDIAN | FLAG_HAS_HEAP;
-            
+
             let end_offset = heap_offset as usize + heap_length as usize;
             let is_out_of_bounds = end_offset > buffer_size;
-            
+
             let header_result = DxZeroHeader::from_bytes(&buffer);
             prop_assert!(header_result.is_ok());
-            
+
             if is_out_of_bounds {
                 prop_assert!(
                     end_offset > buffer_size,
@@ -632,15 +621,15 @@ mod binary_props {
             if has_heap { flags |= FLAG_HAS_HEAP; }
             if has_intern { flags |= FLAG_HAS_INTERN; }
             if has_length_table { flags |= FLAG_HAS_LENGTH_TABLE; }
-            
+
             let header = DxZeroHeader::with_flags(flags);
-            
+
             let mut bytes = [0u8; 4];
             header.write_to(&mut bytes);
-            
+
             let parsed = DxZeroHeader::from_bytes(&bytes);
             prop_assert!(parsed.is_ok());
-            
+
             let parsed = parsed.unwrap();
             prop_assert_eq!(parsed.magic, header.magic);
             prop_assert_eq!(parsed.version, header.version);
@@ -660,17 +649,17 @@ mod binary_props {
             // Create a valid DX-Zero binary with header + payload
             let mut original = vec![MAGIC[0], MAGIC[1], VERSION, FLAG_LITTLE_ENDIAN];
             original.extend_from_slice(&payload);
-            
+
             // Read via DxZeroHeader
             let header = DxZeroHeader::from_bytes(&original);
             prop_assert!(header.is_ok(), "Valid binary should parse");
             let header = header.unwrap();
-            
+
             // Write header back
             let mut reconstructed = vec![0u8; 4];
             header.write_to(&mut reconstructed);
             reconstructed.extend_from_slice(&payload);
-            
+
             // Verify byte-for-byte identity
             prop_assert_eq!(
                 original, reconstructed,
@@ -679,7 +668,6 @@ mod binary_props {
         }
     }
 }
-
 
 // =============================================================================
 // MEMORY SAFETY PROPERTY TESTS (Properties 14-15)
@@ -694,43 +682,34 @@ mod memory_safety_props {
     /// so we test that the parser handles alias definitions correctly
     fn alias_definitions() -> impl Strategy<Value = Vec<(String, String)>> {
         prop::collection::vec(
-            (
-                "[a-z]{1,5}".prop_map(String::from),
-                "[a-z]{1,10}".prop_map(String::from),
-            ),
-            1..10
+            ("[a-z]{1,5}".prop_map(String::from), "[a-z]{1,10}".prop_map(String::from)),
+            1..10,
         )
     }
 
     /// Strategy to generate compressed data with mismatched declared size
     fn mismatched_size_data() -> impl Strategy<Value = (Vec<u8>, u32)> {
-        prop::collection::vec(prop::num::u8::ANY, 10..100)
-            .prop_flat_map(|data| {
-                let actual_size = data.len() as u32;
-                // Generate a declared size that's different from actual
-                prop_oneof![
-                    Just((data.clone(), actual_size.saturating_add(10))),
-                    Just((data.clone(), actual_size.saturating_sub(5).max(1))),
-                ].prop_map(move |(d, s)| (d, s))
-            })
+        prop::collection::vec(prop::num::u8::ANY, 10..100).prop_flat_map(|data| {
+            let actual_size = data.len() as u32;
+            // Generate a declared size that's different from actual
+            prop_oneof![
+                Just((data.clone(), actual_size.saturating_add(10))),
+                Just((data.clone(), actual_size.saturating_sub(5).max(1))),
+            ]
+            .prop_map(move |(d, s)| (d, s))
+        })
     }
 
     /// Strategy to generate valid byte sequences for compression
     fn compressible_data() -> impl Strategy<Value = Vec<u8>> {
         prop_oneof![
             // Repetitive data (highly compressible)
-            (prop::num::u8::ANY, 10usize..100).prop_map(|(byte, len)| {
-                vec![byte; len]
-            }),
+            (prop::num::u8::ANY, 10usize..100).prop_map(|(byte, len)| { vec![byte; len] }),
             // Random data
             prop::collection::vec(prop::num::u8::ANY, 10..100),
             // Mixed data
             prop::collection::vec(
-                prop_oneof![
-                    Just(b'A'),
-                    Just(b'B'),
-                    prop::num::u8::ANY,
-                ],
+                prop_oneof![Just(b'A'), Just(b'B'), prop::num::u8::ANY,],
                 10..100
             ),
         ]
@@ -753,14 +732,14 @@ mod memory_safety_props {
             }
             // Add a simple key-value to make it valid DX
             input.push_str("test:value\n");
-            
+
             // Parser should handle this without panicking or infinite loop
             let result = std::panic::catch_unwind(|| {
                 parse(input.as_bytes())
             });
-            
+
             prop_assert!(result.is_ok(), "Parser panicked on alias definitions");
-            
+
             // If parsing succeeded, verify the result is valid
             if let Ok(Ok(value)) = result {
                 prop_assert!(matches!(value, DxValue::Object(_)), "Expected object result");
@@ -776,18 +755,18 @@ mod memory_safety_props {
         fn prop_decompression_size_verification(data in compressible_data()) {
             // Compress the data
             let compressed = DxCompressed::compress(&data);
-            
+
             // Verify original size is stored correctly
             prop_assert_eq!(
                 compressed.original_size(),
                 data.len(),
                 "Original size should match input length"
             );
-            
+
             // Decompress and verify
             let mut compressed_clone = DxCompressed::compress(&data);
             let decompressed = compressed_clone.decompress();
-            
+
             prop_assert!(decompressed.is_ok(), "Decompression should succeed");
             prop_assert_eq!(
                 decompressed.unwrap(),
@@ -801,7 +780,7 @@ mod memory_safety_props {
         fn prop_compression_round_trip(data in compressible_data()) {
             let compressed = DxCompressed::compress(&data);
             let decompressed = compressed.decompress_owned();
-            
+
             prop_assert!(decompressed.is_ok(), "Decompression should succeed");
             prop_assert_eq!(
                 decompressed.unwrap(),
@@ -817,11 +796,11 @@ mod memory_safety_props {
             let mut compressor = StreamCompressor::new(32);
             compressor.write(&data);
             let chunks = compressor.finish();
-            
+
             // Decompress all chunks
             let mut decompressor = StreamDecompressor::new(chunks);
             let decompressed = decompressor.decompress_all();
-            
+
             prop_assert!(decompressed.is_ok(), "Streaming decompression should succeed");
             prop_assert_eq!(
                 decompressed.unwrap(),
@@ -831,7 +810,6 @@ mod memory_safety_props {
         }
     }
 }
-
 
 // =============================================================================
 // ERROR QUALITY PROPERTY TESTS (Properties 16-17)
@@ -881,11 +859,11 @@ mod error_quality_props {
         #[test]
         fn prop_type_mismatch_error_details(input in type_mismatch_input()) {
             let result = parse(input.as_bytes());
-            
+
             // Should return an error for type mismatch
             if let Err(e) = result {
                 let error_msg = format!("{}", e);
-                
+
                 // Check that error contains type information
                 match &e {
                     DxError::TypeMismatch { expected, got } => {
@@ -915,17 +893,17 @@ mod error_quality_props {
         #[test]
         fn prop_schema_error_details(input in schema_violation_input()) {
             let result = parse(input.as_bytes());
-            
+
             // Should return an error for schema violation
             if let Err(e) = result {
                 let error_msg = format!("{}", e);
-                
+
                 // Error should have meaningful content
                 prop_assert!(
                     !error_msg.is_empty(),
                     "Error message should not be empty"
                 );
-                
+
                 // Check specific error types
                 match &e {
                     DxError::SchemaError(msg) => {
@@ -947,7 +925,7 @@ mod error_quality_props {
         fn prop_valid_table_parses(input in valid_table_schema()) {
             let result = parse(input.as_bytes());
             prop_assert!(result.is_ok(), "Valid table should parse: {:?}", result.err());
-            
+
             if let Ok(DxValue::Object(obj)) = result {
                 // Should have a table
                 prop_assert!(
@@ -959,28 +937,23 @@ mod error_quality_props {
     }
 }
 
-
 // =============================================================================
 // THREAD SAFETY PROPERTY TESTS (Properties 18-19)
 // =============================================================================
 
 mod thread_safety_props {
     use super::*;
+    use serializer::Mappings;
     use std::sync::Arc;
     use std::thread;
-    use serializer::Mappings;
 
     /// Strategy to generate valid DX inputs for concurrent parsing
     fn concurrent_parse_input() -> impl Strategy<Value = String> {
-        prop::collection::vec(
-            ("[a-z][a-z0-9_]{0,10}", "[a-zA-Z][a-zA-Z0-9]{0,20}"),
-            1..5
-        ).prop_map(|pairs| {
-            pairs.iter()
-                .map(|(k, v)| format!("{}:{}", k, v))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
+        prop::collection::vec(("[a-z][a-z0-9_]{0,10}", "[a-zA-Z][a-zA-Z0-9]{0,20}"), 1..5).prop_map(
+            |pairs| {
+                pairs.iter().map(|(k, v)| format!("{}:{}", k, v)).collect::<Vec<_>>().join("\n")
+            },
+        )
     }
 
     /// Strategy to generate keys for mapping lookups
@@ -994,7 +967,7 @@ mod thread_safety_props {
                 // Random keys that may or may not be in mappings
                 "[a-z]{1,10}".prop_map(String::from),
             ],
-            5..20
+            5..20,
         )
     }
 
@@ -1011,25 +984,25 @@ mod thread_safety_props {
             let keys = Arc::new(keys);
             let num_threads = 4;
             let mut handles = Vec::new();
-            
+
             for _ in 0..num_threads {
                 let keys_clone = Arc::clone(&keys);
                 let handle = thread::spawn(move || {
                     let mappings = Mappings::get();
                     let mut results = Vec::new();
-                    
+
                     for key in keys_clone.iter() {
                         // Perform both expand and compress operations
                         let expanded = mappings.expand_key(key);
                         let compressed = mappings.compress_key(key);
                         results.push((expanded, compressed));
                     }
-                    
+
                     results
                 });
                 handles.push(handle);
             }
-            
+
             // Collect all results
             let mut all_results = Vec::new();
             for handle in handles {
@@ -1037,7 +1010,7 @@ mod thread_safety_props {
                 prop_assert!(result.is_ok(), "Thread panicked");
                 all_results.push(result.unwrap());
             }
-            
+
             // All threads should get the same results for the same keys
             for i in 1..all_results.len() {
                 prop_assert_eq!(
@@ -1060,32 +1033,32 @@ mod thread_safety_props {
         ) {
             let input1 = Arc::new(input1);
             let input2 = Arc::new(input2);
-            
+
             // Parse inputs sequentially first to get expected results
             let expected1 = parse(input1.as_bytes());
             let expected2 = parse(input2.as_bytes());
-            
+
             // Now parse concurrently
             let input1_clone = Arc::clone(&input1);
             let input2_clone = Arc::clone(&input2);
-            
+
             let handle1 = thread::spawn(move || {
                 parse(input1_clone.as_bytes())
             });
-            
+
             let handle2 = thread::spawn(move || {
                 parse(input2_clone.as_bytes())
             });
-            
+
             let result1 = handle1.join();
             let result2 = handle2.join();
-            
+
             prop_assert!(result1.is_ok(), "Thread 1 panicked");
             prop_assert!(result2.is_ok(), "Thread 2 panicked");
-            
+
             let concurrent1 = result1.unwrap();
             let concurrent2 = result2.unwrap();
-            
+
             // Results should match sequential parsing
             match (&expected1, &concurrent1) {
                 (Ok(e), Ok(c)) => {
@@ -1098,7 +1071,7 @@ mod thread_safety_props {
                     prop_assert!(false, "Concurrent and sequential results differ in success/failure");
                 }
             }
-            
+
             match (&expected2, &concurrent2) {
                 (Ok(e), Ok(c)) => {
                     prop_assert_eq!(e, c, "Concurrent result 2 should match sequential");
@@ -1122,27 +1095,23 @@ mod thread_safety_props {
             // Get mappings multiple times
             let m1 = Mappings::get();
             let m2 = Mappings::get();
-            
+
             // Should be the same instance
             assert!(std::ptr::eq(m1, m2));
         }
 
         #[test]
         fn test_concurrent_parsing_simple() {
-            let inputs = vec![
-                "a:one",
-                "b:two",
-                "c:three",
-                "d:four",
-            ];
-            
-            let handles: Vec<_> = inputs.into_iter().map(|input| {
-                let input = input.to_string();
-                thread::spawn(move || {
-                    parse(input.as_bytes())
+            let inputs = vec!["a:one", "b:two", "c:three", "d:four"];
+
+            let handles: Vec<_> = inputs
+                .into_iter()
+                .map(|input| {
+                    let input = input.to_string();
+                    thread::spawn(move || parse(input.as_bytes()))
                 })
-            }).collect();
-            
+                .collect();
+
             for handle in handles {
                 let result = handle.join().unwrap();
                 assert!(result.is_ok());
@@ -1151,14 +1120,13 @@ mod thread_safety_props {
     }
 }
 
-
 // =============================================================================
 // COMPRESSION INTEGRITY PROPERTY TESTS (Properties 20-22)
 // =============================================================================
 
 mod compression_integrity_props {
     use super::*;
-    use serializer::zero::{DxCompressed, CompressionLevel};
+    use serializer::zero::{CompressionLevel, DxCompressed};
 
     /// Strategy to generate arbitrary byte sequences for compression
     fn arbitrary_bytes() -> impl Strategy<Value = Vec<u8>> {
@@ -1204,7 +1172,7 @@ mod compression_integrity_props {
         fn prop_compression_round_trip(data in arbitrary_bytes()) {
             let compressed = DxCompressed::compress(&data);
             let decompressed = compressed.decompress_owned();
-            
+
             prop_assert!(decompressed.is_ok(), "Decompression should succeed");
             prop_assert_eq!(
                 decompressed.unwrap(),
@@ -1223,14 +1191,14 @@ mod compression_integrity_props {
             // Create a DxCompressed with corrupted data and wrong size
             let fake_original_size = 1000u32; // Claim it decompresses to 1000 bytes
             let compressed = DxCompressed::from_compressed(corrupted.clone(), fake_original_size);
-            
+
             // Decompression should not panic
             let result = std::panic::catch_unwind(|| {
                 compressed.decompress_owned()
             });
-            
+
             prop_assert!(result.is_ok(), "Decompressor should not panic on corrupted data");
-            
+
             // The result may be an error or unexpected data, but should not panic
             if let Ok(decompressed) = result {
                 // If it "succeeded", the data is likely garbage but that's okay
@@ -1260,28 +1228,28 @@ mod compression_integrity_props {
                 // Skip empty data (ratio is 1.0 by definition)
                 return Ok(());
             }
-            
+
             let compressed = DxCompressed::compress(&data);
-            
+
             // Calculate expected ratio
             let expected_ratio = compressed.compressed_size() as f64 / data.len() as f64;
             let reported_ratio = compressed.ratio();
-            
+
             // Check accuracy within 0.01%
             let tolerance = 0.0001; // 0.01%
             let diff = (expected_ratio - reported_ratio).abs();
-            
+
             prop_assert!(
                 diff < tolerance || diff / expected_ratio < tolerance,
                 "Ratio accuracy: expected {}, got {}, diff {}",
                 expected_ratio, reported_ratio, diff
             );
-            
+
             // Also verify savings calculation
             let expected_savings = 1.0 - expected_ratio;
             let reported_savings = compressed.savings();
             let savings_diff = (expected_savings - reported_savings).abs();
-            
+
             prop_assert!(
                 savings_diff < tolerance,
                 "Savings accuracy: expected {}, got {}, diff {}",
@@ -1297,12 +1265,12 @@ mod compression_integrity_props {
                 CompressionLevel::Default,
                 CompressionLevel::High,
             ];
-            
+
             for level in levels {
                 let compressed = DxCompressed::compress_level(&data, level);
                 let decompressed = compressed.decompress_owned();
-                
-                prop_assert!(decompressed.is_ok(), 
+
+                prop_assert!(decompressed.is_ok(),
                     "Decompression should succeed for level {:?}", level);
                 prop_assert_eq!(
                     decompressed.unwrap(),
@@ -1317,10 +1285,10 @@ mod compression_integrity_props {
         fn prop_wire_format_round_trip(data in arbitrary_bytes()) {
             let original = DxCompressed::compress(&data);
             let wire = original.to_wire();
-            
+
             let restored = DxCompressed::from_wire(&wire);
             prop_assert!(restored.is_ok(), "Wire format parsing should succeed");
-            
+
             let restored = restored.unwrap();
             prop_assert_eq!(
                 restored.original_size(),
@@ -1332,7 +1300,7 @@ mod compression_integrity_props {
                 original.compressed_size(),
                 "Compressed size should be preserved"
             );
-            
+
             // Verify data integrity
             let decompressed = restored.decompress_owned();
             prop_assert!(decompressed.is_ok(), "Decompression should succeed");
@@ -1344,7 +1312,6 @@ mod compression_integrity_props {
         }
     }
 }
-
 
 // =============================================================================
 // PRETTY PRINTER PROPERTY TESTS (Property 23)
@@ -1379,10 +1346,11 @@ mod pretty_printer_props {
         prop::collection::vec(
             (
                 "[a-z][a-z0-9_]{0,10}".prop_map(String::from),
-                string_with_special_chars().prop_map(DxValue::String)
+                string_with_special_chars().prop_map(DxValue::String),
             ),
-            1..5
-        ).prop_map(|pairs| {
+            1..5,
+        )
+        .prop_map(|pairs| {
             let mut obj = DxObject::new();
             for (k, v) in pairs {
                 obj.insert(k, v);
@@ -1404,15 +1372,15 @@ mod pretty_printer_props {
         fn prop_special_character_escaping(value in dx_object_with_special_strings()) {
             // Format to human-readable
             let human = format_human(&value);
-            
+
             // Human format may not always succeed for all special characters
             // but should not panic
             let result = std::panic::catch_unwind(|| {
                 format_human(&value)
             });
-            
+
             prop_assert!(result.is_ok(), "format_human should not panic");
-            
+
             if let Ok(Ok(human)) = result {
                 // If formatting succeeded, verify it's valid UTF-8
                 prop_assert!(
@@ -1427,18 +1395,18 @@ mod pretty_printer_props {
         fn prop_encode_preserves_strings(value in dx_object_with_special_strings()) {
             // Encode the value
             let encoded = encode(&value);
-            
+
             // Encoding should not panic
             let result = std::panic::catch_unwind(|| {
                 encode(&value)
             });
-            
+
             prop_assert!(result.is_ok(), "encode should not panic");
-            
+
             if let Ok(Ok(encoded)) = result {
                 // Parse it back
                 let parsed = parse(&encoded);
-                
+
                 // If parsing succeeds, values should be equivalent
                 if let Ok(parsed) = parsed {
                     // Check that string values are preserved
@@ -1468,15 +1436,12 @@ mod pretty_printer_props {
             let mut obj = DxObject::new();
             obj.insert("name".to_string(), DxValue::String("Alice".to_string()));
             let value = DxValue::Object(obj);
-            
+
             let encoded = encode(&value).unwrap();
             let parsed = parse(&encoded).unwrap();
-            
+
             if let DxValue::Object(parsed_obj) = parsed {
-                assert_eq!(
-                    parsed_obj.get("name"),
-                    Some(&DxValue::String("Alice".to_string()))
-                );
+                assert_eq!(parsed_obj.get("name"), Some(&DxValue::String("Alice".to_string())));
             }
         }
 
@@ -1486,15 +1451,12 @@ mod pretty_printer_props {
             let mut obj = DxObject::new();
             obj.insert("greeting".to_string(), DxValue::String("Hello".to_string()));
             let value = DxValue::Object(obj);
-            
+
             let encoded = encode(&value).unwrap();
             let parsed = parse(&encoded).unwrap();
-            
+
             if let DxValue::Object(parsed_obj) = parsed {
-                assert_eq!(
-                    parsed_obj.get("greeting"),
-                    Some(&DxValue::String("Hello".to_string()))
-                );
+                assert_eq!(parsed_obj.get("greeting"), Some(&DxValue::String("Hello".to_string())));
             }
         }
     }

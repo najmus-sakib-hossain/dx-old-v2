@@ -109,7 +109,7 @@ proptest! {
         manager.register(dep_fixture);
         manager.register(base_fixture);
 
-        let resolved = manager.resolve_fixtures(&[base_name.clone()]).unwrap();
+        let resolved = manager.resolve_fixtures(std::slice::from_ref(&base_name)).unwrap();
 
         // Both fixtures should be resolved
         prop_assert_eq!(resolved.len(), 2);

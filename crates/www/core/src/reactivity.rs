@@ -185,13 +185,13 @@ impl ReactiveBindings {
     pub fn from_bytes(bytes: &[u8]) -> Self {
         let slot_count = bytes.len() / ReactiveSlot::SIZE;
         let mut slots = Vec::with_capacity(slot_count);
-        
+
         for i in 0..slot_count {
             let start = i * ReactiveSlot::SIZE;
             let slot_bytes: [u8; 8] = bytes[start..start + 8].try_into().unwrap();
             slots.push(ReactiveSlot::from_bytes(&slot_bytes));
         }
-        
+
         Self { slots }
     }
 }
@@ -263,10 +263,7 @@ mod tests {
         bindings.add_binding(1, 4, 4);
 
         let shared_buffer = vec![0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44];
-        let mut elements = vec![
-            ElementSlot::new(8),
-            ElementSlot::new(8),
-        ];
+        let mut elements = vec![ElementSlot::new(8), ElementSlot::new(8)];
 
         bindings.apply_all(&shared_buffer, &mut elements);
 
@@ -280,15 +277,14 @@ mod tests {
     fn test_reactive_value() {
         let value = ReactiveValue::new(10);
         assert_eq!(value.get(), 10);
-        
+
         value.set(20);
         assert_eq!(value.get(), 20);
-        
+
         assert_eq!(value.increment(), 21);
         assert_eq!(value.decrement(), 20);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -300,7 +296,7 @@ mod property_tests {
     // **Validates: Requirements 1.1**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_reactive_slot_size_invariant(
             element_id in any::<u16>(),
@@ -308,11 +304,11 @@ mod property_tests {
             value_ptr in any::<u32>()
         ) {
             let slot = ReactiveSlot::new(element_id, offset, value_ptr);
-            
+
             // Size must always be exactly 8 bytes
             prop_assert_eq!(std::mem::size_of::<ReactiveSlot>(), 8);
             prop_assert_eq!(ReactiveSlot::SIZE, 8);
-            
+
             // Serialized form must also be 8 bytes
             let bytes = slot.to_bytes();
             prop_assert_eq!(bytes.len(), 8);
@@ -325,7 +321,7 @@ mod property_tests {
     // **Validates: Requirements 1.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_reactive_update_correctness(
             element_id in 0u16..10,
@@ -335,24 +331,24 @@ mod property_tests {
         ) {
             // Create slot pointing to valid locations
             let slot = ReactiveSlot::new(element_id, offset, value_ptr);
-            
+
             // Create elements with enough capacity
             let mut elements: Vec<ElementSlot> = (0..10)
                 .map(|_| ElementSlot::new(16))
                 .collect();
-            
+
             // Apply the update
             slot.apply(&buffer_data, &mut elements);
-            
+
             // Verify the element was updated correctly
             if (element_id as usize) < elements.len() {
                 let element = &elements[element_id as usize];
                 let value_start = value_ptr as usize;
-                
+
                 if value_start < buffer_data.len() {
                     // Element should be marked dirty
                     prop_assert!(element.dirty);
-                    
+
                     // Data at offset should match buffer data
                     let offset_usize = offset as usize;
                     if offset_usize < element.data.len() && value_start < buffer_data.len() {
@@ -366,7 +362,7 @@ mod property_tests {
     // Round-trip property for ReactiveSlot serialization
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_reactive_slot_roundtrip(
             element_id in any::<u16>(),
@@ -376,7 +372,7 @@ mod property_tests {
             let original = ReactiveSlot::new(element_id, offset, value_ptr);
             let bytes = original.to_bytes();
             let restored = ReactiveSlot::from_bytes(&bytes);
-            
+
             prop_assert_eq!(original, restored);
         }
     }
@@ -384,7 +380,7 @@ mod property_tests {
     // Round-trip property for ReactiveBindings serialization
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_reactive_bindings_roundtrip(
             slots in prop::collection::vec(
@@ -396,12 +392,12 @@ mod property_tests {
             for (element_id, offset, value_ptr) in &slots {
                 bindings.add_binding(*element_id, *offset, *value_ptr);
             }
-            
+
             let bytes = bindings.to_bytes();
             let restored = ReactiveBindings::from_bytes(&bytes);
-            
+
             prop_assert_eq!(bindings.len(), restored.len());
-            
+
             for (original, restored) in bindings.iter().zip(restored.iter()) {
                 prop_assert_eq!(original, restored);
             }

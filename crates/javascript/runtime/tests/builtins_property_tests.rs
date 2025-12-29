@@ -734,7 +734,7 @@ proptest! {
 #[test]
 fn test_do_while_executes_at_least_once() {
     // Simulate a do-while loop: do { executed = true } while (false)
-    let mut executed = false;
+    let executed;
     let mut iterations = 0;
 
     // do-while always executes at least once
@@ -975,7 +975,7 @@ proptest! {
 
 #[test]
 fn test_finally_block_structure() {
-    use dx_js_runtime::compiler::mir::{BlockId, FunctionBuilder, FunctionId, Terminator};
+    use dx_js_runtime::compiler::mir::{FunctionBuilder, FunctionId, Terminator};
 
     // Create a function with try-finally
     let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
@@ -1016,7 +1016,7 @@ proptest! {
         // Simulate try-catch-finally control flow
         // Property: Finally should be reachable in all scenarios
 
-        let mut finally_executed = false;
+        let finally_executed;
 
         // Simulate: try { if (exception_thrown) throw; } catch { } finally { finally_executed = true; }
 
@@ -1105,7 +1105,7 @@ fn test_try_catch_finally_mir_flow() {
 // Validates: Requirements 7.1
 // ============================================================================
 
-use dx_js_runtime::value::{PromiseState, PromiseValue};
+use dx_js_runtime::value::PromiseState;
 
 #[test]
 fn test_promise_resolve() {

@@ -119,10 +119,7 @@ impl FontProviderTrait for GoogleFontsProvider {
         }
 
         let gwfh_fonts: Vec<GwfhFont> = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font list JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font list JSON: {}", e))
         })?;
 
         let fonts: Vec<Font> = gwfh_fonts
@@ -150,29 +147,18 @@ impl FontProviderTrait for GoogleFontsProvider {
 
     async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
         let url = format!("{}/{}", self.api_url, font_id);
-        let response = self
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| FontError::network(&url, e))?;
+        let response =
+            self.client.get(&url).send().await.map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             return Err(FontError::provider(
                 self.name(),
-                format!(
-                    "Failed to get font family '{}': status {}",
-                    font_id,
-                    response.status()
-                ),
+                format!("Failed to get font family '{}': status {}", font_id, response.status()),
             ));
         }
 
         let gwfh_font: GwfhFont = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font family JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font family JSON: {}", e))
         })?;
 
         let variants: Vec<FontVariant> = gwfh_font

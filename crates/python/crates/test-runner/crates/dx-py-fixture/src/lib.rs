@@ -18,9 +18,10 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 pub use dx_py_core::{FixtureError, FixtureId};
 
 /// Fixture scope determines when fixtures are set up and torn down
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum FixtureScope {
     /// Created and destroyed for each test function
+    #[default]
     Function,
     /// Created once per test class, destroyed after all class tests
     Class,
@@ -28,12 +29,6 @@ pub enum FixtureScope {
     Module,
     /// Created once per session, destroyed at session end
     Session,
-}
-
-impl Default for FixtureScope {
-    fn default() -> Self {
-        FixtureScope::Function
-    }
 }
 
 impl FixtureScope {
@@ -220,10 +215,10 @@ impl FixtureManager {
         let mut in_degree: HashMap<&str, usize> = HashMap::new();
         let mut graph: HashMap<&str, Vec<&str>> = HashMap::new();
 
-        // Initialize
+        // Initialize - preserve original order for stable sorting
         for name in names {
             in_degree.entry(name.as_str()).or_insert(0);
-            graph.entry(name.as_str()).or_insert_with(Vec::new);
+            graph.entry(name.as_str()).or_default();
         }
 
         // Build graph
@@ -231,16 +226,20 @@ impl FixtureManager {
             if let Some(fixture) = self.fixtures.get(name) {
                 for dep in &fixture.dependencies {
                     if names.iter().any(|n| n == dep) {
-                        graph.entry(dep.as_str()).or_insert_with(Vec::new).push(name.as_str());
+                        graph.entry(dep.as_str()).or_default().push(name.as_str());
                         *in_degree.entry(name.as_str()).or_insert(0) += 1;
                     }
                 }
             }
         }
 
-        // Kahn's algorithm
-        let mut queue: VecDeque<&str> =
-            in_degree.iter().filter(|(_, &deg)| deg == 0).map(|(&name, _)| name).collect();
+        // Kahn's algorithm with stable ordering
+        // Initialize queue with nodes that have no dependencies, in original order
+        let mut queue: VecDeque<&str> = names
+            .iter()
+            .filter(|name| in_degree.get(name.as_str()) == Some(&0))
+            .map(|s| s.as_str())
+            .collect();
 
         let mut result = Vec::new();
 
@@ -248,7 +247,13 @@ impl FixtureManager {
             result.push(name.to_string());
 
             if let Some(dependents) = graph.get(name) {
-                for &dependent in dependents {
+                // Process dependents in original order for stability
+                let mut sorted_dependents: Vec<&str> = dependents.clone();
+                sorted_dependents.sort_by_key(|dep| {
+                    names.iter().position(|n| n.as_str() == *dep).unwrap_or(usize::MAX)
+                });
+                
+                for dependent in sorted_dependents {
                     if let Some(deg) = in_degree.get_mut(dependent) {
                         *deg -= 1;
                         if *deg == 0 {
@@ -278,10 +283,7 @@ impl FixtureManager {
 
     /// Mark a fixture as active for its scope
     pub fn activate_fixture(&mut self, name: &str, scope: FixtureScope) {
-        self.active_fixtures
-            .entry(scope)
-            .or_insert_with(HashSet::new)
-            .insert(name.to_string());
+        self.active_fixtures.entry(scope).or_default().insert(name.to_string());
     }
 
     /// Deactivate all fixtures for a scope

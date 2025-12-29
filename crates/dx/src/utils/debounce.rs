@@ -125,7 +125,7 @@ impl<T: Clone> Debouncer<T> {
     pub fn flush_ready(&self) -> Vec<T> {
         let mut pending = self.pending.lock().unwrap();
         let now = Instant::now();
-        
+
         let ready_keys: Vec<String> = pending
             .iter()
             .filter(|(_, e)| now.duration_since(e.timestamp) >= self.window)
@@ -190,7 +190,7 @@ mod tests {
             event_count in 2usize..10
         ) {
             let debouncer: Debouncer<usize> = Debouncer::new();
-            
+
             // Add multiple events with the same key rapidly (within window)
             let mut new_count = 0;
             for i in 0..event_count {
@@ -198,13 +198,13 @@ mod tests {
                     new_count += 1;
                 }
             }
-            
+
             // Only the first event should be "new", rest should be coalesced
             prop_assert_eq!(new_count, 1, "Only first event should be new, got {}", new_count);
-            
+
             // Should have exactly one pending event
             prop_assert_eq!(debouncer.pending_count(), 1, "Should have exactly one pending event");
-            
+
             // Flush should return exactly one event (the last one)
             let flushed = debouncer.flush();
             prop_assert_eq!(flushed.len(), 1, "Flush should return exactly one event");
@@ -216,10 +216,10 @@ mod tests {
             key_count in 2usize..5
         ) {
             let debouncer: Debouncer<String> = Debouncer::new();
-            
+
             // Generate unique keys by using index
             let keys: Vec<String> = (0..key_count).map(|i| format!("unique_key_{}", i)).collect();
-            
+
             // Add events with different keys
             let mut new_count = 0;
             for key in &keys {
@@ -227,10 +227,10 @@ mod tests {
                     new_count += 1;
                 }
             }
-            
+
             // All events should be "new" since they have different keys
             prop_assert_eq!(new_count, keys.len(), "All events with different keys should be new");
-            
+
             // Should have one pending event per key
             prop_assert_eq!(debouncer.pending_count(), keys.len());
         }
@@ -240,20 +240,20 @@ mod tests {
             keys in prop::collection::vec("[a-zA-Z0-9]{1,10}", 1..10)
         ) {
             let debouncer: Debouncer<String> = Debouncer::new();
-            
+
             // Add events with unique keys
             let unique_keys: Vec<_> = keys.iter().enumerate()
                 .map(|(i, k)| format!("{}_{}", k, i))
                 .collect();
-            
+
             for key in &unique_keys {
                 debouncer.add(key, key.clone());
             }
-            
+
             let pending_before = debouncer.pending_count();
             let flushed = debouncer.flush();
             let pending_after = debouncer.pending_count();
-            
+
             prop_assert_eq!(flushed.len(), pending_before, "Flush should return all pending events");
             prop_assert_eq!(pending_after, 0, "Pending should be empty after flush");
         }
@@ -263,16 +263,16 @@ mod tests {
             event_count in 1usize..20
         ) {
             let debouncer: Debouncer<usize> = Debouncer::new();
-            
+
             // Add events with unique keys
             for i in 0..event_count {
                 debouncer.add(&format!("key_{}", i), i);
             }
-            
+
             prop_assert_eq!(debouncer.pending_count(), event_count);
-            
+
             debouncer.clear();
-            
+
             prop_assert_eq!(debouncer.pending_count(), 0, "Clear should remove all pending events");
         }
 
@@ -282,7 +282,7 @@ mod tests {
         ) {
             let window = Duration::from_millis(window_ms);
             let debouncer: Debouncer<u32> = Debouncer::with_window(window);
-            
+
             prop_assert_eq!(debouncer.window(), window, "Window should match configured value");
         }
     }
@@ -291,13 +291,13 @@ mod tests {
     fn test_events_outside_window_not_coalesced() {
         // Use a very short window for testing
         let debouncer: Debouncer<usize> = Debouncer::with_window(Duration::from_millis(10));
-        
+
         // Add first event
         assert!(debouncer.add("key", 1));
-        
+
         // Wait for window to expire
         thread::sleep(Duration::from_millis(20));
-        
+
         // Add second event - should be new since window expired
         assert!(debouncer.add("key", 2));
     }
@@ -305,19 +305,19 @@ mod tests {
     #[test]
     fn test_take_ready() {
         let debouncer: Debouncer<String> = Debouncer::with_window(Duration::from_millis(10));
-        
+
         debouncer.add("key", "value".to_string());
-        
+
         // Not ready yet
         assert!(debouncer.take_ready("key").is_none());
-        
+
         // Wait for window
         thread::sleep(Duration::from_millis(20));
-        
+
         // Now ready
         let taken = debouncer.take_ready("key");
         assert_eq!(taken, Some("value".to_string()));
-        
+
         // Should be removed
         assert!(debouncer.take_ready("key").is_none());
     }
@@ -325,15 +325,15 @@ mod tests {
     #[test]
     fn test_is_ready() {
         let debouncer: Debouncer<i32> = Debouncer::with_window(Duration::from_millis(10));
-        
+
         debouncer.add("key", 42);
-        
+
         // Not ready immediately
         assert!(!debouncer.is_ready("key"));
-        
+
         // Wait for window
         thread::sleep(Duration::from_millis(20));
-        
+
         // Now ready
         assert!(debouncer.is_ready("key"));
     }
@@ -341,21 +341,21 @@ mod tests {
     #[test]
     fn test_flush_ready() {
         let debouncer: Debouncer<String> = Debouncer::with_window(Duration::from_millis(10));
-        
+
         // Add first event
         debouncer.add("key1", "value1".to_string());
-        
+
         // Wait for window
         thread::sleep(Duration::from_millis(20));
-        
+
         // Add second event (not ready yet)
         debouncer.add("key2", "value2".to_string());
-        
+
         // Flush ready - should only get first event
         let ready = debouncer.flush_ready();
         assert_eq!(ready.len(), 1);
         assert_eq!(ready[0], "value1");
-        
+
         // Second event should still be pending
         assert_eq!(debouncer.pending_count(), 1);
     }
@@ -364,13 +364,13 @@ mod tests {
     fn test_clone_shares_state() {
         let debouncer1: Debouncer<i32> = Debouncer::new();
         let debouncer2 = debouncer1.clone();
-        
+
         debouncer1.add("key", 42);
-        
+
         // Both should see the same pending count
         assert_eq!(debouncer1.pending_count(), 1);
         assert_eq!(debouncer2.pending_count(), 1);
-        
+
         // Flush from one should affect both
         debouncer2.flush();
         assert_eq!(debouncer1.pending_count(), 0);

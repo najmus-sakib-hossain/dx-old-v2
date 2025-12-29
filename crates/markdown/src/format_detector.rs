@@ -93,7 +93,7 @@ impl FormatDetector {
         // Check first few lines for LLM patterns
         for line in content.lines().take(10) {
             let line = line.trim();
-            
+
             // Skip empty lines
             if line.is_empty() {
                 continue;
@@ -115,9 +115,12 @@ impl FormatDetector {
             }
 
             // Check for LLM semantic blocks (#!, #?, #>, #i, #x)
-            if line.starts_with("#!") || line.starts_with("#?") 
-                || line.starts_with("#>") || line.starts_with("#i") 
-                || line.starts_with("#x") {
+            if line.starts_with("#!")
+                || line.starts_with("#?")
+                || line.starts_with("#>")
+                || line.starts_with("#i")
+                || line.starts_with("#x")
+            {
                 return true;
             }
 
@@ -137,7 +140,7 @@ impl FormatDetector {
     /// Check if a line is a numbered header (N|text).
     fn is_numbered_header(line: &str) -> bool {
         let mut chars = line.chars();
-        
+
         // Must start with a digit
         let first = chars.next();
         if !first.map(|c| c.is_ascii_digit()).unwrap_or(false) {
@@ -212,7 +215,7 @@ impl FormatDetector {
         // Check first few lines for Human format patterns
         for line in content.lines().take(10) {
             let line = line.trim();
-            
+
             if line.starts_with("[meta]") || line.starts_with("[refs]") {
                 return true;
             }
@@ -333,7 +336,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -368,8 +370,11 @@ mod prop_tests {
             // Meta section format
             "[a-zA-Z0-9 ]{1,50}".prop_map(|text| format!("[meta]\nversion = 1.0\n\n# {}", text)),
             // Markdown header format
-            (1usize..=6, "[a-zA-Z0-9 ]{1,50}")
-                .prop_map(|(level, text)| format!("{} {}", "#".repeat(level), text)),
+            (1usize..=6, "[a-zA-Z0-9 ]{1,50}").prop_map(|(level, text)| format!(
+                "{} {}",
+                "#".repeat(level),
+                text
+            )),
             // Semantic block format
             "[a-zA-Z0-9 ]{1,30}".prop_map(|text| format!("> [!WARNING]\n> {}", text)),
             // Unicode table format
@@ -384,12 +389,11 @@ mod prop_tests {
 
     /// Generate Machine format content (binary)
     fn arb_machine_content() -> impl Strategy<Value = Vec<u8>> {
-        prop::collection::vec(any::<u8>(), 0..100)
-            .prop_map(|mut data| {
-                let mut content = DXMB_MAGIC.to_vec();
-                content.append(&mut data);
-                content
-            })
+        prop::collection::vec(any::<u8>(), 0..100).prop_map(|mut data| {
+            let mut content = DXMB_MAGIC.to_vec();
+            content.append(&mut data);
+            content
+        })
     }
 
     proptest! {

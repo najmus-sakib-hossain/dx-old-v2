@@ -31,7 +31,7 @@ struct PackageJson {
 }
 
 /// Optimized cold install (v3.0)
-pub async fn install_v3(frozen: bool, production: bool) -> Result<()> {
+pub async fn install_v3(_frozen: bool, production: bool) -> Result<()> {
     let total_start = Instant::now();
 
     println!("⚡ DX Package Manager v3.0");

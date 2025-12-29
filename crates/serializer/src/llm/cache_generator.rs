@@ -17,7 +17,7 @@
 //!         └── data.dx.bin
 //! ```
 
-use crate::llm::convert::{document_to_llm, document_to_machine, ConvertError};
+use crate::llm::convert::{ConvertError, document_to_llm, document_to_machine};
 use crate::llm::human_parser::HumanParser;
 use crate::llm::types::DxDocument;
 use std::fs;
@@ -128,20 +128,18 @@ impl CacheGenerator {
     /// Example: `src/config/data.dx` -> `.dx/cache/llm/src/config/data.dx.llm`
     pub fn map_path_to_cache(&self, source_path: &Path, base_path: &Path) -> CachePaths {
         // Get relative path from base
-        let relative = source_path
-            .strip_prefix(base_path)
-            .unwrap_or(source_path);
+        let relative = source_path.strip_prefix(base_path).unwrap_or(source_path);
 
         // Normalize path separators
         let relative_str = relative.to_string_lossy().replace('\\', "/");
 
         // Build cache paths
-        let llm_path = self.config.cache_root
-            .join("llm")
-            .join(&relative_str)
-            .with_extension("dx.llm");
+        let llm_path =
+            self.config.cache_root.join("llm").join(&relative_str).with_extension("dx.llm");
 
-        let machine_path = self.config.cache_root
+        let machine_path = self
+            .config
+            .cache_root
             .join("machine")
             .join(&relative_str)
             .with_extension("dx.bin");
@@ -154,13 +152,16 @@ impl CacheGenerator {
     }
 
     /// Generate cache files from a Human format source file
-    pub fn generate(&self, source_path: &Path, base_path: &Path) -> Result<CacheResult, CacheError> {
+    pub fn generate(
+        &self,
+        source_path: &Path,
+        base_path: &Path,
+    ) -> Result<CacheResult, CacheError> {
         // Read source file
         let content = fs::read_to_string(source_path)?;
 
         // Parse to document
-        let doc = self.parser.parse(&content)
-            .map_err(|e| CacheError::Parse(e.to_string()))?;
+        let doc = self.parser.parse(&content).map_err(|e| CacheError::Parse(e.to_string()))?;
 
         // Generate cache files
         self.generate_from_document(&doc, source_path, base_path)
@@ -201,8 +202,9 @@ impl CacheGenerator {
     fn write_cache_file(&self, path: &Path, content: &[u8]) -> Result<(), CacheError> {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| CacheError::DirectoryCreation(format!("{}: {}", parent.display(), e)))?;
+            fs::create_dir_all(parent).map_err(|e| {
+                CacheError::DirectoryCreation(format!("{}: {}", parent.display(), e))
+            })?;
         }
 
         if self.config.atomic_writes {
@@ -250,7 +252,6 @@ pub struct CacheResult {
     /// Whether Machine format was generated
     pub machine_generated: bool,
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -330,7 +331,7 @@ mod tests {
         // Use a temp directory in the target folder
         let temp_dir = env::temp_dir().join("dx_cache_test_1");
         let _ = fs::remove_dir_all(&temp_dir); // Clean up any previous run
-        
+
         let config = CacheConfig::new()
             .with_cache_root(temp_dir.join("cache"))
             .with_atomic_writes(false);
@@ -366,7 +367,7 @@ mod tests {
 
         let temp_dir = env::temp_dir().join("dx_cache_test_2");
         let _ = fs::remove_dir_all(&temp_dir);
-        
+
         let config = CacheConfig::new()
             .with_cache_root(temp_dir.join("cache"))
             .with_llm(true)

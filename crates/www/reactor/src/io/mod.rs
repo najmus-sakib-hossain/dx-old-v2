@@ -2,8 +2,8 @@
 //!
 //! This module provides a unified `Reactor` trait with platform-specific implementations.
 
-mod config;
 mod completion;
+mod config;
 mod interest;
 
 #[cfg(all(target_os = "linux", feature = "io_uring"))]
@@ -24,8 +24,8 @@ pub mod safe_kqueue;
 #[cfg(target_os = "windows")]
 pub mod iocp;
 
-pub use config::ReactorConfig;
 pub use completion::Completion;
+pub use config::ReactorConfig;
 pub use interest::Interest;
 
 use std::io;
@@ -59,10 +59,18 @@ pub trait Reactor: Send + Sync + 'static {
     /// # Returns
     /// A handle that can be used to reference this registration.
     #[cfg(unix)]
-    fn register(&self, fd: std::os::unix::io::RawFd, interest: Interest) -> io::Result<Self::Handle>;
+    fn register(
+        &self,
+        fd: std::os::unix::io::RawFd,
+        interest: Interest,
+    ) -> io::Result<Self::Handle>;
 
     #[cfg(windows)]
-    fn register(&self, handle: std::os::windows::io::RawHandle, interest: Interest) -> io::Result<Self::Handle>;
+    fn register(
+        &self,
+        handle: std::os::windows::io::RawHandle,
+        interest: Interest,
+    ) -> io::Result<Self::Handle>;
 
     /// Submit pending I/O operations.
     ///

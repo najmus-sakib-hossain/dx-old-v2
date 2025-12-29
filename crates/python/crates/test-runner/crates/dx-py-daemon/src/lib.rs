@@ -268,7 +268,7 @@ impl PythonWorker {
             "class_name": test.class_name
         });
 
-        writeln!(stdin, "{}", command.to_string())
+        writeln!(stdin, "{}", command)
             .map_err(|e| DaemonError::WorkerCrash(format!("Failed to write to worker: {}", e)))?;
 
         // Read the response with timeout

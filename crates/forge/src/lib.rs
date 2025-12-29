@@ -179,8 +179,8 @@ pub use storage::{Database, DatabasePool, DatabasePoolConfig, OperationLog, Pool
 // ========================================================================
 
 pub use error::{
-    categorize_error, with_retry, EnhancedError, EnhancedResult, ErrorCategory, RetryPolicy,
-    ToEnhanced,
+    EnhancedError, EnhancedResult, ErrorCategory, RetryPolicy, ToEnhanced, categorize_error,
+    with_retry,
 };
 pub use injection::{CacheStats, ComponentMetadata, InjectionManager};
 pub use patterns::{DxToolType, PatternDetector, PatternMatch};
@@ -208,8 +208,8 @@ pub use dx_cache::{
     WarmStartResult,
 };
 pub use dx_executor::{
-    BundlerTool, DxToolExecutable, DxToolExecutor, PackageManagerTool, StyleTool, TestRunnerTool,
-    ToolConfig, ToolResult, ExecutionContext as DxExecutionContext,
+    BundlerTool, DxToolExecutable, DxToolExecutor, ExecutionContext as DxExecutionContext,
+    PackageManagerTool, StyleTool, TestRunnerTool, ToolConfig, ToolResult,
 };
 
 // ========================================================================
@@ -217,12 +217,10 @@ pub use dx_executor::{
 // ========================================================================
 
 pub use daemon::{
-    ForgeDaemon, DaemonConfig, DaemonState, DaemonEvent,
-    LspBridge, LspMessage, LspNotification,
-    DaemonStateManager, ToolState as DaemonToolState, ProjectState,
-    WorkerPool, WorkerTask, TaskPriority,
-    DaemonServer, IpcCommand, IpcResponse,
-    LspServer, LspServerState, LspRequest, LspResponse as LspServerResponse,
+    DaemonConfig, DaemonEvent, DaemonServer, DaemonState, DaemonStateManager, ForgeDaemon,
+    IpcCommand, IpcResponse, LspBridge, LspMessage, LspNotification, LspRequest,
+    LspResponse as LspServerResponse, LspServer, LspServerState, ProjectState, TaskPriority,
+    ToolState as DaemonToolState, WorkerPool, WorkerTask,
 };
 
 // ========================================================================
@@ -230,8 +228,8 @@ pub use daemon::{
 // ========================================================================
 
 pub use tools::{
-    create_dummy_tools, DummyTool,
-    ToolRegistry as DxToolRegistry, ToolInfo as RegistryToolInfo, ToolStatus as RegistryToolStatus,
+    DummyTool, ToolInfo as RegistryToolInfo, ToolRegistry as DxToolRegistry,
+    ToolStatus as RegistryToolStatus, create_dummy_tools,
 };
 
 // ========================================================================
@@ -239,15 +237,15 @@ pub use tools::{
 // ========================================================================
 
 pub use platform_io::{
-    create_platform_io, EventStream, FallbackBackend, FileEvent, FileEventKind,
-    IoBackend, Platform, PlatformIO, PlatformInfo, WriteOp,
+    EventStream, FallbackBackend, FileEvent, FileEventKind, IoBackend, Platform, PlatformIO,
+    PlatformInfo, WriteOp, create_platform_io,
 };
 
 // ========================================================================
 // Resource Manager exports
 // ========================================================================
 
-pub use resource_manager::{ResourceManager, HandleGuard};
+pub use resource_manager::{HandleGuard, ResourceManager};
 
 // ========================================================================
 // Configuration Validation exports
@@ -259,7 +257,7 @@ pub use config::{ConfigValidator, ValidationError, ValidationResult};
 // DX Directory exports
 // ========================================================================
 
-pub use dx_dir::{DxPaths, DX_SUBDIRS, current_project};
+pub use dx_dir::{DX_SUBDIRS, DxPaths, current_project};
 
 // ========================================================================
 // Metrics exports
@@ -271,7 +269,7 @@ pub use metrics::MetricsCollector;
 // Shutdown handling exports
 // ========================================================================
 
-pub use shutdown::{ShutdownHandler, ShutdownConfig, ShutdownState, ExitCode};
+pub use shutdown::{ExitCode, ShutdownConfig, ShutdownHandler, ShutdownState};
 
 // ========================================================================
 // Legacy exports (deprecated in favor of new Forge API)
@@ -311,21 +309,21 @@ pub use api::reactivity::{
 
 // Safe File Application & Branching Decision Engine (15 functions)
 pub use api::branching::{
-    apply_changes, apply_changes_force_unchecked, apply_changes_with_preapproved_votes,
-    automatically_accept_green_conflicts, automatically_reject_red_conflicts,
-    is_change_guaranteed_safe, issue_immediate_veto, preview_proposed_changes,
-    prompt_review_for_yellow_conflicts, query_predicted_branch_color,
+    BranchColor, BranchingVote, apply_changes, apply_changes_force_unchecked,
+    apply_changes_with_preapproved_votes, automatically_accept_green_conflicts,
+    automatically_reject_red_conflicts, is_change_guaranteed_safe, issue_immediate_veto,
+    preview_proposed_changes, prompt_review_for_yellow_conflicts, query_predicted_branch_color,
     register_permanent_branching_voter, reset_branching_engine_state,
-    revert_most_recent_application, submit_branching_vote, BranchColor, BranchingVote,
+    revert_most_recent_application, submit_branching_vote,
 };
 // Note: FileChange is already exported from watcher module
 
 // Global Event Bus & Observability (9 functions)
 pub use api::events::{
-    emit_magical_config_injection, emit_package_installation_begin,
+    ForgeEvent, emit_magical_config_injection, emit_package_installation_begin,
     emit_package_installation_success, emit_pipeline_completed_event, emit_pipeline_started_event,
     emit_security_violation_detected, emit_tool_completed_event, emit_tool_started_event,
-    publish_event, subscribe_to_event_stream, ForgeEvent,
+    publish_event, subscribe_to_event_stream,
 };
 
 // The One True Configuration System (16 functions)
@@ -360,16 +358,16 @@ pub use api::offline::{
 
 // Cart System (8 functions)
 pub use api::cart::{
-    clear_cart_completely, commit_cart_immediately, commit_entire_cart,
+    CartItem, clear_cart_completely, commit_cart_immediately, commit_entire_cart,
     export_cart_as_shareable_json, get_current_cart_contents, import_cart_from_json,
-    remove_specific_cart_item, stage_item_in_cart, CartItem,
+    remove_specific_cart_item, stage_item_in_cart,
 };
 
 // Package Management (8 functions)
 pub use api::packages::{
-    fork_existing_variant, install_package_with_variant, list_all_installed_packages,
+    PackageInfo, fork_existing_variant, install_package_with_variant, list_all_installed_packages,
     pin_package_to_exact_version, publish_your_variant, search_dx_package_registry,
-    uninstall_package_safely, update_package_intelligently, PackageInfo,
+    uninstall_package_safely, update_package_intelligently,
 };
 
 // Generated Code Governance (5 functions)

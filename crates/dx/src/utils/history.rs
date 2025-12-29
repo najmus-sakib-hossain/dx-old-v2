@@ -92,11 +92,17 @@ fn default_max_entries() -> usize {
 
 impl CommandHistory {
     pub fn new() -> Self {
-        Self { entries: Vec::new(), max_entries: DEFAULT_MAX_ENTRIES }
+        Self {
+            entries: Vec::new(),
+            max_entries: DEFAULT_MAX_ENTRIES,
+        }
     }
 
     pub fn with_max_entries(max_entries: usize) -> Self {
-        Self { entries: Vec::new(), max_entries }
+        Self {
+            entries: Vec::new(),
+            max_entries,
+        }
     }
 
     fn history_path() -> Option<PathBuf> {
@@ -128,7 +134,8 @@ impl CommandHistory {
             Err(e) => {
                 // History is corrupted - need exclusive lock to backup
                 drop(_lock);
-                let _exclusive_lock = FileLock::acquire(&path, LockType::Exclusive, Duration::from_secs(5))?;
+                let _exclusive_lock =
+                    FileLock::acquire(&path, LockType::Exclusive, Duration::from_secs(5))?;
 
                 let backup_path = path.with_extension("corrupted.bak");
                 if let Err(backup_err) = std::fs::rename(&path, &backup_path) {
@@ -248,7 +255,6 @@ impl CommandHistory {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,7 +273,13 @@ mod tests {
 
     #[test]
     fn test_entry_new() {
-        let e = HistoryEntry::new("build", vec!["--release".into()], 0, Duration::from_millis(500), "/proj");
+        let e = HistoryEntry::new(
+            "build",
+            vec!["--release".into()],
+            0,
+            Duration::from_millis(500),
+            "/proj",
+        );
         assert_eq!(e.command, "build");
         assert!(e.is_success());
     }

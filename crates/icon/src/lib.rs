@@ -50,13 +50,13 @@ pub mod readers;
 
 // Property-based test modules
 #[cfg(test)]
-mod model_props;
+mod components_props;
 #[cfg(test)]
 mod dx_format_props;
 #[cfg(test)]
-mod reader_props;
+mod model_props;
 #[cfg(test)]
-mod components_props;
+mod reader_props;
 
 // ============================================================================
 // Primary API - New DX Serializer-based types
@@ -67,8 +67,7 @@ pub use error::{IconError, Result};
 
 /// Re-export data model types
 pub use model::{
-    Author, Icon, IconRegistry, IconSet, IconSetInfo, 
-    License, RegistryEntry, SvglIcon
+    Author, Icon, IconRegistry, IconSet, IconSetInfo, License, RegistryEntry, SvglIcon,
 };
 
 /// Re-export primary readers
@@ -81,14 +80,14 @@ pub use svgl_reader::SvglReader as SvglIconReader;
 
 /// Re-export DX format conversion functions for IconSet
 pub use dx_format::{
-    iconset_to_document, iconset_to_llm, iconset_to_machine,
-    document_to_iconset, llm_to_iconset, machine_to_iconset,
+    document_to_iconset, iconset_to_document, iconset_to_llm, iconset_to_machine, llm_to_iconset,
+    machine_to_iconset,
 };
 
 /// Re-export DX format conversion functions for IconRegistry
 pub use dx_format::{
-    registry_to_document, registry_to_llm, registry_to_machine,
-    document_to_registry, llm_to_registry, machine_to_registry,
+    document_to_registry, llm_to_registry, machine_to_registry, registry_to_document,
+    registry_to_llm, registry_to_machine,
 };
 
 // ============================================================================
@@ -113,7 +112,7 @@ pub use readers::{IconSetsReader, SvglReader};
 /// use dx_icon::icons;
 ///
 /// let mut reader = icons();
-/// 
+///
 /// // Get total counts
 /// println!("Total sets: {}", reader.total_sets());
 /// println!("Total icons: {}", reader.total_icons());
@@ -137,7 +136,7 @@ pub fn icons() -> IconReader {
 /// use dx_icon::svgl_icons;
 ///
 /// let reader = svgl_icons();
-/// 
+///
 /// // List available icons (limited to first 5 for brevity)
 /// for id in reader.list_icons().iter().take(5) {
 ///     println!("SVGL icon: {}", id);

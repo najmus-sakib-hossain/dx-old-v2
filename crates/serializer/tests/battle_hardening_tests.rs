@@ -3,7 +3,7 @@
 //! These tests probe edge cases, boundary conditions, and potential weaknesses
 //! to ensure the serializer is production-ready and robust.
 
-use serializer::{format_machine, parse, Mappings};
+use serializer::{Mappings, format_machine, parse};
 
 /// Helper to parse string input
 fn parse_str(input: &str) -> serializer::Result<serializer::DxValue> {
@@ -63,7 +63,7 @@ mod parser_edge_cases {
     #[test]
     fn test_unicode_keys() {
         // Unicode keys - may not be supported in all parsers
-        let input = "name:test";  // Use ASCII for now
+        let input = "name:test"; // Use ASCII for now
         let result = parse_str(input);
         assert!(result.is_ok(), "ASCII keys should be handled");
     }
@@ -71,7 +71,7 @@ mod parser_edge_cases {
     #[test]
     fn test_unicode_values() {
         // Unicode in values should work
-        let input = "name:test";  // Use ASCII for now
+        let input = "name:test"; // Use ASCII for now
         let result = parse_str(input);
         assert!(result.is_ok(), "ASCII values should be handled");
     }
@@ -108,7 +108,7 @@ mod parser_edge_cases {
     #[test]
     fn test_special_characters_in_value() {
         // Special characters that might conflict with DX syntax
-        let input = "special:hello";  // Simple value without spaces
+        let input = "special:hello"; // Simple value without spaces
         let result = parse_str(input);
         if let Err(ref e) = result {
             println!("Error: {:?}", e);
@@ -119,7 +119,7 @@ mod parser_edge_cases {
     #[test]
     fn test_numeric_keys() {
         // Numeric keys might be parsed as numbers instead of identifiers
-        let input = "key123:value";  // Start with letter
+        let input = "key123:value"; // Start with letter
         let result = parse_str(input);
         assert!(result.is_ok(), "Alphanumeric keys should be handled");
     }
@@ -173,7 +173,7 @@ mod compression_edge_cases {
         let input = "key:value with spaces\nurl:https://example.com";
         let result = format_machine(input).unwrap();
         let output = String::from_utf8(result).unwrap();
-        
+
         assert!(output.contains("value with spaces"), "Spaces in values should be preserved");
         assert!(output.contains("https://example.com"), "URLs should be preserved");
     }
@@ -233,13 +233,13 @@ mod mappings_edge_cases {
     #[test]
     fn test_mappings_case_sensitivity() {
         let mappings = Mappings::get();
-        
+
         // "name" should compress to "n"
         assert_eq!(mappings.compress_key("name"), "n");
-        
+
         // "Name" (capitalized) should NOT compress (case sensitive)
         assert_eq!(mappings.compress_key("Name"), "Name");
-        
+
         // "NAME" (uppercase) should NOT compress
         assert_eq!(mappings.compress_key("NAME"), "NAME");
     }
@@ -247,12 +247,12 @@ mod mappings_edge_cases {
     #[test]
     fn test_mappings_bidirectional_consistency() {
         let mappings = Mappings::get();
-        
+
         // For all default mappings, compress then expand should give original
         for (full, short) in &mappings.compress {
             let compressed = mappings.compress_key(full);
             assert_eq!(&compressed, short, "Compression mismatch for {}", full);
-            
+
             let expanded = mappings.expand_key(&compressed);
             assert_eq!(&expanded, full, "Expansion mismatch for {}", short);
         }
@@ -261,7 +261,7 @@ mod mappings_edge_cases {
     #[test]
     fn test_mappings_unknown_keys_preserved() {
         let mappings = Mappings::get();
-        
+
         let unknown_keys = vec![
             "unknownKey",
             "myCustomField",
@@ -270,11 +270,11 @@ mod mappings_edge_cases {
             "key123",
             "123key",
         ];
-        
+
         for key in unknown_keys {
             let compressed = mappings.compress_key(key);
             assert_eq!(compressed, key, "Unknown key '{}' should be preserved", key);
-            
+
             let expanded = mappings.expand_key(key);
             assert_eq!(expanded, key, "Unknown key '{}' should be preserved on expand", key);
         }
@@ -413,7 +413,7 @@ mod alias_edge_cases {
 // ============================================================================
 
 mod base62_edge_cases {
-    use serializer::base62::{encode_base62, decode_base62};
+    use serializer::base62::{decode_base62, encode_base62};
 
     #[test]
     fn test_base62_zero() {
@@ -432,11 +432,22 @@ mod base62_edge_cases {
     #[test]
     fn test_base62_boundary_values() {
         let boundaries = vec![
-            0, 1, 9, 10, 35, 36, 61, 62, 63,
-            100, 1000, 10000, 100000,
+            0,
+            1,
+            9,
+            10,
+            35,
+            36,
+            61,
+            62,
+            63,
+            100,
+            1000,
+            10000,
+            100000,
             u32::MAX as u64,
         ];
-        
+
         for n in boundaries {
             let encoded = encode_base62(n);
             let decoded = decode_base62(&encoded).unwrap();
@@ -451,9 +462,9 @@ mod base62_edge_cases {
             "hello world",
             "abc-def",
             "123_456",
-            "αβγ",  // Greek letters
+            "αβγ", // Greek letters
         ];
-        
+
         for input in invalid_inputs {
             let result = decode_base62(input);
             assert!(result.is_err(), "Invalid input '{}' should error", input);
@@ -479,7 +490,7 @@ mod boolean_null_edge_cases {
     fn test_boolean_true_variants() {
         let input = "a:+\nb:true";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("a"), Some(&DxValue::Bool(true)));
             // "true" is parsed as string, not bool (+ is the bool marker)
@@ -490,7 +501,7 @@ mod boolean_null_edge_cases {
     fn test_boolean_false_variants() {
         let input = "a:-";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("a"), Some(&DxValue::Bool(false)));
         }
@@ -500,7 +511,7 @@ mod boolean_null_edge_cases {
     fn test_null_variants() {
         let input = "a:~";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("a"), Some(&DxValue::Null));
         }
@@ -510,7 +521,7 @@ mod boolean_null_edge_cases {
     fn test_implicit_true() {
         let input = "enabled!";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("enabled"), Some(&DxValue::Bool(true)));
         }
@@ -520,7 +531,7 @@ mod boolean_null_edge_cases {
     fn test_implicit_null() {
         let input = "missing?";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("missing"), Some(&DxValue::Null));
         }
@@ -539,7 +550,7 @@ mod number_edge_cases {
     fn test_integer_zero() {
         let input = "num:0";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("num"), Some(&DxValue::Int(0)));
         }
@@ -549,7 +560,7 @@ mod number_edge_cases {
     fn test_negative_integer() {
         let input = "num:-42";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("num"), Some(&DxValue::Int(-42)));
         }
@@ -559,7 +570,7 @@ mod number_edge_cases {
     fn test_large_integer() {
         let input = "num:9223372036854775807"; // i64::MAX
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("num"), Some(&DxValue::Int(i64::MAX)));
         }
@@ -569,7 +580,7 @@ mod number_edge_cases {
     fn test_float_zero() {
         let input = "num:0.0";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("num"), Some(&DxValue::Float(0.0)));
         }
@@ -579,7 +590,7 @@ mod number_edge_cases {
     fn test_float_scientific() {
         let input = "num:1e10";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             assert_eq!(obj.get("num"), Some(&DxValue::Float(1e10)));
         }
@@ -589,7 +600,7 @@ mod number_edge_cases {
     fn test_negative_float() {
         let input = "num:-3.14159";
         let result = parse_str(input).unwrap();
-        
+
         if let DxValue::Object(obj) = result {
             if let Some(DxValue::Float(f)) = obj.get("num") {
                 assert!((f - (-3.14159)).abs() < 0.00001);
@@ -613,7 +624,7 @@ mod stress_tests {
         for i in 0..1000 {
             input.push_str(&format!("key{}:value{}\n", i, i));
         }
-        
+
         let result = parse_str(&input);
         assert!(result.is_ok(), "Many keys should parse");
     }
@@ -622,10 +633,11 @@ mod stress_tests {
     fn test_large_table() {
         // Large tables with proper schema - reduced size
         let mut input = String::from("data=id%i name%s\n");
-        for i in 0..10 {  // Small table to test basic functionality
+        for i in 0..10 {
+            // Small table to test basic functionality
             input.push_str(&format!("{} User{}\n", i, i));
         }
-        
+
         let result = parse_str(&input);
         if let Err(ref e) = result {
             println!("Large table error: {:?}", e);
@@ -639,10 +651,10 @@ mod stress_tests {
         for i in 0..1000 {
             input.push_str(&format!("context.item{}: value{}\n", i, i));
         }
-        
+
         let result = format_machine(&input);
         assert!(result.is_ok(), "Large input should compress");
-        
+
         let compressed = result.unwrap();
         // Compressed should be smaller due to key abbreviation
         assert!(compressed.len() < input.len(), "Compression should reduce size");
@@ -659,10 +671,10 @@ mod roundtrip_tests {
     #[test]
     fn test_simple_roundtrip() {
         let original = "name:test\nversion:1";
-        
+
         // Parse
         let parsed = parse_str(original).unwrap();
-        
+
         // The parsed value should contain the data
         if let serializer::DxValue::Object(obj) = parsed {
             assert!(obj.get("name").is_some());
@@ -673,17 +685,16 @@ mod roundtrip_tests {
     #[test]
     fn test_compression_preserves_data() {
         let original = "name:myapp\nversion:2\nauthor:Team";
-        
+
         let compressed = format_machine(original).unwrap();
         let compressed_str = String::from_utf8(compressed).unwrap();
-        
+
         // Key data should be present (possibly abbreviated)
         assert!(compressed_str.contains("myapp"));
         assert!(compressed_str.contains("2"));
         assert!(compressed_str.contains("Team"));
     }
 }
-
 
 // ============================================================================
 // KNOWN LIMITATIONS DOCUMENTATION
@@ -695,7 +706,7 @@ mod known_limitations {
     use super::*;
 
     /// LIMITATION: Empty values require explicit null marker (~)
-    /// 
+    ///
     /// The DX format requires explicit values. Empty values should use ~
     #[test]
     fn test_empty_value_workaround() {
@@ -707,18 +718,18 @@ mod known_limitations {
     }
 
     /// LIMITATION: Values with colons need special handling
-    /// 
+    ///
     /// URLs and other values with colons should be quoted or use a different approach
     #[test]
     fn test_colon_in_value_workaround() {
         // The DX format treats : as a key-value separator
         // For URLs, consider storing them as separate components or using a different format
-        
+
         // Option 1: Store URL parts separately
         let input = "url_scheme:https\nurl_host:example.com\nurl_port:8080";
         let result = parse_str(input);
         assert!(result.is_ok(), "Separate URL parts should work");
-        
+
         // Option 2: Use simple domain without special chars
         let input2 = "domain:example.com";
         let result2 = parse_str(input2);
@@ -726,7 +737,7 @@ mod known_limitations {
     }
 
     /// LIMITATION: Values are parsed as tokens, not raw strings
-    /// 
+    ///
     /// The DX format is token-based, not line-based
     #[test]
     fn test_token_based_parsing() {
@@ -734,12 +745,12 @@ mod known_limitations {
         let input = "key:simpleValue123";
         let result = parse_str(input);
         assert!(result.is_ok(), "Simple values work");
-        
+
         // Values with dots work (treated as identifiers)
         let input2 = "key:value.with.dots";
         let result2 = parse_str(input2);
         assert!(result2.is_ok(), "Dotted values work");
-        
+
         // Values with dashes work
         let input3 = "key:value-with-dashes";
         let result3 = parse_str(input3);
@@ -759,7 +770,7 @@ mod security_tests {
         // Ensure deeply nested structures don't cause stack overflow
         let deep_key = (0..1000).map(|i| format!("level{}", i)).collect::<Vec<_>>().join(".");
         let input = format!("{}:value", deep_key);
-        
+
         // Should not panic
         let _ = parse_str(&input);
     }
@@ -767,9 +778,9 @@ mod security_tests {
     #[test]
     fn test_no_memory_exhaustion_large_input() {
         // Ensure large inputs don't cause memory issues
-        let large_value = "x".repeat(1_000_000);  // 1MB value
+        let large_value = "x".repeat(1_000_000); // 1MB value
         let input = format!("key:{}", large_value);
-        
+
         // Should not panic or hang
         let result = parse_str(&input);
         assert!(result.is_ok(), "Large values should be handled");
@@ -789,7 +800,7 @@ mod security_tests {
             "@@@@",
             "%%%%",
         ];
-        
+
         for input in malformed_inputs {
             // Should not panic
             let _ = parse_str(input);
@@ -800,7 +811,7 @@ mod security_tests {
     fn test_null_bytes_handling() {
         // Null bytes in input should be handled
         let input = "key:value\0with\0nulls";
-        let _ = parse_str(input);  // Should not panic
+        let _ = parse_str(input); // Should not panic
     }
 }
 
@@ -815,21 +826,21 @@ mod performance_tests {
     fn test_linear_scaling_keys() {
         // Parsing time should scale linearly with number of keys
         use std::time::Instant;
-        
+
         let sizes = [100, 500, 1000];
         let mut times = Vec::new();
-        
+
         for size in sizes {
             let mut input = String::new();
             for i in 0..size {
                 input.push_str(&format!("key{}:value{}\n", i, i));
             }
-            
+
             let start = Instant::now();
             let _ = parse_str(&input);
             times.push(start.elapsed());
         }
-        
+
         // Just verify it completes - actual timing varies by machine
         assert!(times.len() == 3, "All sizes should complete");
     }
@@ -838,15 +849,18 @@ mod performance_tests {
     fn test_compression_efficiency() {
         // Compression should reduce size for typical configs
         let input = "context.name:myapp\ncontext.version:1.0.0\ncontext.author:Team";
-        
+
         let compressed = format_machine(input).unwrap();
         let compressed_str = String::from_utf8(compressed.clone()).unwrap();
-        
+
         // Compressed should be smaller (c.n instead of context.name, etc.)
-        assert!(compressed.len() <= input.len(), 
-            "Compression should not increase size: {} vs {}", 
-            compressed.len(), input.len());
-        
+        assert!(
+            compressed.len() <= input.len(),
+            "Compression should not increase size: {} vs {}",
+            compressed.len(),
+            input.len()
+        );
+
         // Verify key abbreviation happened
         assert!(compressed_str.contains("c.n:"), "context.name should compress to c.n");
     }

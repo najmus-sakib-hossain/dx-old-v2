@@ -156,14 +156,14 @@ impl TeleportManager {
             targets: Vec::with_capacity(8),
             element_targets: std::collections::HashMap::new(),
         };
-        
+
         // Register default targets
         manager.register_target(TeleportTarget::new(TELEPORT_BODY, "body"));
         manager.register_target(TeleportTarget::new(TELEPORT_MODAL, "modal"));
         manager.register_target(TeleportTarget::new(TELEPORT_TOOLTIP, "tooltip"));
         manager.register_target(TeleportTarget::new(TELEPORT_NOTIFICATION, "notification"));
         manager.register_target(TeleportTarget::new(TELEPORT_DROPDOWN, "dropdown"));
-        
+
         manager
     }
 
@@ -194,20 +194,20 @@ impl TeleportManager {
         let element_id = op.element_id;
         let target_slot = op.target_slot;
         let previous = self.element_targets.get(&element_id).copied();
-        
+
         // Remove from previous target
         if let Some(prev_slot) = previous {
             if let Some(target) = self.targets.get_mut(prev_slot as usize) {
                 target.remove_child(element_id);
             }
         }
-        
+
         // Add to new target
         if let Some(target) = self.targets.get_mut(target_slot as usize) {
             target.add_child(element_id);
             self.element_targets.insert(element_id, target_slot);
         }
-        
+
         previous
     }
 
@@ -259,10 +259,10 @@ mod tests {
     fn test_teleport_op_helpers() {
         let body = TeleportOp::to_body(1);
         assert_eq!(body.target_slot, TELEPORT_BODY);
-        
+
         let modal = TeleportOp::to_modal(2);
         assert_eq!(modal.target_slot, TELEPORT_MODAL);
-        
+
         let tooltip = TeleportOp::to_tooltip(3);
         assert_eq!(tooltip.target_slot, TELEPORT_TOOLTIP);
     }
@@ -270,18 +270,18 @@ mod tests {
     #[test]
     fn test_teleport_manager_execute() {
         let mut manager = TeleportManager::new();
-        
+
         let op = TeleportOp::to_modal(100);
         let prev = manager.execute(&op);
-        
+
         assert!(prev.is_none()); // First teleport
         assert!(manager.is_teleported(100));
         assert_eq!(manager.get_element_target(100), Some(TELEPORT_MODAL));
-        
+
         // Teleport to different target
         let op2 = TeleportOp::to_tooltip(100);
         let prev2 = manager.execute(&op2);
-        
+
         assert_eq!(prev2, Some(TELEPORT_MODAL));
         assert_eq!(manager.get_element_target(100), Some(TELEPORT_TOOLTIP));
     }
@@ -289,14 +289,14 @@ mod tests {
     #[test]
     fn test_teleport_manager_remove() {
         let mut manager = TeleportManager::new();
-        
+
         let op = TeleportOp::to_modal(100);
         manager.execute(&op);
-        
+
         assert!(manager.is_teleported(100));
-        
+
         manager.remove_element(100);
-        
+
         assert!(!manager.is_teleported(100));
         assert!(manager.get_element_target(100).is_none());
     }
@@ -304,18 +304,18 @@ mod tests {
     #[test]
     fn test_teleport_target_children() {
         let mut target = TeleportTarget::new(0, "test");
-        
+
         target.add_child(1);
         target.add_child(2);
         target.add_child(3);
-        
+
         assert_eq!(target.child_count(), 3);
         assert!(target.contains(1));
         assert!(target.contains(2));
         assert!(target.contains(3));
-        
+
         target.remove_child(2);
-        
+
         assert_eq!(target.child_count(), 2);
         assert!(!target.contains(2));
     }
@@ -331,18 +331,18 @@ mod property_tests {
     // **Validates: Requirements 9.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_teleport_op_size_invariant(
             element_id in any::<u16>(),
             target_slot in any::<u8>()
         ) {
             let op = TeleportOp::new(element_id, target_slot);
-            
+
             // Size should always be 4 bytes
             prop_assert_eq!(std::mem::size_of::<TeleportOp>(), 4);
             prop_assert_eq!(TeleportOp::SIZE, 4);
-            
+
             // Serialized size should also be 4 bytes
             let bytes = op.to_bytes();
             prop_assert_eq!(bytes.len(), 4);
@@ -354,22 +354,22 @@ mod property_tests {
     // **Validates: Requirements 9.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_teleport_correctness(
             element_id in any::<u16>(),
             target_slot in 0u8..5 // Use valid default targets
         ) {
             let mut manager = TeleportManager::new();
-            
+
             let op = TeleportOp::new(element_id, target_slot);
             manager.execute(&op);
-            
+
             // Element should be in the target
             let target = manager.get_target(target_slot);
             prop_assert!(target.is_some());
             prop_assert!(target.unwrap().contains(element_id));
-            
+
             // Element should be tracked
             prop_assert!(manager.is_teleported(element_id));
             prop_assert_eq!(manager.get_element_target(element_id), Some(target_slot));
@@ -379,7 +379,7 @@ mod property_tests {
     // TeleportOp round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_teleport_op_roundtrip(
             element_id in any::<u16>(),
@@ -388,7 +388,7 @@ mod property_tests {
             let op = TeleportOp::new(element_id, target_slot);
             let bytes = op.to_bytes();
             let restored = TeleportOp::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(op, restored.unwrap());
         }
@@ -397,7 +397,7 @@ mod property_tests {
     // Teleport move between targets
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_teleport_move_between_targets(
             element_id in any::<u16>(),
@@ -405,27 +405,27 @@ mod property_tests {
             second_target in 0u8..5
         ) {
             let mut manager = TeleportManager::new();
-            
+
             // First teleport
             let op1 = TeleportOp::new(element_id, first_target);
             manager.execute(&op1);
-            
+
             // Second teleport
             let op2 = TeleportOp::new(element_id, second_target);
             let prev = manager.execute(&op2);
-            
+
             // Previous target should be returned
             prop_assert_eq!(prev, Some(first_target));
-            
+
             // Element should be in new target only
             prop_assert_eq!(manager.get_element_target(element_id), Some(second_target));
-            
+
             // Element should not be in old target (unless same target)
             if first_target != second_target {
                 let old_target = manager.get_target(first_target).unwrap();
                 prop_assert!(!old_target.contains(element_id));
             }
-            
+
             // Element should be in new target
             let new_target = manager.get_target(second_target).unwrap();
             prop_assert!(new_target.contains(element_id));

@@ -535,7 +535,9 @@ impl AbbrevDict {
         if self.reverse.is_empty() {
             return 1.0;
         }
-        let total: f64 = self.reverse.iter()
+        let total: f64 = self
+            .reverse
+            .iter()
             .map(|(full, abbrev)| abbrev.len() as f64 / full.len() as f64)
             .sum();
         total / self.reverse.len() as f64
@@ -633,11 +635,7 @@ mod tests {
         for (&abbrev, &full) in dict.global_mappings() {
             let compressed = dict.compress(full);
             let expanded = dict.expand(&compressed, "");
-            assert_eq!(
-                expanded, full,
-                "Round-trip failed for {} -> {}",
-                abbrev, full
-            );
+            assert_eq!(expanded, full, "Round-trip failed for {} -> {}", abbrev, full);
         }
     }
 
@@ -653,11 +651,7 @@ mod tests {
             }
             let expanded = dict.expand(abbrev, "");
             let compressed = dict.compress(&expanded);
-            assert_eq!(
-                compressed, abbrev,
-                "Reverse round-trip failed for {}",
-                abbrev
-            );
+            assert_eq!(compressed, abbrev, "Reverse round-trip failed for {}", abbrev);
         }
     }
 
@@ -700,10 +694,6 @@ mod tests {
         let avg = dict.average_compression_ratio();
 
         // Average should be significantly less than 1.0 (good compression)
-        assert!(
-            avg < 0.6,
-            "Expected average compression ratio < 0.6, got {}",
-            avg
-        );
+        assert!(avg < 0.6, "Expected average compression ratio < 0.6, got {}", avg);
     }
 }

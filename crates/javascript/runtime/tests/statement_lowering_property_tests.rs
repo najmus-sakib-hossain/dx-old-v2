@@ -251,12 +251,12 @@ mod labeled_statement_tests {
         ) {
             // break label should exit the labeled loop
             let mut outer_count = 0;
-            let mut inner_count = 0;
+            let mut _inner_count = 0;
 
             'outer: for i in 0..outer_iterations {
                 outer_count += 1;
                 for j in 0..inner_iterations {
-                    inner_count += 1;
+                    _inner_count += 1;
                     if i == break_outer_at && j == break_inner_at {
                         break 'outer;
                     }

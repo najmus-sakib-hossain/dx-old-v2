@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod roundtrip_tests {
-    use serializer::{format_machine, Mappings};
+    use serializer::{Mappings, format_machine};
 
     #[test]
     fn test_simple_roundtrip() {

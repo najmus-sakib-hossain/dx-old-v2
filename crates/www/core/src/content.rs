@@ -79,7 +79,7 @@ impl BinaryContentHeader {
         }
         let mut magic = [0u8; 4];
         magic.copy_from_slice(&bytes[0..4]);
-        
+
         Some(Self {
             magic,
             version: bytes[4],
@@ -194,38 +194,38 @@ impl ContentCollection {
     pub fn add(&mut self, name: &str, metadata: &[u8], ast: &[u8]) -> usize {
         let metadata_offset = self.data.len() as u32;
         self.data.extend_from_slice(metadata);
-        
+
         let ast_offset = self.data.len() as u32;
         self.data.extend_from_slice(ast);
-        
+
         let entry = BinaryContent::new(
             metadata_offset,
             metadata.len() as u16,
             ast_offset,
             ast.len() as u32,
         );
-        
+
         let id = self.index.len();
         self.index.push(entry);
         self.name_map.insert(name.to_string(), id);
-        
+
         id
     }
 
     /// Get content by index - zero parsing
     pub fn get(&self, id: usize) -> Option<ContentRef<'_>> {
         let entry = self.index.get(id)?;
-        
+
         let metadata_start = entry.metadata_offset as usize;
         let metadata_end = metadata_start + entry.metadata_size as usize;
-        
+
         let ast_start = entry.ast_offset as usize;
         let ast_end = ast_start + entry.ast_size as usize;
-        
+
         if metadata_end > self.data.len() || ast_end > self.data.len() {
             return None;
         }
-        
+
         Some(ContentRef {
             metadata: &self.data[metadata_start..metadata_end],
             ast: &self.data[ast_start..ast_end],
@@ -256,7 +256,7 @@ impl ContentCollection {
     /// Serialize collection to bytes
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::new();
-        
+
         // Write header
         let header = BinaryContentHeader::new(
             BinaryContentHeader::SIZE as u32,
@@ -265,18 +265,18 @@ impl ContentCollection {
             self.data.len() as u32,
         );
         bytes.extend_from_slice(&header.to_bytes());
-        
+
         // Write index count
         bytes.extend_from_slice(&(self.index.len() as u32).to_le_bytes());
-        
+
         // Write index entries
         for entry in &self.index {
             bytes.extend_from_slice(&entry.to_bytes());
         }
-        
+
         // Write data
         bytes.extend_from_slice(&self.data);
-        
+
         bytes
     }
 
@@ -286,9 +286,9 @@ impl ContentCollection {
         if !header.is_valid() {
             return None;
         }
-        
+
         let mut offset = BinaryContentHeader::SIZE;
-        
+
         // Read index count
         if offset + 4 > bytes.len() {
             return None;
@@ -300,7 +300,7 @@ impl ContentCollection {
             bytes[offset + 3],
         ]) as usize;
         offset += 4;
-        
+
         // Read index entries
         let mut index = Vec::with_capacity(index_count);
         for _ in 0..index_count {
@@ -311,10 +311,10 @@ impl ContentCollection {
             index.push(entry);
             offset += BinaryContent::SIZE;
         }
-        
+
         // Read data
         let data = bytes[offset..].to_vec();
-        
+
         Some(Self::from_parts(data, index))
     }
 }
@@ -411,10 +411,10 @@ mod tests {
     fn test_binary_content_header() {
         let header = BinaryContentHeader::new(100, 50, 200, 1000);
         assert!(header.is_valid());
-        
+
         let bytes = header.to_bytes();
         let restored = BinaryContentHeader::from_bytes(&bytes).unwrap();
-        
+
         assert!(restored.is_valid());
         assert_eq!(restored.metadata_offset, 100);
         assert_eq!(restored.metadata_size, 50);
@@ -425,26 +425,26 @@ mod tests {
     #[test]
     fn test_content_collection() {
         let mut collection = ContentCollection::new();
-        
+
         let metadata1 = b"title: Hello\ndate: 2024-01-01";
         let ast1 = b"<ast>content1</ast>";
         let id1 = collection.add("post1", metadata1, ast1);
-        
+
         let metadata2 = b"title: World\ndate: 2024-01-02";
         let ast2 = b"<ast>content2</ast>";
         let id2 = collection.add("post2", metadata2, ast2);
-        
+
         assert_eq!(collection.len(), 2);
-        
+
         // Get by ID
         let content1 = collection.get(id1).unwrap();
         assert_eq!(content1.metadata, metadata1);
         assert_eq!(content1.ast, ast1);
-        
+
         let content2 = collection.get(id2).unwrap();
         assert_eq!(content2.metadata, metadata2);
         assert_eq!(content2.ast, ast2);
-        
+
         // Get by name
         let content1_by_name = collection.get_by_name("post1").unwrap();
         assert_eq!(content1_by_name.metadata, metadata1);
@@ -454,10 +454,10 @@ mod tests {
     fn test_collection_roundtrip() {
         let mut collection = ContentCollection::new();
         collection.add("test", b"metadata", b"ast");
-        
+
         let bytes = collection.to_bytes();
         let restored = ContentCollection::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(restored.len(), 1);
         let content = restored.get(0).unwrap();
         assert_eq!(content.metadata, b"metadata");
@@ -467,21 +467,19 @@ mod tests {
     #[test]
     fn test_zero_parsing_access() {
         let mut collection = ContentCollection::new();
-        
+
         // Add content
         let metadata = b"title: Test";
         let ast = b"binary ast data";
         collection.add("test", metadata, ast);
-        
+
         // Access is just pointer arithmetic - no parsing
         let content = collection.get(0).unwrap();
-        
+
         // Verify we get direct references to the data
-        assert_eq!(content.metadata.as_ptr() as usize, 
-                   collection.data.as_ptr() as usize);
+        assert_eq!(content.metadata.as_ptr() as usize, collection.data.as_ptr() as usize);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -504,10 +502,10 @@ mod property_tests {
         ) {
             let header = BinaryContentHeader::new(metadata_offset, metadata_size, ast_offset, ast_size);
             prop_assert!(header.is_valid());
-            
+
             let bytes = header.to_bytes();
             let restored = BinaryContentHeader::from_bytes(&bytes).unwrap();
-            
+
             prop_assert!(restored.is_valid());
             prop_assert_eq!(restored.metadata_offset, metadata_offset);
             prop_assert_eq!(restored.metadata_size, metadata_size);
@@ -523,10 +521,10 @@ mod property_tests {
             ast_size in 0u32..=1000000u32,
         ) {
             let entry = BinaryContent::new(metadata_offset, metadata_size, ast_offset, ast_size);
-            
+
             let bytes = entry.to_bytes();
             let restored = BinaryContent::from_bytes(&bytes).unwrap();
-            
+
             prop_assert_eq!(restored.metadata_offset, metadata_offset);
             prop_assert_eq!(restored.metadata_size, metadata_size);
             prop_assert_eq!(restored.ast_offset, ast_offset);
@@ -545,20 +543,20 @@ mod property_tests {
             ),
         ) {
             let mut collection = ContentCollection::new();
-            
+
             // Add all entries
             for (name, metadata, ast) in &entries {
                 collection.add(name, metadata, ast);
             }
-            
+
             prop_assert_eq!(collection.len(), entries.len());
-            
+
             // Serialize and deserialize
             let bytes = collection.to_bytes();
             let restored = ContentCollection::from_bytes(&bytes).unwrap();
-            
+
             prop_assert_eq!(restored.len(), entries.len());
-            
+
             // Verify all content is preserved
             for (i, (_, metadata, ast)) in entries.iter().enumerate() {
                 let content = restored.get(i).unwrap();
@@ -574,15 +572,15 @@ mod property_tests {
         ) {
             let mut collection = ContentCollection::new();
             collection.add("test", &metadata, &ast);
-            
+
             // Access content
             let content = collection.get(0).unwrap();
-            
+
             // Verify the returned slices point into the collection's data
             // (zero-copy access - no parsing needed)
             prop_assert_eq!(content.metadata, &metadata[..]);
             prop_assert_eq!(content.ast, &ast[..]);
-            
+
             // The metadata slice should start at offset 0 in the data
             let data_ptr = collection.data.as_ptr() as usize;
             let metadata_ptr = content.metadata.as_ptr() as usize;
@@ -597,10 +595,10 @@ mod property_tests {
         ) {
             let mut collection = ContentCollection::new();
             let id = collection.add(&name, &metadata, &ast);
-            
+
             let by_id = collection.get(id).unwrap();
             let by_name = collection.get_by_name(&name).unwrap();
-            
+
             // Both should return the same content
             prop_assert_eq!(by_id.metadata, by_name.metadata);
             prop_assert_eq!(by_id.ast, by_name.ast);

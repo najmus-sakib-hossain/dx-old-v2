@@ -79,7 +79,7 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
     let mut i = 0;
     while i < bytes.len() {
         let byte = bytes[i];
-        
+
         // Determine expected sequence length from first byte
         let seq_len = if byte & 0x80 == 0 {
             // ASCII: 0xxxxxxx
@@ -108,7 +108,7 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 format!("Invalid UTF-8 start byte 0x{:02X} at position {}", byte, i),
             ));
         };
-        
+
         // Check if we have enough bytes
         if i + seq_len > bytes.len() {
             return Err(Utf8ValidationError::new(
@@ -122,7 +122,7 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 ),
             ));
         }
-        
+
         // Validate continuation bytes
         for j in 1..seq_len {
             let cont_byte = bytes[i + j];
@@ -138,7 +138,7 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 ));
             }
         }
-        
+
         // Additional validation for overlong encodings and invalid code points
         if seq_len == 2 {
             // 2-byte sequences must encode values >= 0x80
@@ -147,7 +147,10 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 return Err(Utf8ValidationError::new(
                     i,
                     Some(byte),
-                    format!("Overlong encoding at position {}: 2-byte sequence for code point U+{:04X}", i, code_point),
+                    format!(
+                        "Overlong encoding at position {}: 2-byte sequence for code point U+{:04X}",
+                        i, code_point
+                    ),
                 ));
             }
         } else if seq_len == 3 {
@@ -159,7 +162,10 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 return Err(Utf8ValidationError::new(
                     i,
                     Some(byte),
-                    format!("Overlong encoding at position {}: 3-byte sequence for code point U+{:04X}", i, code_point),
+                    format!(
+                        "Overlong encoding at position {}: 3-byte sequence for code point U+{:04X}",
+                        i, code_point
+                    ),
                 ));
             }
             if (0xD800..=0xDFFF).contains(&code_point) {
@@ -179,21 +185,27 @@ pub fn validate_utf8_detailed(bytes: &[u8]) -> std::result::Result<&str, Utf8Val
                 return Err(Utf8ValidationError::new(
                     i,
                     Some(byte),
-                    format!("Overlong encoding at position {}: 4-byte sequence for code point U+{:04X}", i, code_point),
+                    format!(
+                        "Overlong encoding at position {}: 4-byte sequence for code point U+{:04X}",
+                        i, code_point
+                    ),
                 ));
             }
             if code_point > 0x10FFFF {
                 return Err(Utf8ValidationError::new(
                     i,
                     Some(byte),
-                    format!("Code point U+{:04X} exceeds maximum U+10FFFF at position {}", code_point, i),
+                    format!(
+                        "Code point U+{:04X} exceeds maximum U+10FFFF at position {}",
+                        code_point, i
+                    ),
                 ));
             }
         }
-        
+
         i += seq_len;
     }
-    
+
     // All validation passed, safe to convert
     // SAFETY: We've validated all UTF-8 sequences manually
     Ok(unsafe { std::str::from_utf8_unchecked(bytes) })

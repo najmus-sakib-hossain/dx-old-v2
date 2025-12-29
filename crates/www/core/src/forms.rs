@@ -111,8 +111,7 @@ impl FormValue {
                     return None;
                 }
                 let n = i64::from_le_bytes([
-                    bytes[1], bytes[2], bytes[3], bytes[4],
-                    bytes[5], bytes[6], bytes[7], bytes[8],
+                    bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8],
                 ]);
                 Some((Self::Number(n), 9))
             }
@@ -137,8 +136,7 @@ impl FormValue {
                     return None;
                 }
                 let f = f64::from_le_bytes([
-                    bytes[1], bytes[2], bytes[3], bytes[4],
-                    bytes[5], bytes[6], bytes[7], bytes[8],
+                    bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8],
                 ]);
                 Some((Self::Float(f), 9))
             }
@@ -296,22 +294,22 @@ impl BinaryFormData {
         }
         let schema_id = u16::from_le_bytes([bytes[0], bytes[1]]);
         let field_count = bytes[2] as usize;
-        
+
         let mut fields = Vec::with_capacity(field_count);
         let mut offset = 3;
-        
+
         for _ in 0..field_count {
             if offset >= bytes.len() {
                 return None;
             }
             let id = bytes[offset];
             offset += 1;
-            
+
             let (value, size) = FormValue::from_bytes(&bytes[offset..])?;
             fields.push((id, value));
             offset += size;
         }
-        
+
         Some(Self { schema_id, fields })
     }
 }
@@ -322,7 +320,7 @@ pub trait FormAction {
     type Input;
     /// Output type
     type Output;
-    
+
     /// Execute the action
     fn execute(&self, input: Self::Input) -> Self::Output;
 }
@@ -361,10 +359,10 @@ mod tests {
         data.add_field(0, FormValue::String("test".to_string()));
         data.add_field(1, FormValue::Number(100));
         data.add_field(2, FormValue::Boolean(true));
-        
+
         let bytes = data.to_bytes();
         let restored = BinaryFormData::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(data.schema_id, restored.schema_id);
         assert_eq!(data.field_count(), restored.field_count());
     }
@@ -374,29 +372,23 @@ mod tests {
         let mut schema = FormSchema::new(1);
         schema.add_field(FormField::new(0, "name", FieldType::String, true));
         schema.add_field(FormField::new(1, "age", FieldType::Number, true));
-        
+
         // Valid data
         let mut valid_data = BinaryFormData::new(1);
         valid_data.add_field(0, FormValue::String("John".to_string()));
         valid_data.add_field(1, FormValue::Number(25));
-        
+
         assert!(schema.validate(&valid_data).is_ok());
-        
+
         // Missing required field
         let mut invalid_data = BinaryFormData::new(1);
         invalid_data.add_field(0, FormValue::String("John".to_string()));
-        
-        assert!(matches!(
-            schema.validate(&invalid_data),
-            Err(ValidationError::MissingField(_))
-        ));
-        
+
+        assert!(matches!(schema.validate(&invalid_data), Err(ValidationError::MissingField(_))));
+
         // Wrong schema ID
         let wrong_schema = BinaryFormData::new(2);
-        assert!(matches!(
-            schema.validate(&wrong_schema),
-            Err(ValidationError::SchemaMismatch)
-        ));
+        assert!(matches!(schema.validate(&wrong_schema), Err(ValidationError::SchemaMismatch)));
     }
 }
 
@@ -411,7 +403,7 @@ mod property_tests {
     // **Validates: Requirements 16.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_form_validation_correctness(
             schema_id in any::<u16>(),
@@ -421,18 +413,18 @@ mod property_tests {
             let mut schema = FormSchema::new(schema_id);
             schema.add_field(FormField::new(0, "name", FieldType::String, true));
             schema.add_field(FormField::new(1, "age", FieldType::Number, true));
-            
+
             // Valid data should pass
             let mut valid_data = BinaryFormData::new(schema_id);
             valid_data.add_field(0, FormValue::String(name.clone()));
             valid_data.add_field(1, FormValue::Number(age));
-            
+
             prop_assert!(schema.validate(&valid_data).is_ok());
-            
+
             // Wrong schema ID should fail
             let wrong_schema_data = BinaryFormData::new(schema_id.wrapping_add(1));
             prop_assert!(schema.validate(&wrong_schema_data).is_err());
-            
+
             // Missing required field should fail
             let mut missing_field = BinaryFormData::new(schema_id);
             missing_field.add_field(0, FormValue::String(name));
@@ -446,7 +438,7 @@ mod property_tests {
     // **Validates: Requirements 16.1, 16.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_binary_form_roundtrip(
             schema_id in any::<u16>(),
@@ -458,16 +450,16 @@ mod property_tests {
             data.add_field(0, FormValue::String(string_val.clone()));
             data.add_field(1, FormValue::Number(number_val));
             data.add_field(2, FormValue::Boolean(bool_val));
-            
+
             let bytes = data.to_bytes();
             let restored = BinaryFormData::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             let restored = restored.unwrap();
-            
+
             prop_assert_eq!(data.schema_id, restored.schema_id);
             prop_assert_eq!(data.field_count(), restored.field_count());
-            
+
             // Check individual fields
             prop_assert_eq!(
                 data.get_field(0),
@@ -487,7 +479,7 @@ mod property_tests {
     // FormValue round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_form_value_string_roundtrip(
             s in "[a-zA-Z0-9]{0,100}"
@@ -497,7 +489,7 @@ mod property_tests {
             let (restored, _) = FormValue::from_bytes(&bytes).unwrap();
             prop_assert_eq!(value, restored);
         }
-        
+
         #[test]
         fn prop_form_value_number_roundtrip(
             n in any::<i64>()
@@ -507,7 +499,7 @@ mod property_tests {
             let (restored, _) = FormValue::from_bytes(&bytes).unwrap();
             prop_assert_eq!(value, restored);
         }
-        
+
         #[test]
         fn prop_form_value_boolean_roundtrip(
             b in any::<bool>()

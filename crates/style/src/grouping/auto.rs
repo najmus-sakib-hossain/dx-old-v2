@@ -104,10 +104,7 @@ impl AutoGrouper {
             // Generate classname
             let alias = generator.generate(&classes);
 
-            groups.push(AutoGroupInfo {
-                alias,
-                classes,
-            });
+            groups.push(AutoGroupInfo { alias, classes });
         }
 
         if groups.is_empty() {
@@ -170,12 +167,7 @@ impl AutoGrouper {
     }
 
     /// Replace class attributes that contain all classes in the pattern.
-    fn replace_class_attrs(
-        &self,
-        html: &str,
-        pattern: &AHashSet<&String>,
-        alias: &str,
-    ) -> String {
+    fn replace_class_attrs(&self, html: &str, pattern: &AHashSet<&String>, alias: &str) -> String {
         // Simple regex-free approach: find class="..." and class='...' attributes
         let mut result = String::with_capacity(html.len());
         let mut pos = 0;
@@ -244,7 +236,6 @@ impl AutoGrouper {
         self.detector.clear();
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -333,10 +324,7 @@ mod tests {
         if let Some(rewrite) = result {
             for group in &rewrite.groups {
                 for class in &group.classes {
-                    assert!(
-                        !class.contains("hover:"),
-                        "Group should not contain excluded pattern"
-                    );
+                    assert!(!class.contains("hover:"), "Group should not contain excluded pattern");
                 }
             }
         }

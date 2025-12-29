@@ -1,6 +1,6 @@
 //! Rate limiting middleware.
 
-use super::{Middleware, MiddlewareResult, MiddlewareError, Request, Response};
+use super::{Middleware, MiddlewareError, MiddlewareResult, Request, Response};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
@@ -29,7 +29,7 @@ pub struct RateLimitMiddleware;
 impl RateLimitMiddleware {
     /// Maximum requests per window.
     const MAX_REQUESTS: u32 = 1000;
-    
+
     /// Window duration.
     const WINDOW_DURATION: Duration = Duration::from_secs(1);
 }
@@ -39,27 +39,28 @@ impl Middleware for RateLimitMiddleware {
         RATE_LIMIT.with(|state| {
             let mut state = state.borrow_mut();
             let now = Instant::now();
-            
+
             // Check if we need to reset the window
             if now.duration_since(state.window_start) >= Self::WINDOW_DURATION {
                 state.count = 0;
                 state.window_start = now;
             }
-            
+
             // Check rate limit
             if state.count >= Self::MAX_REQUESTS {
-                return Err(MiddlewareError::RateLimited(
-                    format!("exceeded {} requests per second", Self::MAX_REQUESTS)
-                ));
+                return Err(MiddlewareError::RateLimited(format!(
+                    "exceeded {} requests per second",
+                    Self::MAX_REQUESTS
+                )));
             }
-            
+
             // Increment counter
             state.count += 1;
-            
+
             Ok(())
         })
     }
-    
+
     fn after(_req: &Request, res: &mut Response) {
         // Add rate limit headers
         RATE_LIMIT.with(|state| {

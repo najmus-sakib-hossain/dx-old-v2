@@ -111,9 +111,8 @@ impl ReactorBuilder {
             .buffer_size(self.buffer_size)
             .buffer_count(self.buffer_count);
 
-        let cores: Vec<CoreState> = (0..num_cores)
-            .map(|id| CoreState::new(id, config.clone()))
-            .collect();
+        let cores: Vec<CoreState> =
+            (0..num_cores).map(|id| CoreState::new(id, config.clone())).collect();
 
         DxReactor {
             config,
@@ -196,7 +195,7 @@ impl DxReactor {
         // 2. Pin each thread to its core
         // 3. Run the event loop on each thread
         // 4. Handle shutdown signals
-        
+
         // For now, just loop forever
         loop {
             std::thread::park();

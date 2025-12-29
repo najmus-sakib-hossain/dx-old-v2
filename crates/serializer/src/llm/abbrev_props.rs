@@ -31,11 +31,7 @@ mod property_tests {
     /// Generate a random full key from the dictionary
     fn arb_full_key() -> impl Strategy<Value = String> {
         let dict = AbbrevDict::new();
-        let fulls: Vec<String> = dict
-            .global_mappings()
-            .values()
-            .map(|s| s.to_string())
-            .collect();
+        let fulls: Vec<String> = dict.global_mappings().values().map(|s| s.to_string()).collect();
         proptest::sample::select(fulls)
     }
 
@@ -52,7 +48,7 @@ mod property_tests {
             let dict = AbbrevDict::new();
             let compressed = dict.compress(&full);
             let expanded = dict.expand(&compressed, "");
-            prop_assert_eq!(&expanded, &full, 
+            prop_assert_eq!(&expanded, &full,
                 "compress({}) = {}, expand({}) = {} (expected {})",
                 &full, &compressed, &compressed, &expanded, &full);
         }
@@ -79,13 +75,13 @@ mod property_tests {
         #[test]
         fn prop_unknown_keys_passthrough(key in "[a-z]{10,20}") {
             let dict = AbbrevDict::new();
-            
+
             // Unknown keys should pass through expand unchanged
             let expanded = dict.expand(&key, "");
-            prop_assert_eq!(&expanded, &key, 
+            prop_assert_eq!(&expanded, &key,
                 "Unknown key '{}' should pass through expand unchanged, got '{}'",
                 key, expanded);
-            
+
             // Unknown keys should pass through compress unchanged
             let compressed = dict.compress(&key);
             prop_assert_eq!(&compressed, &key,
@@ -97,7 +93,7 @@ mod property_tests {
     #[test]
     fn test_dictionary_has_required_mappings() {
         let dict = AbbrevDict::new();
-        
+
         // Verify required mappings from Requirements 5.1
         let required = vec![
             ("nm", "name"),
@@ -111,27 +107,37 @@ mod property_tests {
             ("em", "email"),
             ("ur", "url"),
         ];
-        
+
         for (abbrev, full) in required {
-            assert_eq!(dict.expand(abbrev, ""), full,
-                "Required mapping {} -> {} not found", abbrev, full);
-            assert_eq!(dict.compress(full), abbrev,
-                "Required reverse mapping {} -> {} not found", full, abbrev);
+            assert_eq!(
+                dict.expand(abbrev, ""),
+                full,
+                "Required mapping {} -> {} not found",
+                abbrev,
+                full
+            );
+            assert_eq!(
+                dict.compress(full),
+                abbrev,
+                "Required reverse mapping {} -> {} not found",
+                full,
+                abbrev
+            );
         }
     }
 
     #[test]
     fn test_context_aware_expansion() {
         let dict = AbbrevDict::new();
-        
+
         // Test context-aware expansion for 's'
         assert_eq!(dict.expand("s", "hikes"), "sunny");
         assert_eq!(dict.expand("s", "orders"), "status");
-        
+
         // Test context-aware expansion for 'w'
         assert_eq!(dict.expand("w", "hikes"), "with");
         assert_eq!(dict.expand("w", "images"), "width");
-        
+
         // Test context-aware expansion for 't'
         assert_eq!(dict.expand("t", "config"), "task");
         assert_eq!(dict.expand("t", "products"), "type");

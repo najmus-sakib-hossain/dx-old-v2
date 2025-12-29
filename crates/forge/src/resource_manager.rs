@@ -16,11 +16,11 @@
 //! // Guard automatically releases on drop
 //! ```
 
-use std::sync::atomic::{AtomicUsize, AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-use tokio::sync::{Semaphore, broadcast, OwnedSemaphorePermit};
 use anyhow::{Result, anyhow};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, broadcast};
 
 /// Resource manager for controlling concurrent resource usage
 pub struct ResourceManager {
@@ -42,7 +42,7 @@ impl ResourceManager {
     /// Create a new resource manager with the specified maximum handles
     pub fn new(max_handles: usize) -> Self {
         let (shutdown_tx, _) = broadcast::channel(1);
-        
+
         Self {
             semaphore: Arc::new(Semaphore::new(max_handles)),
             max_handles,
@@ -59,7 +59,7 @@ impl ResourceManager {
     }
 
     /// Acquire a handle, waiting if necessary
-    /// 
+    ///
     /// Returns a HandleGuard that automatically releases the handle on drop.
     /// If shutdown has been initiated, returns an error.
     pub async fn acquire_handle(&self) -> Result<HandleGuard<'_>> {
@@ -69,20 +69,21 @@ impl ResourceManager {
 
         // Track queued operations
         self.queued_operations.fetch_add(1, Ordering::SeqCst);
-        
+
         // Acquire permit from semaphore
-        let permit = self.semaphore
+        let permit = self
+            .semaphore
             .clone()
             .acquire_owned()
             .await
             .map_err(|_| anyhow!("Semaphore closed"))?;
-        
+
         // No longer queued
         self.queued_operations.fetch_sub(1, Ordering::SeqCst);
-        
+
         // Track active handles
         self.active_handles.fetch_add(1, Ordering::SeqCst);
-        
+
         Ok(HandleGuard {
             _permit: permit,
             active_handles: &self.active_handles,
@@ -90,7 +91,7 @@ impl ResourceManager {
     }
 
     /// Try to acquire a handle without waiting
-    /// 
+    ///
     /// Returns None if no handles are available.
     pub fn try_acquire_handle(&self) -> Option<HandleGuard<'_>> {
         if self.shutdown_initiated.load(Ordering::SeqCst) {
@@ -99,7 +100,7 @@ impl ResourceManager {
 
         let permit = self.semaphore.clone().try_acquire_owned().ok()?;
         self.active_handles.fetch_add(1, Ordering::SeqCst);
-        
+
         Some(HandleGuard {
             _permit: permit,
             active_handles: &self.active_handles,
@@ -113,14 +114,11 @@ impl ResourceManager {
         }
 
         self.queued_operations.fetch_add(1, Ordering::SeqCst);
-        
-        let result = tokio::time::timeout(
-            timeout,
-            self.semaphore.clone().acquire_owned()
-        ).await;
-        
+
+        let result = tokio::time::timeout(timeout, self.semaphore.clone().acquire_owned()).await;
+
         self.queued_operations.fetch_sub(1, Ordering::SeqCst);
-        
+
         match result {
             Ok(Ok(permit)) => {
                 self.active_handles.fetch_add(1, Ordering::SeqCst);
@@ -165,34 +163,28 @@ impl ResourceManager {
     }
 
     /// Initiate graceful shutdown
-    /// 
+    ///
     /// Waits for all active handles to be released, up to the specified timeout.
     /// Returns Ok(()) if all handles were released, or an error if timeout was reached.
     pub async fn shutdown(&self, timeout: Duration) -> Result<()> {
         // Mark shutdown as initiated
         self.shutdown_initiated.store(true, Ordering::SeqCst);
-        
+
         // Notify all subscribers
         let _ = self.shutdown_tx.send(());
-        
+
         let deadline = Instant::now() + timeout;
-        
+
         // Wait for all handles to be released
         while self.active_handles.load(Ordering::SeqCst) > 0 {
             if Instant::now() > deadline {
                 let remaining = self.active_handles.load(Ordering::SeqCst);
-                tracing::warn!(
-                    "Shutdown timeout reached, {} handles still active",
-                    remaining
-                );
-                return Err(anyhow!(
-                    "Shutdown timeout: {} handles still active",
-                    remaining
-                ));
+                tracing::warn!("Shutdown timeout reached, {} handles still active", remaining);
+                return Err(anyhow!("Shutdown timeout: {} handles still active", remaining));
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        
+
         tracing::info!("Resource manager shutdown complete");
         Ok(())
     }
@@ -229,7 +221,6 @@ impl<'a> HandleGuard<'a> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,14 +228,14 @@ mod tests {
     #[tokio::test]
     async fn test_acquire_and_release() {
         let manager = ResourceManager::new(10);
-        
+
         assert_eq!(manager.active_handles(), 0);
         assert_eq!(manager.available_handles(), 10);
-        
+
         let guard = manager.acquire_handle().await.unwrap();
         assert_eq!(manager.active_handles(), 1);
         assert_eq!(manager.available_handles(), 9);
-        
+
         drop(guard);
         assert_eq!(manager.active_handles(), 0);
         assert_eq!(manager.available_handles(), 10);
@@ -253,14 +244,14 @@ mod tests {
     #[tokio::test]
     async fn test_try_acquire() {
         let manager = ResourceManager::new(1);
-        
+
         let guard1 = manager.try_acquire_handle();
         assert!(guard1.is_some());
         assert_eq!(manager.active_handles(), 1);
-        
+
         let guard2 = manager.try_acquire_handle();
         assert!(guard2.is_none());
-        
+
         drop(guard1);
         let guard3 = manager.try_acquire_handle();
         assert!(guard3.is_some());
@@ -269,9 +260,9 @@ mod tests {
     #[tokio::test]
     async fn test_acquire_timeout() {
         let manager = ResourceManager::new(1);
-        
+
         let _guard = manager.acquire_handle().await.unwrap();
-        
+
         let result = manager.acquire_handle_timeout(Duration::from_millis(50)).await;
         assert!(result.is_err());
     }
@@ -279,7 +270,7 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown() {
         let manager = ResourceManager::new(10);
-        
+
         let result = manager.shutdown(Duration::from_millis(100)).await;
         assert!(result.is_ok());
         assert!(manager.is_shutting_down());
@@ -288,18 +279,17 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown_with_active_handles() {
         let manager = Arc::new(ResourceManager::new(10));
-        
+
         let guard = manager.acquire_handle().await.unwrap();
-        
+
         let manager_clone = Arc::clone(&manager);
-        let shutdown_handle = tokio::spawn(async move {
-            manager_clone.shutdown(Duration::from_millis(200)).await
-        });
-        
+        let shutdown_handle =
+            tokio::spawn(async move { manager_clone.shutdown(Duration::from_millis(200)).await });
+
         // Wait a bit then release
         tokio::time::sleep(Duration::from_millis(50)).await;
         drop(guard);
-        
+
         let result = shutdown_handle.await.unwrap();
         assert!(result.is_ok());
     }
@@ -307,9 +297,9 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown_timeout() {
         let manager = ResourceManager::new(10);
-        
+
         let _guard = manager.acquire_handle().await.unwrap();
-        
+
         let result = manager.shutdown(Duration::from_millis(50)).await;
         assert!(result.is_err());
     }
@@ -317,9 +307,9 @@ mod tests {
     #[tokio::test]
     async fn test_acquire_after_shutdown() {
         let manager = ResourceManager::new(10);
-        
+
         manager.shutdown(Duration::from_millis(100)).await.unwrap();
-        
+
         let result = manager.acquire_handle().await;
         assert!(result.is_err());
     }
@@ -344,20 +334,20 @@ mod property_tests {
             rt.block_on(async {
                 let manager = Arc::new(ResourceManager::new(max_handles));
                 let mut guards = Vec::new();
-                
+
                 for _ in 0..num_acquires {
                     if let Some(guard) = manager.try_acquire_handle() {
                         guards.push(guard);
                     }
-                    
+
                     // Invariant: active handles never exceed max
                     prop_assert!(manager.active_handles() <= max_handles);
                 }
-                
+
                 // At capacity, we should have exactly max_handles
                 prop_assert!(guards.len() <= max_handles);
                 prop_assert_eq!(manager.active_handles(), guards.len());
-                
+
                 Ok(())
             })?;
         }
@@ -370,29 +360,29 @@ mod property_tests {
     #[tokio::test]
     async fn prop_handle_queuing() {
         let manager = Arc::new(ResourceManager::new(2));
-        
+
         // Acquire all handles
         let guard1 = manager.acquire_handle().await.unwrap();
         let guard2 = manager.acquire_handle().await.unwrap();
-        
+
         assert_eq!(manager.active_handles(), 2);
         assert_eq!(manager.available_handles(), 0);
-        
+
         // Try to acquire should fail immediately (no waiting)
         let try_result = manager.try_acquire_handle();
         assert!(try_result.is_none(), "Should not be able to acquire when at limit");
-        
+
         // Release one handle
         drop(guard1);
-        
+
         // Now we should be able to acquire
         let guard3 = manager.acquire_handle().await.unwrap();
         assert_eq!(manager.active_handles(), 2);
-        
+
         // Clean up
         drop(guard2);
         drop(guard3);
-        
+
         assert_eq!(manager.active_handles(), 0);
     }
 
@@ -400,18 +390,18 @@ mod property_tests {
     #[tokio::test]
     async fn prop_handle_queuing_with_timeout() {
         let manager = Arc::new(ResourceManager::new(1));
-        
+
         // Acquire the only handle
         let guard1 = manager.acquire_handle().await.unwrap();
         assert_eq!(manager.active_handles(), 1);
-        
+
         // Try to acquire with short timeout should fail
         let result = manager.acquire_handle_timeout(Duration::from_millis(10)).await;
         assert!(result.is_err(), "Should timeout when no handles available");
-        
+
         // Release the handle
         drop(guard1);
-        
+
         // Now acquire with timeout should succeed
         let guard2 = manager.acquire_handle_timeout(Duration::from_millis(100)).await;
         assert!(guard2.is_ok(), "Should succeed after handle released");
@@ -422,7 +412,7 @@ mod property_tests {
     async fn test_concurrent_access() {
         let manager = Arc::new(ResourceManager::new(10));
         let mut handles = Vec::new();
-        
+
         // Spawn many concurrent tasks
         for _ in 0..50 {
             let manager_clone = Arc::clone(&manager);
@@ -432,12 +422,12 @@ mod property_tests {
                 drop(guard);
             }));
         }
-        
+
         // Wait for all tasks
         for handle in handles {
             handle.await.unwrap();
         }
-        
+
         // All handles should be released
         assert_eq!(manager.active_handles(), 0);
         assert_eq!(manager.available_handles(), 10);

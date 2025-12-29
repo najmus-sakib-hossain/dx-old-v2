@@ -2,9 +2,9 @@
 //!
 //! Provides a single entry point for generating and applying all fixes.
 
-use std::io;
-use crate::{CrateInfo, Fix, FileChange, ChangeOperation, Violation};
 use super::{CargoFixer, DocFixer};
+use crate::{ChangeOperation, CrateInfo, FileChange, Fix, Violation};
+use std::io;
 
 /// Unified auto-fixer for all violation types
 pub struct AutoFixer {
@@ -24,13 +24,13 @@ impl AutoFixer {
     /// Generate all fixes for a crate
     pub fn generate_fixes(&self, crate_info: &CrateInfo) -> Vec<Fix> {
         let mut fixes = Vec::new();
-        
+
         // Cargo.toml fixes
         fixes.extend(self.cargo_fixer.generate_all_fixes(crate_info));
-        
+
         // Documentation fixes
         fixes.extend(self.doc_fixer.generate_all_fixes(crate_info));
-        
+
         fixes
     }
 
@@ -87,13 +87,13 @@ impl AutoFixer {
     /// Apply all fixes, returning the count of applied fixes
     pub fn apply_all_fixes(&self, fixes: &[Fix]) -> io::Result<usize> {
         let mut applied = 0;
-        
+
         for fix in fixes {
             if self.apply_fix(fix)? {
                 applied += 1;
             }
         }
-        
+
         Ok(applied)
     }
 
@@ -167,20 +167,26 @@ mod tests {
     use std::path::PathBuf;
     use tempfile::TempDir;
 
-    fn create_test_crate_info(name: &str, cargo_content: &str, crate_type: CrateType, files: Vec<&str>) -> CrateInfo {
+    fn create_test_crate_info(
+        name: &str,
+        cargo_content: &str,
+        crate_type: CrateType,
+        files: Vec<&str>,
+    ) -> CrateInfo {
         let cargo_toml = CargoToml::parse(cargo_content).unwrap();
         CrateInfo::new(
             name.to_string(),
             PathBuf::from(format!("crates/{}", name)),
             cargo_toml,
             crate_type,
-        ).with_files(files.iter().map(|f| PathBuf::from(*f)).collect())
+        )
+        .with_files(files.iter().map(|f| PathBuf::from(*f)).collect())
     }
 
     #[test]
     fn test_generate_fixes() {
         let fixer = AutoFixer::new();
-        
+
         let crate_info = create_test_crate_info(
             "dx-test",
             r#"[package]
@@ -190,7 +196,7 @@ version = "0.1.0"
             CrateType::Library,
             vec!["Cargo.toml", "src/lib.rs"],
         );
-        
+
         let fixes = fixer.generate_fixes(&crate_info);
         // Should have multiple fixes for missing fields and docs
         assert!(!fixes.is_empty());
@@ -199,16 +205,17 @@ version = "0.1.0"
     #[test]
     fn test_preview_fixes() {
         let fixer = AutoFixer::new();
-        
+
         let fixes = vec![
-            Fix::new("Test fix 1", true)
-                .with_change(FileChange::new(
-                    PathBuf::from("test.txt"),
-                    ChangeOperation::Create { content: "test".to_string() },
-                )),
+            Fix::new("Test fix 1", true).with_change(FileChange::new(
+                PathBuf::from("test.txt"),
+                ChangeOperation::Create {
+                    content: "test".to_string(),
+                },
+            )),
             Fix::new("Test fix 2", false),
         ];
-        
+
         let previews = fixer.preview_fixes(&fixes);
         assert_eq!(previews.len(), 2);
         assert!(previews[0].auto_fixable);
@@ -220,13 +227,14 @@ version = "0.1.0"
         let fixer = AutoFixer::new();
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("test.txt");
-        
-        let fix = Fix::new("Create test file", true)
-            .with_change(FileChange::new(
-                file_path.clone(),
-                ChangeOperation::Create { content: "Hello, World!".to_string() },
-            ));
-        
+
+        let fix = Fix::new("Create test file", true).with_change(FileChange::new(
+            file_path.clone(),
+            ChangeOperation::Create {
+                content: "Hello, World!".to_string(),
+            },
+        ));
+
         let result = fixer.apply_fix(&fix).unwrap();
         assert!(result);
         assert!(file_path.exists());
@@ -238,19 +246,18 @@ version = "0.1.0"
         let fixer = AutoFixer::new();
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("test.txt");
-        
+
         // Create initial file
         std::fs::write(&file_path, "Hello, World!").unwrap();
-        
-        let fix = Fix::new("Modify test file", true)
-            .with_change(FileChange::new(
-                file_path.clone(),
-                ChangeOperation::Modify {
-                    old: "World".to_string(),
-                    new: "Rust".to_string(),
-                },
-            ));
-        
+
+        let fix = Fix::new("Modify test file", true).with_change(FileChange::new(
+            file_path.clone(),
+            ChangeOperation::Modify {
+                old: "World".to_string(),
+                new: "Rust".to_string(),
+            },
+        ));
+
         let result = fixer.apply_fix(&fix).unwrap();
         assert!(result);
         assert_eq!(std::fs::read_to_string(&file_path).unwrap(), "Hello, Rust!");
@@ -259,9 +266,9 @@ version = "0.1.0"
     #[test]
     fn test_skip_non_auto_fixable() {
         let fixer = AutoFixer::new();
-        
+
         let fix = Fix::new("Manual fix required", false);
-        
+
         let result = fixer.apply_fix(&fix).unwrap();
         assert!(!result);
     }

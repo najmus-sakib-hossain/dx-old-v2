@@ -2,7 +2,7 @@
 //!
 //! Manages the lifecycle of DX tools including starting, stopping, and monitoring their status.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use tokio::sync::broadcast;

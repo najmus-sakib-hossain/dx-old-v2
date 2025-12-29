@@ -79,7 +79,6 @@ impl ReferenceGraph {
         self.refs.is_empty()
     }
 
-
     /// Record a usage of a reference.
     pub fn record_usage(&mut self, key: &str) {
         if let Some(count) = self.usage_counts.get_mut(key) {
@@ -215,7 +214,6 @@ impl ReferenceGraph {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,7 +326,6 @@ mod tests {
         assert_eq!(pairs.len(), 2);
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests {

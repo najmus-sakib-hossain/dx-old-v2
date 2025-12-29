@@ -94,7 +94,10 @@ impl Deflater {
                         i += 1;
                     }
                 }
-                PrettyElement::Section { key: _, metadata: _ } => {
+                PrettyElement::Section {
+                    key: _,
+                    metadata: _,
+                } => {
                     let (section_output, consumed) =
                         self.deflate_section_with_comment(&lines, i, None);
                     output.push_str(&section_output);
@@ -176,10 +179,8 @@ impl Deflater {
 
         // Table row: │ cell │ cell │
         if trimmed.starts_with('│') && trimmed.ends_with('│') {
-            let cells: Vec<String> = trimmed[3..trimmed.len() - 3]
-                .split('│')
-                .map(|s| s.trim().to_string())
-                .collect();
+            let cells: Vec<String> =
+                trimmed[3..trimmed.len() - 3].split('│').map(|s| s.trim().to_string()).collect();
 
             // Check if it's a separator row
             if cells.iter().all(|c| c.chars().all(|ch| ch == '─')) {
@@ -205,16 +206,13 @@ impl Deflater {
         if let Some(arrow_idx) = trimmed.find(" > ") {
             let key = trimmed[..arrow_idx].trim().to_string();
             let items_str = trimmed[arrow_idx + 3..].trim();
-            let items: Vec<String> = items_str
-                .split(" | ")
-                .map(|s| s.trim().to_string())
-                .collect();
-            
+            let items: Vec<String> = items_str.split(" | ").map(|s| s.trim().to_string()).collect();
+
             // Return as a field with array-like value for now
             // We'll handle this specially in deflate()
-            return PrettyElement::Field { 
-                key, 
-                value: format!("@ARRAY@{}", items.join("|")) 
+            return PrettyElement::Field {
+                key,
+                value: format!("@ARRAY@{}", items.join("|")),
             };
         }
 
@@ -252,10 +250,7 @@ impl Deflater {
                     .as_ref()
                     .map(|m| m.contains("columns") || m.contains("×"))
                     .unwrap_or(false);
-                let is_array = metadata
-                    .as_ref()
-                    .map(|m| m.contains("items"))
-                    .unwrap_or(false);
+                let is_array = metadata.as_ref().map(|m| m.contains("items")).unwrap_or(false);
 
                 if is_table {
                     self.deflate_table(lines, start_idx, &key, pending_comment)
@@ -360,7 +355,8 @@ impl Deflater {
             }
 
             // Bullet item
-            if trimmed.starts_with('•') || trimmed.starts_with("- ") || trimmed.starts_with('·') {
+            if trimmed.starts_with('•') || trimmed.starts_with("- ") || trimmed.starts_with('·')
+            {
                 let value = if trimmed.starts_with("- ") {
                     trimmed[2..].trim()
                 } else {
@@ -455,7 +451,8 @@ impl Deflater {
                 }
             } else if trimmed.contains(" | ") {
                 // Simple ASCII table
-                let cells: Vec<String> = trimmed.split(" | ").map(|s| s.trim().to_string()).collect();
+                let cells: Vec<String> =
+                    trimmed.split(" | ").map(|s| s.trim().to_string()).collect();
 
                 if !header_found {
                     columns = cells;
@@ -477,12 +474,11 @@ impl Deflater {
 
         // Compress key and column names
         let compressed_key = self.compress_full_key(key);
-        let compressed_columns: Vec<String> = columns
-            .iter()
-            .map(|c| self.compress_full_key(c))
-            .collect();
-        
-        writeln!(output, "{}@{}={}", compressed_key, rows.len(), compressed_columns.join("^")).unwrap();
+        let compressed_columns: Vec<String> =
+            columns.iter().map(|c| self.compress_full_key(c)).collect();
+
+        writeln!(output, "{}@{}={}", compressed_key, rows.len(), compressed_columns.join("^"))
+            .unwrap();
 
         for row in &rows {
             writeln!(output, ">{}", row.join("|")).unwrap();
@@ -514,9 +510,11 @@ impl Deflater {
 
         // String with spaces or special chars - quote it
         if (v.contains(' ') || v.contains('#') || v.contains('|') || v.contains('^'))
-            && !v.starts_with('"') && !v.starts_with('\'') {
-                return format!("\"{}\"", v);
-            }
+            && !v.starts_with('"')
+            && !v.starts_with('\'')
+        {
+            return format!("\"{}\"", v);
+        }
 
         v.to_string()
     }
@@ -525,14 +523,14 @@ impl Deflater {
     /// e.g., "context.name" → "c.n", "^version" → "^v"
     fn compress_full_key(&self, key: &str) -> String {
         let mappings = Mappings::get();
-        
+
         // Handle prefix inheritance (^key)
         let (prefix, rest) = if key.starts_with('^') {
             ("^", &key[1..])
         } else {
             ("", key)
         };
-        
+
         // Handle dotted keys: each part compressed independently
         let compressed = if rest.contains('.') {
             rest.split('.')
@@ -547,7 +545,7 @@ impl Deflater {
         } else {
             mappings.compress_key(rest)
         };
-        
+
         format!("{}{}", prefix, compressed)
     }
 

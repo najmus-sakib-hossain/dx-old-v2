@@ -15,8 +15,8 @@ use serde::Serialize;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tracing_subscriber::{EnvFilter, fmt};
 
@@ -115,11 +115,7 @@ impl StructuredLogger {
             let log_dir = home.join(".dx").join("logs");
             if std::fs::create_dir_all(&log_dir).is_ok() {
                 let log_path = log_dir.join("dx.log");
-                if let Ok(file) = OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&log_path)
-                {
+                if let Ok(file) = OpenOptions::new().create(true).append(true).open(&log_path) {
                     self.file_output = Some(Mutex::new(file));
                     self.log_path = Some(log_path);
                 }
@@ -209,13 +205,23 @@ impl StructuredLogger {
 
         match level {
             LogLevel::Debug => {
-                eprintln!("  {} {}{}", "debug".bright_black(), message.bright_black(), timing.bright_black());
+                eprintln!(
+                    "  {} {}{}",
+                    "debug".bright_black(),
+                    message.bright_black(),
+                    timing.bright_black()
+                );
             }
             LogLevel::Info => {
                 eprintln!("  {} {}{}", icons::ARROW.cyan(), message.white(), timing.bright_black());
             }
             LogLevel::Warn => {
-                eprintln!("  {} {}{}", icons::WARNING.yellow().bold(), message.yellow(), timing.bright_black());
+                eprintln!(
+                    "  {} {}{}",
+                    icons::WARNING.yellow().bold(),
+                    message.yellow(),
+                    timing.bright_black()
+                );
             }
             LogLevel::Error => {
                 eprintln!();
@@ -232,9 +238,8 @@ impl StructuredLogger {
         if let Some(ref file_mutex) = self.file_output {
             if let Ok(mut file) = file_mutex.lock() {
                 let timestamp = Utc::now().format("%Y-%m-%d %H:%M:%S%.3f");
-                let timing = duration
-                    .map(|d| format!(" ({}ms)", d.as_millis()))
-                    .unwrap_or_default();
+                let timing =
+                    duration.map(|d| format!(" ({}ms)", d.as_millis())).unwrap_or_default();
                 let _ = writeln!(file, "[{}] [{}] {}{}", timestamp, level, message, timing);
             }
         }
@@ -278,11 +283,7 @@ impl StructuredLogger {
         // Create new log file
         if let Some(ref file_mutex) = self.file_output {
             if let Ok(mut guard) = file_mutex.lock() {
-                if let Ok(new_file) = OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(log_path)
-                {
+                if let Ok(new_file) = OpenOptions::new().create(true).append(true).open(log_path) {
                     *guard = new_file;
                 }
             }
@@ -426,10 +427,10 @@ mod tests {
             duration_ms in 1u64..10000
         ) {
             let logger = StructuredLogger::with_settings(true, false, false);
-            
+
             // Capture what would be logged
             let duration = Duration::from_millis(duration_ms);
-            
+
             // In verbose mode with duration, timing should be included
             // We test the logic by checking the timing string generation
             let timing = if duration.as_secs() > 0 {
@@ -437,11 +438,11 @@ mod tests {
             } else {
                 format!("({}ms)", duration.as_millis())
             };
-            
+
             // Verify timing string is non-empty and contains time unit
             prop_assert!(!timing.is_empty());
             prop_assert!(timing.contains("ms") || timing.contains("s"));
-            
+
             // Verify logger is in verbose mode
             prop_assert!(logger.is_verbose());
         }
@@ -460,10 +461,10 @@ mod tests {
             message in "[a-zA-Z0-9 ]{1,50}"
         ) {
             let logger = StructuredLogger::with_settings(false, true, false);
-            
+
             // In quiet mode, only errors should be shown
             prop_assert!(logger.is_quiet());
-            
+
             // Test the suppression logic
             let levels_to_suppress = [LogLevel::Debug, LogLevel::Info, LogLevel::Warn];
             for level in levels_to_suppress {
@@ -471,7 +472,7 @@ mod tests {
                 let should_suppress = logger.is_quiet() && level != LogLevel::Error;
                 prop_assert!(should_suppress, "Level {:?} should be suppressed in quiet mode", level);
             }
-            
+
             // Error should NOT be suppressed
             let error_suppressed = logger.is_quiet() && LogLevel::Error != LogLevel::Error;
             prop_assert!(!error_suppressed, "Error level should not be suppressed");
@@ -498,19 +499,19 @@ mod tests {
                 timestamp: Utc::now(),
                 duration_ms: if duration_ms > 0 { Some(duration_ms) } else { None },
             };
-            
+
             // Serialize to JSON
             let json = serde_json::to_string(&entry).expect("Should serialize to JSON");
-            
+
             // Parse back to verify it's valid JSON
             let parsed: serde_json::Value = serde_json::from_str(&json)
                 .expect("Should be valid JSON");
-            
+
             // Verify required fields exist
             prop_assert!(parsed.get("level").is_some(), "JSON should contain 'level' field");
             prop_assert!(parsed.get("message").is_some(), "JSON should contain 'message' field");
             prop_assert!(parsed.get("timestamp").is_some(), "JSON should contain 'timestamp' field");
-            
+
             // Verify message content is preserved
             prop_assert_eq!(
                 parsed.get("message").and_then(|v| v.as_str()),
@@ -552,7 +553,7 @@ mod tests {
             timestamp: Utc::now(),
             duration_ms: Some(100),
         };
-        
+
         let json = serde_json::to_string(&entry).unwrap();
         assert!(json.contains("\"level\":\"error\""));
         assert!(json.contains("\"message\":\"test error\""));
@@ -567,7 +568,7 @@ mod tests {
             timestamp: Utc::now(),
             duration_ms: None,
         };
-        
+
         let json = serde_json::to_string(&entry).unwrap();
         // duration_ms should be skipped when None
         assert!(!json.contains("duration_ms"));

@@ -1,7 +1,5 @@
 //! Tests for io_uring, distributed computing, and deployment
 
-use std::path::Path;
-
 #[test]
 fn test_async_io() {
     use dx_js_runtime::io::AsyncIO;
@@ -125,7 +123,7 @@ fn test_node_selection() {
 
 #[test]
 fn test_deployment_config() {
-    use dx_js_runtime::deploy::{DeploymentConfig, OptimizationLevel};
+    use dx_js_runtime::deploy::DeploymentConfig;
     use std::path::PathBuf;
 
     let prod = DeploymentConfig::production(PathBuf::from("dist"));
@@ -145,7 +143,7 @@ fn test_bundler() {
     use std::path::PathBuf;
 
     let config = DeploymentConfig::development(PathBuf::from("test_output"));
-    let bundler = Bundler::new(config);
+    let _bundler = Bundler::new(config);
 
     // Bundler is ready to use
     assert!(true);

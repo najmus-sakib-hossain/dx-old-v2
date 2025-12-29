@@ -9,7 +9,7 @@
 //! **Validates: Requirements 3.2, 3.5, 3.6**
 
 use dx_crate_lint::models::{CargoToml, CrateInfo, CrateType};
-use dx_crate_lint::validators::{DocumentationValidator, ReadmeSection, BadgeType};
+use dx_crate_lint::validators::{BadgeType, DocumentationValidator, ReadmeSection};
 use proptest::prelude::*;
 use std::path::PathBuf;
 
@@ -21,24 +21,25 @@ fn package_name_strategy() -> impl Strategy<Value = String> {
 /// Strategy for generating file lists with various combinations
 fn file_list_strategy() -> impl Strategy<Value = Vec<String>> {
     let base_files = vec!["Cargo.toml".to_string(), "src/lib.rs".to_string()];
-    
+
     (
         proptest::bool::ANY, // has README
         proptest::bool::ANY, // has CHANGELOG
         proptest::bool::ANY, // has LICENSE
-    ).prop_map(move |(has_readme, has_changelog, has_license)| {
-        let mut files = base_files.clone();
-        if has_readme {
-            files.push("README.md".to_string());
-        }
-        if has_changelog {
-            files.push("CHANGELOG.md".to_string());
-        }
-        if has_license {
-            files.push("LICENSE".to_string());
-        }
-        files
-    })
+    )
+        .prop_map(move |(has_readme, has_changelog, has_license)| {
+            let mut files = base_files.clone();
+            if has_readme {
+                files.push("README.md".to_string());
+            }
+            if has_changelog {
+                files.push("CHANGELOG.md".to_string());
+            }
+            if has_license {
+                files.push("LICENSE".to_string());
+            }
+            files
+        })
 }
 
 /// Strategy for generating README content with various sections
@@ -51,59 +52,74 @@ fn readme_content_strategy() -> impl Strategy<Value = String> {
         proptest::bool::ANY, // has installation
         proptest::bool::ANY, // has usage
         proptest::bool::ANY, // has license
-    ).prop_map(|(has_title, has_badges, has_overview, has_features, has_installation, has_usage, has_license)| {
-        let mut content = String::new();
-        
-        if has_title {
-            content.push_str("# Test Crate\n\n");
-        }
-        
-        if has_badges {
-            content.push_str("[![crates.io](https://crates.io/crates/test)]\n");
-            content.push_str("[![docs.rs](https://docs.rs/test)]\n");
-            content.push_str("[![license](MIT)]\n\n");
-        }
-        
-        if has_overview {
-            content.push_str("## Overview\n\nThis is a test crate.\n\n");
-        }
-        
-        if has_features {
-            content.push_str("## Features\n\n- Feature 1\n- Feature 2\n\n");
-        }
-        
-        if has_installation {
-            content.push_str("## Installation\n\nAdd to Cargo.toml\n\n");
-        }
-        
-        if has_usage {
-            content.push_str("## Usage\n\n```rust\nuse test::*;\n```\n\n");
-        }
-        
-        if has_license {
-            content.push_str("## License\n\nMIT\n");
-        }
-        
-        content
-    })
+    )
+        .prop_map(
+            |(
+                has_title,
+                has_badges,
+                has_overview,
+                has_features,
+                has_installation,
+                has_usage,
+                has_license,
+            )| {
+                let mut content = String::new();
+
+                if has_title {
+                    content.push_str("# Test Crate\n\n");
+                }
+
+                if has_badges {
+                    content.push_str("[![crates.io](https://crates.io/crates/test)]\n");
+                    content.push_str("[![docs.rs](https://docs.rs/test)]\n");
+                    content.push_str("[![license](MIT)]\n\n");
+                }
+
+                if has_overview {
+                    content.push_str("## Overview\n\nThis is a test crate.\n\n");
+                }
+
+                if has_features {
+                    content.push_str("## Features\n\n- Feature 1\n- Feature 2\n\n");
+                }
+
+                if has_installation {
+                    content.push_str("## Installation\n\nAdd to Cargo.toml\n\n");
+                }
+
+                if has_usage {
+                    content.push_str("## Usage\n\n```rust\nuse test::*;\n```\n\n");
+                }
+
+                if has_license {
+                    content.push_str("## License\n\nMIT\n");
+                }
+
+                content
+            },
+        )
 }
 
 /// Helper to create a CrateInfo from name and files
 fn create_crate_info(name: &str, files: Vec<String>) -> CrateInfo {
-    let toml_content = format!(r#"
+    let toml_content = format!(
+        r#"
 [package]
 name = "{}"
 version = "0.1.0"
 description = "Test crate"
-"#, name);
-    
+"#,
+        name
+    );
+
     let cargo_toml = CargoToml::parse(&toml_content).unwrap();
     CrateInfo::new(
         name.to_string(),
         PathBuf::from(format!("crates/{}", name)),
         cargo_toml,
         CrateType::Library,
-    ).with_files(files.into_iter().map(PathBuf::from).collect())
+    )
+    .with_files(files.into_iter().map(PathBuf::from).collect())
 }
 
 proptest! {
@@ -116,11 +132,11 @@ proptest! {
     ) {
         let has_readme = files.iter().any(|f| f == "README.md");
         let has_changelog = files.iter().any(|f| f == "CHANGELOG.md");
-        
+
         let crate_info = create_crate_info(&name, files);
         let validator = DocumentationValidator::new();
         let violations = validator.validate_required_files(&crate_info);
-        
+
         // Check README violation
         let has_readme_violation = violations.iter().any(|v| v.id == "doc-readme-missing");
         prop_assert_eq!(
@@ -130,7 +146,7 @@ proptest! {
             has_readme,
             !has_readme_violation
         );
-        
+
         // Check CHANGELOG violation
         let has_changelog_violation = violations.iter().any(|v| v.id == "doc-changelog-missing");
         prop_assert_eq!(
@@ -153,7 +169,7 @@ proptest! {
         let crate_info = create_crate_info(&name, files);
         let validator = DocumentationValidator::new();
         let violations = validator.validate_required_files(&crate_info);
-        
+
         // All violations should have auto-fixable fixes
         for violation in &violations {
             prop_assert!(
@@ -181,20 +197,20 @@ proptest! {
         let crate_info = create_crate_info(&name, vec!["README.md".to_string()]);
         let validator = DocumentationValidator::new();
         let violations = validator.validate_readme_structure(&crate_info, &content);
-        
+
         let content_lower = content.to_lowercase();
-        
+
         // Check each section
         for section in ReadmeSection::all() {
             let section_present = section.detection_patterns()
                 .iter()
                 .any(|p| content_lower.contains(p));
-            
+
             let section_name = section.display_name().to_lowercase();
-            let has_violation = violations.iter().any(|v| 
+            let has_violation = violations.iter().any(|v|
                 v.id.contains(&section_name)
             );
-            
+
             prop_assert_eq!(
                 !section_present,
                 has_violation,
@@ -216,7 +232,7 @@ proptest! {
         has_license_badge in proptest::bool::ANY,
     ) {
         let mut content = String::from("# Test\n\n");
-        
+
         if has_crates_badge {
             content.push_str("[![crates.io](https://crates.io/crates/test)]\n");
         }
@@ -226,11 +242,11 @@ proptest! {
         if has_license_badge {
             content.push_str("[![license](MIT)]\n");
         }
-        
+
         let crate_info = create_crate_info(&name, vec!["README.md".to_string()]);
         let validator = DocumentationValidator::new();
         let violations = validator.validate_readme_badges(&crate_info, &content);
-        
+
         // Check crates.io badge
         let has_crates_violation = violations.iter().any(|v| v.id.contains("crates-io"));
         prop_assert_eq!(
@@ -238,7 +254,7 @@ proptest! {
             has_crates_violation,
             "crates.io badge presence should match violation absence"
         );
-        
+
         // Check docs.rs badge
         let has_docs_violation = violations.iter().any(|v| v.id.contains("docs-rs"));
         prop_assert_eq!(
@@ -246,7 +262,7 @@ proptest! {
             has_docs_violation,
             "docs.rs badge presence should match violation absence"
         );
-        
+
         // Check license badge
         let has_license_violation = violations.iter().any(|v| v.id.contains("license"));
         prop_assert_eq!(
@@ -294,13 +310,13 @@ use test::*;
 
 MIT OR Apache-2.0
 "#;
-    
+
     let crate_info = create_crate_info("test-crate", vec!["README.md".to_string()]);
     let validator = DocumentationValidator::new();
-    
+
     let section_violations = validator.validate_readme_structure(&crate_info, complete_readme);
     let badge_violations = validator.validate_readme_badges(&crate_info, complete_readme);
-    
+
     assert!(
         section_violations.is_empty(),
         "Expected no section violations, got: {:?}",
@@ -317,14 +333,14 @@ MIT OR Apache-2.0
 #[test]
 fn test_missing_sections_detected() {
     let minimal_readme = "# Test\n\nSome content.";
-    
+
     let crate_info = create_crate_info("test-crate", vec!["README.md".to_string()]);
     let validator = DocumentationValidator::new();
     let violations = validator.validate_readme_structure(&crate_info, minimal_readme);
-    
+
     // Should have violations for missing sections
     assert!(!violations.is_empty(), "Expected violations for minimal README");
-    
+
     // Should detect missing overview, features, installation, usage, license
     let violation_ids: Vec<_> = violations.iter().map(|v| v.id.as_str()).collect();
     assert!(violation_ids.iter().any(|id| id.contains("overview")));
@@ -350,20 +366,18 @@ fn test_section_detection_patterns() {
         ("## License", ReadmeSection::License),
         ("Licensed under MIT", ReadmeSection::License),
     ];
-    
+
     for (content, expected_section) in readme_variants {
         let full_content = format!("# Test\n\n{}\n\nContent here.", content);
         let content_lower = full_content.to_lowercase();
-        
-        let detected = expected_section.detection_patterns()
-            .iter()
-            .any(|p| content_lower.contains(p));
-        
+
+        let detected =
+            expected_section.detection_patterns().iter().any(|p| content_lower.contains(p));
+
         assert!(
             detected,
             "Section {:?} should be detected in content: {}",
-            expected_section,
-            content
+            expected_section, content
         );
     }
 }
@@ -379,19 +393,17 @@ fn test_badge_detection_patterns() {
         ("[![license](url)]", BadgeType::License),
         ("![License](url)", BadgeType::License),
     ];
-    
+
     for (content, expected_badge) in badge_variants {
         let content_lower = content.to_lowercase();
-        
-        let detected = expected_badge.detection_patterns()
-            .iter()
-            .any(|p| content_lower.contains(p));
-        
+
+        let detected =
+            expected_badge.detection_patterns().iter().any(|p| content_lower.contains(p));
+
         assert!(
             detected,
             "Badge {:?} should be detected in content: {}",
-            expected_badge,
-            content
+            expected_badge, content
         );
     }
 }

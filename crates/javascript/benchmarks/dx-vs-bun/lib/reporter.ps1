@@ -101,6 +101,19 @@ function New-MarkdownReport {
     [void]$sb.AppendLine("- (ns) indicates result is not statistically significant")
     [void]$sb.AppendLine("")
     
+    # Recommendations
+    if ($Results.summary) {
+        $recommendations = Get-Recommendations -Summary $Results.summary
+        if ($recommendations.Count -gt 0) {
+            [void]$sb.AppendLine("## Recommendations")
+            [void]$sb.AppendLine("")
+            foreach ($rec in $recommendations) {
+                [void]$sb.AppendLine("- $rec")
+            }
+            [void]$sb.AppendLine("")
+        }
+    }
+    
     # Write to file
     $sb.ToString() | Out-File -FilePath $OutputPath -Encoding utf8
     
@@ -246,6 +259,8 @@ function New-Summary {
         $suiteBunWins = 0
         $suiteTies = 0
         $suiteSpeedups = @()
+        $suiteDxTotal = 0
+        $suiteBunTotal = 0
         
         foreach ($bench in $suite.benchmarks) {
             $totalBenchmarks++
@@ -253,6 +268,12 @@ function New-Summary {
                 "dx" { $dxWins++; $suiteDxWins++; $suiteSpeedups += $bench.speedup }
                 "bun" { $bunWins++; $suiteBunWins++; $suiteSpeedups += $bench.speedup }
                 default { $ties++; $suiteTies++ }
+            }
+            
+            # Accumulate totals for percentage calculation
+            if ($bench.dx -and $bench.dx.stats -and $bench.bun -and $bench.bun.stats) {
+                $suiteDxTotal += $bench.dx.stats.mean
+                $suiteBunTotal += $bench.bun.stats.mean
             }
         }
         
@@ -265,10 +286,21 @@ function New-Summary {
             ($suiteSpeedups | Measure-Object -Average).Average
         } else { 1.0 }
         
+        # Calculate percentage difference
+        $percentDiff = 0
+        if ($suiteDxTotal -gt 0 -and $suiteBunTotal -gt 0) {
+            $diff = [math]::Abs($suiteDxTotal - $suiteBunTotal)
+            $percentDiff = ($diff / [math]::Max($suiteDxTotal, $suiteBunTotal)) * 100
+        }
+        
         $categories += @{
             name = $suite.name
             winner = $suiteWinner
             speedup = [math]::Round($avgSpeedup, 2)
+            dxWins = $suiteDxWins
+            bunWins = $suiteBunWins
+            ties = $suiteTies
+            percentDiff = [math]::Round($percentDiff, 1)
         }
     }
     
@@ -277,15 +309,80 @@ function New-Summary {
     if ($dxWins -gt $bunWins) { $overallWinner = "dx" }
     elseif ($bunWins -gt $dxWins) { $overallWinner = "bun" }
     
+    # Calculate overall percentage
+    $dxWinPercent = if ($totalBenchmarks -gt 0) { [math]::Round(($dxWins / $totalBenchmarks) * 100, 1) } else { 0 }
+    $bunWinPercent = if ($totalBenchmarks -gt 0) { [math]::Round(($bunWins / $totalBenchmarks) * 100, 1) } else { 0 }
+    
     return @{
         totalBenchmarks = $totalBenchmarks
         dxWins = $dxWins
         bunWins = $bunWins
         ties = $ties
         overallWinner = $overallWinner
+        dxWinPercent = $dxWinPercent
+        bunWinPercent = $bunWinPercent
         categories = $categories
     }
 }
 
+<#
+.SYNOPSIS
+    Generate recommendations based on benchmark results.
+.PARAMETER Summary
+    Summary hashtable from New-Summary.
+#>
+function Get-Recommendations {
+    param(
+        [Parameter(Mandatory = $true)]
+        [hashtable]$Summary
+    )
+    
+    $recommendations = @()
+    
+    # Overall recommendation
+    if ($Summary.overallWinner -eq "dx") {
+        $recommendations += "**Overall**: DX is the faster toolchain, winning $($Summary.dxWinPercent)% of benchmarks."
+    } elseif ($Summary.overallWinner -eq "bun") {
+        $recommendations += "**Overall**: Bun is the faster toolchain, winning $($Summary.bunWinPercent)% of benchmarks."
+    } else {
+        $recommendations += "**Overall**: Both toolchains perform similarly across benchmarks."
+    }
+    
+    # Category-specific recommendations
+    foreach ($cat in $Summary.categories) {
+        $catName = $cat.name
+        $winner = $cat.winner
+        $speedup = $cat.speedup
+        $percentDiff = $cat.percentDiff
+        
+        if ($winner -eq "dx" -and $speedup -gt 1.5) {
+            $recommendations += "**$catName**: DX excels here with ${speedup}x speedup ($percentDiff% faster). Recommended for this use case."
+        } elseif ($winner -eq "bun" -and $speedup -gt 1.5) {
+            $recommendations += "**$catName**: Bun excels here with ${speedup}x speedup ($percentDiff% faster). Consider Bun for this use case."
+        } elseif ($winner -eq "tie" -or $speedup -lt 1.2) {
+            $recommendations += "**$catName**: Both tools perform similarly. Choose based on other factors."
+        }
+    }
+    
+    # Use case recommendations
+    $runtimeCat = $Summary.categories | Where-Object { $_.name -eq "Runtime" }
+    $pkgCat = $Summary.categories | Where-Object { $_.name -eq "Package Manager" }
+    $testCat = $Summary.categories | Where-Object { $_.name -eq "Test Runner" }
+    
+    if ($runtimeCat -and $runtimeCat.winner -eq "dx" -and $runtimeCat.speedup -gt 1.3) {
+        $recommendations += "**For compute-intensive tasks**: DX runtime offers better performance."
+    }
+    
+    if ($pkgCat -and $pkgCat.winner -eq "dx" -and $pkgCat.speedup -gt 1.3) {
+        $recommendations += "**For CI/CD pipelines**: DX package manager can reduce install times."
+    }
+    
+    if ($testCat -and $testCat.winner -eq "dx" -and $testCat.speedup -gt 1.3) {
+        $recommendations += "**For test-heavy workflows**: DX test runner provides faster feedback."
+    }
+    
+    return $recommendations
+}
+
 # Export functions
-Export-ModuleMember -Function New-MarkdownReport, New-JsonReport, New-AsciiChart, New-Summary, Format-Measurement
+Export-ModuleMember -Function New-MarkdownReport, New-JsonReport, New-AsciiChart, New-Summary, Format-Measurement, Get-Recommendations

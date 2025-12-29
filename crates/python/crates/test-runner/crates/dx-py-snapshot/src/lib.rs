@@ -133,6 +133,7 @@ impl SnapshotIndex {
     }
 
     /// Get snapshot file path for a test
+    #[allow(dead_code)]
     fn snapshot_path(&self, test_id: TestId) -> PathBuf {
         self.snapshot_dir.join(format!("{:016x}.snap", test_id.0))
     }

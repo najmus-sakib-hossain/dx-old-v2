@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::crdt::Operation;
 use crate::storage::{Database, OperationLog};
-use crate::sync::{remote::connect_peer, SyncManager};
+use crate::sync::{SyncManager, remote::connect_peer};
 
 /// Rapid change notification - ultra-fast (<35µs typical, 1-2µs best case)
 #[derive(Debug, Clone)]

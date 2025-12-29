@@ -202,7 +202,13 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     let val = &data[offset..offset + val_len];
                     offset += val_len;
 
-                    host_set_attr(node_id, key.as_ptr(), key_len as u32, val.as_ptr(), val_len as u32);
+                    host_set_attr(
+                        node_id,
+                        key.as_ptr(),
+                        key_len as u32,
+                        val.as_ptr(),
+                        val_len as u32,
+                    );
                 }
 
                 OP_CLASS_TOGGLE => {
@@ -258,7 +264,8 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                 }
             }
         }
-    }    0
+    }
+    0
 }
 
 /// Event dispatcher (called by JS)

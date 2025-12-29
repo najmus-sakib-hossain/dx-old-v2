@@ -14,6 +14,7 @@ pub struct TestFilter {
     /// Original pattern string
     pattern: String,
     /// Whether this is a regex pattern (starts with ^)
+    #[allow(dead_code)]
     is_regex: bool,
 }
 
@@ -59,6 +60,7 @@ impl TestFilter {
     }
 
     /// Get the original pattern string
+    #[allow(dead_code)]
     pub fn pattern(&self) -> &str {
         &self.pattern
     }
@@ -156,11 +158,11 @@ mod prop_tests {
     use super::*;
     use proptest::prelude::*;
 
-    /// Feature: dx-py-test-runner, Property 18: Test Pattern Filtering
-    /// Validates: Requirements 8.3
-    ///
-    /// For any test pattern and set of test cases, the filtered results
-    /// SHALL contain exactly those tests whose names match the pattern.
+    // Feature: dx-py-test-runner, Property 18: Test Pattern Filtering
+    // Validates: Requirements 8.3
+    //
+    // For any test pattern and set of test cases, the filtered results
+    // SHALL contain exactly those tests whose names match the pattern.
     proptest! {
         #[test]
         fn prop_pattern_filtering(

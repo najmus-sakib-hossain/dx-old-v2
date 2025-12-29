@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{broadcast, mpsc, RwLock};
+use tokio::sync::{RwLock, broadcast, mpsc};
 
 // ============================================================================
 // LSP MESSAGE TYPES
@@ -274,13 +274,8 @@ impl LspBridge {
                         let incoming_tx_clone = incoming_tx.clone();
 
                         tokio::spawn(async move {
-                            if let Err(e) = Self::handle_client(
-                                client_id,
-                                stream,
-                                rx,
-                                incoming_tx_clone,
-                            )
-                            .await
+                            if let Err(e) =
+                                Self::handle_client(client_id, stream, rx, incoming_tx_clone).await
                             {
                                 eprintln!("Client {} error: {}", client_id, e);
                             }
@@ -376,11 +371,8 @@ impl LspBridge {
 
     /// Notify tool started
     pub async fn notify_tool_started(&self, tool: &str) {
-        self.broadcast(LspNotification::new(
-            "dx/toolStarted",
-            serde_json::json!({ "tool": tool }),
-        ))
-        .await;
+        self.broadcast(LspNotification::new("dx/toolStarted", serde_json::json!({ "tool": tool })))
+            .await;
     }
 
     /// Notify tool completed

@@ -315,7 +315,6 @@ proptest! {
     }
 }
 
-
 // ============================================================
 // Property 5: Nested Section Merging
 // For any set of nested sections sharing a parent, parsing SHALL
@@ -409,7 +408,6 @@ proptest! {
     }
 }
 
-
 // ============================================================
 // Property 8: Round-Trip Consistency
 // For any valid Human V3 document, parsing then serializing to LLM format
@@ -417,8 +415,8 @@ proptest! {
 // **Validates: Requirements 7.1, 7.2, 7.3**
 // ============================================================
 
-use super::serializer::LlmSerializer;
 use super::parser::LlmParser;
+use super::serializer::LlmSerializer;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -572,7 +570,6 @@ proptest! {
         );
     }
 }
-
 
 // ============================================================
 // Property 9: Format Detection and Passthrough

@@ -134,7 +134,8 @@ pub fn detect_format(input: &[u8]) -> FormatType {
         }
 
         // Check for DXM-specific syntax
-        if text.contains("#:") || text.contains("#t(") || text.contains("#!") || text.contains("#?") {
+        if text.contains("#:") || text.contains("#t(") || text.contains("#!") || text.contains("#?")
+        {
             return FormatType::Llm;
         }
     }
@@ -150,13 +151,13 @@ pub fn auto_parse(input: &[u8]) -> ConvertResult<DxmDocument> {
             Ok(reader.read_document()?)
         }
         FormatType::Llm => {
-            let text = std::str::from_utf8(input)
-                .map_err(|e| ConvertError::InvalidUtf8(e.to_string()))?;
+            let text =
+                std::str::from_utf8(input).map_err(|e| ConvertError::InvalidUtf8(e.to_string()))?;
             DxmParser::parse(text).map_err(|e| ConvertError::ParseError(e.to_string()))
         }
         FormatType::Human => {
-            let text = std::str::from_utf8(input)
-                .map_err(|e| ConvertError::InvalidUtf8(e.to_string()))?;
+            let text =
+                std::str::from_utf8(input).map_err(|e| ConvertError::InvalidUtf8(e.to_string()))?;
             HumanParser::parse(text).map_err(|e| ConvertError::ParseError(e.to_string()))
         }
         FormatType::Unknown => Err(ConvertError::UnknownFormat),

@@ -78,7 +78,6 @@ impl LlmSerializer {
         output.trim_end().to_string()
     }
 
-
     /// Find repeated strings for reference optimization
     ///
     /// Returns a map of reference keys to values for strings that appear
@@ -148,7 +147,7 @@ impl LlmSerializer {
     }
 
     /// Serialize context section as root-level key-value pairs
-    /// 
+    ///
     /// Unlike the old format that used `#c:key|val;key|val`, the new format
     /// outputs root-level key-value pairs without any prefix, matching Human V3:
     /// ```text
@@ -192,26 +191,19 @@ impl LlmSerializer {
         let mut output = String::new();
 
         // Serialize schema
-        let compressed_schema: Vec<String> = section
-            .schema
-            .iter()
-            .map(|col| self.abbrev.compress(col))
-            .collect();
+        let compressed_schema: Vec<String> =
+            section.schema.iter().map(|col| self.abbrev.compress(col)).collect();
         output.push_str(&format!("#{}({})\n", id, compressed_schema.join("|")));
 
         // Serialize rows
         for row in &section.rows {
-            let values: Vec<String> = row
-                .iter()
-                .map(|v| self.serialize_value(v, refs))
-                .collect();
+            let values: Vec<String> = row.iter().map(|v| self.serialize_value(v, refs)).collect();
             output.push_str(&values.join("|"));
             output.push('\n');
         }
 
         output
     }
-
 
     /// Serialize a single value
     fn serialize_value(&self, value: &DxLlmValue, refs: &HashMap<String, String>) -> String {
@@ -237,10 +229,8 @@ impl LlmSerializer {
                 s.clone()
             }
             DxLlmValue::Arr(items) => {
-                let serialized: Vec<String> = items
-                    .iter()
-                    .map(|item| self.serialize_value(item, refs))
-                    .collect();
+                let serialized: Vec<String> =
+                    items.iter().map(|item| self.serialize_value(item, refs)).collect();
                 format!("*{}", serialized.join(","))
             }
         }
@@ -311,7 +301,8 @@ mod tests {
         let serializer = LlmSerializer::new();
         let mut doc = DxDocument::new();
 
-        let mut section = DxSection::new(vec!["id".to_string(), "name".to_string(), "active".to_string()]);
+        let mut section =
+            DxSection::new(vec!["id".to_string(), "name".to_string(), "active".to_string()]);
         section.rows.push(vec![
             DxLlmValue::Num(1.0),
             DxLlmValue::Str("Alpha".to_string()),
@@ -354,10 +345,7 @@ mod tests {
         doc.refs.insert("A".to_string(), "Shared Value".to_string());
 
         let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Ref("A".to_string()),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("A".to_string())]);
         doc.sections.insert('d', section);
 
         let output = serializer.serialize(&doc);

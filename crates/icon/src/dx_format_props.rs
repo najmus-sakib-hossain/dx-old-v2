@@ -2,16 +2,13 @@
 //!
 //! These tests validate the correctness properties defined in the design document.
 
-use proptest::prelude::*;
-use crate::dx_format::{
-    iconset_to_llm, llm_to_iconset, iconset_to_machine, machine_to_iconset,
-};
+use crate::dx_format::{iconset_to_llm, iconset_to_machine, llm_to_iconset, machine_to_iconset};
 use crate::model::{Icon, IconSet, IconSetInfo};
+use proptest::prelude::*;
 
 /// Strategy for generating valid icon IDs (alphanumeric with hyphens)
 fn icon_id_strategy() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9-]{0,20}[a-z0-9]?"
-        .prop_filter("ID must not be empty", |s| !s.is_empty())
+    "[a-z][a-z0-9-]{0,20}[a-z0-9]?".prop_filter("ID must not be empty", |s| !s.is_empty())
 }
 
 /// Strategy for generating SVG body content
@@ -61,17 +58,15 @@ fn icon_set_info_strategy() -> impl Strategy<Value = IconSetInfo> {
         prop::option::of("[A-Za-z ]{1,15}"),
         any::<bool>(),
     )
-        .prop_map(|(name, total, version, height, category, palette)| {
-            IconSetInfo {
-                name,
-                total,
-                version,
-                author: None,
-                license: None,
-                height,
-                category,
-                palette,
-            }
+        .prop_map(|(name, total, version, height, category, palette)| IconSetInfo {
+            name,
+            total,
+            version,
+            author: None,
+            license: None,
+            height,
+            category,
+            palette,
         })
 }
 
@@ -88,7 +83,11 @@ fn icon_set_strategy() -> impl Strategy<Value = IconSet> {
                 icon.id = format!("{}-{}", icon.id, i);
             }
             info.total = icons.len() as u32;
-            IconSet { prefix, info, icons }
+            IconSet {
+                prefix,
+                info,
+                icons,
+            }
         })
 }
 
@@ -161,7 +160,7 @@ proptest! {
 // ============================================================================
 
 use crate::dx_format::{
-    registry_to_llm, llm_to_registry, registry_to_machine, machine_to_registry,
+    llm_to_registry, machine_to_registry, registry_to_llm, registry_to_machine,
 };
 use crate::model::{IconRegistry, RegistryEntry};
 
@@ -169,10 +168,10 @@ use crate::model::{IconRegistry, RegistryEntry};
 fn registry_entry_strategy() -> impl Strategy<Value = RegistryEntry> {
     (
         "[a-z][a-z0-9-]{1,10}",
-        "[A-Za-z][A-Za-z ]{0,19}",  // Name must start with a letter
+        "[A-Za-z][A-Za-z ]{0,19}", // Name must start with a letter
         0u32..1000,
         prop::option::of("[0-9]\\.[0-9]\\.[0-9]"),
-        prop::option::of("[A-Za-z][A-Za-z ]{0,14}"),  // Category must start with a letter
+        prop::option::of("[A-Za-z][A-Za-z ]{0,14}"), // Category must start with a letter
     )
         .prop_map(|(prefix, name, total, version, category)| RegistryEntry {
             prefix,
@@ -185,16 +184,15 @@ fn registry_entry_strategy() -> impl Strategy<Value = RegistryEntry> {
 
 /// Strategy for generating IconRegistry
 fn registry_strategy() -> impl Strategy<Value = IconRegistry> {
-    prop::collection::vec(registry_entry_strategy(), 1..5)
-        .prop_map(|sets| {
-            let total_icons = sets.iter().map(|s| s.total).sum();
-            let total_sets = sets.len() as u32;
-            IconRegistry {
-                sets,
-                total_icons,
-                total_sets,
-            }
-        })
+    prop::collection::vec(registry_entry_strategy(), 1..5).prop_map(|sets| {
+        let total_icons = sets.iter().map(|s| s.total).sum();
+        let total_sets = sets.len() as u32;
+        IconRegistry {
+            sets,
+            total_icons,
+            total_sets,
+        }
+    })
 }
 
 proptest! {
@@ -239,7 +237,6 @@ proptest! {
     }
 }
 
-
 // ============================================================================
 // Property 3: Size Reduction Test
 // ============================================================================
@@ -251,7 +248,7 @@ proptest! {
     /// *For any* icon set, the DX LLM format output size SHALL be smaller than
     /// the equivalent JSON representation.
     /// **Validates: Requirements 2.3**
-    /// 
+    ///
     /// Note: The requirement states "at least 50% smaller" but this is for real-world
     /// icon sets with many icons. For small generated test sets, we verify that
     /// DX format is at least not larger than JSON (size reduction >= 0%).
@@ -260,11 +257,11 @@ proptest! {
         // Serialize to JSON
         let json = serde_json::to_string(&iconset).expect("JSON serialization should succeed");
         let json_size = json.len();
-        
+
         // Serialize to DX LLM format
         let llm = iconset_to_llm(&iconset);
         let llm_size = llm.len();
-        
+
         // DX format should be smaller or equal to JSON
         // For small test sets, we just verify it's not significantly larger
         // Real-world icon sets show 5-25% reduction
@@ -283,11 +280,11 @@ proptest! {
         // Serialize to JSON
         let json = serde_json::to_string(&iconset).expect("JSON serialization should succeed");
         let json_size = json.len();
-        
+
         // Serialize to DX Machine format
         let machine = iconset_to_machine(&iconset);
         let machine_size = machine.len();
-        
+
         // Machine format should be reasonably compact
         // Binary format may be larger for small sets due to header overhead
         // but should be smaller for larger real-world sets
@@ -314,13 +311,14 @@ fn test_realistic_size_reduction() {
             id: format!("icon-{}", i),
             body: format!(
                 r#"<path fill="currentColor" d="M{} {}v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>"#,
-                i % 24, (i * 2) % 24
+                i % 24,
+                (i * 2) % 24
             ),
             width: Some(24),
             height: Some(24),
         });
     }
-    
+
     let iconset = IconSet {
         prefix: "test-icons".to_string(),
         info: IconSetInfo {
@@ -335,26 +333,27 @@ fn test_realistic_size_reduction() {
         },
         icons,
     };
-    
+
     // Serialize to JSON
     let json = serde_json::to_string(&iconset).expect("JSON serialization should succeed");
     let json_size = json.len();
-    
+
     // Serialize to DX LLM format
     let llm = iconset_to_llm(&iconset);
     let llm_size = llm.len();
-    
+
     // Calculate reduction percentage
     let reduction = ((json_size as f64 - llm_size as f64) / json_size as f64) * 100.0;
-    
+
     println!("JSON size: {} bytes", json_size);
     println!("DX LLM size: {} bytes", llm_size);
     println!("Size reduction: {:.1}%", reduction);
-    
+
     // For a realistic icon set, we expect some size reduction
     assert!(
         llm_size < json_size,
         "DX LLM format ({} bytes) should be smaller than JSON ({} bytes) for realistic icon sets",
-        llm_size, json_size
+        llm_size,
+        json_size
     );
 }

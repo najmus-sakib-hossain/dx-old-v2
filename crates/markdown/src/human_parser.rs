@@ -55,7 +55,6 @@ impl<'a> HumanParser<'a> {
         parser.parse_document()
     }
 
-
     /// Parse the entire document.
     fn parse_document(&mut self) -> ParseResult<DxmDocument> {
         let mut doc = DxmDocument::default();
@@ -95,7 +94,11 @@ impl<'a> HumanParser<'a> {
         while !self.is_eof() && !self.peek_str("[") && !self.is_content_start() {
             self.skip_whitespace_inline();
 
-            if self.is_eof() || self.peek_str("[") || self.is_content_start() || self.peek() == Some('\n') {
+            if self.is_eof()
+                || self.peek_str("[")
+                || self.is_content_start()
+                || self.peek() == Some('\n')
+            {
                 if self.peek() == Some('\n') {
                     self.advance();
                 }
@@ -178,7 +181,6 @@ impl<'a> HumanParser<'a> {
             || self.peek() == Some('┌') // Unicode table start
             || self.peek().map(|c| c.is_ascii_digit()).unwrap_or(false)
     }
-
 
     /// Parse a single block element.
     fn parse_block(&mut self) -> ParseResult<Option<DxmNode>> {
@@ -278,7 +280,6 @@ impl<'a> HumanParser<'a> {
             (s.to_string(), None)
         }
     }
-
 
     /// Parse a semantic block (> [!TYPE] content).
     fn parse_semantic_block(&mut self) -> ParseResult<DxmNode> {
@@ -382,7 +383,6 @@ impl<'a> HumanParser<'a> {
             priority: None,
         }))
     }
-
 
     /// Parse a Unicode box-drawing table.
     fn parse_unicode_table(&mut self) -> ParseResult<DxmNode> {
@@ -515,7 +515,6 @@ impl<'a> HumanParser<'a> {
         Ok(DxmNode::Table(TableNode { schema, rows }))
     }
 
-
     /// Parse a list (ordered or unordered).
     fn parse_list(&mut self, ordered: bool) -> ParseResult<DxmNode> {
         let mut items = Vec::new();
@@ -560,7 +559,11 @@ impl<'a> HumanParser<'a> {
             i += 1;
         }
 
-        i > self.pos && i < bytes.len() && bytes[i] == b'.' && i + 1 < bytes.len() && bytes[i + 1] == b' '
+        i > self.pos
+            && i < bytes.len()
+            && bytes[i] == b'.'
+            && i + 1 < bytes.len()
+            && bytes[i + 1] == b' '
     }
 
     /// Parse a paragraph.
@@ -631,7 +634,6 @@ impl<'a> HumanParser<'a> {
         false
     }
 
-
     /// Parse inline content from a string.
     fn parse_inline_content(&mut self, s: &str) -> ParseResult<Vec<InlineNode>> {
         let mut nodes = Vec::new();
@@ -648,10 +650,7 @@ impl<'a> HumanParser<'a> {
                     nodes.push(InlineNode::Text(std::mem::take(&mut current_text)));
                 }
                 i += 2; // skip [^
-                let key: String = chars[i..]
-                    .iter()
-                    .take_while(|c| **c != ']')
-                    .collect();
+                let key: String = chars[i..].iter().take_while(|c| **c != ']').collect();
                 i += key.len();
                 if i < chars.len() && chars[i] == ']' {
                     i += 1; // skip ]
@@ -822,7 +821,6 @@ impl<'a> HumanParser<'a> {
         chars[pos..pos + s_chars.len()] == s_chars[..]
     }
 
-
     // ========================================================================
     // Low-level Scanner Methods
     // ========================================================================
@@ -849,11 +847,7 @@ impl<'a> HumanParser<'a> {
 
     /// Peek at the current line without advancing.
     fn peek_line(&self) -> String {
-        self.input[self.pos..]
-            .lines()
-            .next()
-            .unwrap_or("")
-            .to_string()
+        self.input[self.pos..].lines().next().unwrap_or("").to_string()
     }
 
     /// Advance by one character.
@@ -1051,7 +1045,8 @@ mod tests {
 
     #[test]
     fn test_parse_unicode_table() {
-        let input = "┌─────┬───────┐\n│ id  │ name  │\n├─────┼───────┤\n│ 1   │ Alice │\n└─────┴───────┘";
+        let input =
+            "┌─────┬───────┐\n│ id  │ name  │\n├─────┼───────┤\n│ 1   │ Alice │\n└─────┴───────┘";
         let doc = HumanParser::parse(input).unwrap();
 
         assert_eq!(doc.nodes.len(), 1);

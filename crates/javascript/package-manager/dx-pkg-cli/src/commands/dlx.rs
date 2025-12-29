@@ -167,6 +167,7 @@ fn get_dlx_cache_dir() -> Result<PathBuf> {
 }
 
 /// Clear the dlx cache
+#[allow(dead_code)]
 pub async fn clear_cache(verbose: bool) -> Result<()> {
     let cache_dir = get_dlx_cache_dir()?;
 

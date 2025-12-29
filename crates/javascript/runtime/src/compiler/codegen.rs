@@ -49,7 +49,12 @@ impl CompiledModule {
             // The entry function returns f64
             let func: extern "C" fn() -> f64 = unsafe { std::mem::transmute(entry) };
             let result = func();
-            Ok(Value::Number(result))
+            // NaN represents undefined in our JIT
+            if result.is_nan() {
+                Ok(Value::Undefined)
+            } else {
+                Ok(Value::Number(result))
+            }
         } else {
             Ok(Value::Undefined)
         }
@@ -63,8 +68,53 @@ impl CompiledModule {
 }
 
 // Built-in function implementations (extern "C" for FFI)
+
+/// String tag constant - strings are encoded as negative numbers
+/// The actual string ID is stored as: -(id + STRING_TAG_OFFSET)
+const STRING_TAG_OFFSET: f64 = 1_000_000.0;
+
+/// Check if a value is a tagged string ID
+fn is_string_id(value: f64) -> bool {
+    value < -STRING_TAG_OFFSET + 1.0 && value.fract() == 0.0
+}
+
+/// Decode a string ID from a tagged value
+fn decode_string_id(value: f64) -> u64 {
+    (-(value + STRING_TAG_OFFSET)) as u64
+}
+
+/// Encode a string ID as a tagged value
+fn encode_string_id(id: u64) -> f64 {
+    -(id as f64 + STRING_TAG_OFFSET)
+}
+
+/// Allocate a string in the runtime heap (called from generated code)
+extern "C" fn builtin_allocate_string(ptr: *const u8, len: usize) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // Safety: ptr and len come from Rust string data passed during compilation
+    let s = unsafe {
+        let slice = std::slice::from_raw_parts(ptr, len);
+        String::from_utf8_lossy(slice).into_owned()
+    };
+    
+    let id = heap.allocate_string(s);
+    encode_string_id(id)
+}
+
 extern "C" fn builtin_console_log(value: f64) -> f64 {
-    if value.is_nan() {
+    // Check if this is a string ID
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        if let Some(s) = heap.get_string(string_id) {
+            println!("{}", s);
+        } else {
+            println!("undefined");
+        }
+    } else if value.is_nan() {
         println!("undefined");
     } else if value.is_infinite() {
         if value > 0.0 {
@@ -167,6 +217,8 @@ struct RuntimeHeap {
     generators: HashMap<u64, GeneratorData>,
     /// Promise storage: promise_id -> promise state
     promises: HashMap<u64, PromiseData>,
+    /// String storage: string_id -> string value
+    strings: HashMap<u64, String>,
     /// Next available ID
     next_id: u64,
 }
@@ -215,8 +267,20 @@ impl RuntimeHeap {
             objects: HashMap::new(),
             generators: HashMap::new(),
             promises: HashMap::new(),
+            strings: HashMap::new(),
             next_id: 1,
         }
+    }
+
+    fn allocate_string(&mut self, s: String) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.strings.insert(id, s);
+        id
+    }
+
+    fn get_string(&self, id: u64) -> Option<&String> {
+        self.strings.get(&id)
     }
 
     fn allocate_closure(
@@ -1141,9 +1205,13 @@ impl CodeGenerator {
                     }
                     Constant::F64(n) => builder.ins().f64const(*n),
                     Constant::Bool(b) => builder.ins().f64const(if *b { 1.0 } else { 0.0 }),
-                    Constant::String(_) => {
-                        // Strings represented as NaN for now
-                        builder.ins().f64const(f64::NAN)
+                    Constant::String(s) => {
+                        // Allocate string in runtime heap and return tagged ID
+                        let heap = get_runtime_heap_lock();
+                        let mut heap = heap.lock().unwrap();
+                        let id = heap.allocate_string(s.clone());
+                        let tagged_id = encode_string_id(id);
+                        builder.ins().f64const(tagged_id)
                     }
                     Constant::Null => builder.ins().f64const(0.0),
                     Constant::Undefined => builder.ins().f64const(f64::NAN),

@@ -68,7 +68,10 @@ pub struct IslandSlot {
 impl IslandSlot {
     /// Create a new island slot
     pub const fn new(slot_id: u16, island_type: IslandType) -> Self {
-        Self { slot_id, island_type }
+        Self {
+            slot_id,
+            island_type,
+        }
     }
 
     /// Serialize to bytes
@@ -148,9 +151,7 @@ impl IslandActivation {
 
     /// Get list of active island IDs
     pub fn active_islands(&self) -> Vec<u8> {
-        (0..MAX_ISLANDS as u8)
-            .filter(|&n| self.is_active(n))
-            .collect()
+        (0..MAX_ISLANDS as u8).filter(|&n| self.is_active(n)).collect()
     }
 
     /// Check if any islands are active
@@ -234,7 +235,7 @@ impl BinaryPage {
         let chunk_name = slot.island_type.chunk_name();
 
         self.activation.activate(island_id);
-        
+
         if !self.is_chunk_loaded(island_id) {
             self.mark_chunk_loaded(island_id);
             Some(chunk_name)
@@ -270,7 +271,9 @@ pub struct IslandLoader {
 impl IslandLoader {
     /// Create a new loader
     pub fn new() -> Self {
-        Self { loaded: [false; 256] }
+        Self {
+            loaded: [false; 256],
+        }
     }
 
     /// Check if island type is loaded
@@ -314,14 +317,14 @@ mod tests {
     #[test]
     fn test_island_activation_basic() {
         let mut activation = IslandActivation::new();
-        
+
         assert!(!activation.is_active(0));
         assert!(!activation.is_active(5));
-        
+
         activation.activate(5);
         assert!(activation.is_active(5));
         assert!(!activation.is_active(0));
-        
+
         activation.deactivate(5);
         assert!(!activation.is_active(5));
     }
@@ -329,11 +332,11 @@ mod tests {
     #[test]
     fn test_island_activation_multiple() {
         let mut activation = IslandActivation::new();
-        
+
         activation.activate(0);
         activation.activate(10);
         activation.activate(63);
-        
+
         assert_eq!(activation.count_active(), 3);
         assert!(activation.is_active(0));
         assert!(activation.is_active(10));
@@ -344,10 +347,10 @@ mod tests {
     #[test]
     fn test_island_activation_toggle() {
         let mut activation = IslandActivation::new();
-        
+
         activation.toggle(5);
         assert!(activation.is_active(5));
-        
+
         activation.toggle(5);
         assert!(!activation.is_active(5));
     }
@@ -357,7 +360,7 @@ mod tests {
         let slot = IslandSlot::new(42, IslandType::Form);
         let bytes = slot.to_bytes();
         let restored = IslandSlot::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(slot, restored);
     }
 
@@ -366,14 +369,14 @@ mod tests {
         let mut page = BinaryPage::new(1, vec![1, 2, 3]);
         page.add_island(0, IslandType::Counter);
         page.add_island(1, IslandType::Form);
-        
+
         assert_eq!(page.island_count(), 2);
         assert!(!page.is_island_active(0));
-        
+
         let chunk = page.activate_island(0);
         assert!(chunk.is_some());
         assert!(page.is_island_active(0));
-        
+
         // Second activation should return None (already active)
         let chunk2 = page.activate_island(0);
         assert!(chunk2.is_none());
@@ -382,15 +385,14 @@ mod tests {
     #[test]
     fn test_island_loader() {
         let mut loader = IslandLoader::new();
-        
+
         assert!(!loader.is_loaded(IslandType::Counter));
-        
+
         let size = loader.load_chunk(IslandType::Counter);
         assert!(size >= 500); // Minimum ~500 bytes
         assert!(loader.is_loaded(IslandType::Counter));
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -403,28 +405,28 @@ mod property_tests {
     // **Validates: Requirements 6.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_island_activation_bitfield(
             island_id in 0u8..64,
             other_id in 0u8..64
         ) {
             let mut activation = IslandActivation::new();
-            
+
             // Initially not active
             prop_assert!(!activation.is_active(island_id));
-            
+
             // Activate the island
             activation.activate(island_id);
-            
+
             // Should now be active
             prop_assert!(activation.is_active(island_id));
-            
+
             // Other islands should be unchanged (only active if same as island_id)
             if other_id != island_id {
                 prop_assert!(!activation.is_active(other_id));
             }
-            
+
             // Deactivate
             activation.deactivate(island_id);
             prop_assert!(!activation.is_active(island_id));
@@ -437,14 +439,14 @@ mod property_tests {
     // **Validates: Requirements 6.5**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_partial_hydration_isolation(
             island_count in 2usize..10,
             activate_id in 0u8..10
         ) {
             let mut page = BinaryPage::new(1, vec![]);
-            
+
             // Add multiple islands
             for i in 0..island_count {
                 let island_type = match i % 3 {
@@ -454,11 +456,11 @@ mod property_tests {
                 };
                 page.add_island(i as u16, island_type);
             }
-            
+
             // Activate only one island
             let target_id = (activate_id as usize % island_count) as u8;
             page.activate_island(target_id);
-            
+
             // Only the target island should be active
             for i in 0..island_count {
                 let is_active = page.is_island_active(i as u8);
@@ -468,7 +470,7 @@ mod property_tests {
                     prop_assert!(!is_active, "Island {} should NOT be active", i);
                 }
             }
-            
+
             // Only one island should be active
             prop_assert_eq!(page.active_count(), 1);
         }
@@ -477,19 +479,19 @@ mod property_tests {
     // Island activation count property
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_island_activation_count(
             islands_to_activate in prop::collection::vec(0u8..64, 0..20)
         ) {
             let mut activation = IslandActivation::new();
             let mut expected_active: std::collections::HashSet<u8> = std::collections::HashSet::new();
-            
+
             for &id in &islands_to_activate {
                 activation.activate(id);
                 expected_active.insert(id);
             }
-            
+
             prop_assert_eq!(activation.count_active() as usize, expected_active.len());
         }
     }
@@ -497,7 +499,7 @@ mod property_tests {
     // IslandSlot round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_island_slot_roundtrip(
             slot_id in any::<u16>(),
@@ -511,11 +513,11 @@ mod property_tests {
                 4 => IslandType::Carousel,
                 _ => IslandType::Search,
             };
-            
+
             let slot = IslandSlot::new(slot_id, island_type);
             let bytes = slot.to_bytes();
             let restored = IslandSlot::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(slot, restored.unwrap());
         }
@@ -524,23 +526,23 @@ mod property_tests {
     // Toggle is self-inverse
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_toggle_self_inverse(
             island_id in 0u8..64,
             initial_state in any::<bool>()
         ) {
             let mut activation = IslandActivation::new();
-            
+
             if initial_state {
                 activation.activate(island_id);
             }
-            
+
             let before = activation.is_active(island_id);
             activation.toggle(island_id);
             activation.toggle(island_id);
             let after = activation.is_active(island_id);
-            
+
             prop_assert_eq!(before, after);
         }
     }

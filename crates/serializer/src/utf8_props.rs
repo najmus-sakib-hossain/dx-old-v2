@@ -9,13 +9,12 @@
 #[cfg(test)]
 mod property_tests {
     use crate::error::DxError;
-    use crate::utf8::{validate_utf8, validate_utf8_detailed, validate_string_input};
+    use crate::utf8::{validate_string_input, validate_utf8, validate_utf8_detailed};
     use proptest::prelude::*;
 
     /// Generate valid UTF-8 strings
     fn arb_valid_utf8() -> impl Strategy<Value = String> {
-        proptest::string::string_regex("[a-zA-Z0-9 .,!?\\-_]{0,100}")
-            .unwrap()
+        proptest::string::string_regex("[a-zA-Z0-9 .,!?\\-_]{0,100}").unwrap()
     }
 
     /// Generate valid UTF-8 with unicode characters
@@ -39,32 +38,26 @@ mod property_tests {
             Just(vec![0x80]),
             Just(vec![0xBF]),
             Just(vec![0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x80]), // "Hello" + continuation
-            
             // Invalid start bytes (0xC0, 0xC1 are overlong, 0xF5+ are invalid)
             Just(vec![0xC0, 0x80]),
             Just(vec![0xC1, 0x80]),
             Just(vec![0xF5, 0x80, 0x80, 0x80]),
             Just(vec![0xFF]),
             Just(vec![0xFE]),
-            
             // Incomplete sequences
-            Just(vec![0xC2]),           // 2-byte start, no continuation
-            Just(vec![0xE0, 0xA0]),     // 3-byte start, only 1 continuation
+            Just(vec![0xC2]),             // 2-byte start, no continuation
+            Just(vec![0xE0, 0xA0]),       // 3-byte start, only 1 continuation
             Just(vec![0xF0, 0x90, 0x80]), // 4-byte start, only 2 continuations
-            
             // Invalid continuation bytes
-            Just(vec![0xC2, 0x00]),     // 2-byte with invalid continuation
-            Just(vec![0xC2, 0xC0]),     // 2-byte with another start byte
+            Just(vec![0xC2, 0x00]),       // 2-byte with invalid continuation
+            Just(vec![0xC2, 0xC0]),       // 2-byte with another start byte
             Just(vec![0xE0, 0xA0, 0x00]), // 3-byte with invalid continuation
-            
             // Overlong encodings
-            Just(vec![0xC0, 0xAF]),     // Overlong '/'
+            Just(vec![0xC0, 0xAF]),       // Overlong '/'
             Just(vec![0xE0, 0x80, 0xAF]), // Overlong '/'
-            
             // Surrogate pairs (invalid in UTF-8)
             Just(vec![0xED, 0xA0, 0x80]), // U+D800 (high surrogate)
             Just(vec![0xED, 0xBF, 0xBF]), // U+DFFF (low surrogate)
-            
             // Code points > U+10FFFF
             Just(vec![0xF4, 0x90, 0x80, 0x80]), // U+110000
         ]
@@ -115,7 +108,7 @@ mod property_tests {
         fn prop_invalid_utf8_returns_error(bytes in arb_invalid_utf8()) {
             let result = validate_utf8(&bytes);
             prop_assert!(result.is_err(), "Invalid UTF-8 should return error: {:?}", bytes);
-            
+
             if let Err(DxError::Utf8Error { offset }) = result {
                 prop_assert!(offset <= bytes.len(), "Offset should be within bounds");
             } else {
@@ -131,7 +124,7 @@ mod property_tests {
         fn prop_error_offset_correct((bytes, expected_offset) in arb_invalid_at_position()) {
             let result = validate_utf8(&bytes);
             prop_assert!(result.is_err(), "Should return error for invalid UTF-8");
-            
+
             if let Err(DxError::Utf8Error { offset }) = result {
                 prop_assert_eq!(
                     offset, expected_offset,
@@ -152,7 +145,7 @@ mod property_tests {
         ) {
             let result = validate_string_input(&bytes, base_offset);
             prop_assert!(result.is_err(), "Should return error for invalid UTF-8");
-            
+
             if let Err(DxError::Utf8Error { offset }) = result {
                 prop_assert_eq!(
                     offset, base_offset + local_offset,
@@ -170,7 +163,7 @@ mod property_tests {
         fn prop_detailed_validation_has_description(bytes in arb_invalid_utf8()) {
             let result = validate_utf8_detailed(&bytes);
             prop_assert!(result.is_err(), "Invalid UTF-8 should return error");
-            
+
             if let Err(err) = result {
                 prop_assert!(!err.description.is_empty(), "Description should not be empty");
                 prop_assert!(err.offset <= bytes.len(), "Offset should be within bounds");
@@ -246,13 +239,13 @@ mod property_tests {
     fn test_valid_multibyte_sequences() {
         // 2-byte: é (U+00E9)
         assert!(validate_utf8(&[0xC3, 0xA9]).is_ok());
-        
+
         // 3-byte: 中 (U+4E2D)
         assert!(validate_utf8(&[0xE4, 0xB8, 0xAD]).is_ok());
-        
+
         // 4-byte: 𝄞 (U+1D11E)
         assert!(validate_utf8(&[0xF0, 0x9D, 0x84, 0x9E]).is_ok());
-        
+
         // Mixed
         let mixed = "Hello, 世界! 🎉";
         assert!(validate_utf8(mixed.as_bytes()).is_ok());
@@ -262,22 +255,22 @@ mod property_tests {
     fn test_boundary_code_points() {
         // U+007F (highest 1-byte)
         assert!(validate_utf8(&[0x7F]).is_ok());
-        
+
         // U+0080 (lowest 2-byte)
         assert!(validate_utf8(&[0xC2, 0x80]).is_ok());
-        
+
         // U+07FF (highest 2-byte)
         assert!(validate_utf8(&[0xDF, 0xBF]).is_ok());
-        
+
         // U+0800 (lowest 3-byte)
         assert!(validate_utf8(&[0xE0, 0xA0, 0x80]).is_ok());
-        
+
         // U+FFFF (highest 3-byte, excluding surrogates)
         assert!(validate_utf8(&[0xEF, 0xBF, 0xBF]).is_ok());
-        
+
         // U+10000 (lowest 4-byte)
         assert!(validate_utf8(&[0xF0, 0x90, 0x80, 0x80]).is_ok());
-        
+
         // U+10FFFF (highest valid code point)
         assert!(validate_utf8(&[0xF4, 0x8F, 0xBF, 0xBF]).is_ok());
     }

@@ -9,7 +9,7 @@
 //!
 //! Run with: cargo run --example hologram_demo
 
-use serializer::hologram::{deflate, inflate, Deflater, HologramConfig, Inflater};
+use serializer::hologram::{Deflater, HologramConfig, Inflater, deflate, inflate};
 
 fn main() {
     println!("╔══════════════════════════════════════════════════════════════════╗");
@@ -126,12 +126,9 @@ fn main() {
     for original in test_cases {
         let pretty = inflate(original);
         let back = deflate(&pretty);
-        let matches = original.contains(&back.trim().replace('\n', "").split('#').next().unwrap_or(""));
-        println!(
-            "   {} Original: {}",
-            if matches { "✓" } else { "✗" },
-            original
-        );
+        let matches =
+            original.contains(&back.trim().replace('\n', "").split('#').next().unwrap_or(""));
+        println!("   {} Original: {}", if matches { "✓" } else { "✗" }, original);
         println!("      Restored: {}", back.trim().lines().next().unwrap_or(""));
     }
     println!();

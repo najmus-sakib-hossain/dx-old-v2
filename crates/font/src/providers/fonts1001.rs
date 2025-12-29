@@ -391,13 +391,13 @@ impl FontProviderTrait for Fonts1001Provider {
     }
 
     async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
-        let font = self
-            .get_font_collection()
-            .into_iter()
-            .find(|f| f.id == font_id)
-            .ok_or_else(|| {
-                FontError::provider(self.name(), format!("Font not found: {}", font_id))
-            })?;
+        let font =
+            self.get_font_collection()
+                .into_iter()
+                .find(|f| f.id == font_id)
+                .ok_or_else(|| {
+                    FontError::provider(self.name(), format!("Font not found: {}", font_id))
+                })?;
         Ok(FontFamily {
             id: font.id,
             name: font.name,
@@ -417,11 +417,7 @@ impl FontProviderTrait for Fonts1001Provider {
     }
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
-        Ok(format!(
-            "{}/{}/download",
-            self.base_url,
-            font_id.replace("1001fonts-", "")
-        ))
+        Ok(format!("{}/{}/download", self.base_url, font_id.replace("1001fonts-", "")))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

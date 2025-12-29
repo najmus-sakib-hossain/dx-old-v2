@@ -1,8 +1,8 @@
 //! Integration tests for DX-Zero format
 
 use serializer::zero::{
-    detect_format, DxFormat, DxZeroBuilder, DxZeroHeader, DxZeroSlot, FLAG_HAS_HEAP,
-    FLAG_LITTLE_ENDIAN, HEAP_MARKER, INLINE_MARKER,
+    DxFormat, DxZeroBuilder, DxZeroHeader, DxZeroSlot, FLAG_HAS_HEAP, FLAG_LITTLE_ENDIAN,
+    HEAP_MARKER, INLINE_MARKER, detect_format,
 };
 
 #[test]
@@ -96,7 +96,12 @@ fn test_heap_allocation() {
 
     // Check heap data exists - size should include header(4) + slot(16) + heap data
     // The heap data includes the string bytes
-    assert!(size >= 20 + long_string.len(), "size {} should be >= {}", size, 20 + long_string.len());
+    assert!(
+        size >= 20 + long_string.len(),
+        "size {} should be >= {}",
+        size,
+        20 + long_string.len()
+    );
 
     // Verify flags indicate heap
     assert!(buffer[3] & FLAG_HAS_HEAP != 0);

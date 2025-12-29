@@ -156,9 +156,7 @@ impl<'a> DxMmapBatch<'a> {
         let end = offset + self.record_size;
 
         if end <= self.mmap.len() {
-            Some(QuantumReader::new(
-                &self.mmap.as_bytes()[offset..end],
-            ))
+            Some(QuantumReader::new(&self.mmap.as_bytes()[offset..end]))
         } else {
             None
         }

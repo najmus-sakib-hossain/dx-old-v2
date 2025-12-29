@@ -4,6 +4,7 @@ use crate::{CacheStats, CachedTransform};
 use dashmap::DashMap;
 use dx_bundle_core::hash::PathHasher;
 use dx_bundle_core::{ContentHash, ModuleId};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

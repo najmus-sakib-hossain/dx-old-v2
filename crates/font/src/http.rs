@@ -85,13 +85,7 @@ impl RetryClient {
                 .build()
                 .map_err(|e| FontError::network(&url, e))?;
 
-            debug!(
-                "HTTP {} {} (attempt {}/{})",
-                method,
-                url,
-                attempt + 1,
-                self.max_retries + 1
-            );
+            debug!("HTTP {} {} (attempt {}/{})", method, url, attempt + 1, self.max_retries + 1);
 
             match self.inner.execute(req).await {
                 Ok(response) => {
@@ -110,9 +104,7 @@ impl RetryClient {
                             .and_then(|v| v.to_str().ok())
                             .and_then(|v| v.parse().ok());
 
-                        self.rate_limiter
-                            .record_rate_limit(provider, retry_after)
-                            .await;
+                        self.rate_limiter.record_rate_limit(provider, retry_after).await;
 
                         if should_retry(status, attempt, self.max_retries) {
                             attempt += 1;
@@ -128,10 +120,7 @@ impl RetryClient {
                             continue;
                         }
 
-                        return Err(FontError::rate_limit(
-                            provider,
-                            retry_after.unwrap_or(60),
-                        ));
+                        return Err(FontError::rate_limit(provider, retry_after.unwrap_or(60)));
                     }
 
                     // Handle server errors (5xx)
@@ -210,11 +199,7 @@ impl RetryClient {
     /// * `url` - URL to fetch
     /// * `provider` - Provider name for rate limiting
     pub async fn get(&self, url: &str, provider: &str) -> FontResult<Response> {
-        let request = self
-            .inner
-            .get(url)
-            .build()
-            .map_err(|e| FontError::network(url, e))?;
+        let request = self.inner.get(url).build().map_err(|e| FontError::network(url, e))?;
 
         self.execute(request, provider).await
     }
@@ -319,7 +304,6 @@ pub struct RetryInfo {
     /// Whether the request ultimately succeeded
     pub succeeded: bool,
 }
-
 
 #[cfg(test)]
 mod tests {

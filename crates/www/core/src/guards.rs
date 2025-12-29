@@ -136,10 +136,7 @@ impl Context {
     /// Get a claim value
     #[inline(always)]
     pub fn get_claim(&self, key: &str) -> Option<&str> {
-        self.claims
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
+        self.claims.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
     }
 
     /// Add a role
@@ -310,7 +307,10 @@ pub struct InlinedGuards<F> {
 impl<F> InlinedGuards<F> {
     /// Create a new inlined guards wrapper
     pub fn new(handler: F, guard_types: Vec<GuardType>) -> Self {
-        Self { handler, guard_types }
+        Self {
+            handler,
+            guard_types,
+        }
     }
 
     /// Get the guard types
@@ -370,9 +370,7 @@ mod tests {
 
     #[test]
     fn test_all_roles_guard() {
-        let ctx = Context::authenticated(123)
-            .with_role("admin")
-            .with_role("editor");
+        let ctx = Context::authenticated(123).with_role("admin").with_role("editor");
         let result = all_roles_guard(&ctx, &["admin", "editor"]);
         assert!(result.is_allow());
     }
@@ -386,18 +384,17 @@ mod tests {
 
     #[test]
     fn test_guard_chain() {
-        let chain = GuardChain::new()
-            .add(GuardType::Auth)
-            .add(GuardType::Role("admin".to_string()));
-        
+        let chain =
+            GuardChain::new().add(GuardType::Auth).add(GuardType::Role("admin".to_string()));
+
         // Authenticated admin should pass
         let ctx = Context::authenticated(123).with_role("admin");
         assert!(chain.evaluate(&ctx).is_allow());
-        
+
         // Authenticated non-admin should fail
         let ctx = Context::authenticated(123).with_role("user");
         assert!(chain.evaluate(&ctx).is_deny());
-        
+
         // Unauthenticated should fail
         let ctx = Context::new();
         assert!(chain.evaluate(&ctx).is_deny());
@@ -411,7 +408,6 @@ mod tests {
         assert_eq!(Response::Redirect("http://example.com".to_string()).status_code(), 302);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -433,9 +429,9 @@ mod property_tests {
                 Some(id) => Context::authenticated(id),
                 None => Context::new(),
             };
-            
+
             let result = auth_guard(&ctx);
-            
+
             // Auth guard should allow iff user is authenticated
             prop_assert_eq!(result.is_allow(), ctx.is_authenticated());
         }
@@ -450,9 +446,9 @@ mod property_tests {
             for role in &user_roles {
                 ctx = ctx.with_role(role);
             }
-            
+
             let result = role_guard(&ctx, &check_role);
-            
+
             // Role guard should allow iff user has the role
             let has_role = user_roles.contains(&check_role);
             prop_assert_eq!(result.is_allow(), has_role);
@@ -468,10 +464,10 @@ mod property_tests {
             for role in &user_roles {
                 ctx = ctx.with_role(role);
             }
-            
+
             let check_refs: Vec<&str> = check_roles.iter().map(|s| s.as_str()).collect();
             let result = any_role_guard(&ctx, &check_refs);
-            
+
             // Any role guard should allow iff user has any of the roles
             let has_any = check_roles.iter().any(|r| user_roles.contains(r));
             prop_assert_eq!(result.is_allow(), has_any);
@@ -487,10 +483,10 @@ mod property_tests {
             for role in &user_roles {
                 ctx = ctx.with_role(role);
             }
-            
+
             let check_refs: Vec<&str> = check_roles.iter().map(|s| s.as_str()).collect();
             let result = all_roles_guard(&ctx, &check_refs);
-            
+
             // All roles guard should allow iff user has all of the roles
             let has_all = check_roles.iter().all(|r| user_roles.contains(r));
             prop_assert_eq!(result.is_allow(), has_all);
@@ -504,7 +500,7 @@ mod property_tests {
             let chain = GuardChain::new()
                 .add(GuardType::Auth)
                 .add(GuardType::Role("admin".to_string()));
-            
+
             let ctx = match user_id {
                 Some(id) => {
                     let mut c = Context::authenticated(id);
@@ -515,9 +511,9 @@ mod property_tests {
                 }
                 None => Context::new(),
             };
-            
+
             let result = chain.evaluate(&ctx);
-            
+
             // Chain should allow only if authenticated AND has admin role
             let should_allow = user_id.is_some() && has_admin_role;
             prop_assert_eq!(result.is_allow(), should_allow);
@@ -529,12 +525,12 @@ mod property_tests {
             role in "[a-z]{3,10}",
         ) {
             let ctx = Context::authenticated(user_id).with_role(&role);
-            
+
             // GuardType::Auth should match auth_guard
             let guard_type_result = GuardType::Auth.evaluate(&ctx);
             let direct_result = auth_guard(&ctx);
             prop_assert_eq!(guard_type_result.is_allow(), direct_result.is_allow());
-            
+
             // GuardType::Role should match role_guard
             let guard_type_result = GuardType::Role(role.clone()).evaluate(&ctx);
             let direct_result = role_guard(&ctx, &role);
@@ -550,9 +546,9 @@ mod property_tests {
         ) {
             let ctx = Context::authenticated(user_id)
                 .with_claim(&claim_key, &claim_value);
-            
+
             let result = claim_guard(&ctx, &claim_key, &check_value);
-            
+
             // Claim guard should allow iff claim value matches
             let should_allow = claim_value == check_value;
             prop_assert_eq!(result.is_allow(), should_allow);

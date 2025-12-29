@@ -3,7 +3,7 @@
 //! This example shows how to generate framework-specific components
 //! for React, Vue, Svelte, Solid, Qwik, and Astro from icons.
 
-use dx_icon::{icons, Icon};
+use dx_icon::{Icon, icons};
 
 fn main() {
     println!("=== Framework Code Generation Example ===\n");
@@ -74,10 +74,10 @@ fn main() {
 
     // Demonstrate with a different icon
     println!("\n=== Additional Example: Arrow Icon ===\n");
-    
+
     if let Some(arrow_icon) = get_arrow_icon(&mut reader) {
         println!("📦 Using icon: {}", arrow_icon.id);
-        
+
         // Show React component
         println!("\n   React Component:");
         let arrow_react = arrow_icon.to_react("ArrowRightIcon", true);
@@ -86,7 +86,7 @@ fn main() {
 
     // Demonstrate creating an Icon manually
     println!("\n=== Manual Icon Creation ===\n");
-    
+
     let custom_icon = Icon {
         id: "custom-star".to_string(),
         body: r#"<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>"#.to_string(),
@@ -98,7 +98,7 @@ fn main() {
     println!("\n   SVG:");
     let custom_svg = custom_icon.to_svg(24);
     print_preview(&custom_svg, 2);
-    
+
     println!("\n   React Component:");
     let custom_react = custom_icon.to_react("StarIcon", true);
     print_preview(&custom_react, 8);
@@ -139,11 +139,11 @@ fn get_arrow_icon(reader: &mut dx_icon::IconReader) -> Option<Icon> {
 fn print_preview(code: &str, max_lines: usize) {
     let lines: Vec<&str> = code.lines().collect();
     let show_lines = lines.len().min(max_lines);
-    
+
     for line in lines.iter().take(show_lines) {
         println!("   {}", line);
     }
-    
+
     if lines.len() > max_lines {
         println!("   ... ({} more lines)", lines.len() - max_lines);
     }

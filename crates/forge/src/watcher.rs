@@ -16,16 +16,16 @@
 use anyhow::{Context as _, Result};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
-    new_debouncer, DebounceEventResult, DebouncedEvent, Debouncer, FileIdMap,
+    DebounceEventResult, DebouncedEvent, Debouncer, FileIdMap, new_debouncer,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{RwLock, broadcast};
 
-use crate::platform_io::{create_platform_io, EventStream, FileEvent, FileEventKind, PlatformIO};
+use crate::platform_io::{EventStream, FileEvent, FileEventKind, PlatformIO, create_platform_io};
 
 /// File change event
 #[derive(Debug, Clone)]
@@ -270,11 +270,11 @@ impl FileWatcher {
 
         true
     }
-    
+
     /// Check if a path is ignored by gitignore
     pub fn is_gitignored(root: &Path, path: &Path) -> bool {
         use ignore::WalkBuilder;
-        
+
         // Build a walker that respects gitignore
         let walker = WalkBuilder::new(root)
             .hidden(false)
@@ -283,7 +283,7 @@ impl FileWatcher {
             .git_exclude(true)
             .max_depth(Some(1))
             .build();
-        
+
         // Check if the path would be ignored
         for entry in walker {
             if let Ok(entry) = entry {
@@ -292,7 +292,7 @@ impl FileWatcher {
                 }
             }
         }
-        
+
         // If we didn't find it in the walk, it's likely ignored
         // But we need a more reliable check
         let (gitignore, _err) = ignore::gitignore::Gitignore::new(root.join(".gitignore"));
@@ -343,7 +343,8 @@ impl EventDeduplicator {
         let now = Instant::now();
 
         // Clean up old entries
-        self.events.retain(|_, (_, ts)| now.duration_since(*ts) < self.debounce_window * 2);
+        self.events
+            .retain(|_, (_, ts)| now.duration_since(*ts) < self.debounce_window * 2);
 
         if let Some((last_kind, last_ts)) = self.events.get(path) {
             // If same event kind within debounce window, deduplicate
@@ -466,8 +467,7 @@ impl PlatformFileWatcher {
 
                     // Process events synchronously in the callback
                     for debounced_event in events {
-                        if let Some(change) =
-                            Self::convert_debounced_event(debounced_event, &dedup)
+                        if let Some(change) = Self::convert_debounced_event(debounced_event, &dedup)
                         {
                             let _ = tx.send(change);
                         }
@@ -487,10 +487,7 @@ impl PlatformFileWatcher {
         std::mem::forget(debouncer);
 
         *self.running.write().await = true;
-        println!(
-            "👁️  Platform File Watcher started (notify fallback): {}",
-            path.display()
-        );
+        println!("👁️  Platform File Watcher started (notify fallback): {}", path.display());
 
         Ok(())
     }
@@ -874,9 +871,7 @@ mod property_tests {
         let mut created_files = HashSet::new();
         for i in 0..num_files {
             let file_path = temp_dir.path().join(format!("file_{}.txt", i));
-            tokio::fs::write(&file_path, format!("content {}", i))
-                .await
-                .unwrap();
+            tokio::fs::write(&file_path, format!("content {}", i)).await.unwrap();
             created_files.insert(file_path);
         }
 
@@ -890,9 +885,7 @@ mod property_tests {
         // Modify all files
         for i in 0..num_files {
             let file_path = temp_dir.path().join(format!("file_{}.txt", i));
-            tokio::fs::write(&file_path, format!("updated content {}", i))
-                .await
-                .unwrap();
+            tokio::fs::write(&file_path, format!("updated content {}", i)).await.unwrap();
         }
 
         // Wait for events - give more time for events to propagate
@@ -907,7 +900,10 @@ mod property_tests {
         // The watcher should be running and handling files without crashing.
         // Due to debouncing and timing, we may not receive all events,
         // but the watcher should remain stable.
-        assert!(watcher.is_running().await, "Watcher should still be running after handling many files");
+        assert!(
+            watcher.is_running().await,
+            "Watcher should still be running after handling many files"
+        );
 
         watcher.stop().await.unwrap();
     }
@@ -1002,9 +998,7 @@ mod property_tests {
         // Create some files to watch
         for i in 0..10 {
             let file_path = temp_dir.path().join(format!("file_{}.txt", i));
-            tokio::fs::write(&file_path, format!("content {}", i))
-                .await
-                .unwrap();
+            tokio::fs::write(&file_path, format!("content {}", i)).await.unwrap();
         }
 
         let (mut watcher, _rx) = PlatformFileWatcher::with_defaults().unwrap();
@@ -1021,7 +1015,10 @@ mod property_tests {
         // (this verifies handles were properly released)
         let (mut watcher2, _rx2) = PlatformFileWatcher::with_defaults().unwrap();
         let result = watcher2.watch(temp_dir.path()).await;
-        assert!(result.is_ok(), "Should be able to watch same directory after previous watcher stopped");
+        assert!(
+            result.is_ok(),
+            "Should be able to watch same directory after previous watcher stopped"
+        );
 
         watcher2.stop().await.unwrap();
     }

@@ -6,5 +6,5 @@
 mod hbtp;
 mod response;
 
-pub use hbtp::{HbtpOpcode, HbtpHeader, HbtpFlags, HbtpProtocol, HbtpError};
+pub use hbtp::{HbtpError, HbtpFlags, HbtpHeader, HbtpOpcode, HbtpProtocol};
 pub use response::ResponseBuffer;

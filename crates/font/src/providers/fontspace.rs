@@ -39,12 +39,7 @@ impl FontSpaceProvider {
         let url = if query.is_empty() {
             format!("{}/popular/fonts?p={}", self.base_url, page)
         } else {
-            format!(
-                "{}/search?q={}&p={}",
-                self.base_url,
-                urlencoding::encode(query),
-                page
-            )
+            format!("{}/search?q={}&p={}", self.base_url, urlencoding::encode(query), page)
         };
 
         let response = self
@@ -62,10 +57,7 @@ impl FontSpaceProvider {
             ));
         }
 
-        let html = response
-            .text()
-            .await
-            .map_err(|e| FontError::network(&url, e))?;
+        let html = response.text().await.map_err(|e| FontError::network(&url, e))?;
 
         self.parse_search_html(&html)
     }
@@ -124,7 +116,6 @@ impl FontSpaceProvider {
 
         Ok(fonts)
     }
-
 
     /// Fallback font list when scraping fails or returns empty
     fn get_fallback_fonts(&self) -> Vec<Font> {
@@ -257,7 +248,9 @@ impl FontProviderTrait for FontSpaceProvider {
                                 || font
                                     .category
                                     .as_ref()
-                                    .map(|c| format!("{:?}", c).to_lowercase().contains(&query_lower))
+                                    .map(|c| {
+                                        format!("{:?}", c).to_lowercase().contains(&query_lower)
+                                    })
                                     .unwrap_or(false)
                         })
                         .collect())
@@ -361,11 +354,7 @@ impl FontProviderTrait for FontSpaceProvider {
     }
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
-        Ok(format!(
-            "{}/get/{}.zip",
-            self.base_url,
-            font_id.replace("fontspace-", "")
-        ))
+        Ok(format!("{}/get/{}.zip", self.base_url, font_id.replace("fontspace-", "")))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

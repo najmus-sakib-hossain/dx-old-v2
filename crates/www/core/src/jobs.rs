@@ -98,8 +98,7 @@ impl Job {
             priority: bytes[2],
             retry_count: bytes[3],
             scheduled_at: u64::from_le_bytes([
-                bytes[4], bytes[5], bytes[6], bytes[7],
-                bytes[8], bytes[9], bytes[10], bytes[11],
+                bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
             ]),
             payload_len: u16::from_le_bytes([bytes[12], bytes[13]]),
         })
@@ -141,7 +140,7 @@ impl JobQueue {
     pub fn available_space(&self) -> usize {
         let head = self.head.load(Ordering::Acquire);
         let tail = self.tail.load(Ordering::Acquire);
-        
+
         if tail >= head {
             self.capacity - (tail - head) - 1
         } else {
@@ -153,7 +152,7 @@ impl JobQueue {
     pub fn used_space(&self) -> usize {
         let head = self.head.load(Ordering::Acquire);
         let tail = self.tail.load(Ordering::Acquire);
-        
+
         if tail >= head {
             tail - head
         } else {
@@ -174,18 +173,18 @@ impl JobQueue {
     /// Enqueue a job - O(1)
     pub fn enqueue(&mut self, job: &Job, payload: &[u8]) -> bool {
         let total_size = Job::HEADER_SIZE + payload.len();
-        
+
         if self.available_space() < total_size {
             return false;
         }
-        
+
         // Write job header
         let job_bytes = job.to_bytes();
         self.write_bytes(&job_bytes);
-        
+
         // Write payload
         self.write_bytes(payload);
-        
+
         true
     }
 
@@ -194,13 +193,13 @@ impl JobQueue {
         if self.is_empty() {
             return None;
         }
-        
+
         // Read job header
         let job = self.read_job()?;
-        
+
         // Read payload
         let payload = self.read_bytes(job.payload_len as usize);
-        
+
         Some((job, payload))
     }
 
@@ -209,26 +208,26 @@ impl JobQueue {
         if self.is_empty() {
             return None;
         }
-        
+
         let head = self.head.load(Ordering::Acquire);
         let mut header_bytes = [0u8; Job::HEADER_SIZE];
-        
+
         for (i, byte) in header_bytes.iter_mut().enumerate() {
             *byte = self.buffer[(head + i) % self.capacity];
         }
-        
+
         Job::from_bytes(&header_bytes)
     }
 
     /// Write bytes to the ring buffer
     fn write_bytes(&mut self, bytes: &[u8]) {
         let mut tail = self.tail.load(Ordering::Acquire);
-        
+
         for &byte in bytes {
             self.buffer[tail] = byte;
             tail = (tail + 1) % self.capacity;
         }
-        
+
         self.tail.store(tail, Ordering::Release);
     }
 
@@ -236,12 +235,12 @@ impl JobQueue {
     fn read_job(&mut self) -> Option<Job> {
         let mut head = self.head.load(Ordering::Acquire);
         let mut header_bytes = [0u8; Job::HEADER_SIZE];
-        
+
         for byte in &mut header_bytes {
             *byte = self.buffer[head];
             head = (head + 1) % self.capacity;
         }
-        
+
         self.head.store(head, Ordering::Release);
         Job::from_bytes(&header_bytes)
     }
@@ -250,12 +249,12 @@ impl JobQueue {
     fn read_bytes(&mut self, len: usize) -> Vec<u8> {
         let mut head = self.head.load(Ordering::Acquire);
         let mut bytes = Vec::with_capacity(len);
-        
+
         for _ in 0..len {
             bytes.push(self.buffer[head]);
             head = (head + 1) % self.capacity;
         }
-        
+
         self.head.store(head, Ordering::Release);
         bytes
     }
@@ -347,7 +346,7 @@ impl JobWorker {
     /// Process one job from the queue
     pub fn process_one(&mut self) -> Option<Result<(), JobError>> {
         let (mut job, payload) = self.queue.dequeue()?;
-        
+
         match self.registry.execute(&job, &payload) {
             Ok(()) => Some(Ok(())),
             Err(JobError::Retry(msg)) if job.retry_count < self.max_retries => {
@@ -384,7 +383,7 @@ mod tests {
         let job = Job::new(42, 128, 1234567890, 100);
         let bytes = job.to_bytes();
         let restored = Job::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(restored.job_type, 42);
         assert_eq!(restored.priority, 128);
         assert_eq!(restored.scheduled_at, 1234567890);
@@ -394,12 +393,12 @@ mod tests {
     #[test]
     fn test_job_queue_enqueue_dequeue() {
         let mut queue = JobQueue::new(1024);
-        
+
         let job = Job::immediate(1, 5);
         let payload = b"hello";
-        
+
         assert!(queue.enqueue(&job, payload));
-        
+
         let (dequeued_job, dequeued_payload) = queue.dequeue().unwrap();
         assert_eq!(dequeued_job.job_type, 1);
         assert_eq!(dequeued_payload, b"hello");
@@ -408,34 +407,34 @@ mod tests {
     #[test]
     fn test_job_queue_fifo() {
         let mut queue = JobQueue::new(1024);
-        
+
         // Enqueue jobs
         for i in 0..5 {
             let job = Job::immediate(i, 1);
             queue.enqueue(&job, &[i as u8]);
         }
-        
+
         // Dequeue and verify FIFO order
         for i in 0..5 {
             let (job, payload) = queue.dequeue().unwrap();
             assert_eq!(job.job_type, i);
             assert_eq!(payload, vec![i as u8]);
         }
-        
+
         assert!(queue.is_empty());
     }
 
     #[test]
     fn test_job_queue_full() {
         let mut queue = JobQueue::new(32);
-        
+
         // Fill the queue
         let job = Job::immediate(1, 10);
         let payload = [0u8; 10];
-        
+
         // First enqueue should succeed
         assert!(queue.enqueue(&job, &payload));
-        
+
         // Second enqueue should fail (not enough space)
         assert!(!queue.enqueue(&job, &payload));
     }
@@ -443,13 +442,13 @@ mod tests {
     #[test]
     fn test_job_registry() {
         let mut registry = JobRegistry::new();
-        
+
         fn test_handler(_payload: &[u8]) -> Result<(), JobError> {
             Ok(())
         }
-        
+
         registry.register(1, test_handler);
-        
+
         assert!(registry.get(1).is_some());
         assert!(registry.get(2).is_none());
     }
@@ -458,10 +457,10 @@ mod tests {
     fn test_job_retry() {
         let mut job = Job::immediate(1, 0);
         assert_eq!(job.retry_count, 0);
-        
+
         job.retry();
         assert_eq!(job.retry_count, 1);
-        
+
         job.retry();
         assert_eq!(job.retry_count, 2);
     }
@@ -469,13 +468,12 @@ mod tests {
     #[test]
     fn test_job_is_ready() {
         let job = Job::new(1, 128, 100, 0);
-        
+
         assert!(job.is_ready(100));
         assert!(job.is_ready(200));
         assert!(!job.is_ready(50));
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -504,11 +502,11 @@ mod property_tests {
                 scheduled_at,
                 payload_len,
             };
-            
+
             // Header size must be exactly 14 bytes
             prop_assert_eq!(Job::HEADER_SIZE, 14);
             prop_assert_eq!(job.to_bytes().len(), 14);
-            
+
             // Total size is header + payload
             prop_assert_eq!(job.total_size(), 14 + payload_len as usize);
         }
@@ -528,10 +526,10 @@ mod property_tests {
                 scheduled_at,
                 payload_len,
             };
-            
+
             let bytes = job.to_bytes();
             let restored = Job::from_bytes(&bytes).unwrap();
-            
+
             prop_assert_eq!(restored.job_type, job_type);
             prop_assert_eq!(restored.priority, priority);
             prop_assert_eq!(restored.retry_count, retry_count);
@@ -545,7 +543,7 @@ mod property_tests {
             now in 0u64..=1000000u64,
         ) {
             let job = Job::new(1, 128, scheduled_at, 0);
-            
+
             // Job is ready iff now >= scheduled_at
             prop_assert_eq!(job.is_ready(now), now >= scheduled_at);
         }
@@ -561,15 +559,14 @@ mod property_tests {
                 scheduled_at: 0,
                 payload_len: 0,
             };
-            
+
             job.retry();
-            
+
             // Retry count should increment (with saturation)
             prop_assert_eq!(job.retry_count, initial_retry.saturating_add(1));
         }
     }
 }
-
 
 #[cfg(test)]
 mod property_tests_fifo {
@@ -588,20 +585,20 @@ mod property_tests_fifo {
             job_types in prop::collection::vec(0u16..=1000u16, 1..20),
         ) {
             let mut queue = JobQueue::new(4096);
-            
+
             // Enqueue all jobs
             for &job_type in &job_types {
                 let job = Job::immediate(job_type, 0);
                 let enqueued = queue.enqueue(&job, &[]);
                 prop_assert!(enqueued, "Should be able to enqueue job");
             }
-            
+
             // Dequeue and verify FIFO order
             for &expected_type in &job_types {
                 let (job, _) = queue.dequeue().expect("Should have job to dequeue");
                 prop_assert_eq!(job.job_type, expected_type, "Jobs should be in FIFO order");
             }
-            
+
             // Queue should be empty
             prop_assert!(queue.is_empty());
         }
@@ -614,21 +611,21 @@ mod property_tests_fifo {
             ),
         ) {
             let mut queue = JobQueue::new(4096);
-            
+
             // Enqueue jobs with payloads
             for (i, payload) in payloads.iter().enumerate() {
                 let job = Job::immediate(i as u16, payload.len() as u16);
                 let enqueued = queue.enqueue(&job, payload);
                 prop_assert!(enqueued, "Should be able to enqueue job");
             }
-            
+
             // Dequeue and verify payloads match in FIFO order
             for (i, expected_payload) in payloads.iter().enumerate() {
                 let (job, payload) = queue.dequeue().expect("Should have job to dequeue");
                 prop_assert_eq!(job.job_type, i as u16);
                 prop_assert_eq!(&payload, expected_payload);
             }
-            
+
             prop_assert!(queue.is_empty());
         }
 
@@ -641,7 +638,7 @@ mod property_tests_fifo {
         ) {
             let mut queue = JobQueue::new(1024);
             let mut expected_count = 0usize;
-            
+
             for should_enqueue in operations {
                 if should_enqueue && expected_count < 50 {
                     let job = Job::immediate(expected_count as u16, 0);
@@ -653,7 +650,7 @@ mod property_tests_fifo {
                         expected_count -= 1;
                     }
                 }
-                
+
                 // Verify empty state matches expected count
                 prop_assert_eq!(queue.is_empty(), expected_count == 0);
             }
@@ -665,22 +662,22 @@ mod property_tests_fifo {
             payload in prop::collection::vec(any::<u8>(), 0..20),
         ) {
             let mut queue = JobQueue::new(1024);
-            
+
             let job = Job::immediate(job_type, payload.len() as u16);
             queue.enqueue(&job, &payload);
-            
+
             // Peek should return the job
             let peeked = queue.peek().expect("Should have job to peek");
             prop_assert_eq!(peeked.job_type, job_type);
-            
+
             // Queue should not be empty after peek
             prop_assert!(!queue.is_empty());
-            
+
             // Dequeue should return the same job
             let (dequeued, dequeued_payload) = queue.dequeue().expect("Should have job to dequeue");
             prop_assert_eq!(dequeued.job_type, job_type);
             prop_assert_eq!(dequeued_payload, payload);
-            
+
             // Now queue should be empty
             prop_assert!(queue.is_empty());
         }

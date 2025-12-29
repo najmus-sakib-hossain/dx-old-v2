@@ -9,13 +9,13 @@ pub struct Completion {
     /// User-provided identifier for this operation.
     /// This is the same value passed when the operation was submitted.
     pub user_data: u64,
-    
+
     /// Operation result.
     /// - Positive values: number of bytes transferred
     /// - Zero: operation completed with no data (e.g., connection closed)
     /// - Negative values: error code (negated errno on Unix)
     pub result: i32,
-    
+
     /// Backend-specific flags.
     /// The meaning of these flags depends on the I/O backend:
     /// - io_uring: CQE flags (IORING_CQE_F_*)

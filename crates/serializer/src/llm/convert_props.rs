@@ -82,7 +82,6 @@ mod property_tests {
             })
     }
 
-
     /// Compare two DxLlmValues for semantic equality
     fn values_equal(a: &DxLlmValue, b: &DxLlmValue) -> bool {
         match (a, b) {
@@ -241,21 +240,16 @@ mod property_tests {
         }
     }
 
-
     #[test]
     fn test_llm_human_llm_basic() {
         let mut doc = DxDocument::new();
-        doc.context
-            .insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
+        doc.context.insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
         doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
         doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
 
         let mut section = DxSection::new(vec!["id".to_string(), "vl".to_string()]);
         section
-            .add_row(vec![
-                DxLlmValue::Num(1.0),
-                DxLlmValue::Str("Alpha".to_string()),
-            ])
+            .add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())])
             .unwrap();
         doc.sections.insert('d', section);
 
@@ -271,12 +265,9 @@ mod property_tests {
     #[test]
     fn test_special_values_through_all_formats() {
         let mut doc = DxDocument::new();
-        doc.context
-            .insert("flag_true".to_string(), DxLlmValue::Bool(true));
-        doc.context
-            .insert("flag_false".to_string(), DxLlmValue::Bool(false));
-        doc.context
-            .insert("empty".to_string(), DxLlmValue::Null);
+        doc.context.insert("flag_true".to_string(), DxLlmValue::Bool(true));
+        doc.context.insert("flag_false".to_string(), DxLlmValue::Bool(false));
+        doc.context.insert("empty".to_string(), DxLlmValue::Null);
 
         // LLM format
         let llm = document_to_llm(&doc);
@@ -300,15 +291,11 @@ mod property_tests {
     #[test]
     fn test_reference_resolution_in_human() {
         let mut doc = DxDocument::new();
-        doc.refs
-            .insert("A".to_string(), "Shared Value Here".to_string());
+        doc.refs.insert("A".to_string(), "Shared Value Here".to_string());
 
         let mut section = DxSection::new(vec!["id".to_string(), "val".to_string()]);
         section
-            .add_row(vec![
-                DxLlmValue::Num(1.0),
-                DxLlmValue::Ref("A".to_string()),
-            ])
+            .add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("A".to_string())])
             .unwrap();
         doc.sections.insert('d', section);
 
@@ -316,22 +303,16 @@ mod property_tests {
         assert!(llm.contains("^A"), "LLM should contain reference pointer");
 
         let human = llm_to_human(&llm).unwrap();
-        assert!(
-            human.contains("Shared Value Here"),
-            "Human should contain resolved value"
-        );
+        assert!(human.contains("Shared Value Here"), "Human should contain resolved value");
     }
 
     #[test]
     fn test_machine_format_preserves_all_types() {
         let mut doc = DxDocument::new();
-        doc.context
-            .insert("str".to_string(), DxLlmValue::Str("Hello".to_string()));
+        doc.context.insert("str".to_string(), DxLlmValue::Str("Hello".to_string()));
         doc.context.insert("num".to_string(), DxLlmValue::Num(3.14));
-        doc.context
-            .insert("bool_t".to_string(), DxLlmValue::Bool(true));
-        doc.context
-            .insert("bool_f".to_string(), DxLlmValue::Bool(false));
+        doc.context.insert("bool_t".to_string(), DxLlmValue::Bool(true));
+        doc.context.insert("bool_f".to_string(), DxLlmValue::Bool(false));
         doc.context.insert("null".to_string(), DxLlmValue::Null);
         doc.context.insert(
             "arr".to_string(),
@@ -341,33 +322,20 @@ mod property_tests {
                 DxLlmValue::Num(3.0),
             ]),
         );
-        doc.refs
-            .insert("R".to_string(), "Reference Value".to_string());
+        doc.refs.insert("R".to_string(), "Reference Value".to_string());
 
         let machine = document_to_machine(&doc);
         let round_trip = machine_to_document(&machine).unwrap();
 
-        assert_eq!(
-            round_trip.context.get("str").unwrap().as_str(),
-            Some("Hello")
-        );
+        assert_eq!(round_trip.context.get("str").unwrap().as_str(), Some("Hello"));
         assert!((round_trip.context.get("num").unwrap().as_num().unwrap() - 3.14).abs() < 0.001);
-        assert_eq!(
-            round_trip.context.get("bool_t").unwrap().as_bool(),
-            Some(true)
-        );
-        assert_eq!(
-            round_trip.context.get("bool_f").unwrap().as_bool(),
-            Some(false)
-        );
+        assert_eq!(round_trip.context.get("bool_t").unwrap().as_bool(), Some(true));
+        assert_eq!(round_trip.context.get("bool_f").unwrap().as_bool(), Some(false));
         assert!(round_trip.context.get("null").unwrap().is_null());
 
         let arr = round_trip.context.get("arr").unwrap().as_arr().unwrap();
         assert_eq!(arr.len(), 3);
 
-        assert_eq!(
-            round_trip.refs.get("R"),
-            Some(&"Reference Value".to_string())
-        );
+        assert_eq!(round_trip.refs.get("R"), Some(&"Reference Value".to_string()));
     }
 }

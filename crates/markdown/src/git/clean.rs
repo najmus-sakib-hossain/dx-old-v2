@@ -7,9 +7,9 @@
 use std::io::{Read, Write};
 use thiserror::Error;
 
-use crate::types::*;
+use super::detect::{DetectedFormat, detect_format};
 use crate::parser::DxmParser;
-use super::detect::{detect_format, DetectedFormat};
+use crate::types::*;
 
 /// Default maximum input size (100 MB).
 pub const DEFAULT_MAX_SIZE: usize = 100 * 1024 * 1024;
@@ -287,10 +287,7 @@ fn inline_to_markdown(inline: &InlineNode, doc: &DxmDocument) -> String {
         }
         InlineNode::Reference(key) => {
             // Expand reference to full URL
-            doc.refs
-                .get(key)
-                .cloned()
-                .unwrap_or_else(|| format!("[^{}]", key))
+            doc.refs.get(key).cloned().unwrap_or_else(|| format!("[^{}]", key))
         }
     }
 }
@@ -410,12 +407,19 @@ mod tests {
     fn test_table_to_markdown() {
         let table = TableNode {
             schema: vec![
-                ColumnDef { name: "Name".to_string(), type_hint: None },
-                ColumnDef { name: "Age".to_string(), type_hint: None },
+                ColumnDef {
+                    name: "Name".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "Age".to_string(),
+                    type_hint: None,
+                },
             ],
-            rows: vec![
-                vec![CellValue::Text("Alice".to_string()), CellValue::Integer(30)],
-            ],
+            rows: vec![vec![
+                CellValue::Text("Alice".to_string()),
+                CellValue::Integer(30),
+            ]],
         };
         let md = table_to_markdown(&table);
         assert!(md.contains("| Name | Age |"));
@@ -423,7 +427,6 @@ mod tests {
         assert!(md.contains("| Alice | 30 |"));
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests
@@ -456,33 +459,33 @@ mod property_tests {
         }
 
         // Strategy to generate a document with references
-        fn doc_with_refs_strategy() -> impl Strategy<Value = (DxmDocument, HashMap<String, String>)> {
+        fn doc_with_refs_strategy() -> impl Strategy<Value = (DxmDocument, HashMap<String, String>)>
+        {
             // Generate 1-5 reference definitions
-            prop::collection::vec((ref_key_strategy(), url_strategy()), 1..5)
-                .prop_map(|refs| {
-                    let mut doc = DxmDocument::default();
-                    let mut ref_map = HashMap::new();
+            prop::collection::vec((ref_key_strategy(), url_strategy()), 1..5).prop_map(|refs| {
+                let mut doc = DxmDocument::default();
+                let mut ref_map = HashMap::new();
 
-                    // Add reference definitions to document
-                    for (key, url) in &refs {
-                        doc.refs.insert(key.clone(), url.clone());
-                        ref_map.insert(key.clone(), url.clone());
+                // Add reference definitions to document
+                for (key, url) in &refs {
+                    doc.refs.insert(key.clone(), url.clone());
+                    ref_map.insert(key.clone(), url.clone());
+                }
+
+                // Create a paragraph that uses the references
+                let mut content = Vec::new();
+                content.push(InlineNode::Text("See ".to_string()));
+
+                for (i, (key, _)) in refs.iter().enumerate() {
+                    if i > 0 {
+                        content.push(InlineNode::Text(" and ".to_string()));
                     }
+                    content.push(InlineNode::Reference(key.clone()));
+                }
 
-                    // Create a paragraph that uses the references
-                    let mut content = Vec::new();
-                    content.push(InlineNode::Text("See ".to_string()));
-                    
-                    for (i, (key, _)) in refs.iter().enumerate() {
-                        if i > 0 {
-                            content.push(InlineNode::Text(" and ".to_string()));
-                        }
-                        content.push(InlineNode::Reference(key.clone()));
-                    }
-
-                    doc.nodes.push(DxmNode::Paragraph(content));
-                    (doc, ref_map)
-                })
+                doc.nodes.push(DxmNode::Paragraph(content));
+                (doc, ref_map)
+            })
         }
 
         proptest! {
@@ -494,14 +497,14 @@ mod property_tests {
                 (doc, ref_map) in doc_with_refs_strategy()
             ) {
                 let md = to_markdown_with_refs(&doc);
-                
+
                 // Check that no ^key references remain in output
                 for key in ref_map.keys() {
                     let ref_pattern = format!("^{}", key);
                     prop_assert!(!md.contains(&ref_pattern),
                         "Output should not contain reference ^{}: {}", key, md);
                 }
-                
+
                 // Check that all URLs are present in output
                 for url in ref_map.values() {
                     prop_assert!(md.contains(url),
@@ -514,7 +517,7 @@ mod property_tests {
             fn empty_refs_handled(content in "[a-zA-Z0-9 ]{1,50}") {
                 let mut doc = DxmDocument::default();
                 doc.nodes.push(DxmNode::Paragraph(vec![InlineNode::Text(content.clone())]));
-                
+
                 let md = to_markdown_with_refs(&doc);
                 prop_assert!(md.contains(&content),
                     "Content should be preserved: {}", md);
@@ -533,7 +536,7 @@ mod property_tests {
                     InlineNode::Text("See ".to_string()),
                     InlineNode::Reference(key.clone()),
                 ]));
-                
+
                 // Should not panic
                 let md = to_markdown_with_refs(&doc);
                 // Undefined refs should produce some fallback
@@ -541,7 +544,6 @@ mod property_tests {
             }
         }
     }
-
 
     /// **Property 1: Clean-Smudge Round Trip** (clean direction)
     ///
@@ -567,20 +569,18 @@ mod property_tests {
 
         // Strategy to generate a simple DXM document with headers
         fn simple_dxm_doc_strategy() -> impl Strategy<Value = DxmDocument> {
-            prop::collection::vec(
-                (header_level_strategy(), text_content_strategy()),
-                1..5
-            ).prop_map(|headers| {
-                let mut doc = DxmDocument::default();
-                for (level, title) in headers {
-                    doc.nodes.push(DxmNode::Header(HeaderNode {
-                        level,
-                        content: vec![InlineNode::Text(title)],
-                        priority: None,
-                    }));
-                }
-                doc
-            })
+            prop::collection::vec((header_level_strategy(), text_content_strategy()), 1..5)
+                .prop_map(|headers| {
+                    let mut doc = DxmDocument::default();
+                    for (level, title) in headers {
+                        doc.nodes.push(DxmNode::Header(HeaderNode {
+                            level,
+                            content: vec![InlineNode::Text(title)],
+                            priority: None,
+                        }));
+                    }
+                    doc
+                })
         }
 
         proptest! {
@@ -590,13 +590,13 @@ mod property_tests {
             #[test]
             fn clean_produces_parseable_markdown(doc in simple_dxm_doc_strategy()) {
                 let smudge_filter = SmudgeFilter::new();
-                
+
                 // Convert DXM to Markdown
                 let md = to_markdown_with_refs(&doc);
-                
+
                 // The markdown should be parseable
                 let result = smudge_filter.markdown_to_dxm(&md);
-                prop_assert!(result.is_ok(), 
+                prop_assert!(result.is_ok(),
                     "Clean filter output should be parseable: {:?}", result.err());
             }
 
@@ -621,10 +621,10 @@ mod property_tests {
 
                 // Parse the result to check header level
                 let parsed = crate::parser::DxmParser::parse(&dxm_back).unwrap();
-                
+
                 prop_assert!(!parsed.nodes.is_empty(), "Should have at least one node");
                 if let DxmNode::Header(h) = &parsed.nodes[0] {
-                    prop_assert_eq!(h.level, level, 
+                    prop_assert_eq!(h.level, level,
                         "Header level should be preserved: expected {}, got {}", level, h.level);
                 } else {
                     prop_assert!(false, "First node should be a header");
@@ -715,7 +715,7 @@ mod property_tests {
                 // Parse and verify level
                 let parsed = crate::parser::DxmParser::parse(&dxm_back).unwrap();
                 prop_assert!(!parsed.nodes.is_empty(), "Should have at least one node");
-                
+
                 if let DxmNode::Header(h) = &parsed.nodes[0] {
                     prop_assert_eq!(h.level, level,
                         "Header level should be preserved through round trip: expected {}, got {}",
@@ -747,7 +747,7 @@ mod property_tests {
 
                 // Parse and verify all levels
                 let parsed = crate::parser::DxmParser::parse(&dxm_back).unwrap();
-                
+
                 let mut header_idx = 0;
                 for node in &parsed.nodes {
                     if let DxmNode::Header(h) = node {
@@ -905,7 +905,7 @@ mod property_tests {
                 paragraphs in prop::collection::vec("[a-zA-Z0-9 ]{1,30}", 0..3)
             ) {
                 let mut doc = DxmDocument::default();
-                
+
                 for (level, title) in headers {
                     doc.nodes.push(DxmNode::Header(HeaderNode {
                         level,
@@ -913,7 +913,7 @@ mod property_tests {
                         priority: None,
                     }));
                 }
-                
+
                 for para in paragraphs {
                     doc.nodes.push(DxmNode::Paragraph(vec![InlineNode::Text(para)]));
                 }
@@ -975,16 +975,16 @@ mod property_tests {
                 invalid_byte in 0x80u8..=0xFF
             ) {
                 let filter = CleanFilter::new();
-                
+
                 // Create input with invalid UTF-8
                 let mut input = valid_prefix.into_bytes();
                 input.push(invalid_byte);
                 // Add more invalid bytes to ensure it's definitely invalid UTF-8
                 input.push(0xFF);
-                
+
                 let mut output = Vec::new();
                 let result = filter.process(&input[..], &mut output);
-                
+
                 // Should fail with InvalidUtf8 error
                 prop_assert!(matches!(result, Err(FilterError::InvalidUtf8 { .. })),
                     "Invalid UTF-8 should be rejected: {:?}", result);
@@ -995,12 +995,12 @@ mod property_tests {
             fn oversized_input_rejected(extra_size in 1usize..100) {
                 let max_size = 100;
                 let filter = CleanFilter::with_max_size(max_size);
-                
+
                 // Create input larger than max_size
                 let input = vec![b'a'; max_size + extra_size];
                 let mut output = Vec::new();
                 let result = filter.process(&input[..], &mut output);
-                
+
                 // Should fail with InputTooLarge error
                 prop_assert!(matches!(result, Err(FilterError::InputTooLarge { .. })),
                     "Oversized input should be rejected: {:?}", result);
@@ -1012,10 +1012,10 @@ mod property_tests {
                 let filter = CleanFilter::new();
                 let input = content.as_bytes();
                 let mut output = Vec::new();
-                
+
                 // Should not fail with validation errors
                 let result = filter.process(input, &mut output);
-                
+
                 // May fail with parse error but not validation error
                 if let Err(e) = &result {
                     prop_assert!(!matches!(e, FilterError::InvalidUtf8 { .. }),
@@ -1031,7 +1031,7 @@ mod property_tests {
                 let filter = CleanFilter::new();
                 let input: &[u8] = &[];
                 let mut output = Vec::new();
-                
+
                 // Should not panic
                 let _ = filter.process(input, &mut output);
             }
@@ -1050,12 +1050,12 @@ mod property_tests {
                 let filter = CleanFilter::new();
                 let input = script_type.as_bytes();
                 let mut output = Vec::new();
-                
+
                 // Should process without executing any code
                 // (we can't directly test no execution, but we can verify
                 // the filter completes without side effects)
                 let _ = filter.process(input, &mut output);
-                
+
                 // If we get here, no code was executed that would crash/hang
                 prop_assert!(true, "Filter should not execute embedded code");
             }

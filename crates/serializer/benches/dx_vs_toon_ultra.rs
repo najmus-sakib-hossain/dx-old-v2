@@ -1,7 +1,7 @@
 /// DX-Ultra vs TOON: Token Efficiency Benchmark
 ///
 /// Tests the same datasets TOON uses to prove 3x superiority
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
 use dx_serializer::converters::dx_ultra::{decode_ultra, encode_ultra};
 use dx_serializer::converters::json::encode_json;
 use dx_serializer::converters::toon::{decode_toon, encode_toon};

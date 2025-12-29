@@ -75,7 +75,8 @@ impl CdnUrlGenerator {
             )),
             ttf_url: Some(format!(
                 "https://raw.githubusercontent.com/google/fonts/main/ofl/{}/{}-Regular.ttf",
-                font_slug.replace("-", ""), font_name.replace(' ', "")
+                font_slug.replace("-", ""),
+                font_name.replace(' ', "")
             )),
             preview_html: Some(Self::generate_preview_html(font_name, &font_family)),
             cdn_provider: CdnProvider::GoogleFonts,

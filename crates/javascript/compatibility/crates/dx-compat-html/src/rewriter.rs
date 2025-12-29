@@ -2,11 +2,9 @@
 //!
 //! Provides streaming HTML transformation with element selection and manipulation.
 
-use crate::error::{HtmlError, HtmlResult};
+use crate::error::HtmlResult;
 use lol_html::html_content::ContentType as LolContentType;
 use lol_html::{element, rewrite_str, RewriteStrSettings};
-use std::cell::RefCell;
-use std::rc::Rc;
 
 /// Content type for HTML insertion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

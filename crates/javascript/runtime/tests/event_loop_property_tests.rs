@@ -14,7 +14,6 @@
 
 use proptest::prelude::*;
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
 
 // ============================================================================
 // Property 3: Event Loop Ordering
@@ -177,6 +176,7 @@ proptest! {
         // Simulate setTimeout behavior
         // Timers with shorter delays should fire first
 
+        #[allow(dead_code)]
         #[derive(Clone)]
         struct Timer {
             id: usize,
@@ -204,8 +204,8 @@ proptest! {
     fn settimeout_zero_delay_still_async(_dummy in Just(())) {
         // setTimeout(fn, 0) should still be async (execute after current task)
 
-        let mut current_task_done = false;
-        let mut timeout_executed = false;
+        let current_task_done;
+        let timeout_executed;
         let mut execution_order: Vec<&str> = Vec::new();
 
         // Simulate: queue setTimeout(fn, 0)

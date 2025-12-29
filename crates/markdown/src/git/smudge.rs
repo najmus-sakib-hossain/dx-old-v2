@@ -5,10 +5,10 @@
 
 use std::io::{Read, Write};
 
+use super::clean::FilterError;
+use super::detect::{DetectedFormat, detect_format};
 use crate::markdown::MarkdownParser;
 use crate::serializer::LlmSerializer;
-use super::clean::FilterError;
-use super::detect::{detect_format, DetectedFormat};
 
 /// Default maximum input size (100 MB).
 pub const DEFAULT_MAX_SIZE: usize = 100 * 1024 * 1024;
@@ -265,7 +265,6 @@ mod tests {
     }
 }
 
-
 // ============================================================================
 // Property-Based Tests
 // ============================================================================
@@ -307,13 +306,13 @@ mod property_tests {
             ) {
                 // Create markdown with the same URL appearing twice
                 let md = format!("[{}]({}) and [{}]({})", text1, url, text2, url);
-                
+
                 let filter = SmudgeFilter::new();
                 let result = filter.markdown_to_dxm(&md);
-                
+
                 // Should succeed
                 prop_assert!(result.is_ok(), "Conversion should succeed: {:?}", result.err());
-                
+
                 // The result should contain the URL (either inline or as reference)
                 let dxm = result.unwrap();
                 // Either the URL is present directly or as a reference definition
@@ -330,10 +329,10 @@ mod property_tests {
                 text in link_text_strategy()
             ) {
                 let md = format!("[{}]({})", text, url);
-                
+
                 let filter = SmudgeFilter::new();
                 let result = filter.markdown_to_dxm(&md);
-                
+
                 prop_assert!(result.is_ok(), "Conversion should succeed");
             }
         }
@@ -370,14 +369,14 @@ mod property_tests {
             fn smudge_produces_cleanable_dxm(md in simple_markdown_strategy()) {
                 let smudge_filter = SmudgeFilter::new();
                 let clean_filter = CleanFilter::new();
-                
+
                 // Convert MD to DXM
                 let dxm_result = smudge_filter.markdown_to_dxm(&md);
-                prop_assert!(dxm_result.is_ok(), 
+                prop_assert!(dxm_result.is_ok(),
                     "Smudge filter should succeed: {:?}", dxm_result.err());
-                
+
                 let dxm = dxm_result.unwrap();
-                
+
                 // The DXM should be cleanable back to MD
                 let md_result = clean_filter.dxm_to_markdown(&dxm);
                 prop_assert!(md_result.is_ok(),
@@ -391,14 +390,14 @@ mod property_tests {
                 title in "[a-zA-Z0-9]{1,20}"
             ) {
                 let md = format!("{} {}", "#".repeat(level), title);
-                
+
                 let smudge_filter = SmudgeFilter::new();
                 let clean_filter = CleanFilter::new();
-                
+
                 // MD -> DXM -> MD
                 let dxm = smudge_filter.markdown_to_dxm(&md).unwrap();
                 let md_back = clean_filter.dxm_to_markdown(&dxm).unwrap();
-                
+
                 // The title should be preserved
                 prop_assert!(md_back.contains(&title),
                     "Title should be preserved: {} not in {}", title, md_back);
@@ -415,14 +414,14 @@ mod property_tests {
                 code in "[a-zA-Z0-9 ]{1,50}"
             ) {
                 let md = format!("```{}\n{}\n```", lang, code);
-                
+
                 let smudge_filter = SmudgeFilter::new();
                 let clean_filter = CleanFilter::new();
-                
+
                 // MD -> DXM -> MD
                 let dxm = smudge_filter.markdown_to_dxm(&md).unwrap();
                 let md_back = clean_filter.dxm_to_markdown(&dxm).unwrap();
-                
+
                 // The code content should be preserved
                 prop_assert!(md_back.contains(&code),
                     "Code content should be preserved: {} not in {}", code, md_back);

@@ -18,21 +18,21 @@
 //! - Memory teleportation for WASM interop
 
 pub mod io;
-pub mod protocol;
 pub mod memory;
 pub mod middleware;
+pub mod protocol;
 
-mod reactor;
 mod core_state;
+mod reactor;
 
-pub use reactor::{DxReactor, ReactorBuilder, WorkerStrategy, IoBackend};
 pub use core_state::CoreState;
-pub use io::{Reactor, ReactorConfig, Completion, Interest, IoHandle, PlatformReactor};
+pub use io::{Completion, Interest, IoHandle, PlatformReactor, Reactor, ReactorConfig};
+pub use reactor::{DxReactor, IoBackend, ReactorBuilder, WorkerStrategy};
 
 /// Re-export commonly used types
 pub mod prelude {
     pub use crate::{
-        DxReactor, ReactorBuilder, WorkerStrategy, IoBackend,
-        Reactor, ReactorConfig, Completion, Interest,
+        Completion, DxReactor, Interest, IoBackend, Reactor, ReactorBuilder, ReactorConfig,
+        WorkerStrategy,
     };
 }

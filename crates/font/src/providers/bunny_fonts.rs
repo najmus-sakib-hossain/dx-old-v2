@@ -114,10 +114,7 @@ impl FontProviderTrait for BunnyFontsProvider {
         }
 
         let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font list JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font list JSON: {}", e))
         })?;
 
         let fonts: Vec<Font> = bunny_response
@@ -157,10 +154,7 @@ impl FontProviderTrait for BunnyFontsProvider {
         }
 
         let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font list JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font list JSON: {}", e))
         })?;
 
         let font = bunny_response.0.get(font_id).ok_or_else(|| {
@@ -228,10 +222,7 @@ impl FontProviderTrait for BunnyFontsProvider {
         }
 
         let bunny_response: BunnyFontsResponse = response.json().await.map_err(|e| {
-            FontError::parse(
-                self.name(),
-                format!("Failed to parse font list JSON: {}", e),
-            )
+            FontError::parse(self.name(), format!("Failed to parse font list JSON: {}", e))
         })?;
 
         let font = bunny_response.0.get(font_id).ok_or_else(|| {

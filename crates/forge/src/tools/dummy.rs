@@ -2,8 +2,8 @@
 //!
 //! Placeholder tools that simulate real tool behavior for architecture validation.
 
-use crate::dx_executor::{DxToolExecutable, ToolResult, ExecutionContext};
 use crate::dx_cache::DxToolId;
+use crate::dx_executor::{DxToolExecutable, ExecutionContext, ToolResult};
 use anyhow::Result;
 use std::time::Instant;
 
@@ -49,7 +49,7 @@ impl DxToolExecutable for DummyTool {
     fn execute(&self, ctx: &ExecutionContext) -> Result<ToolResult> {
         let start = Instant::now();
         let warm = ctx.has_warm_cache(self.tool_id);
-        
+
         // Log execution
         tracing::info!(
             tool = %self.display_name,
@@ -86,7 +86,6 @@ impl DxToolExecutable for DummyTool {
     }
 }
 
-
 /// Create all dummy tool instances
 pub fn create_dummy_tools() -> Vec<Box<dyn DxToolExecutable>> {
     vec![
@@ -96,45 +95,25 @@ pub fn create_dummy_tools() -> Vec<Box<dyn DxToolExecutable>> {
             100,
             vec![DxToolId::NodeModules],
         )),
-        Box::new(DummyTool::new(
-            DxToolId::Style,
-            "dx-style",
-            50,
-            vec![],
-        )),
+        Box::new(DummyTool::new(DxToolId::Style, "dx-style", 50, vec![])),
         Box::new(DummyTool::new(
             DxToolId::Test,
             "dx-test-runner",
             200,
             vec![DxToolId::NodeModules, DxToolId::Bundler],
         )),
-        Box::new(DummyTool::new(
-            DxToolId::NodeModules,
-            "dx-package-manager",
-            150,
-            vec![],
-        )),
-        Box::new(DummyTool::new(
-            DxToolId::Serializer,
-            "dx-serializer",
-            30,
-            vec![],
-        )),
-        Box::new(DummyTool::new(
-            DxToolId::Www,
-            "dx-www",
-            80,
-            vec![],
-        )),
+        Box::new(DummyTool::new(DxToolId::NodeModules, "dx-package-manager", 150, vec![])),
+        Box::new(DummyTool::new(DxToolId::Serializer, "dx-serializer", 30, vec![])),
+        Box::new(DummyTool::new(DxToolId::Www, "dx-www", 80, vec![])),
     ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dx_cache::DxToolCacheManager;
     use std::path::PathBuf;
     use std::sync::Arc;
-    use crate::dx_cache::DxToolCacheManager;
 
     #[test]
     fn test_dummy_tool_creation() {

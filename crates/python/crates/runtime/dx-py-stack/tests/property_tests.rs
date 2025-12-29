@@ -13,10 +13,11 @@ mod escape_analysis_tests {
         /// All allocation sites are found
         #[test]
         fn prop_finds_all_allocations(
-            tuple_offsets in prop::collection::vec(0u32..100, 0..5),
-            list_offsets in prop::collection::vec(0u32..100, 0..5)
+            tuple_offsets in prop::collection::vec(0u32..50, 0..5),
+            list_offsets in prop::collection::vec(50u32..100, 0..5)
         ) {
             // Build bytecode with allocations at specified offsets
+            // Use non-overlapping ranges: tuples at 0-49, lists at 50-99
             let mut bytecode = vec![0xF0u8; 200]; // NOP padding
 
             for &offset in &tuple_offsets {
@@ -36,12 +37,22 @@ mod escape_analysis_tests {
             let mut analyzer = EscapeAnalyzer::new();
             analyzer.analyze(&bytecode);
 
-            // All allocation sites should be found
+            // All tuple allocation sites should be found
             for &offset in &tuple_offsets {
                 if (offset as usize) < bytecode.len() - 1 {
                     let site = analyzer.alloc_sites().get(&offset);
                     if let Some(site) = site {
                         prop_assert_eq!(site.kind, AllocKind::Tuple);
+                    }
+                }
+            }
+
+            // All list allocation sites should be found
+            for &offset in &list_offsets {
+                if (offset as usize) < bytecode.len() - 1 {
+                    let site = analyzer.alloc_sites().get(&offset);
+                    if let Some(site) = site {
+                        prop_assert_eq!(site.kind, AllocKind::List);
                     }
                 }
             }

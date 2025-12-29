@@ -122,9 +122,12 @@ fn is_dxm_format(content: &str) -> bool {
     }
 
     // Check for DXM semantic blocks: #!, #?, #>, #i, #x
-    if content.contains("\n#!") || content.contains("\n#?") || 
-       content.contains("\n#>") || content.contains("\n#i") || 
-       content.contains("\n#x") {
+    if content.contains("\n#!")
+        || content.contains("\n#?")
+        || content.contains("\n#>")
+        || content.contains("\n#i")
+        || content.contains("\n#x")
+    {
         return true;
     }
 
@@ -151,7 +154,9 @@ fn is_dxm_format(content: &str) -> bool {
 /// Check if content appears to be Markdown format.
 fn is_markdown_format(content: &str) -> bool {
     // ATX headers: # Title
-    if content.starts_with('#') && content.chars().nth(1).map(|c| c == ' ' || c == '#').unwrap_or(false) {
+    if content.starts_with('#')
+        && content.chars().nth(1).map(|c| c == ' ' || c == '#').unwrap_or(false)
+    {
         return true;
     }
 
@@ -321,7 +326,6 @@ mod tests {
     }
 }
 
-
 // ============================================================================
 // Property-Based Tests
 // ============================================================================
@@ -332,7 +336,7 @@ mod property_tests {
     use proptest::prelude::*;
 
     /// **Property 3: Format Detection Idempotence**
-    /// 
+    ///
     /// For any content that is already in the target format, the filter SHALL
     /// pass it through unchanged. This test verifies that format detection
     /// correctly identifies formats so that:

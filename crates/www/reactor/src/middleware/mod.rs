@@ -2,15 +2,15 @@
 //!
 //! This module provides middleware that is inlined at compile time for zero runtime overhead.
 
-mod traits;
 mod auth;
-mod timing;
 mod rate_limit;
+mod timing;
+mod traits;
 
-pub use traits::{Middleware, MiddlewareResult, MiddlewareError, Request, Response};
 pub use auth::AuthMiddleware;
-pub use timing::TimingMiddleware;
 pub use rate_limit::{RateLimitMiddleware, get_thread_rate_count, reset_thread_rate_limit};
+pub use timing::TimingMiddleware;
+pub use traits::{Middleware, MiddlewareError, MiddlewareResult, Request, Response};
 
 /// Macro for compile-time middleware chaining.
 ///
@@ -34,22 +34,22 @@ macro_rules! dx_middleware {
             $(
                 <$middleware as $crate::middleware::Middleware>::before(req)?;
             )*
-            
+
             // Execute the main handler
             handler(req)?;
-            
+
             // Execute after hooks in reverse order
             $crate::dx_middleware!(@reverse_after req, res, $($middleware),*);
-            
+
             Ok(())
         }
     };
-    
+
     // Helper to reverse the after hooks
     (@reverse_after $req:expr, $res:expr, $first:ty $(, $rest:ty)*) => {
         $crate::dx_middleware!(@reverse_after $req, $res, $($rest),*);
         <$first as $crate::middleware::Middleware>::after($req, $res);
     };
-    
+
     (@reverse_after $req:expr, $res:expr,) => {};
 }

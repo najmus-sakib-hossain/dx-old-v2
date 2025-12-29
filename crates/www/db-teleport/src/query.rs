@@ -29,12 +29,12 @@ impl RegisteredQuery {
             table_dependencies: tables.iter().map(|s| s.to_string()).collect(),
         }
     }
-    
+
     /// Check if this query depends on a given table.
     pub fn depends_on(&self, table: &str) -> bool {
         self.table_dependencies.contains(table)
     }
-    
+
     /// Generate a cache key from query ID and parameters.
     pub fn cache_key(&self, params_hash: QueryParams) -> String {
         format!("{}:{}", self.id, params_hash)
@@ -59,33 +59,30 @@ pub fn hash_value<T: AsRef<[u8]>>(value: T) -> QueryParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_registered_query_creation() {
-        let query = RegisteredQuery::new(
-            "get_users",
-            "SELECT * FROM users WHERE active = $1",
-            &["users"],
-        );
-        
+        let query =
+            RegisteredQuery::new("get_users", "SELECT * FROM users WHERE active = $1", &["users"]);
+
         assert_eq!(query.id, "get_users");
         assert!(query.depends_on("users"));
         assert!(!query.depends_on("posts"));
     }
-    
+
     #[test]
     fn test_cache_key_generation() {
         let query = RegisteredQuery::new("test", "SELECT 1", &[]);
         let key = query.cache_key(12345);
         assert_eq!(key, "test:12345");
     }
-    
+
     #[test]
     fn test_hash_params() {
         let params1 = hash_params(&[b"hello", b"world"]);
         let params2 = hash_params(&[b"hello", b"world"]);
         let params3 = hash_params(&[b"hello", b"other"]);
-        
+
         assert_eq!(params1, params2);
         assert_ne!(params1, params3);
     }

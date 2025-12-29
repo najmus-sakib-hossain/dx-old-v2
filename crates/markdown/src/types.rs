@@ -47,7 +47,6 @@ pub struct SectionInfo {
     pub token_count: usize,
 }
 
-
 /// Distribution of priority markers in the document.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PriorityDistribution {
@@ -127,7 +126,6 @@ pub enum InlineNode {
         title: Option<String>,
     },
 }
-
 
 /// Code block with language annotation.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -211,7 +209,6 @@ pub struct ListItem {
     /// Nested list (for hierarchical lists)
     pub nested: Option<Box<ListNode>>,
 }
-
 
 /// Semantic block node with typed content.
 #[derive(Debug, Clone, PartialEq)]

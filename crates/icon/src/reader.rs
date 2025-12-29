@@ -20,7 +20,7 @@ use crate::model::{Icon, IconRegistry, IconSet, RegistryEntry};
 /// use dx_icon::IconReader;
 ///
 /// let mut reader = IconReader::new();
-/// 
+///
 /// // Get a specific icon
 /// if let Some(icon) = reader.get("mdi", "home") {
 ///     println!("Found icon: {}", icon.id);
@@ -46,8 +46,7 @@ impl IconReader {
     pub fn new() -> Self {
         // Load embedded registry
         let registry_bytes = generated::load_registry_bytes();
-        let registry = machine_to_registry(registry_bytes)
-            .expect("Invalid embedded registry");
+        let registry = machine_to_registry(registry_bytes).expect("Invalid embedded registry");
 
         Self {
             registry,
@@ -141,9 +140,7 @@ impl IconReader {
         let mut results = Vec::new();
 
         // Load all sets for search
-        let prefixes: Vec<String> = self.registry.sets.iter()
-            .map(|e| e.prefix.clone())
-            .collect();
+        let prefixes: Vec<String> = self.registry.sets.iter().map(|e| e.prefix.clone()).collect();
 
         for prefix in prefixes {
             self.ensure_set_loaded(&prefix);
@@ -173,14 +170,16 @@ impl IconReader {
     /// A vector of matching icons.
     pub fn search_in_set(&mut self, prefix: &str, query: &str) -> Vec<&Icon> {
         let query_lower = query.to_lowercase();
-        
+
         if !self.ensure_set_loaded(prefix) {
             return Vec::new();
         }
 
-        self.sets.get(prefix)
+        self.sets
+            .get(prefix)
             .map(|set| {
-                set.icons.iter()
+                set.icons
+                    .iter()
                     .filter(|icon| icon.id.to_lowercase().contains(&query_lower))
                     .collect()
             })
@@ -235,7 +234,7 @@ mod tests {
         let reader = IconReader::new();
         let sets = reader.list_sets();
         assert!(!sets.is_empty());
-        
+
         // Check that we have some known sets
         let prefixes: Vec<&str> = sets.iter().map(|e| e.prefix.as_str()).collect();
         assert!(prefixes.contains(&"mdi") || prefixes.contains(&"heroicons") || prefixes.len() > 0);
@@ -244,16 +243,16 @@ mod tests {
     #[test]
     fn test_get_icon() {
         let mut reader = IconReader::new();
-        
+
         // Get the first available set prefix
         let first_prefix = reader.list_sets().first().map(|e| e.prefix.clone());
-        
+
         if let Some(prefix) = first_prefix {
             // Load the set and get an icon
             if let Some(set) = reader.get_set(&prefix) {
                 if let Some(first_icon) = set.icons.first() {
                     let icon_id = first_icon.id.clone();
-                    
+
                     // Now get the icon directly
                     let icon = reader.get(&prefix, &icon_id);
                     assert!(icon.is_some());
@@ -274,11 +273,11 @@ mod tests {
     fn test_has_set() {
         let reader = IconReader::new();
         let first_prefix = reader.list_sets().first().map(|e| e.prefix.clone());
-        
+
         if let Some(prefix) = first_prefix {
             assert!(reader.has_set(&prefix));
         }
-        
+
         assert!(!reader.has_set("definitely-not-a-real-set"));
     }
 
@@ -286,7 +285,7 @@ mod tests {
     fn test_get_set_info() {
         let reader = IconReader::new();
         let first_prefix = reader.list_sets().first().map(|e| e.prefix.clone());
-        
+
         if let Some(prefix) = first_prefix {
             let info = reader.get_set_info(&prefix);
             assert!(info.is_some());

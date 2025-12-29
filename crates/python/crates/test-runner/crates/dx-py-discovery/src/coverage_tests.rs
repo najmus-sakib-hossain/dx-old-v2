@@ -152,8 +152,10 @@ fn test_coverage_data_calculate_totals() {
 
 #[test]
 fn test_coverage_data_meets_threshold() {
-    let mut data = CoverageData::default();
-    data.total_line_rate = 85.0;
+    let data = CoverageData {
+        total_line_rate: 85.0,
+        ..Default::default()
+    };
     
     assert!(data.meets_threshold(80.0));
     assert!(data.meets_threshold(85.0));

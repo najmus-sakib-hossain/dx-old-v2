@@ -154,11 +154,11 @@ fn test_multiline_diff() {
 
 // Property tests
 
-/// Feature: dx-py-test-runner, Property 15: Snapshot Hash Correctness
-/// Validates: Requirements 7.1
-///
-/// For any snapshot content, the stored Blake3 hash SHALL equal
-/// blake3::hash(content).
+// Feature: dx-py-test-runner, Property 15: Snapshot Hash Correctness
+// Validates: Requirements 7.1
+//
+// For any snapshot content, the stored Blake3 hash SHALL equal
+// blake3::hash(content).
 proptest! {
     #[test]
     fn prop_snapshot_hash_correctness(content in prop::collection::vec(any::<u8>(), 0..1000)) {
@@ -175,12 +175,12 @@ proptest! {
     }
 }
 
-/// Feature: dx-py-test-runner, Property 16: Snapshot Diff Generation
-/// Validates: Requirements 7.4
-///
-/// For any two different byte sequences (actual vs expected), when hashes
-/// differ, the Snapshot_Index SHALL produce a diff that accurately
-/// represents the differences between them.
+// Feature: dx-py-test-runner, Property 16: Snapshot Diff Generation
+// Validates: Requirements 7.4
+//
+// For any two different byte sequences (actual vs expected), when hashes
+// differ, the Snapshot_Index SHALL produce a diff that accurately
+// represents the differences between them.
 proptest! {
     #[test]
     fn prop_snapshot_diff_generation(
@@ -210,11 +210,11 @@ proptest! {
     }
 }
 
-/// Feature: dx-py-test-runner, Property 17: Snapshot Update Consistency
-/// Validates: Requirements 7.5
-///
-/// For any snapshot update operation, after updating with new content,
-/// verifying with that same content SHALL return SnapshotResult::Match.
+// Feature: dx-py-test-runner, Property 17: Snapshot Update Consistency
+// Validates: Requirements 7.5
+//
+// For any snapshot update operation, after updating with new content,
+// verifying with that same content SHALL return SnapshotResult::Match.
 proptest! {
     #[test]
     fn prop_snapshot_update_consistency(content in prop::collection::vec(any::<u8>(), 1..500)) {

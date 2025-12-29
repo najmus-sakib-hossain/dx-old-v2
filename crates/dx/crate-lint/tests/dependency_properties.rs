@@ -17,9 +17,8 @@ fn package_name_strategy() -> impl Strategy<Value = String> {
 
 /// Strategy for generating version strings
 fn version_strategy() -> impl Strategy<Value = String> {
-    (0u8..10, 0u8..20, 0u8..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (0u8..10, 0u8..20, 0u8..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Strategy for generating dependency configurations
@@ -46,7 +45,13 @@ fn create_crate_info(name: &str, toml_content: &str) -> CrateInfo {
 }
 
 /// Helper to generate TOML with a specific dependency configuration
-fn generate_toml_with_dep(name: &str, dep_name: &str, is_workspace: bool, is_path: bool, version: Option<&str>) -> String {
+fn generate_toml_with_dep(
+    name: &str,
+    dep_name: &str,
+    is_workspace: bool,
+    is_path: bool,
+    version: Option<&str>,
+) -> String {
     let dep_spec = if is_workspace {
         "{ workspace = true }".to_string()
     } else if is_path {
@@ -56,15 +61,18 @@ fn generate_toml_with_dep(name: &str, dep_name: &str, is_workspace: bool, is_pat
     } else {
         "\"1.0\"".to_string()
     };
-    
-    format!(r#"
+
+    format!(
+        r#"
 [package]
 name = "{}"
 version = "0.1.0"
 
 [dependencies]
 {} = {}
-"#, name, dep_name, dep_spec)
+"#,
+        name, dep_name, dep_spec
+    )
 }
 
 proptest! {
@@ -77,13 +85,13 @@ proptest! {
     ) {
         let mut internal_crates = HashSet::new();
         internal_crates.insert(dep_name.clone());
-        
+
         let toml = generate_toml_with_dep(&crate_name, &dep_name, true, false, None);
         let crate_info = create_crate_info(&crate_name, &toml);
-        
+
         let validator = DependencyValidator::with_internal_crates(internal_crates);
         let violations = validator.validate_internal_deps(&crate_info);
-        
+
         prop_assert!(
             violations.is_empty(),
             "Internal dep with workspace = true should not generate violations"
@@ -100,13 +108,13 @@ proptest! {
     ) {
         let mut internal_crates = HashSet::new();
         internal_crates.insert(dep_name.clone());
-        
+
         let toml = generate_toml_with_dep(&crate_name, &dep_name, false, false, Some(&version));
         let crate_info = create_crate_info(&crate_name, &toml);
-        
+
         let validator = DependencyValidator::with_internal_crates(internal_crates);
         let violations = validator.validate_internal_deps(&crate_info);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id == "dep-internal-not-workspace"),
             "Internal dep without workspace = true should generate violation"
@@ -123,13 +131,13 @@ proptest! {
     ) {
         // Empty internal crates set - all deps are external
         let internal_crates = HashSet::new();
-        
+
         let toml = generate_toml_with_dep(&crate_name, &dep_name, false, false, Some(&version));
         let crate_info = create_crate_info(&crate_name, &toml);
-        
+
         let validator = DependencyValidator::with_internal_crates(internal_crates);
         let violations = validator.validate_internal_deps(&crate_info);
-        
+
         prop_assert!(
             violations.is_empty(),
             "External dep should not generate internal dep violations"
@@ -146,16 +154,16 @@ proptest! {
     ) {
         // Skip if versions are the same
         prop_assume!(version1 != version2);
-        
+
         let toml1 = generate_toml_with_dep("crate1", &dep_name, false, false, Some(&version1));
         let toml2 = generate_toml_with_dep("crate2", &dep_name, false, false, Some(&version2));
-        
+
         let crate1 = create_crate_info("crate1", &toml1);
         let crate2 = create_crate_info("crate2", &toml2);
-        
+
         let validator = DependencyValidator::new();
         let violations = validator.find_duplicates(&[crate1, crate2]);
-        
+
         prop_assert!(
             violations.iter().any(|v| v.id == "dep-version-conflict"),
             "Different versions of same dep should generate conflict: {} vs {}",
@@ -172,13 +180,13 @@ proptest! {
     ) {
         let toml1 = generate_toml_with_dep("crate1", &dep_name, false, false, Some(&version));
         let toml2 = generate_toml_with_dep("crate2", &dep_name, false, false, Some(&version));
-        
+
         let crate1 = create_crate_info("crate1", &toml1);
         let crate2 = create_crate_info("crate2", &toml2);
-        
+
         let validator = DependencyValidator::new();
         let violations = validator.find_duplicates(&[crate1, crate2]);
-        
+
         prop_assert!(
             violations.is_empty(),
             "Same versions should not generate conflict"
@@ -197,11 +205,11 @@ version = "0.1.0"
 [dependencies]
 other = { path = "../crates/other" }
 "#;
-    
+
     let crate_info = create_crate_info("test-crate", toml);
     let validator = DependencyValidator::new();
     let violations = validator.validate_path_deps(&crate_info);
-    
+
     assert!(
         violations.iter().any(|v| v.id == "dep-path-should-use-workspace"),
         "Path dep to crates/ should generate warning"
@@ -219,39 +227,39 @@ version = "0.1.0"
 [dependencies]
 other = { path = "../external/other" }
 "#;
-    
+
     let crate_info = create_crate_info("test-crate", toml);
     let validator = DependencyValidator::new();
     let violations = validator.validate_path_deps(&crate_info);
-    
-    assert!(
-        violations.is_empty(),
-        "External path dep should not generate warning"
-    );
+
+    assert!(violations.is_empty(), "External path dep should not generate warning");
 }
 
 /// Test common deps detection
 #[test]
 fn test_common_deps_detection() {
     let validator = DependencyValidator::new();
-    
+
     // Create 4 crates all using "serde"
     let crates: Vec<_> = (1..=4)
         .map(|i| {
-            let toml = format!(r#"
+            let toml = format!(
+                r#"
 [package]
 name = "crate{}"
 version = "0.1.0"
 
 [dependencies]
 serde = "1.0"
-"#, i);
+"#,
+                i
+            );
             create_crate_info(&format!("crate{}", i), &toml)
         })
         .collect();
-    
+
     let violations = validator.find_common_deps(&crates);
-    
+
     assert!(
         violations.iter().any(|v| v.id == "dep-should-be-workspace"),
         "Common dep used by 4 crates should be suggested for workspace.dependencies"
@@ -263,7 +271,7 @@ serde = "1.0"
 fn test_violations_have_fixes() {
     let mut internal_crates = HashSet::new();
     internal_crates.insert("dx-serializer".to_string());
-    
+
     let toml = r#"
 [package]
 name = "test-crate"
@@ -272,23 +280,15 @@ version = "0.1.0"
 [dependencies]
 dx-serializer = { path = "../serializer" }
 "#;
-    
+
     let crate_info = create_crate_info("test-crate", toml);
     let validator = DependencyValidator::with_internal_crates(internal_crates);
     let violations = validator.validate(&crate_info);
-    
+
     for violation in &violations {
-        assert!(
-            violation.fix.is_some(),
-            "Violation {} should have a fix",
-            violation.id
-        );
+        assert!(violation.fix.is_some(), "Violation {} should have a fix", violation.id);
         if let Some(fix) = &violation.fix {
-            assert!(
-                fix.auto_fixable,
-                "Fix for {} should be auto-fixable",
-                violation.id
-            );
+            assert!(fix.auto_fixable, "Fix for {} should be auto-fixable", violation.id);
         }
     }
 }

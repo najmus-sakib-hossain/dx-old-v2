@@ -7,7 +7,7 @@
 //! - Search for icons by name
 //! - Generate framework components
 
-use dx_icon::{icons, Icon};
+use dx_icon::{Icon, icons};
 
 fn main() {
     println!("=== DX Icon Library - IconReader Example ===\n");
@@ -25,13 +25,7 @@ fn main() {
     println!("📦 Available Icon Sets (first 10):");
     let sets = reader.list_sets();
     for (i, entry) in sets.iter().take(10).enumerate() {
-        println!(
-            "   {}. {} ({}) - {} icons",
-            i + 1,
-            entry.name,
-            entry.prefix,
-            entry.total
-        );
+        println!("   {}. {} ({}) - {} icons", i + 1, entry.name, entry.prefix, entry.total);
     }
     if sets.len() > 10 {
         println!("   ... and {} more sets", sets.len() - 10);
@@ -40,7 +34,7 @@ fn main() {
 
     // Get a specific icon
     println!("🔍 Getting specific icons:");
-    
+
     // Try to get an icon from mdi (Material Design Icons)
     if let Some(icon) = reader.get("mdi", "home") {
         println!("   Found mdi:home");
@@ -60,7 +54,7 @@ fn main() {
     println!("🔎 Searching for 'arrow' icons:");
     let results = reader.search("arrow");
     println!("   Found {} matching icons", results.len());
-    
+
     // Show first 5 results
     for (prefix, icon) in results.iter().take(5) {
         println!("   - {}:{}", prefix, icon.id);
@@ -86,7 +80,7 @@ fn main() {
         println!("   Total icons: {}", set.info.total);
         println!("   Version: {}", set.info.version.as_deref().unwrap_or("N/A"));
         println!("   Default height: {}px", set.info.height);
-        
+
         // Show first 5 icons
         println!("   First 5 icons:");
         for icon in set.icons.iter().take(5) {

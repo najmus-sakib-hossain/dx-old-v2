@@ -5,7 +5,6 @@
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
-use std::time::Duration;
 
 use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::Writer;
@@ -45,7 +44,7 @@ impl JUnitReport {
         // XML declaration
         writer
             .write_event(Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)))
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            .map_err(io::Error::other)?;
 
         // Calculate summary
         let summary = TestSummary::from_results(&self.results);
@@ -59,9 +58,7 @@ impl JUnitReport {
         testsuites.push_attribute(("skipped", summary.skipped.to_string().as_str()));
         testsuites
             .push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
-        writer
-            .write_event(Event::Start(testsuites))
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        writer.write_event(Event::Start(testsuites)).map_err(io::Error::other)?;
 
         // <testsuite>
         let mut testsuite = BytesStart::new("testsuite");
@@ -72,9 +69,7 @@ impl JUnitReport {
         testsuite.push_attribute(("skipped", summary.skipped.to_string().as_str()));
         testsuite
             .push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
-        writer
-            .write_event(Event::Start(testsuite))
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        writer.write_event(Event::Start(testsuite)).map_err(io::Error::other)?;
 
         // Write test cases
         for (name, result) in self.test_names.iter().zip(self.results.iter()) {
@@ -84,12 +79,12 @@ impl JUnitReport {
         // </testsuite>
         writer
             .write_event(Event::End(BytesEnd::new("testsuite")))
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            .map_err(io::Error::other)?;
 
         // </testsuites>
         writer
             .write_event(Event::End(BytesEnd::new("testsuites")))
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            .map_err(io::Error::other)?;
 
         let xml = String::from_utf8(writer.into_inner())
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
@@ -112,76 +107,62 @@ impl JUnitReport {
         match &result.status {
             TestStatus::Pass => {
                 // Self-closing tag for passing tests
-                writer
-                    .write_event(Event::Empty(testcase))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Empty(testcase)).map_err(io::Error::other)?;
             }
             TestStatus::Fail => {
-                writer
-                    .write_event(Event::Start(testcase))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Start(testcase)).map_err(io::Error::other)?;
 
                 let mut failure = BytesStart::new("failure");
                 failure.push_attribute(("message", "Test failed"));
                 failure.push_attribute(("type", "AssertionError"));
-                writer
-                    .write_event(Event::Start(failure))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Start(failure)).map_err(io::Error::other)?;
 
                 if let Some(ref tb) = result.traceback {
                     writer
                         .write_event(Event::Text(BytesText::new(tb)))
-                        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                        .map_err(io::Error::other)?;
                 }
 
                 writer
                     .write_event(Event::End(BytesEnd::new("failure")))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
 
                 writer
                     .write_event(Event::End(BytesEnd::new("testcase")))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
             }
             TestStatus::Skip { reason } => {
-                writer
-                    .write_event(Event::Start(testcase))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Start(testcase)).map_err(io::Error::other)?;
 
                 let mut skipped = BytesStart::new("skipped");
                 skipped.push_attribute(("message", reason.as_str()));
-                writer
-                    .write_event(Event::Empty(skipped))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Empty(skipped)).map_err(io::Error::other)?;
 
                 writer
                     .write_event(Event::End(BytesEnd::new("testcase")))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
             }
             TestStatus::Error { message } => {
-                writer
-                    .write_event(Event::Start(testcase))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Start(testcase)).map_err(io::Error::other)?;
 
                 let mut error = BytesStart::new("error");
                 error.push_attribute(("message", message.as_str()));
                 error.push_attribute(("type", "Error"));
-                writer
-                    .write_event(Event::Start(error))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                writer.write_event(Event::Start(error)).map_err(io::Error::other)?;
 
                 if let Some(ref tb) = result.traceback {
                     writer
                         .write_event(Event::Text(BytesText::new(tb)))
-                        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                        .map_err(io::Error::other)?;
                 }
 
                 writer
                     .write_event(Event::End(BytesEnd::new("error")))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
 
                 writer
                     .write_event(Event::End(BytesEnd::new("testcase")))
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
             }
         }
 
@@ -211,6 +192,7 @@ pub fn validate_junit_xml(xml: &str) -> bool {
 mod tests {
     use super::*;
     use dx_py_core::TestId;
+    use std::time::Duration;
 
     #[test]
     fn test_empty_report() {
@@ -309,12 +291,13 @@ mod prop_tests {
     use super::*;
     use dx_py_core::TestId;
     use proptest::prelude::*;
+    use std::time::Duration;
 
-    /// Feature: dx-py-test-runner, Property 19: JUnit XML Validity
-    /// Validates: Requirements 10.4
-    ///
-    /// For any set of test results in CI mode, the generated JUnit XML
-    /// output SHALL be valid XML conforming to the JUnit XML schema.
+    // Feature: dx-py-test-runner, Property 19: JUnit XML Validity
+    // Validates: Requirements 10.4
+    //
+    // For any set of test results in CI mode, the generated JUnit XML
+    // output SHALL be valid XML conforming to the JUnit XML schema.
     proptest! {
         #[test]
         fn prop_junit_xml_validity(

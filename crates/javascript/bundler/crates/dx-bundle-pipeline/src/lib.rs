@@ -615,6 +615,7 @@ mod property_tests {
     }
 
     /// Generate import statement types
+    #[allow(dead_code)]
     fn import_statement_strategy(pkg: String) -> impl Strategy<Value = String> {
         prop_oneof![
             // Default import

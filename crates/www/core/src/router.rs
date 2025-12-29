@@ -154,9 +154,7 @@ pub struct RouteMatch {
 impl RouteMatch {
     /// Get parameter by name
     pub fn get_param(&self, name: &str) -> Option<&str> {
-        self.params.iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, v)| v.as_str())
+        self.params.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
 }
 
@@ -219,7 +217,7 @@ impl BinaryRouter {
             // Try static match first
             let mut found = true;
             let mut current = node;
-            
+
             for c in segment.bytes() {
                 if let Some(child) = current.find_child(c) {
                     current = child;
@@ -284,7 +282,6 @@ impl Default for BinaryRouter {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,23 +297,23 @@ mod tests {
     #[test]
     fn test_router_static_routes() {
         let mut router = BinaryRouter::new();
-        
+
         router.add_route("/", RouteHandler::new(1, 1));
         router.add_route("/about", RouteHandler::new(2, 2));
         router.add_route("/contact", RouteHandler::new(3, 3));
-        
+
         let root = router.lookup("/");
         assert!(root.is_some());
         assert_eq!(root.unwrap().handler.template_id, 1);
-        
+
         let about = router.lookup("/about");
         assert!(about.is_some());
         assert_eq!(about.unwrap().handler.template_id, 2);
-        
+
         let contact = router.lookup("/contact");
         assert!(contact.is_some());
         assert_eq!(contact.unwrap().handler.template_id, 3);
-        
+
         let notfound = router.lookup("/notfound");
         assert!(notfound.is_none());
     }
@@ -324,19 +321,19 @@ mod tests {
     #[test]
     fn test_router_nested_routes() {
         let mut router = BinaryRouter::new();
-        
+
         router.add_route("/users", RouteHandler::new(1, 1));
         router.add_route("/users/list", RouteHandler::new(2, 2));
         router.add_route("/users/create", RouteHandler::new(3, 3));
-        
+
         let users = router.lookup("/users");
         assert!(users.is_some());
         assert_eq!(users.unwrap().handler.template_id, 1);
-        
+
         let list = router.lookup("/users/list");
         assert!(list.is_some());
         assert_eq!(list.unwrap().handler.template_id, 2);
-        
+
         let create = router.lookup("/users/create");
         assert!(create.is_some());
         assert_eq!(create.unwrap().handler.template_id, 3);
@@ -345,16 +342,16 @@ mod tests {
     #[test]
     fn test_router_dynamic_routes() {
         let mut router = BinaryRouter::new();
-        
+
         router.add_route("/users/:id", RouteHandler::new(1, 1));
         router.add_route("/posts/:id/comments", RouteHandler::new(2, 2));
-        
+
         let user = router.lookup("/users/123");
         assert!(user.is_some());
         let user = user.unwrap();
         assert_eq!(user.handler.template_id, 1);
         assert_eq!(user.get_param("id"), Some("123"));
-        
+
         let comments = router.lookup("/posts/456/comments");
         assert!(comments.is_some());
         let comments = comments.unwrap();
@@ -366,7 +363,7 @@ mod tests {
     fn test_route_handler_guard() {
         let handler = RouteHandler::new(1, 1);
         assert!(!handler.has_guard());
-        
+
         let guarded = RouteHandler::with_guard(1, 1, 5);
         assert!(guarded.has_guard());
     }
@@ -383,7 +380,7 @@ mod property_tests {
     // **Validates: Requirements 15.1**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_router_lookup_correctness(
             template_id in any::<u16>(),
@@ -391,15 +388,15 @@ mod property_tests {
         ) {
             let mut router = BinaryRouter::new();
             let handler = RouteHandler::new(template_id, loader_fn);
-            
+
             // Add route
             router.add_route("/test/path", handler);
-            
+
             // Registered path should return handler
             let result = router.lookup("/test/path");
             prop_assert!(result.is_some());
             prop_assert_eq!(result.unwrap().handler.template_id, template_id);
-            
+
             // Unregistered path should return None
             let not_found = router.lookup("/not/registered");
             prop_assert!(not_found.is_none());
@@ -412,17 +409,17 @@ mod property_tests {
     // **Validates: Requirements 15.4**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_dynamic_route_parameter_extraction(
             param_value in "[a-zA-Z0-9]{1,20}"
         ) {
             let mut router = BinaryRouter::new();
             router.add_route("/users/:id", RouteHandler::new(1, 1));
-            
+
             let path = format!("/users/{}", param_value);
             let result = router.lookup(&path);
-            
+
             prop_assert!(result.is_some());
             let result = result.unwrap();
             prop_assert_eq!(result.get_param("id"), Some(param_value.as_str()));
@@ -432,7 +429,7 @@ mod property_tests {
     // RouteHandler round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_route_handler_roundtrip(
             template_id in any::<u16>(),
@@ -442,7 +439,7 @@ mod property_tests {
             let handler = RouteHandler::with_guard(template_id, loader_fn, guard_fn);
             let bytes = handler.to_bytes();
             let restored = RouteHandler::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(handler, restored.unwrap());
         }
@@ -451,19 +448,19 @@ mod property_tests {
     // Multiple routes
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(50))]
-        
+
         #[test]
         fn prop_multiple_routes(
             route_count in 1usize..10
         ) {
             let mut router = BinaryRouter::new();
-            
+
             // Add routes
             for i in 0..route_count {
                 let path = format!("/route{}", i);
                 router.add_route(&path, RouteHandler::new(i as u16, i as u16));
             }
-            
+
             // All routes should be found
             for i in 0..route_count {
                 let path = format!("/route{}", i);
@@ -471,7 +468,7 @@ mod property_tests {
                 prop_assert!(result.is_some());
                 prop_assert_eq!(result.unwrap().handler.template_id, i as u16);
             }
-            
+
             prop_assert_eq!(router.route_count(), route_count);
         }
     }

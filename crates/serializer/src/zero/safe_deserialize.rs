@@ -18,7 +18,7 @@
 //! let values: &[u32] = deserializer.read_slice(10)?;
 //! ```
 
-use dx_safety::{check_alignment, check_bounds, check_cast, SafetyError};
+use dx_safety::{SafetyError, check_alignment, check_bounds, check_cast};
 use std::mem::size_of;
 
 /// Safe zero-copy deserializer that validates before casting.
@@ -44,7 +44,10 @@ impl<'a> SafeDeserializer<'a> {
     /// ```
     #[inline]
     pub fn new(buffer: &'a [u8]) -> Self {
-        Self { buffer, position: 0 }
+        Self {
+            buffer,
+            position: 0,
+        }
     }
 
     /// Create a new SafeDeserializer starting at a specific offset.
@@ -127,9 +130,7 @@ impl<'a> SafeDeserializer<'a> {
     /// ```
     #[inline]
     pub fn read_slice<T: Copy>(&mut self, count: usize) -> Result<&'a [T], SafetyError> {
-        let size = size_of::<T>()
-            .checked_mul(count)
-            .ok_or(SafetyError::Overflow)?;
+        let size = size_of::<T>().checked_mul(count).ok_or(SafetyError::Overflow)?;
 
         let slice = &self.buffer[self.position..];
         check_bounds(0, size, slice.len())?;
@@ -249,11 +250,7 @@ impl std::fmt::Display for DeserializeError {
             Self::Safety(err) => write!(f, "safety error: {}", err),
             Self::InvalidUtf8(err) => write!(f, "invalid UTF-8: {}", err),
             Self::InvalidMagic { expected, actual } => {
-                write!(
-                    f,
-                    "invalid magic: expected 0x{:08X}, got 0x{:08X}",
-                    expected, actual
-                )
+                write!(f, "invalid magic: expected 0x{:08X}, got 0x{:08X}", expected, actual)
             }
             Self::VersionMismatch { expected, actual } => {
                 write!(f, "version mismatch: expected {}, got {}", expected, actual)
@@ -303,7 +300,10 @@ mod tests {
         let result: Result<&u64, _> = deserializer.read();
         assert!(matches!(
             result,
-            Err(SafetyError::BufferTooSmall { needed: 8, actual: 4 })
+            Err(SafetyError::BufferTooSmall {
+                needed: 8,
+                actual: 4
+            })
         ));
     }
 
@@ -311,9 +311,7 @@ mod tests {
     fn test_read_slice() {
         let values: [u32; 4] = [1, 2, 3, 4];
         // SAFETY: Creating a byte view of the array for testing
-        let buffer = unsafe {
-            std::slice::from_raw_parts(values.as_ptr() as *const u8, 16)
-        };
+        let buffer = unsafe { std::slice::from_raw_parts(values.as_ptr() as *const u8, 16) };
 
         let mut deserializer = SafeDeserializer::new(buffer);
         let read_values: &[u32] = deserializer.read_slice(4).unwrap();
@@ -406,9 +404,8 @@ mod tests {
         };
 
         // SAFETY: Creating a byte view of the struct for testing
-        let buffer = unsafe {
-            std::slice::from_raw_parts(&header as *const TestHeader as *const u8, 16)
-        };
+        let buffer =
+            unsafe { std::slice::from_raw_parts(&header as *const TestHeader as *const u8, 16) };
 
         let mut deserializer = SafeDeserializer::new(buffer);
         let read_header: &TestHeader = deserializer.read().unwrap();

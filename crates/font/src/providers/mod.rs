@@ -15,12 +15,14 @@ pub mod github_fonts;
 pub mod google_fonts;
 
 use crate::error::{FontError, FontResult};
-use crate::models::{Font, FontFamily, ProviderError, ProviderErrorType, SearchQuery, SearchResults};
+use crate::models::{
+    Font, FontFamily, ProviderError, ProviderErrorType, SearchQuery, SearchResults,
+};
 use async_trait::async_trait;
 use futures::future::join_all;
 use std::sync::Arc;
-use tokio::time::{timeout, Duration, Instant};
-use tracing::{debug_span, info_span, Instrument};
+use tokio::time::{Duration, Instant, timeout};
+use tracing::{Instrument, debug_span, info_span};
 
 /// Trait that all font providers must implement
 #[async_trait]
@@ -48,10 +50,7 @@ pub trait FontProviderTrait: Send + Sync {
 
     /// Get the cache key for this provider's font list
     fn cache_key(&self) -> String {
-        format!(
-            "provider_{}_fonts",
-            self.name().to_lowercase().replace(' ', "_")
-        )
+        format!("provider_{}_fonts", self.name().to_lowercase().replace(' ', "_"))
     }
 }
 
@@ -81,7 +80,9 @@ pub fn create_fast_http_client() -> FontResult<reqwest::Client> {
         .connect_timeout(Duration::from_secs(3))
         .pool_max_idle_per_host(5)
         .build()
-        .map_err(|e| FontError::provider("HTTP Client", format!("Failed to create client: {}", e)))?;
+        .map_err(|e| {
+            FontError::provider("HTTP Client", format!("Failed to create client: {}", e))
+        })?;
     Ok(client)
 }
 
@@ -241,7 +242,7 @@ impl ProviderRegistry {
                     let list_result = timeout(Duration::from_secs(30), provider.list_all())
                         .instrument(info_span!("provider_list", provider = %provider_name))
                         .await;
-                    
+
                     match list_result {
                         Ok(Ok(fonts)) => {
                             tracing::debug!(
@@ -260,19 +261,25 @@ impl ProviderRegistry {
                                 FontError::Timeout { .. } => ProviderErrorType::Timeout,
                                 _ => ProviderErrorType::NotAvailable,
                             };
-                            (Vec::new(), Some(ProviderError {
-                                provider: provider_name,
-                                error_type,
-                                message: e.to_string(),
-                            }))
+                            (
+                                Vec::new(),
+                                Some(ProviderError {
+                                    provider: provider_name,
+                                    error_type,
+                                    message: e.to_string(),
+                                }),
+                            )
                         }
                         Err(_) => {
                             tracing::warn!("Timeout listing from {}", provider_name);
-                            (Vec::new(), Some(ProviderError {
-                                provider: provider_name,
-                                error_type: ProviderErrorType::Timeout,
-                                message: "Request timed out".to_string(),
-                            }))
+                            (
+                                Vec::new(),
+                                Some(ProviderError {
+                                    provider: provider_name,
+                                    error_type: ProviderErrorType::Timeout,
+                                    message: "Request timed out".to_string(),
+                                }),
+                            )
                         }
                     }
                 }

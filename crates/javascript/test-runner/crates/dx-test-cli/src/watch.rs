@@ -2,6 +2,8 @@
 //!
 //! Uses notify crate for efficient file system watching.
 
+#![allow(dead_code)]
+
 use notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{new_debouncer, DebouncedEventKind, Debouncer};
 use std::path::{Path, PathBuf};

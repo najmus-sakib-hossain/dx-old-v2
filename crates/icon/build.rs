@@ -10,9 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
-use serializer::{
-    document_to_llm, document_to_machine, DxDocument, DxLlmValue, DxSection,
-};
+use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, document_to_machine};
 
 // ============================================================================
 // Data Structures for JSON Parsing
@@ -88,7 +86,8 @@ fn iconset_to_document(
     doc.context.insert("px".to_string(), DxLlmValue::Str(prefix.to_string()));
     doc.context.insert("nm".to_string(), DxLlmValue::Str(info.name.clone()));
     doc.context.insert("t".to_string(), DxLlmValue::Num(info.total as f64));
-    doc.context.insert("h".to_string(), DxLlmValue::Num(info.height.unwrap_or(24) as f64));
+    doc.context
+        .insert("h".to_string(), DxLlmValue::Num(info.height.unwrap_or(24) as f64));
 
     if let Some(v) = &info.version {
         doc.context.insert("v".to_string(), DxLlmValue::Str(v.clone()));
@@ -96,7 +95,8 @@ fn iconset_to_document(
     if let Some(c) = &info.category {
         doc.context.insert("cat".to_string(), DxLlmValue::Str(c.clone()));
     }
-    doc.context.insert("pal".to_string(), DxLlmValue::Bool(info.palette.unwrap_or(false)));
+    doc.context
+        .insert("pal".to_string(), DxLlmValue::Bool(info.palette.unwrap_or(false)));
 
     // Author
     if let Some(author) = &info.author {
@@ -109,7 +109,8 @@ fn iconset_to_document(
     // License
     if let Some(license) = &info.license {
         doc.context.insert("lic".to_string(), DxLlmValue::Str(license.title.clone()));
-        doc.context.insert("lic_spdx".to_string(), DxLlmValue::Str(license.spdx.clone()));
+        doc.context
+            .insert("lic_spdx".to_string(), DxLlmValue::Str(license.spdx.clone()));
         if let Some(url) = &license.url {
             doc.context.insert("lic_url".to_string(), DxLlmValue::Str(url.clone()));
         }
@@ -162,8 +163,16 @@ fn registry_to_document(entries: &[RegistryEntry], total_icons: u32) -> DxDocume
             DxLlmValue::Str(entry.prefix.clone()),
             DxLlmValue::Str(entry.name.clone()),
             DxLlmValue::Num(entry.total as f64),
-            entry.version.as_ref().map(|v| DxLlmValue::Str(v.clone())).unwrap_or(DxLlmValue::Null),
-            entry.category.as_ref().map(|c| DxLlmValue::Str(c.clone())).unwrap_or(DxLlmValue::Null),
+            entry
+                .version
+                .as_ref()
+                .map(|v| DxLlmValue::Str(v.clone()))
+                .unwrap_or(DxLlmValue::Null),
+            entry
+                .category
+                .as_ref()
+                .map(|c| DxLlmValue::Str(c.clone()))
+                .unwrap_or(DxLlmValue::Null),
         ]);
     }
 
@@ -172,41 +181,34 @@ fn registry_to_document(entries: &[RegistryEntry], total_icons: u32) -> DxDocume
 }
 
 /// Process a single JSON icon set file
-fn process_json_iconset(path: &Path) -> Result<(String, JsonIconSetInfo, usize, String, Vec<u8>), String> {
+fn process_json_iconset(
+    path: &Path,
+) -> Result<(String, JsonIconSetInfo, usize, String, Vec<u8>), String> {
     let content = fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
-    
+
     let iconset: JsonIconSet = serde_json::from_str(&content)
         .map_err(|e| format!("Failed to parse {}: {}", path.display(), e))?;
-    
+
     let doc = iconset_to_document(&iconset.prefix, &iconset.info, &iconset.icons);
     let llm_data = document_to_llm(&doc);
     let machine_data = document_to_machine(&doc).data;
-    
-    Ok((
-        iconset.prefix,
-        iconset.info,
-        iconset.icons.len(),
-        llm_data,
-        machine_data,
-    ))
+
+    Ok((iconset.prefix, iconset.info, iconset.icons.len(), llm_data, machine_data))
 }
 
 /// Process SVG files from svgl directory
 fn process_svgl_icons(svgl_dir: &Path) -> Result<(Vec<SvglIconEntry>, String, Vec<u8>), String> {
     let mut icons = Vec::new();
-    
+
     for entry in WalkDir::new(svgl_dir)
         .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("svg"))
     {
         let path = entry.path();
-        let filename = path.file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("unknown")
-            .to_string();
-        
+        let filename = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown").to_string();
+
         match fs::read_to_string(path) {
             Ok(svg_content) => {
                 // Extract viewBox and dimensions from SVG
@@ -225,15 +227,15 @@ fn process_svgl_icons(svgl_dir: &Path) -> Result<(Vec<SvglIconEntry>, String, Ve
             }
         }
     }
-    
+
     // Sort by ID for consistent output
     icons.sort_by(|a, b| a.id.cmp(&b.id));
-    
+
     // Convert to DxDocument
     let doc = svgl_to_document(&icons);
     let llm_data = document_to_llm(&doc);
     let machine_data = document_to_machine(&doc).data;
-    
+
     Ok((icons, llm_data, machine_data))
 }
 
@@ -249,16 +251,16 @@ struct SvglIconEntry {
 
 /// Parse SVG attributes from content
 fn parse_svg_attributes(content: &str) -> (Option<String>, Option<u32>, Option<u32>) {
-    use quick_xml::events::Event;
     use quick_xml::Reader;
-    
+    use quick_xml::events::Event;
+
     let mut reader = Reader::from_str(content);
     reader.config_mut().trim_text(true);
-    
+
     let mut viewbox = None;
     let mut width = None;
     let mut height = None;
-    
+
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
@@ -267,7 +269,8 @@ fn parse_svg_attributes(content: &str) -> (Option<String>, Option<u32>, Option<u
                     if let Ok(attr) = attr {
                         match attr.key.as_ref() {
                             b"viewBox" => {
-                                viewbox = Some(String::from_utf8_lossy(attr.value.as_ref()).to_string());
+                                viewbox =
+                                    Some(String::from_utf8_lossy(attr.value.as_ref()).to_string());
                             }
                             b"width" => {
                                 let w_str = String::from_utf8_lossy(attr.value.as_ref());
@@ -289,18 +292,18 @@ fn parse_svg_attributes(content: &str) -> (Option<String>, Option<u32>, Option<u
         }
         buf.clear();
     }
-    
+
     (viewbox, width, height)
 }
 
 /// Convert SVGL icons to DxDocument
 fn svgl_to_document(icons: &[SvglIconEntry]) -> DxDocument {
     let mut doc = DxDocument::new();
-    
+
     // Context
     doc.context.insert("t".to_string(), DxLlmValue::Num(icons.len() as f64));
     doc.context.insert("src".to_string(), DxLlmValue::Str("svgl".to_string()));
-    
+
     // Icons as data section 'i'
     let mut icons_section = DxSection::new(vec![
         "id".to_string(),
@@ -310,22 +313,24 @@ fn svgl_to_document(icons: &[SvglIconEntry]) -> DxDocument {
         "w".to_string(),
         "h".to_string(),
     ]);
-    
+
     for icon in icons {
         let _ = icons_section.add_row(vec![
             DxLlmValue::Str(icon.id.clone()),
             DxLlmValue::Str(icon.filename.clone()),
             DxLlmValue::Str(icon.svg_content.clone()),
-            icon.viewbox.as_ref().map(|v| DxLlmValue::Str(v.clone())).unwrap_or(DxLlmValue::Null),
+            icon.viewbox
+                .as_ref()
+                .map(|v| DxLlmValue::Str(v.clone()))
+                .unwrap_or(DxLlmValue::Null),
             DxLlmValue::Num(icon.width.unwrap_or(0) as f64),
             DxLlmValue::Num(icon.height.unwrap_or(0) as f64),
         ]);
     }
-    
+
     doc.sections.insert('i', icons_section);
     doc
 }
-
 
 // ============================================================================
 // Main Build Function
@@ -356,7 +361,7 @@ fn main() {
         {
             let path = entry.path();
             let json_size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-            
+
             match process_json_iconset(path) {
                 Ok((prefix, info, icon_count, llm_data, machine_data)) => {
                     // Write DX LLM format
@@ -369,7 +374,11 @@ fn main() {
                     // Write DX Machine format
                     let machine_path = icons_dir.join(format!("{}.dxs.bin", prefix));
                     if let Err(e) = fs::write(&machine_path, &machine_data) {
-                        eprintln!("cargo:warning=Failed to write {}: {}", machine_path.display(), e);
+                        eprintln!(
+                            "cargo:warning=Failed to write {}: {}",
+                            machine_path.display(),
+                            e
+                        );
                         continue;
                     }
 
@@ -386,7 +395,7 @@ fn main() {
                         version: info.version.clone(),
                         category: info.category.clone(),
                     });
-                    
+
                     total_icons += icon_count as u32;
                     processed_sets.push(prefix.clone());
 
@@ -415,18 +424,18 @@ fn main() {
         match process_svgl_icons(svgl_dir) {
             Ok((icons, llm_data, machine_data)) => {
                 svgl_count = icons.len();
-                
+
                 // Write SVGL DX files
                 let llm_path = icons_dir.join("svgl.dxs");
                 let machine_path = icons_dir.join("svgl.dxs.bin");
-                
+
                 if let Err(e) = fs::write(&llm_path, &llm_data) {
                     eprintln!("cargo:warning=Failed to write svgl.dxs: {}", e);
                 }
                 if let Err(e) = fs::write(&machine_path, &machine_data) {
                     eprintln!("cargo:warning=Failed to write svgl.dxs.bin: {}", e);
                 }
-                
+
                 println!("cargo:warning=dx-icon: svgl - {} SVG icons processed", svgl_count);
             }
             Err(e) => {
@@ -442,9 +451,8 @@ fn main() {
     let registry_doc = registry_to_document(&registry_entries, total_icons);
     let registry_llm = document_to_llm(&registry_doc);
     let registry_machine = document_to_machine(&registry_doc).data;
-    
-    fs::write(icons_dir.join("registry.dxs"), &registry_llm)
-        .expect("Failed to write registry.dxs");
+
+    fs::write(icons_dir.join("registry.dxs"), &registry_llm).expect("Failed to write registry.dxs");
     fs::write(icons_dir.join("registry.dxs.bin"), &registry_machine)
         .expect("Failed to write registry.dxs.bin");
 
@@ -472,43 +480,45 @@ fn main() {
 fn generate_loader_code(icons_dir: &Path, prefixes: &[String], has_svgl: bool) {
     let generated_dir = icons_dir.join("generated");
     fs::create_dir_all(&generated_dir).expect("Failed to create generated directory");
-    
+
     let mut loader_code = String::new();
-    
+
     // Header - use regular comments since this is included
     loader_code.push_str("// Auto-generated icon loader code.\n");
     loader_code.push_str("// DO NOT EDIT - Generated by build.rs\n\n");
-    
+
     // Registry loader
     loader_code.push_str("/// Load the embedded registry binary\n");
     loader_code.push_str("#[allow(dead_code)]\n");
     loader_code.push_str("pub fn load_registry_bytes() -> &'static [u8] {\n");
-    loader_code.push_str("    include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/registry.dxs.bin\"))\n");
+    loader_code
+        .push_str("    include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/registry.dxs.bin\"))\n");
     loader_code.push_str("}\n\n");
-    
+
     // Icon set loader function
     loader_code.push_str("/// Load an icon set by prefix\n");
     loader_code.push_str("#[allow(dead_code)]\n");
     loader_code.push_str("pub fn load_iconset_bytes(prefix: &str) -> Option<&'static [u8]> {\n");
     loader_code.push_str("    match prefix {\n");
-    
+
     for prefix in prefixes {
         loader_code.push_str(&format!(
             "        \"{}\" => Some(include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/{}.dxs.bin\"))),\n",
             prefix, prefix
         ));
     }
-    
+
     loader_code.push_str("        _ => None,\n");
     loader_code.push_str("    }\n");
     loader_code.push_str("}\n\n");
-    
+
     // SVGL loader
     if has_svgl {
         loader_code.push_str("/// Load the embedded SVGL binary\n");
         loader_code.push_str("#[allow(dead_code)]\n");
         loader_code.push_str("pub fn load_svgl_bytes() -> &'static [u8] {\n");
-        loader_code.push_str("    include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/svgl.dxs.bin\"))\n");
+        loader_code
+            .push_str("    include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/svgl.dxs.bin\"))\n");
         loader_code.push_str("}\n\n");
     } else {
         loader_code.push_str("/// Load the embedded SVGL binary (empty if not available)\n");
@@ -517,7 +527,7 @@ fn generate_loader_code(icons_dir: &Path, prefixes: &[String], has_svgl: bool) {
         loader_code.push_str("    &[]\n");
         loader_code.push_str("}\n\n");
     }
-    
+
     // List all available prefixes
     loader_code.push_str("/// Get all available icon set prefixes\n");
     loader_code.push_str("#[allow(dead_code)]\n");
@@ -528,7 +538,7 @@ fn generate_loader_code(icons_dir: &Path, prefixes: &[String], has_svgl: bool) {
     }
     loader_code.push_str("    ]\n");
     loader_code.push_str("}\n");
-    
+
     // Write the loader code
     let loader_path = generated_dir.join("loader.rs");
     fs::write(&loader_path, &loader_code).expect("Failed to write loader.rs");

@@ -7,25 +7,23 @@ use super::engine::StyleEngine;
 /// Generate a simple ISO 8601 timestamp without external dependencies.
 fn chrono_lite_timestamp() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
-    
-    let duration = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    
+
+    let duration = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+
     let secs = duration.as_secs();
-    
+
     // Calculate date components (simplified, doesn't handle leap seconds)
     let days = secs / 86400;
     let time_secs = secs % 86400;
-    
+
     let hours = time_secs / 3600;
     let minutes = (time_secs % 3600) / 60;
     let seconds = time_secs % 60;
-    
+
     // Calculate year, month, day from days since epoch (1970-01-01)
     let mut year = 1970i32;
     let mut remaining_days = days as i32;
-    
+
     loop {
         let days_in_year = if is_leap_year(year) { 366 } else { 365 };
         if remaining_days < days_in_year {
@@ -34,13 +32,13 @@ fn chrono_lite_timestamp() -> String {
         remaining_days -= days_in_year;
         year += 1;
     }
-    
+
     let days_in_months: [i32; 12] = if is_leap_year(year) {
         [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     } else {
         [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     };
-    
+
     let mut month = 1;
     for days_in_month in days_in_months.iter() {
         if remaining_days < *days_in_month {
@@ -49,9 +47,9 @@ fn chrono_lite_timestamp() -> String {
         remaining_days -= days_in_month;
         month += 1;
     }
-    
+
     let day = remaining_days + 1;
-    
+
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
         year, month, day, hours, minutes, seconds
@@ -247,12 +245,12 @@ impl GroupRegistry {
         for (k, v) in self.cached_css.iter() {
             css_map.insert(k.clone(), v.clone());
         }
-        
+
         // Add timestamp metadata if provided
         if let Some(ts) = timestamp {
             css_map.insert("__meta_timestamp__".to_string(), ts.to_string());
         }
-        
+
         super::super::cache::GroupDump {
             definitions: defs,
             cached_css: css_map,
@@ -262,24 +260,24 @@ impl GroupRegistry {
     /// Serialize to DX LLM format string.
     pub fn to_dx_llm_format(&self) -> String {
         let mut output = String::new();
-        
+
         // Header
         output.push_str("v|1\n");
-        
+
         // Timestamp
         let timestamp = chrono_lite_timestamp();
         output.push_str(&format!("ts|{}\n\n", timestamp));
-        
+
         // Group definitions header
         output.push_str("#g(alias|classes|allow_extend)\n");
-        
+
         // Write each group definition
         for (alias, def) in self.definitions.iter() {
             let classes = def.utilities.join(" ");
             let allow_extend = if def.allow_extend { "1" } else { "0" };
             output.push_str(&format!("{}|{}|{}\n", alias, classes, allow_extend));
         }
-        
+
         // Cached CSS section
         if !self.cached_css.is_empty() {
             output.push_str("\n#css(alias|css)\n");
@@ -289,7 +287,7 @@ impl GroupRegistry {
                 output.push_str(&format!("{}|{}\n", alias, escaped_css));
             }
         }
-        
+
         output
     }
 
@@ -298,15 +296,15 @@ impl GroupRegistry {
         let mut registry = GroupRegistry::new();
         let mut in_groups = false;
         let mut in_css = false;
-        
+
         for line in input.lines() {
             let line = line.trim();
-            
+
             // Skip empty lines and version/timestamp
             if line.is_empty() || line.starts_with("v|") || line.starts_with("ts|") {
                 continue;
             }
-            
+
             // Section headers
             if line.starts_with("#g(") {
                 in_groups = true;
@@ -318,32 +316,36 @@ impl GroupRegistry {
                 in_css = true;
                 continue;
             }
-            
+
             // Parse group definitions
             if in_groups {
                 let parts: Vec<&str> = line.splitn(3, '|').collect();
                 if parts.len() >= 2 {
                     let alias = parts[0].to_string();
-                    let classes: Vec<String> = parts[1].split_whitespace().map(|s| s.to_string()).collect();
+                    let classes: Vec<String> =
+                        parts[1].split_whitespace().map(|s| s.to_string()).collect();
                     let allow_extend = parts.get(2).map(|s| *s == "1").unwrap_or(false);
-                    
+
                     // Track stable classname
                     let hash = registry.compute_utilities_hash(&classes);
                     registry.stable_classnames.insert(hash, alias.clone());
-                    
+
                     for util in &classes {
                         registry.utility_members.insert(util.clone());
                     }
-                    
-                    registry.definitions.insert(alias, GroupDefinition {
-                        utilities: classes,
-                        allow_extend,
-                        raw_tokens: Vec::new(),
-                        dev_tokens: Vec::new(),
-                    });
+
+                    registry.definitions.insert(
+                        alias,
+                        GroupDefinition {
+                            utilities: classes,
+                            allow_extend,
+                            raw_tokens: Vec::new(),
+                            dev_tokens: Vec::new(),
+                        },
+                    );
                 }
             }
-            
+
             // Parse cached CSS
             if in_css {
                 if let Some(pipe_idx) = line.find('|') {
@@ -353,7 +355,7 @@ impl GroupRegistry {
                 }
             }
         }
-        
+
         Ok(registry)
     }
 
@@ -392,18 +394,18 @@ impl GroupRegistry {
             for util in &def.utilities {
                 self.utility_members.remove(util);
             }
-            
+
             // Update utilities
             def.utilities = new_utilities.clone();
-            
+
             // Add new utility members
             for util in &new_utilities {
                 self.utility_members.insert(util.clone());
             }
-            
+
             // Invalidate cached CSS (will be regenerated)
             self.cached_css.remove(alias);
-            
+
             // Update stable classname mapping
             let hash = self.compute_utilities_hash(&new_utilities);
             self.stable_classnames.insert(hash, alias.to_string());
@@ -801,7 +803,7 @@ mod tests {
     #[test]
     fn test_dx_llm_format_roundtrip() {
         let mut registry = GroupRegistry::new();
-        
+
         // Add some definitions
         registry.definitions.insert(
             "dxg-abc12".to_string(),
@@ -815,22 +817,26 @@ mod tests {
         registry.definitions.insert(
             "dxg-xyz99".to_string(),
             GroupDefinition {
-                utilities: vec!["bg-white".to_string(), "rounded".to_string(), "shadow".to_string()],
+                utilities: vec![
+                    "bg-white".to_string(),
+                    "rounded".to_string(),
+                    "shadow".to_string(),
+                ],
                 allow_extend: true,
                 raw_tokens: Vec::new(),
                 dev_tokens: Vec::new(),
             },
         );
-        
+
         // Add cached CSS
         registry.cached_css.insert(
             "dxg-abc12".to_string(),
             ".dxg-abc12 { display: flex; align-items: center; }".to_string(),
         );
-        
+
         // Serialize to DX LLM format
         let llm_format = registry.to_dx_llm_format();
-        
+
         // Verify format structure
         assert!(llm_format.contains("v|1"));
         assert!(llm_format.contains("ts|"));
@@ -838,21 +844,21 @@ mod tests {
         assert!(llm_format.contains("dxg-abc12|flex items-center|0"));
         assert!(llm_format.contains("dxg-xyz99|bg-white rounded shadow|1"));
         assert!(llm_format.contains("#css(alias|css)"));
-        
+
         // Parse back
         let parsed = GroupRegistry::from_dx_llm_format(&llm_format).unwrap();
-        
+
         // Verify definitions
         assert_eq!(parsed.definitions.len(), 2);
-        
+
         let def1 = parsed.definitions.get("dxg-abc12").unwrap();
         assert_eq!(def1.utilities, vec!["flex", "items-center"]);
         assert!(!def1.allow_extend);
-        
+
         let def2 = parsed.definitions.get("dxg-xyz99").unwrap();
         assert_eq!(def2.utilities, vec!["bg-white", "rounded", "shadow"]);
         assert!(def2.allow_extend);
-        
+
         // Verify cached CSS
         assert!(parsed.cached_css.contains_key("dxg-abc12"));
     }
@@ -860,25 +866,22 @@ mod tests {
     #[test]
     fn test_stable_classname_tracking() {
         let mut registry = GroupRegistry::new();
-        
+
         let utilities = vec!["flex".to_string(), "items-center".to_string()];
-        
+
         // Register a stable classname
         registry.register_stable_classname("dxg-stable", &utilities);
-        
+
         // Should retrieve the same classname
-        assert_eq!(
-            registry.get_stable_classname(&utilities),
-            Some(&"dxg-stable".to_string())
-        );
-        
+        assert_eq!(registry.get_stable_classname(&utilities), Some(&"dxg-stable".to_string()));
+
         // Different order should still match (sorted internally)
         let utilities_reordered = vec!["items-center".to_string(), "flex".to_string()];
         assert_eq!(
             registry.get_stable_classname(&utilities_reordered),
             Some(&"dxg-stable".to_string())
         );
-        
+
         // Different utilities should not match
         let different_utilities = vec!["flex".to_string(), "justify-center".to_string()];
         assert_eq!(registry.get_stable_classname(&different_utilities), None);
@@ -887,7 +890,7 @@ mod tests {
     #[test]
     fn test_update_group_css() {
         let mut registry = GroupRegistry::new();
-        
+
         // Add initial definition
         registry.definitions.insert(
             "card".to_string(),
@@ -901,24 +904,28 @@ mod tests {
         registry.utility_members.insert("bg-white".to_string());
         registry.utility_members.insert("rounded".to_string());
         registry.cached_css.insert("card".to_string(), ".card { ... }".to_string());
-        
+
         // Update the group
-        let new_utilities = vec!["bg-gray-100".to_string(), "rounded-lg".to_string(), "shadow".to_string()];
+        let new_utilities = vec![
+            "bg-gray-100".to_string(),
+            "rounded-lg".to_string(),
+            "shadow".to_string(),
+        ];
         registry.update_group_css("card", new_utilities.clone());
-        
+
         // Verify update
         let def = registry.definitions.get("card").unwrap();
         assert_eq!(def.utilities, new_utilities);
-        
+
         // Old utilities should be removed
         assert!(!registry.utility_members.contains("bg-white"));
         assert!(!registry.utility_members.contains("rounded"));
-        
+
         // New utilities should be added
         assert!(registry.utility_members.contains("bg-gray-100"));
         assert!(registry.utility_members.contains("rounded-lg"));
         assert!(registry.utility_members.contains("shadow"));
-        
+
         // Cached CSS should be invalidated
         assert!(!registry.cached_css.contains_key("card"));
     }
@@ -926,12 +933,12 @@ mod tests {
     #[test]
     fn test_chrono_lite_timestamp() {
         let ts = chrono_lite_timestamp();
-        
+
         // Should be in ISO 8601 format
         assert!(ts.contains("T"));
         assert!(ts.ends_with("Z"));
         assert_eq!(ts.len(), 20); // YYYY-MM-DDTHH:MM:SSZ
-        
+
         // Year should be reasonable
         let year: i32 = ts[0..4].parse().unwrap();
         assert!(year >= 2024);
@@ -972,7 +979,7 @@ mod prop_tests {
             new_utilities in arb_utilities()
         ) {
             let mut registry = GroupRegistry::new();
-            
+
             // Register original group
             registry.definitions.insert(
                 alias.clone(),
@@ -983,27 +990,27 @@ mod prop_tests {
                     dev_tokens: Vec::new(),
                 },
             );
-            
+
             // Register stable classname
             registry.register_stable_classname(&alias, &original_utilities);
-            
+
             // Update the group with new utilities
             registry.update_group_css(&alias, new_utilities.clone());
-            
+
             // The alias should still exist
             prop_assert!(
                 registry.definitions.contains_key(&alias),
                 "Alias '{}' should still exist after update",
                 alias
             );
-            
+
             // The utilities should be updated
             let def = registry.definitions.get(&alias).unwrap();
             prop_assert_eq!(
                 &def.utilities, &new_utilities,
                 "Utilities should be updated"
             );
-            
+
             // The stable classname should now map to the new utilities
             let stable = registry.get_stable_classname(&new_utilities);
             prop_assert_eq!(
@@ -1019,7 +1026,7 @@ mod prop_tests {
             utilities_list in prop::collection::vec(arb_utilities(), 1..5)
         ) {
             let mut registry = GroupRegistry::new();
-            
+
             // Add definitions (zip aliases with utilities)
             for (alias, utilities) in aliases.iter().zip(utilities_list.iter()) {
                 registry.definitions.insert(
@@ -1032,20 +1039,20 @@ mod prop_tests {
                     },
                 );
             }
-            
+
             // Serialize to DX LLM format
             let llm_format = registry.to_dx_llm_format();
-            
+
             // Parse back
             let parsed = GroupRegistry::from_dx_llm_format(&llm_format).unwrap();
-            
+
             // Verify all definitions are preserved
             prop_assert_eq!(
                 parsed.definitions.len(),
                 registry.definitions.len(),
                 "Definition count should match"
             );
-            
+
             for (alias, def) in registry.definitions.iter() {
                 let parsed_def = parsed.definitions.get(alias);
                 prop_assert!(
@@ -1053,7 +1060,7 @@ mod prop_tests {
                     "Alias '{}' should exist in parsed registry",
                     alias
                 );
-                
+
                 let parsed_def = parsed_def.unwrap();
                 prop_assert_eq!(
                     &parsed_def.utilities, &def.utilities,
@@ -1068,14 +1075,14 @@ mod prop_tests {
         fn prop_stable_classname_order_independent(utilities in arb_utilities()) {
             let mut registry = GroupRegistry::new();
             let alias = "dxg-test1".to_string();
-            
+
             // Register with original order
             registry.register_stable_classname(&alias, &utilities);
-            
+
             // Lookup with reversed order
             let mut reversed = utilities.clone();
             reversed.reverse();
-            
+
             let result = registry.get_stable_classname(&reversed);
             prop_assert_eq!(
                 result, Some(&alias),

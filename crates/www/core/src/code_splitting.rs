@@ -91,7 +91,7 @@ pub struct HandlerClassifier;
 
 impl HandlerClassifier {
     /// Classify handler by usage pattern
-    /// 
+    ///
     /// Classification priority:
     /// 1. Critical: Above-fold click handlers (likely clicked first)
     /// 2. Interactive: Hover and focus handlers
@@ -116,12 +116,12 @@ impl HandlerClassifier {
     /// Classify multiple handlers and group them
     pub fn classify_all(handlers: &[Handler]) -> ClassificationResult {
         let mut result = ClassificationResult::new();
-        
+
         for handler in handlers {
             let group = Self::classify(handler);
             result.add(handler.id, group);
         }
-        
+
         result
     }
 }
@@ -161,11 +161,21 @@ impl ClassificationResult {
     /// Get the number of non-empty groups (chunks to generate)
     pub fn chunk_count(&self) -> usize {
         let mut count = 0;
-        if !self.critical.is_empty() { count += 1; }
-        if !self.interactive.is_empty() { count += 1; }
-        if !self.submission.is_empty() { count += 1; }
-        if !self.navigation.is_empty() { count += 1; }
-        if !self.rare.is_empty() { count += 1; }
+        if !self.critical.is_empty() {
+            count += 1;
+        }
+        if !self.interactive.is_empty() {
+            count += 1;
+        }
+        if !self.submission.is_empty() {
+            count += 1;
+        }
+        if !self.navigation.is_empty() {
+            count += 1;
+        }
+        if !self.rare.is_empty() {
+            count += 1;
+        }
         count
     }
 
@@ -182,10 +192,10 @@ impl ClassificationResult {
 
     /// Get total number of handlers
     pub fn total_handlers(&self) -> usize {
-        self.critical.len() 
-            + self.interactive.len() 
-            + self.submission.len() 
-            + self.navigation.len() 
+        self.critical.len()
+            + self.interactive.len()
+            + self.submission.len()
+            + self.navigation.len()
             + self.rare.len()
     }
 }
@@ -225,19 +235,19 @@ impl Prefetcher {
     }
 
     /// Predict and prefetch on mouse enter
-    /// 
+    ///
     /// Returns the groups that should be prefetched
     pub fn on_mouse_enter(&mut self, element_id: u16) -> Vec<HandlerGroup> {
         let likely_groups = self.predict_actions(element_id);
         let mut to_prefetch = Vec::new();
-        
+
         for group in likely_groups {
             if !self.is_loaded(group) {
                 to_prefetch.push(group);
                 self.mark_loaded(group);
             }
         }
-        
+
         to_prefetch
     }
 
@@ -249,7 +259,7 @@ impl Prefetcher {
                 return groups.clone();
             }
         }
-        
+
         // Default prediction: Critical and Interactive are most likely
         vec![HandlerGroup::Critical, HandlerGroup::Interactive]
     }
@@ -295,7 +305,7 @@ impl ChunkManifest {
     /// Create a manifest from classification result
     pub fn from_classification(result: &ClassificationResult) -> Self {
         let mut chunks = Vec::new();
-        
+
         let groups = [
             (HandlerGroup::Critical, "handlers_critical.dxb", &result.critical),
             (HandlerGroup::Interactive, "handlers_secondary.dxb", &result.interactive),
@@ -303,7 +313,7 @@ impl ChunkManifest {
             (HandlerGroup::Navigation, "handlers_navigation.dxb", &result.navigation),
             (HandlerGroup::Rare, "handlers_rare.dxb", &result.rare),
         ];
-        
+
         for (group, filename, ids) in groups {
             if !ids.is_empty() {
                 chunks.push(ChunkInfo {
@@ -315,7 +325,7 @@ impl ChunkManifest {
                 });
             }
         }
-        
+
         Self { chunks }
     }
 
@@ -324,8 +334,6 @@ impl ChunkManifest {
         self.chunks.len()
     }
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -378,7 +386,7 @@ mod tests {
         ];
 
         let result = HandlerClassifier::classify_all(&handlers);
-        
+
         assert_eq!(result.critical, vec![1]);
         assert_eq!(result.interactive, vec![2]);
         assert_eq!(result.submission, vec![3]);
@@ -391,24 +399,24 @@ mod tests {
     #[test]
     fn test_prefetcher() {
         let mut prefetcher = Prefetcher::new();
-        
+
         assert!(!prefetcher.is_loaded(HandlerGroup::Critical));
-        
+
         prefetcher.mark_loaded(HandlerGroup::Critical);
         assert!(prefetcher.is_loaded(HandlerGroup::Critical));
         assert!(!prefetcher.is_loaded(HandlerGroup::Interactive));
-        
+
         assert_eq!(prefetcher.loaded_count(), 1);
     }
 
     #[test]
     fn test_prefetcher_on_mouse_enter() {
         let mut prefetcher = Prefetcher::new();
-        
+
         // First mouse enter should prefetch
         let to_prefetch = prefetcher.on_mouse_enter(1);
         assert!(!to_prefetch.is_empty());
-        
+
         // Second mouse enter on same element should not prefetch same groups
         let to_prefetch2 = prefetcher.on_mouse_enter(1);
         assert!(to_prefetch2.is_empty());
@@ -424,7 +432,7 @@ mod tests {
 
         let result = HandlerClassifier::classify_all(&handlers);
         let manifest = ChunkManifest::from_classification(&result);
-        
+
         // Should have 2 chunks: critical and interactive
         assert_eq!(manifest.chunk_count(), 2);
     }
@@ -457,16 +465,16 @@ mod tests {
                 is_navigation,
                 element_id: 0,
             };
-            
+
             let group = HandlerClassifier::classify(&handler);
-            
+
             // Property: Every handler is assigned to exactly one group
             let is_valid_group = matches!(
                 group,
-                HandlerGroup::Critical 
-                | HandlerGroup::Interactive 
-                | HandlerGroup::Submission 
-                | HandlerGroup::Navigation 
+                HandlerGroup::Critical
+                | HandlerGroup::Interactive
+                | HandlerGroup::Submission
+                | HandlerGroup::Navigation
                 | HandlerGroup::Rare
             );
             prop_assert!(is_valid_group);
@@ -479,9 +487,9 @@ mod tests {
             let handlers: Vec<Handler> = (0..handler_count)
                 .map(|i| Handler::new(i as u16))
                 .collect();
-            
+
             let result = HandlerClassifier::classify_all(&handlers);
-            
+
             // Property: Total handlers in result equals input count
             prop_assert_eq!(result.total_handlers(), handler_count);
         }
@@ -492,7 +500,7 @@ mod tests {
         ) {
             // Create handlers that will be distributed across all groups
             let mut handlers = Vec::new();
-            
+
             for i in 0..handler_count {
                 let handler = match i % 5 {
                     0 => Handler::new(i as u16).above_fold(true).click(true),
@@ -503,10 +511,10 @@ mod tests {
                 };
                 handlers.push(handler);
             }
-            
+
             let result = HandlerClassifier::classify_all(&handlers);
             let manifest = ChunkManifest::from_classification(&result);
-            
+
             // Property: Chunk count is between 3 and 5 (when all groups have handlers)
             let chunk_count = manifest.chunk_count();
             prop_assert!(chunk_count >= 1 && chunk_count <= 5);
@@ -518,14 +526,14 @@ mod tests {
             iterations in 1usize..10
         ) {
             let mut prefetcher = Prefetcher::new();
-            
+
             // First call may prefetch
             let first_prefetch = prefetcher.on_mouse_enter(element_id);
-            
+
             // Subsequent calls should not prefetch the same groups
             for _ in 1..iterations {
                 let subsequent = prefetcher.on_mouse_enter(element_id);
-                
+
                 // Property: Once a group is loaded, it won't be prefetched again
                 for group in &subsequent {
                     prop_assert!(!first_prefetch.contains(group));
@@ -553,11 +561,11 @@ mod tests {
                 is_navigation,
                 element_id: 0,
             };
-            
+
             // Property: Classification is deterministic
             let group1 = HandlerClassifier::classify(&handler);
             let group2 = HandlerClassifier::classify(&handler);
-            
+
             prop_assert_eq!(group1, group2);
         }
     }

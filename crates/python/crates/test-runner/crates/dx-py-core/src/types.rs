@@ -234,8 +234,10 @@ pub struct TestSummary {
 
 impl TestSummary {
     pub fn from_results(results: &[TestResult]) -> Self {
-        let mut summary = Self::default();
-        summary.total = results.len();
+        let mut summary = Self {
+            total: results.len(),
+            ..Default::default()
+        };
 
         for result in results {
             summary.duration += result.duration;

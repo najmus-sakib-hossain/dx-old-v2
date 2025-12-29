@@ -22,8 +22,8 @@
 //! }
 //! ```
 
-use std::path::PathBuf;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 /// Validation error with field, message, and suggestion
 #[derive(Debug, Clone)]
@@ -204,12 +204,12 @@ impl ConfigValidator {
     ) {
         if value < min || value > max {
             self.errors.push(
-                ValidationError::new(
-                    field,
-                    format!("Value {} is out of range", value),
-                )
-                .with_suggestion(format!("Set {} to a value between {} and {}", field, min, max))
-                .with_constraints(format!("{} to {}", min, max)),
+                ValidationError::new(field, format!("Value {} is out of range", value))
+                    .with_suggestion(format!(
+                        "Set {} to a value between {} and {}",
+                        field, min, max
+                    ))
+                    .with_constraints(format!("{} to {}", min, max)),
             );
         }
     }
@@ -218,12 +218,9 @@ impl ConfigValidator {
     pub fn validate_path_exists(&mut self, field: &str, path: &PathBuf) {
         if !path.exists() {
             self.errors.push(
-                ValidationError::new(
-                    field,
-                    format!("Path does not exist: {}", path.display()),
-                )
-                .with_suggestion("Ensure the path exists or create it before validation")
-                .with_constraints("existing path"),
+                ValidationError::new(field, format!("Path does not exist: {}", path.display()))
+                    .with_suggestion("Ensure the path exists or create it before validation")
+                    .with_constraints("existing path"),
             );
         }
     }
@@ -232,12 +229,9 @@ impl ConfigValidator {
     pub fn validate_is_directory(&mut self, field: &str, path: &PathBuf) {
         if path.exists() && !path.is_dir() {
             self.errors.push(
-                ValidationError::new(
-                    field,
-                    format!("Path is not a directory: {}", path.display()),
-                )
-                .with_suggestion("Provide a directory path")
-                .with_constraints("directory path"),
+                ValidationError::new(field, format!("Path is not a directory: {}", path.display()))
+                    .with_suggestion("Provide a directory path")
+                    .with_constraints("directory path"),
             );
         }
     }
@@ -247,7 +241,9 @@ impl ConfigValidator {
         if address.is_empty() {
             self.errors.push(
                 ValidationError::new(field, "Network address is empty")
-                    .with_suggestion("Provide a valid address like '127.0.0.1:8080' or '[::1]:8080'")
+                    .with_suggestion(
+                        "Provide a valid address like '127.0.0.1:8080' or '[::1]:8080'",
+                    )
                     .with_constraints("valid socket address"),
             );
             return;
@@ -255,12 +251,9 @@ impl ConfigValidator {
 
         if address.parse::<SocketAddr>().is_err() {
             self.errors.push(
-                ValidationError::new(
-                    field,
-                    format!("Invalid network address: {}", address),
-                )
-                .with_suggestion("Use format 'host:port' like '127.0.0.1:8080' or '[::1]:8080'")
-                .with_constraints("valid socket address (ip:port)"),
+                ValidationError::new(field, format!("Invalid network address: {}", address))
+                    .with_suggestion("Use format 'host:port' like '127.0.0.1:8080' or '[::1]:8080'")
+                    .with_constraints("valid socket address (ip:port)"),
             );
         }
     }
@@ -279,12 +272,9 @@ impl ConfigValidator {
         // Basic URL validation
         if !url.starts_with("http://") && !url.starts_with("https://") {
             self.errors.push(
-                ValidationError::new(
-                    field,
-                    format!("Invalid URL scheme: {}", url),
-                )
-                .with_suggestion("URL must start with 'http://' or 'https://'")
-                .with_constraints("http:// or https:// URL"),
+                ValidationError::new(field, format!("Invalid URL scheme: {}", url))
+                    .with_suggestion("URL must start with 'http://' or 'https://'")
+                    .with_constraints("http:// or https:// URL"),
             );
         }
     }
@@ -315,7 +305,6 @@ impl Default for ConfigValidator {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,7 +325,7 @@ mod tests {
     #[test]
     fn test_validate_required_string() {
         let mut validator = ConfigValidator::new();
-        
+
         validator.validate_required_string("name", "valid");
         assert!(validator.is_valid());
 
@@ -348,7 +337,7 @@ mod tests {
     #[test]
     fn test_validate_range() {
         let mut validator = ConfigValidator::new();
-        
+
         validator.validate_range("threads", 4, 1, 256);
         assert!(validator.is_valid());
 
@@ -363,7 +352,7 @@ mod tests {
     #[test]
     fn test_validate_network_address() {
         let mut validator = ConfigValidator::new();
-        
+
         validator.validate_network_address("addr", "127.0.0.1:8080");
         assert!(validator.is_valid());
 
@@ -383,7 +372,7 @@ mod tests {
     #[test]
     fn test_validate_url() {
         let mut validator = ConfigValidator::new();
-        
+
         validator.validate_url("url", "https://example.com");
         assert!(validator.is_valid());
 
@@ -406,9 +395,7 @@ mod tests {
         assert!(valid.is_valid());
         assert!(valid.errors().is_none());
 
-        let invalid = ValidationResult::Invalid(vec![
-            ValidationError::new("field", "error"),
-        ]);
+        let invalid = ValidationResult::Invalid(vec![ValidationError::new("field", "error")]);
         assert!(!invalid.is_valid());
         assert!(invalid.errors().is_some());
         assert_eq!(invalid.errors().unwrap().len(), 1);
@@ -445,28 +432,28 @@ mod property_tests {
             value in prop::option::of("[a-zA-Z0-9]{0,50}"),
         ) {
             let mut validator = ConfigValidator::new();
-            
+
             let actual_value = value.unwrap_or_default();
             validator.validate_required_string(&field, &actual_value);
-            
+
             if actual_value.is_empty() {
                 // Empty values should produce an error
                 prop_assert!(!validator.is_valid(),
                     "Empty required field should fail validation");
-                
+
                 let errors = validator.errors();
                 prop_assert!(!errors.is_empty(),
                     "Should have at least one error");
-                
+
                 // Error should contain field name
                 let error = &errors[0];
                 prop_assert_eq!(&error.field, &field,
                     "Error should reference the correct field");
-                
+
                 // Error should have a message
                 prop_assert!(!error.message.is_empty(),
                     "Error should have a message");
-                
+
                 // Error should have constraints
                 prop_assert!(error.constraints.is_some(),
                     "Error should have constraints");
@@ -487,24 +474,24 @@ mod property_tests {
         ) {
             let mut validator = ConfigValidator::new();
             validator.validate_range(&field, value, min, max);
-            
+
             if value < min || value > max {
                 // Out of range should produce an error
                 prop_assert!(!validator.is_valid(),
                     "Out of range value {} should fail (range: {}-{})", value, min, max);
-                
+
                 let errors = validator.errors();
                 prop_assert!(!errors.is_empty(),
                     "Should have at least one error");
-                
+
                 let error = &errors[0];
                 prop_assert_eq!(&error.field, &field,
                     "Error should reference the correct field");
-                
+
                 // Error should describe the valid range
                 prop_assert!(error.constraints.is_some(),
                     "Error should have constraints describing valid range");
-                
+
                 let constraints = error.constraints.as_ref().unwrap();
                 prop_assert!(constraints.contains(&min.to_string()),
                     "Constraints should mention min value");
@@ -523,27 +510,27 @@ mod property_tests {
             field in field_name_strategy(),
         ) {
             let mut validator = ConfigValidator::new();
-            
+
             // Non-existent path should fail
             let non_existent = PathBuf::from("/this/path/definitely/does/not/exist/12345");
             validator.validate_path_exists(&field, &non_existent);
-            
+
             prop_assert!(!validator.is_valid(),
                 "Non-existent path should fail validation");
-            
+
             let errors = validator.errors();
             prop_assert!(!errors.is_empty(),
                 "Should have at least one error");
-            
+
             let error = &errors[0];
             prop_assert_eq!(&error.field, &field,
                 "Error should reference the correct field");
-            
+
             // Error message should mention the path
-            prop_assert!(error.message.contains("does not exist") || 
+            prop_assert!(error.message.contains("does not exist") ||
                         error.message.contains(&non_existent.display().to_string()),
                 "Error should describe the path issue");
-            
+
             // Error should have constraints
             prop_assert!(error.constraints.is_some(),
                 "Error should have constraints");
@@ -561,23 +548,23 @@ mod property_tests {
             validator.validate_network_address(&field, &valid_addr);
             prop_assert!(validator.is_valid(),
                 "Valid IPv4 address should pass: {}", valid_addr);
-            
+
             // Valid IPv6 address
             let mut validator = ConfigValidator::new();
             let valid_ipv6 = format!("[::1]:{}", port);
             validator.validate_network_address(&field, &valid_ipv6);
             prop_assert!(validator.is_valid(),
                 "Valid IPv6 address should pass: {}", valid_ipv6);
-            
+
             // Invalid address
             let mut validator = ConfigValidator::new();
             validator.validate_network_address(&field, "not-an-address");
             prop_assert!(!validator.is_valid(),
                 "Invalid address should fail");
-            
+
             let errors = validator.errors();
             prop_assert!(!errors.is_empty());
-            
+
             let error = &errors[0];
             prop_assert_eq!(&error.field, &field);
             prop_assert!(error.constraints.is_some(),
@@ -590,18 +577,18 @@ mod property_tests {
             num_errors in 1..10usize,
         ) {
             let mut validator = ConfigValidator::new();
-            
+
             // Add multiple validation errors
             for i in 0..num_errors {
                 validator.validate_required_string(&format!("field_{}", i), "");
             }
-            
+
             prop_assert!(!validator.is_valid());
-            
+
             let errors = validator.errors();
             prop_assert_eq!(errors.len(), num_errors,
                 "Should report all {} errors", num_errors);
-            
+
             // Each error should have unique field name
             let fields: std::collections::HashSet<_> = errors.iter()
                 .map(|e| e.field.clone())
@@ -621,13 +608,13 @@ mod property_tests {
             let error = ValidationError::new(&field, &message)
                 .with_suggestion(&suggestion)
                 .with_constraints(&constraints);
-            
+
             // All fields should be preserved
             prop_assert_eq!(&error.field, &field);
             prop_assert_eq!(&error.message, &message);
             prop_assert_eq!(&error.suggestion, &suggestion);
             prop_assert_eq!(error.constraints.as_ref(), Some(&constraints));
-            
+
             // Display should include field and message
             let display = error.to_string();
             prop_assert!(display.contains(&field),
@@ -643,11 +630,11 @@ mod property_tests {
     #[test]
     fn test_forge_config_validation_valid() {
         use std::env;
-        
+
         // Use current directory which should exist
         let current_dir = env::current_dir().unwrap();
         let config = crate::core::ForgeConfig::new(&current_dir);
-        
+
         let result = ConfigValidator::validate(&config);
         assert!(result.is_valid(), "Valid config should pass validation");
     }
@@ -656,16 +643,18 @@ mod property_tests {
     #[test]
     fn test_forge_config_validation_invalid_threads() {
         use std::env;
-        
+
         let current_dir = env::current_dir().unwrap();
         let mut config = crate::core::ForgeConfig::new(&current_dir);
         config.worker_threads = 0;
-        
+
         let result = ConfigValidator::validate(&config);
         assert!(!result.is_valid(), "Zero worker_threads should fail");
-        
+
         let errors = result.errors().unwrap();
-        assert!(errors.iter().any(|e| e.field == "worker_threads"),
-            "Should have error for worker_threads");
+        assert!(
+            errors.iter().any(|e| e.field == "worker_threads"),
+            "Should have error for worker_threads"
+        );
     }
 }

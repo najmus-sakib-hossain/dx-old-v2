@@ -1,6 +1,6 @@
 //! Version types - semantic versioning support
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::fmt;

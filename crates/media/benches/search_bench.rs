@@ -5,8 +5,8 @@
 //!
 //! Run with: `cargo bench -p dx-media`
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use dx_media::types::{MediaAsset, MediaType, SearchQuery, SearchResult, RateLimitConfig, License};
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use dx_media::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery, SearchResult};
 use dx_media::{sanitize_filename, validate_url, verify_content_type};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -15,33 +15,29 @@ use dx_media::{sanitize_filename, validate_url, verify_content_type};
 
 fn bench_sanitize_filename(c: &mut Criterion) {
     let mut group = c.benchmark_group("filename_sanitization");
-    
+
     // Simple filename
-    group.bench_function("simple", |b| {
-        b.iter(|| sanitize_filename(black_box("simple_file.jpg")))
-    });
-    
+    group.bench_function("simple", |b| b.iter(|| sanitize_filename(black_box("simple_file.jpg"))));
+
     // Filename with path traversal
     group.bench_function("path_traversal", |b| {
         b.iter(|| sanitize_filename(black_box("../../../etc/passwd")))
     });
-    
+
     // Filename with special characters
     group.bench_function("special_chars", |b| {
         b.iter(|| sanitize_filename(black_box("file<>:\"|?*name.jpg")))
     });
-    
+
     // Long filename
     let long_name = "a".repeat(500);
-    group.bench_function("long_filename", |b| {
-        b.iter(|| sanitize_filename(black_box(&long_name)))
-    });
-    
+    group.bench_function("long_filename", |b| b.iter(|| sanitize_filename(black_box(&long_name))));
+
     // Unicode filename
     group.bench_function("unicode", |b| {
         b.iter(|| sanitize_filename(black_box("文件名_ファイル_файл.jpg")))
     });
-    
+
     group.finish();
 }
 
@@ -51,34 +47,32 @@ fn bench_sanitize_filename(c: &mut Criterion) {
 
 fn bench_validate_url(c: &mut Criterion) {
     let mut group = c.benchmark_group("url_validation");
-    
+
     // Valid public URL
     group.bench_function("valid_public", |b| {
         b.iter(|| validate_url(black_box("https://example.com/image.jpg")))
     });
-    
+
     // Invalid localhost
     group.bench_function("localhost_rejection", |b| {
         b.iter(|| validate_url(black_box("http://localhost/secret")))
     });
-    
+
     // Invalid private IP
     group.bench_function("private_ip_rejection", |b| {
         b.iter(|| validate_url(black_box("http://192.168.1.1/internal")))
     });
-    
+
     // Invalid scheme
     group.bench_function("invalid_scheme", |b| {
         b.iter(|| validate_url(black_box("file:///etc/passwd")))
     });
-    
+
     // Long URL
     let long_path = "a".repeat(1000);
     let long_url = format!("https://example.com/{}", long_path);
-    group.bench_function("long_url", |b| {
-        b.iter(|| validate_url(black_box(&long_url)))
-    });
-    
+    group.bench_function("long_url", |b| b.iter(|| validate_url(black_box(&long_url))));
+
     group.finish();
 }
 
@@ -88,27 +82,31 @@ fn bench_validate_url(c: &mut Criterion) {
 
 fn bench_verify_content_type(c: &mut Criterion) {
     let mut group = c.benchmark_group("content_type_verification");
-    
+
     // Simple match
     group.bench_function("simple_match", |b| {
         b.iter(|| verify_content_type(black_box("image/jpeg"), black_box(MediaType::Image)))
     });
-    
+
     // With charset parameter
     group.bench_function("with_charset", |b| {
-        b.iter(|| verify_content_type(black_box("image/png; charset=utf-8"), black_box(MediaType::Image)))
+        b.iter(|| {
+            verify_content_type(black_box("image/png; charset=utf-8"), black_box(MediaType::Image))
+        })
     });
-    
+
     // Octet-stream (always accepted)
     group.bench_function("octet_stream", |b| {
-        b.iter(|| verify_content_type(black_box("application/octet-stream"), black_box(MediaType::Video)))
+        b.iter(|| {
+            verify_content_type(black_box("application/octet-stream"), black_box(MediaType::Video))
+        })
     });
-    
+
     // Mismatch (rejection)
     group.bench_function("mismatch_rejection", |b| {
         b.iter(|| verify_content_type(black_box("text/html"), black_box(MediaType::Image)))
     });
-    
+
     group.finish();
 }
 
@@ -118,7 +116,7 @@ fn bench_verify_content_type(c: &mut Criterion) {
 
 fn bench_media_asset_builder(c: &mut Criterion) {
     let mut group = c.benchmark_group("media_asset_builder");
-    
+
     // Minimal required fields
     group.bench_function("minimal", |b| {
         b.iter(|| {
@@ -132,7 +130,7 @@ fn bench_media_asset_builder(c: &mut Criterion) {
                 .build()
         })
     });
-    
+
     // All fields
     group.bench_function("all_fields", |b| {
         b.iter(|| {
@@ -154,7 +152,7 @@ fn bench_media_asset_builder(c: &mut Criterion) {
                 .build()
         })
     });
-    
+
     group.finish();
 }
 
@@ -164,17 +162,15 @@ fn bench_media_asset_builder(c: &mut Criterion) {
 
 fn bench_search_query(c: &mut Criterion) {
     let mut group = c.benchmark_group("search_query");
-    
+
     // Simple query
-    group.bench_function("simple", |b| {
-        b.iter(|| SearchQuery::new(black_box("nature")))
-    });
-    
+    group.bench_function("simple", |b| b.iter(|| SearchQuery::new(black_box("nature"))));
+
     // Query with type
     group.bench_function("with_type", |b| {
         b.iter(|| SearchQuery::for_type(black_box("nature"), black_box(MediaType::Image)))
     });
-    
+
     // Full query with all options
     group.bench_function("full_options", |b| {
         b.iter(|| {
@@ -185,7 +181,7 @@ fn bench_search_query(c: &mut Criterion) {
                 .min_dimensions(black_box(1920), black_box(1080))
         })
     });
-    
+
     group.finish();
 }
 
@@ -195,28 +191,26 @@ fn bench_search_query(c: &mut Criterion) {
 
 fn bench_search_result(c: &mut Criterion) {
     let mut group = c.benchmark_group("search_result");
-    
+
     // Create result
-    group.bench_function("create", |b| {
-        b.iter(|| SearchResult::new(black_box("nature")))
-    });
-    
+    group.bench_function("create", |b| b.iter(|| SearchResult::new(black_box("nature"))));
+
     // Merge small results
     group.bench_function("merge_small", |b| {
         b.iter(|| {
             let mut r1 = SearchResult::new("nature");
             r1.total_count = 10;
             r1.providers_searched = vec!["p1".to_string()];
-            
+
             let mut r2 = SearchResult::new("nature");
             r2.total_count = 15;
             r2.providers_searched = vec!["p2".to_string()];
-            
+
             r1.merge(black_box(r2));
             r1
         })
     });
-    
+
     group.finish();
 }
 
@@ -226,7 +220,7 @@ fn bench_search_result(c: &mut Criterion) {
 
 fn bench_serialization(c: &mut Criterion) {
     let mut group = c.benchmark_group("serialization");
-    
+
     // Create a sample asset
     let asset = MediaAsset::builder()
         .id("test-123")
@@ -239,21 +233,24 @@ fn bench_serialization(c: &mut Criterion) {
         .author("Jane Photographer")
         .license(License::CcBy)
         .dimensions(1920, 1080)
-        .tags(vec!["sunset".to_string(), "nature".to_string(), "sky".to_string()])
+        .tags(vec![
+            "sunset".to_string(),
+            "nature".to_string(),
+            "sky".to_string(),
+        ])
         .build()
         .unwrap();
-    
+
     // Serialize MediaAsset
-    group.bench_function("serialize_asset", |b| {
-        b.iter(|| serde_json::to_string(black_box(&asset)))
-    });
-    
+    group
+        .bench_function("serialize_asset", |b| b.iter(|| serde_json::to_string(black_box(&asset))));
+
     // Serialize and deserialize (round-trip)
     let json = serde_json::to_string(&asset).unwrap();
     group.bench_function("deserialize_asset", |b| {
         b.iter(|| serde_json::from_str::<MediaAsset>(black_box(&json)))
     });
-    
+
     // Create a sample search result with multiple assets
     let mut result = SearchResult::new("sunset");
     result.total_count = 100;
@@ -270,17 +267,17 @@ fn bench_serialization(c: &mut Criterion) {
             .unwrap();
         result.assets.push(a);
     }
-    
+
     // Serialize SearchResult
     group.bench_function("serialize_result_10_assets", |b| {
         b.iter(|| serde_json::to_string(black_box(&result)))
     });
-    
+
     let result_json = serde_json::to_string(&result).unwrap();
     group.bench_function("deserialize_result_10_assets", |b| {
         b.iter(|| serde_json::from_str::<SearchResult>(black_box(&result_json)))
     });
-    
+
     group.finish();
 }
 
@@ -290,18 +287,16 @@ fn bench_serialization(c: &mut Criterion) {
 
 fn bench_rate_limit(c: &mut Criterion) {
     let mut group = c.benchmark_group("rate_limit");
-    
+
     // Create config
     group.bench_function("create", |b| {
         b.iter(|| RateLimitConfig::new(black_box(100), black_box(60)))
     });
-    
+
     // Calculate delay
     let config = RateLimitConfig::new(100, 60);
-    group.bench_function("delay_calculation", |b| {
-        b.iter(|| black_box(&config).delay_ms())
-    });
-    
+    group.bench_function("delay_calculation", |b| b.iter(|| black_box(&config).delay_ms()));
+
     group.finish();
 }
 

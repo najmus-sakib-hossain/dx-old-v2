@@ -67,10 +67,7 @@ impl SectionNameDict {
     ///
     /// Returns the original ID if no mapping exists.
     pub fn id_to_name(&self, id: &str) -> String {
-        self.id_to_name
-            .get(id)
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| id.to_string())
+        self.id_to_name.get(id).map(|s| s.to_string()).unwrap_or_else(|| id.to_string())
     }
 
     /// Check if a section name exists in the dictionary
@@ -173,9 +170,22 @@ mod tests {
 
         // All known names should round-trip correctly
         let names = [
-            "config", "forge", "stack", "style", "ui", "media", "i18n",
-            "icon", "font", "driven", "generator", "scripts", "dependencies",
-            "js", "python", "rust",
+            "config",
+            "forge",
+            "stack",
+            "style",
+            "ui",
+            "media",
+            "i18n",
+            "icon",
+            "font",
+            "driven",
+            "generator",
+            "scripts",
+            "dependencies",
+            "js",
+            "python",
+            "rust",
         ];
 
         for name in names {

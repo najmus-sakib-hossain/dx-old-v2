@@ -39,7 +39,7 @@ proptest! {
                         .media_type(dx_media::MediaType::Image)
                         .count(10)
                         .execute()
-                        .await 
+                        .await
                     {
                         Ok(results) => {
                             // Media search may return related results, so we just verify
@@ -84,11 +84,12 @@ fn test_media_download_creates_files() {
         match dx_media::DxMedia::new() {
             Ok(dx) => {
                 // First search for an asset
-                match dx.search("nature landscape")
+                match dx
+                    .search("nature landscape")
                     .media_type(dx_media::MediaType::Image)
                     .count(1)
                     .execute()
-                    .await 
+                    .await
                 {
                     Ok(results) => {
                         if let Some(asset) = results.assets.first() {
@@ -96,7 +97,7 @@ fn test_media_download_creates_files() {
                             let temp_dir = std::env::temp_dir().join("dx_media_test");
                             let _ = std::fs::remove_dir_all(&temp_dir);
                             std::fs::create_dir_all(&temp_dir).expect("Failed to create temp dir");
-                            
+
                             match dx.download_to(asset, &temp_dir).await {
                                 Ok(path) => {
                                     assert!(path.exists(), "Downloaded file should exist");
@@ -109,7 +110,7 @@ fn test_media_download_creates_files() {
                                     eprintln!("Download failed (acceptable): {}", e);
                                 }
                             }
-                            
+
                             // Clean up
                             let _ = std::fs::remove_dir_all(&temp_dir);
                         }
@@ -157,13 +158,12 @@ fn test_tools_filtering_by_media_type() {
         ("pdf-extract", "document"),
         ("pdf-to-image", "document"),
     ];
-    
+
     // Test filtering by each category
     for filter_category in &["image", "video", "audio", "document"] {
-        let filtered: Vec<_> = all_tools.iter()
-            .filter(|(_, category)| category == filter_category)
-            .collect();
-        
+        let filtered: Vec<_> =
+            all_tools.iter().filter(|(_, category)| category == filter_category).collect();
+
         // All filtered tools should match the category
         for (name, category) in &filtered {
             assert_eq!(
@@ -172,7 +172,7 @@ fn test_tools_filtering_by_media_type() {
                 name, filter_category, category
             );
         }
-        
+
         // Should have at least one tool per category
         assert!(
             !filtered.is_empty(),
@@ -195,33 +195,35 @@ fn test_missing_dependency_error_messages() {
         ("video::transcode", "FFmpeg"),
         ("document::pdf_compress", "Ghostscript"),
     ];
-    
+
     for (tool, expected_dep) in tools_with_deps {
         // Find the dependency info for this tool
         let dep_info = dx_media::find_dependency_for_tool(tool);
-        
+
         // The dependency should be found
-        assert!(
-            dep_info.is_some(),
-            "Should find dependency info for tool {}",
-            tool
-        );
-        
+        assert!(dep_info.is_some(), "Should find dependency info for tool {}", tool);
+
         let dep = dep_info.unwrap();
-        
+
         // The dependency name should match expected
         assert!(
             dep.name.contains(expected_dep) || expected_dep.contains(dep.name),
             "Dependency for {} should be {}, got {}",
-            tool, expected_dep, dep.name
+            tool,
+            expected_dep,
+            dep.name
         );
-        
+
         // The install hint should contain installation instructions
         assert!(
-            dep.install_hint.contains("install") || dep.install_hint.contains("Install") || 
-            dep.install_hint.contains("brew") || dep.install_hint.contains("apt") || dep.install_hint.contains("choco"),
+            dep.install_hint.contains("install")
+                || dep.install_hint.contains("Install")
+                || dep.install_hint.contains("brew")
+                || dep.install_hint.contains("apt")
+                || dep.install_hint.contains("choco"),
             "Install hint for {} should contain installation instructions: {}",
-            tool, dep.install_hint
+            tool,
+            dep.install_hint
         );
     }
 }
@@ -233,10 +235,10 @@ fn test_media_providers_validity() {
         Ok(dx) => {
             let all_providers = dx.all_providers();
             let available_providers = dx.available_providers();
-            
+
             // Should have some providers
             assert!(!all_providers.is_empty(), "Should have at least one provider");
-            
+
             // Available providers should be a subset of all providers
             for provider in &available_providers {
                 assert!(
@@ -245,7 +247,7 @@ fn test_media_providers_validity() {
                     provider
                 );
             }
-            
+
             // Check some known free providers
             let known_free = vec!["openverse", "wikimedia", "nasa", "met", "picsum"];
             for provider in known_free {
@@ -271,10 +273,10 @@ fn test_media_health_check() {
         match dx_media::DxMedia::new() {
             Ok(dx) => {
                 let report = dx.health_check().await;
-                
+
                 // Should have checked some providers
                 assert!(report.total_providers > 0, "Should check at least one provider");
-                
+
                 // Report should have timing information
                 assert!(report.total_time_ms >= 0, "Total time should be non-negative");
             }
@@ -297,7 +299,7 @@ fn test_media_type_conversions() {
         dx_media::MediaType::Gif,
         dx_media::MediaType::Document,
     ];
-    
+
     for media_type in types {
         let formatted = format!("{:?}", media_type);
         assert!(!formatted.is_empty(), "Media type should have a debug representation");

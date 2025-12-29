@@ -230,12 +230,12 @@ mod tests {
         #[test]
         fn prop_multi_progress_bar_count(num_bars in 1usize..20) {
             let mut mp = MultiProgressBar::new();
-            
+
             for i in 0..num_bars {
                 let idx = mp.add(100, format!("Task {}", i));
                 prop_assert_eq!(idx, i, "Index should match iteration");
             }
-            
+
             prop_assert_eq!(
                 mp.len(),
                 num_bars,
@@ -247,12 +247,12 @@ mod tests {
         fn prop_multi_progress_bar_indices_sequential(num_bars in 1usize..20) {
             let mut mp = MultiProgressBar::new();
             let mut indices = Vec::new();
-            
+
             for i in 0..num_bars {
                 let idx = mp.add(100, format!("Task {}", i));
                 indices.push(idx);
             }
-            
+
             // Verify indices are sequential starting from 0
             for (expected, actual) in indices.iter().enumerate() {
                 prop_assert_eq!(

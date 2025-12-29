@@ -160,7 +160,7 @@ mod tests {
 
         let content = "# Test\nSome content";
         let result = formatter.format_if_enabled(content).unwrap();
-        
+
         // Should return original content unchanged
         assert_eq!(result, content);
     }
@@ -168,10 +168,10 @@ mod tests {
     #[test]
     fn test_format_human_content() {
         let formatter = AutoFormatter::new();
-        
+
         let content = "[meta]\nversion = 1.0\n\n# Hello World\n\nThis is a test.";
         let result = formatter.format(content).unwrap();
-        
+
         // Should contain formatted output
         assert!(result.contains("[meta]"), "Result should contain [meta]: {}", result);
         assert!(result.contains("version = 1.0"), "Result should contain version: {}", result);
@@ -180,10 +180,10 @@ mod tests {
     #[test]
     fn test_format_llm_content() {
         let formatter = AutoFormatter::new();
-        
+
         let content = "1|Hello World\nThis is a test.";
         let result = formatter.format(content).unwrap();
-        
+
         // Should be converted to human format
         assert!(result.contains("[meta]"));
         assert!(result.contains("# Hello World"));
@@ -192,11 +192,11 @@ mod tests {
     #[test]
     fn test_format_unknown_content() {
         let formatter = AutoFormatter::new();
-        
+
         // Plain text without markers - should try to parse as human
         let content = "Just some plain text.";
         let result = formatter.format(content);
-        
+
         // Should succeed (parsed as paragraph)
         assert!(result.is_ok());
     }
@@ -204,22 +204,20 @@ mod tests {
     #[test]
     fn test_format_document() {
         let formatter = AutoFormatter::new();
-        
+
         let doc = DxmDocument {
             meta: crate::types::DxmMeta {
                 version: "1.0".to_string(),
                 ..Default::default()
             },
             refs: Default::default(),
-            nodes: vec![
-                crate::types::DxmNode::Header(crate::types::HeaderNode {
-                    level: 1,
-                    content: vec![crate::types::InlineNode::Text("Test".to_string())],
-                    priority: None,
-                }),
-            ],
+            nodes: vec![crate::types::DxmNode::Header(crate::types::HeaderNode {
+                level: 1,
+                content: vec![crate::types::InlineNode::Text("Test".to_string())],
+                priority: None,
+            })],
         };
-        
+
         let result = formatter.format_document(&doc);
         assert!(result.contains("[meta]"));
         assert!(result.contains("# Test"));
@@ -232,12 +230,11 @@ mod tests {
             indent_width: 4,
             ..Default::default()
         };
-        
+
         let formatter = AutoFormatter::with_config(config);
         assert!(formatter.enabled);
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests {
@@ -266,19 +263,18 @@ mod prop_tests {
                 Just(Some(Priority::Critical)),
             ],
         )
-        .prop_map(|(level, content, priority)| {
-            DxmNode::Header(HeaderNode {
-                level,
-                content,
-                priority,
+            .prop_map(|(level, content, priority)| {
+                DxmNode::Header(HeaderNode {
+                    level,
+                    content,
+                    priority,
+                })
             })
-        })
     }
 
     /// Generate a random paragraph node
     fn arb_paragraph() -> impl Strategy<Value = DxmNode> {
-        prop::collection::vec(arb_simple_inline(), 1..=5)
-            .prop_map(DxmNode::Paragraph)
+        prop::collection::vec(arb_simple_inline(), 1..=5).prop_map(DxmNode::Paragraph)
     }
 
     /// Generate a random code block node
@@ -291,35 +287,29 @@ mod prop_tests {
             ],
             "[a-zA-Z0-9 \n]{1,50}",
         )
-        .prop_map(|(language, content)| {
-            DxmNode::CodeBlock(CodeBlockNode {
-                language,
-                content,
-                priority: None,
+            .prop_map(|(language, content)| {
+                DxmNode::CodeBlock(CodeBlockNode {
+                    language,
+                    content,
+                    priority: None,
+                })
             })
-        })
     }
 
     /// Generate a random DXM document
     fn arb_document() -> impl Strategy<Value = DxmDocument> {
-        (
-            prop::collection::vec(
-                prop_oneof![
-                    arb_header(),
-                    arb_paragraph(),
-                    arb_code_block(),
-                ],
-                1..=5,
-            ),
-        )
-        .prop_map(|(nodes,)| DxmDocument {
-            meta: DxmMeta {
-                version: "1.0".to_string(),
-                ..Default::default()
-            },
-            refs: HashMap::new(),
-            nodes,
-        })
+        (prop::collection::vec(
+            prop_oneof![arb_header(), arb_paragraph(), arb_code_block(),],
+            1..=5,
+        ),)
+            .prop_map(|(nodes,)| DxmDocument {
+                meta: DxmMeta {
+                    version: "1.0".to_string(),
+                    ..Default::default()
+                },
+                refs: HashMap::new(),
+                nodes,
+            })
     }
 
     proptest! {
@@ -332,26 +322,26 @@ mod prop_tests {
         #[test]
         fn prop_auto_formatter_idempotence(doc in arb_document()) {
             let formatter = AutoFormatter::new();
-            
+
             // First format
             let first_format = formatter.format_document(&doc);
-            
+
             // Second format (format the already-formatted output)
             let second_format = formatter.format(&first_format);
-            
+
             // Should succeed
             prop_assert!(second_format.is_ok(),
                 "Second format should succeed");
-            
+
             let second_format = second_format.unwrap();
-            
+
             // Third format to verify idempotence
             let third_format = formatter.format(&second_format);
             prop_assert!(third_format.is_ok(),
                 "Third format should succeed");
-            
+
             let third_format = third_format.unwrap();
-            
+
             // f(f(x)) should equal f(f(f(x)))
             prop_assert_eq!(second_format, third_format,
                 "Formatter should be idempotent: f(f(x)) = f(f(f(x)))");

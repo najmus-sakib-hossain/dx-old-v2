@@ -6,6 +6,6 @@
 mod teleport;
 
 pub use teleport::{
-    Teleportable, TeleportLayout, TeleportBuffer, TeleportReader,
-    TeleportableUser, TeleportablePoint, TeleportableTimestamp,
+    TeleportBuffer, TeleportLayout, TeleportReader, Teleportable, TeleportablePoint,
+    TeleportableTimestamp, TeleportableUser,
 };

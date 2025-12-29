@@ -23,7 +23,7 @@ fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let bytes = html.as_bytes();
     let mut i = 0usize;
-    
+
     while i < bytes.len() {
         // Look for "class" keyword (ASCII, so byte indexing is safe here)
         if i + 5 <= bytes.len() && bytes[i..i + 5].eq_ignore_ascii_case(b"class") {
@@ -43,7 +43,7 @@ fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
                     let quote = bytes[j];
                     let val_start = j + 1;
                     let mut val_end = val_start;
-                    
+
                     // Find closing quote, handling escaped quotes
                     while val_end < bytes.len() {
                         if bytes[val_end] == quote {
@@ -56,11 +56,12 @@ fn iter_class_attributes(html: &str) -> Vec<(String, String)> {
                         }
                         val_end += 1;
                     }
-                    
+
                     if val_end < bytes.len() {
                         // Use from_utf8_lossy to safely handle UTF-8
                         let full = String::from_utf8_lossy(&bytes[i..=val_end]).to_string();
-                        let classes = String::from_utf8_lossy(&bytes[val_start..val_end]).to_string();
+                        let classes =
+                            String::from_utf8_lossy(&bytes[val_start..val_end]).to_string();
                         out.push((full, classes));
                         i = val_end + 1;
                         continue;
@@ -302,7 +303,7 @@ impl AppState {
     /// use style::core::AppState;
     ///
     /// let engine = AppState::engine();
-    /// 
+    ///
     /// // Check if a class is known
     /// if let Some(css) = engine.css_for_class("p-4") {
     ///     println!("padding-4 CSS: {}", css);
@@ -1697,7 +1698,6 @@ pub fn rebuild_styles(
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1776,12 +1776,12 @@ mod prop_tests {
         fn prop_utf8_preservation(classes in arb_class_list()) {
             let class_str = classes.join(" ");
             let html = format!(r#"<div class="{}">"#, class_str);
-            
+
             let attrs = iter_class_attributes(&html);
-            
+
             // Should find exactly one class attribute
             prop_assert_eq!(attrs.len(), 1, "Should find exactly one class attribute");
-            
+
             // All original classes should be preserved
             for class in &classes {
                 prop_assert!(
@@ -1799,11 +1799,11 @@ mod prop_tests {
         fn prop_multiline_preservation(classes in arb_class_list()) {
             let class_str = classes.join("\n            ");
             let html = format!(r#"<div class="{}">"#, class_str);
-            
+
             let attrs = iter_class_attributes(&html);
-            
+
             prop_assert_eq!(attrs.len(), 1, "Should find exactly one class attribute");
-            
+
             // All original classes should be preserved (whitespace normalized)
             for class in &classes {
                 prop_assert!(

@@ -8,19 +8,19 @@ bitflags! {
     pub struct Interest: u8 {
         /// Interest in read events.
         const READABLE = 0b0000_0001;
-        
+
         /// Interest in write events.
         const WRITABLE = 0b0000_0010;
-        
+
         /// Interest in error events.
         const ERROR = 0b0000_0100;
-        
+
         /// Interest in hangup events.
         const HUP = 0b0000_1000;
-        
+
         /// Edge-triggered mode (vs level-triggered).
         const EDGE = 0b0001_0000;
-        
+
         /// One-shot mode (auto-deregister after event).
         const ONESHOT = 0b0010_0000;
     }

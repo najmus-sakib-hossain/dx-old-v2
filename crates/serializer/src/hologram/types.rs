@@ -297,9 +297,7 @@ impl ValueType {
         }
 
         // Quoted string
-        if (s.starts_with('"') && s.ends_with('"'))
-            || (s.starts_with('\'') && s.ends_with('\''))
-        {
+        if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
             return ValueType::String;
         }
 

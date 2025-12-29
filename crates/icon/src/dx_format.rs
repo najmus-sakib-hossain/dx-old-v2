@@ -16,8 +16,8 @@
 //! - `w` = width
 
 use serializer::{
-    document_to_llm, document_to_machine, llm_to_document, machine_to_document,
-    DxDocument, DxLlmValue, DxSection,
+    DxDocument, DxLlmValue, DxSection, document_to_llm, document_to_machine, llm_to_document,
+    machine_to_document,
 };
 
 use crate::error::{IconError, Result};
@@ -60,7 +60,8 @@ pub fn iconset_to_document(iconset: &IconSet) -> DxDocument {
     // License as nested values
     if let Some(license) = &iconset.info.license {
         doc.context.insert("lic".to_string(), DxLlmValue::Str(license.title.clone()));
-        doc.context.insert("lic_spdx".to_string(), DxLlmValue::Str(license.spdx.clone()));
+        doc.context
+            .insert("lic_spdx".to_string(), DxLlmValue::Str(license.spdx.clone()));
         if let Some(url) = &license.url {
             doc.context.insert("lic_url".to_string(), DxLlmValue::Str(url.clone()));
         }
@@ -87,9 +88,11 @@ pub fn iconset_to_document(iconset: &IconSet) -> DxDocument {
     doc
 }
 
-
 /// Resolve a DxLlmValue, dereferencing if it's a Ref type.
-fn resolve_value<'a>(value: &'a DxLlmValue, refs: &'a std::collections::HashMap<String, String>) -> Option<&'a str> {
+fn resolve_value<'a>(
+    value: &'a DxLlmValue,
+    refs: &'a std::collections::HashMap<String, String>,
+) -> Option<&'a str> {
     match value {
         DxLlmValue::Str(s) => Some(s.as_str()),
         DxLlmValue::Ref(key) => refs.get(key).map(|s| s.as_str()),
@@ -116,20 +119,10 @@ pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
         .to_string();
 
     // Parse total
-    let total = doc
-        .context
-        .get("t")
-        .and_then(|v| v.as_num())
-        .map(|n| n as u32)
-        .unwrap_or(0);
+    let total = doc.context.get("t").and_then(|v| v.as_num()).map(|n| n as u32).unwrap_or(0);
 
     // Parse height
-    let height = doc
-        .context
-        .get("h")
-        .and_then(|v| v.as_num())
-        .map(|n| n as u32)
-        .unwrap_or(16);
+    let height = doc.context.get("h").and_then(|v| v.as_num()).map(|n| n as u32).unwrap_or(16);
 
     // Parse optional fields
     let version = doc.context.get("v").and_then(|v| v.as_str()).map(String::from);
@@ -145,12 +138,7 @@ pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
     // Parse license
     let license = doc.context.get("lic").and_then(|v| v.as_str()).map(|title| License {
         title: title.to_string(),
-        spdx: doc
-            .context
-            .get("lic_spdx")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string(),
+        spdx: doc.context.get("lic_spdx").and_then(|v| v.as_str()).unwrap_or("").to_string(),
         url: doc.context.get("lic_url").and_then(|v| v.as_str()).map(String::from),
     });
 
@@ -161,9 +149,7 @@ pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
             if row.len() >= 4 {
                 let id = row[0].as_str().unwrap_or("").to_string();
                 // Resolve body - it may be a reference (^A) to a value in refs
-                let body = resolve_value(&row[1], &doc.refs)
-                    .unwrap_or("")
-                    .to_string();
+                let body = resolve_value(&row[1], &doc.refs).unwrap_or("").to_string();
                 let w = row[2].as_num().map(|n| n as u32).filter(|&n| n > 0);
                 let h = row[3].as_num().map(|n| n as u32).filter(|&n| n > 0);
 
@@ -188,7 +174,11 @@ pub fn document_to_iconset(doc: &DxDocument) -> Result<IconSet> {
         palette,
     };
 
-    Ok(IconSet { prefix, info, icons })
+    Ok(IconSet {
+        prefix,
+        info,
+        icons,
+    })
 }
 
 /// Serialize an IconSet to DX LLM format (text).
@@ -211,7 +201,9 @@ pub fn llm_to_iconset(input: &str) -> Result<IconSet> {
 
 /// Parse an IconSet from DX Machine format.
 pub fn machine_to_iconset(input: &[u8]) -> Result<IconSet> {
-    let machine = serializer::MachineFormat { data: input.to_vec() };
+    let machine = serializer::MachineFormat {
+        data: input.to_vec(),
+    };
     let doc = machine_to_document(&machine).map_err(|e| IconError::DxError(e.to_string()))?;
     document_to_iconset(&doc)
 }
@@ -225,8 +217,10 @@ pub fn registry_to_document(registry: &IconRegistry) -> DxDocument {
     let mut doc = DxDocument::new();
 
     // Context
-    doc.context.insert("ts".to_string(), DxLlmValue::Num(registry.total_sets as f64));
-    doc.context.insert("ti".to_string(), DxLlmValue::Num(registry.total_icons as f64));
+    doc.context
+        .insert("ts".to_string(), DxLlmValue::Num(registry.total_sets as f64));
+    doc.context
+        .insert("ti".to_string(), DxLlmValue::Num(registry.total_icons as f64));
 
     // Sets as data section 's'
     let mut sets_section = DxSection::new(vec![
@@ -242,8 +236,16 @@ pub fn registry_to_document(registry: &IconRegistry) -> DxDocument {
             DxLlmValue::Str(entry.prefix.clone()),
             DxLlmValue::Str(entry.name.clone()),
             DxLlmValue::Num(entry.total as f64),
-            entry.version.as_ref().map(|v| DxLlmValue::Str(v.clone())).unwrap_or(DxLlmValue::Null),
-            entry.category.as_ref().map(|c| DxLlmValue::Str(c.clone())).unwrap_or(DxLlmValue::Null),
+            entry
+                .version
+                .as_ref()
+                .map(|v| DxLlmValue::Str(v.clone()))
+                .unwrap_or(DxLlmValue::Null),
+            entry
+                .category
+                .as_ref()
+                .map(|c| DxLlmValue::Str(c.clone()))
+                .unwrap_or(DxLlmValue::Null),
         ]);
     }
 
@@ -253,19 +255,9 @@ pub fn registry_to_document(registry: &IconRegistry) -> DxDocument {
 
 /// Convert a DxDocument back to an IconRegistry.
 pub fn document_to_registry(doc: &DxDocument) -> Result<IconRegistry> {
-    let total_sets = doc
-        .context
-        .get("ts")
-        .and_then(|v| v.as_num())
-        .map(|n| n as u32)
-        .unwrap_or(0);
+    let total_sets = doc.context.get("ts").and_then(|v| v.as_num()).map(|n| n as u32).unwrap_or(0);
 
-    let total_icons = doc
-        .context
-        .get("ti")
-        .and_then(|v| v.as_num())
-        .map(|n| n as u32)
-        .unwrap_or(0);
+    let total_icons = doc.context.get("ti").and_then(|v| v.as_num()).map(|n| n as u32).unwrap_or(0);
 
     let mut sets = Vec::new();
     if let Some(section) = doc.sections.get(&'s') {
@@ -315,7 +307,9 @@ pub fn llm_to_registry(input: &str) -> Result<IconRegistry> {
 
 /// Parse an IconRegistry from DX Machine format.
 pub fn machine_to_registry(input: &[u8]) -> Result<IconRegistry> {
-    let machine = serializer::MachineFormat { data: input.to_vec() };
+    let machine = serializer::MachineFormat {
+        data: input.to_vec(),
+    };
     let doc = machine_to_document(&machine).map_err(|e| IconError::DxError(e.to_string()))?;
     document_to_registry(&doc)
 }

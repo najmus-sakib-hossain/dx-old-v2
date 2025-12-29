@@ -424,7 +424,6 @@ impl ScriptStats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
     use tempfile::TempDir;
 
     #[test]
@@ -638,7 +637,7 @@ mod property_tests {
         /// **Validates: Requirements 8.1, 8.2, 8.5**
         #[test]
         fn prop_lifecycle_order_preserved(
-            package_name in arb_package_name()
+            _package_name in arb_package_name()
         ) {
             let order = LifecycleScript::install_order();
 

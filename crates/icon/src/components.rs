@@ -39,7 +39,7 @@ impl Icon {
     pub fn to_react(&self, name: &str, typescript: bool) -> String {
         let svg = self.to_svg(24);
         let jsx = svg_to_jsx(&svg);
-        
+
         // Inject props into SVG
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let jsx_with_props = re_svg.replace(&jsx, "<svg $1 {...props}>").to_string();
@@ -84,7 +84,7 @@ export default {};
     /// Vue SFC code as a string.
     pub fn to_vue(&self, typescript: bool) -> String {
         let svg = self.to_svg(24);
-        
+
         // Inject v-bind for props
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let svg_with_props = re_svg.replace(&svg, "<svg $1 v-bind=\"$attrs\">").to_string();
@@ -123,7 +123,7 @@ defineOptions({{ inheritAttrs: false }});
     /// Svelte component code as a string.
     pub fn to_svelte(&self) -> String {
         let svg = self.to_svg(24);
-        
+
         // Inject $$restProps for props
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let svg_with_props = re_svg.replace(&svg, "<svg $1 {...$$restProps}>").to_string();
@@ -150,7 +150,7 @@ defineOptions({{ inheritAttrs: false }});
     /// Solid component code as a string.
     pub fn to_solid(&self, name: &str) -> String {
         let svg = self.to_svg(24);
-        
+
         // Inject props
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let svg_with_props = re_svg.replace(&svg, "<svg $1 {...props}>").to_string();
@@ -182,7 +182,7 @@ export default {};
     pub fn to_qwik(&self, name: &str) -> String {
         let svg = self.to_svg(24);
         let jsx = svg_to_jsx(&svg);
-        
+
         // Inject props and key
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let jsx_with_props = re_svg.replace(&jsx, "<svg $1 {...props} key={key}>").to_string();
@@ -209,7 +209,7 @@ export default {};
     /// Astro component code as a string.
     pub fn to_astro(&self) -> String {
         let svg = self.to_svg(24);
-        
+
         // Inject props using Astro syntax
         let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
         let svg_with_props = re_svg.replace(&svg, "<svg $1 {...Astro.props}>").to_string();
@@ -294,7 +294,7 @@ mod tests {
     fn test_to_svg() {
         let icon = sample_icon();
         let svg = icon.to_svg(24);
-        
+
         assert!(svg.contains("<svg"));
         assert!(svg.contains("</svg>"));
         assert!(svg.contains(&icon.body));
@@ -305,7 +305,7 @@ mod tests {
     fn test_to_react() {
         let icon = sample_icon();
         let react = icon.to_react("HomeIcon", false);
-        
+
         assert!(react.contains("function HomeIcon"));
         assert!(react.contains(&icon.body));
         assert!(react.contains("{...props}"));
@@ -315,7 +315,7 @@ mod tests {
     fn test_to_react_typescript() {
         let icon = sample_icon();
         let react = icon.to_react("HomeIcon", true);
-        
+
         assert!(react.contains("SVGProps<SVGSVGElement>"));
         assert!(react.contains(&icon.body));
     }
@@ -324,7 +324,7 @@ mod tests {
     fn test_to_vue() {
         let icon = sample_icon();
         let vue = icon.to_vue(false);
-        
+
         assert!(vue.contains("<template>"));
         assert!(vue.contains("<script setup>"));
         assert!(vue.contains(&icon.body));
@@ -336,7 +336,7 @@ mod tests {
     fn test_to_svelte() {
         let icon = sample_icon();
         let svelte = icon.to_svelte();
-        
+
         assert!(svelte.contains("<script>"));
         assert!(svelte.contains(&icon.body));
         assert!(svelte.contains("$$restProps"));
@@ -346,7 +346,7 @@ mod tests {
     fn test_to_solid() {
         let icon = sample_icon();
         let solid = icon.to_solid("HomeIcon");
-        
+
         assert!(solid.contains("function HomeIcon"));
         assert!(solid.contains(&icon.body));
         assert!(solid.contains("JSX.IntrinsicElements"));
@@ -356,7 +356,7 @@ mod tests {
     fn test_to_qwik() {
         let icon = sample_icon();
         let qwik = icon.to_qwik("HomeIcon");
-        
+
         assert!(qwik.contains("function HomeIcon"));
         assert!(qwik.contains(&icon.body));
         assert!(qwik.contains("QwikIntrinsicElements"));
@@ -366,7 +366,7 @@ mod tests {
     fn test_to_astro() {
         let icon = sample_icon();
         let astro = icon.to_astro();
-        
+
         assert!(astro.contains("---"));
         assert!(astro.contains(&icon.body));
         assert!(astro.contains("Astro.props"));

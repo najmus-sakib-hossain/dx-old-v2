@@ -213,7 +213,7 @@ proptest! {
     }
 
     #[test]
-    fn static_properties_are_accessible(value in any::<i32>()) {
+    fn static_properties_are_accessible(_value in any::<i32>()) {
         // class Config {
         //   static defaultValue = value;
         // }
@@ -259,6 +259,7 @@ proptest! {
             }
         }
 
+        #[allow(dead_code)]
         struct Point3D {
             base: Point,
             z: i32,

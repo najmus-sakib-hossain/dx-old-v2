@@ -42,7 +42,6 @@ impl Default for DxDocument {
     }
 }
 
-
 /// A data section with schema and rows
 #[derive(Debug, Clone, PartialEq)]
 pub struct DxSection {
@@ -238,15 +237,13 @@ mod tests {
     #[test]
     fn test_dx_section_add_row() {
         let mut section = DxSection::new(vec!["id".to_string(), "name".to_string()]);
-        
+
         // Valid row
-        let result = section.add_row(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Test".to_string()),
-        ]);
+        let result =
+            section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Test".to_string())]);
         assert!(result.is_ok());
         assert_eq!(section.row_count(), 1);
-        
+
         // Invalid row (wrong length)
         let result = section.add_row(vec![DxLlmValue::Num(2.0)]);
         assert!(result.is_err());

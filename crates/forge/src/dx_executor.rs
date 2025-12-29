@@ -155,7 +155,7 @@ impl DxToolExecutor {
     /// Initialize warm starts for all tools
     pub fn warm_up(&self) -> Result<HashMap<DxToolId, WarmStartResult>> {
         let mut results = HashMap::new();
-        
+
         for tool_id in DxToolId::all() {
             match self.cache.warm_start(*tool_id) {
                 Ok(result) => {
@@ -181,8 +181,8 @@ impl DxToolExecutor {
 
     /// Execute a single tool
     pub fn execute_tool(&self, tool_id: DxToolId) -> Result<ToolResult> {
-        let tool = self.tools.get(&tool_id)
-            .context(format!("Tool {:?} not registered", tool_id))?;
+        let tool =
+            self.tools.get(&tool_id).context(format!("Tool {:?} not registered", tool_id))?;
 
         // Build execution context
         let warm_starts = self.warm_up()?;
@@ -255,7 +255,7 @@ impl DxToolExecutor {
                 }
 
                 let start = Instant::now();
-                
+
                 match tool.execute(&ctx) {
                     Ok(result) => {
                         // Build cache
@@ -354,7 +354,7 @@ impl DxToolExecutable for BundlerTool {
 
         // TODO: Call actual dx-js-bundler
         // For now, simulate execution
-        
+
         Ok(ToolResult {
             tool: "bundler".to_string(),
             success: true,
@@ -401,7 +401,7 @@ impl DxToolExecutable for PackageManagerTool {
 
         // TODO: Call actual dx-js-package-manager
         // After fast install, build cache for warm starts
-        
+
         Ok(ToolResult {
             tool: "package-manager".to_string(),
             success: true,
@@ -418,7 +418,7 @@ impl DxToolExecutable for PackageManagerTool {
         // Run if package.json changed or no node_modules
         let package_json = ctx.project_root.join("package.json");
         let node_modules = ctx.project_root.join("node_modules");
-        
+
         package_json.exists() && (!node_modules.exists() || !ctx.has_warm_cache(self.id()))
     }
 
@@ -450,7 +450,7 @@ impl DxToolExecutable for StyleTool {
         let warm = ctx.has_warm_cache(self.id());
 
         // TODO: Call actual dx-style
-        
+
         Ok(ToolResult {
             tool: "style".to_string(),
             success: true,
@@ -489,7 +489,7 @@ impl DxToolExecutable for TestRunnerTool {
         let warm = ctx.has_warm_cache(self.id());
 
         // TODO: Call actual dx-js-test-runner
-        
+
         Ok(ToolResult {
             tool: "test".to_string(),
             success: true,
@@ -531,7 +531,7 @@ mod tests {
     fn test_register_tools() {
         let temp_dir = TempDir::new().unwrap();
         let mut executor = DxToolExecutor::new(temp_dir.path()).unwrap();
-        
+
         executor.register(BundlerTool);
         executor.register(PackageManagerTool);
         executor.register(StyleTool);
@@ -546,7 +546,7 @@ mod tests {
     fn test_warm_up() {
         let temp_dir = TempDir::new().unwrap();
         let executor = DxToolExecutor::new(temp_dir.path()).unwrap();
-        
+
         let warm_starts = executor.warm_up().unwrap();
         assert!(!warm_starts.is_empty());
     }

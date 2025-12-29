@@ -32,7 +32,7 @@ pub fn safe_epoll_create() -> EpollResult<RawFd> {
     // SAFETY: epoll_create1 is safe to call with valid flags.
     // EPOLL_CLOEXEC ensures the fd is closed on exec.
     let fd = unsafe { libc::epoll_create1(libc::EPOLL_CLOEXEC) };
-    
+
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -68,9 +68,7 @@ pub fn safe_epoll_ctl_add(
 
     // SAFETY: We're passing valid pointers and the epoll_fd should be valid.
     // The event struct is properly initialized.
-    let result = unsafe {
-        libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_ADD, fd, &mut event)
-    };
+    let result = unsafe { libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_ADD, fd, &mut event) };
 
     if result < 0 {
         Err(io::Error::last_os_error())
@@ -106,9 +104,7 @@ pub fn safe_epoll_ctl_mod(
     };
 
     // SAFETY: Same as safe_epoll_ctl_add
-    let result = unsafe {
-        libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_MOD, fd, &mut event)
-    };
+    let result = unsafe { libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_MOD, fd, &mut event) };
 
     if result < 0 {
         Err(io::Error::last_os_error())
@@ -132,9 +128,8 @@ pub fn safe_epoll_ctl_mod(
 #[inline]
 pub fn safe_epoll_ctl_del(epoll_fd: RawFd, fd: RawFd) -> EpollResult<()> {
     // SAFETY: For EPOLL_CTL_DEL, the event pointer can be null (since Linux 2.6.9)
-    let result = unsafe {
-        libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_DEL, fd, std::ptr::null_mut())
-    };
+    let result =
+        unsafe { libc::epoll_ctl(epoll_fd, libc::EPOLL_CTL_DEL, fd, std::ptr::null_mut()) };
 
     if result < 0 {
         Err(io::Error::last_os_error())
@@ -206,20 +201,12 @@ pub fn safe_epoll_wait(
     events: &mut [libc::epoll_event],
     timeout: Option<Duration>,
 ) -> EpollResult<Vec<EpollEvent>> {
-    let timeout_ms = timeout
-        .map(|d| d.as_millis() as i32)
-        .unwrap_or(-1);
+    let timeout_ms = timeout.map(|d| d.as_millis() as i32).unwrap_or(-1);
 
     // SAFETY: We're passing a valid buffer and the epoll_fd should be valid.
     // The events buffer is properly sized.
-    let count = unsafe {
-        libc::epoll_wait(
-            epoll_fd,
-            events.as_mut_ptr(),
-            events.len() as i32,
-            timeout_ms,
-        )
-    };
+    let count =
+        unsafe { libc::epoll_wait(epoll_fd, events.as_mut_ptr(), events.len() as i32, timeout_ms) };
 
     if count < 0 {
         let err = io::Error::last_os_error();
@@ -255,7 +242,7 @@ pub fn safe_epoll_close(epoll_fd: RawFd) -> EpollResult<()> {
     // SAFETY: close is safe to call on any file descriptor.
     // If the fd is invalid, it will return an error.
     let result = unsafe { libc::close(epoll_fd) };
-    
+
     if result < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -309,11 +296,8 @@ mod tests {
 
     #[test]
     fn test_epoll_flags_builder() {
-        let flags = EpollFlags::new()
-            .readable()
-            .writable()
-            .edge_triggered();
-        
+        let flags = EpollFlags::new().readable().writable().edge_triggered();
+
         assert!(flags.bits() & libc::EPOLLIN as u32 != 0);
         assert!(flags.bits() & libc::EPOLLOUT as u32 != 0);
         assert!(flags.bits() & libc::EPOLLET as u32 != 0);
@@ -325,7 +309,7 @@ mod tests {
             events: libc::EPOLLIN as u32 | libc::EPOLLHUP as u32,
             user_data: 42,
         };
-        
+
         assert!(event.is_readable());
         assert!(!event.is_writable());
         assert!(!event.is_error());

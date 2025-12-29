@@ -54,11 +54,11 @@ proptest! {
             "total": total,
             "results": [{"id": "test", "name": message.clone()}],
         });
-        
+
         // Verify it's valid JSON by parsing it back
         let json_str = serde_json::to_string(&success_response).unwrap();
         let parsed: Value = serde_json::from_str(&json_str).unwrap();
-        
+
         prop_assert!(parsed.is_object());
         prop_assert_eq!(parsed["success"], true);
         prop_assert_eq!(parsed["total"], total);
@@ -80,22 +80,22 @@ proptest! {
             "error": error_msg.clone(),
             "code": code.clone(),
         });
-        
+
         if let Some(h) = &hint {
             error_response["hint"] = serde_json::json!(h);
         }
-        
+
         // Verify it's valid JSON
         let json_str = serde_json::to_string(&error_response).unwrap();
         let parsed: Value = serde_json::from_str(&json_str).unwrap();
-        
+
         // Verify required fields
         prop_assert!(parsed.is_object());
         prop_assert!(parsed.get("error").is_some(), "Error response must have 'error' field");
         prop_assert!(parsed.get("code").is_some(), "Error response must have 'code' field");
         prop_assert_eq!(parsed["error"].as_str().unwrap(), error_msg);
         prop_assert_eq!(parsed["code"].as_str().unwrap(), code);
-        
+
         // Verify hint if present
         if let Some(h) = &hint {
             prop_assert_eq!(parsed["hint"].as_str().unwrap(), h.as_str());
@@ -112,7 +112,7 @@ proptest! {
 fn test_format_flag_acceptance() {
     // Test that all format values are valid
     let formats = vec!["json", "table", "simple"];
-    
+
     for format in formats {
         // Verify the format string is recognized
         assert!(
@@ -121,11 +121,11 @@ fn test_format_flag_acceptance() {
             format
         );
     }
-    
+
     // Test that OutputFormat enum has all three variants
     // This is a compile-time check - if the enum changes, this test will fail to compile
     use std::str::FromStr;
-    
+
     // Verify we can parse all format strings (simulating clap's ValueEnum behavior)
     let valid_formats = ["json", "table", "simple"];
     for format in valid_formats {
@@ -144,7 +144,7 @@ fn test_consistent_field_names() {
     // Define the expected field names
     let required_fields = vec!["id", "name"];
     let optional_fields = vec!["provider", "type"];
-    
+
     // Test icon result structure
     let icon_result = serde_json::json!({
         "id": "home",
@@ -152,16 +152,12 @@ fn test_consistent_field_names() {
         "prefix": "heroicons",  // provider equivalent for icons
         "setName": "Heroicons",
     });
-    
+
     // Verify icon has required fields
     for field in &required_fields {
-        assert!(
-            icon_result.get(field).is_some(),
-            "Icon result should have '{}' field",
-            field
-        );
+        assert!(icon_result.get(field).is_some(), "Icon result should have '{}' field", field);
     }
-    
+
     // Test font result structure
     let font_result = serde_json::json!({
         "id": "roboto",
@@ -169,17 +165,16 @@ fn test_consistent_field_names() {
         "provider": "google",
         "category": "sans-serif",
     });
-    
+
     // Verify font has required fields
     for field in &required_fields {
-        assert!(
-            font_result.get(field).is_some(),
-            "Font result should have '{}' field",
-            field
-        );
+        assert!(font_result.get(field).is_some(), "Font result should have '{}' field", field);
     }
-    assert!(font_result.get("provider").is_some(), "Font result should have 'provider' field");
-    
+    assert!(
+        font_result.get("provider").is_some(),
+        "Font result should have 'provider' field"
+    );
+
     // Test media result structure
     let media_result = serde_json::json!({
         "id": "openverse:abc123",
@@ -187,21 +182,13 @@ fn test_consistent_field_names() {
         "provider": "openverse",
         "type": "image",
     });
-    
+
     // Verify media has required fields
     for field in &required_fields {
-        assert!(
-            media_result.get(field).is_some(),
-            "Media result should have '{}' field",
-            field
-        );
+        assert!(media_result.get(field).is_some(), "Media result should have '{}' field", field);
     }
     for field in &optional_fields {
-        assert!(
-            media_result.get(field).is_some(),
-            "Media result should have '{}' field",
-            field
-        );
+        assert!(media_result.get(field).is_some(), "Media result should have '{}' field", field);
     }
 }
 
@@ -214,16 +201,10 @@ fn test_success_response_structure() {
         serde_json::json!({"success": true, "result": {"id": "test"}}),
         serde_json::json!({"success": true, "message": "Operation completed"}),
     ];
-    
+
     for response in responses {
-        assert!(
-            response.get("success").is_some(),
-            "Success response must have 'success' field"
-        );
-        assert_eq!(
-            response["success"], true,
-            "Success response 'success' field must be true"
-        );
+        assert!(response.get("success").is_some(), "Success response must have 'success' field");
+        assert_eq!(response["success"], true, "Success response 'success' field must be true");
     }
 }
 
@@ -239,13 +220,13 @@ fn test_error_response_structure() {
         "FS_ERROR",
         "PARSE_ERROR",
     ];
-    
+
     for code in error_codes {
         let error = serde_json::json!({
             "error": "Test error message",
             "code": code,
         });
-        
+
         assert!(error.get("error").is_some(), "Error must have 'error' field");
         assert!(error.get("code").is_some(), "Error must have 'code' field");
         assert_eq!(error["code"].as_str().unwrap(), code);
@@ -263,13 +244,13 @@ fn test_json_round_trip() {
             {"id": "2", "name": "Second"},
         ]
     });
-    
+
     // Serialize to string
     let json_str = serde_json::to_string(&original).unwrap();
-    
+
     // Parse back
     let parsed: serde_json::Value = serde_json::from_str(&json_str).unwrap();
-    
+
     // Verify equality
     assert_eq!(original, parsed);
 }

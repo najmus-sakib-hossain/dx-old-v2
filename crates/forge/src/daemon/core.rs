@@ -15,8 +15,8 @@ use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
 
@@ -249,9 +249,18 @@ impl ForgeDaemon {
         println!("║        ⚔️  FORGE DAEMON - Binary Dawn Edition                 ║");
         println!("╠══════════════════════════════════════════════════════════════╣");
         println!("║  Dual Watcher: LSP + FileSystem                              ║");
-        println!("║  Background Workers: {}                                       ║", self.config.worker_count);
-        println!("║  R2 Sync: {}                                                ║", 
-            if self.config.enable_r2_sync { "Enabled " } else { "Disabled" });
+        println!(
+            "║  Background Workers: {}                                       ║",
+            self.config.worker_count
+        );
+        println!(
+            "║  R2 Sync: {}                                                ║",
+            if self.config.enable_r2_sync {
+                "Enabled "
+            } else {
+                "Disabled"
+            }
+        );
         println!("╚══════════════════════════════════════════════════════════════╝");
         println!();
 
@@ -267,8 +276,22 @@ impl ForgeDaemon {
         let _ = self.event_tx.send(DaemonEvent::Started);
 
         println!("👁️  Watching: {}", self.config.project_root.display());
-        println!("📡 LSP Watcher: {}", if self.config.enable_lsp_watcher { "Active" } else { "Disabled" });
-        println!("📁 FS Watcher: {}", if self.config.enable_fs_watcher { "Active" } else { "Disabled" });
+        println!(
+            "📡 LSP Watcher: {}",
+            if self.config.enable_lsp_watcher {
+                "Active"
+            } else {
+                "Disabled"
+            }
+        );
+        println!(
+            "📁 FS Watcher: {}",
+            if self.config.enable_fs_watcher {
+                "Active"
+            } else {
+                "Disabled"
+            }
+        );
         println!();
         println!("🚀 Forge Daemon is now running. Press Ctrl+C to stop.");
         println!();
@@ -280,7 +303,7 @@ impl ForgeDaemon {
                 Ok(change) = change_rx.recv() => {
                     self.handle_file_change(change).await;
                 }
-                
+
                 // Periodic tasks (every 5 seconds)
                 _ = tokio::time::sleep(Duration::from_secs(5)) => {
                     self.run_periodic_tasks().await;
@@ -352,12 +375,16 @@ impl ForgeDaemon {
             ChangeKind::Deleted => "DELETE",
             ChangeKind::Renamed => "RENAME",
         };
-        
+
         println!(
             "📝 [{}] {} {}",
             source,
             kind,
-            change.path.strip_prefix(&self.config.project_root).unwrap_or(&change.path).display()
+            change
+                .path
+                .strip_prefix(&self.config.project_root)
+                .unwrap_or(&change.path)
+                .display()
         );
 
         // Emit event
@@ -372,7 +399,7 @@ impl ForgeDaemon {
     /// Check if a path should be ignored
     fn should_ignore(&self, path: &Path) -> bool {
         let path_str = path.to_string_lossy();
-        
+
         // First check hardcoded patterns
         for pattern in &self.config.ignore_patterns {
             // Simple glob matching (could use glob crate for full support)
@@ -381,7 +408,7 @@ impl ForgeDaemon {
                 if parts.len() == 2 {
                     let prefix = parts[0].trim_end_matches('/');
                     let suffix = parts[1].trim_start_matches('/');
-                    
+
                     if !prefix.is_empty() && !path_str.contains(prefix) {
                         continue;
                     }
@@ -392,18 +419,18 @@ impl ForgeDaemon {
                 }
             }
         }
-        
+
         // Then check gitignore
         self.is_gitignored(path)
     }
-    
+
     /// Check if a path is ignored by .gitignore
     fn is_gitignored(&self, path: &Path) -> bool {
         let gitignore_path = self.config.project_root.join(".gitignore");
         if !gitignore_path.exists() {
             return false;
         }
-        
+
         // Use the ignore crate for proper gitignore parsing
         let (gitignore, _err) = ignore::gitignore::Gitignore::new(&gitignore_path);
         let relative_path = path.strip_prefix(&self.config.project_root).unwrap_or(path);
@@ -413,7 +440,7 @@ impl ForgeDaemon {
     /// Trigger tools based on file change
     async fn trigger_tools_for_change(&self, change: &FileChange) {
         let ext = change.path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        
+
         match ext {
             // JavaScript/TypeScript files -> bundler
             "ts" | "tsx" | "js" | "jsx" => {
@@ -440,8 +467,9 @@ impl ForgeDaemon {
         }
 
         // Check if it's a dx config change
-        if change.path.file_name().map(|f| f.to_str()) == Some(Some("dx")) 
-            || change.path.file_name().map(|f| f.to_str()) == Some(Some("dx.config")) {
+        if change.path.file_name().map(|f| f.to_str()) == Some(Some("dx"))
+            || change.path.file_name().map(|f| f.to_str()) == Some(Some("dx.config"))
+        {
             // Reload all tools
             println!("⚙️  DX config changed - reloading tools...");
         }
@@ -484,7 +512,7 @@ impl ForgeDaemon {
         match result {
             Ok(tool_result) => {
                 let duration = start.elapsed();
-                
+
                 // Update stats
                 {
                     let mut stats = self.stats.write();
@@ -530,10 +558,7 @@ impl ForgeDaemon {
         if stats.uptime_seconds > 0 && stats.uptime_seconds % 60 == 0 {
             println!(
                 "📊 Uptime: {}s | Files: {} | Tools: {} | Errors: {}",
-                stats.uptime_seconds,
-                stats.files_changed,
-                stats.tools_executed,
-                stats.errors
+                stats.uptime_seconds, stats.files_changed, stats.tools_executed, stats.errors
             );
         }
     }
@@ -674,7 +699,8 @@ mod tests {
         let daemon = ForgeDaemon::new(DaemonConfig {
             project_root: temp_dir.path().to_path_buf(),
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         let stats = daemon.stats();
         assert_eq!(stats.files_changed, 0);

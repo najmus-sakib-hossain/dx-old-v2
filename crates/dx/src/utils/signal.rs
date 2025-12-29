@@ -3,8 +3,8 @@
 //! Provides graceful shutdown handling for Unix and Windows.
 //! - Requirement 11.5: Handle SIGINT/SIGTERM on Unix, Ctrl+C on Windows
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Global flag indicating if shutdown was requested
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);

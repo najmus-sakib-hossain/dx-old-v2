@@ -19,7 +19,7 @@ fn main() -> Result<()> {
     // Setup: Create a temporary project directory
     let temp_dir = TempDir::new()?;
     let project_root = temp_dir.path();
-    
+
     println!("╔══════════════════════════════════════════════════════════════╗");
     println!("║        DX FORGE - Binary-First Tool Orchestration           ║");
     println!("╠══════════════════════════════════════════════════════════════╣");
@@ -30,10 +30,10 @@ fn main() -> Result<()> {
     // 1. Initialize Cache Manager - Creates .dx folder structure
     println!("1️⃣  Initializing .dx folder structure...");
     let cache = DxToolCacheManager::new(project_root)?;
-    
+
     println!("   📁 Created: {}", cache.dx_root().display());
     println!();
-    
+
     // Show created directories
     println!("   .dx folder structure:");
     for tool_id in DxToolId::all() {
@@ -47,60 +47,72 @@ fn main() -> Result<()> {
     // 2. Create the Executor and register tools
     println!("2️⃣  Creating DxToolExecutor and registering tools...");
     let mut executor = DxToolExecutor::new(project_root)?;
-    
+
     // Register all DX tools
     executor.register(PackageManagerTool);
     executor.register(BundlerTool);
     executor.register(StyleTool);
     executor.register(TestRunnerTool);
-    
+
     println!("   ✅ Registered: package-manager, bundler, style, test");
     println!();
 
     // 3. Configure tools
     println!("3️⃣  Configuring tools...");
-    executor.configure(DxToolId::NodeModules, ToolConfig {
-        enabled: true,
-        parallel: false,
-        cache_enabled: true,
-        r2_sync: true,
-        timeout_ms: 60_000,
-        ..Default::default()
-    });
-    
-    executor.configure(DxToolId::Bundler, ToolConfig {
-        enabled: true,
-        parallel: true,
-        cache_enabled: true,
-        r2_sync: true,
-        timeout_ms: 30_000,
-        ..Default::default()
-    });
-    
-    executor.configure(DxToolId::Style, ToolConfig {
-        enabled: true,
-        parallel: true,
-        cache_enabled: true,
-        r2_sync: false,
-        timeout_ms: 10_000,
-        ..Default::default()
-    });
-    
-    executor.configure(DxToolId::Test, ToolConfig {
-        enabled: true,
-        parallel: true,
-        cache_enabled: true,
-        r2_sync: false,
-        timeout_ms: 120_000,
-        ..Default::default()
-    });
+    executor.configure(
+        DxToolId::NodeModules,
+        ToolConfig {
+            enabled: true,
+            parallel: false,
+            cache_enabled: true,
+            r2_sync: true,
+            timeout_ms: 60_000,
+            ..Default::default()
+        },
+    );
+
+    executor.configure(
+        DxToolId::Bundler,
+        ToolConfig {
+            enabled: true,
+            parallel: true,
+            cache_enabled: true,
+            r2_sync: true,
+            timeout_ms: 30_000,
+            ..Default::default()
+        },
+    );
+
+    executor.configure(
+        DxToolId::Style,
+        ToolConfig {
+            enabled: true,
+            parallel: true,
+            cache_enabled: true,
+            r2_sync: false,
+            timeout_ms: 10_000,
+            ..Default::default()
+        },
+    );
+
+    executor.configure(
+        DxToolId::Test,
+        ToolConfig {
+            enabled: true,
+            parallel: true,
+            cache_enabled: true,
+            r2_sync: false,
+            timeout_ms: 120_000,
+            ..Default::default()
+        },
+    );
     println!("   ✅ All tools configured");
     println!();
 
     // 4. Initialize warm cache
     println!("4️⃣  Warming up cache...");
     let warm_starts = executor.warm_up()?;
-    
+
     for (tool_id, result) in &warm_starts {
         if result.ready {
             println!(
@@ -118,21 +130,17 @@ fn main() -> Result<()> {
 
     // 5. Demonstrate caching
     println!("5️⃣  Demonstrating cache operations...");
-    
+
     // Cache some content
     let test_content = b"// Bundled JavaScript code\nconsole.log('Hello, DX!');";
     let source_path = project_root.join("dist/bundle.js");
-    
-    let entry = executor.cache().cache_content(
-        DxToolId::Bundler,
-        &source_path,
-        test_content,
-    )?;
-    
+
+    let entry = executor.cache().cache_content(DxToolId::Bundler, &source_path, test_content)?;
+
     println!("   📦 Cached: {} bytes", entry.size);
     println!("   🔑 Hash: {}...", &entry.hash[..16]);
     println!("   📍 Path: {}", entry.cached_path.display());
-    
+
     // Retrieve cached content
     let cached = executor.cache().get_cached_content(DxToolId::Bundler, &entry.hash)?;
     assert_eq!(cached.as_ref().unwrap(), test_content);

@@ -4,7 +4,7 @@
 //! Cache entries are stored as JSON files with TTL (time-to-live) support.
 
 use crate::error::{FontError, FontResult};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tracing::{debug, warn};
@@ -23,10 +23,7 @@ pub struct CacheEntry<T> {
 impl<T> CacheEntry<T> {
     /// Create a new cache entry with the current timestamp
     pub fn new(data: T, ttl: Duration) -> Self {
-        let cached_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let cached_at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         Self {
             data,
             cached_at,
@@ -36,29 +33,20 @@ impl<T> CacheEntry<T> {
 
     /// Check if this cache entry is still valid
     pub fn is_valid(&self) -> bool {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         now < self.cached_at + self.ttl_secs
     }
 
     /// Get the age of this cache entry in seconds
     pub fn age_secs(&self) -> u64 {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         now.saturating_sub(self.cached_at)
     }
 
     /// Get the remaining TTL in seconds (0 if expired)
     pub fn remaining_ttl_secs(&self) -> u64 {
         let expires_at = self.cached_at + self.ttl_secs;
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         expires_at.saturating_sub(now)
     }
 }
@@ -99,9 +87,7 @@ impl CacheManager {
     ///
     /// Uses `dirs::cache_dir()/dx-font` as the cache directory
     pub fn with_default_dir(ttl: Duration) -> FontResult<Self> {
-        let cache_dir = dirs::cache_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("dx-font");
+        let cache_dir = dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("dx-font");
         Self::new(cache_dir, ttl)
     }
 
@@ -110,7 +96,13 @@ impl CacheManager {
         // Sanitize the key to be a valid filename
         let safe_key: String = key
             .chars()
-            .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         self.cache_dir.join(format!("{}.json", safe_key))
     }
@@ -203,10 +195,7 @@ impl CacheManager {
         })?;
 
         tokio::fs::write(&path, content).await.map_err(|e| {
-            FontError::cache_with_source(
-                format!("Failed to write cache file for key '{}'", key),
-                e,
-            )
+            FontError::cache_with_source(format!("Failed to write cache file for key '{}'", key), e)
         })?;
 
         debug!("Cached data for key '{}' with TTL {}s", key, ttl.as_secs());
@@ -235,14 +224,16 @@ impl CacheManager {
 
     /// Clear all cached data
     pub async fn clear(&self) -> FontResult<()> {
-        let mut entries = tokio::fs::read_dir(&self.cache_dir).await.map_err(|e| {
-            FontError::cache_with_source("Failed to read cache directory", e)
-        })?;
+        let mut entries = tokio::fs::read_dir(&self.cache_dir)
+            .await
+            .map_err(|e| FontError::cache_with_source("Failed to read cache directory", e))?;
 
         let mut count = 0;
-        while let Some(entry) = entries.next_entry().await.map_err(|e| {
-            FontError::cache_with_source("Failed to read cache directory entry", e)
-        })? {
+        while let Some(entry) = entries
+            .next_entry()
+            .await
+            .map_err(|e| FontError::cache_with_source("Failed to read cache directory entry", e))?
+        {
             let path = entry.path();
             if path.extension().is_some_and(|ext| ext == "json") {
                 if let Err(e) = tokio::fs::remove_file(&path).await {
@@ -270,12 +261,10 @@ impl CacheManager {
 
         // Read and check validity synchronously
         match std::fs::read_to_string(&path) {
-            Ok(content) => {
-                match serde_json::from_str::<CacheEntry<serde_json::Value>>(&content) {
-                    Ok(entry) => entry.is_valid(),
-                    Err(_) => false,
-                }
-            }
+            Ok(content) => match serde_json::from_str::<CacheEntry<serde_json::Value>>(&content) {
+                Ok(entry) => entry.is_valid(),
+                Err(_) => false,
+            },
             Err(_) => false,
         }
     }
@@ -291,7 +280,6 @@ impl CacheManager {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,8 +287,8 @@ mod tests {
 
     async fn create_test_cache() -> (CacheManager, TempDir) {
         let temp_dir = TempDir::new().unwrap();
-        let cache = CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(3600))
-            .unwrap();
+        let cache =
+            CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(3600)).unwrap();
         (cache, temp_dir)
     }
 
@@ -353,8 +341,8 @@ mod tests {
     #[tokio::test]
     async fn test_cache_ttl_expiry() {
         let temp_dir = TempDir::new().unwrap();
-        let cache = CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(1))
-            .unwrap();
+        let cache =
+            CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(1)).unwrap();
 
         cache.set("test_key", &"test_data").await.unwrap();
         assert!(cache.is_valid("test_key"));
@@ -394,8 +382,8 @@ mod tests {
     #[test]
     fn test_cache_path_sanitization() {
         let temp_dir = TempDir::new().unwrap();
-        let cache = CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(3600))
-            .unwrap();
+        let cache =
+            CacheManager::new(temp_dir.path().to_path_buf(), Duration::from_secs(3600)).unwrap();
 
         // Keys with special characters should be sanitized
         let path = cache.cache_path("provider/fonts?query=test");

@@ -1,9 +1,9 @@
 use anyhow::Result;
 use parking_lot::Mutex;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::crdt::{Anchor, Operation};
 
@@ -37,14 +37,14 @@ impl DatabasePool {
     /// Create a new database pool with the specified configuration
     pub fn new(config: DatabasePoolConfig) -> Result<Self> {
         let mut connections = Vec::with_capacity(config.max_connections);
-        
+
         for _ in 0..config.max_connections {
             let conn = Connection::open(&config.db_path)?;
             // Enable WAL mode for better concurrent access
             conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
             connections.push(Arc::new(Mutex::new(conn)));
         }
-        
+
         Ok(Self {
             connections,
             max_connections: config.max_connections,
@@ -52,7 +52,7 @@ impl DatabasePool {
             next_connection: AtomicUsize::new(0),
         })
     }
-    
+
     /// Get a connection from the pool using round-robin selection
     pub fn get_connection(&self) -> PooledConnection {
         let idx = self.next_connection.fetch_add(1, Ordering::SeqCst) % self.max_connections;
@@ -62,17 +62,17 @@ impl DatabasePool {
             pool: self,
         }
     }
-    
+
     /// Get the current number of active connections
     pub fn active_count(&self) -> usize {
         self.active_connections.load(Ordering::SeqCst)
     }
-    
+
     /// Get the maximum pool size
     pub fn max_size(&self) -> usize {
         self.max_connections
     }
-    
+
     /// Get the total number of connections in the pool
     pub fn pool_size(&self) -> usize {
         self.connections.len()
@@ -274,7 +274,6 @@ impl Database {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,46 +293,46 @@ mod tests {
         fn prop_connection_pool_sizing(pool_size in 1usize..=8) {
             let temp_dir = TempDir::new().unwrap();
             let db_path = temp_dir.path().join("test.db");
-            
+
             let config = DatabasePoolConfig {
                 max_connections: pool_size,
                 db_path: db_path.clone(),
             };
-            
+
             let pool = DatabasePool::new(config).unwrap();
-            
+
             // Verify pool was created with correct size
             prop_assert_eq!(pool.pool_size(), pool_size);
             prop_assert_eq!(pool.max_size(), pool_size);
-            
+
             // Initially no active connections
             prop_assert_eq!(pool.active_count(), 0);
-            
+
             // Get multiple connections and verify active count never exceeds pool size
             let mut connections = Vec::new();
             for i in 0..pool_size {
                 let conn = pool.get_connection();
-                prop_assert!(pool.active_count() <= pool_size, 
-                    "Active count {} exceeded pool size {} at iteration {}", 
+                prop_assert!(pool.active_count() <= pool_size,
+                    "Active count {} exceeded pool size {} at iteration {}",
                     pool.active_count(), pool_size, i);
                 connections.push(conn);
             }
-            
+
             // All connections should be active now
             prop_assert_eq!(pool.active_count(), pool_size);
-            
+
             // Drop half the connections
             let half = pool_size / 2;
             for _ in 0..half {
                 connections.pop();
             }
-            
+
             // Active count should decrease
             prop_assert_eq!(pool.active_count(), pool_size - half);
-            
+
             // Drop remaining connections
             connections.clear();
-            
+
             // All connections should be released
             prop_assert_eq!(pool.active_count(), 0);
         }
@@ -343,14 +342,14 @@ mod tests {
     fn test_pool_concurrent_access() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("concurrent_test.db");
-        
+
         let config = DatabasePoolConfig {
             max_connections: 4,
             db_path,
         };
-        
+
         let pool = Arc::new(DatabasePool::new(config).unwrap());
-        
+
         // Spawn multiple threads that acquire and release connections
         let handles: Vec<_> = (0..8)
             .map(|_| {
@@ -366,11 +365,11 @@ mod tests {
                 })
             })
             .collect();
-        
+
         for handle in handles {
             handle.join().unwrap();
         }
-        
+
         // After all threads complete, no connections should be active
         assert_eq!(pool.active_count(), 0);
     }
@@ -379,14 +378,14 @@ mod tests {
     fn test_pool_round_robin_distribution() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("round_robin_test.db");
-        
+
         let config = DatabasePoolConfig {
             max_connections: 4,
             db_path,
         };
-        
+
         let pool = DatabasePool::new(config).unwrap();
-        
+
         // Get connections in sequence and verify round-robin behavior
         for i in 0..12 {
             let conn = pool.get_connection();
@@ -395,7 +394,7 @@ mod tests {
                 let _guard = conn.lock();
             }
             drop(conn);
-            
+
             // After dropping, active count should be back to 0
             assert_eq!(pool.active_count(), 0, "Iteration {}", i);
         }

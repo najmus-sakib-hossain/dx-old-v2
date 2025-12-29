@@ -116,7 +116,6 @@ impl<'a> MarkdownParser<'a> {
         result
     }
 
-
     /// Parse a single block element.
     fn parse_block(&mut self) -> ConvertResult<Option<DxmNode>> {
         self.skip_empty_lines();
@@ -251,9 +250,12 @@ impl<'a> MarkdownParser<'a> {
         while i < bytes.len() && bytes[i].is_ascii_digit() {
             i += 1;
         }
-        i > self.pos && i < bytes.len() && bytes[i] == b'.' && i + 1 < bytes.len() && bytes[i + 1] == b' '
+        i > self.pos
+            && i < bytes.len()
+            && bytes[i] == b'.'
+            && i + 1 < bytes.len()
+            && bytes[i + 1] == b' '
     }
-
 
     /// Parse a list.
     fn parse_list(&mut self, ordered: bool) -> ConvertResult<DxmNode> {
@@ -380,7 +382,6 @@ impl<'a> MarkdownParser<'a> {
             || self.is_ordered_list_start()
             || self.is_horizontal_rule()
     }
-
 
     /// Parse inline content from a string.
     fn parse_inline_content(&self, s: &str) -> ConvertResult<Vec<InlineNode>> {
@@ -948,8 +949,14 @@ mod tests {
         let mut doc = DxmDocument::default();
         doc.nodes.push(DxmNode::Table(TableNode {
             schema: vec![
-                ColumnDef { name: "Name".to_string(), type_hint: None },
-                ColumnDef { name: "Age".to_string(), type_hint: None },
+                ColumnDef {
+                    name: "Name".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "Age".to_string(),
+                    type_hint: None,
+                },
             ],
             rows: vec![vec![
                 CellValue::Text("Alice".to_string()),

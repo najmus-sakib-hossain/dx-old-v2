@@ -417,11 +417,13 @@ impl FontProviderTrait for FontSquirrelProvider {
     }
 
     async fn get_font_family(&self, font_id: &str) -> FontResult<FontFamily> {
-        let font = self
-            .get_font_collection()
-            .into_iter()
-            .find(|f| f.id == font_id)
-            .ok_or_else(|| FontError::provider("Font Squirrel", format!("Font not found: {}", font_id)))?;
+        let font =
+            self.get_font_collection()
+                .into_iter()
+                .find(|f| f.id == font_id)
+                .ok_or_else(|| {
+                    FontError::provider("Font Squirrel", format!("Font not found: {}", font_id))
+                })?;
         Ok(FontFamily {
             id: font.id,
             name: font.name,

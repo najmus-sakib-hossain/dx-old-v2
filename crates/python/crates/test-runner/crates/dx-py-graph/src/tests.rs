@@ -66,11 +66,11 @@ proptest! {
             dependents.len()
         );
 
-        for i in 1..chain_length {
+        for file in files.iter().skip(1) {
             prop_assert!(
-                dependents.contains(&files[i]),
+                dependents.contains(file),
                 "Expected {} to be a dependent",
-                files[i].display()
+                file.display()
             );
         }
     }

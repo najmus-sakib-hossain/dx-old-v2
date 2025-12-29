@@ -141,10 +141,8 @@ impl PrettyPrinter {
     /// Validate that the output can be parsed back
     fn validate_output(&self, output: &str, original: &DxDocument) -> Result<(), PrettyPrintError> {
         // Try to parse the output
-        let parsed = self.parser.parse(output).map_err(|e| {
-            PrettyPrintError::ValidationFailed {
-                msg: format!("Failed to parse formatted output: {}", e),
-            }
+        let parsed = self.parser.parse(output).map_err(|e| PrettyPrintError::ValidationFailed {
+            msg: format!("Failed to parse formatted output: {}", e),
         })?;
 
         // Check round-trip consistency if enabled
@@ -233,7 +231,10 @@ impl PrettyPrinter {
                         return Err(PrettyPrintError::RoundTripFailed {
                             msg: format!(
                                 "Column count mismatch in section '{}' row {}: original={}, parsed={}",
-                                id, row_idx, orig_row.len(), parsed_row.len()
+                                id,
+                                row_idx,
+                                orig_row.len(),
+                                parsed_row.len()
                             ),
                         });
                     }
@@ -296,7 +297,6 @@ fn values_equal(a: &crate::llm::types::DxLlmValue, b: &crate::llm::types::DxLlmV
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,14 +333,12 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "nm".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Str("Beta".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]);
         doc.sections.insert('d', section);
 
         let result = printer.format(&doc);
@@ -361,10 +359,9 @@ mod tests {
         doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
 
         let mut section = DxSection::new(vec!["id".to_string(), "vl".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
         doc.sections.insert('d', section);
 
         // Format and validate
@@ -386,8 +383,7 @@ mod tests {
 
     #[test]
     fn test_pretty_printer_no_validation() {
-        let config = PrettyPrinterConfig::new()
-            .with_validation(false);
+        let config = PrettyPrinterConfig::new().with_validation(false);
         let printer = PrettyPrinter::with_config(config);
 
         let mut doc = DxDocument::new();
@@ -492,13 +488,7 @@ mod property_tests {
 
     /// Generate a random section ID
     fn arb_section_id() -> impl Strategy<Value = char> {
-        prop_oneof![
-            Just('d'),
-            Just('f'),
-            Just('o'),
-            Just('p'),
-            Just('u'),
-        ]
+        prop_oneof![Just('d'), Just('f'), Just('o'), Just('p'), Just('u'),]
     }
 
     /// Generate a random context map
@@ -510,9 +500,10 @@ mod property_tests {
     fn arb_section() -> impl Strategy<Value = DxSection> {
         proptest::collection::vec(arb_key(), 1..4).prop_flat_map(|schema| {
             let schema_len = schema.len();
-            let row_strategy = proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
+            let row_strategy =
+                proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
             let rows_strategy = proptest::collection::vec(row_strategy, 0..4);
-            
+
             rows_strategy.prop_map(move |rows| {
                 let mut section = DxSection::new(schema.clone());
                 for row in rows {
@@ -549,10 +540,10 @@ mod property_tests {
         #[test]
         fn prop_pretty_printer_round_trip(doc in arb_document()) {
             let printer = PrettyPrinter::new();
-            
+
             // Format with validation (this already checks round-trip internally)
             let result = printer.format(&doc);
-            
+
             // The format should succeed for all valid documents
             prop_assert!(
                 result.is_ok(),
@@ -572,10 +563,10 @@ mod property_tests {
                     .with_validation(false) // Don't validate internally
             );
             let parser = crate::llm::human_parser::HumanParser::new();
-            
+
             // Format without validation
             let output = printer.format(&doc).unwrap();
-            
+
             // Output should always be parseable
             let parsed = parser.parse(&output);
             prop_assert!(
@@ -593,13 +584,13 @@ mod property_tests {
         fn prop_pretty_printer_preserves_context(context in arb_context()) {
             let printer = PrettyPrinter::new();
             let parser = crate::llm::human_parser::HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             doc.context = context.clone();
-            
+
             let output = printer.format(&doc).unwrap();
             let parsed = parser.parse(&output).unwrap();
-            
+
             // All context values should be preserved
             prop_assert_eq!(
                 doc.context.len(),
@@ -616,19 +607,19 @@ mod property_tests {
         fn prop_pretty_printer_preserves_sections(section in arb_section()) {
             let printer = PrettyPrinter::new();
             let parser = crate::llm::human_parser::HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             doc.sections.insert('d', section.clone());
-            
+
             let output = printer.format(&doc).unwrap();
             let parsed = parser.parse(&output).unwrap();
-            
+
             // Section should be preserved
             prop_assert!(
                 parsed.sections.contains_key(&'d'),
                 "Section 'd' should be preserved"
             );
-            
+
             let parsed_section = parsed.sections.get(&'d').unwrap();
             prop_assert_eq!(
                 section.rows.len(),

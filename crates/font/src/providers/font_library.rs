@@ -38,9 +38,7 @@ pub struct FontLibraryProvider {
 
 impl FontLibraryProvider {
     pub fn new(client: Client) -> Self {
-        Self {
-            client,
-        }
+        Self { client }
     }
 }
 
@@ -122,10 +120,7 @@ impl FontProviderTrait for FontLibraryProvider {
     }
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
-        Ok(format!(
-            "https://fontlibrary.org/assets/downloads/{}/",
-            font_id
-        ))
+        Ok(format!("https://fontlibrary.org/assets/downloads/{}/", font_id))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

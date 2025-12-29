@@ -107,7 +107,6 @@ impl CrashReport {
     }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════════════
 //  CRASH REPORTER
 // ═══════════════════════════════════════════════════════════════════════════
@@ -124,16 +123,16 @@ impl CrashReporter {
     /// Requirement 1.5: Catch panics and log diagnostic information
     pub fn install(resource_manager: Option<Arc<ResourceManager>>) {
         let rm = resource_manager;
-        
+
         std::panic::set_hook(Box::new(move |panic_info| {
             // Clean up resources first
             if let Some(ref rm) = rm {
                 rm.cleanup();
             }
-            
+
             // Generate and save crash report
             let report = Self::generate_report(panic_info);
-            
+
             match Self::save_report(&report) {
                 Ok(path) => Self::display_crash_message(&path, &report),
                 Err(e) => {
@@ -143,7 +142,10 @@ impl CrashReporter {
                     eprintln!("║ An unexpected error occurred.                                ║");
                     eprintln!("║ Failed to save crash report: {}                              ", e);
                     eprintln!("║                                                              ║");
-                    eprintln!("║ Error: {}                                                    ", report.panic_message);
+                    eprintln!(
+                        "║ Error: {}                                                    ",
+                        report.panic_message
+                    );
                     eprintln!("╚══════════════════════════════════════════════════════════════╝");
                 }
             }
@@ -164,12 +166,11 @@ impl CrashReporter {
         };
 
         // Extract panic location
-        let panic_location = panic_info.location().map(|loc| {
-            format!("{}:{}:{}", loc.file(), loc.line(), loc.column())
-        });
+        let panic_location = panic_info
+            .location()
+            .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()));
 
-        CrashReport::new(panic_message, panic_location)
-            .with_system_info(SystemInfo::default())
+        CrashReport::new(panic_message, panic_location).with_system_info(SystemInfo::default())
     }
 
     /// Save the crash report to disk
@@ -179,17 +180,14 @@ impl CrashReporter {
     fn save_report(report: &CrashReport) -> Result<PathBuf, DxError> {
         // Get crash reports directory
         let crash_dir = get_crash_reports_dir()?;
-        
+
         // Create directory if it doesn't exist
         fs::create_dir_all(&crash_dir).map_err(|e| DxError::Io {
             message: format!("Failed to create crash reports directory: {}", e),
         })?;
 
         // Generate filename with timestamp
-        let filename = format!(
-            "crash_{}.json",
-            report.timestamp.format("%Y%m%d_%H%M%S")
-        );
+        let filename = format!("crash_{}.json", report.timestamp.format("%Y%m%d_%H%M%S"));
         let path = crash_dir.join(filename);
 
         // Write report
@@ -197,7 +195,7 @@ impl CrashReporter {
         let mut file = fs::File::create(&path).map_err(|e| DxError::Io {
             message: format!("Failed to create crash report file: {}", e),
         })?;
-        
+
         file.write_all(json.as_bytes()).map_err(|e| DxError::Io {
             message: format!("Failed to write crash report: {}", e),
         })?;
@@ -240,12 +238,9 @@ impl CrashReporter {
 /// Generate a unique crash ID
 fn generate_crash_id() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
-    
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    
+
+    let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+
     // Simple hash-like ID from timestamp and random component
     format!("{:016x}", timestamp)
 }
@@ -258,9 +253,7 @@ fn capture_backtrace() -> String {
 
 /// Get the number of CPU cores
 fn num_cpus() -> usize {
-    std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(1)
+    std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1)
 }
 
 /// Get the crash reports directory
@@ -268,7 +261,7 @@ fn get_crash_reports_dir() -> Result<PathBuf, DxError> {
     let home = home::home_dir().ok_or_else(|| DxError::Io {
         message: "Could not determine home directory".to_string(),
     })?;
-    
+
     Ok(home.join(".dx").join("crash-reports"))
 }
 
@@ -291,10 +284,8 @@ mod tests {
 
     #[test]
     fn test_crash_report_creation() {
-        let report = CrashReport::new(
-            "test panic".to_string(),
-            Some("src/main.rs:10:5".to_string()),
-        );
+        let report =
+            CrashReport::new("test panic".to_string(), Some("src/main.rs:10:5".to_string()));
 
         assert!(!report.id.is_empty());
         assert_eq!(report.panic_message, "test panic");
@@ -349,7 +340,7 @@ mod tests {
     fn test_get_crash_reports_dir() {
         let dir = get_crash_reports_dir();
         assert!(dir.is_ok());
-        
+
         let path = dir.unwrap();
         assert!(path.ends_with("crash-reports"));
     }

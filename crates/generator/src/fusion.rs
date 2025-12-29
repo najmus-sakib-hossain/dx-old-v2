@@ -250,7 +250,6 @@ impl FusionBundle {
 /// Common fusion bundle templates.
 pub mod bundles {
     use super::*;
-    
 
     /// Create a component-full fusion bundle.
     ///

@@ -10,7 +10,7 @@ use std::path::Path;
 use super::AsyncFileIO;
 
 #[cfg(feature = "async-io")]
-use io_uring::{opcode, types, IoUring};
+use io_uring::{IoUring, opcode, types};
 
 /// io_uring-based async I/O implementation for Linux
 ///

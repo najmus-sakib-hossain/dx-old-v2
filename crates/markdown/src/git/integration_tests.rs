@@ -11,7 +11,7 @@
 
 #[cfg(test)]
 mod integration_tests {
-    use crate::git::{CleanFilter, SmudgeFilter, RepoInitializer, InitError, FilterError};
+    use crate::git::{CleanFilter, FilterError, InitError, RepoInitializer, SmudgeFilter};
     use std::fs;
     use std::io::Cursor;
     use std::path::PathBuf;
@@ -292,7 +292,8 @@ mod integration_tests {
             let clean_filter = CleanFilter::new();
             let smudge_filter = SmudgeFilter::new();
 
-            let original_dxm = "1|Hello World\n\nThis is a paragraph.\n\n2|Section Two\n\nMore content.";
+            let original_dxm =
+                "1|Hello World\n\nThis is a paragraph.\n\n2|Section Two\n\nMore content.";
 
             // DXM -> MD
             let md = clean_filter.dxm_to_markdown(original_dxm).unwrap();
@@ -312,7 +313,8 @@ mod integration_tests {
             let clean_filter = CleanFilter::new();
             let smudge_filter = SmudgeFilter::new();
 
-            let original_md = "# Hello World\n\nThis is a paragraph.\n\n## Section Two\n\nMore content.";
+            let original_md =
+                "# Hello World\n\nThis is a paragraph.\n\n## Section Two\n\nMore content.";
 
             // MD -> DXM
             let dxm = smudge_filter.markdown_to_dxm(original_md).unwrap();
@@ -389,7 +391,6 @@ mod integration_tests {
         }
     }
 }
-
 
 /// Additional graceful degradation tests.
 ///

@@ -4,7 +4,7 @@ use anyhow::Result;
 use parking_lot::RwLock;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
-use tokio::time::{sleep, Duration};
+use tokio::time::{Duration, sleep};
 
 /// Reactivity state management
 static REACTIVITY_STATE: OnceLock<Arc<RwLock<ReactivityState>>> = OnceLock::new();

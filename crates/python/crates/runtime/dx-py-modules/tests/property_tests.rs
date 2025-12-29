@@ -47,7 +47,16 @@ mod perfect_hash_tests {
             symbols in prop::collection::vec("[a-z][a-z0-9_]{0,10}", 1..20),
             queries in prop::collection::vec("[A-Z][A-Z0-9_]{0,10}", 1..20)
         ) {
-            let exports: Vec<_> = symbols.iter()
+            // Deduplicate symbols to avoid PerfectHashFailed
+            let unique_symbols: Vec<_> = symbols.into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+
+            // Skip if no unique symbols
+            prop_assume!(!unique_symbols.is_empty());
+
+            let exports: Vec<_> = unique_symbols.iter()
                 .enumerate()
                 .map(|(i, name)| (name.clone(), ExportKind::Function, i as u32))
                 .collect();
@@ -59,7 +68,7 @@ mod perfect_hash_tests {
                 let entry = table.get(query);
                 // Should only find if there's an exact match (unlikely with different cases)
                 if entry.is_some() {
-                    prop_assert!(symbols.contains(query));
+                    prop_assert!(unique_symbols.contains(query));
                 }
             }
         }

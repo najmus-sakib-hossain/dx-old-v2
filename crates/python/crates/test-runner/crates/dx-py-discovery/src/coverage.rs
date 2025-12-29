@@ -337,6 +337,7 @@ impl CoverageData {
 }
 
 /// Coverage collector for test execution
+#[allow(dead_code)]
 pub struct CoverageCollector {
     /// Configuration
     config: CoverageConfig,
@@ -346,6 +347,7 @@ pub struct CoverageCollector {
     active: bool,
 }
 
+#[allow(dead_code)]
 impl CoverageCollector {
     /// Create a new coverage collector
     pub fn new(config: CoverageConfig) -> Self {
@@ -764,6 +766,7 @@ print(json.dumps(_result))
 }
 
 /// Truncate a name to fit in a column
+#[allow(dead_code)]
 fn truncate_name(name: &str, max_len: usize) -> String {
     if name.len() <= max_len {
         name.to_string()
@@ -773,6 +776,7 @@ fn truncate_name(name: &str, max_len: usize) -> String {
 }
 
 /// Format line numbers as ranges (e.g., "1-5, 10, 15-20")
+#[allow(dead_code)]
 fn format_line_ranges(lines: &[u32]) -> String {
     if lines.is_empty() {
         return String::new();

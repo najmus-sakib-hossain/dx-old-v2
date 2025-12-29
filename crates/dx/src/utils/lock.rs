@@ -43,7 +43,7 @@ impl FileLock {
 
         // Create or open the lock file
         let lock_path = Self::lock_file_path(path);
-        
+
         loop {
             match Self::try_acquire_internal(&lock_path, lock_type) {
                 Ok(Some(lock)) => return Ok(lock),
@@ -84,7 +84,10 @@ impl FileLock {
     }
 
     /// Internal implementation of try_acquire
-    fn try_acquire_internal(lock_path: &Path, lock_type: LockType) -> Result<Option<Self>, DxError> {
+    fn try_acquire_internal(
+        lock_path: &Path,
+        lock_type: LockType,
+    ) -> Result<Option<Self>, DxError> {
         // Ensure parent directory exists
         if let Some(parent) = lock_path.parent() {
             if !parent.exists() {
@@ -149,9 +152,11 @@ impl FileLock {
     #[cfg(windows)]
     fn try_lock_file(file: &File, lock_type: LockType) -> Result<bool, DxError> {
         use std::os::windows::io::AsRawHandle;
-        use winapi::um::fileapi::LockFileEx;
-        use winapi::um::minwinbase::{OVERLAPPED, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY};
         use winapi::shared::winerror::ERROR_LOCK_VIOLATION;
+        use winapi::um::fileapi::LockFileEx;
+        use winapi::um::minwinbase::{
+            LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, OVERLAPPED,
+        };
 
         let handle = file.as_raw_handle();
         let flags = match lock_type {
@@ -162,16 +167,8 @@ impl FileLock {
         let mut overlapped: OVERLAPPED = unsafe { std::mem::zeroed() };
 
         // SAFETY: handle is a valid file handle, overlapped is properly initialized
-        let result = unsafe {
-            LockFileEx(
-                handle as *mut _,
-                flags,
-                0,
-                u32::MAX,
-                u32::MAX,
-                &mut overlapped,
-            )
-        };
+        let result =
+            unsafe { LockFileEx(handle as *mut _, flags, 0, u32::MAX, u32::MAX, &mut overlapped) };
 
         if result != 0 {
             Ok(true)
@@ -217,15 +214,8 @@ impl FileLock {
         let mut overlapped: OVERLAPPED = unsafe { std::mem::zeroed() };
 
         // SAFETY: handle is a valid file handle, overlapped is properly initialized
-        let result = unsafe {
-            UnlockFileEx(
-                handle as *mut _,
-                0,
-                u32::MAX,
-                u32::MAX,
-                &mut overlapped,
-            )
-        };
+        let result =
+            unsafe { UnlockFileEx(handle as *mut _, 0, u32::MAX, u32::MAX, &mut overlapped) };
 
         if result != 0 {
             Ok(())
@@ -348,7 +338,7 @@ mod tests {
             // try_acquire on unlocked file should succeed
             let result = FileLock::try_acquire(&test_file, lock_type);
             prop_assert!(result.is_ok(), "try_acquire should not error");
-            
+
             let lock = result.unwrap();
             prop_assert!(lock.is_some(), "Should acquire lock on unlocked file");
 
@@ -375,16 +365,16 @@ mod tests {
             .expect("Should acquire first lock");
 
         // Second try_acquire should return None (non-blocking)
-        let lock2 = FileLock::try_acquire(&test_file, LockType::Exclusive)
-            .expect("Should not error");
+        let lock2 =
+            FileLock::try_acquire(&test_file, LockType::Exclusive).expect("Should not error");
         assert!(lock2.is_none(), "Second exclusive lock should fail");
 
         // Release first lock
         drop(lock1);
 
         // Now should be able to acquire
-        let lock3 = FileLock::try_acquire(&test_file, LockType::Exclusive)
-            .expect("Should not error");
+        let lock3 =
+            FileLock::try_acquire(&test_file, LockType::Exclusive).expect("Should not error");
         assert!(lock3.is_some(), "Should acquire after release");
 
         // Cleanup

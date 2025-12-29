@@ -29,13 +29,7 @@ mod property_tests {
 
     /// Generate a random section ID
     fn arb_section_id() -> impl Strategy<Value = char> {
-        prop_oneof![
-            Just('a'),
-            Just('b'),
-            Just('c'),
-            Just('d'),
-            Just('e'),
-        ]
+        prop_oneof![Just('a'), Just('b'), Just('c'), Just('d'), Just('e'),]
     }
 
     /// Generate a random context map
@@ -48,9 +42,10 @@ mod property_tests {
         // Generate schema first, then rows that match the schema
         proptest::collection::vec(arb_key(), 1..4).prop_flat_map(|schema| {
             let schema_len = schema.len();
-            let row_strategy = proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
+            let row_strategy =
+                proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
             let rows_strategy = proptest::collection::vec(row_strategy, 0..5);
-            
+
             rows_strategy.prop_map(move |rows| {
                 let mut section = DxSection::new(schema.clone());
                 for row in rows {
@@ -99,7 +94,7 @@ mod property_tests {
     fn documents_equal(a: &DxDocument, b: &DxDocument) -> bool {
         use crate::llm::abbrev::AbbrevDict;
         let abbrev = AbbrevDict::new();
-        
+
         // Compare context - keys may be abbreviated
         if a.context.len() != b.context.len() {
             return false;
@@ -107,9 +102,8 @@ mod property_tests {
         for (key_a, val_a) in &a.context {
             // Try to find the key in b, accounting for abbreviation
             let compressed_key = abbrev.compress(key_a);
-            let val_b = b.context.get(key_a)
-                .or_else(|| b.context.get(&compressed_key));
-            
+            let val_b = b.context.get(key_a).or_else(|| b.context.get(&compressed_key));
+
             if let Some(val_b) = val_b {
                 if !values_equal(val_a, val_b) {
                     return false;
@@ -146,7 +140,6 @@ mod property_tests {
         true
     }
 
-
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -159,16 +152,16 @@ mod property_tests {
         #[test]
         fn prop_llm_round_trip(doc in arb_document()) {
             let serializer = LlmSerializer::new();
-            
+
             // Serialize to LLM format
             let llm_string = serializer.serialize(&doc);
-            
+
             // Parse back
             let parsed = LlmParser::parse(&llm_string);
             prop_assert!(parsed.is_ok(), "Failed to parse serialized LLM: {}", llm_string);
-            
+
             let parsed_doc = parsed.unwrap();
-            
+
             // Verify semantic equality
             prop_assert!(
                 documents_equal(&doc, &parsed_doc),
@@ -186,10 +179,10 @@ mod property_tests {
             let serializer = LlmSerializer::new();
             let mut doc = DxDocument::new();
             doc.context.insert("flag".to_string(), DxLlmValue::Bool(b));
-            
+
             let llm_string = serializer.serialize(&doc);
             let parsed = LlmParser::parse(&llm_string).unwrap();
-            
+
             let parsed_value = parsed.context.get("flag").unwrap();
             prop_assert_eq!(parsed_value.as_bool(), Some(b));
         }
@@ -203,10 +196,10 @@ mod property_tests {
             let serializer = LlmSerializer::new();
             let mut doc = DxDocument::new();
             doc.context.insert("empty".to_string(), DxLlmValue::Null);
-            
+
             let llm_string = serializer.serialize(&doc);
             let parsed = LlmParser::parse(&llm_string).unwrap();
-            
+
             let parsed_value = parsed.context.get("empty").unwrap();
             prop_assert!(parsed_value.is_null());
         }
@@ -221,10 +214,10 @@ mod property_tests {
             let mut doc = DxDocument::new();
             // Use abbreviated key "num" since "number" gets compressed
             doc.context.insert("num".to_string(), DxLlmValue::Num(n as f64));
-            
+
             let llm_string = serializer.serialize(&doc);
             let parsed = LlmParser::parse(&llm_string).unwrap();
-            
+
             let parsed_value = parsed.context.get("num").unwrap();
             prop_assert_eq!(parsed_value.as_num(), Some(n as f64));
         }
@@ -239,10 +232,10 @@ mod property_tests {
             let mut doc = DxDocument::new();
             // Use a key that won't be abbreviated (use the abbreviated form directly)
             doc.context.insert("txt".to_string(), DxLlmValue::Str(s.clone()));
-            
+
             let llm_string = serializer.serialize(&doc);
             let parsed = LlmParser::parse(&llm_string).unwrap();
-            
+
             // The key should remain "txt" since it's already abbreviated
             let parsed_value = parsed.context.get("txt").unwrap();
             prop_assert_eq!(parsed_value.as_str(), Some(s.as_str()));
@@ -253,19 +246,23 @@ mod property_tests {
     fn test_llm_round_trip_basic() {
         let serializer = LlmSerializer::new();
         let mut doc = DxDocument::new();
-        
+
         doc.context.insert("name".to_string(), DxLlmValue::Str("Test".to_string()));
         doc.context.insert("count".to_string(), DxLlmValue::Num(42.0));
         doc.context.insert("active".to_string(), DxLlmValue::Bool(true));
-        
+
         let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]).unwrap();
-        section.add_row(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]).unwrap();
+        section
+            .add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())])
+            .unwrap();
+        section
+            .add_row(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())])
+            .unwrap();
         doc.sections.insert('d', section);
-        
+
         let llm_string = serializer.serialize(&doc);
         let parsed = LlmParser::parse(&llm_string).unwrap();
-        
+
         assert!(documents_equal(&doc, &parsed));
     }
 
@@ -273,20 +270,20 @@ mod property_tests {
     fn test_special_values_round_trip() {
         let serializer = LlmSerializer::new();
         let mut doc = DxDocument::new();
-        
+
         doc.context.insert("true_val".to_string(), DxLlmValue::Bool(true));
         doc.context.insert("false_val".to_string(), DxLlmValue::Bool(false));
         doc.context.insert("null_val".to_string(), DxLlmValue::Null);
-        
+
         let llm_string = serializer.serialize(&doc);
-        
+
         // Verify special characters are used
         assert!(llm_string.contains("|+"), "Should contain + for true");
         assert!(llm_string.contains("|-"), "Should contain - for false");
         assert!(llm_string.contains("|~"), "Should contain ~ for null");
-        
+
         let parsed = LlmParser::parse(&llm_string).unwrap();
-        
+
         assert_eq!(parsed.context.get("true_val").unwrap().as_bool(), Some(true));
         assert_eq!(parsed.context.get("false_val").unwrap().as_bool(), Some(false));
         assert!(parsed.context.get("null_val").unwrap().is_null());

@@ -6,7 +6,6 @@
 
 use anyhow::{Context, Result};
 use std::fs;
-use std::path::Path;
 
 // Re-use PackageJson from add module
 use super::add::PackageJson;
@@ -115,7 +114,7 @@ mod tests {
         let pkg_json_path = temp.path().join("package.json");
 
         // Create a package.json with a dependency
-        let mut pkg = PackageJson {
+        let pkg = PackageJson {
             name: "test".to_string(),
             version: "1.0.0".to_string(),
             dependencies: HashMap::from([("lodash".to_string(), "^4.17.21".to_string())]),

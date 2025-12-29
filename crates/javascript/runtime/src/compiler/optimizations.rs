@@ -936,7 +936,7 @@ mod tests {
     fn test_constant_folding_addition() {
         let mut folder = ConstantFolder::new();
 
-        let mut mir = TypedMIR {
+        let mir = TypedMIR {
             functions: vec![TypedFunction {
                 id: FunctionId(0),
                 name: "test".to_string(),

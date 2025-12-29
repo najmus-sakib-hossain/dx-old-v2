@@ -46,7 +46,7 @@ pub use postgres::DbTeleport;
 pub mod prelude {
     pub use crate::{CacheEntry, QueryCache, QueryId, QueryParams, RegisteredQuery};
     pub use crate::{DbTeleportError, Result};
-    
+
     #[cfg(feature = "postgres")]
     pub use crate::DbTeleport;
 }

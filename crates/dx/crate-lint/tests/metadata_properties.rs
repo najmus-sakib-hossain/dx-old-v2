@@ -20,9 +20,8 @@ fn package_name_strategy() -> impl Strategy<Value = String> {
 
 /// Strategy for generating version strings
 fn version_strategy() -> impl Strategy<Value = String> {
-    (0u8..10, 0u8..20, 0u8..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (0u8..10, 0u8..20, 0u8..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Strategy for generating keyword lists
@@ -91,11 +90,11 @@ keywords = ["test"]
 categories = ["development-tools"]
 "#, name)
         };
-        
+
         if let Some(crate_info) = create_crate_info(&toml_content) {
             let validator = MetadataValidator::new(None);
             let violations = validator.validate_workspace_inheritance(&crate_info);
-            
+
             if use_workspace {
                 // Should have no workspace inheritance violations
                 prop_assert!(
@@ -125,20 +124,20 @@ categories = ["development-tools"]
         } else {
             format!("keywords = {:?}", keywords)
         };
-        
+
         let toml_content = format!(r#"
 [package]
 name = "{}"
 version = "0.1.0"
 {}
 "#, name, keywords_toml);
-        
+
         if let Some(crate_info) = create_crate_info(&toml_content) {
             let validator = MetadataValidator::new(None);
             let violations = validator.validate_keywords(&crate_info);
-            
+
             let keyword_count = keywords.len();
-            
+
             if keyword_count == 0 {
                 // Should have missing keywords violation
                 prop_assert!(
@@ -176,18 +175,18 @@ version = "0.1.0"
         } else {
             format!("categories = {:?}", categories)
         };
-        
+
         let toml_content = format!(r#"
 [package]
 name = "{}"
 version = "0.1.0"
 {}
 "#, name, categories_toml);
-        
+
         if let Some(crate_info) = create_crate_info(&toml_content) {
             let validator = MetadataValidator::new(None);
             let violations = validator.validate_categories(&crate_info);
-            
+
             if categories.is_empty() {
                 // Should have missing categories violation
                 prop_assert!(
@@ -219,11 +218,11 @@ name = "{}"
 version = "0.1.0"
 categories = ["{}"]
 "#, name, invalid_category);
-        
+
         if let Some(crate_info) = create_crate_info(&toml_content) {
             let validator = MetadataValidator::new(None);
             let violations = validator.validate_categories(&crate_info);
-            
+
             prop_assert!(
                 violations.iter().any(|v| v.id == "metadata-category-invalid"),
                 "Expected invalid-category violation for '{}'",
@@ -250,11 +249,11 @@ homepage = "https://example.com"
 keywords = ["test", "validation"]
 categories = ["development-tools"]
 "#;
-    
+
     let crate_info = create_crate_info(toml_content).unwrap();
     let validator = MetadataValidator::new(None);
     let violations = validator.validate(&crate_info);
-    
+
     assert!(violations.is_empty(), "Expected no violations, got: {:?}", violations);
 }
 
@@ -271,16 +270,16 @@ description = "A test crate"
 keywords = ["test"]
 categories = ["development-tools"]
 "#;
-    
+
     let crate_info = create_crate_info(toml_content).unwrap();
     let validator = MetadataValidator::new(None);
     let violations = validator.validate_workspace_inheritance(&crate_info);
-    
+
     // Should have violations for edition, authors, repository
     assert!(violations.iter().any(|v| v.id == "metadata-edition-workspace"));
     assert!(violations.iter().any(|v| v.id == "metadata-authors-workspace"));
     assert!(violations.iter().any(|v| v.id == "metadata-repository-workspace"));
-    
+
     // Should NOT have violations for version, license
     assert!(!violations.iter().any(|v| v.id == "metadata-version-workspace"));
     assert!(!violations.iter().any(|v| v.id == "metadata-license-workspace"));

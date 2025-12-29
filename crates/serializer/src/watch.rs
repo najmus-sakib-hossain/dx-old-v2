@@ -9,11 +9,13 @@
 use std::path::PathBuf;
 
 #[cfg(feature = "watch")]
-use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher as NotifyWatcher};
+use notify::{
+    Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher as NotifyWatcher,
+};
 #[cfg(feature = "watch")]
 use std::path::Path;
 #[cfg(feature = "watch")]
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, channel};
 #[cfg(feature = "watch")]
 use std::time::Duration;
 
@@ -57,7 +59,7 @@ impl DxWatcher {
     /// ```
     pub fn new(debounce_ms: u64) -> Result<Self, notify::Error> {
         let (tx, rx) = channel();
-        
+
         let watcher = Self::create_watcher(tx, debounce_ms)?;
 
         Ok(Self {
@@ -164,7 +166,7 @@ pub fn find_dxs_files<P: AsRef<Path>>(dir: P) -> Result<Vec<PathBuf>, std::io::E
     use std::fs;
 
     let mut dxs_files = Vec::new();
-    
+
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -236,10 +238,7 @@ mod tests {
         let dxs_files = find_dxs_files(&rules_dir).unwrap();
         assert_eq!(dxs_files.len(), 2);
 
-        let names: Vec<_> = dxs_files
-            .iter()
-            .filter_map(|p| p.file_name()?.to_str())
-            .collect();
+        let names: Vec<_> = dxs_files.iter().filter_map(|p| p.file_name()?.to_str()).collect();
         assert!(names.contains(&"js-rules.dxs"));
         assert!(names.contains(&"py-rules.dxs"));
     }

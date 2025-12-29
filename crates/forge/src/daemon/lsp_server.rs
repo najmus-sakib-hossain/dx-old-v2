@@ -6,17 +6,17 @@ use crate::daemon::{DaemonEvent, DaemonState};
 use crate::tools::ToolRegistry;
 use anyhow::Result;
 use axum::{
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    Router,
     extract::State,
+    extract::ws::{Message, WebSocket, WebSocketUpgrade},
     response::IntoResponse,
     routing::get,
-    Router,
 };
 use futures::{SinkExt, StreamExt};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::sync::broadcast;
 
 // ============================================================================
@@ -97,7 +97,7 @@ pub struct LspServerState {
 impl LspServerState {
     pub fn new(tool_registry: Arc<ToolRegistry>) -> Self {
         let (event_tx, _) = broadcast::channel(1000);
-        
+
         Self {
             tool_registry,
             shutdown: Arc::new(AtomicBool::new(false)),
@@ -145,7 +145,7 @@ impl LspServer {
         println!("🌐 LSP/WebSocket server listening on: ws://{}/ws", addr);
 
         let listener = tokio::net::TcpListener::bind(&addr).await?;
-        
+
         let shutdown = self.state.shutdown.clone();
         axum::serve(listener, app)
             .with_graceful_shutdown(async move {
@@ -185,11 +185,14 @@ async fn ws_handler(
 
 async fn handle_socket(socket: WebSocket, state: LspServerState) {
     state.connection_count.fetch_add(1, Ordering::SeqCst);
-    println!("🔗 Extension connected (total: {})", state.connection_count.load(Ordering::SeqCst));
+    println!(
+        "🔗 Extension connected (total: {})",
+        state.connection_count.load(Ordering::SeqCst)
+    );
 
     let (mut sender, mut receiver) = socket.split();
     let mut event_rx = state.event_tx.subscribe();
-    
+
     // Channel for sending responses back to client
     let (response_tx, mut response_rx) = tokio::sync::mpsc::channel::<String>(100);
 
@@ -240,12 +243,15 @@ async fn handle_socket(socket: WebSocket, state: LspServerState) {
 
     send_task.abort();
     state.connection_count.fetch_sub(1, Ordering::SeqCst);
-    println!("🔌 Extension disconnected (total: {})", state.connection_count.load(Ordering::SeqCst));
+    println!(
+        "🔌 Extension disconnected (total: {})",
+        state.connection_count.load(Ordering::SeqCst)
+    );
 }
 
 fn handle_message(text: &str, state: &LspServerState) -> LspResponse {
     let request: Result<LspRequest, _> = serde_json::from_str(text);
-    
+
     match request {
         Ok(req) => execute_request(req, state),
         Err(e) => LspResponse::Error {
@@ -257,12 +263,10 @@ fn handle_message(text: &str, state: &LspServerState) -> LspResponse {
 fn execute_request(req: LspRequest, state: &LspServerState) -> LspResponse {
     match req {
         LspRequest::Ping => LspResponse::Pong,
-        
+
         LspRequest::GetStatus => {
-            let uptime = state.uptime_start.read()
-                .map(|s| s.elapsed().as_secs())
-                .unwrap_or(0);
-            
+            let uptime = state.uptime_start.read().map(|s| s.elapsed().as_secs()).unwrap_or(0);
+
             LspResponse::Status {
                 state: format!("{:?}", *state.state.read()),
                 uptime_seconds: uptime,
@@ -272,21 +276,24 @@ fn execute_request(req: LspRequest, state: &LspServerState) -> LspResponse {
                 errors: state.errors.load(Ordering::SeqCst),
             }
         }
-        
+
         LspRequest::ListTools => {
             let tools = state.tool_registry.list();
             LspResponse::Tools {
-                tools: tools.into_iter().map(|t| LspToolInfo {
-                    name: t.name,
-                    version: t.version,
-                    status: format!("{:?}", t.status),
-                    is_dummy: t.is_dummy,
-                    run_count: t.run_count,
-                    error_count: t.error_count,
-                }).collect(),
+                tools: tools
+                    .into_iter()
+                    .map(|t| LspToolInfo {
+                        name: t.name,
+                        version: t.version,
+                        status: format!("{:?}", t.status),
+                        is_dummy: t.is_dummy,
+                        run_count: t.run_count,
+                        error_count: t.error_count,
+                    })
+                    .collect(),
             }
         }
-        
+
         LspRequest::RunTool { name } => {
             state.tools_executed.fetch_add(1, Ordering::SeqCst);
             LspResponse::ToolResult {
@@ -295,7 +302,7 @@ fn execute_request(req: LspRequest, state: &LspServerState) -> LspResponse {
                 output: Some(format!("Tool {} executed", name)),
             }
         }
-        
+
         LspRequest::FileChanged { path, change_type } => {
             state.files_changed.fetch_add(1, Ordering::SeqCst);
             println!("📝 [LSP] File changed: {} ({})", path, change_type);

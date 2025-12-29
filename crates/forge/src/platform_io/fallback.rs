@@ -3,16 +3,16 @@
 //! This backend provides cross-platform compatibility when native I/O
 //! mechanisms (io_uring, kqueue, IOCP) are unavailable.
 
+use anyhow::{Context, Result};
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
-use anyhow::{Result, Context};
-use parking_lot::Mutex;
 
-use super::{PlatformIO, WriteOp, EventStream, FileEvent, FileEventKind};
+use super::{EventStream, FileEvent, FileEventKind, PlatformIO, WriteOp};
 
 /// Fallback backend using tokio's async I/O.
 ///
@@ -58,9 +58,9 @@ impl PlatformIO for FallbackBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
-                tokio::fs::create_dir_all(parent)
-                    .await
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                tokio::fs::create_dir_all(parent).await.with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 
@@ -86,9 +86,9 @@ impl PlatformIO for FallbackBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
-                tokio::fs::create_dir_all(parent)
-                    .await
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                tokio::fs::create_dir_all(parent).await.with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 

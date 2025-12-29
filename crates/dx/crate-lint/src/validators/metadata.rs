@@ -1,7 +1,7 @@
 //! Metadata validator for Cargo.toml compliance
 
 use crate::models::{
-    CrateInfo, Violation, ViolationCategory, Severity, Fix, FileChange, ChangeOperation,
+    ChangeOperation, CrateInfo, FileChange, Fix, Severity, Violation, ViolationCategory,
     WorkspacePackage,
 };
 use std::collections::HashSet;
@@ -80,43 +80,42 @@ impl MetadataValidator {
             valid_categories: VALID_CATEGORIES.iter().copied().collect(),
         }
     }
-    
+
     /// Validate a crate's metadata
     pub fn validate(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
-        
+
         // Check workspace inheritance
         violations.extend(self.validate_workspace_inheritance(crate_info));
-        
+
         // Check required fields
         violations.extend(self.validate_required_fields(crate_info));
-        
+
         // Check keywords
         violations.extend(self.validate_keywords(crate_info));
-        
+
         // Check categories
         violations.extend(self.validate_categories(crate_info));
-        
+
         violations
     }
-    
+
     /// Validate workspace inheritance fields
     pub fn validate_workspace_inheritance(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
         let package = crate_info.package();
         let cargo_path = crate_info.cargo_toml_path();
-        
+
         // Check version.workspace
         if !package.version.is_workspace() {
-            let fix = Fix::new("Use version.workspace = true", true)
-                .with_change(FileChange::new(
-                    &cargo_path,
-                    ChangeOperation::Modify {
-                        old: format!("version = {:?}", package.version.as_literal().unwrap_or("0.1.0")),
-                        new: "version.workspace = true".to_string(),
-                    },
-                ));
-            
+            let fix = Fix::new("Use version.workspace = true", true).with_change(FileChange::new(
+                &cargo_path,
+                ChangeOperation::Modify {
+                    old: format!("version = {:?}", package.version.as_literal().unwrap_or("0.1.0")),
+                    new: "version.workspace = true".to_string(),
+                },
+            ));
+
             violations.push(
                 Violation::new(
                     "metadata-version-workspace",
@@ -129,7 +128,7 @@ impl MetadataValidator {
                 .with_fix(fix),
             );
         }
-        
+
         // Check edition.workspace
         if !package.edition.is_workspace() {
             violations.push(
@@ -144,7 +143,7 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Use edition.workspace = true", true)),
             );
         }
-        
+
         // Check authors.workspace
         if !package.authors.is_workspace() {
             violations.push(
@@ -159,7 +158,7 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Use authors.workspace = true", true)),
             );
         }
-        
+
         // Check license.workspace
         if !package.license.is_workspace() {
             violations.push(
@@ -174,7 +173,7 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Use license.workspace = true", true)),
             );
         }
-        
+
         // Check repository.workspace
         if !package.repository.is_workspace() {
             violations.push(
@@ -189,16 +188,16 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Use repository.workspace = true", true)),
             );
         }
-        
+
         violations
     }
-    
+
     /// Validate required fields
     pub fn validate_required_fields(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
         let package = crate_info.package();
         let cargo_path = crate_info.cargo_toml_path();
-        
+
         // Check description
         if package.description.is_none() {
             violations.push(
@@ -226,7 +225,7 @@ impl MetadataValidator {
                 );
             }
         }
-        
+
         // Check documentation
         if !package.documentation.is_set() {
             violations.push(
@@ -241,7 +240,7 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Add documentation = \"https://docs.rs/crate-name\"", true)),
             );
         }
-        
+
         // Check homepage
         if !package.homepage.is_set() {
             violations.push(
@@ -256,16 +255,16 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Add homepage field", true)),
             );
         }
-        
+
         violations
     }
-    
+
     /// Validate keywords
     pub fn validate_keywords(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
         let package = crate_info.package();
         let cargo_path = crate_info.cargo_toml_path();
-        
+
         match &package.keywords {
             None => {
                 violations.push(
@@ -299,23 +298,26 @@ impl MetadataValidator {
                             &crate_info.name,
                             ViolationCategory::Metadata,
                             Severity::Error,
-                            format!("Package keywords must have at most 5 terms (found {})", keywords.len()),
+                            format!(
+                                "Package keywords must have at most 5 terms (found {})",
+                                keywords.len()
+                            ),
                         )
                         .with_file(&cargo_path),
                     );
                 }
             }
         }
-        
+
         violations
     }
-    
+
     /// Validate categories
     pub fn validate_categories(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
         let package = crate_info.package();
         let cargo_path = crate_info.cargo_toml_path();
-        
+
         match &package.categories {
             None => {
                 violations.push(
@@ -339,7 +341,10 @@ impl MetadataValidator {
                                 &crate_info.name,
                                 ViolationCategory::Metadata,
                                 Severity::Error,
-                                format!("Invalid category '{}'. Must be a valid crates.io category", category),
+                                format!(
+                                    "Invalid category '{}'. Must be a valid crates.io category",
+                                    category
+                                ),
                             )
                             .with_file(&cargo_path),
                         );
@@ -347,10 +352,10 @@ impl MetadataValidator {
                 }
             }
         }
-        
+
         violations
     }
-    
+
     /// Check if a category is valid
     pub fn is_valid_category(&self, category: &str) -> bool {
         self.valid_categories.contains(category)
@@ -366,26 +371,23 @@ mod tests {
     fn create_test_crate(toml_content: &str) -> CrateInfo {
         let cargo_toml = CargoToml::parse(toml_content).unwrap();
         let name = cargo_toml.package.as_ref().unwrap().name.clone();
-        CrateInfo::new(
-            name,
-            PathBuf::from("crates/test"),
-            cargo_toml,
-            CrateType::Library,
-        )
+        CrateInfo::new(name, PathBuf::from("crates/test"), cargo_toml, CrateType::Library)
     }
 
     #[test]
     fn test_workspace_inheritance_validation() {
         let validator = MetadataValidator::new(None);
-        
+
         // Test crate without workspace inheritance
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version = "0.1.0"
 edition = "2021"
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_workspace_inheritance(&crate_info);
         assert!(!violations.is_empty());
         assert!(violations.iter().any(|v| v.id == "metadata-version-workspace"));
@@ -395,9 +397,10 @@ edition = "2021"
     #[test]
     fn test_workspace_inheritance_compliant() {
         let validator = MetadataValidator::new(None);
-        
+
         // Test crate with workspace inheritance
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version.workspace = true
@@ -405,8 +408,9 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_workspace_inheritance(&crate_info);
         assert!(violations.is_empty());
     }
@@ -414,25 +418,29 @@ repository.workspace = true
     #[test]
     fn test_keywords_validation() {
         let validator = MetadataValidator::new(None);
-        
+
         // Test missing keywords
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version = "0.1.0"
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_keywords(&crate_info);
         assert!(violations.iter().any(|v| v.id == "metadata-keywords-missing"));
-        
+
         // Test too many keywords
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version = "0.1.0"
 keywords = ["a", "b", "c", "d", "e", "f"]
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_keywords(&crate_info);
         assert!(violations.iter().any(|v| v.id == "metadata-keywords-too-many"));
     }
@@ -440,26 +448,30 @@ keywords = ["a", "b", "c", "d", "e", "f"]
     #[test]
     fn test_categories_validation() {
         let validator = MetadataValidator::new(None);
-        
+
         // Test invalid category
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version = "0.1.0"
 categories = ["invalid-category"]
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_categories(&crate_info);
         assert!(violations.iter().any(|v| v.id == "metadata-category-invalid"));
-        
+
         // Test valid category
-        let crate_info = create_test_crate(r#"
+        let crate_info = create_test_crate(
+            r#"
 [package]
 name = "test-crate"
 version = "0.1.0"
 categories = ["development-tools"]
-"#);
-        
+"#,
+        );
+
         let violations = validator.validate_categories(&crate_info);
         assert!(violations.is_empty());
     }

@@ -203,12 +203,7 @@ impl core::fmt::Debug for DxInlineString {
                 write!(f, "DxInlineString::Inline(<invalid utf8>)")
             }
         } else {
-            write!(
-                f,
-                "DxInlineString::Heap(ptr={}, len={})",
-                self.heap_ptr(),
-                self.heap_len()
-            )
+            write!(f, "DxInlineString::Heap(ptr={}, len={})", self.heap_ptr(), self.heap_len())
         }
     }
 }
@@ -420,7 +415,11 @@ mod tests {
 
     #[test]
     fn test_inline_stats() {
-        let strings = vec!["Hello", "World", "This is a much longer string that won't fit"];
+        let strings = vec![
+            "Hello",
+            "World",
+            "This is a much longer string that won't fit",
+        ];
         let stats = collect_inline_stats(&strings);
 
         assert_eq!(stats.inline_count, 2);

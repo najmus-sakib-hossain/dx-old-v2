@@ -40,12 +40,7 @@ impl DafontProvider {
         let url = if query.is_empty() {
             format!("{}/top.php?page={}", self.base_url, page)
         } else {
-            format!(
-                "{}/search.php?q={}&page={}",
-                self.base_url,
-                urlencoding::encode(query),
-                page
-            )
+            format!("{}/search.php?q={}&page={}", self.base_url, urlencoding::encode(query), page)
         };
 
         let response = self
@@ -63,10 +58,7 @@ impl DafontProvider {
             ));
         }
 
-        let html = response
-            .text()
-            .await
-            .map_err(|e| FontError::network(&url, e))?;
+        let html = response.text().await.map_err(|e| FontError::network(&url, e))?;
 
         self.parse_search_html(&html)
     }
@@ -89,10 +81,7 @@ impl DafontProvider {
                     let href = link.value().attr("href").unwrap_or("");
 
                     if !name.is_empty() && href.contains(".font") {
-                        let id = href
-                            .trim_start_matches('/')
-                            .trim_end_matches(".font")
-                            .to_string();
+                        let id = href.trim_start_matches('/').trim_end_matches(".font").to_string();
 
                         fonts.push(Font {
                             id: format!("dafont-{}", id),
@@ -117,7 +106,6 @@ impl DafontProvider {
 
         Ok(fonts)
     }
-
 
     /// Fallback font list when scraping fails or returns empty
     /// This ensures the provider always returns useful results
@@ -239,7 +227,9 @@ impl FontProviderTrait for DafontProvider {
                                 || font
                                     .category
                                     .as_ref()
-                                    .map(|c| format!("{:?}", c).to_lowercase().contains(&query_lower))
+                                    .map(|c| {
+                                        format!("{:?}", c).to_lowercase().contains(&query_lower)
+                                    })
                                     .unwrap_or(false)
                         })
                         .collect())
@@ -343,11 +333,7 @@ impl FontProviderTrait for DafontProvider {
     }
 
     async fn get_download_url(&self, font_id: &str) -> FontResult<String> {
-        Ok(format!(
-            "{}/dl/?f={}",
-            self.base_url,
-            font_id.replace("dafont-", "")
-        ))
+        Ok(format!("{}/dl/?f={}", self.base_url, font_id.replace("dafont-", "")))
     }
 
     async fn health_check(&self) -> FontResult<bool> {

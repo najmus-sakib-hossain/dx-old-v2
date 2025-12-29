@@ -75,7 +75,7 @@ proptest! {
         // Each crate type should have a consistent display name
         let display = crate_type.display_name();
         prop_assert!(!display.is_empty());
-        
+
         // Verify the expected patterns
         match crate_type {
             CrateType::TopLevelTool => {
@@ -113,7 +113,7 @@ fn test_specific_crate_classifications() {
         ("crates/javascript/runtime", CrateType::JavaScriptModule),
         ("crates/javascript/bundler", CrateType::JavaScriptModule),
     ];
-    
+
     for (path, expected) in test_cases {
         let actual = CrateType::from_path(Path::new(path));
         assert_eq!(actual, expected, "Path '{}' should be {:?}, got {:?}", path, expected, actual);
@@ -125,7 +125,7 @@ fn test_windows_path_classification() {
     // Test Windows-style paths
     let www_path = Path::new("crates\\www\\core");
     assert_eq!(CrateType::from_path(www_path), CrateType::WwwModule);
-    
+
     let js_path = Path::new("crates\\javascript\\runtime");
     assert_eq!(CrateType::from_path(js_path), CrateType::JavaScriptModule);
 }

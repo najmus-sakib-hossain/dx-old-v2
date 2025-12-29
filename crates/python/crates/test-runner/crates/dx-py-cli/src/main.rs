@@ -2,7 +2,7 @@
 //!
 //! This is the main entry point for the dx-py command.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
@@ -121,12 +121,12 @@ fn main() {
 }
 
 fn run_tests(
-    root: &PathBuf,
+    root: &Path,
     pattern: &str,
     watch: bool,
     update_snapshots: bool,
     ci: bool,
-    junit_output: &PathBuf,
+    junit_output: &Path,
     workers: Option<usize>,
     verbose: bool,
 ) {
@@ -160,7 +160,7 @@ fn run_tests(
     // Scan for Python test files
     if let Ok(entries) = walkdir(root) {
         for entry in entries {
-            if entry.extension().map_or(false, |e| e == "py") {
+            if entry.extension().is_some_and(|e| e == "py") {
                 if let Ok(tests) = scanner.scan_file(&entry) {
                     for test in tests {
                         if filter.matches(&test.name) {
@@ -267,13 +267,13 @@ fn run_tests(
 }
 
 /// Walk directory recursively and collect Python files
-fn walkdir(root: &PathBuf) -> std::io::Result<Vec<PathBuf>> {
+fn walkdir(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     walk_recursive(root, &mut files)?;
     Ok(files)
 }
 
-fn walk_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
+fn walk_recursive(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
     if dir.is_dir() {
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
@@ -284,7 +284,7 @@ fn walk_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> std::io::Result<()
                 if !name.starts_with('.') && name != "__pycache__" && name != "node_modules" {
                     walk_recursive(&path, files)?;
                 }
-            } else if path.extension().map_or(false, |e| e == "py") {
+            } else if path.extension().is_some_and(|e| e == "py") {
                 // Only include test files
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 if name.starts_with("test_") || name.ends_with("_test.py") {
@@ -296,7 +296,7 @@ fn walk_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> std::io::Result<()
     Ok(())
 }
 
-fn discover_tests(root: &PathBuf, pattern: &str) {
+fn discover_tests(root: &Path, pattern: &str) {
     println!("{}", "Discovering tests...".cyan());
     println!("Root: {}", root.display());
     println!("Pattern: {}", pattern);
@@ -351,7 +351,7 @@ fn discover_tests(root: &PathBuf, pattern: &str) {
     println!("{}", "─".repeat(50));
 }
 
-fn show_graph(root: &PathBuf, file: &PathBuf) {
+fn show_graph(root: &Path, file: &Path) {
     println!("{}", "Dependency graph".cyan());
     println!("Root: {}", root.display());
     println!("File: {}", file.display());
@@ -362,8 +362,6 @@ fn show_graph(root: &PathBuf, file: &PathBuf) {
 }
 
 fn print_summary(passed: usize, failed: usize, skipped: usize, duration: std::time::Duration) {
-    let total = passed + failed + skipped;
-
     println!("{}", "─".repeat(50));
 
     if failed == 0 {

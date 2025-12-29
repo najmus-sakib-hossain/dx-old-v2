@@ -56,7 +56,7 @@ pub mod ws_handler;
 pub use handlers::*;
 pub use ssr::*;
 
-use axum::{routing::get, Router};
+use axum::{Router, routing::get};
 
 use dashmap::DashMap;
 use dx_www_packet::Template;

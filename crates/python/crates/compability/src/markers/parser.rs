@@ -220,7 +220,7 @@ impl MarkerParser {
             c.to_string()
         };
 
-        MarkerOp::from_str(&op_str).ok_or_else(|| MarkerError::ParseError {
+        MarkerOp::parse(&op_str).ok_or_else(|| MarkerError::ParseError {
             position: start,
             message: format!("Unknown operator: {}", op_str),
         })

@@ -42,7 +42,7 @@ impl IntervalType {
             IntervalType::Daily => 86400,
             IntervalType::Weekly => 604800,
             IntervalType::Monthly => 2592000, // ~30 days
-            IntervalType::Custom => 0, // Must be set separately
+            IntervalType::Custom => 0,        // Must be set separately
         }
     }
 
@@ -80,7 +80,7 @@ impl CronJob {
     pub fn new(id: u16, handler: fn(), interval_type: IntervalType) -> Self {
         let now = current_timestamp();
         let next_run = now + interval_type.seconds();
-        
+
         Self {
             id,
             next_run: AtomicU64::new(next_run),
@@ -94,7 +94,7 @@ impl CronJob {
     pub fn with_custom_interval(id: u16, handler: fn(), interval_seconds: u64) -> Self {
         let now = current_timestamp();
         let next_run = now + interval_seconds;
-        
+
         Self {
             id,
             next_run: AtomicU64::new(next_run),
@@ -123,7 +123,7 @@ impl CronJob {
         } else {
             self.interval_type.seconds()
         };
-        
+
         let now = current_timestamp();
         self.next_run.store(now + interval, Ordering::Relaxed);
     }
@@ -150,10 +150,7 @@ impl CronJob {
 
 /// Get current Unix timestamp
 pub fn current_timestamp() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Cron scheduler for managing multiple jobs
@@ -287,10 +284,10 @@ mod tests {
     #[test]
     fn test_cron_job_should_run() {
         let job = CronJob::new(1, test_handler, IntervalType::Minutely);
-        
+
         // Set next_run to a known value
         job.set_next_run(100);
-        
+
         // Should run if now >= next_run
         assert!(job.should_run(100));
         assert!(job.should_run(200));
@@ -300,10 +297,10 @@ mod tests {
     #[test]
     fn test_cron_job_execute() {
         TEST_COUNTER.store(0, Ordering::Relaxed);
-        
+
         let job = CronJob::new(1, test_handler, IntervalType::Minutely);
         job.execute();
-        
+
         assert_eq!(TEST_COUNTER.load(Ordering::Relaxed), 1);
     }
 
@@ -311,11 +308,11 @@ mod tests {
     fn test_cron_job_update_next_run() {
         let job = CronJob::new(1, test_handler, IntervalType::Minutely);
         let initial_next_run = job.get_next_run();
-        
+
         // Wait a tiny bit and update
         job.update_next_run();
         let new_next_run = job.get_next_run();
-        
+
         // New next_run should be approximately 60 seconds from now
         assert!(new_next_run >= initial_next_run);
     }
@@ -323,11 +320,11 @@ mod tests {
     #[test]
     fn test_cron_scheduler() {
         let mut scheduler = CronScheduler::new();
-        
+
         scheduler.minutely(1, test_handler);
         scheduler.hourly(2, test_handler);
         scheduler.daily(3, test_handler);
-        
+
         assert_eq!(scheduler.len(), 3);
         assert!(scheduler.get(1).is_some());
         assert!(scheduler.get(2).is_some());
@@ -348,13 +345,12 @@ mod tests {
     #[test]
     fn test_custom_interval() {
         let job = CronJob::with_custom_interval(1, test_handler, 300);
-        
+
         assert_eq!(job.interval_type, IntervalType::Custom);
         assert_eq!(job.custom_interval, 300);
         assert_eq!(job.interval_seconds(), 300);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -377,12 +373,12 @@ mod property_tests {
         ) {
             let job = CronJob::new(1, noop_handler, IntervalType::Minutely);
             job.set_next_run(next_run);
-            
+
             // should_run should return true iff now >= next_run
             let result = job.should_run(now);
             let expected = now >= next_run;
-            
-            prop_assert_eq!(result, expected, 
+
+            prop_assert_eq!(result, expected,
                 "should_run({}) with next_run={} should be {}", now, next_run, expected);
         }
 
@@ -407,7 +403,7 @@ mod property_tests {
             custom_interval in 1u64..=1000000u64,
         ) {
             let job = CronJob::with_custom_interval(1, noop_handler, custom_interval);
-            
+
             prop_assert_eq!(job.interval_type, IntervalType::Custom);
             prop_assert_eq!(job.custom_interval, custom_interval);
             prop_assert_eq!(job.interval_seconds(), custom_interval);
@@ -419,11 +415,11 @@ mod property_tests {
         ) {
             let interval = IntervalType::from_u8(interval_type).unwrap();
             let job = CronJob::new(1, noop_handler, interval);
-            
+
             let before = job.get_next_run();
             job.update_next_run();
             let after = job.get_next_run();
-            
+
             // After update, next_run should be approximately interval seconds from now
             // We can't test exact values due to timing, but we can verify it changed
             prop_assert!(after >= before || after > 0);
@@ -436,7 +432,7 @@ mod property_tests {
         ) {
             let mut scheduler = CronScheduler::new();
             let now = 1000u64;
-            
+
             // Add jobs, some due and some not
             for (i, &is_due) in due_indices.iter().take(job_count).enumerate() {
                 let job = CronJob::new(i as u16, noop_handler, IntervalType::Minutely);
@@ -447,10 +443,10 @@ mod property_tests {
                 }
                 scheduler.add(job);
             }
-            
+
             // Count expected due jobs
             let expected_due = due_indices.iter().take(job_count).filter(|&&b| b).count();
-            
+
             // Verify due_jobs returns correct count
             // Note: We can't use due_jobs directly because it uses current_timestamp()
             // Instead, verify the should_run logic

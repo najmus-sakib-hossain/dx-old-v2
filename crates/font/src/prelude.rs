@@ -17,8 +17,8 @@
 //! ```
 
 // Core search and download functionality
-pub use crate::search::FontSearch;
 pub use crate::download::FontDownloader;
+pub use crate::search::FontSearch;
 
 // Error handling
 pub use crate::error::{FontError, FontResult};
@@ -28,19 +28,8 @@ pub use crate::config::{Config, ConfigBuilder};
 
 // Core models
 pub use crate::models::{
-    Font,
-    FontFamily,
-    FontProvider,
-    FontCategory,
-    FontLicense,
-    FontStyle,
-    FontWeight,
-    FontVariant,
-    SearchQuery,
-    SearchResults,
-    DownloadOptions,
-    ProviderError,
-    ProviderErrorType,
+    DownloadOptions, Font, FontCategory, FontFamily, FontLicense, FontProvider, FontStyle,
+    FontVariant, FontWeight, ProviderError, ProviderErrorType, SearchQuery, SearchResults,
 };
 
 // CDN functionality
@@ -48,6 +37,6 @@ pub use crate::cdn::{CdnProvider, CdnUrlGenerator, FontCdnUrls};
 
 // Infrastructure (for advanced users)
 pub use crate::cache::CacheManager;
-pub use crate::rate_limit::RateLimiter;
 pub use crate::http::RetryClient;
+pub use crate::rate_limit::RateLimiter;
 pub use crate::verify::FileVerifier;

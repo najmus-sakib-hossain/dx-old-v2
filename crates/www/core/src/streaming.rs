@@ -94,17 +94,17 @@ impl StreamChunk {
         if bytes.len() < Self::HEADER_SIZE {
             return None;
         }
-        
+
         let chunk_type = ChunkType::from_u8(bytes[0])?;
         let target_slot = u16::from_le_bytes([bytes[1], bytes[2]]);
         let payload_len = u16::from_le_bytes([bytes[3], bytes[4]]) as usize;
-        
+
         if bytes.len() < Self::HEADER_SIZE + payload_len {
             return None;
         }
-        
+
         let payload = bytes[Self::HEADER_SIZE..Self::HEADER_SIZE + payload_len].to_vec();
-        
+
         Some(Self {
             chunk_type,
             target_slot,
@@ -234,25 +234,25 @@ impl StreamParser {
     /// Feed bytes and extract complete chunks
     pub fn feed(&mut self, bytes: &[u8]) -> Vec<StreamChunk> {
         self.buffer.extend_from_slice(bytes);
-        
+
         let mut chunks = Vec::new();
-        
+
         while self.buffer.len() >= StreamChunk::HEADER_SIZE {
             // Check if we have enough bytes for the payload
             let payload_len = u16::from_le_bytes([self.buffer[3], self.buffer[4]]) as usize;
             let total_len = StreamChunk::HEADER_SIZE + payload_len;
-            
+
             if self.buffer.len() < total_len {
                 break;
             }
-            
+
             // Extract the chunk
             let chunk_bytes: Vec<u8> = self.buffer.drain(..total_len).collect();
             if let Some(chunk) = StreamChunk::from_bytes(&chunk_bytes) {
                 chunks.push(chunk);
             }
         }
-        
+
         chunks
     }
 
@@ -281,7 +281,7 @@ mod tests {
         let chunk = StreamChunk::template(42, vec![1, 2, 3, 4]);
         let bytes = chunk.to_bytes();
         let restored = StreamChunk::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(chunk, restored);
     }
 
@@ -289,10 +289,10 @@ mod tests {
     fn test_chunk_types() {
         let template = StreamChunk::template(0, vec![]);
         assert_eq!(template.chunk_type, ChunkType::Template);
-        
+
         let data = StreamChunk::data(1, vec![]);
         assert_eq!(data.chunk_type, ChunkType::Data);
-        
+
         let activate = StreamChunk::activate(2, vec![]);
         assert_eq!(activate.chunk_type, ChunkType::Activate);
     }
@@ -302,11 +302,11 @@ mod tests {
         let template = StreamChunk::template(5, vec![1, 2, 3]);
         let result = template.process();
         assert_eq!(result, ChunkResult::TemplateInserted { slot: 5, size: 3 });
-        
+
         let data = StreamChunk::data(10, vec![4, 5]);
         let result = data.process();
         assert_eq!(result, ChunkResult::DataFilled { slot: 10, size: 2 });
-        
+
         let activate = StreamChunk::activate(15, vec![]);
         let result = activate.process();
         assert_eq!(result, ChunkResult::IslandActivated { slot: 15 });
@@ -318,9 +318,9 @@ mod tests {
         response.add_template(0, vec![1, 2, 3]);
         response.add_data(0, vec![4, 5]);
         response.add_activate(0, vec![]);
-        
+
         assert_eq!(response.len(), 3);
-        
+
         let results = response.process_all();
         assert_eq!(results.len(), 3);
     }
@@ -330,20 +330,19 @@ mod tests {
         let mut response = StreamingResponse::new();
         response.add_template(0, vec![1, 2, 3]);
         response.add_data(1, vec![4, 5]);
-        
+
         let bytes = response.to_bytes();
-        
+
         let mut parser = StreamParser::new();
-        
+
         // Feed bytes in parts
         let chunks1 = parser.feed(&bytes[..5]);
         assert!(chunks1.is_empty()); // Not enough for first chunk
-        
+
         let chunks2 = parser.feed(&bytes[5..]);
         assert_eq!(chunks2.len(), 2);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -365,7 +364,7 @@ mod property_tests {
     // **Validates: Requirements 12.1, 12.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_stream_chunk_processing(
             chunk_type in chunk_type_strategy(),
@@ -374,7 +373,7 @@ mod property_tests {
         ) {
             let chunk = StreamChunk::new(chunk_type, target_slot, payload.clone());
             let result = chunk.process();
-            
+
             // Verify correct result type for each chunk type
             match chunk_type {
                 ChunkType::Template => {
@@ -407,7 +406,7 @@ mod property_tests {
     // Round-trip property for StreamChunk serialization
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_stream_chunk_roundtrip(
             chunk_type in chunk_type_strategy(),
@@ -417,7 +416,7 @@ mod property_tests {
             let chunk = StreamChunk::new(chunk_type, target_slot, payload);
             let bytes = chunk.to_bytes();
             let restored = StreamChunk::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(chunk, restored.unwrap());
         }
@@ -426,7 +425,7 @@ mod property_tests {
     // StreamParser correctly parses multiple chunks
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_stream_parser_multiple_chunks(
             chunk_count in 1usize..10,
@@ -434,18 +433,18 @@ mod property_tests {
             payloads in prop::collection::vec(prop::collection::vec(any::<u8>(), 0..20), 10)
         ) {
             let mut response = StreamingResponse::new();
-            
+
             for i in 0..chunk_count {
                 let slot = target_slots[i % target_slots.len()];
                 let payload = payloads[i % payloads.len()].clone();
                 response.add_template(slot, payload);
             }
-            
+
             let bytes = response.to_bytes();
-            
+
             let mut parser = StreamParser::new();
             let chunks = parser.feed(&bytes);
-            
+
             prop_assert_eq!(chunks.len(), chunk_count);
             prop_assert!(!parser.has_pending());
         }
@@ -454,14 +453,14 @@ mod property_tests {
     // ChunkType round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_chunk_type_roundtrip(
             chunk_type in chunk_type_strategy()
         ) {
             let byte = chunk_type as u8;
             let restored = ChunkType::from_u8(byte);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(chunk_type, restored.unwrap());
         }

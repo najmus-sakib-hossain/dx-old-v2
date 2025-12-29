@@ -12,15 +12,15 @@ pub enum MiddlewareError {
     /// Unauthorized access.
     #[error("unauthorized: {0}")]
     Unauthorized(String),
-    
+
     /// Rate limit exceeded.
     #[error("rate limited: {0}")]
     RateLimited(String),
-    
+
     /// Bad request.
     #[error("bad request: {0}")]
     BadRequest(String),
-    
+
     /// Internal error.
     #[error("internal error: {0}")]
     Internal(String),
@@ -130,7 +130,7 @@ pub trait Middleware: Sized + 'static {
     ///
     /// Return `Err` to short-circuit the request.
     fn before(req: &mut Request) -> MiddlewareResult<()>;
-    
+
     /// Called after the request handler.
     fn after(req: &Request, res: &mut Response);
 }

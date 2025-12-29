@@ -31,7 +31,7 @@ pub type KqueueResult<T> = io::Result<T>;
 pub fn safe_kqueue_create() -> KqueueResult<RawFd> {
     // SAFETY: kqueue() is safe to call and returns a new file descriptor.
     let kq = unsafe { libc::kqueue() };
-    
+
     if kq < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -243,11 +243,7 @@ impl KqueueEvent {
 
     /// Get the number of bytes available (for read events).
     pub fn bytes_available(&self) -> usize {
-        if self.data > 0 {
-            self.data as usize
-        } else {
-            0
-        }
+        if self.data > 0 { self.data as usize } else { 0 }
     }
 }
 
@@ -405,7 +401,11 @@ pub fn safe_kevent_submit_and_wait(
     let count = unsafe {
         libc::kevent(
             kq,
-            if kevents.is_empty() { std::ptr::null() } else { kevents.as_ptr() },
+            if kevents.is_empty() {
+                std::ptr::null()
+            } else {
+                kevents.as_ptr()
+            },
             kevents.len() as i32,
             events.as_mut_ptr(),
             events.len() as i32,
@@ -449,7 +449,7 @@ pub fn safe_kevent_submit_and_wait(
 pub fn safe_kqueue_close(kq: RawFd) -> KqueueResult<()> {
     // SAFETY: close is safe to call on any file descriptor.
     let result = unsafe { libc::close(kq) };
-    
+
     if result < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -463,11 +463,8 @@ mod tests {
 
     #[test]
     fn test_kqueue_flags_builder() {
-        let flags = KqueueFlags::new()
-            .add()
-            .enable()
-            .oneshot();
-        
+        let flags = KqueueFlags::new().add().enable().oneshot();
+
         assert!(flags.bits() & libc::EV_ADD as u16 != 0);
         assert!(flags.bits() & libc::EV_ENABLE as u16 != 0);
         assert!(flags.bits() & libc::EV_ONESHOT as u16 != 0);
@@ -476,7 +473,7 @@ mod tests {
     #[test]
     fn test_kqueue_change_read() {
         let change = KqueueChange::read(5, 42);
-        
+
         assert_eq!(change.ident, 5);
         assert_eq!(change.filter, KqueueFilter::Read);
         assert_eq!(change.user_data, 42);
@@ -492,7 +489,7 @@ mod tests {
             data: 100,
             user_data: 42,
         };
-        
+
         assert!(event.is_readable());
         assert!(!event.is_writable());
         assert!(!event.is_error());

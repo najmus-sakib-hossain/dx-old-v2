@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 /// Shell metacharacters that need escaping
 pub const SHELL_METACHARACTERS: &[char] = &[
-    '\\', '\'', '"', '`', '$', '!', '&', '|', ';', '(', ')', '[', ']', '{', '}',
-    '<', '>', '*', '?', '#', '~', '^', ' ', '\t', '\n', '\r',
+    '\\', '\'', '"', '`', '$', '!', '&', '|', ';', '(', ')', '[', ']', '{', '}', '<', '>', '*',
+    '?', '#', '~', '^', ' ', '\t', '\n', '\r',
 ];
 
 /// Validation error with detailed information
@@ -29,7 +29,11 @@ pub struct ValidationError {
 
 impl ValidationError {
     /// Create a new validation error
-    pub fn new(field: impl Into<String>, value: impl Into<String>, expected: impl Into<String>) -> Self {
+    pub fn new(
+        field: impl Into<String>,
+        value: impl Into<String>,
+        expected: impl Into<String>,
+    ) -> Self {
         Self {
             field: field.into(),
             value: value.into(),
@@ -47,11 +51,7 @@ impl ValidationError {
 
 impl std::fmt::Display for ValidationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "Invalid {}: '{}' (expected {})",
-            self.field, self.value, self.expected
-        )?;
+        write!(f, "Invalid {}: '{}' (expected {})", self.field, self.value, self.expected)?;
         if let Some(ref suggestion) = self.suggestion {
             write!(f, "\n  Suggestion: {}", suggestion)?;
         }
@@ -108,7 +108,8 @@ impl InputValidator {
                 "port",
                 port.to_string(),
                 "a value between 1 and 65535",
-            ).with_suggestion("Use a port number like 8080, 3000, or 5000"));
+            )
+            .with_suggestion("Use a port number like 8080, 3000, or 5000"));
         }
         Ok(port)
     }
@@ -116,11 +117,8 @@ impl InputValidator {
     /// Validate a port number from a string
     pub fn validate_port_str(port_str: &str) -> Result<u16, ValidationError> {
         let port: u16 = port_str.parse().map_err(|_| {
-            ValidationError::new(
-                "port",
-                port_str,
-                "a valid number between 1 and 65535",
-            ).with_suggestion("Enter a numeric port value like 8080")
+            ValidationError::new("port", port_str, "a valid number between 1 and 65535")
+                .with_suggestion("Enter a numeric port value like 8080")
         })?;
         Self::validate_port(port)
     }
@@ -130,13 +128,14 @@ impl InputValidator {
     /// Requirement 8.5: Version validation
     pub fn validate_version(version: &str) -> Result<(u32, u32, u32), ValidationError> {
         let parts: Vec<&str> = version.split('.').collect();
-        
+
         if parts.len() != 3 {
             return Err(ValidationError::new(
                 "version",
                 version,
                 "semantic version format X.Y.Z (e.g., 1.0.0)",
-            ).with_suggestion("Use format like 1.0.0, 2.1.3, or 0.1.0"));
+            )
+            .with_suggestion("Use format like 1.0.0, 2.1.3, or 0.1.0"));
         }
 
         let parse_part = |part: &str, name: &str| -> Result<u32, ValidationError> {
@@ -161,14 +160,14 @@ impl InputValidator {
     /// Requirement 8.3: Shell metacharacter escaping
     pub fn sanitize_for_shell(input: &str) -> String {
         let mut result = String::with_capacity(input.len() * 2);
-        
+
         for c in input.chars() {
             if SHELL_METACHARACTERS.contains(&c) {
                 result.push('\\');
             }
             result.push(c);
         }
-        
+
         result
     }
 
@@ -186,7 +185,7 @@ impl InputValidator {
     ) -> Result<PathBuf, SecurityWarning> {
         // Normalize the path
         let normalized = Self::normalize_path(path);
-        
+
         // Check for obvious traversal patterns
         let path_str = normalized.to_string_lossy();
         if path_str.contains("..") {
@@ -210,7 +209,8 @@ impl InputValidator {
                     if Self::path_escapes_root(&resolved, &canonical_root) {
                         return Err(SecurityWarning {
                             issue_type: SecurityIssueType::PathTraversal,
-                            description: "Path traversal detected: path escapes project directory".to_string(),
+                            description: "Path traversal detected: path escapes project directory"
+                                .to_string(),
                             path: Some(path.to_path_buf()),
                         });
                     }
@@ -221,7 +221,9 @@ impl InputValidator {
             if !canonical_path.starts_with(&canonical_root) {
                 return Err(SecurityWarning {
                     issue_type: SecurityIssueType::PathTraversal,
-                    description: "Path traversal detected: resolved path is outside project directory".to_string(),
+                    description:
+                        "Path traversal detected: resolved path is outside project directory"
+                            .to_string(),
                     path: Some(path.to_path_buf()),
                 });
             }
@@ -239,11 +241,14 @@ impl InputValidator {
                         };
 
                         if let Ok(canonical_target) = resolved_target.canonicalize() {
-                            let canonical_root = project_root.canonicalize().unwrap_or_else(|_| project_root.to_path_buf());
+                            let canonical_root = project_root
+                                .canonicalize()
+                                .unwrap_or_else(|_| project_root.to_path_buf());
                             if !canonical_target.starts_with(&canonical_root) {
                                 return Err(SecurityWarning {
                                     issue_type: SecurityIssueType::SymlinkEscape,
-                                    description: "Symlink points outside project directory".to_string(),
+                                    description: "Symlink points outside project directory"
+                                        .to_string(),
                                     path: Some(path.to_path_buf()),
                                 });
                             }
@@ -259,7 +264,7 @@ impl InputValidator {
     /// Normalize a path by removing redundant components
     fn normalize_path(path: &Path) -> PathBuf {
         let mut components = Vec::new();
-        
+
         for component in path.components() {
             use std::path::Component;
             match component {
@@ -280,11 +285,11 @@ impl InputValidator {
     fn path_escapes_root(path: &Path, root: &Path) -> bool {
         let path_str = path.to_string_lossy().to_lowercase();
         let root_str = root.to_string_lossy().to_lowercase();
-        
+
         // Count parent directory references
         let parent_refs = path_str.matches("..").count();
         let path_depth = path.components().count();
-        
+
         // If more parent refs than depth, it escapes
         parent_refs > path_depth || !path_str.starts_with(&*root_str)
     }
@@ -292,16 +297,11 @@ impl InputValidator {
     /// Validate that a string is not empty
     pub fn validate_not_empty<'a>(field: &str, value: &'a str) -> Result<&'a str, ValidationError> {
         if value.trim().is_empty() {
-            return Err(ValidationError::new(
-                field,
-                value,
-                "a non-empty value",
-            ));
+            return Err(ValidationError::new(field, value, "a non-empty value"));
         }
         Ok(value)
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -505,7 +505,7 @@ mod tests {
         #[test]
         fn prop_shell_metacharacters_escaped(input in "[a-zA-Z0-9$;&|`'\"\\s]{1,50}") {
             let sanitized = InputValidator::sanitize_for_shell(&input);
-            
+
             // Check that all metacharacters are escaped
             let chars: Vec<char> = sanitized.chars().collect();
             for (i, &c) in chars.iter().enumerate() {
@@ -538,7 +538,7 @@ mod tests {
             let metachar_count = input.chars()
                 .filter(|c| SHELL_METACHARACTERS.contains(c))
                 .count();
-            
+
             prop_assert_eq!(
                 sanitized.len(),
                 input.len() + metachar_count,
@@ -562,7 +562,7 @@ mod tests {
             let path_str = parts.join("/");
             let path = Path::new(&path_str);
             let project_root = std::env::current_dir().unwrap();
-            
+
             let result = InputValidator::check_path_traversal(path, &project_root);
             prop_assert!(result.is_ok(), "Safe path '{}' should be accepted", path_str);
         }
@@ -577,7 +577,7 @@ mod tests {
             let path_str = format!("{}/{}", prefix, traversal);
             let path = Path::new(&path_str);
             let project_root = std::env::current_dir().unwrap();
-            
+
             let result = InputValidator::check_path_traversal(path, &project_root);
             // Should either error or normalize the path
             if let Err(warning) = result {

@@ -20,7 +20,11 @@ fn license_files_strategy() -> impl Strategy<Value = Vec<String>> {
         // No license files
         Just(vec!["Cargo.toml".to_string(), "src/lib.rs".to_string()]),
         // Single LICENSE file
-        Just(vec!["Cargo.toml".to_string(), "src/lib.rs".to_string(), "LICENSE".to_string()]),
+        Just(vec![
+            "Cargo.toml".to_string(),
+            "src/lib.rs".to_string(),
+            "LICENSE".to_string()
+        ]),
         // Dual license files
         Just(vec![
             "Cargo.toml".to_string(),
@@ -29,9 +33,17 @@ fn license_files_strategy() -> impl Strategy<Value = Vec<String>> {
             "LICENSE-APACHE".to_string(),
         ]),
         // Only MIT
-        Just(vec!["Cargo.toml".to_string(), "src/lib.rs".to_string(), "LICENSE-MIT".to_string()]),
+        Just(vec![
+            "Cargo.toml".to_string(),
+            "src/lib.rs".to_string(),
+            "LICENSE-MIT".to_string()
+        ]),
         // Only Apache
-        Just(vec!["Cargo.toml".to_string(), "src/lib.rs".to_string(), "LICENSE-APACHE".to_string()]),
+        Just(vec![
+            "Cargo.toml".to_string(),
+            "src/lib.rs".to_string(),
+            "LICENSE-APACHE".to_string()
+        ]),
         // All three
         Just(vec![
             "Cargo.toml".to_string(),
@@ -61,39 +73,47 @@ fn create_crate_info(name: &str, license: Option<&str>, files: Vec<String>) -> C
         Some(l) => format!("license = \"{}\"", l),
         None => String::new(),
     };
-    
-    let toml_content = format!(r#"
+
+    let toml_content = format!(
+        r#"
 [package]
 name = "{}"
 version = "0.1.0"
 {}
-"#, name, license_line);
-    
+"#,
+        name, license_line
+    );
+
     let cargo_toml = CargoToml::parse(&toml_content).unwrap();
     CrateInfo::new(
         name.to_string(),
         PathBuf::from(format!("crates/{}", name)),
         cargo_toml,
         CrateType::Library,
-    ).with_files(files.into_iter().map(PathBuf::from).collect())
+    )
+    .with_files(files.into_iter().map(PathBuf::from).collect())
 }
 
 /// Helper to create a CrateInfo with workspace license
 fn create_crate_info_workspace_license(name: &str, files: Vec<String>) -> CrateInfo {
-    let toml_content = format!(r#"
+    let toml_content = format!(
+        r#"
 [package]
 name = "{}"
 version = "0.1.0"
 license.workspace = true
-"#, name);
-    
+"#,
+        name
+    );
+
     let cargo_toml = CargoToml::parse(&toml_content).unwrap();
     CrateInfo::new(
         name.to_string(),
         PathBuf::from(format!("crates/{}", name)),
         cargo_toml,
         CrateType::Library,
-    ).with_files(files.into_iter().map(PathBuf::from).collect())
+    )
+    .with_files(files.into_iter().map(PathBuf::from).collect())
 }
 
 proptest! {
@@ -107,14 +127,14 @@ proptest! {
         let has_license = files.iter().any(|f| f == "LICENSE");
         let has_mit = files.iter().any(|f| f == "LICENSE-MIT");
         let has_apache = files.iter().any(|f| f == "LICENSE-APACHE");
-        
+
         let crate_info = create_crate_info(&name, None, files);
         let validator = LicenseValidator::new();
         let violations = validator.validate_license_file_exists(&crate_info);
-        
+
         let has_missing_violation = violations.iter().any(|v| v.id == "license-file-missing");
         let has_incomplete_violation = violations.iter().any(|v| v.id == "license-dual-incomplete");
-        
+
         // Should have missing violation if no LICENSE and not both MIT+Apache
         let should_have_missing = !has_license && !(has_mit && has_apache);
         prop_assert_eq!(
@@ -123,7 +143,7 @@ proptest! {
             "Missing license detection mismatch: has_license={}, has_mit={}, has_apache={}",
             has_license, has_mit, has_apache
         );
-        
+
         // Should have incomplete violation if only one of MIT/Apache
         let should_have_incomplete = (has_mit && !has_apache) || (!has_mit && has_apache);
         prop_assert_eq!(
@@ -144,9 +164,9 @@ proptest! {
         let crate_info = create_crate_info(&name, license.as_deref(), files);
         let validator = LicenseValidator::new();
         let violations = validator.validate_cargo_toml_license(&crate_info);
-        
+
         let has_mismatch_violation = violations.iter().any(|v| v.id == "license-cargo-mismatch");
-        
+
         // Should have mismatch if license is not MIT, Apache-2.0, or MIT OR Apache-2.0
         let is_acceptable = match license.as_deref() {
             None => true, // No license field is handled elsewhere
@@ -155,7 +175,7 @@ proptest! {
             Some("Apache-2.0") => true,
             _ => false,
         };
-        
+
         if license.is_some() {
             prop_assert_eq!(
                 !is_acceptable,
@@ -176,7 +196,7 @@ proptest! {
         let crate_info = create_crate_info_workspace_license(&name, files);
         let validator = LicenseValidator::new();
         let violations = validator.validate_cargo_toml_license(&crate_info);
-        
+
         prop_assert!(
             violations.is_empty(),
             "Workspace license should not generate violations, got: {:?}",
@@ -189,19 +209,15 @@ proptest! {
 #[test]
 fn test_mit_license_content_patterns() {
     let validator = LicenseValidator::new();
-    
+
     let mit_variants = [
         "MIT License\n\nCopyright (c) 2024",
         "The MIT License (MIT)\n\nCopyright",
         "Permission is hereby granted, free of charge, to any person",
     ];
-    
+
     for content in mit_variants {
-        assert!(
-            validator.is_mit_license(content),
-            "Should detect MIT license in: {}",
-            content
-        );
+        assert!(validator.is_mit_license(content), "Should detect MIT license in: {}", content);
     }
 }
 
@@ -209,13 +225,13 @@ fn test_mit_license_content_patterns() {
 #[test]
 fn test_apache_license_content_patterns() {
     let validator = LicenseValidator::new();
-    
+
     let apache_variants = [
         "Apache License\nVersion 2.0, January 2004",
         "Licensed under the Apache License, Version 2.0",
         "Apache-2.0 License",
     ];
-    
+
     for content in apache_variants {
         assert!(
             validator.is_apache_license(content),
@@ -229,13 +245,13 @@ fn test_apache_license_content_patterns() {
 #[test]
 fn test_non_license_content() {
     let validator = LicenseValidator::new();
-    
+
     let non_license = [
         "This is just some random text",
         "Copyright 2024 - All rights reserved",
         "Proprietary software",
     ];
-    
+
     for content in non_license {
         assert!(
             !validator.is_mit_license(content),
@@ -258,14 +274,14 @@ fn test_complete_license_validation() {
         "src/lib.rs".to_string(),
         "LICENSE".to_string(),
     ];
-    
+
     let crate_info = create_crate_info("test-crate", Some("MIT OR Apache-2.0"), files);
     let validator = LicenseValidator::new();
-    
+
     // File existence should pass
     let file_violations = validator.validate_license_file_exists(&crate_info);
     assert!(file_violations.is_empty());
-    
+
     // Cargo.toml license should pass
     let cargo_violations = validator.validate_cargo_toml_license(&crate_info);
     assert!(cargo_violations.is_empty());
@@ -277,12 +293,12 @@ fn test_missing_license_has_autofix() {
     let files = vec!["Cargo.toml".to_string(), "src/lib.rs".to_string()];
     let crate_info = create_crate_info("test-crate", None, files);
     let validator = LicenseValidator::new();
-    
+
     let violations = validator.validate_license_file_exists(&crate_info);
-    
+
     let missing_violation = violations.iter().find(|v| v.id == "license-file-missing");
     assert!(missing_violation.is_some());
-    
+
     let fix = missing_violation.unwrap().fix.as_ref();
     assert!(fix.is_some());
     assert!(fix.unwrap().auto_fixable);

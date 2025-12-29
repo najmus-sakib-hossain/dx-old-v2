@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use serializer::{machine_to_document, MachineFormat, DxLlmValue};
+use serializer::{DxLlmValue, MachineFormat, machine_to_document};
 
 use crate::generated;
 use crate::model::SvglIcon;
@@ -21,7 +21,7 @@ use crate::model::SvglIcon;
 /// use dx_icon::svgl_reader::SvglReader;
 ///
 /// let reader = SvglReader::new();
-/// 
+///
 /// // Get a specific icon (if it exists)
 /// if let Some(icon) = reader.get("github") {
 ///     println!("Found icon: {}", icon.id);
@@ -42,7 +42,7 @@ impl SvglReader {
     /// Create a new SvglReader with embedded SVGL data.
     pub fn new() -> Self {
         let bytes = generated::load_svgl_bytes();
-        
+
         if bytes.is_empty() {
             return Self {
                 icons: HashMap::new(),
@@ -54,7 +54,9 @@ impl SvglReader {
         let mut icon_list = Vec::new();
 
         // Parse the SVGL binary data
-        let machine = MachineFormat { data: bytes.to_vec() };
+        let machine = MachineFormat {
+            data: bytes.to_vec(),
+        };
         if let Ok(doc) = machine_to_document(&machine) {
             // Parse icons from section 'i'
             if let Some(section) = doc.sections.get(&'i') {
@@ -62,14 +64,14 @@ impl SvglReader {
                     if row.len() >= 6 {
                         let id = row[0].as_str().unwrap_or("").to_string();
                         let filename = row[1].as_str().unwrap_or("").to_string();
-                        
+
                         // SVG content may be a reference
                         let svg_content = match &row[2] {
                             DxLlmValue::Str(s) => s.clone(),
                             DxLlmValue::Ref(key) => doc.refs.get(key).cloned().unwrap_or_default(),
                             _ => String::new(),
                         };
-                        
+
                         let viewbox = row[3].as_str().map(String::from);
                         let width = row[4].as_num().map(|n| n as u32).filter(|&n| n > 0);
                         let height = row[5].as_num().map(|n| n as u32).filter(|&n| n > 0);
@@ -122,8 +124,9 @@ impl SvglReader {
     /// A vector of matching icons.
     pub fn search(&self, query: &str) -> Vec<&SvglIcon> {
         let query_lower = query.to_lowercase();
-        
-        self.icons.values()
+
+        self.icons
+            .values()
             .filter(|icon| icon.id.to_lowercase().contains(&query_lower))
             .collect()
     }
@@ -174,7 +177,7 @@ mod tests {
     fn test_get_icon() {
         let reader = SvglReader::new();
         let icons = reader.list_icons();
-        
+
         if let Some(first_id) = icons.first() {
             let icon = reader.get(first_id);
             assert!(icon.is_some());
@@ -193,21 +196,21 @@ mod tests {
     fn test_has_icon() {
         let reader = SvglReader::new();
         let icons = reader.list_icons();
-        
+
         if let Some(first_id) = icons.first() {
             assert!(reader.has(first_id));
         }
-        
+
         assert!(!reader.has("definitely-not-a-real-icon-12345"));
     }
 
     #[test]
     fn test_search() {
         let reader = SvglReader::new();
-        
+
         // Search for something that might exist
         let results = reader.search("a");
-        
+
         // All results should contain 'a' (case-insensitive)
         for icon in results {
             assert!(icon.id.to_lowercase().contains("a"));

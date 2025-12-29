@@ -22,11 +22,11 @@
 //! std::process::exit(exit_code.as_i32());
 //! ```
 
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-use tokio::sync::{broadcast, Mutex};
 use parking_lot::RwLock;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::time::{Duration, Instant};
+use tokio::sync::{Mutex, broadcast};
 
 /// Exit codes for Forge process
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +112,11 @@ pub enum ShutdownState {
 pub type ShutdownCallback = Box<dyn FnOnce() -> anyhow::Result<()> + Send + Sync>;
 
 /// Async callback for shutdown tasks
-pub type AsyncShutdownCallback = Box<dyn FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>> + Send + Sync>;
+pub type AsyncShutdownCallback = Box<
+    dyn FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>>
+        + Send
+        + Sync,
+>;
 
 /// Graceful shutdown handler
 pub struct ShutdownHandler {
@@ -129,7 +133,7 @@ impl ShutdownHandler {
     /// Create a new shutdown handler
     pub fn new(config: ShutdownConfig) -> Self {
         let (shutdown_signal, _) = broadcast::channel(1);
-        
+
         Self {
             config,
             state: Arc::new(RwLock::new(ShutdownState::Running)),
@@ -154,29 +158,29 @@ impl ShutdownHandler {
 
         let exit_code = Arc::clone(&self.exit_code);
         let shutdown_initiated = Arc::clone(&self.shutdown_initiated);
-        
+
         let default_hook = std::panic::take_hook();
-        
+
         std::panic::set_hook(Box::new(move |panic_info| {
             // Mark as panic exit
             exit_code.store(ExitCode::Panic.as_i32(), Ordering::SeqCst);
             shutdown_initiated.store(true, Ordering::SeqCst);
-            
+
             // Log panic with context
             tracing::error!(
                 panic = true,
                 location = ?panic_info.location(),
                 "Panic occurred, attempting emergency cleanup"
             );
-            
+
             // Attempt emergency cleanup
             // Note: We can't do async cleanup in panic handler
             tracing::warn!("Emergency cleanup initiated due to panic");
-            
+
             // Call default hook
             default_hook(panic_info);
         }));
-        
+
         tracing::debug!("Panic handler installed");
     }
 
@@ -211,42 +215,38 @@ impl ShutdownHandler {
             // Already shutting down
             return;
         }
-        
+
         *self.state.write() = ShutdownState::ShuttingDown;
         let _ = self.shutdown_signal.send(());
-        
+
         tracing::info!("Shutdown initiated");
     }
 
     /// Perform graceful shutdown
     pub async fn shutdown(&self) -> ExitCode {
         self.initiate_shutdown();
-        
+
         let start = Instant::now();
         let deadline = start + self.config.timeout;
-        
-        tracing::info!(
-            timeout_secs = self.config.timeout.as_secs(),
-            "Starting graceful shutdown"
-        );
+
+        tracing::info!(timeout_secs = self.config.timeout.as_secs(), "Starting graceful shutdown");
 
         // Run async callbacks first
         let async_callbacks = {
             let mut callbacks = self.async_callbacks.lock().await;
             std::mem::take(&mut *callbacks)
         };
-        
+
         for callback in async_callbacks {
             if Instant::now() > deadline {
                 tracing::warn!("Shutdown timeout reached during async callbacks");
                 break;
             }
-            
+
             let future = callback();
-            match tokio::time::timeout(
-                deadline.saturating_duration_since(Instant::now()),
-                future,
-            ).await {
+            match tokio::time::timeout(deadline.saturating_duration_since(Instant::now()), future)
+                .await
+            {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => {
                     tracing::error!(error = %e, "Async shutdown callback failed");
@@ -263,13 +263,13 @@ impl ShutdownHandler {
             let mut callbacks = self.callbacks.lock().await;
             std::mem::take(&mut *callbacks)
         };
-        
+
         for callback in callbacks {
             if Instant::now() > deadline {
                 tracing::warn!("Shutdown timeout reached during sync callbacks");
                 break;
             }
-            
+
             if let Err(e) = callback() {
                 tracing::error!(error = %e, "Sync shutdown callback failed");
             }
@@ -283,17 +283,17 @@ impl ShutdownHandler {
                 timeout_secs = self.config.timeout.as_secs(),
                 "Shutdown timeout exceeded"
             );
-            
+
             if self.config.force_on_timeout {
                 *self.state.write() = ShutdownState::ForceTerminated;
                 tracing::warn!("Force terminating due to timeout");
             }
-            
+
             self.exit_code.store(ExitCode::Timeout.as_i32(), Ordering::SeqCst);
             ExitCode::Timeout
         } else {
             *self.state.write() = ShutdownState::Complete;
-            
+
             let stored_code = self.exit_code.load(Ordering::SeqCst);
             if stored_code != 0 {
                 ExitCode::from(stored_code)
@@ -325,13 +325,13 @@ impl ShutdownHandler {
     pub async fn wait_for_signal(&self) {
         #[cfg(unix)]
         {
-            use tokio::signal::unix::{signal, SignalKind};
-            
-            let mut sigterm = signal(SignalKind::terminate())
-                .expect("Failed to register SIGTERM handler");
-            let mut sigint = signal(SignalKind::interrupt())
-                .expect("Failed to register SIGINT handler");
-            
+            use tokio::signal::unix::{SignalKind, signal};
+
+            let mut sigterm =
+                signal(SignalKind::terminate()).expect("Failed to register SIGTERM handler");
+            let mut sigint =
+                signal(SignalKind::interrupt()).expect("Failed to register SIGINT handler");
+
             tokio::select! {
                 _ = sigterm.recv() => {
                     tracing::info!("Received SIGTERM");
@@ -343,16 +343,14 @@ impl ShutdownHandler {
                 }
             }
         }
-        
+
         #[cfg(windows)]
         {
-            tokio::signal::ctrl_c()
-                .await
-                .expect("Failed to register Ctrl+C handler");
+            tokio::signal::ctrl_c().await.expect("Failed to register Ctrl+C handler");
             tracing::info!("Received Ctrl+C");
             self.set_exit_code(ExitCode::Signal(2));
         }
-        
+
         self.initiate_shutdown();
     }
 }
@@ -362,7 +360,6 @@ impl Default for ShutdownHandler {
         Self::with_defaults()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -412,11 +409,11 @@ mod tests {
     #[tokio::test]
     async fn test_initiate_shutdown() {
         let handler = ShutdownHandler::with_defaults();
-        
+
         assert!(!handler.is_shutting_down());
-        
+
         handler.initiate_shutdown();
-        
+
         assert!(handler.is_shutting_down());
         assert_eq!(handler.state(), ShutdownState::ShuttingDown);
     }
@@ -424,23 +421,25 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown_with_callbacks() {
         use std::sync::atomic::AtomicUsize;
-        
+
         let handler = ShutdownHandler::new(ShutdownConfig {
             timeout: Duration::from_secs(5),
             force_on_timeout: true,
             install_panic_handler: false,
         });
-        
+
         let counter = Arc::new(AtomicUsize::new(0));
         let counter_clone = Arc::clone(&counter);
-        
-        handler.register_callback(Box::new(move || {
-            counter_clone.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        })).await;
-        
+
+        handler
+            .register_callback(Box::new(move || {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            }))
+            .await;
+
         let exit_code = handler.shutdown().await;
-        
+
         assert_eq!(exit_code, ExitCode::Success);
         assert_eq!(counter.load(Ordering::SeqCst), 1);
         assert_eq!(handler.state(), ShutdownState::Complete);
@@ -449,26 +448,28 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown_with_async_callbacks() {
         use std::sync::atomic::AtomicUsize;
-        
+
         let handler = ShutdownHandler::new(ShutdownConfig {
             timeout: Duration::from_secs(5),
             force_on_timeout: true,
             install_panic_handler: false,
         });
-        
+
         let counter = Arc::new(AtomicUsize::new(0));
         let counter_clone = Arc::clone(&counter);
-        
-        handler.register_async_callback(Box::new(move || {
-            let counter = counter_clone;
-            Box::pin(async move {
-                counter.fetch_add(1, Ordering::SeqCst);
-                Ok(())
-            })
-        })).await;
-        
+
+        handler
+            .register_async_callback(Box::new(move || {
+                let counter = counter_clone;
+                Box::pin(async move {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                })
+            }))
+            .await;
+
         let exit_code = handler.shutdown().await;
-        
+
         assert_eq!(exit_code, ExitCode::Success);
         assert_eq!(counter.load(Ordering::SeqCst), 1);
     }
@@ -476,10 +477,10 @@ mod tests {
     #[tokio::test]
     async fn test_set_exit_code() {
         let handler = ShutdownHandler::with_defaults();
-        
+
         handler.set_exit_code(ExitCode::Error);
         assert_eq!(handler.exit_code(), ExitCode::Error);
-        
+
         handler.set_exit_code(ExitCode::Success);
         assert_eq!(handler.exit_code(), ExitCode::Success);
     }
@@ -488,22 +489,19 @@ mod tests {
     async fn test_subscribe_to_shutdown() {
         let handler = ShutdownHandler::with_defaults();
         let mut receiver = handler.subscribe();
-        
+
         // Spawn a task to initiate shutdown
         let handler_clone = Arc::new(handler);
         let handler_for_task = Arc::clone(&handler_clone);
-        
+
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(10)).await;
             handler_for_task.initiate_shutdown();
         });
-        
+
         // Wait for signal
-        let result = tokio::time::timeout(
-            Duration::from_millis(100),
-            receiver.recv(),
-        ).await;
-        
+        let result = tokio::time::timeout(Duration::from_millis(100), receiver.recv()).await;
+
         assert!(result.is_ok());
     }
 }
@@ -529,15 +527,15 @@ mod property_tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 use std::sync::atomic::AtomicUsize;
-                
+
                 let handler = ShutdownHandler::new(ShutdownConfig {
                     timeout: Duration::from_millis(timeout_ms),
                     force_on_timeout: true,
                     install_panic_handler: false,
                 });
-                
+
                 let completed = Arc::new(AtomicUsize::new(0));
-                
+
                 // Register callbacks
                 for _ in 0..num_callbacks {
                     let completed_clone = Arc::clone(&completed);
@@ -546,23 +544,23 @@ mod property_tests {
                         Ok(())
                     })).await;
                 }
-                
+
                 // Perform shutdown
                 let exit_code = handler.shutdown().await;
-                
+
                 // All callbacks should have been executed
                 prop_assert_eq!(
                     completed.load(Ordering::SeqCst),
                     num_callbacks,
                     "All {} callbacks should complete", num_callbacks
                 );
-                
+
                 // State should be Complete (not ForceTerminated for fast callbacks)
                 prop_assert_eq!(handler.state(), ShutdownState::Complete);
-                
+
                 // Exit code should be Success for clean shutdown
                 prop_assert_eq!(exit_code, ExitCode::Success);
-                
+
                 Ok(())
             })?;
         }
@@ -575,7 +573,7 @@ mod property_tests {
             code in 0i32..256i32,
         ) {
             let exit_code = ExitCode::from(code);
-            
+
             // Exit code 0 should be Success and clean
             if code == 0 {
                 prop_assert_eq!(exit_code, ExitCode::Success);
@@ -586,11 +584,11 @@ mod property_tests {
                 prop_assert!(!exit_code.is_clean(),
                     "Exit code {} should not be clean", code);
             }
-            
+
             // Round-trip conversion should preserve meaning
             let converted = exit_code.as_i32();
             let reconverted = ExitCode::from(converted);
-            
+
             // For standard codes, should match exactly
             if code <= 3 {
                 prop_assert_eq!(exit_code, reconverted);
@@ -603,17 +601,17 @@ mod property_tests {
             signal in 1i32..32i32,
         ) {
             let exit_code = ExitCode::Signal(signal);
-            
+
             // Signal exit codes should be 128 + signal
             prop_assert_eq!(exit_code.as_i32(), 128 + signal);
-            
+
             // Should not be clean
             prop_assert!(!exit_code.is_clean());
-            
+
             // Round-trip should preserve signal number
             let converted = exit_code.as_i32();
             let reconverted = ExitCode::from(converted);
-            
+
             if let ExitCode::Signal(s) = reconverted {
                 prop_assert_eq!(s, signal);
             } else {
@@ -633,20 +631,20 @@ mod property_tests {
                     force_on_timeout: true,
                     install_panic_handler: false,
                 });
-                
+
                 // Initial state should be Running
                 prop_assert_eq!(handler.state(), ShutdownState::Running);
                 prop_assert!(!handler.is_shutting_down());
-                
+
                 // After initiate_shutdown, should be ShuttingDown
                 handler.initiate_shutdown();
                 prop_assert_eq!(handler.state(), ShutdownState::ShuttingDown);
                 prop_assert!(handler.is_shutting_down());
-                
+
                 // Multiple calls to initiate_shutdown should be idempotent
                 handler.initiate_shutdown();
                 prop_assert_eq!(handler.state(), ShutdownState::ShuttingDown);
-                
+
                 Ok(())
             })?;
         }
@@ -660,20 +658,20 @@ mod property_tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 use std::sync::atomic::AtomicUsize;
-                
+
                 let handler = ShutdownHandler::new(ShutdownConfig {
                     timeout: Duration::from_secs(10),
                     force_on_timeout: true,
                     install_panic_handler: false,
                 });
-                
+
                 let completed = Arc::new(AtomicUsize::new(0));
-                
+
                 // Register async callbacks with small delays
                 for _ in 0..num_async_callbacks {
                     let completed_clone = Arc::clone(&completed);
                     let delay = Duration::from_millis(delay_ms);
-                    
+
                     handler.register_async_callback(Box::new(move || {
                         let completed = completed_clone;
                         Box::pin(async move {
@@ -683,19 +681,19 @@ mod property_tests {
                         })
                     })).await;
                 }
-                
+
                 // Perform shutdown
                 let exit_code = handler.shutdown().await;
-                
+
                 // All async callbacks should complete
                 prop_assert_eq!(
                     completed.load(Ordering::SeqCst),
                     num_async_callbacks,
                     "All {} async callbacks should complete", num_async_callbacks
                 );
-                
+
                 prop_assert_eq!(exit_code, ExitCode::Success);
-                
+
                 Ok(())
             })?;
         }

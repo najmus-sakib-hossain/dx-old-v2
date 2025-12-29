@@ -90,12 +90,8 @@ impl ToolState {
 
     /// Record an execution
     pub fn record_execution(&mut self, success: bool, duration_ms: u64, hits: u64, misses: u64) {
-        self.last_run = Some(
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_secs(),
-        );
+        self.last_run =
+            Some(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs());
         self.last_duration_ms = Some(duration_ms);
         self.last_success = success;
         self.total_runs += 1;
@@ -111,7 +107,8 @@ impl ToolState {
         }
 
         // Update average duration
-        let total_duration = self.avg_duration_ms * (self.total_runs - 1) as f64 + duration_ms as f64;
+        let total_duration =
+            self.avg_duration_ms * (self.total_runs - 1) as f64 + duration_ms as f64;
         self.avg_duration_ms = total_duration / self.total_runs as f64;
     }
 
@@ -261,11 +258,11 @@ impl DaemonStateManager {
     /// Update project state
     pub fn update_project(&self, state: ProjectState) -> Result<()> {
         self.projects.write().insert(state.root.clone(), state);
-        
+
         if self.auto_save {
             self.save()?;
         }
-        
+
         Ok(())
     }
 
@@ -280,11 +277,14 @@ impl DaemonStateManager {
         cache_misses: u64,
     ) -> Result<()> {
         let mut projects = self.projects.write();
-        
+
         if let Some(project) = projects.get_mut(project_root) {
-            project
-                .tool(tool_id.folder_name())
-                .record_execution(success, duration_ms, cache_hits, cache_misses);
+            project.tool(tool_id.folder_name()).record_execution(
+                success,
+                duration_ms,
+                cache_hits,
+                cache_misses,
+            );
         }
 
         drop(projects);
@@ -304,11 +304,11 @@ impl DaemonStateManager {
     /// Remove a project
     pub fn remove_project(&self, root: &Path) -> Result<()> {
         self.projects.write().remove(root);
-        
+
         if self.auto_save {
             self.save()?;
         }
-        
+
         Ok(())
     }
 
@@ -342,18 +342,18 @@ impl DaemonStateManager {
     /// Clear all state
     pub fn clear(&self) -> Result<()> {
         self.projects.write().clear();
-        
+
         if self.auto_save {
             self.save()?;
         }
-        
+
         Ok(())
     }
 
     /// Get aggregated statistics
     pub fn stats(&self) -> DaemonStateStats {
         let projects = self.projects.read();
-        
+
         let mut total_runs = 0u64;
         let mut total_successes = 0u64;
         let mut total_cache_hits = 0u64;
@@ -367,7 +367,8 @@ impl DaemonStateManager {
                 total_cache_hits += tool.cache_hits;
                 total_cache_misses += tool.cache_misses;
 
-                let entry = tool_stats.entry(tool_id.clone()).or_insert_with(|| ToolState::new(tool_id));
+                let entry =
+                    tool_stats.entry(tool_id.clone()).or_insert_with(|| ToolState::new(tool_id));
                 entry.total_runs += tool.total_runs;
                 entry.total_successes += tool.total_successes;
                 entry.total_failures += tool.total_failures;
@@ -417,7 +418,7 @@ mod tests {
     #[test]
     fn test_tool_state_record_execution() {
         let mut state = ToolState::new("bundler");
-        
+
         state.record_execution(true, 100, 10, 5);
         assert_eq!(state.total_runs, 1);
         assert_eq!(state.total_successes, 1);
@@ -433,9 +434,9 @@ mod tests {
     #[test]
     fn test_project_state() {
         let mut project = ProjectState::new(Path::new("/test"), "test-project");
-        
+
         project.tool("bundler").record_execution(true, 50, 5, 2);
-        
+
         let tool = project.get_tool("bundler").unwrap();
         assert_eq!(tool.total_runs, 1);
     }
@@ -443,7 +444,7 @@ mod tests {
     #[test]
     fn test_state_manager_in_memory() {
         let manager = DaemonStateManager::in_memory();
-        
+
         let project = manager.project(Path::new("/test"), "test");
         assert_eq!(project.name, "test");
 

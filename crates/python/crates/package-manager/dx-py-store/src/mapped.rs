@@ -73,4 +73,5 @@ impl MappedPackage {
 }
 
 /// Thread-safe wrapper for mapped package
+#[allow(dead_code)]
 pub type SharedMappedPackage = Arc<MappedPackage>;

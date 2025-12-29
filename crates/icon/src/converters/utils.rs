@@ -94,7 +94,7 @@ pub fn svg_to_react_native(content: &str, name: &str, snippet: bool) -> String {
     svg = svg.replace("className=", "");
     svg = svg.replace("href=", "xlinkHref=");
     svg = svg.replace("clipPath=", "clipPath="); // Already camelCase from svg_to_jsx?
-                                                 // svg_to_jsx handles kebab-case to camelCase, so stroke-width -> strokeWidth is already done.
+    // svg_to_jsx handles kebab-case to camelCase, so stroke-width -> strokeWidth is already done.
 
     // Generate imports
     let mut imports = String::from("import Svg");
@@ -128,7 +128,7 @@ export function {}(props) {{
 #[allow(dead_code)]
 pub fn svg_to_qwik(content: &str, name: &str, snippet: bool) -> String {
     let svg = svg_to_jsx(content); // Qwik uses JSX-like syntax
-                                   // Inject props and key
+    // Inject props and key
     let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
     let svg_with_props = re_svg.replace(&svg, "<svg $1 {...props} key={key}>").to_string();
 
@@ -145,7 +145,10 @@ export function {}(props: QwikIntrinsicElements['svg'], key: string) {{
     if snippet {
         code
     } else {
-        format!("import type {{ QwikIntrinsicElements }} from '@builder.io/qwik'\n{}\nexport default {}", code, name)
+        format!(
+            "import type {{ QwikIntrinsicElements }} from '@builder.io/qwik'\n{}\nexport default {}",
+            code, name
+        )
     }
 }
 

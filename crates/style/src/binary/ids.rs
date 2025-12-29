@@ -302,7 +302,7 @@ pub static CLASS_TO_ID: Lazy<HashMap<&'static str, StyleId>> = Lazy::new(|| {
     map.insert("p-1", 33);
     map.insert("p-2", 34);
     map.insert("p-3", 35);
-    map.insert("p-4", 36);  // padding:1rem is at index 36
+    map.insert("p-4", 36); // padding:1rem is at index 36
     map.insert("p-5", 37);
     map.insert("p-6", 38);
     map.insert("p-8", 40);

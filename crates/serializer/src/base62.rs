@@ -36,7 +36,7 @@ pub fn decode_base62(s: &str) -> Result<u64> {
                 return Err(DxError::InvalidBase62 {
                     char: c,
                     msg: format!("Invalid Base62 character: {}", c),
-                })
+                });
             }
         };
 

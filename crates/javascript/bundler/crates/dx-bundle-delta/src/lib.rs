@@ -239,7 +239,7 @@ mod tests {
         let bytes = manifest.to_bytes().unwrap();
         // Note: from_bytes is a stub that returns empty manifest
         // Full deserialization to be implemented later
-        let decoded = BundleManifest::from_bytes(&bytes).unwrap();
+        let _decoded = BundleManifest::from_bytes(&bytes).unwrap();
 
         // Verify serialization produces valid bytes
         assert!(bytes.len() >= 16); // At least bundle hash

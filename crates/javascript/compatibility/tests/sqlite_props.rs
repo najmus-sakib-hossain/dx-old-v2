@@ -13,6 +13,7 @@ fn arb_sqlite_string() -> impl Strategy<Value = String> {
 }
 
 /// Generate arbitrary SQLite values.
+#[allow(dead_code)]
 fn arb_value() -> impl Strategy<Value = Value> {
     prop_oneof![
         Just(Value::Null),

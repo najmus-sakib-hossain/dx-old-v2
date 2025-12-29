@@ -39,9 +39,7 @@ pub fn find_project_root() -> Option<PathBuf> {
 /// Get the DX home directory (~/.dx)
 #[allow(dead_code)]
 pub fn dx_home() -> PathBuf {
-    home::home_dir()
-        .map(|h| h.join(".dx"))
-        .unwrap_or_else(|| fallback_dir())
+    home::home_dir().map(|h| h.join(".dx")).unwrap_or_else(|| fallback_dir())
 }
 
 /// Get the cache directory
@@ -68,7 +66,7 @@ pub fn fallback_dir() -> PathBuf {
             return fallback;
         }
     }
-    
+
     // Try temp directory as last resort
     std::env::temp_dir().join(".dx")
 }
@@ -78,7 +76,7 @@ fn is_dir_writable(path: &Path) -> bool {
     if !path.exists() {
         return false;
     }
-    
+
     // Try to create a temp file to test writability
     let test_file = path.join(format!(".dx_write_test_{}", std::process::id()));
     match std::fs::write(&test_file, b"test") {
@@ -215,7 +213,10 @@ pub fn is_within_project(path: &Path, project_root: &Path) -> Result<bool, DxErr
     let canonical_path = if resolved_path.is_absolute() {
         resolved_path.canonicalize().unwrap_or(resolved_path)
     } else {
-        resolved_root.join(&resolved_path).canonicalize().unwrap_or(resolved_root.join(&resolved_path))
+        resolved_root
+            .join(&resolved_path)
+            .canonicalize()
+            .unwrap_or(resolved_root.join(&resolved_path))
     };
 
     let canonical_root = resolved_root.canonicalize().unwrap_or(resolved_root);
@@ -228,12 +229,36 @@ pub fn is_within_project(path: &Path, project_root: &Path) -> Result<bool, DxErr
 /// Requirement 2.6: Shell escaping for paths
 pub fn escape_for_shell(path: &Path) -> String {
     let path_str = path.to_string_lossy();
-    
+
     // Characters that need escaping in shell
     let needs_escaping = |c: char| {
-        matches!(c, ' ' | '\t' | '\n' | '\'' | '"' | '\\' | '$' | '`' | '!' | 
-                    '&' | '|' | ';' | '(' | ')' | '[' | ']' | '{' | '}' |
-                    '<' | '>' | '*' | '?' | '#' | '~' | '^')
+        matches!(
+            c,
+            ' ' | '\t'
+                | '\n'
+                | '\''
+                | '"'
+                | '\\'
+                | '$'
+                | '`'
+                | '!'
+                | '&'
+                | '|'
+                | ';'
+                | '('
+                | ')'
+                | '['
+                | ']'
+                | '{'
+                | '}'
+                | '<'
+                | '>'
+                | '*'
+                | '?'
+                | '#'
+                | '~'
+                | '^'
+        )
     };
 
     // Check if escaping is needed
@@ -247,22 +272,26 @@ pub fn escape_for_shell(path: &Path) -> String {
         format!("'{}'", path_str)
     } else if !path_str.contains('"') {
         // Escape $ ` \ " in double quotes
-        let escaped: String = path_str.chars().map(|c| {
-            match c {
+        let escaped: String = path_str
+            .chars()
+            .map(|c| match c {
                 '$' | '`' | '\\' | '"' => format!("\\{}", c),
                 _ => c.to_string(),
-            }
-        }).collect();
+            })
+            .collect();
         format!("\"{}\"", escaped)
     } else {
         // Both quote types present, escape everything
-        let escaped: String = path_str.chars().map(|c| {
-            if needs_escaping(c) {
-                format!("\\{}", c)
-            } else {
-                c.to_string()
-            }
-        }).collect();
+        let escaped: String = path_str
+            .chars()
+            .map(|c| {
+                if needs_escaping(c) {
+                    format!("\\{}", c)
+                } else {
+                    c.to_string()
+                }
+            })
+            .collect();
         escaped
     }
 }
@@ -302,8 +331,7 @@ pub fn is_container() -> bool {
     }
 
     // Check for container environment variables
-    std::env::var("KUBERNETES_SERVICE_HOST").is_ok()
-        || std::env::var("DOCKER_CONTAINER").is_ok()
+    std::env::var("KUBERNETES_SERVICE_HOST").is_ok() || std::env::var("DOCKER_CONTAINER").is_ok()
 }
 
 /// Get terminal width, with fallback

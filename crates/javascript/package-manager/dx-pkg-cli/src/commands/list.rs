@@ -4,9 +4,8 @@
 //! - Display installed packages with versions
 //! - Show dependency tree (optional)
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::Deserialize;
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -15,6 +14,7 @@ use super::add::PackageJson;
 
 /// Simplified package.json for reading installed package info
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 struct InstalledPackageJson {
     #[serde(default)]
     name: String,

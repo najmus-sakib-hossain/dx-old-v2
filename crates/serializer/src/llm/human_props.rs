@@ -38,13 +38,7 @@ mod property_tests {
 
     /// Generate a random section ID
     fn arb_section_id() -> impl Strategy<Value = char> {
-        prop_oneof![
-            Just('d'),
-            Just('h'),
-            Just('o'),
-            Just('p'),
-            Just('u'),
-        ]
+        prop_oneof![Just('d'), Just('h'), Just('o'), Just('p'), Just('u'),]
     }
 
     /// Generate a random context map
@@ -52,15 +46,15 @@ mod property_tests {
         proptest::collection::hash_map(arb_key(), arb_simple_value(), 0..4)
     }
 
-
     /// Generate a random section with consistent schema and rows
     fn arb_section() -> impl Strategy<Value = DxSection> {
         // Generate schema first, then rows that match the schema
         proptest::collection::vec(arb_key(), 1..4).prop_flat_map(|schema| {
             let schema_len = schema.len();
-            let row_strategy = proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
+            let row_strategy =
+                proptest::collection::vec(arb_simple_value(), schema_len..=schema_len);
             let rows_strategy = proptest::collection::vec(row_strategy, 0..4);
-            
+
             rows_strategy.prop_map(move |rows| {
                 let mut section = DxSection::new(schema.clone());
                 for row in rows {
@@ -144,7 +138,6 @@ mod property_tests {
         true
     }
 
-
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -158,16 +151,16 @@ mod property_tests {
         fn prop_human_round_trip(doc in arb_document()) {
             let formatter = HumanFormatter::new();
             let parser = HumanParser::new();
-            
+
             // Format to Human format
             let human_string = formatter.format(&doc);
-            
+
             // Parse back
             let parsed = parser.parse(&human_string);
             prop_assert!(parsed.is_ok(), "Failed to parse formatted Human: {}", human_string);
-            
+
             let parsed_doc = parsed.unwrap();
-            
+
             // Verify semantic equality
             prop_assert!(
                 documents_equal(&doc, &parsed_doc),
@@ -184,21 +177,21 @@ mod property_tests {
         fn prop_human_boolean_round_trip(b in proptest::bool::ANY) {
             let formatter = HumanFormatter::new();
             let parser = HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             let mut section = DxSection::new(vec!["id".to_string(), "flag".to_string()]);
             section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Bool(b)]).unwrap();
             doc.sections.insert('d', section);
-            
+
             let human_string = formatter.format(&doc);
-            
+
             // Verify special symbols are used
             if b {
                 prop_assert!(human_string.contains("✓"), "Should contain ✓ for true");
             } else {
                 prop_assert!(human_string.contains("✗"), "Should contain ✗ for false");
             }
-            
+
             let parsed = parser.parse(&human_string).unwrap();
             let section = parsed.sections.get(&'d').unwrap();
             let parsed_value = &section.rows[0][1];
@@ -213,17 +206,17 @@ mod property_tests {
         fn prop_human_null_round_trip(_dummy in Just(())) {
             let formatter = HumanFormatter::new();
             let parser = HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             let mut section = DxSection::new(vec!["id".to_string(), "empty".to_string()]);
             section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Null]).unwrap();
             doc.sections.insert('d', section);
-            
+
             let human_string = formatter.format(&doc);
-            
+
             // Verify special symbol is used
             prop_assert!(human_string.contains("—"), "Should contain — for null");
-            
+
             let parsed = parser.parse(&human_string).unwrap();
             let section = parsed.sections.get(&'d').unwrap();
             let parsed_value = &section.rows[0][1];
@@ -238,13 +231,13 @@ mod property_tests {
         fn prop_human_numeric_round_trip(n in -10000i64..10000i64) {
             let formatter = HumanFormatter::new();
             let parser = HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             doc.context.insert("ct".to_string(), DxLlmValue::Num(n as f64));
-            
+
             let human_string = formatter.format(&doc);
             let parsed = parser.parse(&human_string).unwrap();
-            
+
             let parsed_value = parsed.context.get("ct").unwrap();
             prop_assert_eq!(parsed_value.as_num(), Some(n as f64));
         }
@@ -257,13 +250,13 @@ mod property_tests {
         fn prop_human_string_round_trip(s in "[a-zA-Z][a-zA-Z0-9]{0,20}") {
             let formatter = HumanFormatter::new();
             let parser = HumanParser::new();
-            
+
             let mut doc = DxDocument::new();
             doc.context.insert("nm".to_string(), DxLlmValue::Str(s.clone()));
-            
+
             let human_string = formatter.format(&doc);
             let parsed = parser.parse(&human_string).unwrap();
-            
+
             let parsed_value = parsed.context.get("nm").unwrap();
             prop_assert_eq!(parsed_value.as_str(), Some(s.as_str()));
         }
@@ -273,20 +266,24 @@ mod property_tests {
     fn test_human_round_trip_basic() {
         let formatter = HumanFormatter::new();
         let parser = HumanParser::new();
-        
+
         let mut doc = DxDocument::new();
         doc.context.insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
         doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
         doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
-        
+
         let mut section = DxSection::new(vec!["id".to_string(), "vl".to_string()]);
-        section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]).unwrap();
-        section.add_row(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]).unwrap();
+        section
+            .add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())])
+            .unwrap();
+        section
+            .add_row(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())])
+            .unwrap();
         doc.sections.insert('d', section);
-        
+
         let human_string = formatter.format(&doc);
         let parsed = parser.parse(&human_string).unwrap();
-        
+
         assert!(documents_equal(&doc, &parsed));
     }
 
@@ -294,31 +291,36 @@ mod property_tests {
     fn test_human_special_values_round_trip() {
         let formatter = HumanFormatter::new();
         let parser = HumanParser::new();
-        
+
         let mut doc = DxDocument::new();
-        let mut section = DxSection::new(vec!["id".to_string(), "flag".to_string(), "empty".to_string()]);
-        section.add_row(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Bool(true),
-            DxLlmValue::Null,
-        ]).unwrap();
-        section.add_row(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Bool(false),
-            DxLlmValue::Null,
-        ]).unwrap();
+        let mut section =
+            DxSection::new(vec!["id".to_string(), "flag".to_string(), "empty".to_string()]);
+        section
+            .add_row(vec![
+                DxLlmValue::Num(1.0),
+                DxLlmValue::Bool(true),
+                DxLlmValue::Null,
+            ])
+            .unwrap();
+        section
+            .add_row(vec![
+                DxLlmValue::Num(2.0),
+                DxLlmValue::Bool(false),
+                DxLlmValue::Null,
+            ])
+            .unwrap();
         doc.sections.insert('d', section);
-        
+
         let human_string = formatter.format(&doc);
-        
+
         // Verify special symbols are used
         assert!(human_string.contains("✓"), "Should contain ✓ for true");
         assert!(human_string.contains("✗"), "Should contain ✗ for false");
         assert!(human_string.contains("—"), "Should contain — for null");
-        
+
         let parsed = parser.parse(&human_string).unwrap();
         let section = parsed.sections.get(&'d').unwrap();
-        
+
         assert_eq!(section.rows[0][1].as_bool(), Some(true));
         assert_eq!(section.rows[1][1].as_bool(), Some(false));
         assert!(section.rows[0][2].is_null());
@@ -328,14 +330,16 @@ mod property_tests {
     #[test]
     fn test_human_unicode_table_format() {
         let formatter = HumanFormatter::new();
-        
+
         let mut doc = DxDocument::new();
         let mut section = DxSection::new(vec!["id".to_string(), "nm".to_string()]);
-        section.add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Test".to_string())]).unwrap();
+        section
+            .add_row(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Test".to_string())])
+            .unwrap();
         doc.sections.insert('d', section);
-        
+
         let human_string = formatter.format(&doc);
-        
+
         // Verify Unicode box-drawing characters
         assert!(human_string.contains("┌"), "Should contain ┌");
         assert!(human_string.contains("┐"), "Should contain ┐");

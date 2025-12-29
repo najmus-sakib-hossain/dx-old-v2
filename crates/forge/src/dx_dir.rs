@@ -43,7 +43,10 @@ impl DxPaths {
     pub fn new(project_root: impl AsRef<Path>) -> Self {
         let project_root = project_root.as_ref().to_path_buf();
         let dx_root = project_root.join(".dx");
-        Self { project_root, dx_root }
+        Self {
+            project_root,
+            dx_root,
+        }
     }
 
     /// Get the dx config file path (no extension)
@@ -57,27 +60,69 @@ impl DxPaths {
     }
 
     // Tool-specific directories
-    pub fn www(&self) -> PathBuf { self.subdir("www") }
-    pub fn extension(&self) -> PathBuf { self.subdir("extension") }
-    pub fn cli(&self) -> PathBuf { self.subdir("cli") }
-    pub fn cache(&self) -> PathBuf { self.subdir("cache") }
-    pub fn runtime(&self) -> PathBuf { self.subdir("runtime") }
-    pub fn package_manager(&self) -> PathBuf { self.subdir("package-manager") }
-    pub fn workspace(&self) -> PathBuf { self.subdir("workspace") }
-    pub fn test_runner(&self) -> PathBuf { self.subdir("test-runner") }
-    pub fn compatibility(&self) -> PathBuf { self.subdir("compatibility") }
-    pub fn serializer(&self) -> PathBuf { self.subdir("serializer") }
-    pub fn forge(&self) -> PathBuf { self.subdir("forge") }
-    pub fn style(&self) -> PathBuf { self.subdir("style") }
-    pub fn ui(&self) -> PathBuf { self.subdir("ui") }
-    pub fn font(&self) -> PathBuf { self.subdir("font") }
-    pub fn media(&self) -> PathBuf { self.subdir("media") }
-    pub fn icon(&self) -> PathBuf { self.subdir("icon") }
-    pub fn i18n(&self) -> PathBuf { self.subdir("i18n") }
-    pub fn auth(&self) -> PathBuf { self.subdir("auth") }
-    pub fn test(&self) -> PathBuf { self.subdir("test") }
-    pub fn driven(&self) -> PathBuf { self.subdir("driven") }
-    pub fn generator(&self) -> PathBuf { self.subdir("generator") }
+    pub fn www(&self) -> PathBuf {
+        self.subdir("www")
+    }
+    pub fn extension(&self) -> PathBuf {
+        self.subdir("extension")
+    }
+    pub fn cli(&self) -> PathBuf {
+        self.subdir("cli")
+    }
+    pub fn cache(&self) -> PathBuf {
+        self.subdir("cache")
+    }
+    pub fn runtime(&self) -> PathBuf {
+        self.subdir("runtime")
+    }
+    pub fn package_manager(&self) -> PathBuf {
+        self.subdir("package-manager")
+    }
+    pub fn workspace(&self) -> PathBuf {
+        self.subdir("workspace")
+    }
+    pub fn test_runner(&self) -> PathBuf {
+        self.subdir("test-runner")
+    }
+    pub fn compatibility(&self) -> PathBuf {
+        self.subdir("compatibility")
+    }
+    pub fn serializer(&self) -> PathBuf {
+        self.subdir("serializer")
+    }
+    pub fn forge(&self) -> PathBuf {
+        self.subdir("forge")
+    }
+    pub fn style(&self) -> PathBuf {
+        self.subdir("style")
+    }
+    pub fn ui(&self) -> PathBuf {
+        self.subdir("ui")
+    }
+    pub fn font(&self) -> PathBuf {
+        self.subdir("font")
+    }
+    pub fn media(&self) -> PathBuf {
+        self.subdir("media")
+    }
+    pub fn icon(&self) -> PathBuf {
+        self.subdir("icon")
+    }
+    pub fn i18n(&self) -> PathBuf {
+        self.subdir("i18n")
+    }
+    pub fn auth(&self) -> PathBuf {
+        self.subdir("auth")
+    }
+    pub fn test(&self) -> PathBuf {
+        self.subdir("test")
+    }
+    pub fn driven(&self) -> PathBuf {
+        self.subdir("driven")
+    }
+    pub fn generator(&self) -> PathBuf {
+        self.subdir("generator")
+    }
 
     /// Ensure all directories exist
     pub fn ensure_all(&self) -> std::io::Result<()> {

@@ -68,7 +68,9 @@ impl SyncManager {
             .map_err(|e| SyncError::ReadError(dxm_path.to_path_buf(), e.to_string()))?;
 
         // Convert to Markdown
-        let md_content = self.filter.dxm_to_markdown(&dxm_content)
+        let md_content = self
+            .filter
+            .dxm_to_markdown(&dxm_content)
             .map_err(|e| SyncError::ConvertError(dxm_path.to_path_buf(), e))?;
 
         // Generate .md path
@@ -91,8 +93,8 @@ impl SyncManager {
             .map_err(|e| SyncError::ReadError(dir.to_path_buf(), e.to_string()))?;
 
         for entry in entries {
-            let entry = entry
-                .map_err(|e| SyncError::ReadError(dir.to_path_buf(), e.to_string()))?;
+            let entry =
+                entry.map_err(|e| SyncError::ReadError(dir.to_path_buf(), e.to_string()))?;
             let path = entry.path();
 
             if path.is_dir() {

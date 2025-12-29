@@ -19,7 +19,10 @@ pub struct ClassnameGenerator {
 impl ClassnameGenerator {
     /// Create a new ClassnameGenerator with a set of existing classnames to avoid.
     pub fn new(existing: AHashSet<String>) -> Self {
-        Self { existing, counter: 0 }
+        Self {
+            existing,
+            counter: 0,
+        }
     }
 
     /// Generate a classname for a set of classes.
@@ -118,7 +121,6 @@ pub fn is_valid_classname(name: &str) -> bool {
     name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,7 +158,11 @@ mod tests {
         let mut gen1 = ClassnameGenerator::new(AHashSet::new());
         let mut gen2 = ClassnameGenerator::new(AHashSet::new());
 
-        let classes = vec!["flex".to_string(), "items-center".to_string(), "p-4".to_string()];
+        let classes = vec![
+            "flex".to_string(),
+            "items-center".to_string(),
+            "p-4".to_string(),
+        ];
 
         let name1 = gen1.generate(&classes);
         let name2 = gen2.generate(&classes);
@@ -169,8 +175,16 @@ mod tests {
         let mut gen1 = ClassnameGenerator::new(AHashSet::new());
         let mut gen2 = ClassnameGenerator::new(AHashSet::new());
 
-        let classes1 = vec!["p-4".to_string(), "flex".to_string(), "items-center".to_string()];
-        let classes2 = vec!["flex".to_string(), "items-center".to_string(), "p-4".to_string()];
+        let classes1 = vec![
+            "p-4".to_string(),
+            "flex".to_string(),
+            "items-center".to_string(),
+        ];
+        let classes2 = vec![
+            "flex".to_string(),
+            "items-center".to_string(),
+            "p-4".to_string(),
+        ];
 
         let name1 = gen1.generate(&classes1);
         let name2 = gen2.generate(&classes2);

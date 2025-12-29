@@ -161,11 +161,8 @@ impl UpdateChecker {
         let signature = self.find_signature(&release.assets, &platform)?;
 
         // Extract release notes summary
-        let release_notes = release
-            .body
-            .as_deref()
-            .map(|b| summarize_release_notes(b))
-            .unwrap_or_default();
+        let release_notes =
+            release.body.as_deref().map(|b| summarize_release_notes(b)).unwrap_or_default();
 
         Ok(Some(UpdateInfo {
             current_version: self.current_version.clone(),
@@ -184,7 +181,10 @@ impl UpdateChecker {
         // In a real implementation, this would use reqwest or similar
         // For now, return a placeholder error
         Err(DxError::Network {
-            message: format!("Update check not yet implemented (would fetch from {})", self.api_url),
+            message: format!(
+                "Update check not yet implemented (would fetch from {})",
+                self.api_url
+            ),
         })
     }
 
@@ -214,7 +214,11 @@ impl UpdateChecker {
     }
 
     /// Find the delta patch asset for the current platform
-    fn find_delta_asset(&self, assets: &[GitHubAsset], platform: &str) -> (Option<String>, Option<u64>) {
+    fn find_delta_asset(
+        &self,
+        assets: &[GitHubAsset],
+        platform: &str,
+    ) -> (Option<String>, Option<u64>) {
         // Look for delta patch: dx-{platform}.patch or dx-{platform}.delta
         let patterns = [
             format!("dx-{}.patch", platform),
@@ -288,10 +292,7 @@ fn get_platform_identifier() -> String {
 /// Returns true if `new` is newer than `current`
 fn is_newer_version(new: &str, current: &str) -> bool {
     let parse_version = |v: &str| -> (u32, u32, u32) {
-        let parts: Vec<u32> = v
-            .split('.')
-            .filter_map(|p| p.parse().ok())
-            .collect();
+        let parts: Vec<u32> = v.split('.').filter_map(|p| p.parse().ok()).collect();
         (
             parts.first().copied().unwrap_or(0),
             parts.get(1).copied().unwrap_or(0),
@@ -310,11 +311,7 @@ fn is_newer_version(new: &str, current: &str) -> bool {
 /// Requirement 6.7: Display release notes summary
 fn summarize_release_notes(notes: &str) -> String {
     // Take first paragraph
-    let first_para = notes
-        .split("\n\n")
-        .next()
-        .unwrap_or(notes)
-        .trim();
+    let first_para = notes.split("\n\n").next().unwrap_or(notes).trim();
 
     // Limit to 200 characters
     if first_para.len() > 200 {
@@ -348,23 +345,16 @@ pub fn verify_signature(
 ) -> Result<(), DxError> {
     // Parse the public key
     let public_key = VerifyingKey::from_bytes(
-        public_key_bytes
-            .try_into()
-            .map_err(|_| DxError::SignatureInvalid)?,
+        public_key_bytes.try_into().map_err(|_| DxError::SignatureInvalid)?,
     )
     .map_err(|_| DxError::SignatureInvalid)?;
 
     // Parse the signature
-    let signature = Signature::from_bytes(
-        signature_bytes
-            .try_into()
-            .map_err(|_| DxError::SignatureInvalid)?,
-    );
+    let signature =
+        Signature::from_bytes(signature_bytes.try_into().map_err(|_| DxError::SignatureInvalid)?);
 
     // Verify the signature
-    public_key
-        .verify(data, &signature)
-        .map_err(|_| DxError::SignatureInvalid)
+    public_key.verify(data, &signature).map_err(|_| DxError::SignatureInvalid)
 }
 
 /// Verify signature from hex-encoded strings
@@ -389,9 +379,7 @@ fn hex_decode(hex: &str) -> Result<Vec<u8>, DxError> {
 
     (0..hex.len())
         .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&hex[i..i + 2], 16).map_err(|_| DxError::SignatureInvalid)
-        })
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).map_err(|_| DxError::SignatureInvalid))
         .collect()
 }
 
@@ -464,11 +452,7 @@ impl UpdateApplier {
     pub fn remove_backup(&self) -> Result<(), DxError> {
         if self.backup_path.exists() {
             fs::remove_file(&self.backup_path).map_err(|e| DxError::Io {
-                message: format!(
-                    "Failed to remove backup {}: {}",
-                    self.backup_path.display(),
-                    e
-                ),
+                message: format!("Failed to remove backup {}: {}", self.backup_path.display(), e),
             })?;
         }
         Ok(())
@@ -791,7 +775,7 @@ mod tests {
     fn test_valid_signature_verification() {
         let data = b"test binary data";
         let (signature, public_key) = generate_test_signature(data);
-        
+
         let result = verify_signature(data, &signature, &public_key);
         assert!(result.is_ok(), "Valid signature should verify successfully");
     }
@@ -800,10 +784,10 @@ mod tests {
     fn test_invalid_signature_fails() {
         let data = b"test binary data";
         let (mut signature, public_key) = generate_test_signature(data);
-        
+
         // Corrupt the signature
         signature[0] ^= 0xFF;
-        
+
         let result = verify_signature(data, &signature, &public_key);
         assert!(matches!(result, Err(DxError::SignatureInvalid)));
     }
@@ -812,7 +796,7 @@ mod tests {
     fn test_wrong_data_fails() {
         let data = b"test binary data";
         let (signature, public_key) = generate_test_signature(data);
-        
+
         // Verify with different data
         let wrong_data = b"different data";
         let result = verify_signature(wrong_data, &signature, &public_key);
@@ -823,10 +807,10 @@ mod tests {
     fn test_wrong_public_key_fails() {
         let data = b"test binary data";
         let (signature, _) = generate_test_signature(data);
-        
+
         // Generate a different keypair
         let (_, wrong_public_key) = generate_test_signature(b"other data");
-        
+
         let result = verify_signature(data, &signature, &wrong_public_key);
         assert!(matches!(result, Err(DxError::SignatureInvalid)));
     }
@@ -835,7 +819,7 @@ mod tests {
     fn test_invalid_signature_length() {
         let data = b"test binary data";
         let (_, public_key) = generate_test_signature(data);
-        
+
         // Too short signature
         let short_sig = vec![0u8; 32];
         let result = verify_signature(data, &short_sig, &public_key);
@@ -846,7 +830,7 @@ mod tests {
     fn test_invalid_public_key_length() {
         let data = b"test binary data";
         let (signature, _) = generate_test_signature(data);
-        
+
         // Too short public key
         let short_key = vec![0u8; 16];
         let result = verify_signature(data, &signature, &short_key);
@@ -859,7 +843,7 @@ mod tests {
         assert_eq!(hex_decode("ff").unwrap(), vec![255u8]);
         assert_eq!(hex_decode("0102").unwrap(), vec![1u8, 2u8]);
         assert_eq!(hex_decode("AABB").unwrap(), vec![170u8, 187u8]);
-        
+
         // Invalid hex
         assert!(hex_decode("0").is_err()); // Odd length
         assert!(hex_decode("GG").is_err()); // Invalid chars
@@ -888,7 +872,7 @@ mod tests {
             corrupt_value in any::<u8>()
         ) {
             let (mut signature, public_key) = generate_test_signature(&data);
-            
+
             // Corrupt the signature (ensure we actually change it)
             let original = signature[corrupt_byte];
             signature[corrupt_byte] = if corrupt_value == original {
@@ -896,7 +880,7 @@ mod tests {
             } else {
                 corrupt_value
             };
-            
+
             let result = verify_signature(&data, &signature, &public_key);
             prop_assert!(
                 matches!(result, Err(DxError::SignatureInvalid)),
@@ -911,7 +895,7 @@ mod tests {
         ) {
             // Only test when data is actually different
             prop_assume!(data1 != data2);
-            
+
             let (signature, public_key) = generate_test_signature(&data1);
             let result = verify_signature(&data2, &signature, &public_key);
             prop_assert!(

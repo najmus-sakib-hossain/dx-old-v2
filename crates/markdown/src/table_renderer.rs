@@ -101,11 +101,8 @@ impl TableRenderer {
 
     /// Calculate optimal column widths based on content.
     pub fn calculate_column_widths(&self, table: &TableNode) -> Vec<usize> {
-        let mut widths: Vec<usize> = table
-            .schema
-            .iter()
-            .map(|col| col.name.chars().count())
-            .collect();
+        let mut widths: Vec<usize> =
+            table.schema.iter().map(|col| col.name.chars().count()).collect();
 
         for row in &table.rows {
             for (i, cell) in row.iter().enumerate() {
@@ -213,7 +210,7 @@ impl TableRenderer {
         for (i, col) in table.schema.iter().enumerate() {
             let width = widths.get(i).copied().unwrap_or(0);
             let padding = " ".repeat(self.config.padding);
-            
+
             // Headers are always left-aligned
             row.push_str(&padding);
             row.push_str(&format!("{:<width$}", col.name, width = width));
@@ -372,7 +369,6 @@ impl TableRenderer {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,9 +376,18 @@ mod tests {
     fn create_test_table() -> TableNode {
         TableNode {
             schema: vec![
-                ColumnDef { name: "id".to_string(), type_hint: None },
-                ColumnDef { name: "name".to_string(), type_hint: None },
-                ColumnDef { name: "score".to_string(), type_hint: None },
+                ColumnDef {
+                    name: "id".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "name".to_string(),
+                    type_hint: None,
+                },
+                ColumnDef {
+                    name: "score".to_string(),
+                    type_hint: None,
+                },
             ],
             rows: vec![
                 vec![
@@ -451,7 +456,7 @@ mod tests {
     #[test]
     fn test_numeric_right_alignment() {
         let renderer = TableRenderer::new();
-        
+
         let int_cell = CellValue::Integer(42);
         let float_cell = CellValue::Float(3.14);
         let text_cell = CellValue::Text("hello".to_string());
@@ -464,7 +469,7 @@ mod tests {
     #[test]
     fn test_type_hint_alignment() {
         let renderer = TableRenderer::new();
-        
+
         let col_int = ColumnDef {
             name: "count".to_string(),
             type_hint: Some(TypeHint::Integer),
@@ -475,7 +480,7 @@ mod tests {
         };
 
         let cell = CellValue::Text("123".to_string());
-        
+
         // Type hint should override cell type
         assert_eq!(renderer.get_cell_alignment(&cell, Some(&col_int)), Alignment::Right);
         assert_eq!(renderer.get_cell_alignment(&cell, Some(&col_str)), Alignment::Left);
@@ -484,9 +489,10 @@ mod tests {
     #[test]
     fn test_empty_table() {
         let table = TableNode {
-            schema: vec![
-                ColumnDef { name: "col1".to_string(), type_hint: None },
-            ],
+            schema: vec![ColumnDef {
+                name: "col1".to_string(),
+                type_hint: None,
+            }],
             rows: vec![],
         };
         let renderer = TableRenderer::new();
@@ -532,7 +538,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -553,24 +558,25 @@ mod prop_tests {
 
     /// Generate a random column definition
     fn arb_column_def() -> impl Strategy<Value = ColumnDef> {
-        ("[a-zA-Z][a-zA-Z0-9_]{0,10}", prop_oneof![
-            Just(None),
-            Just(Some(TypeHint::String)),
-            Just(Some(TypeHint::Integer)),
-            Just(Some(TypeHint::Float)),
-            Just(Some(TypeHint::Boolean)),
-        ])
-        .prop_map(|(name, type_hint)| ColumnDef { name, type_hint })
+        (
+            "[a-zA-Z][a-zA-Z0-9_]{0,10}",
+            prop_oneof![
+                Just(None),
+                Just(Some(TypeHint::String)),
+                Just(Some(TypeHint::Integer)),
+                Just(Some(TypeHint::Float)),
+                Just(Some(TypeHint::Boolean)),
+            ],
+        )
+            .prop_map(|(name, type_hint)| ColumnDef { name, type_hint })
     }
 
     /// Generate a random table with 1-5 columns and 0-10 rows
     fn arb_table() -> impl Strategy<Value = TableNode> {
         (1usize..=5, 0usize..=10).prop_flat_map(|(num_cols, num_rows)| {
             let schema = prop::collection::vec(arb_column_def(), num_cols);
-            let rows = prop::collection::vec(
-                prop::collection::vec(arb_cell_value(), num_cols),
-                num_rows,
-            );
+            let rows =
+                prop::collection::vec(prop::collection::vec(arb_cell_value(), num_cols), num_rows);
             (schema, rows).prop_map(|(schema, rows)| TableNode { schema, rows })
         })
     }

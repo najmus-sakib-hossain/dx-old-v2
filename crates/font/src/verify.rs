@@ -69,17 +69,10 @@ impl FileVerifier {
         })?;
 
         if metadata.len() == 0 {
-            return Err(FontError::verification(format!(
-                "File is empty: {}",
-                path.display()
-            )));
+            return Err(FontError::verification(format!("File is empty: {}", path.display())));
         }
 
-        debug!(
-            "File {} is not empty ({} bytes)",
-            path.display(),
-            metadata.len()
-        );
+        debug!("File {} is not empty ({} bytes)", path.display(), metadata.len());
         Ok(())
     }
 
@@ -176,11 +169,7 @@ impl FileVerifier {
             }
         }
 
-        debug!(
-            "Magic bytes verified for {} (format: {})",
-            path.display(),
-            format
-        );
+        debug!("Magic bytes verified for {} (format: {})", path.display(), format);
         Ok(())
     }
 
@@ -204,11 +193,7 @@ impl FileVerifier {
             )));
         }
 
-        debug!(
-            "ZIP archive verified for {} ({} entries)",
-            path.display(),
-            archive.len()
-        );
+        debug!("ZIP archive verified for {} ({} entries)", path.display(), archive.len());
         Ok(())
     }
 
@@ -223,17 +208,9 @@ impl FileVerifier {
         match Self::verify(path, expected_format) {
             Ok(()) => Ok(()),
             Err(e) => {
-                warn!(
-                    "Verification failed for {}, cleaning up: {}",
-                    path.display(),
-                    e
-                );
+                warn!("Verification failed for {}, cleaning up: {}", path.display(), e);
                 if let Err(cleanup_err) = std::fs::remove_file(path) {
-                    warn!(
-                        "Failed to clean up invalid file {}: {}",
-                        path.display(),
-                        cleanup_err
-                    );
+                    warn!("Failed to clean up invalid file {}: {}", path.display(), cleanup_err);
                 }
                 Err(e)
             }
@@ -293,7 +270,6 @@ impl FileVerifier {
         Ok(format.to_string())
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -404,26 +380,11 @@ mod tests {
 
     #[test]
     fn test_format_from_extension() {
-        assert_eq!(
-            FileVerifier::format_from_extension(Path::new("font.ttf")),
-            Some("ttf")
-        );
-        assert_eq!(
-            FileVerifier::format_from_extension(Path::new("font.OTF")),
-            Some("otf")
-        );
-        assert_eq!(
-            FileVerifier::format_from_extension(Path::new("font.woff2")),
-            Some("woff2")
-        );
-        assert_eq!(
-            FileVerifier::format_from_extension(Path::new("font.xyz")),
-            Some("unknown")
-        );
-        assert_eq!(
-            FileVerifier::format_from_extension(Path::new("noextension")),
-            None
-        );
+        assert_eq!(FileVerifier::format_from_extension(Path::new("font.ttf")), Some("ttf"));
+        assert_eq!(FileVerifier::format_from_extension(Path::new("font.OTF")), Some("otf"));
+        assert_eq!(FileVerifier::format_from_extension(Path::new("font.woff2")), Some("woff2"));
+        assert_eq!(FileVerifier::format_from_extension(Path::new("font.xyz")), Some("unknown"));
+        assert_eq!(FileVerifier::format_from_extension(Path::new("noextension")), None);
     }
 
     #[test]
@@ -439,19 +400,14 @@ mod tests {
         let woff_path = create_test_file(&temp_dir, "test.woff", &[0x77, 0x4F, 0x46, 0x46, 0x00]);
         assert_eq!(FileVerifier::detect_format(&woff_path).unwrap(), "woff");
 
-        let woff2_path =
-            create_test_file(&temp_dir, "test.woff2", &[0x77, 0x4F, 0x46, 0x32, 0x00]);
+        let woff2_path = create_test_file(&temp_dir, "test.woff2", &[0x77, 0x4F, 0x46, 0x32, 0x00]);
         assert_eq!(FileVerifier::detect_format(&woff2_path).unwrap(), "woff2");
 
         let zip_path = create_test_file(&temp_dir, "test.zip", &[0x50, 0x4B, 0x03, 0x04, 0x00]);
         assert_eq!(FileVerifier::detect_format(&zip_path).unwrap(), "zip");
 
-        let unknown_path =
-            create_test_file(&temp_dir, "test.bin", &[0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
-        assert_eq!(
-            FileVerifier::detect_format(&unknown_path).unwrap(),
-            "unknown"
-        );
+        let unknown_path = create_test_file(&temp_dir, "test.bin", &[0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
+        assert_eq!(FileVerifier::detect_format(&unknown_path).unwrap(), "unknown");
     }
 }
 

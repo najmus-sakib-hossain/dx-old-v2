@@ -63,7 +63,7 @@ async fn main() {
     let verbose = cli.verbose;
     let quiet = cli.quiet;
     let debug = std::env::var("DX_DEBUG").map(|v| v == "1").unwrap_or(false);
-    
+
     StructuredLogger::with_settings(verbose, quiet, debug)
         .with_file_logging()
         .install();

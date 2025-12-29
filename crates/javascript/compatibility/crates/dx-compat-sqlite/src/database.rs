@@ -2,7 +2,7 @@
 //!
 //! High-performance SQLite wrapper targeting 200k+ operations/second.
 
-use crate::error::{SqliteError, SqliteResult};
+use crate::error::SqliteResult;
 use crate::statement::PreparedStatement;
 use lru::LruCache;
 use parking_lot::Mutex;
@@ -360,6 +360,7 @@ fn row_to_value(row: &Row, idx: usize) -> rusqlite::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::SqliteError;
 
     #[test]
     fn test_memory_database() {

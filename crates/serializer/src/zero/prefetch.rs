@@ -9,8 +9,7 @@
 pub const CACHE_LINE_SIZE: usize = 64;
 
 /// Prefetch hints for different access patterns
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PrefetchHint {
     /// Temporal data - keep in all cache levels (T0)
     /// Use for data that will be accessed multiple times
@@ -23,7 +22,6 @@ pub enum PrefetchHint {
     /// Use when you'll modify the data
     Exclusive,
 }
-
 
 /// Prefetch a memory location into CPU cache
 ///
@@ -368,9 +366,7 @@ mod tests {
             record_size,
             record_count,
             4,
-            |record_data, _idx| {
-                u64::from_le_bytes(record_data[0..8].try_into().unwrap())
-            },
+            |record_data, _idx| u64::from_le_bytes(record_data[0..8].try_into().unwrap()),
         );
 
         assert_eq!(results, vec![0, 1, 2, 3, 4]);

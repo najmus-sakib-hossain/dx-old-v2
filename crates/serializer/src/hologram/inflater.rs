@@ -167,10 +167,7 @@ impl Inflater {
 
         // Table row: >val|val|val
         if trimmed.starts_with('>') {
-            let values = trimmed[1..]
-                .split('|')
-                .map(|s| s.trim().to_string())
-                .collect();
+            let values = trimmed[1..].split('|').map(|s| s.trim().to_string()).collect();
             return DenseElement::TableRow { values };
         }
 
@@ -181,10 +178,8 @@ impl Inflater {
                     let key = trimmed[..at_idx].to_string();
                     let count_str = &trimmed[at_idx + 1..eq_idx];
                     let row_count = count_str.parse().unwrap_or(0);
-                    let columns = trimmed[eq_idx + 1..]
-                        .split('^')
-                        .map(|s| s.trim().to_string())
-                        .collect();
+                    let columns =
+                        trimmed[eq_idx + 1..].split('^').map(|s| s.trim().to_string()).collect();
 
                     return DenseElement::TableHeader {
                         key,
@@ -202,27 +197,21 @@ impl Inflater {
             // Skip if it's a table row (handled earlier)
             if arrow_idx == 0 {
                 // Already handled above, but just in case
-                let values = trimmed[1..]
-                    .split('|')
-                    .map(|s| s.trim().to_string())
-                    .collect();
+                let values = trimmed[1..].split('|').map(|s| s.trim().to_string()).collect();
                 return DenseElement::TableRow { values };
             }
-            
+
             let key_part = &trimmed[..arrow_idx];
             let items_part = &trimmed[arrow_idx + 1..];
-            
+
             // Check if there's a count: key@N>
             let key = if let Some(at_idx) = key_part.find('@') {
                 key_part[..at_idx].to_string()
             } else {
                 key_part.to_string()
             };
-            
-            let items = items_part
-                .split('|')
-                .map(|s| s.trim().to_string())
-                .collect();
+
+            let items = items_part.split('|').map(|s| s.trim().to_string()).collect();
 
             return DenseElement::Array {
                 key,
@@ -286,16 +275,14 @@ impl Inflater {
         let expanded_key = self.expand_full_key(key);
 
         // Expand field names
-        let expanded_fields: Vec<(String, String)> = fields
-            .iter()
-            .map(|(k, v)| (self.expand_full_key(k), v.clone()))
-            .collect();
+        let expanded_fields: Vec<(String, String)> =
+            fields.iter().map(|(k, v)| (self.expand_full_key(k), v.clone())).collect();
 
         // DX format: output each field as key.field : value
         if self.config.use_dx_format {
             let max_len = 20usize;
             let mut is_first = true;
-            
+
             for (name, value) in &expanded_fields {
                 let full_key = if is_first {
                     format!("{}.{}", expanded_key, name)
@@ -303,7 +290,7 @@ impl Inflater {
                     format!("^{}", name)
                 };
                 is_first = false;
-                
+
                 let padding = max_len.saturating_sub(full_key.len());
                 let pretty_value = self.inflate_value(value);
                 writeln!(output, "{}{} : {}", full_key, " ".repeat(padding), pretty_value).unwrap();
@@ -351,14 +338,13 @@ impl Inflater {
 
         // DX format: key > item | item | item (flat, single line)
         if self.config.use_dx_format {
-            let items_str: Vec<String> = items
-                .iter()
-                .map(|item| self.inflate_value(item))
-                .collect();
-            
+            let items_str: Vec<String> =
+                items.iter().map(|item| self.inflate_value(item)).collect();
+
             // Calculate padding for alignment (20 chars for key)
             let padding = 20usize.saturating_sub(expanded_key.len());
-            writeln!(output, "{}{} > {}", expanded_key, " ".repeat(padding), items_str.join(" | ")).unwrap();
+            writeln!(output, "{}{} > {}", expanded_key, " ".repeat(padding), items_str.join(" | "))
+                .unwrap();
             return;
         }
 
@@ -391,11 +377,11 @@ impl Inflater {
         if let Some(anchor) = comment {
             writeln!(output, "{}", anchor.to_human()).unwrap();
         }
-        
+
         // Expand abbreviated keys using mappings
         let expanded_key = self.expand_full_key(key);
         let pretty_value = self.inflate_value(value);
-        
+
         // Format with proper alignment (20 chars for key)
         let padding = 20usize.saturating_sub(expanded_key.len());
         writeln!(output, "{}{}: {}", expanded_key, " ".repeat(padding), pretty_value).unwrap();
@@ -405,14 +391,14 @@ impl Inflater {
     /// e.g., "c.n" → "context.name", "^v" → "^version"
     fn expand_full_key(&self, key: &str) -> String {
         let mappings = Mappings::get();
-        
+
         // Handle prefix inheritance (^key)
         let (prefix, rest) = if key.starts_with('^') {
             ("^", &key[1..])
         } else {
             ("", key)
         };
-        
+
         // Handle dotted keys: each part expanded independently
         let expanded = if rest.contains('.') {
             rest.split('.')
@@ -427,7 +413,7 @@ impl Inflater {
         } else {
             mappings.expand_key(rest)
         };
-        
+
         format!("{}{}", prefix, expanded)
     }
 
@@ -440,10 +426,8 @@ impl Inflater {
 
         // Expand abbreviated key and column names
         let expanded_key = self.expand_full_key(&ctx.key);
-        let expanded_columns: Vec<String> = ctx.columns
-            .iter()
-            .map(|c| self.expand_full_key(c))
-            .collect();
+        let expanded_columns: Vec<String> =
+            ctx.columns.iter().map(|c| self.expand_full_key(c)).collect();
 
         // Section header
         writeln!(

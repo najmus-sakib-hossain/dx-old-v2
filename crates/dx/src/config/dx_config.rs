@@ -258,10 +258,13 @@ impl DxConfig {
 
         toml::from_str(&content).map_err(|e| {
             // Extract line number from TOML error
-            let line = e.span().map(|s| {
-                // Count newlines up to the error position
-                content[..s.start].chars().filter(|&c| c == '\n').count() + 1
-            }).unwrap_or(1);
+            let line = e
+                .span()
+                .map(|s| {
+                    // Count newlines up to the error position
+                    content[..s.start].chars().filter(|&c| c == '\n').count() + 1
+                })
+                .unwrap_or(1);
 
             DxError::ConfigInvalid {
                 path: path.to_path_buf(),
@@ -366,16 +369,16 @@ impl DxConfig {
     /// Requirement 4.1: Validate all fields against expected types and ranges
     pub fn load_validated(path: &Path) -> Result<(Self, Vec<String>), DxError> {
         let config = Self::load(path)?;
-        
+
         // Validate fields
         config.validate()?;
-        
+
         // Check for unknown fields
         let content = fs::read_to_string(path).map_err(|e| DxError::Io {
             message: e.to_string(),
         })?;
         let unknown_fields = Self::check_unknown_fields(&content);
-        
+
         Ok((config, unknown_fields))
     }
 
@@ -408,7 +411,10 @@ impl DxConfig {
                 return Err(DxError::ConfigInvalid {
                     path: PathBuf::from("dx.toml"),
                     line: 0,
-                    message: format!("tools.media.quality must be between 1 and 100, got {}", media.quality),
+                    message: format!(
+                        "tools.media.quality must be between 1 and 100, got {}",
+                        media.quality
+                    ),
                 });
             }
         }
@@ -421,31 +427,54 @@ impl DxConfig {
     /// Requirement 4.3: Warn about unknown fields but continue loading
     pub fn check_unknown_fields(content: &str) -> Vec<String> {
         let known_fields: HashSet<&str> = [
-            "project", "project.name", "project.version", "project.description",
-            "build", "build.target", "build.minify", "build.sourcemap", "build.out_dir",
-            "dev", "dev.port", "dev.open", "dev.https",
-            "runtime", "runtime.jsx", "runtime.typescript",
-            "tools", "tools.style", "tools.media", "tools.font", "tools.icon",
-            "tools.style.preprocessor", "tools.style.modules", "tools.style.postcss_plugins",
-            "tools.media.quality", "tools.media.formats",
-            "tools.font.subset", "tools.font.ranges",
-            "tools.icon.sprite", "tools.icon.sizes",
-        ].into_iter().collect();
+            "project",
+            "project.name",
+            "project.version",
+            "project.description",
+            "build",
+            "build.target",
+            "build.minify",
+            "build.sourcemap",
+            "build.out_dir",
+            "dev",
+            "dev.port",
+            "dev.open",
+            "dev.https",
+            "runtime",
+            "runtime.jsx",
+            "runtime.typescript",
+            "tools",
+            "tools.style",
+            "tools.media",
+            "tools.font",
+            "tools.icon",
+            "tools.style.preprocessor",
+            "tools.style.modules",
+            "tools.style.postcss_plugins",
+            "tools.media.quality",
+            "tools.media.formats",
+            "tools.font.subset",
+            "tools.font.ranges",
+            "tools.icon.sprite",
+            "tools.icon.sizes",
+        ]
+        .into_iter()
+        .collect();
 
         let mut unknown = Vec::new();
-        
+
         // Simple parsing to find top-level and nested keys
         for line in content.lines() {
             let line = line.trim();
-            
+
             // Skip comments and empty lines
             if line.starts_with('#') || line.is_empty() {
                 continue;
             }
-            
+
             // Check for table headers [section] or [section.subsection]
             if line.starts_with('[') && line.ends_with(']') {
-                let section = &line[1..line.len()-1];
+                let section = &line[1..line.len() - 1];
                 if !known_fields.contains(section) {
                     unknown.push(format!("Unknown section: [{}]", section));
                 }
@@ -459,7 +488,7 @@ impl DxConfig {
                 }
             }
         }
-        
+
         unknown
     }
 
@@ -469,10 +498,10 @@ impl DxConfig {
     pub fn load_merged() -> Result<Self, DxError> {
         // Try to load global config
         let global_config = Self::load_global().ok();
-        
+
         // Try to load local config
         let local_config = Self::load_default().ok();
-        
+
         match (global_config, local_config) {
             (Some(global), Some(local)) => Ok(Self::merge(global, local)),
             (Some(global), None) => Ok(global),
@@ -488,7 +517,7 @@ impl DxConfig {
         let home = home::home_dir().ok_or_else(|| DxError::Io {
             message: "Could not determine home directory".to_string(),
         })?;
-        
+
         let global_path = home.join(".dx").join("config.toml");
         Self::load(&global_path)
     }
@@ -499,23 +528,47 @@ impl DxConfig {
     fn merge(global: Self, local: Self) -> Self {
         Self {
             project: ProjectConfig {
-                name: if local.project.name.is_empty() { global.project.name } else { local.project.name },
-                version: if local.project.version == default_version() { global.project.version } else { local.project.version },
+                name: if local.project.name.is_empty() {
+                    global.project.name
+                } else {
+                    local.project.name
+                },
+                version: if local.project.version == default_version() {
+                    global.project.version
+                } else {
+                    local.project.version
+                },
                 description: local.project.description.or(global.project.description),
             },
             build: BuildConfig {
-                target: if local.build.target == default_target() { global.build.target } else { local.build.target },
+                target: if local.build.target == default_target() {
+                    global.build.target
+                } else {
+                    local.build.target
+                },
                 minify: local.build.minify, // Always use local
                 sourcemap: local.build.sourcemap || global.build.sourcemap,
-                out_dir: if local.build.out_dir == default_out_dir() { global.build.out_dir } else { local.build.out_dir },
+                out_dir: if local.build.out_dir == default_out_dir() {
+                    global.build.out_dir
+                } else {
+                    local.build.out_dir
+                },
             },
             dev: DevConfig {
-                port: if local.dev.port == default_port() { global.dev.port } else { local.dev.port },
+                port: if local.dev.port == default_port() {
+                    global.dev.port
+                } else {
+                    local.dev.port
+                },
                 open: local.dev.open || global.dev.open,
                 https: local.dev.https || global.dev.https,
             },
             runtime: RuntimeConfig {
-                jsx: if local.runtime.jsx == default_jsx() { global.runtime.jsx } else { local.runtime.jsx },
+                jsx: if local.runtime.jsx == default_jsx() {
+                    global.runtime.jsx
+                } else {
+                    local.runtime.jsx
+                },
                 typescript: local.runtime.typescript,
             },
             tools: ToolsConfig {
@@ -550,11 +603,11 @@ impl DxConfig {
         let mut file = fs::File::create(&temp_path).map_err(|e| DxError::Io {
             message: format!("Failed to create temp file: {}", e),
         })?;
-        
+
         file.write_all(content.as_bytes()).map_err(|e| DxError::Io {
             message: format!("Failed to write temp file: {}", e),
         })?;
-        
+
         file.sync_all().map_err(|e| DxError::Io {
             message: format!("Failed to sync temp file: {}", e),
         })?;
@@ -1059,7 +1112,7 @@ port = {}
 
             let (_dir, path) = create_temp_config(&content);
             let result = DxConfig::load_validated(&path);
-            
+
             // Valid ports should load successfully
             prop_assert!(result.is_ok(), "Port {} should be valid", port);
         }
@@ -1076,7 +1129,7 @@ quality = {}
 
             let (_dir, path) = create_temp_config(&content);
             let result = DxConfig::load_validated(&path);
-            
+
             // Valid quality should load successfully
             prop_assert!(result.is_ok(), "Quality {} should be valid", quality);
         }
@@ -1093,7 +1146,7 @@ quality = {}
 
             let (_dir, path) = create_temp_config(&content);
             let result = DxConfig::load_validated(&path);
-            
+
             // Invalid quality should fail validation
             prop_assert!(result.is_err(), "Quality {} should be invalid", quality);
         }
@@ -1135,7 +1188,7 @@ name = "{}"
             // Check backup exists and contains original
             let backup_path = path.with_extension("toml.bak");
             prop_assert!(backup_path.exists(), "Backup should exist");
-            
+
             let backup_content = fs::read_to_string(&backup_path).unwrap();
             prop_assert!(backup_content.contains(&original_name), "Backup should contain original name");
 
@@ -1171,7 +1224,7 @@ name = "{}"
 
             // Invalidate cache and modify file
             DxConfig::invalidate_cache(&path);
-            
+
             let content2 = format!(r#"
 [project]
 name = "{}"

@@ -45,25 +45,25 @@ impl Violation {
             fix: None,
         }
     }
-    
+
     /// Add file location to the violation
     pub fn with_file(mut self, file: impl Into<PathBuf>) -> Self {
         self.file = Some(file.into());
         self
     }
-    
+
     /// Add line number to the violation
     pub fn with_line(mut self, line: usize) -> Self {
         self.line = Some(line);
         self
     }
-    
+
     /// Add a fix suggestion
     pub fn with_fix(mut self, fix: Fix) -> Self {
         self.fix = Some(fix);
         self
     }
-    
+
     /// Check if this violation can be auto-fixed
     pub fn is_auto_fixable(&self) -> bool {
         self.fix.as_ref().map(|f| f.auto_fixable).unwrap_or(false)
@@ -100,7 +100,7 @@ impl ViolationCategory {
             ViolationCategory::Dependency,
         ]
     }
-    
+
     /// Get display name for the category
     pub fn display_name(&self) -> &'static str {
         match self {
@@ -135,7 +135,7 @@ impl Severity {
             Severity::Error => "Error",
         }
     }
-    
+
     /// Get ANSI color code for terminal output
     pub fn color(&self) -> &'static str {
         match self {
@@ -166,7 +166,7 @@ impl Fix {
             changes: Vec::new(),
         }
     }
-    
+
     /// Add a file change to the fix
     pub fn with_change(mut self, change: FileChange) -> Self {
         self.changes.push(change);
@@ -223,25 +223,20 @@ impl ValidationReport {
     pub fn from_violations(violations: Vec<Violation>, total_crates: usize) -> Self {
         let mut by_crate: HashMap<String, Vec<Violation>> = HashMap::new();
         let mut by_category: HashMap<ViolationCategory, Vec<Violation>> = HashMap::new();
-        
+
         for violation in &violations {
             by_crate
                 .entry(violation.crate_name.clone())
                 .or_default()
                 .push(violation.clone());
-            by_category
-                .entry(violation.category)
-                .or_default()
-                .push(violation.clone());
+            by_category.entry(violation.category).or_default().push(violation.clone());
         }
-        
+
         let compliant_crates = total_crates - by_crate.len();
-        let critical_violations = violations
-            .iter()
-            .filter(|v| v.severity == Severity::Error)
-            .count();
+        let critical_violations =
+            violations.iter().filter(|v| v.severity == Severity::Error).count();
         let auto_fixable = violations.iter().filter(|v| v.is_auto_fixable()).count();
-        
+
         let summary = ReportSummary {
             total_crates,
             compliant_crates,
@@ -249,7 +244,7 @@ impl ValidationReport {
             critical_violations,
             auto_fixable,
         };
-        
+
         Self {
             summary,
             violations,
@@ -257,12 +252,12 @@ impl ValidationReport {
             by_category,
         }
     }
-    
+
     /// Check if the report has any errors
     pub fn has_errors(&self) -> bool {
         self.summary.critical_violations > 0
     }
-    
+
     /// Check if all crates are compliant
     pub fn is_compliant(&self) -> bool {
         self.summary.total_violations == 0
@@ -310,7 +305,7 @@ mod tests {
         )
         .with_file("Cargo.toml")
         .with_line(5);
-        
+
         assert_eq!(violation.id, "metadata-001");
         assert_eq!(violation.crate_name, "test-crate");
         assert_eq!(violation.category, ViolationCategory::Metadata);
@@ -322,13 +317,31 @@ mod tests {
     #[test]
     fn test_report_from_violations() {
         let violations = vec![
-            Violation::new("m-001", "crate-a", ViolationCategory::Metadata, Severity::Error, "Error 1"),
-            Violation::new("m-002", "crate-a", ViolationCategory::Naming, Severity::Warning, "Warning 1"),
-            Violation::new("m-003", "crate-b", ViolationCategory::Metadata, Severity::Error, "Error 2"),
+            Violation::new(
+                "m-001",
+                "crate-a",
+                ViolationCategory::Metadata,
+                Severity::Error,
+                "Error 1",
+            ),
+            Violation::new(
+                "m-002",
+                "crate-a",
+                ViolationCategory::Naming,
+                Severity::Warning,
+                "Warning 1",
+            ),
+            Violation::new(
+                "m-003",
+                "crate-b",
+                ViolationCategory::Metadata,
+                Severity::Error,
+                "Error 2",
+            ),
         ];
-        
+
         let report = ValidationReport::from_violations(violations, 5);
-        
+
         assert_eq!(report.summary.total_crates, 5);
         assert_eq!(report.summary.compliant_crates, 3); // 5 - 2 crates with violations
         assert_eq!(report.summary.total_violations, 3);
@@ -339,15 +352,14 @@ mod tests {
 
     #[test]
     fn test_fix_auto_fixable() {
-        let fix = Fix::new("Add version.workspace = true", true)
-            .with_change(FileChange::new(
-                "Cargo.toml",
-                ChangeOperation::Modify {
-                    old: "version = \"0.1.0\"".to_string(),
-                    new: "version.workspace = true".to_string(),
-                },
-            ));
-        
+        let fix = Fix::new("Add version.workspace = true", true).with_change(FileChange::new(
+            "Cargo.toml",
+            ChangeOperation::Modify {
+                old: "version = \"0.1.0\"".to_string(),
+                new: "version.workspace = true".to_string(),
+            },
+        ));
+
         let violation = Violation::new(
             "m-001",
             "test",
@@ -356,7 +368,7 @@ mod tests {
             "Missing workspace inheritance",
         )
         .with_fix(fix);
-        
+
         assert!(violation.is_auto_fixable());
     }
 }

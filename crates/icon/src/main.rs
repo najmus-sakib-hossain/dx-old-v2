@@ -1,4 +1,4 @@
-use dx_icon::{converters::iconsets::IconSetJson, SvglReader};
+use dx_icon::{SvglReader, converters::iconsets::IconSetJson};
 use std::path::PathBuf;
 
 fn main() {

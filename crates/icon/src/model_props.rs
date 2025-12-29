@@ -3,13 +3,12 @@
 //! **Feature: dx-icon-production, Property 1: DX Format Round-Trip Consistency**
 //! **Validates: Requirements 2.1, 2.2, 5.4**
 
+use crate::model::{Author, Icon, IconRegistry, IconSet, IconSetInfo, License, RegistryEntry};
 use proptest::prelude::*;
-use crate::model::{Author, Icon, IconSet, IconSetInfo, License, RegistryEntry, IconRegistry};
 
 /// Strategy for generating valid icon IDs (alphanumeric with hyphens)
 fn icon_id_strategy() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9-]{0,30}[a-z0-9]?"
-        .prop_filter("ID must not be empty", |s| !s.is_empty())
+    "[a-z][a-z0-9-]{0,30}[a-z0-9]?".prop_filter("ID must not be empty", |s| !s.is_empty())
 }
 
 /// Strategy for generating SVG body content
@@ -24,10 +23,7 @@ fn svg_body_strategy() -> impl Strategy<Value = String> {
 
 /// Strategy for generating Author
 fn author_strategy() -> impl Strategy<Value = Author> {
-    (
-        "[A-Za-z ]{1,30}",
-        prop::option::of("https://[a-z]{3,10}\\.[a-z]{2,4}"),
-    )
+    ("[A-Za-z ]{1,30}", prop::option::of("https://[a-z]{3,10}\\.[a-z]{2,4}"))
         .prop_map(|(name, url)| Author { name, url })
 }
 
@@ -100,7 +96,11 @@ fn icon_set_strategy() -> impl Strategy<Value = IconSet> {
     )
         .prop_map(|(prefix, mut info, icons)| {
             info.total = icons.len() as u32;
-            IconSet { prefix, info, icons }
+            IconSet {
+                prefix,
+                info,
+                icons,
+            }
         })
 }
 

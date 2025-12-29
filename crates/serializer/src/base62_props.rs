@@ -32,7 +32,7 @@ mod property_tests {
         fn prop_base62_efficiency_for_large_numbers(n in 1000u64..1_000_000u64) {
             let base62 = encode_base62(n);
             let decimal = n.to_string();
-            
+
             // Base62 should be shorter or equal for numbers >= 62
             prop_assert!(
                 base62.len() <= decimal.len(),
@@ -75,10 +75,10 @@ mod property_tests {
         #[test]
         fn prop_base62_length_logarithmic(n in 62u64..u64::MAX / 2) {
             let encoded = encode_base62(n);
-            
+
             // Expected length is ceil(log62(n))
             let expected_len = ((n as f64).log(62.0).ceil()) as usize;
-            
+
             // Allow for rounding differences
             prop_assert!(
                 encoded.len() >= expected_len.saturating_sub(1) && encoded.len() <= expected_len + 1,
@@ -106,9 +106,9 @@ mod property_tests {
     fn test_base62_efficiency_examples() {
         // Test specific examples from requirements
         let cases = vec![
-            (320u64, "5A", 2),    // 320 -> 5A (2 chars vs 3 decimal)
-            (540u64, "8i", 2),    // 540 -> 8i (2 chars vs 3 decimal)
-            (10000u64, "2bI", 3), // 10000 -> 2bI (3 chars vs 5 decimal)
+            (320u64, "5A", 2),      // 320 -> 5A (2 chars vs 3 decimal)
+            (540u64, "8i", 2),      // 540 -> 8i (2 chars vs 3 decimal)
+            (10000u64, "2bI", 3),   // 10000 -> 2bI (3 chars vs 5 decimal)
             (999999u64, "4c91", 4), // 999999 -> 4c91 (4 chars vs 6 decimal)
         ];
 
@@ -153,7 +153,11 @@ mod property_tests {
             let savings = 1.0 - (total_base62_len as f64 / total_decimal_len as f64);
             println!(
                 "Range {}-{}: {:.1}% savings ({} vs {} chars)",
-                start, end, savings * 100.0, total_base62_len, total_decimal_len
+                start,
+                end,
+                savings * 100.0,
+                total_base62_len,
+                total_decimal_len
             );
 
             // Base62 should provide at least 20% savings for 4+ digit numbers

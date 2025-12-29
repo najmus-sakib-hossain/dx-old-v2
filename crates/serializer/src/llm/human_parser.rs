@@ -53,7 +53,6 @@ pub struct HumanParser {
     abbrev: AbbrevDict,
 }
 
-
 impl HumanParser {
     /// Create a new parser
     pub fn new() -> Self {
@@ -72,7 +71,10 @@ impl HumanParser {
             let line = lines[i].trim();
 
             // Skip empty lines and comment headers (═══)
-            if line.is_empty() || line.starts_with("# ═") || line.starts_with("#") && !line.starts_with("[") {
+            if line.is_empty()
+                || line.starts_with("# ═")
+                || line.starts_with("#") && !line.starts_with("[")
+            {
                 i += 1;
                 continue;
             }
@@ -94,7 +96,8 @@ impl HumanParser {
                     _ => {
                         // Data section
                         let section_id = self.section_name_to_id(&section_name);
-                        let (section, consumed) = self.parse_data_section(&lines[i..], &section_name)?;
+                        let (section, consumed) =
+                            self.parse_data_section(&lines[i..], &section_name)?;
                         doc.sections.insert(section_id, section);
                         i += consumed;
                     }
@@ -185,7 +188,6 @@ impl HumanParser {
         Ok((refs, consumed))
     }
 
-
     /// Parse key-value pair: key = "value" or key = value
     fn parse_key_value(&self, line: &str) -> Result<Option<(String, DxLlmValue)>, HumanParseError> {
         let line = line.trim();
@@ -243,10 +245,8 @@ impl HumanParser {
             if inner.is_empty() {
                 return Ok(DxLlmValue::Arr(vec![]));
             }
-            let items: Result<Vec<DxLlmValue>, _> = inner
-                .split(',')
-                .map(|item| self.parse_config_value(item.trim()))
-                .collect();
+            let items: Result<Vec<DxLlmValue>, _> =
+                inner.split(',').map(|item| self.parse_config_value(item.trim())).collect();
             return Ok(DxLlmValue::Arr(items?));
         }
 
@@ -257,10 +257,8 @@ impl HumanParser {
 
         // V2: Comma-separated array without brackets (e.g., "frontend/www, frontend/mobile")
         if s.contains(", ") && !s.starts_with('"') {
-            let items: Vec<DxLlmValue> = s
-                .split(", ")
-                .map(|item| DxLlmValue::Str(item.trim().to_string()))
-                .collect();
+            let items: Vec<DxLlmValue> =
+                s.split(", ").map(|item| DxLlmValue::Str(item.trim().to_string())).collect();
             if items.len() > 1 {
                 return Ok(DxLlmValue::Arr(items));
             }
@@ -317,7 +315,8 @@ impl HumanParser {
             if in_table {
                 table_lines.push(trimmed);
                 // Detect table end
-                if trimmed.starts_with('└') || (trimmed.starts_with('+') && table_lines.len() > 2) {
+                if trimmed.starts_with('└') || (trimmed.starts_with('+') && table_lines.len() > 2)
+                {
                     break;
                 }
             }
@@ -327,13 +326,8 @@ impl HumanParser {
         Ok((section, consumed))
     }
 
-
     /// Parse Unicode or ASCII table
-    fn parse_table(
-        &self,
-        lines: &[&str],
-        context: &str,
-    ) -> Result<DxSection, HumanParseError> {
+    fn parse_table(&self, lines: &[&str], context: &str) -> Result<DxSection, HumanParseError> {
         if lines.is_empty() {
             return Ok(DxSection::new(vec![]));
         }
@@ -384,21 +378,17 @@ impl HumanParser {
 
             // Parse row with │ separators
             if line.starts_with('│') && line.ends_with('│') {
-                let cells: Vec<&str> = line[3..line.len() - 3]
-                    .split('│')
-                    .map(|s| s.trim())
-                    .collect();
+                let cells: Vec<&str> =
+                    line[3..line.len() - 3].split('│').map(|s| s.trim()).collect();
 
                 if !header_found {
                     // This is the header row
-                    schema = cells
-                        .iter()
-                        .map(|col| self.abbrev.compress(col))
-                        .collect();
+                    schema = cells.iter().map(|col| self.abbrev.compress(col)).collect();
                     header_found = true;
                 } else if separator_found {
                     // Check if this is a continuation row (first cell is empty or has ↓)
-                    let is_continuation = cells.first()
+                    let is_continuation = cells
+                        .first()
                         .map(|c| c.is_empty() || *c == "↓" || c.trim().is_empty())
                         .unwrap_or(false);
 
@@ -416,10 +406,8 @@ impl HumanParser {
                     } else {
                         // Finalize previous row if exists
                         if let Some(prev_cells) = current_row_cells.take() {
-                            let row: Vec<DxLlmValue> = prev_cells
-                                .iter()
-                                .map(|cell| self.parse_cell_value(cell))
-                                .collect();
+                            let row: Vec<DxLlmValue> =
+                                prev_cells.iter().map(|cell| self.parse_cell_value(cell)).collect();
                             rows.push(row);
                         }
                         // Start new row
@@ -431,10 +419,8 @@ impl HumanParser {
 
         // Finalize last row
         if let Some(last_cells) = current_row_cells {
-            let row: Vec<DxLlmValue> = last_cells
-                .iter()
-                .map(|cell| self.parse_cell_value(cell))
-                .collect();
+            let row: Vec<DxLlmValue> =
+                last_cells.iter().map(|cell| self.parse_cell_value(cell)).collect();
             rows.push(row);
         }
 
@@ -463,22 +449,15 @@ impl HumanParser {
 
             // Parse row with | separators
             if line.starts_with('|') && line.ends_with('|') {
-                let cells: Vec<&str> = line[1..line.len() - 1]
-                    .split('|')
-                    .map(|s| s.trim())
-                    .collect();
+                let cells: Vec<&str> =
+                    line[1..line.len() - 1].split('|').map(|s| s.trim()).collect();
 
                 if !header_found {
-                    schema = cells
-                        .iter()
-                        .map(|col| self.abbrev.compress(col))
-                        .collect();
+                    schema = cells.iter().map(|col| self.abbrev.compress(col)).collect();
                     header_found = true;
                 } else if separator_count >= 2 {
-                    let row: Vec<DxLlmValue> = cells
-                        .iter()
-                        .map(|cell| self.parse_cell_value(cell))
-                        .collect();
+                    let row: Vec<DxLlmValue> =
+                        cells.iter().map(|cell| self.parse_cell_value(cell)).collect();
                     rows.push(row);
                 }
             }
@@ -509,22 +488,15 @@ impl HumanParser {
 
             // Parse row with | separators
             if line.starts_with('|') && line.ends_with('|') {
-                let cells: Vec<&str> = line[1..line.len() - 1]
-                    .split('|')
-                    .map(|s| s.trim())
-                    .collect();
+                let cells: Vec<&str> =
+                    line[1..line.len() - 1].split('|').map(|s| s.trim()).collect();
 
                 if !header_found {
-                    schema = cells
-                        .iter()
-                        .map(|col| self.abbrev.compress(col))
-                        .collect();
+                    schema = cells.iter().map(|col| self.abbrev.compress(col)).collect();
                     header_found = true;
                 } else if separator_found {
-                    let row: Vec<DxLlmValue> = cells
-                        .iter()
-                        .map(|cell| self.parse_cell_value(cell))
-                        .collect();
+                    let row: Vec<DxLlmValue> =
+                        cells.iter().map(|cell| self.parse_cell_value(cell)).collect();
                     rows.push(row);
                 }
             }
@@ -532,7 +504,6 @@ impl HumanParser {
 
         Ok((schema, rows))
     }
-
 
     /// Parse table cell value
     ///
@@ -564,10 +535,8 @@ impl HumanParser {
             if inner.is_empty() {
                 return DxLlmValue::Arr(vec![]);
             }
-            let items: Vec<DxLlmValue> = inner
-                .split(',')
-                .map(|item| self.parse_cell_value(item.trim()))
-                .collect();
+            let items: Vec<DxLlmValue> =
+                inner.split(',').map(|item| self.parse_cell_value(item.trim())).collect();
             return DxLlmValue::Arr(items);
         }
 
@@ -680,7 +649,7 @@ mod tests {
     #[test]
     fn test_parse_cell_values() {
         let parser = HumanParser::new();
-        
+
         assert_eq!(parser.parse_cell_value("✓"), DxLlmValue::Bool(true));
         assert_eq!(parser.parse_cell_value("✗"), DxLlmValue::Bool(false));
         assert_eq!(parser.parse_cell_value("—"), DxLlmValue::Null);
@@ -702,16 +671,16 @@ mod tests {
 "#;
         let doc = parser.parse(input).unwrap();
         assert!(doc.sections.contains_key(&'d'));
-        
+
         let section = doc.sections.get(&'d').unwrap();
         assert_eq!(section.schema, vec!["id", "nm", "ac"]);
         assert_eq!(section.rows.len(), 2);
-        
+
         // First row
         assert_eq!(section.rows[0][0].as_num(), Some(1.0));
         assert_eq!(section.rows[0][1].as_str(), Some("Alpha"));
         assert_eq!(section.rows[0][2].as_bool(), Some(true));
-        
+
         // Second row
         assert_eq!(section.rows[1][0].as_num(), Some(2.0));
         assert_eq!(section.rows[1][1].as_str(), Some("Beta"));
@@ -730,7 +699,7 @@ mod tests {
 "#;
         let doc = parser.parse(input).unwrap();
         assert!(doc.sections.contains_key(&'d'));
-        
+
         let section = doc.sections.get(&'d').unwrap();
         assert_eq!(section.rows.len(), 2);
     }
@@ -768,7 +737,7 @@ mod tests {
     Total: 1 rows
 "#;
         let doc = parser.parse(input).unwrap();
-        
+
         assert!(!doc.context.is_empty());
         assert!(!doc.refs.is_empty());
         assert!(!doc.sections.is_empty());
@@ -799,7 +768,7 @@ mod tests {
 workspace = frontend/www, frontend/mobile
 "#;
         let doc = parser.parse(input).unwrap();
-        
+
         let ws = doc.context.get("ws").unwrap();
         if let DxLlmValue::Arr(items) = ws {
             assert_eq!(items.len(), 2);
@@ -823,7 +792,7 @@ workspace = frontend/www, frontend/mobile
 "#;
         let doc = parser.parse(input).unwrap();
         assert!(doc.sections.contains_key(&'f'));
-        
+
         let section = doc.sections.get(&'f').unwrap();
         assert_eq!(section.rows.len(), 1);
     }
@@ -845,7 +814,7 @@ version = "1.0"
 └─────┴───────┘
 "#;
         let doc = parser.parse(input).unwrap();
-        
+
         assert_eq!(doc.context.get("nm").unwrap().as_str(), Some("Test"));
         assert!(doc.sections.contains_key(&'f'));
     }
@@ -865,14 +834,14 @@ version = "1.0"
 └─────┴────────────┘
 "#;
         let doc = parser.parse(input).unwrap();
-        
+
         let section = doc.sections.get(&'d').unwrap();
         assert_eq!(section.rows.len(), 2);
-        
+
         // First row should have combined description
         let desc1 = section.rows[0][1].as_str().unwrap();
         assert!(desc1.contains("This is a") && desc1.contains("long desc"));
-        
+
         // Second row
         assert_eq!(section.rows[1][1].as_str(), Some("Short"));
     }

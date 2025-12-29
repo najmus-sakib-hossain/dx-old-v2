@@ -164,10 +164,7 @@ impl<'a> DxZeroBuilder<'a> {
     #[inline]
     pub fn write_array<T: Copy>(&mut self, slot_offset: usize, values: &[T]) {
         let bytes = unsafe {
-            std::slice::from_raw_parts(
-                values.as_ptr() as *const u8,
-                std::mem::size_of_val(values),
-            )
+            std::slice::from_raw_parts(values.as_ptr() as *const u8, std::mem::size_of_val(values))
         };
         self.write_bytes(slot_offset, bytes);
     }

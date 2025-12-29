@@ -8,7 +8,7 @@
 //!
 //! **Feature: production-readiness**
 
-use dx_js_runtime::runtime::async_runtime::{EventLoop, Promise, PromiseAPI, PromiseState};
+use dx_js_runtime::runtime::async_runtime::{EventLoop, Promise, PromiseAPI};
 use dx_js_runtime::value::Value;
 use proptest::prelude::*;
 use std::time::Duration;

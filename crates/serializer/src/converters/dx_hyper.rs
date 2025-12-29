@@ -813,12 +813,14 @@ mod tests {
 
         let encoded = encode_hyper(&value, true);
         println!("Compressed: {}", encoded);
-        
+
         // When compression is enabled, field names are shortened
         // The legend is only added when there are compressed field names
         // With 2 fields, we should see the compressed output
         assert!(encoded.len() < 50);
         // Either has legend or has the compressed field names
-        assert!(encoded.contains("$LEGEND:") || encoded.contains("a:") || encoded.contains("Alice"));
+        assert!(
+            encoded.contains("$LEGEND:") || encoded.contains("a:") || encoded.contains("Alice")
+        );
     }
 }

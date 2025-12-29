@@ -69,7 +69,6 @@ pub struct DxmParser<'a> {
     depth: usize,
 }
 
-
 impl<'a> DxmParser<'a> {
     /// Create a new parser for the given input.
     pub fn new(input: &'a str) -> ParseResult<Self> {
@@ -198,7 +197,6 @@ impl<'a> DxmParser<'a> {
         self.parse_paragraph().map(Some)
     }
 
-
     // ========================================================================
     // Header Parsing
     // ========================================================================
@@ -269,17 +267,19 @@ impl<'a> DxmParser<'a> {
                     nodes.push(InlineNode::Text(std::mem::take(&mut current_text)));
                 }
                 i += 1;
-                let key: String = chars[i..].iter()
-                    .take_while(|c| c.is_alphanumeric() || **c == '_')
-                    .collect();
+                let key: String =
+                    chars[i..].iter().take_while(|c| c.is_alphanumeric() || **c == '_').collect();
                 i += key.len();
-                
+
                 if !self.refs.contains(&key) {
-                    self.errors.push(ParseErrorKind::UndefinedReference {
-                        key: key.clone(),
-                        line: self.line,
-                        defined_refs: self.refs.keys().map(|s| s.to_string()).collect(),
-                    }.into_parse_error());
+                    self.errors.push(
+                        ParseErrorKind::UndefinedReference {
+                            key: key.clone(),
+                            line: self.line,
+                            defined_refs: self.refs.keys().map(|s| s.to_string()).collect(),
+                        }
+                        .into_parse_error(),
+                    );
                 }
                 nodes.push(InlineNode::Reference(key));
                 continue;
@@ -299,10 +299,10 @@ impl<'a> DxmParser<'a> {
             // Look for patterns like "word!" "word/" "word~" "word@"
             if matches!(c, '!' | '/' | '~' | '@') && !current_text.is_empty() {
                 // Check if this is a style marker (followed by space, punctuation, or end)
-                let is_style_end = i + 1 >= chars.len() 
-                    || chars[i + 1].is_whitespace() 
+                let is_style_end = i + 1 >= chars.len()
+                    || chars[i + 1].is_whitespace()
                     || chars[i + 1].is_ascii_punctuation();
-                
+
                 if is_style_end {
                     let styled_text = std::mem::take(&mut current_text);
                     let inner = vec![InlineNode::Text(styled_text)];
@@ -310,10 +310,19 @@ impl<'a> DxmParser<'a> {
                         '!' => InlineNode::Bold(inner),
                         '/' => InlineNode::Italic(inner),
                         '~' => InlineNode::Strikethrough(inner),
-                        '@' => InlineNode::Code(inner.into_iter()
-                            .filter_map(|n| if let InlineNode::Text(t) = n { Some(t) } else { None })
-                            .collect::<Vec<_>>()
-                            .join("")),
+                        '@' => InlineNode::Code(
+                            inner
+                                .into_iter()
+                                .filter_map(|n| {
+                                    if let InlineNode::Text(t) = n {
+                                        Some(t)
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect::<Vec<_>>()
+                                .join(""),
+                        ),
                         _ => unreachable!(),
                     };
                     nodes.push(node);
@@ -333,7 +342,6 @@ impl<'a> DxmParser<'a> {
         Ok(nodes)
     }
 
-
     // ========================================================================
     // Code Block Parsing
     // ========================================================================
@@ -345,7 +353,11 @@ impl<'a> DxmParser<'a> {
 
         // Read language (until newline or whitespace)
         let language = self.read_until_any(&[b'\n', b' ', b'\t']);
-        let language = if language.is_empty() { None } else { Some(language) };
+        let language = if language.is_empty() {
+            None
+        } else {
+            Some(language)
+        };
 
         // Skip to end of line
         self.skip_to_newline();
@@ -414,7 +426,7 @@ impl<'a> DxmParser<'a> {
             if self.peek() == Some(b'\n') || self.peek() == Some(b'\r') {
                 break;
             }
-            
+
             // Check for block markers that aren't table rows
             // Table rows contain | separators, so we peek ahead to check
             if self.is_at_non_table_block_boundary() {
@@ -426,17 +438,18 @@ impl<'a> DxmParser<'a> {
                 break;
             }
 
-            let cells: Vec<CellValue> = line
-                .split('|')
-                .map(|s| CellValue::Text(s.trim().to_string()))
-                .collect();
+            let cells: Vec<CellValue> =
+                line.split('|').map(|s| CellValue::Text(s.trim().to_string())).collect();
 
             if cells.len() != expected_cols {
-                self.errors.push(ParseErrorKind::TableColumnMismatch {
-                    expected: expected_cols,
-                    actual: cells.len(),
-                    line: self.line,
-                }.into_parse_error());
+                self.errors.push(
+                    ParseErrorKind::TableColumnMismatch {
+                        expected: expected_cols,
+                        actual: cells.len(),
+                        line: self.line,
+                    }
+                    .into_parse_error(),
+                );
             }
 
             rows.push(cells);
@@ -452,9 +465,9 @@ impl<'a> DxmParser<'a> {
         if self.is_eof() {
             return true;
         }
-        
+
         let b = self.peek().unwrap_or(0);
-        
+
         // Header check: N| where N is 1-6
         // But we need to distinguish from table rows which have multiple |
         if b >= b'1' && b <= b'6' {
@@ -473,7 +486,7 @@ impl<'a> DxmParser<'a> {
                 return true;
             }
         }
-        
+
         // Other block markers
         matches!(b, b'#' | b'@' | b'-')
     }
@@ -483,20 +496,19 @@ impl<'a> DxmParser<'a> {
         if self.is_eof() {
             return true;
         }
-        
+
         let b = self.peek().unwrap_or(0);
-        
+
         // Header
         if b >= b'1' && b <= b'6' {
             if self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
                 return true;
             }
         }
-        
+
         // Other block markers (including * for unordered lists)
         matches!(b, b'#' | b'@' | b'-' | b'*')
     }
-
 
     // ========================================================================
     // Semantic Block Parsing
@@ -582,7 +594,7 @@ impl<'a> DxmParser<'a> {
                     self.advance();
                 }
                 self.advance(); // skip .
-                
+
                 let content_str = self.read_line();
                 let content = self.parse_inline_content(&content_str)?;
 
@@ -597,7 +609,7 @@ impl<'a> DxmParser<'a> {
                 self.advance(); // skip *
 
                 let content_str = self.read_line();
-                
+
                 // Check if this is compressed notation (comma-separated items on one line)
                 // Only use compressed notation if there's no newline after the first item
                 if !content_str.is_empty() && !items.is_empty() {
@@ -607,7 +619,10 @@ impl<'a> DxmParser<'a> {
                         content,
                         nested: None,
                     });
-                } else if !content_str.is_empty() && content_str.contains(',') && !content_str.contains(' ') {
+                } else if !content_str.is_empty()
+                    && content_str.contains(',')
+                    && !content_str.contains(' ')
+                {
                     // Compressed notation: *a,b,c (no spaces, comma-separated)
                     for item_str in content_str.split(',') {
                         let content = self.parse_inline_content(item_str)?;
@@ -652,7 +667,6 @@ impl<'a> DxmParser<'a> {
 
         Ok(DxmNode::Paragraph(content))
     }
-
 
     // ========================================================================
     // Low-level Scanner Methods
@@ -768,7 +782,6 @@ impl<'a> DxmParser<'a> {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -917,7 +930,8 @@ mod tests {
         assert_eq!(doc.refs.get("doc"), Some(&"https://docs.example.com".to_string()));
 
         if let DxmNode::Paragraph(inlines) = &doc.nodes[0] {
-            let has_ref = inlines.iter().any(|n| matches!(n, InlineNode::Reference(k) if k == "doc"));
+            let has_ref =
+                inlines.iter().any(|n| matches!(n, InlineNode::Reference(k) if k == "doc"));
             assert!(has_ref, "Should contain reference to 'doc'");
         } else {
             panic!("Expected paragraph");
@@ -947,7 +961,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -955,7 +968,8 @@ mod prop_tests {
 
     // Strategy for generating valid header content (no special chars that would break parsing)
     fn header_content_strategy() -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9 ]{1,50}".prop_map(|s| s.trim().to_string())
+        "[a-zA-Z0-9 ]{1,50}"
+            .prop_map(|s| s.trim().to_string())
             .prop_filter("non-empty", |s| !s.is_empty())
     }
 
@@ -1031,7 +1045,6 @@ mod prop_tests {
         }
     }
 }
-
 
 #[cfg(test)]
 mod prop_tests_inline {
@@ -1116,7 +1129,6 @@ mod prop_tests_inline {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests_table {
     use super::*;
@@ -1129,7 +1141,8 @@ mod prop_tests_table {
 
     // Strategy for generating cell values
     fn cell_value_strategy() -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9 ]{1,20}".prop_map(|s| s.trim().to_string())
+        "[a-zA-Z0-9 ]{1,20}"
+            .prop_map(|s| s.trim().to_string())
             .prop_filter("non-empty", |s| !s.is_empty())
     }
 
@@ -1214,7 +1227,6 @@ mod prop_tests_table {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests_semantic {
     use super::*;
@@ -1222,7 +1234,8 @@ mod prop_tests_semantic {
 
     // Strategy for generating semantic block content
     fn content_strategy() -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9 ]{1,50}".prop_map(|s| s.trim().to_string())
+        "[a-zA-Z0-9 ]{1,50}"
+            .prop_map(|s| s.trim().to_string())
             .prop_filter("non-empty", |s| !s.is_empty())
     }
 
@@ -1300,7 +1313,6 @@ mod prop_tests_semantic {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests_errors {
     use super::*;
@@ -1359,7 +1371,6 @@ mod prop_tests_errors {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests_utf8 {
     use super::*;
@@ -1375,9 +1386,7 @@ mod prop_tests_utf8 {
     /// Strategy for generating invalid UTF-8 byte sequences
     fn invalid_utf8_bytes_strategy() -> impl Strategy<Value = Vec<u8>> {
         prop::collection::vec(prop::num::u8::ANY, 1..50)
-            .prop_filter("must be invalid UTF-8", |bytes| {
-                std::str::from_utf8(bytes).is_err()
-            })
+            .prop_filter("must be invalid UTF-8", |bytes| std::str::from_utf8(bytes).is_err())
     }
 
     proptest! {
@@ -1391,7 +1400,7 @@ mod prop_tests_utf8 {
             // Valid UTF-8 should be accepted
             let input = format!("1|{}", content);
             let result = DxmParser::parse(&input);
-            
+
             // Should not fail due to UTF-8 issues
             // (may fail for other reasons like special chars, but not UTF-8)
             if let Err(err) = &result {
@@ -1422,9 +1431,9 @@ mod prop_tests_utf8 {
             for sample in unicode_samples {
                 let input = format!("{}|{}", level, sample);
                 let result = DxmParser::parse(&input);
-                
+
                 prop_assert!(result.is_ok(), "Should parse Unicode content: {}", sample);
-                
+
                 if let Ok(doc) = result {
                     if let Some(DxmNode::Header(header)) = doc.nodes.first() {
                         let text: String = header.content.iter()
@@ -1459,7 +1468,7 @@ mod prop_tests_utf8 {
                 let content = format!("{}{}{}", prefix, ch, suffix);
                 let input = format!("1|{}", content);
                 let result = DxmParser::parse(&input);
-                
+
                 prop_assert!(
                     result.is_ok(),
                     "Should handle multi-byte char {:?} (U+{:04X})",
@@ -1475,11 +1484,11 @@ mod prop_tests_utf8 {
         // Test that we handle invalid UTF-8 gracefully
         // Since DxmParser::parse takes &str, invalid UTF-8 can't be passed directly
         // This test verifies the design is correct - Rust's type system prevents invalid UTF-8
-        
+
         let invalid_bytes: Vec<u8> = vec![0xFF, 0xFE, 0x00, 0x01];
         let result = std::str::from_utf8(&invalid_bytes);
         assert!(result.is_err(), "Invalid UTF-8 bytes should fail conversion");
-        
+
         // Valid UTF-8 should work
         let valid_bytes: Vec<u8> = "Hello 世界".as_bytes().to_vec();
         let result = std::str::from_utf8(&valid_bytes);

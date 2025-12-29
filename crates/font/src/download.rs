@@ -11,11 +11,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::fs::{self, File};
 use tokio::io::AsyncWriteExt;
-use tracing::{info_span, instrument, Instrument};
+use tracing::{Instrument, info_span, instrument};
 
 use crate::error::{FontError, FontResult};
 use crate::models::{DownloadOptions, FontProvider};
-use crate::providers::{create_http_client, ProviderRegistry};
+use crate::providers::{ProviderRegistry, create_http_client};
 use crate::verify::FileVerifier;
 
 /// Font downloader with progress indication
@@ -52,20 +52,21 @@ impl FontDownloader {
             output_dir = %options.output_dir.display(),
             "Starting font download"
         );
-        
+
         // Ensure output directory exists
-        fs::create_dir_all(&options.output_dir)
-            .await
-            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
+        fs::create_dir_all(&options.output_dir).await.map_err(|e| {
+            FontError::download(font_id, format!("Failed to create output directory: {}", e))
+        })?;
 
         // Get download URL from provider
         let download_url = self.get_download_url(provider, font_id).await?;
 
         // Download the font
-        let result = self.download_file(&download_url, &options.output_dir, font_id)
+        let result = self
+            .download_file(&download_url, &options.output_dir, font_id)
             .instrument(info_span!("download_file", url = %download_url))
             .await;
-        
+
         match &result {
             Ok(paths) => {
                 tracing::info!(
@@ -84,7 +85,7 @@ impl FontDownloader {
                 );
             }
         }
-        
+
         result
     }
 
@@ -97,14 +98,17 @@ impl FontDownloader {
         filename: &str,
     ) -> FontResult<PathBuf> {
         tracing::info!(url = %url, filename = %filename, "Starting direct URL download");
-        
-        fs::create_dir_all(output_dir)
-            .await
-            .map_err(|e| FontError::download(filename, format!("Failed to create output directory: {}", e)))?;
+
+        fs::create_dir_all(output_dir).await.map_err(|e| {
+            FontError::download(filename, format!("Failed to create output directory: {}", e))
+        })?;
 
         let paths = self.download_file(url, output_dir, filename).await?;
-        let result = paths.into_iter().next().ok_or_else(|| FontError::download(filename, "No files downloaded"));
-        
+        let result = paths
+            .into_iter()
+            .next()
+            .ok_or_else(|| FontError::download(filename, "No files downloaded"));
+
         match &result {
             Ok(path) => {
                 tracing::info!(filename = %filename, path = %path.display(), "Direct URL download completed");
@@ -113,7 +117,7 @@ impl FontDownloader {
                 tracing::warn!(filename = %filename, error = %e, "Direct URL download failed");
             }
         }
-        
+
         result
     }
 
@@ -126,9 +130,9 @@ impl FontDownloader {
         formats: &[&str],
         subsets: &[&str],
     ) -> FontResult<PathBuf> {
-        fs::create_dir_all(output_dir)
-            .await
-            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
+        fs::create_dir_all(output_dir).await.map_err(|e| {
+            FontError::download(font_id, format!("Failed to create output directory: {}", e))
+        })?;
 
         let formats_str = formats.join(",");
         let subsets_str = subsets.join(",");
@@ -142,8 +146,8 @@ impl FontDownloader {
 
         let pb = self.create_progress_bar(font_id);
 
-        let response = self.client.get(&url).send().await
-            .map_err(|e| FontError::network(&url, e))?;
+        let response =
+            self.client.get(&url).send().await.map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             return Err(FontError::download(font_id, format!("HTTP {}", response.status())));
@@ -159,7 +163,8 @@ impl FontDownloader {
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
+            let chunk = chunk
+                .map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
             file.write_all(&chunk)
                 .await
                 .map_err(|e| FontError::download(font_id, format!("Error writing chunk: {}", e)))?;
@@ -190,9 +195,9 @@ impl FontDownloader {
         weight: u16,
         style: &str,
     ) -> FontResult<PathBuf> {
-        fs::create_dir_all(output_dir)
-            .await
-            .map_err(|e| FontError::download(font_id, format!("Failed to create output directory: {}", e)))?;
+        fs::create_dir_all(output_dir).await.map_err(|e| {
+            FontError::download(font_id, format!("Failed to create output directory: {}", e))
+        })?;
 
         let url = format!(
             "https://cdn.jsdelivr.net/npm/@fontsource/{}/files/{}-latin-{}-{}.woff2",
@@ -204,8 +209,8 @@ impl FontDownloader {
 
         let pb = self.create_progress_bar(&filename);
 
-        let response = self.client.get(&url).send().await
-            .map_err(|e| FontError::network(&url, e))?;
+        let response =
+            self.client.get(&url).send().await.map_err(|e| FontError::network(&url, e))?;
 
         if !response.status().is_success() {
             pb.finish_with_message(format!("Failed: {}", filename));
@@ -222,7 +227,8 @@ impl FontDownloader {
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
+            let chunk = chunk
+                .map_err(|e| FontError::download(font_id, format!("Error reading chunk: {}", e)))?;
             file.write_all(&chunk)
                 .await
                 .map_err(|e| FontError::download(font_id, format!("Error writing chunk: {}", e)))?;
@@ -251,7 +257,10 @@ impl FontDownloader {
             }
         }
 
-        Err(FontError::provider(provider.name(), format!("Provider not found: {:?}", provider)))
+        Err(FontError::provider(
+            provider.name(),
+            format!("Provider not found: {:?}", provider),
+        ))
     }
 
     async fn download_file(
@@ -262,8 +271,7 @@ impl FontDownloader {
     ) -> FontResult<Vec<PathBuf>> {
         let pb = self.create_progress_bar(name);
 
-        let response = self.client.get(url).send().await
-            .map_err(|e| FontError::network(url, e))?;
+        let response = self.client.get(url).send().await.map_err(|e| FontError::network(url, e))?;
 
         if !response.status().is_success() {
             pb.finish_with_message(format!("Failed: {}", name));
@@ -285,7 +293,8 @@ impl FontDownloader {
         let mut downloaded = 0u64;
 
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| FontError::download(name, format!("Error reading chunk: {}", e)))?;
+            let chunk = chunk
+                .map_err(|e| FontError::download(name, format!("Error reading chunk: {}", e)))?;
             file.write_all(&chunk)
                 .await
                 .map_err(|e| FontError::download(name, format!("Error writing chunk: {}", e)))?;

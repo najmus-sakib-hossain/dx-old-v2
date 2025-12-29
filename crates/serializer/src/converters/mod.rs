@@ -24,7 +24,6 @@ pub use toml::toml_to_dx;
 pub use toon::toon_to_dx;
 pub use yaml::yaml_to_dx;
 
-
 /// Common converter trait
 pub trait ToDx {
     fn to_dx(&self) -> Result<String, String>;

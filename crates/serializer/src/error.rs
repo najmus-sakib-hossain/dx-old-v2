@@ -22,14 +22,18 @@ pub struct SourceLocation {
 impl SourceLocation {
     /// Create a new source location
     pub fn new(line: usize, column: usize, offset: usize) -> Self {
-        Self { line, column, offset }
+        Self {
+            line,
+            column,
+            offset,
+        }
     }
 
     /// Create a source location from a byte offset and input
     pub fn from_offset(input: &[u8], offset: usize) -> Self {
         let mut line = 1;
         let mut column = 1;
-        
+
         for (i, &byte) in input.iter().enumerate() {
             if i >= offset {
                 break;
@@ -41,8 +45,12 @@ impl SourceLocation {
                 column += 1;
             }
         }
-        
-        Self { line, column, offset }
+
+        Self {
+            line,
+            column,
+            offset,
+        }
     }
 }
 
@@ -71,7 +79,6 @@ pub const MAX_TABLE_ROWS: usize = 10_000_000;
 #[derive(Error, Debug, Clone, PartialEq)]
 pub enum DxError {
     // === Parse Errors ===
-    
     /// Unexpected end of input during parsing
     #[error("Unexpected end of input at position {0}")]
     UnexpectedEof(usize),
@@ -88,7 +95,6 @@ pub enum DxError {
     InvalidSyntax { pos: usize, msg: String },
 
     // === Schema Errors ===
-    
     /// Schema validation error
     #[error("Schema error: {0}")]
     SchemaError(String),
@@ -98,7 +104,6 @@ pub enum DxError {
     TypeMismatch { expected: String, got: String },
 
     // === Reference Errors ===
-    
     /// Unknown alias reference
     #[error("Unknown alias: {0}")]
     UnknownAlias(String),
@@ -108,7 +113,6 @@ pub enum DxError {
     UnknownAnchor(String),
 
     // === Type Errors ===
-    
     /// Invalid type hint in schema
     #[error("Invalid type hint: {0}")]
     InvalidTypeHint(String),
@@ -118,7 +122,6 @@ pub enum DxError {
     InvalidNumber(String),
 
     // === Encoding Errors ===
-    
     /// Invalid UTF-8 sequence
     #[error("Invalid UTF-8 at byte offset {offset}")]
     Utf8Error { offset: usize },
@@ -140,7 +143,6 @@ pub enum DxError {
     IntegerOverflow,
 
     // === Binary Format Errors ===
-    
     /// Invalid magic bytes in binary header
     #[error("Invalid magic bytes: expected [0x5A, 0x44], got [{0:#04X}, {1:#04X}]")]
     InvalidMagic(u8, u8),
@@ -154,7 +156,6 @@ pub enum DxError {
     BufferTooSmall { required: usize, available: usize },
 
     // === Compression Errors ===
-    
     /// Compression operation failed
     #[error("Compression error: {0}")]
     CompressionError(String),
@@ -164,7 +165,6 @@ pub enum DxError {
     DecompressionError(String),
 
     // === I/O Errors ===
-    
     /// General I/O error
     #[error("IO error: {0}")]
     Io(String),
@@ -174,7 +174,6 @@ pub enum DxError {
     UnsupportedPlatform(String),
 
     // === Conversion Errors ===
-    
     /// Format conversion error
     #[error("Conversion error: {0}")]
     ConversionError(String),
@@ -188,7 +187,6 @@ pub enum DxError {
     PrefixError(String),
 
     // === Resource Limit Errors ===
-    
     /// Input size exceeds maximum allowed
     #[error("Input too large: {size} bytes exceeds maximum of {max} bytes")]
     InputTooLarge { size: usize, max: usize },
@@ -240,22 +238,34 @@ impl DxError {
 
     /// Create a buffer too small error
     pub fn buffer_too_small(required: usize, available: usize) -> Self {
-        DxError::BufferTooSmall { required, available }
+        DxError::BufferTooSmall {
+            required,
+            available,
+        }
     }
 
     /// Create an input too large error
     pub fn input_too_large(size: usize) -> Self {
-        DxError::InputTooLarge { size, max: MAX_INPUT_SIZE }
+        DxError::InputTooLarge {
+            size,
+            max: MAX_INPUT_SIZE,
+        }
     }
 
     /// Create a recursion limit exceeded error
     pub fn recursion_limit_exceeded(depth: usize) -> Self {
-        DxError::RecursionLimitExceeded { depth, max: MAX_RECURSION_DEPTH }
+        DxError::RecursionLimitExceeded {
+            depth,
+            max: MAX_RECURSION_DEPTH,
+        }
     }
 
     /// Create a table too large error
     pub fn table_too_large(rows: usize) -> Self {
-        DxError::TableTooLarge { rows, max: MAX_TABLE_ROWS }
+        DxError::TableTooLarge {
+            rows,
+            max: MAX_TABLE_ROWS,
+        }
     }
 
     /// Get the byte offset if available
@@ -283,9 +293,7 @@ impl DxError {
     pub fn is_recoverable(&self) -> bool {
         matches!(
             self,
-            DxError::UnknownAlias(_)
-                | DxError::UnknownAnchor(_)
-                | DxError::TypeMismatch { .. }
+            DxError::UnknownAlias(_) | DxError::UnknownAnchor(_) | DxError::TypeMismatch { .. }
         )
     }
 }
@@ -319,22 +327,22 @@ mod tests {
     #[test]
     fn test_source_location_from_offset() {
         let input = b"line1\nline2\nline3";
-        
+
         // First line
         let loc = SourceLocation::from_offset(input, 0);
         assert_eq!(loc.line, 1);
         assert_eq!(loc.column, 1);
-        
+
         // Middle of first line
         let loc = SourceLocation::from_offset(input, 3);
         assert_eq!(loc.line, 1);
         assert_eq!(loc.column, 4);
-        
+
         // Start of second line
         let loc = SourceLocation::from_offset(input, 6);
         assert_eq!(loc.line, 2);
         assert_eq!(loc.column, 1);
-        
+
         // Middle of third line
         let loc = SourceLocation::from_offset(input, 14);
         assert_eq!(loc.line, 3);
@@ -345,7 +353,7 @@ mod tests {
     fn test_parse_error_with_location() {
         let input = b"key: value\nbad line here";
         let err = DxError::parse_error(input, 15, "unexpected token");
-        
+
         if let DxError::ParseError { location, message } = &err {
             assert_eq!(location.line, 2);
             assert_eq!(location.column, 5);

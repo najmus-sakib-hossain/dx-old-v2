@@ -3,7 +3,7 @@
 //! This benchmark compares serialization and deserialization performance
 //! across multiple binary formats.
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
 use dx_serializer::zero::{DxZeroBuilder, DxZeroSlot};
 use std::hint::black_box as bb;
 

@@ -5,8 +5,8 @@
 //! **Validates: Requirements 1.1-1.9**
 
 use dx_crate_lint::models::{
-    CargoToml, Package, VersionSpec, EditionSpec, AuthorsSpec, 
-    LicenseSpec, RepositorySpec, WorkspaceInherit, Dependency, DetailedDependency,
+    AuthorsSpec, CargoToml, Dependency, DetailedDependency, EditionSpec, LicenseSpec, Package,
+    RepositorySpec, VersionSpec, WorkspaceInherit,
 };
 use proptest::prelude::*;
 use std::collections::HashMap;
@@ -18,9 +18,8 @@ fn package_name_strategy() -> impl Strategy<Value = String> {
 
 /// Strategy for generating version strings
 fn version_strategy() -> impl Strategy<Value = String> {
-    (0u8..10, 0u8..20, 0u8..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (0u8..10, 0u8..20, 0u8..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Strategy for generating VersionSpec
@@ -75,26 +74,27 @@ fn package_strategy() -> impl Strategy<Value = Package> {
         license_spec_strategy(),
         repository_spec_strategy(),
         proptest::option::of("[A-Za-z ]{10,50}"),
-    ).prop_map(|(name, version, edition, authors, license, repository, description)| {
-        Package {
-            name,
-            version,
-            edition,
-            authors,
-            description,
-            license,
-            repository,
-            documentation: dx_crate_lint::DocumentationSpec::Missing,
-            homepage: dx_crate_lint::HomepageSpec::Missing,
-            keywords: Some(vec!["test".to_string()]),
-            categories: Some(vec!["development-tools".to_string()]),
-            rust_version: None,
-            include: None,
-            exclude: None,
-            readme: None,
-            publish: None,
-        }
-    })
+    )
+        .prop_map(|(name, version, edition, authors, license, repository, description)| {
+            Package {
+                name,
+                version,
+                edition,
+                authors,
+                description,
+                license,
+                repository,
+                documentation: dx_crate_lint::DocumentationSpec::Missing,
+                homepage: dx_crate_lint::HomepageSpec::Missing,
+                keywords: Some(vec!["test".to_string()]),
+                categories: Some(vec!["development-tools".to_string()]),
+                rust_version: None,
+                include: None,
+                exclude: None,
+                readme: None,
+                publish: None,
+            }
+        })
 }
 
 /// Strategy for generating dependencies
@@ -107,7 +107,10 @@ fn dependency_strategy() -> impl Strategy<Value = HashMap<String, Dependency>> {
                 workspace: Some(true),
                 ..Default::default()
             })),
-            (version_strategy(), proptest::option::of(proptest::collection::vec("[a-z]+", 0..3)))
+            (
+                version_strategy(),
+                proptest::option::of(proptest::collection::vec("[a-z]+", 0..3))
+            )
                 .prop_map(|(version, features)| {
                     Dependency::Detailed(DetailedDependency {
                         version: Some(version),
@@ -122,17 +125,15 @@ fn dependency_strategy() -> impl Strategy<Value = HashMap<String, Dependency>> {
 
 /// Strategy for generating a complete CargoToml
 fn cargo_toml_strategy() -> impl Strategy<Value = CargoToml> {
-    (package_strategy(), dependency_strategy()).prop_map(|(package, dependencies)| {
-        CargoToml {
-            package: Some(package),
-            lib: None,
-            bins: Vec::new(),
-            dependencies,
-            dev_dependencies: HashMap::new(),
-            build_dependencies: HashMap::new(),
-            features: HashMap::new(),
-            workspace: None,
-        }
+    (package_strategy(), dependency_strategy()).prop_map(|(package, dependencies)| CargoToml {
+        package: Some(package),
+        lib: None,
+        bins: Vec::new(),
+        dependencies,
+        dev_dependencies: HashMap::new(),
+        build_dependencies: HashMap::new(),
+        features: HashMap::new(),
+        workspace: None,
     })
 }
 
@@ -148,7 +149,7 @@ proptest! {
         } else {
             VersionSpec::Literal("0.1.0".to_string())
         };
-        
+
         prop_assert_eq!(version.is_workspace(), use_workspace);
     }
 
@@ -157,7 +158,7 @@ proptest! {
     fn version_literal_extraction(version_str in version_strategy()) {
         let spec = VersionSpec::Literal(version_str.clone());
         prop_assert_eq!(spec.as_literal(), Some(version_str.as_str()));
-        
+
         let workspace_spec = VersionSpec::Workspace(WorkspaceInherit { workspace: true });
         prop_assert_eq!(workspace_spec.as_literal(), None);
     }
@@ -173,7 +174,7 @@ proptest! {
         } else {
             Dependency::Simple("1.0".to_string())
         };
-        
+
         prop_assert_eq!(dep.is_workspace(), use_workspace);
     }
 
@@ -188,7 +189,7 @@ proptest! {
         } else {
             Dependency::Simple("1.0".to_string())
         };
-        
+
         prop_assert_eq!(dep.is_path(), has_path);
     }
 
@@ -205,10 +206,10 @@ name = "{}"
 version = "{}"
 edition = "2021"
 "#, name, version);
-        
+
         let result = CargoToml::parse(&toml_str);
         prop_assert!(result.is_ok(), "Failed to parse: {:?}", result.err());
-        
+
         let cargo = result.unwrap();
         prop_assert!(cargo.package.is_some());
         prop_assert_eq!(cargo.package.unwrap().name, name);
@@ -226,10 +227,10 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 "#, name);
-        
+
         let result = CargoToml::parse(&toml_str);
         prop_assert!(result.is_ok(), "Failed to parse: {:?}", result.err());
-        
+
         let cargo = result.unwrap();
         let package = cargo.package.unwrap();
         prop_assert!(package.version.is_workspace());
@@ -254,10 +255,10 @@ version = "0.1.0"
 {} = {{ path = "../{}" }}
 external = "1.0"
 "#, name, dep_name, dep_name);
-        
+
         let cargo = CargoToml::parse(&toml_str).unwrap();
         let internal = cargo.internal_dependencies();
-        
+
         prop_assert_eq!(internal.len(), 1);
         prop_assert_eq!(internal[0].0, &dep_name);
     }
@@ -276,7 +277,7 @@ description = "A test crate"
 [dependencies]
 serde = "1.0"
 "#;
-    
+
     let parsed = CargoToml::parse(original).expect("Failed to parse");
     let package = parsed.package.expect("Should have package");
     assert_eq!(package.name, "test-crate");
@@ -296,7 +297,7 @@ edition.workspace = true
 [dependencies]
 internal = { workspace = true }
 "#;
-    
+
     let parsed = CargoToml::parse(original).expect("Failed to parse");
     let package = parsed.package.expect("Should have package");
     assert!(package.version.is_workspace());

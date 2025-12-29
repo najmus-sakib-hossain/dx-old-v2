@@ -287,7 +287,7 @@ proptest! {
     }
 
     #[test]
-    fn extra_parameters_are_ignored(a in any::<i32>(), b in any::<i32>()) {
+    fn extra_parameters_are_ignored(a in any::<i32>(), _b in any::<i32>()) {
         // function f(x) { return x; }
         // f(a, b) should return a (b is ignored)
 

@@ -8,7 +8,6 @@
 //! - Link expansion
 //! - Color to grayscale conversion
 
-
 /// Print stylesheet configuration
 #[derive(Debug, Clone)]
 pub struct PrintConfig {

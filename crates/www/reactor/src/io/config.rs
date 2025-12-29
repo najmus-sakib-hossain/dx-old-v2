@@ -5,27 +5,27 @@
 pub struct ReactorConfig {
     /// Number of submission queue entries (default: 16384).
     pub entries: u32,
-    
+
     /// Enable kernel-side polling (Linux io_uring only).
     /// When enabled, the kernel polls for completions without syscalls.
     pub sqpoll: bool,
-    
+
     /// SQPOLL idle timeout in milliseconds.
     /// The kernel thread will sleep after this many ms of inactivity.
     pub sqpoll_idle_ms: u32,
-    
+
     /// CPU to pin SQPOLL thread to (Linux io_uring only).
     pub sqpoll_cpu: Option<u32>,
-    
+
     /// Enable zero-copy I/O operations.
     pub zero_copy: bool,
-    
+
     /// Buffer size for registered buffers (bytes).
     pub buffer_size: usize,
-    
+
     /// Number of pre-registered buffers.
     pub buffer_count: usize,
-    
+
     /// Concurrency hint for IOCP (Windows only).
     /// Typically set to the number of CPU cores.
     pub concurrency_hint: usize,

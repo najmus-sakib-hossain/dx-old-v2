@@ -13,7 +13,7 @@
 //! - Validate against banned keywords
 
 use crate::linker::SymbolTable;
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

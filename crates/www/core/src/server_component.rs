@@ -78,7 +78,7 @@ impl BinaryFragment {
             slot_count: 0, // Not tracking individual slots
             total_size: self.total_size() as u32,
         };
-        
+
         let mut bytes = Vec::with_capacity(self.total_size());
         bytes.extend_from_slice(&header.to_bytes());
         bytes.extend_from_slice(&self.slots);
@@ -90,10 +90,10 @@ impl BinaryFragment {
         if bytes.len() < ServerComponentHeader::SIZE {
             return None;
         }
-        
+
         let header = ServerComponentHeader::from_bytes(&bytes[..ServerComponentHeader::SIZE])?;
         let slots = bytes[ServerComponentHeader::SIZE..].to_vec();
-        
+
         Some(Self {
             template_id: header.template_id,
             slots,
@@ -210,15 +210,15 @@ impl ServerComponent for UserListComponent {
         // Calculate capacity: ~12 bytes per user average
         let capacity = self.users.len() * 12;
         let mut fragment = BinaryFragment::with_capacity(42, capacity);
-        
+
         // Add user count
         fragment.push_u16(self.users.len() as u16);
-        
+
         // Add each user's binary data
         for user in &self.users {
             fragment.push_bytes(&user.to_binary());
         }
-        
+
         fragment
     }
 }
@@ -237,10 +237,10 @@ mod tests {
         let mut fragment = BinaryFragment::new(42);
         fragment.push_u32(123);
         fragment.push_string("hello");
-        
+
         let bytes = fragment.to_bytes();
         let restored = BinaryFragment::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(fragment.template_id, restored.template_id);
         assert_eq!(fragment.slots, restored.slots);
     }
@@ -249,7 +249,7 @@ mod tests {
     fn test_user_binary_size() {
         let user = User::new(1, "Alice");
         let binary = user.to_binary();
-        
+
         // 4 bytes id + 2 bytes name_len + 5 bytes name = 11 bytes
         assert_eq!(binary.len(), 11);
         assert!(binary.len() < 20); // Much smaller than JSON's ~200 bytes
@@ -260,7 +260,7 @@ mod tests {
         let user = User::new(42, "Bob");
         let binary = user.to_binary();
         let restored = User::from_binary(&binary).unwrap();
-        
+
         assert_eq!(user.id, restored.id);
         assert_eq!(user.name, restored.name);
     }
@@ -272,16 +272,15 @@ mod tests {
             User::new(2, "Bob"),
             User::new(3, "Charlie"),
         ];
-        
+
         let component = UserListComponent::new(users);
         let fragment = component.render();
-        
+
         assert_eq!(fragment.template_id, 42);
         // 2 bytes count + 3 users * ~12 bytes each
         assert!(fragment.slots.len() < 50);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -294,7 +293,7 @@ mod property_tests {
     // **Validates: Requirements 3.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_server_component_binary_size(
             id in any::<u32>(),
@@ -302,11 +301,11 @@ mod property_tests {
         ) {
             let user = User::new(id, &name);
             let binary = user.to_binary();
-            
+
             // Binary size should be: 4 (id) + 2 (name_len) + name.len()
             let expected_size = 4 + 2 + name.len();
             prop_assert_eq!(binary.len(), expected_size);
-            
+
             // For names up to 8 chars, total should be < 20 bytes
             prop_assert!(binary.len() < 20, "Binary size {} >= 20", binary.len());
         }
@@ -318,7 +317,7 @@ mod property_tests {
     // **Validates: Requirements 3.1, 3.4**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_binary_fragment_roundtrip(
             template_id in any::<u16>(),
@@ -326,13 +325,13 @@ mod property_tests {
         ) {
             let mut fragment = BinaryFragment::new(template_id);
             fragment.slots = slot_data.clone();
-            
+
             let bytes = fragment.to_bytes();
             let restored = BinaryFragment::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             let restored = restored.unwrap();
-            
+
             prop_assert_eq!(fragment.template_id, restored.template_id);
             prop_assert_eq!(fragment.slots, restored.slots);
         }
@@ -341,7 +340,7 @@ mod property_tests {
     // User round-trip property
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_user_roundtrip(
             id in any::<u32>(),
@@ -350,10 +349,10 @@ mod property_tests {
             let user = User::new(id, &name);
             let binary = user.to_binary();
             let restored = User::from_binary(&binary);
-            
+
             prop_assert!(restored.is_some());
             let restored = restored.unwrap();
-            
+
             prop_assert_eq!(user.id, restored.id);
             prop_assert_eq!(user.name, restored.name);
         }
@@ -362,7 +361,7 @@ mod property_tests {
     // ServerComponentHeader round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_header_roundtrip(
             template_id in any::<u16>(),
@@ -374,10 +373,10 @@ mod property_tests {
                 slot_count,
                 total_size,
             };
-            
+
             let bytes = header.to_bytes();
             let restored = ServerComponentHeader::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             prop_assert_eq!(header, restored.unwrap());
         }

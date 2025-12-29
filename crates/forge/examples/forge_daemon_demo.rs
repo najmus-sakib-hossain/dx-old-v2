@@ -10,7 +10,7 @@
 
 use anyhow::Result;
 use forge::{
-    DaemonConfig, DaemonEvent, ForgeDaemon, LspBridge, WorkerPool, WorkerTask, TaskPriority,
+    DaemonConfig, DaemonEvent, ForgeDaemon, LspBridge, TaskPriority, WorkerPool, WorkerTask,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -84,7 +84,7 @@ async fn main() -> Result<()> {
     // ========================================================================
     println!("4️⃣  Subscribing to daemon events...");
     let mut event_rx = daemon.subscribe();
-    
+
     tokio::spawn(async move {
         while let Ok(event) = event_rx.recv().await {
             match event {
@@ -121,16 +121,32 @@ async fn main() -> Result<()> {
     // 5. Queue some background tasks
     // ========================================================================
     println!("5️⃣  Queuing background tasks...");
-    
-    worker_pool.queue_with_priority(
-        WorkerTask::IndexProject { root: project_root.to_string_lossy().to_string() },
-        TaskPriority::High,
-    ).await;
-    
-    worker_pool.queue(WorkerTask::WarmCache { tool: "bundler".to_string() }).await;
-    worker_pool.queue(WorkerTask::WarmCache { tool: "style".to_string() }).await;
-    worker_pool.queue(WorkerTask::AnalyzePatterns { paths: vec!["src".to_string()] }).await;
-    
+
+    worker_pool
+        .queue_with_priority(
+            WorkerTask::IndexProject {
+                root: project_root.to_string_lossy().to_string(),
+            },
+            TaskPriority::High,
+        )
+        .await;
+
+    worker_pool
+        .queue(WorkerTask::WarmCache {
+            tool: "bundler".to_string(),
+        })
+        .await;
+    worker_pool
+        .queue(WorkerTask::WarmCache {
+            tool: "style".to_string(),
+        })
+        .await;
+    worker_pool
+        .queue(WorkerTask::AnalyzePatterns {
+            paths: vec!["src".to_string()],
+        })
+        .await;
+
     println!("   ✅ 4 background tasks queued");
     println!();
 
@@ -176,7 +192,7 @@ async fn main() -> Result<()> {
     // Wait for background tasks
     println!("⏳ Waiting for background tasks to complete...");
     tokio::time::sleep(Duration::from_secs(2)).await;
-    
+
     let stats = worker_pool.stats();
     println!();
     println!("📊 Worker Pool Stats:");

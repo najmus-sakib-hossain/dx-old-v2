@@ -11,19 +11,19 @@
 
 #![cfg(target_os = "linux")]
 
+use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
+use io_uring::{IoUring, opcode, types};
+use parking_lot::Mutex;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use anyhow::{Result, anyhow, Context};
-use io_uring::{IoUring, opcode, types};
-use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc;
 
-use super::{PlatformIO, WriteOp, EventStream, FileEvent, FileEventKind};
+use super::{EventStream, FileEvent, FileEventKind, PlatformIO, WriteOp};
 
 /// io_uring backend for Linux.
 ///
@@ -149,8 +149,8 @@ impl IoUringBackend {
 #[async_trait]
 impl PlatformIO for IoUringBackend {
     async fn read(&self, path: &Path, buf: &mut [u8]) -> Result<usize> {
-        let file = File::open(path)
-            .with_context(|| format!("Failed to open file: {}", path.display()))?;
+        let file =
+            File::open(path).with_context(|| format!("Failed to open file: {}", path.display()))?;
         let fd = file.as_raw_fd();
 
         // Use io_uring for the actual read
@@ -161,8 +161,9 @@ impl PlatformIO for IoUringBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() && !parent.exists() {
-                std::fs::create_dir_all(parent)
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                std::fs::create_dir_all(parent).with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 
@@ -189,8 +190,8 @@ impl PlatformIO for IoUringBackend {
         }
 
         let mut buf = vec![0u8; size];
-        let file = File::open(path)
-            .with_context(|| format!("Failed to open file: {}", path.display()))?;
+        let file =
+            File::open(path).with_context(|| format!("Failed to open file: {}", path.display()))?;
         let fd = file.as_raw_fd();
 
         let bytes_read = self.submit_read(fd, &mut buf, 0)?;
@@ -203,8 +204,9 @@ impl PlatformIO for IoUringBackend {
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() && !parent.exists() {
-                std::fs::create_dir_all(parent)
-                    .with_context(|| format!("Failed to create parent directory: {}", parent.display()))?;
+                std::fs::create_dir_all(parent).with_context(|| {
+                    format!("Failed to create parent directory: {}", parent.display())
+                })?;
             }
         }
 
@@ -255,10 +257,8 @@ impl PlatformIO for IoUringBackend {
         // Submit all reads in batches
         let batch_size = self.queue_depth as usize;
         for chunk in files.chunks(batch_size) {
-            let mut buffers: Vec<Vec<u8>> = chunk
-                .iter()
-                .map(|(_, size)| vec![0u8; *size])
-                .collect();
+            let mut buffers: Vec<Vec<u8>> =
+                chunk.iter().map(|(_, size)| vec![0u8; *size]).collect();
 
             {
                 let mut ring = self.ring.lock();
@@ -266,14 +266,11 @@ impl PlatformIO for IoUringBackend {
                 // Submit all reads in this batch
                 for (i, ((file, _), buf)) in chunk.iter().zip(buffers.iter_mut()).enumerate() {
                     let fd = file.as_raw_fd();
-                    let read_e = opcode::Read::new(
-                        types::Fd(fd),
-                        buf.as_mut_ptr(),
-                        buf.len() as u32,
-                    )
-                    .offset(0)
-                    .build()
-                    .user_data(i as u64);
+                    let read_e =
+                        opcode::Read::new(types::Fd(fd), buf.as_mut_ptr(), buf.len() as u32)
+                            .offset(0)
+                            .build()
+                            .user_data(i as u64);
 
                     unsafe {
                         ring.submission()
@@ -315,13 +312,7 @@ impl PlatformIO for IoUringBackend {
         // Open all files
         let files: Vec<_> = ops
             .iter()
-            .map(|op| {
-                OpenOptions::new()
-                    .write(true)
-                    .create(true)
-                    .truncate(true)
-                    .open(&op.path)
-            })
+            .map(|op| OpenOptions::new().write(true).create(true).truncate(true).open(&op.path))
             .collect::<std::io::Result<Vec<_>>>()?;
 
         // Submit all writes in batches
@@ -333,14 +324,11 @@ impl PlatformIO for IoUringBackend {
                 // Submit all writes in this batch
                 for (i, (op, file)) in chunk_ops.iter().zip(chunk_files.iter()).enumerate() {
                     let fd = file.as_raw_fd();
-                    let write_e = opcode::Write::new(
-                        types::Fd(fd),
-                        op.data.as_ptr(),
-                        op.data.len() as u32,
-                    )
-                    .offset(0)
-                    .build()
-                    .user_data(i as u64);
+                    let write_e =
+                        opcode::Write::new(types::Fd(fd), op.data.as_ptr(), op.data.len() as u32)
+                            .offset(0)
+                            .build()
+                            .user_data(i as u64);
 
                     unsafe {
                         ring.submission()
@@ -501,7 +489,6 @@ mod tests {
         }
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests

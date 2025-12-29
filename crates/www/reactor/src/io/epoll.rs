@@ -54,7 +54,7 @@ impl Reactor for EpollReactor {
 
     fn register(&self, fd: RawFd, interest: Interest) -> io::Result<Self::Handle> {
         let user_data = self.next_user_data.fetch_add(1, Ordering::Relaxed);
-        
+
         let mut events = 0u32;
         if interest.is_readable() {
             events |= libc::EPOLLIN as u32;
@@ -79,9 +79,7 @@ impl Reactor for EpollReactor {
         // - A valid operation (EPOLL_CTL_ADD)
         // - A valid fd to register
         // - A pointer to a properly initialized epoll_event struct
-        let result = unsafe {
-            libc::epoll_ctl(self.epoll_fd, libc::EPOLL_CTL_ADD, fd, &mut event)
-        };
+        let result = unsafe { libc::epoll_ctl(self.epoll_fd, libc::EPOLL_CTL_ADD, fd, &mut event) };
 
         if result < 0 {
             return Err(io::Error::last_os_error());
@@ -96,11 +94,10 @@ impl Reactor for EpollReactor {
     }
 
     fn wait(&self, timeout: Option<Duration>) -> io::Result<Vec<Completion>> {
-        let timeout_ms = timeout
-            .map(|d| d.as_millis() as i32)
-            .unwrap_or(-1);
+        let timeout_ms = timeout.map(|d| d.as_millis() as i32).unwrap_or(-1);
 
-        let mut events = vec![libc::epoll_event { events: 0, u64: 0 }; self.config.entries as usize];
+        let mut events =
+            vec![libc::epoll_event { events: 0, u64: 0 }; self.config.entries as usize];
 
         // SAFETY: epoll_wait is safe to call with:
         // - A valid epoll_fd (created in new() and not yet closed)
@@ -108,12 +105,7 @@ impl Reactor for EpollReactor {
         // - The correct length of that buffer
         // - A timeout value (-1 for infinite, or milliseconds)
         let count = unsafe {
-            libc::epoll_wait(
-                self.epoll_fd,
-                events.as_mut_ptr(),
-                events.len() as i32,
-                timeout_ms,
-            )
+            libc::epoll_wait(self.epoll_fd, events.as_mut_ptr(), events.len() as i32, timeout_ms)
         };
 
         if count < 0 {

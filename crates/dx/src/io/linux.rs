@@ -29,7 +29,7 @@ impl IoUringReactor {
         // Check if io_uring is available
         // For now, we'll use the fallback implementation
         // In a full implementation, we'd initialize the io_uring ring here
-        
+
         // Try to detect io_uring support
         #[cfg(feature = "io-uring")]
         {
@@ -74,7 +74,11 @@ impl Reactor for IoUringReactor {
         self.fallback.http_get(url)
     }
 
-    fn http_post<'a>(&'a self, url: &'a str, body: &'a [u8]) -> BoxFuture<'a, io::Result<Response>> {
+    fn http_post<'a>(
+        &'a self,
+        url: &'a str,
+        body: &'a [u8],
+    ) -> BoxFuture<'a, io::Result<Response>> {
         self.fallback.http_post(url, body)
     }
 }

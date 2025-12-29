@@ -60,16 +60,16 @@ impl StateSnapshot {
         if !self.is_valid() {
             return;
         }
-        
+
         let start = self.offset as usize;
         let end = (self.offset + self.size) as usize;
-        
+
         if end > shared_buffer.len() {
             return;
         }
-        
+
         let region = &mut shared_buffer[start..end];
-        
+
         // For simplicity, use scalar XOR (SIMD would use AVX2 intrinsics)
         // In production, this would use _mm256_xor_si256 for 32 bytes at a time
         for (dest, &src) in region.iter_mut().zip(self.data.iter()) {
@@ -175,11 +175,11 @@ impl OptimisticManager {
     pub fn start(&mut self, shared_buffer: &[u8], offset: u32, size: u32) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
-        
+
         let snapshot = StateSnapshot::capture(shared_buffer, offset, size);
         let mutation = OptimisticMutation::new(id, snapshot);
         self.mutations.push(mutation);
-        
+
         id
     }
 
@@ -233,7 +233,7 @@ mod tests {
     fn test_state_snapshot_capture() {
         let buffer = vec![1, 2, 3, 4, 5, 6, 7, 8];
         let snapshot = StateSnapshot::capture(&buffer, 2, 4);
-        
+
         assert!(snapshot.is_valid());
         assert_eq!(snapshot.data, vec![3, 4, 5, 6]);
     }
@@ -242,13 +242,13 @@ mod tests {
     fn test_state_snapshot_rollback() {
         let original = vec![1, 2, 3, 4, 5, 6, 7, 8];
         let snapshot = StateSnapshot::capture(&original, 2, 4);
-        
+
         // Modify buffer
         let mut modified = vec![1, 2, 10, 20, 30, 40, 7, 8];
-        
+
         // Rollback
         snapshot.rollback(&mut modified);
-        
+
         assert_eq!(modified, original);
     }
 
@@ -256,21 +256,21 @@ mod tests {
     fn test_optimistic_mutation_lifecycle() {
         let mut buffer = vec![0u8; 100];
         buffer[10..14].copy_from_slice(&[1, 2, 3, 4]);
-        
+
         let mut manager = OptimisticManager::new();
-        
+
         // Start mutation
         let id = manager.start(&buffer, 10, 4);
-        
+
         // Apply optimistic update
         buffer[10..14].copy_from_slice(&[10, 20, 30, 40]);
-        
+
         // Verify pending
         assert_eq!(manager.pending_count(), 1);
-        
+
         // Rollback
         manager.rollback(id, &mut buffer);
-        
+
         // Verify rolled back
         assert_eq!(&buffer[10..14], &[1, 2, 3, 4]);
     }
@@ -279,10 +279,10 @@ mod tests {
     fn test_optimistic_mutation_confirm() {
         let buffer = vec![0u8; 100];
         let mut manager = OptimisticManager::new();
-        
+
         let id = manager.start(&buffer, 0, 10);
         assert!(manager.get(id).unwrap().is_pending());
-        
+
         manager.confirm(id);
         assert!(!manager.get(id).unwrap().is_pending());
         assert!(manager.get(id).unwrap().is_complete());
@@ -292,18 +292,18 @@ mod tests {
     fn test_optimistic_manager_cleanup() {
         let buffer = vec![0u8; 100];
         let mut manager = OptimisticManager::new();
-        
+
         let id1 = manager.start(&buffer, 0, 10);
         let id2 = manager.start(&buffer, 10, 10);
         let _id3 = manager.start(&buffer, 20, 10);
-        
+
         manager.confirm(id1);
         manager.confirm(id2);
-        
+
         assert_eq!(manager.mutations.len(), 3);
-        
+
         manager.cleanup();
-        
+
         assert_eq!(manager.mutations.len(), 1);
         assert_eq!(manager.pending_count(), 1);
     }
@@ -320,7 +320,7 @@ mod property_tests {
     // **Validates: Requirements 17.1, 17.2**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_optimistic_rollback_roundtrip(
             original_data in prop::collection::vec(any::<u8>(), 10..100),
@@ -330,26 +330,26 @@ mod property_tests {
             let buffer_size = original_data.len();
             let offset = offset % (buffer_size as u32).saturating_sub(size).max(1);
             let size = size.min((buffer_size as u32) - offset);
-            
+
             if size == 0 {
                 return Ok(());
             }
-            
+
             let mut buffer = original_data.clone();
-            
+
             // Capture snapshot
             let snapshot = StateSnapshot::capture(&buffer, offset, size);
-            
+
             // Mutate buffer
             for i in offset as usize..(offset + size) as usize {
                 if i < buffer.len() {
                     buffer[i] = buffer[i].wrapping_add(1);
                 }
             }
-            
+
             // Rollback
             snapshot.rollback(&mut buffer);
-            
+
             // Verify original restored
             for i in offset as usize..(offset + size) as usize {
                 if i < buffer.len() {
@@ -366,7 +366,7 @@ mod property_tests {
     // The property test verifies the rollback works correctly without additional allocations.
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_rollback_no_allocation(
             data in prop::collection::vec(any::<u8>(), 10..100),
@@ -376,25 +376,25 @@ mod property_tests {
             let buffer_size = data.len();
             let offset = offset % (buffer_size as u32).saturating_sub(size).max(1);
             let size = size.min((buffer_size as u32) - offset);
-            
+
             if size == 0 {
                 return Ok(());
             }
-            
+
             let mut buffer = data.clone();
             let snapshot = StateSnapshot::capture(&buffer, offset, size);
-            
+
             // Mutate
             for i in offset as usize..(offset + size) as usize {
                 if i < buffer.len() {
                     buffer[i] = 0xFF;
                 }
             }
-            
+
             // Rollback - this should not allocate
             // (verified by implementation using copy_from_slice)
             snapshot.rollback(&mut buffer);
-            
+
             // Verify correctness
             for i in offset as usize..(offset + size) as usize {
                 if i < buffer.len() {
@@ -407,7 +407,7 @@ mod property_tests {
     // Mutation state transitions
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_mutation_state_transitions(
             buffer_size in 10usize..100,
@@ -417,17 +417,17 @@ mod property_tests {
         ) {
             let offset = offset % (buffer_size as u32).saturating_sub(size).max(1);
             let size = size.min((buffer_size as u32) - offset);
-            
+
             if size == 0 {
                 return Ok(());
             }
-            
+
             let mut buffer = vec![0u8; buffer_size];
             let mut manager = OptimisticManager::new();
-            
+
             let id = manager.start(&buffer, offset, size);
             prop_assert!(manager.get(id).unwrap().is_pending());
-            
+
             if should_confirm {
                 manager.confirm(id);
                 prop_assert!(manager.get(id).unwrap().is_complete());

@@ -118,6 +118,7 @@ impl Default for AsyncTestDetector {
 }
 
 /// Parse asyncio mode from pyproject.toml or pytest.ini
+#[allow(dead_code)]
 pub fn parse_asyncio_mode(config_value: &str) -> AsyncioMode {
     match config_value.to_lowercase().as_str() {
         "auto" => AsyncioMode::Auto,
@@ -127,6 +128,7 @@ pub fn parse_asyncio_mode(config_value: &str) -> AsyncioMode {
 }
 
 /// Parse event loop scope from string
+#[allow(dead_code)]
 pub fn parse_loop_scope(scope_value: &str) -> EventLoopScope {
     match scope_value.to_lowercase().as_str() {
         "function" => EventLoopScope::Function,

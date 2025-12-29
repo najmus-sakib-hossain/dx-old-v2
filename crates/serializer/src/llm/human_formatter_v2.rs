@@ -137,9 +137,17 @@ pub mod box_chars {
 
     /// All valid box-drawing characters
     pub const ALL_BOX_CHARS: [char; 11] = [
-        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT,
-        HORIZONTAL, VERTICAL, TOP_T, BOTTOM_T,
-        LEFT_T, RIGHT_T, CROSS,
+        TOP_LEFT,
+        TOP_RIGHT,
+        BOTTOM_LEFT,
+        BOTTOM_RIGHT,
+        HORIZONTAL,
+        VERTICAL,
+        TOP_T,
+        BOTTOM_T,
+        LEFT_T,
+        RIGHT_T,
+        CROSS,
     ];
 
     /// Check if a character is a valid box-drawing character
@@ -164,8 +172,7 @@ impl HumanFormatterV2 {
     /// Create a new formatter with default config
     pub fn new() -> Self {
         let config = HumanFormatV2Config::default();
-        let wrapper_config = TableWrapperConfig::default()
-            .with_max_width(config.max_line_width);
+        let wrapper_config = TableWrapperConfig::default().with_max_width(config.max_line_width);
         Self {
             config,
             abbrev: AbbrevDict::new(),
@@ -175,8 +182,7 @@ impl HumanFormatterV2 {
 
     /// Create a formatter with custom config
     pub fn with_config(config: HumanFormatV2Config) -> Self {
-        let wrapper_config = TableWrapperConfig::default()
-            .with_max_width(config.max_line_width);
+        let wrapper_config = TableWrapperConfig::default().with_max_width(config.max_line_width);
         Self {
             config,
             abbrev: AbbrevDict::new(),
@@ -230,10 +236,7 @@ impl HumanFormatterV2 {
         let border = "═".repeat(width);
         let spaces = " ".repeat(padding);
 
-        format!(
-            "# {}\n# {}{}\n# {}",
-            border, spaces, title_upper, border
-        )
+        format!("# {}\n# {}{}\n# {}", border, spaces, title_upper, border)
     }
 
     /// Format config section with key-value pairs (no indentation)
@@ -271,10 +274,7 @@ impl HumanFormatterV2 {
                 let padding = " ".repeat(max_key_len - display_key.len());
                 let formatted_value = self.format_config_value(value, refs);
                 // No indentation - flat structure
-                output.push_str(&format!(
-                    "{}{} = {}\n",
-                    display_key, padding, formatted_value
-                ));
+                output.push_str(&format!("{}{} = {}\n", display_key, padding, formatted_value));
             }
         }
 
@@ -329,10 +329,8 @@ impl HumanFormatterV2 {
             }
             // V2: Arrays as comma-separated lists without brackets
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_array_item(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_array_item(item, refs)).collect();
                 formatted.join(", ")
             }
         }
@@ -359,10 +357,8 @@ impl HumanFormatterV2 {
                 }
             }
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_array_item(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_array_item(item, refs)).collect();
                 format!("[{}]", formatted.join(", "))
             }
         }
@@ -422,7 +418,12 @@ impl HumanFormatterV2 {
                 col.clone()
             };
             let padding = col_widths[i] - display_col.chars().count();
-            output.push_str(&format!(" {}{} {}", display_col, " ".repeat(padding), box_chars::VERTICAL));
+            output.push_str(&format!(
+                " {}{} {}",
+                display_col,
+                " ".repeat(padding),
+                box_chars::VERTICAL
+            ));
         }
         output.push('\n');
 
@@ -451,7 +452,12 @@ impl HumanFormatterV2 {
                     let original_value = row.get(i);
                     match original_value {
                         Some(DxLlmValue::Num(_)) => {
-                            output.push_str(&format!(" {}{} {}", " ".repeat(padding), cell, box_chars::VERTICAL));
+                            output.push_str(&format!(
+                                " {}{} {}",
+                                " ".repeat(padding),
+                                cell,
+                                box_chars::VERTICAL
+                            ));
                         }
                         Some(DxLlmValue::Bool(_)) | Some(DxLlmValue::Null) => {
                             let left_pad = padding / 2;
@@ -465,7 +471,12 @@ impl HumanFormatterV2 {
                             ));
                         }
                         _ => {
-                            output.push_str(&format!(" {}{} {}", cell, " ".repeat(padding), box_chars::VERTICAL));
+                            output.push_str(&format!(
+                                " {}{} {}",
+                                cell,
+                                " ".repeat(padding),
+                                box_chars::VERTICAL
+                            ));
                         }
                     }
                 }
@@ -529,7 +540,8 @@ impl HumanFormatterV2 {
         col_widths: &[usize],
         refs: &HashMap<String, String>,
     ) -> Vec<Vec<String>> {
-        let format_cell = |v: &DxLlmValue, r: &HashMap<String, String>| self.format_cell_value(v, r);
+        let format_cell =
+            |v: &DxLlmValue, r: &HashMap<String, String>| self.format_cell_value(v, r);
         self.table_wrapper.wrap_row(row, col_widths, refs, format_cell)
     }
 
@@ -565,10 +577,8 @@ impl HumanFormatterV2 {
                 }
             }
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_cell_value(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_cell_value(item, refs)).collect();
                 formatted.join(", ")
             }
         }
@@ -628,7 +638,6 @@ impl Default for HumanFormatterV2 {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -657,14 +666,14 @@ mod tests {
         doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
 
         let output = formatter.format(&doc);
-        
+
         // Check for [config] section
         assert!(output.contains("[config]"));
-        
+
         // Check that keys are expanded
         assert!(output.contains("name")); // nm expanded to name
         assert!(output.contains("count")); // ct expanded to count
-        
+
         // Check no indentation (lines should start with key name, not spaces)
         for line in output.lines() {
             if line.contains(" = ") && !line.starts_with('#') && !line.starts_with('[') {
@@ -686,7 +695,7 @@ mod tests {
         );
 
         let output = formatter.format(&doc);
-        
+
         // Arrays should be comma-separated without brackets
         assert!(output.contains("frontend/www, frontend/mobile"));
         // Should NOT have brackets
@@ -699,18 +708,20 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "nm".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
-        
+
         // Check table borders start at column 0 (no indentation)
         for line in output.lines() {
-            if line.starts_with('┌') || line.starts_with('│') || 
-               line.starts_with('├') || line.starts_with('└') {
+            if line.starts_with('┌')
+                || line.starts_with('│')
+                || line.starts_with('├')
+                || line.starts_with('└')
+            {
                 // Table lines should not be indented
                 assert!(!line.chars().next().unwrap().is_whitespace());
             }
@@ -726,7 +737,7 @@ mod tests {
         doc.sections.insert('f', section);
 
         let output = formatter.format(&doc);
-        
+
         // Should use full section name [forge] not [f]
         assert!(output.contains("[forge]"));
         assert!(!output.contains("[f]") || output.contains("[forge]"));
@@ -738,14 +749,8 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "active".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Bool(true),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Bool(false),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Bool(true)]);
+        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Bool(false)]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -759,10 +764,7 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Null,
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Null]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
@@ -775,21 +777,15 @@ mod tests {
         let mut doc = DxDocument::new();
 
         let mut section = DxSection::new(vec!["id".to_string(), "amount".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Num(100.0),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Num(200.0),
-        ]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Num(100.0)]);
+        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Num(200.0)]);
         doc.sections.insert('d', section);
 
         let output = formatter.format(&doc);
-        
+
         // Summary should exist
         assert!(output.contains("Total: 2 rows"));
-        
+
         // Summary should not be indented
         for line in output.lines() {
             if line.contains("Total:") {
@@ -850,10 +846,9 @@ mod tests {
 
         // Create a section with varying content lengths
         let mut section = DxSection::new(vec!["id".to_string(), "description".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Short".to_string()),
-        ]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Short".to_string())]);
         section.rows.push(vec![
             DxLlmValue::Num(2.0),
             DxLlmValue::Str("A much longer description".to_string()),
@@ -891,7 +886,8 @@ mod tests {
                 for ch in line.chars() {
                     assert!(
                         box_chars::is_box_char(ch) || ch == ' ' || ch == '\n',
-                        "Invalid character in border line: '{}'", ch
+                        "Invalid character in border line: '{}'",
+                        ch
                     );
                 }
             }
@@ -905,10 +901,7 @@ mod tests {
 
         // First section with short content
         let mut section1 = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section1.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("A".to_string()),
-        ]);
+        section1.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("A".to_string())]);
         doc.sections.insert('a', section1);
 
         // Second section with longer content

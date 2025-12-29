@@ -35,15 +35,15 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let search = dx_font::FontSearch::new().expect("Failed to create FontSearch");
-            
+
             match search.search(&query).await {
                 Ok(results) => {
                     let query_lower = query.to_lowercase();
-                    
+
                     for font in &results.fonts {
                         let id_matches = font.id.to_lowercase().contains(&query_lower);
                         let name_matches = font.name.to_lowercase().contains(&query_lower);
-                        
+
                         // Note: Some providers may return related fonts, so we check
                         // if at least the query appears somewhere in the result
                         prop_assert!(
@@ -74,7 +74,7 @@ fn test_font_info_completeness() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let search = dx_font::FontSearch::new().expect("Failed to create FontSearch");
-        
+
         // Test with a known font
         match search.get_font_details(&dx_font::FontProvider::GoogleFonts, "roboto").await {
             Ok(family) => {
@@ -97,7 +97,7 @@ fn test_font_info_completeness() {
 /// at least one font file in the specified output directory.
 ///
 /// **Validates: Requirements 2.2**
-/// 
+///
 /// Note: This test is expensive and modifies the filesystem, so it's marked ignore.
 #[test]
 #[ignore] // Requires network access and creates files
@@ -105,30 +105,30 @@ fn test_font_download_creates_files() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let downloader = dx_font::FontDownloader::new().expect("Failed to create FontDownloader");
-        
+
         // Create a temporary directory
         let temp_dir = std::env::temp_dir().join("dx_font_test");
         let _ = std::fs::remove_dir_all(&temp_dir); // Clean up any previous test
         std::fs::create_dir_all(&temp_dir).expect("Failed to create temp dir");
-        
+
         // Download a known font
-        match downloader.download_google_font(
-            "roboto",
-            &temp_dir,
-            &["woff2"],
-            &["latin"],
-        ).await {
+        match downloader
+            .download_google_font("roboto", &temp_dir, &["woff2"], &["latin"])
+            .await
+        {
             Ok(path) => {
                 assert!(path.exists(), "Downloaded file should exist");
-                assert!(path.metadata().map(|m| m.len() > 0).unwrap_or(false), 
-                    "Downloaded file should not be empty");
+                assert!(
+                    path.metadata().map(|m| m.len() > 0).unwrap_or(false),
+                    "Downloaded file should not be empty"
+                );
             }
             Err(e) => {
                 // Network errors are acceptable
                 eprintln!("Download failed (acceptable): {}", e);
             }
         }
-        
+
         // Clean up
         let _ = std::fs::remove_dir_all(&temp_dir);
     });
@@ -144,11 +144,11 @@ fn test_font_providers_validity() {
         dx_font::FontProvider::Fontsource,
         dx_font::FontProvider::FontSquirrel,
     ];
-    
+
     for provider in providers {
         let name = provider.name();
         let url = provider.base_url();
-        
+
         assert!(!name.is_empty(), "Provider name should not be empty");
         assert!(url.starts_with("https://"), "Provider URL should be HTTPS: {}", url);
     }
@@ -161,12 +161,12 @@ fn test_font_health_check() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let search = dx_font::FontSearch::new().expect("Failed to create FontSearch");
-        
+
         let health_results = search.health_check_timed().await;
-        
+
         // Should have results for multiple providers
         assert!(!health_results.is_empty(), "Health check should return results");
-        
+
         // Each result should have a provider name and timing
         for (name, _healthy, duration) in &health_results {
             assert!(!name.is_empty(), "Provider name should not be empty");
@@ -183,7 +183,7 @@ fn test_font_variants_validity() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let search = dx_font::FontSearch::new().expect("Failed to create FontSearch");
-        
+
         match search.get_font_details(&dx_font::FontProvider::GoogleFonts, "roboto").await {
             Ok(family) => {
                 for variant in &family.variants {
@@ -194,7 +194,7 @@ fn test_font_variants_validity() {
                         "Font weight should be between 100 and 900, got {}",
                         weight_num
                     );
-                    
+
                     // Style should be Normal or Italic
                     match variant.style {
                         dx_font::FontStyle::Normal | dx_font::FontStyle::Italic => {}

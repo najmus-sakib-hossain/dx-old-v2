@@ -55,7 +55,6 @@ pub fn llm_to_human_with_config(
     Ok(formatter.format(&doc))
 }
 
-
 /// Convert Human format string to LLM format string
 ///
 /// This function automatically detects the input format:
@@ -110,12 +109,17 @@ pub fn human_to_llm(human_input: &str) -> Result<String, ConvertError> {
     });
 
     // Check for Unicode table characters (box-drawing characters)
-    let has_unicode_tables = trimmed.contains('┌') || trimmed.contains('│') ||
-                             trimmed.contains('├') || trimmed.contains('└') ||
-                             trimmed.contains('─') || trimmed.contains('┬') ||
-                             trimmed.contains('┼') || trimmed.contains('┴') ||
-                             trimmed.contains('┐') || trimmed.contains('┤') ||
-                             trimmed.contains('┘');
+    let has_unicode_tables = trimmed.contains('┌')
+        || trimmed.contains('│')
+        || trimmed.contains('├')
+        || trimmed.contains('└')
+        || trimmed.contains('─')
+        || trimmed.contains('┬')
+        || trimmed.contains('┼')
+        || trimmed.contains('┴')
+        || trimmed.contains('┐')
+        || trimmed.contains('┤')
+        || trimmed.contains('┘');
 
     if has_config_header || has_unicode_tables {
         // Use old HumanParser for format with [config] headers or Unicode tables
@@ -319,13 +323,13 @@ pub fn human_to_machine(human_input: &str) -> Result<MachineFormat, ConvertError
 /// For production use, this would integrate with the zero-copy serializer.
 pub fn document_to_machine(doc: &DxDocument) -> MachineFormat {
     let mut data = Vec::new();
-    
+
     // Magic number for format identification
     data.extend_from_slice(b"DXMF"); // DX Machine Format
-    
+
     // Version
     data.push(1);
-    
+
     // Context section
     let context_count = doc.context.len() as u32;
     data.extend_from_slice(&context_count.to_le_bytes());
@@ -333,7 +337,7 @@ pub fn document_to_machine(doc: &DxDocument) -> MachineFormat {
         write_string(&mut data, key);
         write_value(&mut data, value);
     }
-    
+
     // References section
     let refs_count = doc.refs.len() as u32;
     data.extend_from_slice(&refs_count.to_le_bytes());
@@ -341,20 +345,20 @@ pub fn document_to_machine(doc: &DxDocument) -> MachineFormat {
         write_string(&mut data, key);
         write_string(&mut data, value);
     }
-    
+
     // Sections
     let sections_count = doc.sections.len() as u32;
     data.extend_from_slice(&sections_count.to_le_bytes());
     for (id, section) in &doc.sections {
         data.push(*id as u8);
-        
+
         // Schema
         let schema_count = section.schema.len() as u32;
         data.extend_from_slice(&schema_count.to_le_bytes());
         for col in &section.schema {
             write_string(&mut data, col);
         }
-        
+
         // Rows
         let rows_count = section.rows.len() as u32;
         data.extend_from_slice(&rows_count.to_le_bytes());
@@ -364,18 +368,17 @@ pub fn document_to_machine(doc: &DxDocument) -> MachineFormat {
             }
         }
     }
-    
+
     MachineFormat { data }
 }
-
 
 /// Convert Machine format to DxDocument
 pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, ConvertError> {
     use crate::llm::types::DxSection;
-    
+
     let data = &machine.data;
     let mut pos = 0;
-    
+
     // Check magic number
     if data.len() < 5 || &data[0..4] != b"DXMF" {
         return Err(ConvertError::MachineFormat {
@@ -383,7 +386,7 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
         });
     }
     pos += 4;
-    
+
     // Check version
     let version = data[pos];
     if version != 1 {
@@ -392,9 +395,9 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
         });
     }
     pos += 1;
-    
+
     let mut doc = DxDocument::new();
-    
+
     // Read context
     let context_count = read_u32(data, &mut pos)?;
     for _ in 0..context_count {
@@ -402,7 +405,7 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
         let value = read_value(data, &mut pos)?;
         doc.context.insert(key, value);
     }
-    
+
     // Read references
     let refs_count = read_u32(data, &mut pos)?;
     for _ in 0..refs_count {
@@ -410,7 +413,7 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
         let value = read_string(data, &mut pos)?;
         doc.refs.insert(key, value);
     }
-    
+
     // Read sections
     let sections_count = read_u32(data, &mut pos)?;
     for _ in 0..sections_count {
@@ -421,16 +424,16 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
         }
         let id = data[pos] as char;
         pos += 1;
-        
+
         // Read schema
         let schema_count = read_u32(data, &mut pos)?;
         let mut schema = Vec::new();
         for _ in 0..schema_count {
             schema.push(read_string(data, &mut pos)?);
         }
-        
+
         let mut section = DxSection::new(schema.clone());
-        
+
         // Read rows
         let rows_count = read_u32(data, &mut pos)?;
         for _ in 0..rows_count {
@@ -440,10 +443,10 @@ pub fn machine_to_document(machine: &MachineFormat) -> Result<DxDocument, Conver
             }
             section.rows.push(row);
         }
-        
+
         doc.sections.insert(id, section);
     }
-    
+
     Ok(doc)
 }
 
@@ -470,7 +473,7 @@ fn write_string(data: &mut Vec<u8>, s: &str) {
 
 fn write_value(data: &mut Vec<u8>, value: &crate::llm::types::DxLlmValue) {
     use crate::llm::types::DxLlmValue;
-    
+
     match value {
         DxLlmValue::Str(s) => {
             data.push(0); // Type tag
@@ -529,19 +532,18 @@ fn read_string(data: &[u8], pos: &mut usize) -> Result<String, ConvertError> {
     Ok(s)
 }
 
-
 fn read_value(data: &[u8], pos: &mut usize) -> Result<crate::llm::types::DxLlmValue, ConvertError> {
     use crate::llm::types::DxLlmValue;
-    
+
     if *pos >= data.len() {
         return Err(ConvertError::MachineFormat {
             msg: "Unexpected end of data reading value".to_string(),
         });
     }
-    
+
     let type_tag = data[*pos];
     *pos += 1;
-    
+
     match type_tag {
         0 => {
             // String
@@ -603,7 +605,7 @@ mod tests {
     fn test_llm_to_human() {
         let llm = "#c:nm|Test;ct|42";
         let human = llm_to_human(llm).unwrap();
-        
+
         assert!(human.contains("name")); // nm expanded to name
         assert!(human.contains("count")); // ct expanded to count
         assert!(human.contains("Test"));
@@ -618,7 +620,7 @@ mod tests {
     count = 42
 "#;
         let llm = human_to_llm(human).unwrap();
-        
+
         // New format: root-level key|value pairs without #c: prefix
         assert!(!llm.contains("#c:"));
         assert!(llm.contains("nm|Test")); // name compressed to nm
@@ -629,15 +631,15 @@ mod tests {
     fn test_llm_human_round_trip() {
         // New format: root-level key|value pairs
         let original_llm = "nm|Test\nct|42\n#d(id|vl)\n1|Alpha\n2|Beta";
-        
+
         // LLM -> Human -> LLM
         let human = llm_to_human(original_llm).unwrap();
         let back_to_llm = human_to_llm(&human).unwrap();
-        
+
         // Parse both and compare
         let original_doc = llm_to_document(original_llm).unwrap();
         let round_trip_doc = llm_to_document(&back_to_llm).unwrap();
-        
+
         assert_eq!(original_doc.context.len(), round_trip_doc.context.len());
         assert_eq!(original_doc.sections.len(), round_trip_doc.sections.len());
     }
@@ -649,32 +651,27 @@ mod tests {
         doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
         doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
         doc.context.insert("empty".to_string(), DxLlmValue::Null);
-        
+
         let mut section = DxSection::new(vec!["id".to_string(), "vl".to_string()]);
-        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
-        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(1.0), DxLlmValue::Str("Alpha".to_string())]);
+        section
+            .rows
+            .push(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("Beta".to_string())]);
         doc.sections.insert('d', section);
-        
+
         // Document -> Machine -> Document
         let machine = document_to_machine(&doc);
         let round_trip_doc = machine_to_document(&machine).unwrap();
-        
+
         assert_eq!(doc.context.len(), round_trip_doc.context.len());
         assert_eq!(doc.sections.len(), round_trip_doc.sections.len());
-        
+
         // Check values
-        assert_eq!(
-            round_trip_doc.context.get("nm").unwrap().as_str(),
-            Some("Test")
-        );
-        assert_eq!(
-            round_trip_doc.context.get("ct").unwrap().as_num(),
-            Some(42.0)
-        );
-        assert_eq!(
-            round_trip_doc.context.get("ac").unwrap().as_bool(),
-            Some(true)
-        );
+        assert_eq!(round_trip_doc.context.get("nm").unwrap().as_str(), Some("Test"));
+        assert_eq!(round_trip_doc.context.get("ct").unwrap().as_num(), Some(42.0));
+        assert_eq!(round_trip_doc.context.get("ac").unwrap().as_bool(), Some(true));
         assert!(round_trip_doc.context.get("empty").unwrap().is_null());
     }
 
@@ -682,15 +679,15 @@ mod tests {
     fn test_llm_to_machine_to_llm() {
         // New format: root-level key|value pairs
         let original_llm = "nm|Test\nct|42\n#d(id|vl)\n1|Alpha";
-        
+
         // LLM -> Machine -> LLM
         let machine = llm_to_machine(original_llm).unwrap();
         let back_to_llm = machine_to_llm(&machine).unwrap();
-        
+
         // Parse both and compare
         let original_doc = llm_to_document(original_llm).unwrap();
         let round_trip_doc = llm_to_document(&back_to_llm).unwrap();
-        
+
         assert_eq!(original_doc.context.len(), round_trip_doc.context.len());
         assert_eq!(original_doc.sections.len(), round_trip_doc.sections.len());
     }
@@ -709,15 +706,15 @@ mod tests {
     │ 1   │ Alpha │
     └─────┴───────┘
 "#;
-        
+
         // Human -> Machine -> Human
         let machine = human_to_machine(original_human).unwrap();
         let back_to_human = machine_to_human(&machine).unwrap();
-        
+
         // Parse both and compare
         let original_doc = human_to_document(original_human).unwrap();
         let round_trip_doc = human_to_document(&back_to_human).unwrap();
-        
+
         assert_eq!(original_doc.context.len(), round_trip_doc.context.len());
         assert_eq!(original_doc.sections.len(), round_trip_doc.sections.len());
     }
@@ -725,13 +722,13 @@ mod tests {
     #[test]
     fn test_special_values_conversion() {
         let llm = "#c:flag|+;empty|~;off|-";
-        
+
         // LLM -> Human
         let human = llm_to_human(llm).unwrap();
         assert!(human.contains("true")); // + becomes true in config
         assert!(human.contains("null")); // ~ becomes null
         assert!(human.contains("false")); // - becomes false
-        
+
         // Human -> LLM
         let back_to_llm = human_to_llm(&human).unwrap();
         assert!(back_to_llm.contains("|+")); // true becomes +
@@ -747,13 +744,13 @@ mod tests {
     fn test_llm_to_human_v2() {
         let llm = "#c:nm|Test;ct|42";
         let human_v2 = llm_to_human_v2(llm).unwrap();
-        
+
         // V2 should have expanded keys
         assert!(human_v2.contains("name")); // nm expanded to name
         assert!(human_v2.contains("count")); // ct expanded to count
         assert!(human_v2.contains("Test"));
         assert!(human_v2.contains("42"));
-        
+
         // V2 should have [config] section
         assert!(human_v2.contains("[config]"));
     }
@@ -766,11 +763,11 @@ name = "Test"
 count = 42
 "#;
         let llm = human_to_llm_v2(human_v2).unwrap();
-        
+
         // New format: root-level key|value pairs without #c: prefix
         assert!(!llm.contains("#c:"));
         // Keys should be compressed in LLM format
-        assert!(llm.contains("nm|Test") || llm.contains("name|Test")); 
+        assert!(llm.contains("nm|Test") || llm.contains("name|Test"));
         assert!(llm.contains("ct|42") || llm.contains("count|42"));
     }
 
@@ -778,15 +775,15 @@ count = 42
     fn test_llm_human_v2_round_trip() {
         // New format: root-level key|value pairs
         let original_llm = "nm|Test\nct|42\n#d(id|vl)\n1|Alpha\n2|Beta";
-        
+
         // LLM -> Human V2 -> LLM
         let human_v2 = llm_to_human_v2(original_llm).unwrap();
         let back_to_llm = human_to_llm_v2(&human_v2).unwrap();
-        
+
         // Parse both and compare
         let original_doc = llm_to_document(original_llm).unwrap();
         let round_trip_doc = llm_to_document(&back_to_llm).unwrap();
-        
+
         assert_eq!(original_doc.context.len(), round_trip_doc.context.len());
         assert_eq!(original_doc.sections.len(), round_trip_doc.sections.len());
     }
@@ -795,7 +792,7 @@ count = 42
     fn test_human_v2_full_section_names() {
         let llm = "#f(id|nm)\n1|Test";
         let human_v2 = llm_to_human_v2(llm).unwrap();
-        
+
         // V2 should use full section name [forge] not [f]
         assert!(human_v2.contains("[forge]"));
     }
@@ -810,9 +807,9 @@ count = 42
                 DxLlmValue::Str("frontend/mobile".to_string()),
             ]),
         );
-        
+
         let human_v2 = document_to_human_v2(&doc);
-        
+
         // V2 arrays should be comma-separated without brackets
         assert!(human_v2.contains("frontend/www, frontend/mobile"));
         // Should NOT have brackets around array
@@ -823,7 +820,7 @@ count = 42
     fn test_human_v2_no_indentation() {
         let llm = "#c:nm|Test;ct|42";
         let human_v2 = llm_to_human_v2(llm).unwrap();
-        
+
         // V2 should have no indentation for key-value pairs
         for line in human_v2.lines() {
             if line.contains(" = ") && !line.starts_with('#') && !line.starts_with('[') {
@@ -846,15 +843,15 @@ count = 42
 │ 1   │ Alpha │
 └─────┴───────┘
 "#;
-        
+
         // Human V2 -> Machine -> Human V2
         let machine = human_v2_to_machine(human_v2).unwrap();
         let back_to_human_v2 = machine_to_human_v2(&machine).unwrap();
-        
+
         // Parse both and compare
         let original_doc = human_v2_to_document(human_v2).unwrap();
         let round_trip_doc = human_v2_to_document(&back_to_human_v2).unwrap();
-        
+
         assert_eq!(original_doc.context.len(), round_trip_doc.context.len());
         assert_eq!(original_doc.sections.len(), round_trip_doc.sections.len());
     }
@@ -863,14 +860,14 @@ count = 42
     fn test_document_to_human_v2_with_config() {
         let mut doc = DxDocument::new();
         doc.context.insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
-        
+
         // Test with expand_keys = false
         let config = HumanFormatV2Config {
             expand_keys: false,
             ..Default::default()
         };
         let human_v2 = document_to_human_v2_with_config(&doc, config);
-        
+
         // With expand_keys = false, should keep abbreviated key
         assert!(human_v2.contains("nm"));
     }

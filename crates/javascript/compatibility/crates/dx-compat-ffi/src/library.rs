@@ -59,7 +59,7 @@ impl DynamicLibrary {
     /// let add: Symbol<AddFn> = unsafe { lib.get("add")? };
     /// let result = unsafe { add(1, 2) };
     /// ```
-    pub unsafe fn get<T>(&self, name: &str) -> FfiResult<Symbol<T>> {
+    pub unsafe fn get<T>(&self, name: &str) -> FfiResult<Symbol<'_, T>> {
         unsafe {
             self.lib
                 .get(name.as_bytes())
@@ -71,7 +71,7 @@ impl DynamicLibrary {
     ///
     /// # Safety
     /// Same requirements as `get`.
-    pub unsafe fn try_get<T>(&self, name: &str) -> Option<Symbol<T>> {
+    pub unsafe fn try_get<T>(&self, name: &str) -> Option<Symbol<'_, T>> {
         unsafe { self.lib.get(name.as_bytes()).ok() }
     }
 

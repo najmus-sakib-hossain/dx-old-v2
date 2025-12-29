@@ -310,7 +310,6 @@ database.host       : localhost
     }
 }
 
-
 // Helper function to estimate token count
 fn estimate_tokens(text: &str) -> usize {
     let words = text.split_whitespace().count();

@@ -10,9 +10,8 @@
 //! - Cache generation
 
 use serializer::llm::{
+    DxDocument, DxLlmValue, DxSection, HumanFormatV2Config, HumanFormatterV2, PrettyPrinter,
     document_to_human_v2, document_to_llm, llm_to_human_v2,
-    DxDocument, DxLlmValue, DxSection, HumanFormatV2Config, HumanFormatterV2,
-    PrettyPrinter,
 };
 
 fn main() {
@@ -26,7 +25,7 @@ fn main() {
     doc.context.insert("v".to_string(), DxLlmValue::Str("1.0.0".to_string()));
     doc.context.insert("ct".to_string(), DxLlmValue::Num(42.0));
     doc.context.insert("ac".to_string(), DxLlmValue::Bool(true));
-    
+
     // Add array value (workspace paths)
     doc.context.insert(
         "ws".to_string(),
@@ -65,11 +64,8 @@ fn main() {
     doc.sections.insert('f', forge_section);
 
     // Add another data section (users)
-    let mut users_section = DxSection::new(vec![
-        "id".to_string(),
-        "nm".to_string(),
-        "role".to_string(),
-    ]);
+    let mut users_section =
+        DxSection::new(vec!["id".to_string(), "nm".to_string(), "role".to_string()]);
     users_section.rows.push(vec![
         DxLlmValue::Num(1.0),
         DxLlmValue::Str("Alice".to_string()),

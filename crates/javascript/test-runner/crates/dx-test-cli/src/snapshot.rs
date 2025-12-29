@@ -2,6 +2,8 @@
 //!
 //! Store expected output snapshots and compare against actual results.
 
+#![allow(dead_code)]
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{self, File};

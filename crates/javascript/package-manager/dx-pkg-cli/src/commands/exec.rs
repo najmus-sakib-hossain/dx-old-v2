@@ -97,7 +97,6 @@ pub async fn list_binaries(verbose: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
     use tempfile::tempdir;
 
     #[test]

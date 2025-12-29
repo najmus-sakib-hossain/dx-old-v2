@@ -235,7 +235,7 @@ impl PluginManager {
 
                 // Register hooks
                 for hook in &conftest.hooks {
-                    self.hooks.entry(hook.hook_type).or_insert_with(Vec::new).push(hook.clone());
+                    self.hooks.entry(hook.hook_type).or_default().push(hook.clone());
                 }
 
                 self.conftest_files.insert(path.clone(), conftest);

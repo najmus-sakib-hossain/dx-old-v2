@@ -58,7 +58,6 @@ pub enum InlineTag {
     Image = 8,
 }
 
-
 impl InlineTag {
     /// Convert from u8
     pub fn from_u8(value: u8) -> Option<Self> {
@@ -164,7 +163,6 @@ impl BinaryBuilder {
             self.write_node(node);
         }
     }
-
 
     /// Write a single node.
     fn write_node(&mut self, node: &DxmNode) {
@@ -311,7 +309,6 @@ impl BinaryBuilder {
         }
     }
 
-
     /// Write a priority value.
     fn write_priority(&mut self, priority: &Option<Priority>) {
         match priority {
@@ -397,7 +394,6 @@ impl BinaryBuilder {
         result
     }
 }
-
 
 // ============================================================================
 // Binary Reader
@@ -492,7 +488,6 @@ impl<'a> BinaryReader<'a> {
 
         Ok(nodes)
     }
-
 
     /// Read a single node.
     fn read_node(&mut self) -> BinaryResult<DxmNode> {
@@ -663,7 +658,6 @@ impl<'a> BinaryReader<'a> {
         Ok(ListNode { ordered, items })
     }
 
-
     /// Read a priority value.
     fn read_priority(&mut self) -> BinaryResult<Option<Priority>> {
         let value = self.read_u8()?;
@@ -804,7 +798,6 @@ impl<'a> BinaryReader<'a> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -918,8 +911,14 @@ mod tests {
             refs: HashMap::new(),
             nodes: vec![DxmNode::Table(TableNode {
                 schema: vec![
-                    ColumnDef { name: "id".to_string(), type_hint: None },
-                    ColumnDef { name: "name".to_string(), type_hint: None },
+                    ColumnDef {
+                        name: "id".to_string(),
+                        type_hint: None,
+                    },
+                    ColumnDef {
+                        name: "name".to_string(),
+                        type_hint: None,
+                    },
                 ],
                 rows: vec![
                     vec![CellValue::Integer(1), CellValue::Text("Alice".to_string())],

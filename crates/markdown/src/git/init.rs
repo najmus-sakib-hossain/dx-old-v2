@@ -166,10 +166,7 @@ impl RepoInitializer {
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(InitError::GitConfigError(format!(
-                "Failed to set {}: {}",
-                key, stderr
-            )));
+            return Err(InitError::GitConfigError(format!("Failed to set {}: {}", key, stderr)));
         }
 
         Ok(())
@@ -215,8 +212,7 @@ impl RepoInitializer {
 
         // Create .dx directory if it doesn't exist
         if !dx_dir.exists() {
-            fs::create_dir_all(&dx_dir)
-                .map_err(|e| InitError::DxDirError(e.to_string()))?;
+            fs::create_dir_all(&dx_dir).map_err(|e| InitError::DxDirError(e.to_string()))?;
         }
 
         // Don't overwrite existing config
@@ -247,8 +243,7 @@ directory = ".dx/cache"
 
         // Create hooks directory if it doesn't exist
         if !hooks_dir.exists() {
-            fs::create_dir_all(&hooks_dir)
-                .map_err(|e| InitError::HookError(e.to_string()))?;
+            fs::create_dir_all(&hooks_dir).map_err(|e| InitError::HookError(e.to_string()))?;
         }
 
         let hook_content = r#"#!/bin/bash
@@ -272,9 +267,9 @@ exit 0
 
         // Check if hook already exists
         if hook_path.exists() {
-            let existing = fs::read_to_string(&hook_path)
-                .map_err(|e| InitError::HookError(e.to_string()))?;
-            
+            let existing =
+                fs::read_to_string(&hook_path).map_err(|e| InitError::HookError(e.to_string()))?;
+
             // If it's our hook or contains our marker, update it
             if existing.contains("DXM Pre-Commit Hook") {
                 fs::write(&hook_path, hook_content)
@@ -286,8 +281,7 @@ exit 0
                     .map_err(|e| InitError::HookError(e.to_string()))?;
             }
         } else {
-            fs::write(&hook_path, hook_content)
-                .map_err(|e| InitError::HookError(e.to_string()))?;
+            fs::write(&hook_path, hook_content).map_err(|e| InitError::HookError(e.to_string()))?;
         }
 
         // Make hook executable (Unix only)

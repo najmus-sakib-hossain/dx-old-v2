@@ -19,11 +19,14 @@ fn name_suffix_strategy() -> impl Strategy<Value = String> {
 
 /// Helper to create a CrateInfo
 fn create_crate_info(name: &str, crate_type: CrateType) -> CrateInfo {
-    let toml_content = format!(r#"
+    let toml_content = format!(
+        r#"
 [package]
 name = "{}"
 version = "0.1.0"
-"#, name);
+"#,
+        name
+    );
     let cargo_toml = CargoToml::parse(&toml_content).unwrap();
     CrateInfo::new(
         name.to_string(),
@@ -40,7 +43,7 @@ proptest! {
     fn dx_prefix_valid_for_tools(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
         let name = format!("dx-{}", suffix);
-        
+
         prop_assert!(
             validator.is_valid_name(&name, CrateType::TopLevelTool),
             "Expected '{}' to be valid for TopLevelTool",
@@ -54,7 +57,7 @@ proptest! {
     fn dx_www_prefix_valid_for_www_modules(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
         let name = format!("dx-www-{}", suffix);
-        
+
         prop_assert!(
             validator.is_valid_name(&name, CrateType::WwwModule),
             "Expected '{}' to be valid for WwwModule",
@@ -68,7 +71,7 @@ proptest! {
     fn dx_js_prefix_valid_for_js_modules(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
         let name = format!("dx-js-{}", suffix);
-        
+
         prop_assert!(
             validator.is_valid_name(&name, CrateType::JavaScriptModule),
             "Expected '{}' to be valid for JavaScriptModule",
@@ -81,7 +84,7 @@ proptest! {
     #[test]
     fn no_prefix_invalid_for_tools(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
-        
+
         // Name without prefix
         prop_assert!(
             !validator.is_valid_name(&suffix, CrateType::TopLevelTool),
@@ -95,7 +98,7 @@ proptest! {
     #[test]
     fn no_www_prefix_invalid_for_www_modules(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
-        
+
         // Name with only dx- prefix (not dx-www-)
         let name = format!("dx-{}", suffix);
         prop_assert!(
@@ -110,11 +113,11 @@ proptest! {
     #[test]
     fn non_compliant_names_produce_violations(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
-        
+
         // Create a crate with non-compliant name (no dx- prefix)
         let crate_info = create_crate_info(&suffix, CrateType::Library);
         let violations = validator.validate_package_name(&crate_info);
-        
+
         prop_assert!(
             !violations.is_empty(),
             "Expected violations for non-compliant name '{}'",
@@ -127,12 +130,12 @@ proptest! {
     #[test]
     fn compliant_names_produce_no_violations(suffix in name_suffix_strategy()) {
         let validator = NamingValidator::new();
-        
+
         // Create a crate with compliant name
         let name = format!("dx-{}", suffix);
         let crate_info = create_crate_info(&name, CrateType::Library);
         let violations = validator.validate_package_name(&crate_info);
-        
+
         prop_assert!(
             violations.is_empty(),
             "Expected no violations for compliant name '{}', got: {:?}",
@@ -152,11 +155,11 @@ proptest! {
         ]
     ) {
         let validator = NamingValidator::new();
-        
+
         // Create a crate with non-compliant name
         let crate_info = create_crate_info(&suffix, crate_type);
         let suggested = validator.suggest_name(&crate_info);
-        
+
         prop_assert!(
             validator.is_valid_name(&suggested, crate_type),
             "Suggested name '{}' should be valid for {:?}",
@@ -169,7 +172,7 @@ proptest! {
 #[test]
 fn test_forbidden_generic_names() {
     let validator = NamingValidator::new();
-    
+
     let forbidden = vec![
         "serializer",
         "workspace",
@@ -182,16 +185,12 @@ fn test_forbidden_generic_names() {
         "driven",
         "forge",
     ];
-    
+
     for name in forbidden {
         let crate_info = create_crate_info(name, CrateType::Library);
         let violations = validator.validate_forbidden_names(&crate_info);
-        
-        assert!(
-            !violations.is_empty(),
-            "Expected violation for forbidden name '{}'",
-            name
-        );
+
+        assert!(!violations.is_empty(), "Expected violation for forbidden name '{}'", name);
         assert!(
             violations.iter().any(|v| v.id == "naming-generic-forbidden"),
             "Expected naming-generic-forbidden violation for '{}'",
@@ -203,7 +202,7 @@ fn test_forbidden_generic_names() {
 #[test]
 fn test_lib_name_underscore_convention() {
     let validator = NamingValidator::new();
-    
+
     // Test that lib names with hyphens are flagged
     let toml_content = r#"
 [package]
@@ -220,7 +219,7 @@ name = "dx-test-crate"
         cargo_toml,
         CrateType::Library,
     );
-    
+
     let violations = validator.validate_lib_name(&crate_info);
     assert!(
         violations.iter().any(|v| v.id == "naming-lib-underscore"),
@@ -231,7 +230,7 @@ name = "dx-test-crate"
 #[test]
 fn test_compliant_lib_name() {
     let validator = NamingValidator::new();
-    
+
     // Test that lib names with underscores and dx_ prefix are valid
     let toml_content = r#"
 [package]
@@ -248,7 +247,7 @@ name = "dx_test_crate"
         cargo_toml,
         CrateType::Library,
     );
-    
+
     let violations = validator.validate_lib_name(&crate_info);
     assert!(
         !violations.iter().any(|v| v.id == "naming-lib-underscore"),

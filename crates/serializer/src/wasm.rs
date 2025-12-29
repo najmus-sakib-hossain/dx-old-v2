@@ -368,10 +368,7 @@ impl DxSerializer {
                     format!("Unclosed string starting with '{}'", string_char),
                     line,
                     col,
-                    format!(
-                        "Add a closing '{}' to complete the string",
-                        string_char
-                    ),
+                    format!("Add a closing '{}' to complete the string", string_char),
                 );
             }
         }
@@ -382,11 +379,7 @@ impl DxSerializer {
                 format!("Unclosed bracket '{}'", ch),
                 line,
                 col,
-                format!(
-                    "Add a closing '{}' to match the opening '{}'",
-                    matching_close(ch),
-                    ch
-                ),
+                format!("Add a closing '{}' to match the opening '{}'", matching_close(ch), ch),
             );
         }
 
@@ -525,12 +518,7 @@ mod tests {
         assert!(valid.success());
         assert!(valid.error().is_none());
 
-        let invalid = ValidationResult::invalid(
-            "error".to_string(),
-            1,
-            5,
-            "hint".to_string(),
-        );
+        let invalid = ValidationResult::invalid("error".to_string(), 1, 5, "hint".to_string());
         assert!(!invalid.success());
         assert_eq!(invalid.error(), Some("error".to_string()));
         assert_eq!(invalid.line(), Some(1));
@@ -625,10 +613,7 @@ mod tests {
     #[test]
     fn test_smart_quote_both() {
         // Strings with both should escape double quotes
-        assert_eq!(
-            smart_quote("don't say \"hello\""),
-            "\"don't say \\\"hello\\\"\""
-        );
+        assert_eq!(smart_quote("don't say \"hello\""), "\"don't say \\\"hello\\\"\"");
     }
 
     #[test]
@@ -664,7 +649,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -696,18 +680,14 @@ mod property_tests {
 
     /// Generate a context section in LLM format: #c:key|val;key|val
     fn llm_context_section() -> impl Strategy<Value = String> {
-        prop::collection::vec(
-            (valid_abbrev_key(), simple_value()),
-            1..4,
-        )
-            .prop_map(|pairs| {
-                let content: String = pairs
-                    .into_iter()
-                    .map(|(k, v)| format!("{}|{}", k, v))
-                    .collect::<Vec<_>>()
-                    .join(";");
-                format!("#c:{}", content)
-            })
+        prop::collection::vec((valid_abbrev_key(), simple_value()), 1..4).prop_map(|pairs| {
+            let content: String = pairs
+                .into_iter()
+                .map(|(k, v)| format!("{}|{}", k, v))
+                .collect::<Vec<_>>()
+                .join(";");
+            format!("#c:{}", content)
+        })
     }
 
     /// Generate a data section in LLM format: #d(schema)\nrow\nrow
@@ -715,7 +695,7 @@ mod property_tests {
         (
             prop::string::string_regex("[a-z]").unwrap(), // section id (single letter)
             prop::collection::vec(valid_abbrev_key(), 2..4), // schema columns
-            prop::collection::vec(simple_value(), 2..4), // row values
+            prop::collection::vec(simple_value(), 2..4),  // row values
         )
             .prop_filter("schema and row same length", |(_, schema, row)| schema.len() == row.len())
             .prop_map(|(id, schema, row)| {
@@ -727,10 +707,7 @@ mod property_tests {
 
     /// Generate valid LLM format content
     fn valid_llm_content() -> impl Strategy<Value = String> {
-        prop_oneof![
-            llm_context_section(),
-            llm_data_section(),
-        ]
+        prop_oneof![llm_context_section(), llm_data_section(),]
     }
 
     // Feature: dx-serializer-extension-fix, Property 1: LLM to Human to LLM Round-Trip
@@ -830,7 +807,6 @@ mod property_tests {
         }
     }
 }
-
 
 #[cfg(test)]
 mod string_preservation_tests {

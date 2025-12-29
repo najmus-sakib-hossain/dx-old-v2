@@ -61,11 +61,7 @@ pub fn find_delimiter(haystack: &[u8]) -> Option<usize> {
 #[inline]
 pub fn is_simd_available() -> bool {
     // memchr uses SIMD automatically on supported platforms
-    cfg!(any(
-        target_arch = "x86_64",
-        target_arch = "x86",
-        target_arch = "aarch64"
-    ))
+    cfg!(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64"))
 }
 
 // ============================================================================

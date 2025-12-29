@@ -1,11 +1,11 @@
 // Authentication middleware for dx-server
 
 use axum::{
+    Json,
     extract::State,
     http::{Request, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
-    Json,
 };
 use serde::{Deserialize, Serialize};
 

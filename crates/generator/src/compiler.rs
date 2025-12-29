@@ -4,8 +4,8 @@
 //! Zero runtime parsing—templates are memory-mapped directly.
 
 use crate::binary::{
-    BinaryTemplate, BinaryTemplateBuilder, FLAG_DEDUPED, FLAG_OPTIMIZED, Opcode,
-    PlaceholderEntry, PlaceholderType,
+    BinaryTemplate, BinaryTemplateBuilder, FLAG_DEDUPED, FLAG_OPTIMIZED, Opcode, PlaceholderEntry,
+    PlaceholderType,
 };
 use crate::error::Result;
 use crate::scanner::{Placeholder, PlaceholderScanner, extract_static_segments};

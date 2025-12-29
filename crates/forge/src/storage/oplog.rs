@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use crossbeam::channel::{self, Sender};
 use dashmap::DashMap;
 use std::sync::Arc;

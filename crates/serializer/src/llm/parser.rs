@@ -90,7 +90,6 @@ impl LlmParser {
         Self::parse(input_str)
     }
 
-
     /// Parse a single line
     fn parse_line(
         line: &str,
@@ -255,13 +254,10 @@ impl LlmParser {
         Ok(DxSection::new(schema))
     }
 
-
     /// Parse data row: val|val|val
     fn parse_row(line: &str, schema: &[String]) -> Result<Vec<DxLlmValue>, ParseError> {
-        let values: Vec<DxLlmValue> = line
-            .split('|')
-            .map(|s| Self::parse_value(s.trim()))
-            .collect();
+        let values: Vec<DxLlmValue> =
+            line.split('|').map(|s| Self::parse_value(s.trim())).collect();
 
         if values.len() != schema.len() {
             return Err(ParseError::SchemaMismatch {
@@ -308,10 +304,8 @@ impl LlmParser {
 
         // Inline array
         if s.starts_with('*') {
-            let items: Vec<DxLlmValue> = s[1..]
-                .split(',')
-                .map(|item| Self::parse_value(item.trim()))
-                .collect();
+            let items: Vec<DxLlmValue> =
+                s[1..].split(',').map(|item| Self::parse_value(item.trim())).collect();
             return DxLlmValue::Arr(items);
         }
 
@@ -441,16 +435,10 @@ mod tests {
         assert_eq!(LlmParser::parse_value("+"), DxLlmValue::Bool(true));
         assert_eq!(LlmParser::parse_value("-"), DxLlmValue::Bool(false));
         assert_eq!(LlmParser::parse_value("~"), DxLlmValue::Null);
-        assert_eq!(
-            LlmParser::parse_value("^A"),
-            DxLlmValue::Ref("A".to_string())
-        );
+        assert_eq!(LlmParser::parse_value("^A"), DxLlmValue::Ref("A".to_string()));
         assert_eq!(LlmParser::parse_value("42"), DxLlmValue::Num(42.0));
         assert_eq!(LlmParser::parse_value("3.14"), DxLlmValue::Num(3.14));
-        assert_eq!(
-            LlmParser::parse_value("hello"),
-            DxLlmValue::Str("hello".to_string())
-        );
+        assert_eq!(LlmParser::parse_value("hello"), DxLlmValue::Str("hello".to_string()));
     }
 
     #[test]
@@ -532,7 +520,7 @@ mod tests {
 
         assert_eq!(doc.context.len(), 2);
         assert_eq!(doc.context.get("nm").unwrap().as_str(), Some("Test"));
-        
+
         let section = doc.sections.get(&'d').unwrap();
         assert_eq!(section.rows.len(), 2);
     }

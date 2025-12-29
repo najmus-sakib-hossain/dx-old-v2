@@ -186,7 +186,7 @@ impl SwitchOp {
         let mut case_array = [0u16; MAX_SWITCH_CASES];
         let case_count = cases.len().min(MAX_SWITCH_CASES);
         case_array[..case_count].copy_from_slice(&cases[..case_count]);
-        
+
         Self {
             opcode: ControlOpcode::Switch,
             case_count: case_count as u8,
@@ -237,7 +237,6 @@ impl SwitchOp {
         }
     }
 }
-
 
 /// Diff operation for keyed lists
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -304,7 +303,7 @@ impl KeyedList {
         let old_keys = &self.keys;
 
         // Build a map of old key positions
-        let old_positions: std::collections::HashMap<u32, usize> = 
+        let old_positions: std::collections::HashMap<u32, usize> =
             old_keys.iter().enumerate().map(|(i, &k)| (k, i)).collect();
 
         // Track which old items are used
@@ -382,11 +381,11 @@ mod tests {
     #[test]
     fn test_show_op_evaluate() {
         let op = ShowOp::new(0, 10, 20);
-        
+
         // Condition true
         let buffer_true = [1u8];
         assert_eq!(op.evaluate(&buffer_true), 10);
-        
+
         // Condition false
         let buffer_false = [0u8];
         assert_eq!(op.evaluate(&buffer_false), 20);
@@ -406,16 +405,16 @@ mod tests {
     #[test]
     fn test_switch_op_evaluate() {
         let op = SwitchOp::new(0, &[100, 200, 300]);
-        
+
         let buffer0 = [0u8];
         assert_eq!(op.evaluate(&buffer0), Some(100));
-        
+
         let buffer1 = [1u8];
         assert_eq!(op.evaluate(&buffer1), Some(200));
-        
+
         let buffer2 = [2u8];
         assert_eq!(op.evaluate(&buffer2), Some(300));
-        
+
         // Out of range
         let buffer_oob = [10u8];
         assert_eq!(op.evaluate(&buffer_oob), None);
@@ -426,7 +425,7 @@ mod tests {
         let list = KeyedList::new(0);
         let new_keys = [1, 2, 3];
         let ops = list.diff_keys(&new_keys);
-        
+
         // All should be inserts
         assert!(ops.iter().all(|op| matches!(op, DiffOp::Insert(_))));
     }
@@ -437,10 +436,10 @@ mod tests {
         list.push(1, 0);
         list.push(2, 1);
         list.push(3, 2);
-        
+
         let new_keys: [u32; 0] = [];
         let ops = list.diff_keys(&new_keys);
-        
+
         // All should be removes
         assert!(ops.iter().all(|op| matches!(op, DiffOp::Remove(_))));
     }
@@ -451,10 +450,10 @@ mod tests {
         list.push(1, 0);
         list.push(2, 1);
         list.push(3, 2);
-        
+
         let new_keys = [1, 2, 3];
         let ops = list.diff_keys(&new_keys);
-        
+
         // All should be keeps
         let keeps: Vec<_> = ops.iter().filter(|op| matches!(op, DiffOp::Keep(_))).collect();
         assert_eq!(keeps.len(), 3);
@@ -466,11 +465,11 @@ mod tests {
         list.push(1, 0);
         list.push(2, 1);
         list.push(3, 2);
-        
+
         // Reverse order
         let new_keys = [3, 2, 1];
         let ops = list.diff_keys(&new_keys);
-        
+
         // Should have moves
         let moves: Vec<_> = ops.iter().filter(|op| matches!(op, DiffOp::Move { .. })).collect();
         assert!(!moves.is_empty());
@@ -488,7 +487,7 @@ mod property_tests {
     // **Validates: Requirements 10.2, 10.3**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_foreach_op_fields(
             list_ptr in any::<u32>(),
@@ -496,20 +495,20 @@ mod property_tests {
             template_id in any::<u16>()
         ) {
             let op = ForEachOp::new(list_ptr, item_size, template_id);
-            
+
             // Verify all fields are present and correct
             prop_assert_eq!(op.opcode, ControlOpcode::ForEach);
             prop_assert_eq!(op.list_ptr, list_ptr);
             prop_assert_eq!(op.item_size, item_size);
             prop_assert_eq!(op.template_id, template_id);
-            
+
             // Verify round-trip
             let bytes = op.to_bytes();
             let restored = ForEachOp::from_bytes(&bytes);
             prop_assert!(restored.is_some());
             prop_assert_eq!(op, restored.unwrap());
         }
-        
+
         #[test]
         fn prop_show_op_fields(
             condition_ptr in any::<u32>(),
@@ -517,13 +516,13 @@ mod property_tests {
             fallback_id in any::<u16>()
         ) {
             let op = ShowOp::new(condition_ptr, template_id, fallback_id);
-            
+
             // Verify all fields are present and correct
             prop_assert_eq!(op.opcode, ControlOpcode::Show);
             prop_assert_eq!(op.condition_ptr, condition_ptr);
             prop_assert_eq!(op.template_id, template_id);
             prop_assert_eq!(op.fallback_id, fallback_id);
-            
+
             // Verify round-trip
             let bytes = op.to_bytes();
             let restored = ShowOp::from_bytes(&bytes);
@@ -538,7 +537,7 @@ mod property_tests {
     // **Validates: Requirements 10.4**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_keyed_list_diff_correctness(
             old_keys in prop::collection::vec(any::<u32>(), 0..20),
@@ -548,29 +547,29 @@ mod property_tests {
             for (i, &key) in old_keys.iter().enumerate() {
                 list.push(key, i as u16);
             }
-            
+
             let ops = list.diff_keys(&new_keys);
-            
+
             // Verify: applying ops should transform old_keys to new_keys
             // Count operations by type
             let inserts = ops.iter().filter(|op| matches!(op, DiffOp::Insert(_))).count();
             let removes = ops.iter().filter(|op| matches!(op, DiffOp::Remove(_))).count();
             let keeps = ops.iter().filter(|op| matches!(op, DiffOp::Keep(_))).count();
             let moves = ops.iter().filter(|op| matches!(op, DiffOp::Move { .. })).count();
-            
+
             // Basic sanity checks
             // Number of inserts should be at least the number of new keys not in old
             let new_not_in_old: std::collections::HashSet<_> = new_keys.iter()
                 .filter(|k| !old_keys.contains(k))
                 .collect();
             prop_assert!(inserts >= new_not_in_old.len());
-            
+
             // Number of removes should be at least the number of old keys not in new
             let old_not_in_new: std::collections::HashSet<_> = old_keys.iter()
                 .filter(|k| !new_keys.contains(k))
                 .collect();
             prop_assert!(removes >= old_not_in_new.len());
-            
+
             // Total operations should be reasonable
             prop_assert!(inserts + removes + keeps + moves <= old_keys.len() + new_keys.len() + 10);
         }
@@ -579,7 +578,7 @@ mod property_tests {
     // Switch op round-trip
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_switch_op_roundtrip(
             value_ptr in any::<u32>(),
@@ -589,7 +588,7 @@ mod property_tests {
             let op = SwitchOp::new(value_ptr, &cases[..case_count]);
             let bytes = op.to_bytes();
             let restored = SwitchOp::from_bytes(&bytes);
-            
+
             prop_assert!(restored.is_some());
             let restored = restored.unwrap();
             prop_assert_eq!(op.opcode, restored.opcode);
@@ -604,7 +603,7 @@ mod property_tests {
     // Show op evaluation
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_show_op_evaluation(
             condition_ptr in 0u32..100,
@@ -613,12 +612,12 @@ mod property_tests {
             condition_value in any::<u8>()
         ) {
             let op = ShowOp::new(condition_ptr, template_id, fallback_id);
-            
+
             let mut buffer = vec![0u8; 100];
             buffer[condition_ptr as usize] = condition_value;
-            
+
             let result = op.evaluate(&buffer);
-            
+
             if condition_value != 0 {
                 prop_assert_eq!(result, template_id);
             } else {

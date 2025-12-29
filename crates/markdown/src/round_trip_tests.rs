@@ -33,19 +33,18 @@ mod prop_tests {
                 Just(Some(Priority::Critical)),
             ],
         )
-        .prop_map(|(level, content, priority)| {
-            DxmNode::Header(HeaderNode {
-                level,
-                content,
-                priority,
+            .prop_map(|(level, content, priority)| {
+                DxmNode::Header(HeaderNode {
+                    level,
+                    content,
+                    priority,
+                })
             })
-        })
     }
 
     /// Generate a random paragraph node
     fn arb_paragraph() -> impl Strategy<Value = DxmNode> {
-        prop::collection::vec(arb_simple_inline(), 1..=3)
-            .prop_map(DxmNode::Paragraph)
+        prop::collection::vec(arb_simple_inline(), 1..=3).prop_map(DxmNode::Paragraph)
     }
 
     /// Generate a random code block node
@@ -58,13 +57,13 @@ mod prop_tests {
             ],
             "[a-zA-Z][a-zA-Z0-9 ]{0,29}",
         )
-        .prop_map(|(language, content)| {
-            DxmNode::CodeBlock(CodeBlockNode {
-                language,
-                content,
-                priority: None,
+            .prop_map(|(language, content)| {
+                DxmNode::CodeBlock(CodeBlockNode {
+                    language,
+                    content,
+                    priority: None,
+                })
             })
-        })
     }
 
     /// Generate a random list node
@@ -72,14 +71,14 @@ mod prop_tests {
         (
             any::<bool>(),
             prop::collection::vec(
-                prop::collection::vec(arb_simple_inline(), 1..=2)
-                    .prop_map(|content| ListItem { content, nested: None }),
+                prop::collection::vec(arb_simple_inline(), 1..=2).prop_map(|content| ListItem {
+                    content,
+                    nested: None,
+                }),
                 1..=3,
             ),
         )
-        .prop_map(|(ordered, items)| {
-            DxmNode::List(ListNode { ordered, items })
-        })
+            .prop_map(|(ordered, items)| DxmNode::List(ListNode { ordered, items }))
     }
 
     /// Generate a random semantic block node
@@ -94,13 +93,13 @@ mod prop_tests {
             ],
             prop::collection::vec(arb_simple_inline(), 1..=2),
         )
-        .prop_map(|(block_type, content)| {
-            DxmNode::SemanticBlock(SemanticBlockNode {
-                block_type,
-                content,
-                priority: None,
+            .prop_map(|(block_type, content)| {
+                DxmNode::SemanticBlock(SemanticBlockNode {
+                    block_type,
+                    content,
+                    priority: None,
+                })
             })
-        })
     }
 
     /// Generate a random DXM document (simplified for round-trip testing)
@@ -126,7 +125,7 @@ mod prop_tests {
     }
 
     /// Compare two documents for semantic equivalence.
-    /// 
+    ///
     /// This is a relaxed comparison that checks if the documents have
     /// the same structure and content, allowing for minor formatting differences.
     fn docs_semantically_equal(doc1: &DxmDocument, doc2: &DxmDocument) -> bool {
@@ -149,12 +148,11 @@ mod prop_tests {
     fn nodes_semantically_equal(n1: &DxmNode, n2: &DxmNode) -> bool {
         match (n1, n2) {
             (DxmNode::Header(h1), DxmNode::Header(h2)) => {
-                h1.level == h2.level && h1.priority == h2.priority
+                h1.level == h2.level
+                    && h1.priority == h2.priority
                     && inlines_semantically_equal(&h1.content, &h2.content)
             }
-            (DxmNode::Paragraph(p1), DxmNode::Paragraph(p2)) => {
-                inlines_semantically_equal(p1, p2)
-            }
+            (DxmNode::Paragraph(p1), DxmNode::Paragraph(p2)) => inlines_semantically_equal(p1, p2),
             (DxmNode::CodeBlock(c1), DxmNode::CodeBlock(c2)) => {
                 c1.language == c2.language && c1.content.trim() == c2.content.trim()
             }
@@ -177,7 +175,7 @@ mod prop_tests {
         // Extract text content from both
         let text1 = extract_text(i1);
         let text2 = extract_text(i2);
-        
+
         // Normalize whitespace and compare
         normalize_whitespace(&text1) == normalize_whitespace(&text2)
     }
@@ -215,20 +213,20 @@ mod prop_tests {
         #[test]
         fn prop_human_format_round_trip(doc in arb_document()) {
             let formatter = HumanFormatter::new();
-            
+
             // Format to human format
             let human_output = formatter.format(&doc);
-            
+
             // Parse back
             let parsed_result = HumanParser::parse(&human_output);
-            
+
             // Should parse successfully
             prop_assert!(parsed_result.is_ok(),
                 "Failed to parse formatted output: {:?}\nOutput was:\n{}",
                 parsed_result.err(), human_output);
-            
+
             let parsed_doc = parsed_result.unwrap();
-            
+
             // Should be semantically equivalent
             prop_assert!(docs_semantically_equal(&doc, &parsed_doc),
                 "Documents not semantically equal.\nOriginal: {:?}\nParsed: {:?}\nHuman output:\n{}",
@@ -244,37 +242,37 @@ mod prop_tests {
         fn prop_llm_human_round_trip(doc in arb_document()) {
             let llm_serializer = LlmSerializer::new();
             let human_formatter = HumanFormatter::new();
-            
+
             // Serialize to LLM format
             let llm_output = llm_serializer.serialize(&doc);
-            
+
             // Parse LLM format
             let parsed_llm = DxmParser::parse(&llm_output);
             prop_assert!(parsed_llm.is_ok(),
                 "Failed to parse LLM output: {:?}\nOutput was:\n{}",
                 parsed_llm.err(), llm_output);
             let parsed_llm = parsed_llm.unwrap();
-            
+
             // Convert to Human format
             let human_output = human_formatter.format(&parsed_llm);
-            
+
             // Parse Human format
             let parsed_human = HumanParser::parse(&human_output);
             prop_assert!(parsed_human.is_ok(),
                 "Failed to parse Human output: {:?}\nOutput was:\n{}",
                 parsed_human.err(), human_output);
             let parsed_human = parsed_human.unwrap();
-            
+
             // Convert back to LLM format
             let llm_output2 = llm_serializer.serialize(&parsed_human);
-            
+
             // Parse again
             let parsed_llm2 = DxmParser::parse(&llm_output2);
             prop_assert!(parsed_llm2.is_ok(),
                 "Failed to parse second LLM output: {:?}\nOutput was:\n{}",
                 parsed_llm2.err(), llm_output2);
             let parsed_llm2 = parsed_llm2.unwrap();
-            
+
             // Should be semantically equivalent
             prop_assert!(docs_semantically_equal(&parsed_llm, &parsed_llm2),
                 "Documents not semantically equal after round trip.\nFirst: {:?}\nSecond: {:?}",

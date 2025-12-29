@@ -191,15 +191,8 @@ impl Theme {
         let version = env!("CARGO_PKG_VERSION");
         eprintln!();
         if self.colors_enabled {
-            eprintln!(
-                "  {}  {}",
-                "◆".cyan().bold(),
-                title.white().bold()
-            );
-            eprintln!(
-                "     {}",
-                format!("v{version}").bright_black()
-            );
+            eprintln!("  {}  {}", "◆".cyan().bold(), title.white().bold());
+            eprintln!("     {}", format!("v{version}").bright_black());
         } else {
             eprintln!("  ◆  {}", title);
             eprintln!("     v{}", version);
@@ -274,12 +267,7 @@ impl Theme {
     pub fn step(&self, current: usize, total: usize, message: &str) {
         let step_info = format!("[{}/{}]", current, total);
         if self.colors_enabled {
-            eprintln!(
-                "  {} {} {}",
-                step_info.bright_black(),
-                icons::ARROW.cyan(),
-                message.white()
-            );
+            eprintln!("  {} {} {}", step_info.bright_black(), icons::ARROW.cyan(), message.white());
         } else {
             eprintln!("  {} {} {}", step_info, icons::ARROW, message);
         }
@@ -321,11 +309,7 @@ impl Theme {
     /// Print a section header
     pub fn print_section(&self, title: &str) {
         if self.colors_enabled {
-            eprintln!(
-                "  {} {}",
-                icons::VERTICAL.bright_black(),
-                title.bright_white().bold()
-            );
+            eprintln!("  {} {}", icons::VERTICAL.bright_black(), title.bright_white().bold());
         } else {
             eprintln!("  {} {}", icons::VERTICAL, title);
         }
@@ -388,11 +372,7 @@ impl Theme {
                 format!("{time_ms}ms").cyan().bold()
             );
             eprintln!();
-            eprintln!(
-                "  {} Local:   {}",
-                icons::ARROW.cyan(),
-                url.cyan().bold().underline()
-            );
+            eprintln!("  {} Local:   {}", icons::ARROW.cyan(), url.cyan().bold().underline());
         } else {
             eprintln!("  {} Ready in {}ms", icons::SUCCESS, time_ms);
             eprintln!();
@@ -429,7 +409,12 @@ impl Theme {
         } else {
             eprintln!(
                 "  {} Built in {}ms {} {} {} {} files",
-                icons::SUCCESS, duration_ms, icons::VERTICAL, bundle_size, icons::VERTICAL, files
+                icons::SUCCESS,
+                duration_ms,
+                icons::VERTICAL,
+                bundle_size,
+                icons::VERTICAL,
+                files
             );
         }
         self.print_divider();
@@ -476,7 +461,15 @@ impl Theme {
             let status = if failed == 0 { "PASS" } else { "FAIL" };
             eprintln!(
                 "  {} {} {} passed {} {} failed {} {} skipped {} in {}ms",
-                status, icons::VERTICAL, passed, icons::VERTICAL, failed, icons::VERTICAL, skipped, icons::VERTICAL, duration_ms
+                status,
+                icons::VERTICAL,
+                passed,
+                icons::VERTICAL,
+                failed,
+                icons::VERTICAL,
+                skipped,
+                icons::VERTICAL,
+                duration_ms
             );
         }
 
@@ -538,12 +531,7 @@ impl Theme {
     pub fn format_step(&self, current: usize, total: usize, message: &str) -> String {
         let step_info = format!("[{}/{}]", current, total);
         if self.colors_enabled {
-            format!(
-                "  {} {} {}",
-                step_info.bright_black(),
-                icons::ARROW.cyan(),
-                message.white()
-            )
+            format!("  {} {} {}", step_info.bright_black(), icons::ARROW.cyan(), message.white())
         } else {
             format!("  {} {} {}", step_info, icons::ARROW, message)
         }
@@ -641,7 +629,7 @@ mod tests {
         #[test]
         fn prop_no_ansi_when_colors_disabled(message in "[a-zA-Z0-9 ]{0,100}") {
             let theme = Theme::with_color_mode(ColorMode::Never);
-            
+
             let outputs = vec![
                 theme.format_success(&message),
                 theme.format_error(&message),
@@ -676,7 +664,7 @@ mod tests {
         ) {
             let theme = Theme::with_color_mode(ColorMode::Never);
             let output = theme.format_step(current, total, &message);
-            
+
             let expected_prefix = format!("[{}/{}]", current, total);
             prop_assert!(
                 output.contains(&expected_prefix),
@@ -703,7 +691,7 @@ mod tests {
         fn prop_color_disabled_output_purity(message in "[a-zA-Z0-9 ]{1,100}") {
             // Create theme with colors explicitly disabled (simulating NO_COLOR or non-TTY)
             let theme = Theme::with_color_mode(ColorMode::Never);
-            
+
             // All format methods should produce ANSI-free output
             let outputs = vec![
                 theme.format_success(&message),
@@ -743,18 +731,18 @@ mod tests {
     fn test_container_detection_logic() {
         // Test the container detection logic
         // This tests the detection criteria without actually being in a container
-        
+
         fn is_container_env() -> bool {
             // Check for Docker
             if std::path::Path::new("/.dockerenv").exists() {
                 return true;
             }
-            
+
             // Check for Kubernetes
             if std::env::var("KUBERNETES_SERVICE_HOST").is_ok() {
                 return true;
             }
-            
+
             // Check cgroup for docker/kubepods
             #[cfg(target_os = "linux")]
             if let Ok(cgroup) = std::fs::read_to_string("/proc/1/cgroup") {
@@ -762,10 +750,10 @@ mod tests {
                     return true;
                 }
             }
-            
+
             false
         }
-        
+
         // The function should return a boolean without panicking
         let _ = is_container_env();
     }
@@ -793,7 +781,7 @@ mod tests {
                 }
                 false
             }
-            
+
             let result = is_container_env();
             // Result must be a valid boolean (true or false)
             prop_assert!(result == true || result == false);
@@ -815,13 +803,13 @@ mod tests {
                 // Try to get terminal width using console crate, fallback to 80
                 Term::stderr().size().1 as usize
             }
-            
+
             let width = get_terminal_width();
-            
+
             // Width should be at least 1 and at most a reasonable maximum
             prop_assert!(width >= 1, "Terminal width should be at least 1");
             prop_assert!(width <= 1000, "Terminal width should be reasonable (<=1000)");
-            
+
             // If we can't detect, it should be 80
             // We can't force this condition in a test, but we verify the fallback logic
         }

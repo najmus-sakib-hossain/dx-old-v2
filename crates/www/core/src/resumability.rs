@@ -5,8 +5,8 @@
 //!
 //! This achieves 1000x faster hydration compared to attribute parsing approaches.
 
-use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
 /// Application state stored in SharedArrayBuffer
 ///
@@ -178,10 +178,7 @@ pub type HandlerId = u8;
 ///
 /// Returns HTML string with data-dx-click attribute for the handler.
 pub fn generate_handler_html(tag: &str, handler_id: HandlerId, content: &str) -> String {
-    format!(
-        "<{} data-dx-click=\"{}\">{}</{}>",
-        tag, handler_id, content, tag
-    )
+    format!("<{} data-dx-click=\"{}\">{}</{}>", tag, handler_id, content, tag)
 }
 
 /// Parse handler ID from HTML attribute
@@ -244,14 +241,14 @@ mod tests {
     #[test]
     fn test_app_state_operations() {
         let state = AppState::new();
-        
+
         assert_eq!(state.get_count(), 0);
         state.set_count(10);
         assert_eq!(state.get_count(), 10);
-        
+
         assert_eq!(state.increment_count(), 11);
         assert_eq!(state.decrement_count(), 10);
-        
+
         assert!(!state.is_logged_in());
         state.set_logged_in(true);
         assert!(state.is_logged_in());
@@ -284,7 +281,7 @@ mod tests {
     fn test_resumable_state() {
         let state = ResumableState::new(4, 8);
         let buffer = vec![0u8; 16];
-        
+
         let bytes = state.get_bytes(&buffer);
         assert!(bytes.is_some());
         assert_eq!(bytes.unwrap().len(), 8);
@@ -293,15 +290,15 @@ mod tests {
     #[test]
     fn test_resume_and_get_state() {
         let mut buffer = vec![0u8; AppState::SIZE];
-        
+
         // Set some values in the buffer
         buffer[0..4].copy_from_slice(&42u32.to_le_bytes()); // count
         buffer[4..8].copy_from_slice(&123u32.to_le_bytes()); // user_id
         buffer[8] = 1; // is_logged_in
-        
+
         unsafe {
             resume(&buffer);
-            
+
             let state = get_state().unwrap();
             assert_eq!(state.get_count(), 42);
             assert_eq!(state.get_user_id(), 123);
@@ -309,7 +306,6 @@ mod tests {
         }
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -322,7 +318,7 @@ mod property_tests {
     // **Validates: Requirements 4.5**
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_html_handler_attribute_format(
             handler_id in 0u8..=255,
@@ -330,14 +326,14 @@ mod property_tests {
             content in "[a-zA-Z0-9 ]*"
         ) {
             let html = generate_handler_html(&tag, handler_id, &content);
-            
+
             // HTML must contain the data-dx-click attribute
             prop_assert!(html.contains("data-dx-click="));
-            
+
             // The attribute value must be the handler ID
             let expected_attr = format!("data-dx-click=\"{}\"", handler_id);
             prop_assert!(html.contains(&expected_attr));
-            
+
             // The handler ID must be parseable back
             let attr_value = handler_id.to_string();
             let parsed = parse_handler_attribute(&attr_value);
@@ -348,14 +344,14 @@ mod property_tests {
     // Round-trip property for handler attribute parsing
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_handler_attribute_roundtrip(
             handler_id in 0u8..=255
         ) {
             let attr_value = handler_id.to_string();
             let parsed = parse_handler_attribute(&attr_value);
-            
+
             prop_assert_eq!(parsed, Some(handler_id));
             prop_assert!(is_valid_handler_attribute(&attr_value));
         }
@@ -364,7 +360,7 @@ mod property_tests {
     // AppState atomic operations
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_app_state_count_operations(
             initial in any::<u32>(),
@@ -373,21 +369,21 @@ mod property_tests {
         ) {
             let state = AppState::new();
             state.set_count(initial);
-            
+
             let mut expected = initial;
-            
+
             for _ in 0..increment_count {
                 let result = state.increment_count();
                 expected = expected.wrapping_add(1);
                 prop_assert_eq!(result, expected);
             }
-            
+
             for _ in 0..decrement_count {
                 let result = state.decrement_count();
                 expected = expected.wrapping_sub(1);
                 prop_assert_eq!(result, expected);
             }
-            
+
             prop_assert_eq!(state.get_count(), expected);
         }
     }
@@ -395,7 +391,7 @@ mod property_tests {
     // ResumableState bounds checking
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
-        
+
         #[test]
         fn prop_resumable_state_bounds(
             offset in 0u32..1000,
@@ -404,9 +400,9 @@ mod property_tests {
         ) {
             let state = ResumableState::new(offset, size);
             let buffer = vec![0u8; buffer_size];
-            
+
             let bytes = state.get_bytes(&buffer);
-            
+
             let end = offset as usize + size as usize;
             if end <= buffer_size {
                 prop_assert!(bytes.is_some());

@@ -214,10 +214,10 @@ impl HbtpProtocol {
     /// Process an incoming message.
     pub fn process(&self, buffer: &[u8]) -> Result<Vec<u8>, HbtpError> {
         let header = HbtpHeader::from_bytes(buffer).ok_or(HbtpError::InvalidHeader)?;
-        
-        let handler = self.handlers[header.opcode as usize]
-            .ok_or(HbtpError::RouteNotFound(header.opcode))?;
-        
+
+        let handler =
+            self.handlers[header.opcode as usize].ok_or(HbtpError::RouteNotFound(header.opcode))?;
+
         let payload = header.payload(buffer).unwrap_or(&[]);
         handler(header, payload)
     }

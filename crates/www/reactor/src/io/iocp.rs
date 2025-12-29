@@ -7,10 +7,9 @@ use std::io;
 use std::os::windows::io::RawHandle;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use windows_sys::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE, CloseHandle};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::IO::{
-    CreateIoCompletionPort, GetQueuedCompletionStatusEx,
-    OVERLAPPED_ENTRY,
+    CreateIoCompletionPort, GetQueuedCompletionStatusEx, OVERLAPPED_ENTRY,
 };
 
 /// Handle for IOCP registered resources.
@@ -57,14 +56,8 @@ impl IocpReactor {
         // - A valid IOCP handle (created in new())
         // - A completion key (user_data)
         // - 0 for NumberOfConcurrentThreads (use existing value)
-        let result = unsafe {
-            CreateIoCompletionPort(
-                handle as HANDLE,
-                self.iocp,
-                user_data as usize,
-                0,
-            )
-        };
+        let result =
+            unsafe { CreateIoCompletionPort(handle as HANDLE, self.iocp, user_data as usize, 0) };
 
         if result == 0 {
             return Err(io::Error::last_os_error());
@@ -85,11 +78,7 @@ impl IocpReactor {
     }
 
     /// Queue an async socket receive operation.
-    pub fn recv_socket(
-        &self,
-        _handle: &IocpHandle,
-        _buffer: &mut [u8],
-    ) -> io::Result<()> {
+    pub fn recv_socket(&self, _handle: &IocpHandle, _buffer: &mut [u8]) -> io::Result<()> {
         // In a real implementation, this would call WSARecv with OVERLAPPED
         Ok(())
     }
@@ -105,12 +94,7 @@ impl Reactor for IocpReactor {
         // - 0 for CompletionKey (not used when creating)
         // - concurrency_hint for NumberOfConcurrentThreads
         let iocp = unsafe {
-            CreateIoCompletionPort(
-                INVALID_HANDLE_VALUE,
-                0,
-                0,
-                config.concurrency_hint as u32,
-            )
+            CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, config.concurrency_hint as u32)
         };
 
         if iocp == 0 {
@@ -127,7 +111,10 @@ impl Reactor for IocpReactor {
     fn register(&self, handle: RawHandle, _interest: Interest) -> io::Result<Self::Handle> {
         let user_data = self.next_user_data.fetch_add(1, Ordering::Relaxed);
         self.associate(handle, user_data)?;
-        Ok(IocpHandle { user_data, handle: handle as usize })
+        Ok(IocpHandle {
+            user_data,
+            handle: handle as usize,
+        })
     }
 
     fn submit(&self) -> io::Result<usize> {
@@ -136,9 +123,7 @@ impl Reactor for IocpReactor {
     }
 
     fn wait(&self, timeout: Option<Duration>) -> io::Result<Vec<Completion>> {
-        let timeout_ms = timeout
-            .map(|d| d.as_millis() as u32)
-            .unwrap_or(u32::MAX);
+        let timeout_ms = timeout.map(|d| d.as_millis() as u32).unwrap_or(u32::MAX);
 
         let mut entries = vec![
             OVERLAPPED_ENTRY {

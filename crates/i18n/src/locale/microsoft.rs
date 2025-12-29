@@ -85,18 +85,14 @@ impl Translator for MicrosoftTranslator {
         // Using map_err to convert parse errors to I18nError for proper error handling
         headers.insert(
             "Ocp-Apim-Subscription-Key",
-            self.api_key
-                .parse()
-                .map_err(|_| I18nError::ServerError {
-                    code: 0,
-                    message: "Invalid API key format for header".to_string(),
-                })?,
+            self.api_key.parse().map_err(|_| I18nError::ServerError {
+                code: 0,
+                message: "Invalid API key format for header".to_string(),
+            })?,
         );
         headers.insert(
             "Content-Type",
-            "application/json"
-                .parse()
-                .expect("static Content-Type header value is valid"),
+            "application/json".parse().expect("static Content-Type header value is valid"),
         );
 
         if let Some(ref region) = self.region {

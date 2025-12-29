@@ -68,7 +68,7 @@ impl ToolRegistry {
     /// Create registry with dummy tools pre-registered
     pub fn with_dummy_tools() -> Self {
         let registry = Self::new();
-        
+
         // Register dummy tool entries
         let dummy_tools = [
             (DxToolId::Bundler, "dx-bundler"),
@@ -82,7 +82,7 @@ impl ToolRegistry {
         for (id, name) in dummy_tools {
             registry.register_entry(id, name, true);
         }
-        
+
         registry
     }
 

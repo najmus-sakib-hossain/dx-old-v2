@@ -171,7 +171,7 @@ impl Container {
 pub trait Injectable: Sized {
     /// Create service from container - just pointer assignment
     fn create(container: &Container) -> Self;
-    
+
     /// Get the service IDs this service depends on
     fn dependencies() -> &'static [ServiceId];
 }
@@ -299,7 +299,7 @@ impl ServiceRegistry {
             .filter(|&&id| !self.is_registered(id))
             .copied()
             .collect();
-        
+
         if missing.is_empty() {
             Ok(())
         } else {
@@ -330,10 +330,10 @@ mod tests {
         container.database_offset = 100;
         container.cache_offset = 200;
         container.auth_offset = 300;
-        
+
         let bytes = container.to_bytes();
         let restored = Container::from_bytes(&bytes).unwrap();
-        
+
         assert_eq!(restored.database_offset, 100);
         assert_eq!(restored.cache_offset, 200);
         assert_eq!(restored.auth_offset, 300);
@@ -344,9 +344,9 @@ mod tests {
         let mut container = Container::new();
         container.database_offset = 1000;
         container.cache_offset = 2000;
-        
+
         let service = UserService::new(&container);
-        
+
         assert_eq!(service.db_ptr, 1000);
         assert_eq!(service.cache_ptr, 2000);
     }
@@ -356,9 +356,9 @@ mod tests {
         let mut container = Container::new();
         container.database_offset = 500;
         container.cache_offset = 600;
-        
+
         let service = UserService::create(&container);
-        
+
         assert_eq!(service.db_ptr, 500);
         assert_eq!(service.cache_ptr, 600);
     }
@@ -368,11 +368,11 @@ mod tests {
         let mut registry = ServiceRegistry::new();
         registry.register(ServiceId::Database, 100);
         registry.register(ServiceId::Cache, 200);
-        
+
         assert!(registry.is_registered(ServiceId::Database));
         assert!(registry.is_registered(ServiceId::Cache));
         assert!(!registry.is_registered(ServiceId::Auth));
-        
+
         let container = registry.build_container();
         assert_eq!(container.database_offset, 100);
         assert_eq!(container.cache_offset, 200);
@@ -383,13 +383,13 @@ mod tests {
         let mut registry = ServiceRegistry::new();
         registry.register(ServiceId::Database, 100);
         // Cache is not registered
-        
+
         let result = registry.validate_dependencies::<UserService>();
         assert!(result.is_err());
-        
+
         let missing = result.unwrap_err();
         assert_eq!(missing, vec![ServiceId::Cache]);
-        
+
         // Register cache
         registry.register(ServiceId::Cache, 200);
         let result = registry.validate_dependencies::<UserService>();
@@ -404,17 +404,16 @@ mod tests {
             cache_offset: 2000,
             ..Default::default()
         };
-        
+
         // Creating a service should be a simple struct initialization
         // with values copied from the container - no allocations, no lookups
         let service = UserService::new(&container);
-        
+
         // The offsets should match exactly
         assert_eq!(service.db_ptr, container.database_offset);
         assert_eq!(service.cache_ptr, container.cache_offset);
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -449,10 +448,10 @@ mod property_tests {
                 event_bus_offset,
                 scheduler_offset,
             };
-            
+
             let bytes = container.to_bytes();
             let restored = Container::from_bytes(&bytes).unwrap();
-            
+
             prop_assert_eq!(restored.database_offset, database_offset);
             prop_assert_eq!(restored.cache_offset, cache_offset);
             prop_assert_eq!(restored.auth_offset, auth_offset);
@@ -473,10 +472,10 @@ mod property_tests {
                 cache_offset,
                 ..Default::default()
             };
-            
+
             // Create service using Injectable trait
             let service = UserService::create(&container);
-            
+
             // Verify offsets match exactly - this is the key property
             // The service's pointers must equal the container's offsets
             prop_assert_eq!(service.db_ptr, container.database_offset);
@@ -495,9 +494,9 @@ mod property_tests {
                 logger_offset,
                 ..Default::default()
             };
-            
+
             let service = AuthService::create(&container);
-            
+
             // Verify all offsets match
             prop_assert_eq!(service.db_ptr, container.database_offset);
             prop_assert_eq!(service.config_ptr, container.config_offset);
@@ -509,7 +508,7 @@ mod property_tests {
             offsets in prop::collection::vec(0u32..=1000000u32, 8),
         ) {
             let mut registry = ServiceRegistry::new();
-            
+
             // Register all services
             registry.register(ServiceId::Database, offsets[0]);
             registry.register(ServiceId::Cache, offsets[1]);
@@ -519,9 +518,9 @@ mod property_tests {
             registry.register(ServiceId::HttpClient, offsets[5]);
             registry.register(ServiceId::EventBus, offsets[6]);
             registry.register(ServiceId::Scheduler, offsets[7]);
-            
+
             let container = registry.build_container();
-            
+
             // Verify all offsets are correctly transferred
             prop_assert_eq!(container.database_offset, offsets[0]);
             prop_assert_eq!(container.cache_offset, offsets[1]);
@@ -540,10 +539,10 @@ mod property_tests {
         ) {
             let service_id = ServiceId::from_u8(service_id).unwrap();
             let mut container = Container::new();
-            
+
             container.set_offset(service_id, offset);
             let retrieved = container.get_offset(service_id);
-            
+
             prop_assert_eq!(retrieved, offset);
         }
     }

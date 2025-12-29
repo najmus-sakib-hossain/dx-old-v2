@@ -12,6 +12,7 @@ use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use crate::filter::TestFilter;
 
 /// Watch mode configuration
+#[allow(dead_code)]
 pub struct WatchConfig {
     /// Root directory to watch
     pub root: PathBuf,
@@ -32,6 +33,7 @@ impl Default for WatchConfig {
 }
 
 /// File watcher for watch mode
+#[allow(dead_code)]
 pub struct FileWatcher {
     /// The underlying watcher
     _watcher: RecommendedWatcher,
@@ -132,6 +134,7 @@ pub fn filter_changed_files(changed: &[PathBuf], filter: &TestFilter) -> Vec<Pat
 }
 
 /// Run watch mode (placeholder for integration)
+#[allow(dead_code)]
 pub fn run_watch_mode(root: &Path, _filter: &TestFilter) {
     let config = WatchConfig {
         root: root.to_path_buf(),
@@ -161,7 +164,6 @@ pub fn run_watch_mode(root: &Path, _filter: &TestFilter) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::File;
     use tempfile::TempDir;
 
     #[test]
@@ -212,11 +214,11 @@ mod prop_tests {
     use super::*;
     use proptest::prelude::*;
 
-    /// Feature: dx-py-test-runner, Property 9: Watch Mode Filtering
-    /// Validates: Requirements 4.3
-    ///
-    /// For any set of changed files, the Test_Runner in watch mode SHALL
-    /// execute exactly the tests returned by affected_tests() and no others.
+    // Feature: dx-py-test-runner, Property 9: Watch Mode Filtering
+    // Validates: Requirements 4.3
+    //
+    // For any set of changed files, the Test_Runner in watch mode SHALL
+    // execute exactly the tests returned by affected_tests() and no others.
     proptest! {
         #[test]
         fn prop_watch_mode_filtering(

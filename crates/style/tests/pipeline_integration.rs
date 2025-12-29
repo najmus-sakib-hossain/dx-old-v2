@@ -5,9 +5,9 @@
 //!
 //! **Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5**
 
+use std::collections::HashSet;
 use style::binary::dawn::{BinaryDawnReader, BinaryDawnWriter};
 use style::parser::extract_classes_fast;
-use std::collections::HashSet;
 
 /// Test 7.1: HTML → CSS compilation integration test
 /// Verifies that HTML with dx-style classnames produces correct CSS output.
@@ -29,13 +29,19 @@ fn test_html_to_css_compilation() {
 
     // Verify classes were extracted
     assert!(!extracted.classes.is_empty(), "Should extract classes from HTML");
-    
+
     // Verify specific classes are present
     let classes: HashSet<_> = extracted.classes.iter().collect();
     assert!(classes.contains(&"flex".to_string()), "Should contain 'flex' class");
-    assert!(classes.contains(&"items-center".to_string()), "Should contain 'items-center' class");
+    assert!(
+        classes.contains(&"items-center".to_string()),
+        "Should contain 'items-center' class"
+    );
     assert!(classes.contains(&"p-4".to_string()), "Should contain 'p-4' class");
-    assert!(classes.contains(&"bg-blue-500".to_string()), "Should contain 'bg-blue-500' class");
+    assert!(
+        classes.contains(&"bg-blue-500".to_string()),
+        "Should contain 'bg-blue-500' class"
+    );
 }
 
 /// Test 7.2: Binary Dawn round-trip integration test
@@ -63,24 +69,15 @@ fn test_binary_dawn_round_trip() {
     assert!(!binary_data.is_empty(), "Binary Dawn data should not be empty");
 
     // Read back from Binary Dawn format
-    let reader = BinaryDawnReader::new(&binary_data)
-        .expect("Should parse Binary Dawn data");
+    let reader = BinaryDawnReader::new(&binary_data).expect("Should parse Binary Dawn data");
 
     // Verify entry count
-    assert_eq!(
-        reader.entry_count(),
-        test_entries.len(),
-        "Entry count should match"
-    );
+    assert_eq!(reader.entry_count(), test_entries.len(), "Entry count should match");
 
     // Verify each entry can be retrieved correctly
     for (id, expected_css) in &test_entries {
-        let actual_css = reader.get_css(*id)
-            .expect(&format!("Should find CSS for ID {}", id));
-        assert_eq!(
-            actual_css, *expected_css,
-            "CSS for ID {} should match", id
-        );
+        let actual_css = reader.get_css(*id).expect(&format!("Should find CSS for ID {}", id));
+        assert_eq!(actual_css, *expected_css, "CSS for ID {} should match", id);
     }
 }
 
@@ -136,7 +133,8 @@ fn test_entry_sorting_guarantee() {
         assert!(
             entry.id >= prev_id,
             "Entries should be sorted: {} should be >= {}",
-            entry.id, prev_id
+            entry.id,
+            prev_id
         );
         prev_id = entry.id;
     }
@@ -153,8 +151,10 @@ fn test_utf8_preservation_in_parsing() {
 
     // Note: The parser may or may not preserve all UTF-8 classes depending on implementation
     // The important thing is it doesn't crash or corrupt data
-    assert!(extracted.classes.len() > 0 || extracted.classes.is_empty(), 
-        "Parser should handle UTF-8 without crashing");
+    assert!(
+        extracted.classes.len() > 0 || extracted.classes.is_empty(),
+        "Parser should handle UTF-8 without crashing"
+    );
 }
 
 /// Test: Multi-line class attribute parsing
@@ -213,7 +213,11 @@ fn test_large_file_handling() {
     for i in 0..1000 {
         html.push_str(&format!(
             r#"<div class="flex-{} items-{} p-{} bg-color-{}">Item {}</div>"#,
-            i % 10, i % 5, i % 8 + 1, i % 20, i
+            i % 10,
+            i % 5,
+            i % 8 + 1,
+            i % 20,
+            i
         ));
     }
     html.push_str("</body></html>");
@@ -223,7 +227,7 @@ fn test_large_file_handling() {
 
     // Should extract many classes without error
     assert!(!extracted.classes.is_empty(), "Should extract classes from large HTML");
-    
+
     // Verify some expected classes are present
     let classes: HashSet<_> = extracted.classes.iter().collect();
     assert!(classes.contains(&"flex-0".to_string()), "Should contain 'flex-0'");
@@ -250,7 +254,6 @@ fn test_binary_dawn_checksum_validation() {
     assert!(result.is_err(), "Corrupted data should fail checksum validation");
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -265,13 +268,11 @@ mod prop_tests {
 
     // Generate a list of CSS entries (id, css)
     fn arb_css_entries() -> impl Strategy<Value = Vec<(u16, String)>> {
-        prop::collection::vec(
-            (1u16..1000u16, arb_classname()),
-            1..20
-        ).prop_map(|entries| {
+        prop::collection::vec((1u16..1000u16, arb_classname()), 1..20).prop_map(|entries| {
             // Ensure unique IDs
             let mut seen = std::collections::HashSet::new();
-            entries.into_iter()
+            entries
+                .into_iter()
                 .filter(|(id, _)| seen.insert(*id))
                 .map(|(id, name)| (id, format!(".{} {{ color: red; }}", name)))
                 .collect()
@@ -386,14 +387,13 @@ mod prop_tests {
     }
 }
 
-
 /// Test 7.4: Auto-grouping HTML output integration test
 /// Verifies that auto-grouping produces valid HTML output.
 /// **Validates: Requirements 10.4**
 #[test]
 fn test_auto_grouping_html_output() {
-    use style::grouping::{AutoGroupConfig, AutoGrouper};
     use ahash::AHashSet;
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
 
     let config = AutoGroupConfig {
         enabled: true,
@@ -421,7 +421,7 @@ fn test_auto_grouping_html_output() {
         // Verify the rewritten HTML is valid (contains class attributes)
         let rewritten = String::from_utf8_lossy(&rewrite.html);
         assert!(rewritten.contains("class="), "Rewritten HTML should contain class attributes");
-        
+
         // Verify grouped classnames start with dxg-
         for group in &rewrite.groups {
             assert!(group.alias.starts_with("dxg-"), "Grouped classname should start with 'dxg-'");
@@ -434,8 +434,8 @@ fn test_auto_grouping_html_output() {
 /// **Validates: Requirements 10.4**
 #[test]
 fn test_auto_grouping_preserves_non_grouped() {
-    use style::grouping::{AutoGroupConfig, AutoGrouper};
     use ahash::AHashSet;
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
 
     let config = AutoGroupConfig {
         enabled: true,
@@ -457,8 +457,8 @@ fn test_auto_grouping_preserves_non_grouped() {
 /// **Validates: Requirements 6.4**
 #[test]
 fn test_auto_grouping_disabled() {
-    use style::grouping::{AutoGroupConfig, AutoGrouper};
     use ahash::AHashSet;
+    use style::grouping::{AutoGroupConfig, AutoGrouper};
 
     let config = AutoGroupConfig {
         enabled: false,

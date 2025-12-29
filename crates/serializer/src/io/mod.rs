@@ -41,19 +41,19 @@ mod io_props;
 pub trait AsyncFileIO: Send + Sync {
     /// Read entire file synchronously (blocking)
     fn read_sync(&self, path: &Path) -> io::Result<Vec<u8>>;
-    
+
     /// Write entire file synchronously (blocking)
     fn write_sync(&self, path: &Path, data: &[u8]) -> io::Result<()>;
-    
+
     /// Read multiple files in batch
     fn read_batch_sync(&self, paths: &[&Path]) -> io::Result<Vec<io::Result<Vec<u8>>>>;
-    
+
     /// Write multiple files in batch
     fn write_batch_sync(&self, files: &[(&Path, &[u8])]) -> io::Result<Vec<io::Result<()>>>;
-    
+
     /// Get the name of the I/O backend
     fn backend_name(&self) -> &'static str;
-    
+
     /// Check if this backend is available on the current platform
     fn is_available(&self) -> bool;
 }
@@ -80,20 +80,20 @@ impl Platform {
                 return Platform::LinuxIoUring;
             }
         }
-        
+
         #[cfg(target_os = "macos")]
         {
             return Platform::MacOsKqueue;
         }
-        
+
         #[cfg(target_os = "windows")]
         {
             return Platform::WindowsIocp;
         }
-        
+
         Platform::Blocking
     }
-    
+
     /// Get a human-readable name for the platform
     pub fn name(&self) -> &'static str {
         match self {
@@ -117,26 +117,20 @@ impl Platform {
 pub fn create_async_io() -> Box<dyn AsyncFileIO> {
     match Platform::detect() {
         #[cfg(target_os = "linux")]
-        Platform::LinuxIoUring => {
-            match uring::IoUringIO::new() {
-                Ok(io) => Box::new(io),
-                Err(_) => Box::new(blocking::BlockingIO),
-            }
-        }
-        
+        Platform::LinuxIoUring => match uring::IoUringIO::new() {
+            Ok(io) => Box::new(io),
+            Err(_) => Box::new(blocking::BlockingIO),
+        },
+
         #[cfg(target_os = "macos")]
-        Platform::MacOsKqueue => {
-            Box::new(kqueue::KqueueIO::new())
-        }
-        
+        Platform::MacOsKqueue => Box::new(kqueue::KqueueIO::new()),
+
         #[cfg(target_os = "windows")]
-        Platform::WindowsIocp => {
-            match iocp::IocpIO::new() {
-                Ok(io) => Box::new(io),
-                Err(_) => Box::new(blocking::BlockingIO),
-            }
-        }
-        
+        Platform::WindowsIocp => match iocp::IocpIO::new() {
+            Ok(io) => Box::new(io),
+            Err(_) => Box::new(blocking::BlockingIO),
+        },
+
         _ => Box::new(blocking::BlockingIO),
     }
 }
@@ -144,21 +138,21 @@ pub fn create_async_io() -> Box<dyn AsyncFileIO> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_platform_detection() {
         let platform = Platform::detect();
         println!("Detected platform: {}", platform.name());
-        
+
         // Should always return a valid platform
         assert!(!platform.name().is_empty());
     }
-    
+
     #[test]
     fn test_create_async_io() {
         let io = create_async_io();
         println!("Using I/O backend: {}", io.backend_name());
-        
+
         // Should always return a valid backend
         assert!(!io.backend_name().is_empty());
     }
