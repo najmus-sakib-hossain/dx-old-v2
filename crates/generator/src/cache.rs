@@ -392,7 +392,7 @@ mod tests {
         cache.insert(CacheEntry::new(2, [0; 32], b"B".to_vec()));
 
         // Access entry 1 to make it more recent
-        cache.get(1, &[0; 32]);
+        let _ = cache.get(1, &[0; 32]);
 
         // Insert entry 3, should evict entry 2 (LRU)
         cache.insert(CacheEntry::new(3, [0; 32], b"C".to_vec()));

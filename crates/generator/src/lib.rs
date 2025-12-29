@@ -10,11 +10,6 @@
 //! and regenerate entire files for tiny changes. dx-generator applies every Dx innovation
 //! to eliminate these inefficiencies.
 
-// Allow dead_code and unused for API completeness
-#![allow(dead_code)]
-#![allow(unused_variables)]
-#![allow(unused_unsafe)]
-
 //! ## Key Features
 //!
 //! - **Binary Template Format (.dxt)**: Pre-compiled templates, zero runtime parsing
@@ -91,7 +86,9 @@ pub use dirty::DirtyMask;
 pub use error::{GeneratorError, Result};
 pub use fusion::{FusionBundle, FusionTemplate};
 pub use generator::{Generator, GeneratorConfig};
-pub use params::{ParamValue, Parameters};
+pub use params::{
+    ParamValue, Parameters, PlaceholderResolver, PlaceholderValueType, SmartPlaceholder, Transform,
+};
 pub use patcher::{Patch, XorPatcher};
 pub use pool::TemplatePool;
 pub use render::{MacroRenderer, MicroRenderer, RenderMode};

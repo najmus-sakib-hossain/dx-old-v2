@@ -169,8 +169,6 @@ impl MicroRenderer {
         self.output.clear();
 
         // Build output by concatenating static segments and variable values
-        let last_end = 0;
-
         for ph in &template.placeholders {
             // Only handle variables in Micro mode
             if ph.get_type()? != PlaceholderType::Variable {

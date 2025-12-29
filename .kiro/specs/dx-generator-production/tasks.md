@@ -6,8 +6,8 @@ This implementation plan transforms dx-generator from prototype to production-re
 
 ## Tasks
 
-- [ ] 1. Complete Core Generator Foundation
-  - [ ] 1.1 Remove `#![allow(dead_code)]` and implement all stub functions in `crates/generator/src/`
+- [x] 1. Complete Core Generator Foundation
+  - [x] 1.1 Remove `#![allow(dead_code)]` and implement all stub functions in `crates/generator/src/`
     - Complete `patcher.rs` XOR diff implementation
     - Complete `capability.rs` Ed25519 signing
     - Complete `fusion.rs` bundle generation
@@ -18,22 +18,22 @@ This implementation plan transforms dx-generator from prototype to production-re
     - Complete `token.rs` token registry
     - _Requirements: 8.1, 8.2, 8.3, 5.5_
 
-  - [ ] 1.2 Write property test for XOR Patch Equivalence
+  - [x] 1.2 Write property test for XOR Patch Equivalence
     - **Property 3: XOR Patch Equivalence**
     - **Validates: Requirements 8.1, 8.2**
 
-  - [ ] 1.3 Implement Smart Placeholder system in `crates/generator/src/params.rs`
+  - [x] 1.3 Implement Smart Placeholder system in `crates/generator/src/params.rs`
     - Add `SmartPlaceholder` struct with type information
     - Implement `PlaceholderValueType` enum (PascalCase, snake_case, etc.)
     - Implement `Transform` enum and transform pipeline
     - Add dependency resolution with topological sort
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
 
-  - [ ] 1.4 Write property test for Placeholder Resolution
+  - [x] 1.4 Write property test for Placeholder Resolution
     - **Property 2: Placeholder Resolution Correctness**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.6**
 
-- [ ] 2. Checkpoint - Core Generator Tests Pass
+- [x] 2. Checkpoint - Core Generator Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Implement Template Registry

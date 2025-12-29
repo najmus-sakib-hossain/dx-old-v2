@@ -424,7 +424,7 @@ mod tests {
         let patcher = XorPatcher::new();
 
         // Large file with small change
-        let mut old = vec![b'A'; 10000];
+        let old = vec![b'A'; 10000];
         let mut new = old.clone();
         new[5000] = b'B';
 
@@ -433,5 +433,77 @@ mod tests {
 
         // Should have high savings
         assert!(savings > 0.9);
+    }
+}
+
+// ============================================================================
+// Property-Based Tests
+// ============================================================================
+
+#[cfg(test)]
+mod proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // **Feature: dx-generator-production, Property 3: XOR Patch Equivalence**
+    // **Validates: Requirements 8.1, 8.2**
+    //
+    // *For any* file content A and B, applying `compute_patch(A, B)` to A
+    // SHALL produce content identical to B.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        #[test]
+        fn prop_xor_patch_equivalence(
+            old in prop::collection::vec(any::<u8>(), 0..1024),
+            new in prop::collection::vec(any::<u8>(), 0..1024)
+        ) {
+            let patcher = XorPatcher::new();
+
+            // Compute patch from old to new
+            let patch = patcher.diff(&old, &new);
+
+            // Apply patch to old
+            let result = patcher.apply(&old, &patch);
+
+            // Result should be identical to new
+            prop_assert!(result.is_ok(), "Patch application failed");
+            prop_assert_eq!(result.unwrap(), new, "Patched content doesn't match expected");
+        }
+
+        #[test]
+        fn prop_patch_roundtrip_serialization(
+            old in prop::collection::vec(any::<u8>(), 1..512),
+            new in prop::collection::vec(any::<u8>(), 1..512)
+        ) {
+            let patcher = XorPatcher::new();
+
+            // Compute patch
+            let patch = patcher.diff(&old, &new);
+
+            // Serialize and deserialize
+            let bytes = patch.to_bytes();
+            let restored = Patch::from_bytes(&bytes);
+
+            prop_assert!(restored.is_ok(), "Patch deserialization failed");
+            let restored = restored.unwrap();
+
+            // Apply restored patch
+            let result = patcher.apply(&old, &restored);
+            prop_assert!(result.is_ok(), "Restored patch application failed");
+            prop_assert_eq!(result.unwrap(), new, "Restored patch doesn't produce correct result");
+        }
+
+        #[test]
+        fn prop_identical_content_empty_patch(
+            data in prop::collection::vec(any::<u8>(), 0..512)
+        ) {
+            let patcher = XorPatcher::new();
+
+            // Patch from identical content should be empty
+            let patch = patcher.diff(&data, &data);
+
+            prop_assert!(patch.is_empty(), "Patch for identical content should be empty");
+        }
     }
 }

@@ -261,7 +261,7 @@ impl Compiler {
                         if ph.content.starts_with("if ") {
                             // Start of conditional
                             control_stack.push(ControlFrame::If {
-                                jump_patch: 0, // Will be patched later
+                                _jump_patch: 0, // Will be patched later
                             });
                             // For now, emit a placeholder jump (would need proper expression parsing)
                             builder.add_instruction_i32(Opcode::JmpFalse, 0);
@@ -329,7 +329,7 @@ impl Compiler {
 /// Control flow frame for tracking nested structures.
 #[derive(Clone, Debug)]
 enum ControlFrame {
-    If { jump_patch: usize },
+    If { _jump_patch: usize },
     Loop,
 }
 

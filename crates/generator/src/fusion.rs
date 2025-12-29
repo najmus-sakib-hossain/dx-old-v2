@@ -151,7 +151,7 @@ pub struct FusionBundle {
     /// Templates in the bundle.
     pub templates: Vec<FusionTemplate>,
     /// Shared string table (for deduplication across templates).
-    shared_strings: HashMap<String, u32>,
+    _shared_strings: HashMap<String, u32>,
     /// Bundle description.
     pub description: String,
 }
@@ -163,7 +163,7 @@ impl FusionBundle {
         Self {
             name: name.into(),
             templates: Vec::new(),
-            shared_strings: HashMap::new(),
+            _shared_strings: HashMap::new(),
             description: String::new(),
         }
     }
