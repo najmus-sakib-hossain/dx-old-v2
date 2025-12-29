@@ -550,6 +550,59 @@
           "type": "boolean",
           "default": true,
           "description": "Enable inline expansion of grouped classnames on cursor line"
+        },
+        "dx.generator.templatePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".dx/templates"
+          ],
+          "description": "Paths to search for templates"
+        },
+        "dx.generator.enableTriggers": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable trigger-based generation (e.g., //gen:component)"
+        },
+        "dx.generator.triggerPatterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "Regex pattern to match (e.g., //gen:(\\w+))"
+              },
+              "templateId": {
+                "type": "string",
+                "description": "Template ID to invoke"
+              }
+            }
+          },
+          "default": [
+            {
+              "pattern": "//gen:(\\w+)",
+              "templateId": "$1"
+            }
+          ],
+          "description": "Trigger patterns for automatic generation"
+        },
+        "dx.generator.showTokenSavings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show token savings in status bar after generation"
+        },
+        "dx.generator.enableHoverPreview": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show preview of generated output on hover over triggers"
+        },
+        "dx.generator.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically refresh template list when templates change"
         }
       }
     }

@@ -1,6 +1,6 @@
 [package]
 name = "dx-js-runtime"
-version = "0.2.0"
+version = "0.0.1"
 edition = "2021"
 authors = ["Dx Team"]
 license = "MIT"
@@ -11,7 +11,7 @@ categories = ["compilers", "development-tools"]
 
 # Make this crate its own workspace root
 [workspace]
-package.version = "0.2.0"
+package.version = "0.0.1"
 
 [features]
 default = ["simd"]

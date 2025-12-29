@@ -269,7 +269,10 @@ impl StringTable {
         let mut entries = Vec::with_capacity(count);
         for i in 0..count {
             let start = 4 + i * entry_size;
-            let entry: StringEntry = *bytemuck::from_bytes(&bytes[start..start + entry_size]);
+            // Copy bytes to aligned buffer to avoid alignment issues
+            let mut entry_bytes = [0u8; 8]; // StringEntry is 8 bytes (2 x u32)
+            entry_bytes.copy_from_slice(&bytes[start..start + entry_size]);
+            let entry: StringEntry = *bytemuck::from_bytes(&entry_bytes);
             entries.push(entry);
         }
 

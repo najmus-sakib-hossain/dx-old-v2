@@ -150,15 +150,15 @@ fn test_current_version_format() {
 }
 
 #[test]
-fn test_current_version_is_0_2_0() {
-    // After task 5.1, version should be 0.2.0
+fn test_current_version_is_0_0_1() {
+    // After dx-production-fixes, version should be 0.0.1
     let parsed = parse_semver(CRATE_VERSION);
     assert!(parsed.is_some(), "Version should be parseable");
 
     let (major, minor, patch) = parsed.unwrap();
     assert_eq!(major, 0, "Major version should be 0");
-    assert_eq!(minor, 2, "Minor version should be 2");
-    assert_eq!(patch, 0, "Patch version should be 0");
+    assert_eq!(minor, 0, "Minor version should be 0");
+    assert_eq!(patch, 1, "Patch version should be 1");
 }
 
 #[test]
@@ -198,4 +198,78 @@ fn test_version_ordering() {
     assert!(v1 < v2, "0.1.0 should be less than 0.2.0");
     assert!(v2 < v3, "0.2.0 should be less than 1.0.0");
     assert!(v1 < v3, "0.1.0 should be less than 1.0.0");
+}
+
+
+// ============================================================================
+// Property 4: Version Consistency
+// Feature: dx-production-fixes, Property 4: Version Consistency
+// Validates: Requirements 7.1, 7.2, 7.3, 7.4
+// ============================================================================
+
+/// Read version from a Cargo.toml file content
+fn extract_version_from_cargo_toml(content: &str) -> Option<String> {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("version = ") || trimmed.starts_with("version=") {
+            // Extract version string between quotes
+            if let Some(start) = trimmed.find('"') {
+                if let Some(end) = trimmed[start + 1..].find('"') {
+                    return Some(trimmed[start + 1..start + 1 + end].to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Extract workspace package version from Cargo.toml
+fn extract_workspace_version(content: &str) -> Option<String> {
+    let mut in_workspace_package = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed == "[workspace.package]" {
+            in_workspace_package = true;
+            continue;
+        }
+        if in_workspace_package {
+            if trimmed.starts_with('[') {
+                // New section, stop looking
+                break;
+            }
+            if trimmed.starts_with("version = ") || trimmed.starts_with("version=") {
+                if let Some(start) = trimmed.find('"') {
+                    if let Some(end) = trimmed[start + 1..].find('"') {
+                        return Some(trimmed[start + 1..start + 1 + end].to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn test_version_consistency_runtime() {
+    // Property 4: Version Consistency
+    // For all DX component Cargo.toml files, the version field SHALL be 0.0.1
+    // Validates: Requirements 7.1
+    assert_eq!(
+        CRATE_VERSION, "0.0.1",
+        "Runtime version should be 0.0.1 for consistency"
+    );
+}
+
+proptest! {
+    /// Property 4: Version Consistency - Runtime version is always 0.0.1
+    /// Feature: dx-production-fixes, Property 4: Version Consistency
+    /// Validates: Requirements 7.1, 7.2, 7.3, 7.4
+    #[test]
+    fn prop_version_consistency_runtime(_seed in 0u32..100) {
+        // The runtime crate version should be 0.0.1
+        prop_assert_eq!(
+            CRATE_VERSION, "0.0.1",
+            "Runtime version should be 0.0.1 for version consistency across all DX components"
+        );
+    }
 }

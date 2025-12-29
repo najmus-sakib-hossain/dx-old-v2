@@ -342,7 +342,7 @@ checksum = "5041cc499144891f3790297212f32a74fb938e5136a14943f338ef9e0ae276cf"
 dependencies = [
  "cfg-if",
  "crossbeam-utils",
- "hashbrown",
+ "hashbrown 0.14.5",
  "lock_api",
  "once_cell",
  "parking_lot_core",
@@ -377,7 +377,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-cache"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bincode",
  "blake3",
@@ -393,7 +393,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-cli"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "bumpalo",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-delta"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dashmap",
  "dx-bundle-core",
@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-dxm"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "memmap2",
  "num_cpus",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-emit"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dx-bundle-core",
  "dx-bundle-delta",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-ir"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bytemuck",
  "dx-bundle-core",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-parallel"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "crossbeam-channel",
  "dashmap",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-pipeline"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dx-bundle-core",
  "dx-bundle-scanner",
@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "dx-bundle-scanner"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dx-bundle-core",
 ]
@@ -597,6 +597,15 @@ name = "hashbrown"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1"
+
+[[package]]
+name = "hashbrown"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
+dependencies = [
+ "allocator-api2",
+]
 
 [[package]]
 name = "heck"
@@ -982,23 +991,26 @@ dependencies = [
 
 [[package]]
 name = "oxc_allocator"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82c6c7387edb41be3d764a115672e7be89922ce6df9756cdedfdd9b152ce788c"
+checksum = "ba82e27c94fd90c94cba7f3ec9079c6eea4d2000b57c29c7d34d100bf8c80de7"
 dependencies = [
  "allocator-api2",
  "bumpalo",
+ "hashbrown 0.15.5",
+ "rustc-hash",
  "simdutf8",
 ]
 
 [[package]]
 name = "oxc_ast"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b9fee36a81c3ee36c4f2b3acdb9c455971e9804ea399428e773a094025f92b1"
+checksum = "96cc90207e2212fa7b3511014cfa193ef2807bb504424e16ae8aa3e5a6715a3f"
 dependencies = [
  "bitflags 2.10.0",
  "cow-utils",
+ "nonmax",
  "num-bigint",
  "num-traits",
  "oxc_allocator",
@@ -1011,9 +1023,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast_macros"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "453922e0b0c402ff4f94d277d9c99c8f60757ed5a84458133758f8142b8707cf"
+checksum = "315ff1ec55898f4d132d7f5ac3a8777d6c05e02d25bae7195e1eb0326146b299"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1022,19 +1034,19 @@ dependencies = [
 
 [[package]]
 name = "oxc_diagnostics"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da579fda6c94527afb13b9cb1fb933ba84ec61c77b74296e71c1b60a21b60447"
+checksum = "e96ced1ce8a7a2c5972a9ac69a1df801966157cdb40c09e9c39b13efecdf63c9"
 dependencies = [
+ "cow-utils",
  "oxc-miette",
- "rustc-hash",
 ]
 
 [[package]]
 name = "oxc_ecmascript"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4de4aac4c0bd05848c4523c145a656aeded13d35fd07557dbafad2c34753837"
+checksum = "05f3d220214466200c5a5c6475b681cad6aa9e076aa0e9a290c920375993cc75"
 dependencies = [
  "num-bigint",
  "num-traits",
@@ -1045,9 +1057,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_estree"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5567979b29f2c6af66d912bdf68b18244e4716b1bce77da4cb5b54e036a5d7b9"
+checksum = "dd0ba1ad13334dd7d203273c4d99b0f508c0d069888b5d2c36261c70630a0317"
 
 [[package]]
 name = "oxc_index"
@@ -1057,9 +1069,9 @@ checksum = "5eca5d9726cd0a6e433debe003b7bc88b2ecad0bb6109f0cef7c55e692139a34"
 
 [[package]]
 name = "oxc_parser"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9f3b136bd0b203164e03aba7f7ce836df62a7070f847762058439f18296d582"
+checksum = "cd86fb907a291acf174889b545424abf2c11b3875203d363637c1835d9692176"
 dependencies = [
  "assert-unchecked",
  "bitflags 2.10.0",
@@ -1080,9 +1092,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_regular_expression"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecf141ba4acfed1b65b6393737dc7f15407a4bd0fff16677ca6dedac45a08468"
+checksum = "d77b2ad85545ca2f6a2d319230d35e6cbacc2734029079bc820b2176cea37dc4"
 dependencies = [
  "oxc_allocator",
  "oxc_ast_macros",
@@ -1096,9 +1108,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_span"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afcf2e6f8c8f9c0019b7d82412ffe9171bdda72f8b3beba961abdfef4065f0bb"
+checksum = "3492e9db0c166a6072f4da2003966f3c3dad5f6c39ba86589dc0ab85de94dbb6"
 dependencies = [
  "compact_str",
  "oxc-miette",
@@ -1109,12 +1121,13 @@ dependencies = [
 
 [[package]]
 name = "oxc_syntax"
-version = "0.44.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "754c63ade3a31289e4605845e1e9ca40c34b40bf10e0e6b91634ec7ad97ade97"
+checksum = "d2945b8d56e1cf569c933812bc37277de784bba3fd92a565a640f2650801b2d5"
 dependencies = [
  "assert-unchecked",
  "bitflags 2.10.0",
+ "cow-utils",
  "nonmax",
  "oxc_allocator",
  "oxc_ast_macros",

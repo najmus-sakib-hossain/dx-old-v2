@@ -7,6 +7,7 @@
 //! - Runtime asset extraction
 
 use dx_compat_compile::*;
+use std::str::FromStr;
 use tempfile::TempDir;
 
 // ============================================================================
@@ -67,7 +68,7 @@ fn test_target_from_str_variants() {
     ];
 
     for (input, expected) in test_cases {
-        assert_eq!(Target::from_str(input), expected, "Failed for input: {}", input);
+        assert_eq!(Target::from_str(input).ok(), expected, "Failed for input: {}", input);
     }
 }
 

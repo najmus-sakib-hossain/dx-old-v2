@@ -200,7 +200,7 @@ This implementation plan transforms dx-generator from prototype to production-re
     - Add configuration options
     - _Requirements: 2.1, 2.2, 2.3_
 
-- [-] 12. Create Example Templates
+- [x] 12. Create Example Templates
   - [x] 12.1 Create `.dx/templates/` example templates
     - Create `component.dxt.hbs` - React/Vue component template
     - Create `model.dxt.hbs` - Data model template
@@ -208,33 +208,33 @@ This implementation plan transforms dx-generator from prototype to production-re
     - Create `test.dxt.hbs` - Test file template
     - _Requirements: 1.3_
 
-  - [-] 12.2 Create scaffold bundles
+  - [x] 12.2 Create scaffold bundles
     - Create `rust-crate` bundle - Full Rust crate scaffold
     - Create `react-component` bundle - Component with tests and stories
     - Create `api-endpoint` bundle - API route with handler and tests
     - _Requirements: 7.1, 7.4_
 
-- [ ] 13. Final Checkpoint - All Tests Pass
+- [x] 13. Final Checkpoint - All Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. Documentation and Polish
-  - [ ] 14.1 Update `crates/generator/README.md` with usage examples
+- [x] 14. Documentation and Polish
+  - [x] 14.1 Update `crates/generator/README.md` with usage examples
     - Add CLI command examples
     - Add template authoring guide
     - Add AI agent integration guide
     - _Requirements: All_
 
-  - [ ] 14.2 Update `crates/cli/README.md` with gen commands
+  - [x] 14.2 Update `crates/cli/README.md` with gen commands
     - Document all `dx gen` subcommands
     - Add configuration examples
     - _Requirements: 1.1-1.6_
 
-  - [ ] 14.3 Update `extension/package.json` with generator commands
+  - [x] 14.3 Update `extension/package.json` with generator commands
     - Add command contributions
     - Add configuration schema
     - _Requirements: 2.1-2.6_
 
-  - [ ] 14.4 Update CHANGELOG.md files
+  - [x] 14.4 Update CHANGELOG.md files
     - Document new features
     - Document breaking changes (if any)
     - _Requirements: All_

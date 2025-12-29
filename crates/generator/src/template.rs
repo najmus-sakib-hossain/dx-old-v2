@@ -169,8 +169,10 @@ impl Template {
         }
         let mut placeholders = Vec::with_capacity(ph_count);
         for _ in 0..ph_count {
-            let entry: crate::binary::PlaceholderEntry =
-                *bytemuck::from_bytes(&bytes[offset..offset + ph_size]);
+            // Copy bytes to aligned buffer to avoid alignment issues
+            let mut entry_bytes = [0u8; 12]; // PlaceholderEntry is 12 bytes
+            entry_bytes.copy_from_slice(&bytes[offset..offset + ph_size]);
+            let entry: crate::binary::PlaceholderEntry = *bytemuck::from_bytes(&entry_bytes);
             placeholders.push(entry);
             offset += ph_size;
         }
