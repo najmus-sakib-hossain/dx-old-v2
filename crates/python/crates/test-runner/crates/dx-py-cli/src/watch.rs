@@ -115,6 +115,7 @@ impl FileWatcher {
 }
 
 /// Filter changed files to only those matching the test filter
+#[allow(dead_code)]
 pub fn filter_changed_files(changed: &[PathBuf], filter: &TestFilter) -> Vec<PathBuf> {
     if filter.matches_all() {
         return changed.to_vec();

@@ -179,6 +179,7 @@ impl JUnitReport {
 }
 
 /// Validate that XML is well-formed JUnit format
+#[allow(dead_code)]
 pub fn validate_junit_xml(xml: &str) -> bool {
     // Basic validation: check for required elements
     xml.contains("<?xml")

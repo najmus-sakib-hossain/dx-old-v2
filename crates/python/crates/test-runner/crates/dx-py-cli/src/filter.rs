@@ -55,6 +55,7 @@ impl TestFilter {
     }
 
     /// Check if this is a "match all" filter
+    #[allow(dead_code)]
     pub fn matches_all(&self) -> bool {
         self.pattern == "*" || self.pattern.is_empty()
     }
@@ -66,6 +67,7 @@ impl TestFilter {
     }
 
     /// Filter a list of test names
+    #[allow(dead_code)]
     pub fn filter_tests<'a>(&self, tests: &'a [String]) -> Vec<&'a String> {
         if self.matches_all() {
             return tests.iter().collect();
