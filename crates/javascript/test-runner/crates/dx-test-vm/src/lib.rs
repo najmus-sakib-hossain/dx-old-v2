@@ -15,6 +15,7 @@ pub struct TestVM {
     /// Stack pointer
     sp: usize,
     /// Local registers (faster than stack for locals)
+    #[allow(dead_code)]
     locals: [Value; LOCALS_SIZE],
     /// Assertion results (pre-allocated)
     assertions: Vec<AssertionResult>,

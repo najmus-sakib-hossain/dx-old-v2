@@ -2,7 +2,7 @@
 //!
 //! Uses notify crate for efficient file system watching.
 
-use notify::{Config, RecommendedWatcher, RecursiveMode};
+use notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{new_debouncer, DebouncedEventKind, Debouncer};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};

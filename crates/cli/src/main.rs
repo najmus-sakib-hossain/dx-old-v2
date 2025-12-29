@@ -11,6 +11,7 @@ mod config;
 mod daemon_client;
 mod dx_dir;
 mod output;
+mod sample_cache;
 
 use commands::{
     branch::BranchCommands, 

@@ -185,8 +185,8 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
     - **Property 20: Extension Cache TTL**
     - **Validates: Requirements 8.6**
 
-- [ ] 11. Implement sample data generation
-  - [ ] 11.1 Implement icon sample generation in CLI
+- [-] 11. Implement sample data generation
+  - [-] 11.1 Implement icon sample generation in CLI
     - Select representative icons from top 20 sets
     - Cache results to avoid repeated processing
     - _Requirements: 4.1, 4.5_

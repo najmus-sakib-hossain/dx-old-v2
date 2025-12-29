@@ -7,7 +7,6 @@ use colored::*;
 use dx_test_cache::{TestLayoutCache, WarmState};
 use dx_test_core::*;
 use dx_test_executor::TestExecutor;
-use std::path::Path;
 use std::time::Instant;
 
 mod coverage;
@@ -98,8 +97,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn run_tests(
     pattern: Option<String>,
     watch: bool,
-    coverage: bool,
-    update_snapshots: bool,
+    _coverage: bool,
+    _update_snapshots: bool,
     parallel: bool,
     verbose: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {

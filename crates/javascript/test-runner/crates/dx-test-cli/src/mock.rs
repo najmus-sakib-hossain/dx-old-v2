@@ -410,8 +410,8 @@ mod tests {
     fn test_timer_mock() {
         let timer = TimerMock::new();
 
-        let cb1 = timer.set_timeout(1, 100);
-        let cb2 = timer.set_timeout(2, 200);
+        let _cb1 = timer.set_timeout(1, 100);
+        let _cb2 = timer.set_timeout(2, 200);
 
         assert_eq!(timer.pending_count(), 2);
 

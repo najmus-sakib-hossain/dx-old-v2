@@ -16,6 +16,7 @@ use walkdir::WalkDir;
 /// Test layout cache - pre-built test execution plan
 pub struct TestLayoutCache {
     /// Cache directory
+    #[allow(dead_code)]
     root: PathBuf,
     /// Layouts directory
     layouts_dir: PathBuf,

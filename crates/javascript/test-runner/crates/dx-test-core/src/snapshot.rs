@@ -339,6 +339,7 @@ impl SnapshotValue {
 /// Snapshot manager for a test file
 pub struct SnapshotManager {
     /// Path to the test file
+    #[allow(dead_code)]
     test_file: PathBuf,
     /// Path to the snapshot file
     snapshot_path: PathBuf,
@@ -584,7 +585,7 @@ mod tests {
         assert_eq!(serializer.serialize(&SnapshotValue::Boolean(true)), "true");
         assert_eq!(serializer.serialize(&SnapshotValue::Boolean(false)), "false");
         assert_eq!(serializer.serialize(&SnapshotValue::Number(42.0)), "42");
-        assert_eq!(serializer.serialize(&SnapshotValue::Number(3.14)), "3.14");
+        assert_eq!(serializer.serialize(&SnapshotValue::Number(3.125)), "3.125");
         assert_eq!(serializer.serialize(&SnapshotValue::String("hello".to_string())), "\"hello\"");
     }
 

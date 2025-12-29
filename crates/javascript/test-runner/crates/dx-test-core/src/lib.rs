@@ -272,8 +272,11 @@ impl Value {
     const TAG_BOOL: u64 = 0x0002_0000_0000_0000;
     const TAG_NULL: u64 = 0x0003_0000_0000_0000;
     const TAG_UNDEFINED: u64 = 0x0004_0000_0000_0000;
+    #[allow(dead_code)]
     const TAG_STRING: u64 = 0x0005_0000_0000_0000;
+    #[allow(dead_code)]
     const TAG_OBJECT: u64 = 0x0006_0000_0000_0000;
+    #[allow(dead_code)]
     const TAG_ARRAY: u64 = 0x0007_0000_0000_0000;
 
     #[inline(always)]
