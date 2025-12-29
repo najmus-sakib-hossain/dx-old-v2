@@ -36,43 +36,43 @@ This implementation plan transforms dx-generator from prototype to production-re
 - [x] 2. Checkpoint - Core Generator Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Implement Template Registry
-  - [ ] 3.1 Create `crates/generator/src/registry.rs` module
+- [x] 3. Implement Template Registry
+  - [x] 3.1 Create `crates/generator/src/registry.rs` module
     - Implement `TemplateMetadata` struct
     - Implement `ParameterSchema` struct
     - Implement `TemplateRegistry` with local storage
     - Add template discovery from `.dx/templates/` directory
     - _Requirements: 5.1, 5.4, 5.6_
 
-  - [ ] 3.2 Write property test for Registry Search
+  - [x] 3.2 Write property test for Registry Search
     - **Property 4: Registry Search Completeness**
     - **Validates: Requirements 5.1, 5.4**
 
-  - [ ] 3.3 Implement signature verification in registry
+  - [x] 3.3 Implement signature verification in registry
     - Add Ed25519 signature verification on template load
     - Add signature generation for publishing
     - _Requirements: 5.5_
 
-  - [ ] 3.4 Write property test for Signature Verification
+  - [x] 3.4 Write property test for Signature Verification
     - **Property 11: Signature Verification**
     - **Validates: Requirements 5.5**
 
-- [ ] 4. Implement Metrics Tracking
-  - [ ] 4.1 Create `crates/generator/src/metrics.rs` module
+- [x] 4. Implement Metrics Tracking
+  - [x] 4.1 Create `crates/generator/src/metrics.rs` module
     - Implement `GenerationMetrics` struct
     - Implement `TemplateStats` struct
     - Add persistence to `.dx/stats.json`
     - Implement token savings estimation
     - _Requirements: 10.1, 10.2, 10.5, 10.6_
 
-  - [ ] 4.2 Write property test for Metrics Accuracy
+  - [x] 4.2 Write property test for Metrics Accuracy
     - **Property 6: Metrics Accuracy**
     - **Validates: Requirements 10.1, 10.2, 10.5**
 
-- [ ] 5. Checkpoint - Registry and Metrics Tests Pass
+- [x] 5. Checkpoint - Registry and Metrics Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement CLI Integration
+- [-] 6. Implement CLI Integration
   - [ ] 6.1 Create `crates/cli/src/commands/gen.rs` module
     - Implement `GenCommands` enum with all subcommands
     - Add `dx gen run` command implementation

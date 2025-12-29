@@ -547,6 +547,43 @@ impl DxlBuilder {
         let path = path.as_ref();
         let temp_path = path.with_extension("tmp");
 
+        // Handle empty lock file case
+        if self.packages.is_empty() {
+            // Write minimal valid lock file with just header
+            let header_size = std::mem::size_of::<DxlHeader>();
+            let file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(&temp_path)?;
+
+            file.set_len(header_size as u64)?;
+            let mut mmap = unsafe { MmapMut::map_mut(&file)? };
+
+            let header = DxlHeader {
+                magic: *dx_pkg_core::DXL_MAGIC,
+                version: dx_pkg_core::PROTOCOL_VERSION,
+                flags: 0,
+                package_count: 0,
+                hash_table_offset: header_size as u64,
+                hash_table_size: 0,
+                entries_offset: header_size as u64,
+                metadata_offset: header_size as u64,
+                checksum: 0,
+                reserved: [0; 64],
+            };
+
+            let header_bytes = bytemuck::bytes_of(&header);
+            mmap[..header_bytes.len()].copy_from_slice(header_bytes);
+            mmap.flush()?;
+            drop(mmap);
+            drop(file);
+
+            std::fs::rename(&temp_path, path)?;
+            return Ok(());
+        }
+
         // Calculate sizes
         let header_size = std::mem::size_of::<DxlHeader>();
         let hash_table_size = self.packages.len().next_power_of_two();

@@ -68,9 +68,11 @@ pub mod dirty;
 pub mod error;
 pub mod fusion;
 pub mod generator;
+pub mod metrics;
 pub mod params;
 pub mod patcher;
 pub mod pool;
+pub mod registry;
 pub mod render;
 pub mod scanner;
 pub mod session;
@@ -86,11 +88,13 @@ pub use dirty::DirtyMask;
 pub use error::{GeneratorError, Result};
 pub use fusion::{FusionBundle, FusionTemplate};
 pub use generator::{Generator, GeneratorConfig};
+pub use metrics::{GenerationMetrics, MetricsTracker, TemplateStats};
 pub use params::{
     ParamValue, Parameters, PlaceholderResolver, PlaceholderValueType, SmartPlaceholder, Transform,
 };
 pub use patcher::{Patch, XorPatcher};
 pub use pool::TemplatePool;
+pub use registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
 pub use render::{MacroRenderer, MicroRenderer, RenderMode};
 pub use scanner::{Placeholder, PlaceholderScanner};
 pub use session::{Session, SessionSnapshot};

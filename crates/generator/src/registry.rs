@@ -11,7 +11,6 @@
 //! - Ed25519 signature verification for trusted templates
 //! - Remote registry support (future)
 
-use crate::capability::Capability;
 use crate::error::{GeneratorError, Result};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -342,9 +341,12 @@ impl TemplateRegistry {
         self.templates.clear();
         let mut count = 0;
 
-        for path in self.all_paths() {
+        // Collect paths first to avoid borrow issues
+        let paths: Vec<PathBuf> = self.all_paths().iter().map(|p| p.to_path_buf()).collect();
+
+        for path in paths {
             if path.exists() && path.is_dir() {
-                count += self.scan_directory(path)?;
+                count += self.scan_directory(&path)?;
             }
         }
 
@@ -355,10 +357,7 @@ impl TemplateRegistry {
     fn scan_directory(&mut self, dir: &Path) -> Result<usize> {
         let mut count = 0;
 
-        let entries = std::fs::read_dir(dir).map_err(|e| GeneratorError::IoError {
-            path: dir.to_path_buf(),
-            message: e.to_string(),
-        })?;
+        let entries = std::fs::read_dir(dir).map_err(|e| GeneratorError::Io(e))?;
 
         for entry in entries.flatten() {
             let path = entry.path();
@@ -512,20 +511,27 @@ impl TemplateRegistry {
         metadata: &TemplateMetadata,
         public_key: &[u8; 32],
     ) -> Result<bool> {
+        use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+
         let signature = match &metadata.signature {
             Some(sig) => sig,
             None => return Ok(false),
         };
 
         // Read template content
-        let content = std::fs::read(&metadata.path).map_err(|e| GeneratorError::IoError {
-            path: metadata.path.clone(),
-            message: e.to_string(),
-        })?;
+        let content = std::fs::read(&metadata.path).map_err(|e| GeneratorError::Io(e))?;
 
-        // Verify using capability module
-        let capability = Capability::new("template", &metadata.id);
-        capability.verify(&content, signature, public_key)
+        // Verify signature
+        let verifying_key = VerifyingKey::from_bytes(public_key)
+            .map_err(|_| GeneratorError::SignatureInvalid)?;
+
+        let sig = Signature::from_bytes(signature);
+
+        verifying_key
+            .verify(&content, &sig)
+            .map_err(|_| GeneratorError::SignatureInvalid)?;
+
+        Ok(true)
     }
 
     /// Remove a template from the registry.
@@ -838,5 +844,426 @@ mod tests {
         assert_eq!(ids.len(), 2);
         assert!(ids.contains(&"a".to_string()));
         assert!(ids.contains(&"b".to_string()));
+    }
+
+    #[test]
+    fn test_verify_signature_no_signature() {
+        let registry = TemplateRegistry::new(".dx/templates");
+        let metadata = TemplateMetadata::new("test", "Test", "path");
+        let public_key = [0u8; 32];
+
+        // No signature returns Ok(false)
+        let result = registry.verify_signature(&metadata, &public_key);
+        assert!(result.is_ok());
+        assert!(!result.unwrap());
+    }
+}
+
+
+// ============================================================================
+// Property-Based Tests for Template Registry
+// ============================================================================
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // ========================================================================
+    // Feature: dx-generator-production
+    // Property 4: Registry Search Completeness
+    // Validates: Requirements 5.1, 5.4
+    // ========================================================================
+
+    /// Strategy for generating template IDs
+    fn template_id_strategy() -> impl Strategy<Value = String> {
+        "[a-z][a-z0-9-]{0,15}".prop_map(|s| s.to_string())
+    }
+
+    /// Strategy for generating tags
+    fn tag_strategy() -> impl Strategy<Value = String> {
+        "[a-z]{3,10}".prop_map(|s| s.to_string())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 4.1: Search by ID returns matching templates
+        /// For any template with ID containing the query, search must return it.
+        #[test]
+        fn prop_search_finds_by_id(
+            id in template_id_strategy(),
+            query in "[a-z]{2,5}".prop_map(|s| s.to_string())
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            // Create template with ID containing the query
+            let full_id = format!("{}-{}", query, id);
+            registry.register(TemplateMetadata::new(&full_id, "Test", "path"));
+
+            let results = registry.search(&query);
+
+            // Property: template with matching ID is found
+            prop_assert!(
+                results.iter().any(|t| t.id == full_id),
+                "Template with ID '{}' not found when searching for '{}'",
+                full_id, query
+            );
+        }
+
+        /// Property 4.2: Search by name returns matching templates
+        /// For any template with name containing the query, search must return it.
+        #[test]
+        fn prop_search_finds_by_name(
+            id in template_id_strategy(),
+            name_prefix in "[A-Z][a-z]{2,5}".prop_map(|s| s.to_string()),
+            name_suffix in "[A-Z][a-z]{2,5}".prop_map(|s| s.to_string())
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            let full_name = format!("{} {}", name_prefix, name_suffix);
+            registry.register(TemplateMetadata::new(&id, &full_name, "path"));
+
+            // Search by part of the name
+            let results = registry.search(&name_prefix);
+
+            // Property: template with matching name is found
+            prop_assert!(
+                results.iter().any(|t| t.name == full_name),
+                "Template with name '{}' not found when searching for '{}'",
+                full_name, name_prefix
+            );
+        }
+
+        /// Property 4.3: Search by tag returns matching templates
+        /// For any template with a tag containing the query, search must return it.
+        #[test]
+        fn prop_search_finds_by_tag(
+            id in template_id_strategy(),
+            tag in tag_strategy()
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            registry.register(
+                TemplateMetadata::new(&id, "Test", "path")
+                    .with_tag(&tag)
+            );
+
+            let results = registry.search(&tag);
+
+            // Property: template with matching tag is found
+            prop_assert!(
+                results.iter().any(|t| t.id == id),
+                "Template with tag '{}' not found when searching for '{}'",
+                tag, tag
+            );
+        }
+
+        /// Property 4.4: Search is case-insensitive
+        /// Searching with different cases should return the same results.
+        #[test]
+        fn prop_search_case_insensitive(
+            query in "[a-z]{3,8}".prop_map(|s| s.to_string())
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            let full_id = format!("{}-test", query);
+            registry.register(TemplateMetadata::new(&full_id, "Test", "path"));
+
+            let lower_results = registry.search(&query.to_lowercase());
+            let upper_results = registry.search(&query.to_uppercase());
+
+            // Property: case doesn't affect results
+            prop_assert_eq!(
+                lower_results.len(), upper_results.len(),
+                "Case-insensitive search failed: lowercase found {}, uppercase found {}",
+                lower_results.len(), upper_results.len()
+            );
+        }
+
+        /// Property 4.5: Empty search returns all templates
+        /// Searching with empty string should return all registered templates.
+        #[test]
+        fn prop_empty_search_returns_all(
+            ids in proptest::collection::vec(template_id_strategy(), 1..5)
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            // Deduplicate IDs
+            let unique_ids: Vec<_> = ids.into_iter().collect::<std::collections::HashSet<_>>().into_iter().collect();
+
+            for id in &unique_ids {
+                registry.register(TemplateMetadata::new(id, "Test", "path"));
+            }
+
+            let results = registry.search("");
+
+            // Property: all templates are returned
+            prop_assert_eq!(
+                results.len(), unique_ids.len(),
+                "Empty search returned {} templates, expected {}",
+                results.len(), unique_ids.len()
+            );
+        }
+
+        /// Property 4.6: Search results are sorted by ID
+        /// Results should always be sorted alphabetically by ID.
+        #[test]
+        fn prop_search_results_sorted(
+            ids in proptest::collection::vec(template_id_strategy(), 2..6)
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            for id in &ids {
+                registry.register(TemplateMetadata::new(id, "Test", "path"));
+            }
+
+            let results = registry.search("");
+            let result_ids: Vec<_> = results.iter().map(|t| &t.id).collect();
+
+            // Property: results are sorted
+            for i in 1..result_ids.len() {
+                prop_assert!(
+                    result_ids[i-1] <= result_ids[i],
+                    "Results not sorted: '{}' should come before '{}'",
+                    result_ids[i-1], result_ids[i]
+                );
+            }
+        }
+
+        /// Property 4.7: Filter by tag returns only matching templates
+        /// Templates without the specified tag should not be returned.
+        #[test]
+        fn prop_filter_by_tag_complete(
+            id1 in template_id_strategy(),
+            id2 in template_id_strategy(),
+            tag1 in tag_strategy(),
+            tag2 in tag_strategy()
+        ) {
+            prop_assume!(id1 != id2);
+            prop_assume!(tag1 != tag2);
+
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            registry.register(TemplateMetadata::new(&id1, "Test1", "path").with_tag(&tag1));
+            registry.register(TemplateMetadata::new(&id2, "Test2", "path").with_tag(&tag2));
+
+            let results = registry.filter_by_tag(&tag1);
+
+            // Property: only templates with the tag are returned
+            prop_assert_eq!(results.len(), 1);
+            prop_assert_eq!(&results[0].id, &id1);
+        }
+
+        /// Property 4.8: Search completeness - no false negatives
+        /// If a template matches the query, it must be in the results.
+        #[test]
+        fn prop_search_no_false_negatives(
+            id in template_id_strategy(),
+            query in "[a-z]{3,6}".prop_map(|s| s.to_string())
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            // Create template with query in description
+            let full_desc = format!("This {} template", query);
+            registry.register(
+                TemplateMetadata::new(&id, "Test", "path")
+                    .with_description(&full_desc)
+            );
+
+            let results = registry.search(&query);
+
+            // Property: template is found via description match
+            prop_assert!(
+                results.iter().any(|t| t.id == id),
+                "Template with description containing '{}' not found",
+                query
+            );
+        }
+
+        /// Property 4.9: All tags are collected
+        /// all_tags() should return every unique tag from all templates.
+        #[test]
+        fn prop_all_tags_complete(
+            tags1 in proptest::collection::vec(tag_strategy(), 1..3),
+            tags2 in proptest::collection::vec(tag_strategy(), 1..3)
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            registry.register(
+                TemplateMetadata::new("t1", "Test1", "path")
+                    .with_tags(tags1.clone())
+            );
+            registry.register(
+                TemplateMetadata::new("t2", "Test2", "path")
+                    .with_tags(tags2.clone())
+            );
+
+            let all_tags = registry.all_tags();
+
+            // Property: all tags from both templates are present
+            for tag in tags1.iter().chain(tags2.iter()) {
+                prop_assert!(
+                    all_tags.contains(tag),
+                    "Tag '{}' missing from all_tags()",
+                    tag
+                );
+            }
+        }
+
+        /// Property 4.10: Registry operations are idempotent
+        /// Registering the same template twice should not create duplicates.
+        #[test]
+        fn prop_register_idempotent(
+            id in template_id_strategy()
+        ) {
+            let mut registry = TemplateRegistry::new(".dx/templates");
+
+            registry.register(TemplateMetadata::new(&id, "Test1", "path1"));
+            registry.register(TemplateMetadata::new(&id, "Test2", "path2"));
+
+            // Property: only one template with this ID exists
+            prop_assert_eq!(registry.len(), 1);
+
+            // Property: the second registration overwrites the first
+            let template = registry.get(&id).unwrap();
+            prop_assert_eq!(&template.name, "Test2");
+        }
+    }
+
+    // ========================================================================
+    // Feature: dx-generator-production
+    // Property 11: Signature Verification
+    // Validates: Requirements 5.5
+    // ========================================================================
+
+    use ed25519_dalek::SigningKey;
+    use rand::rngs::OsRng;
+    use tempfile::NamedTempFile;
+    use std::io::Write;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 11.1: Valid signatures verify successfully
+        /// A signature created with a key should verify with the same key.
+        #[test]
+        fn prop_valid_signature_verifies(
+            content in proptest::collection::vec(proptest::num::u8::ANY, 10..100)
+        ) {
+            use ed25519_dalek::{Signer, Signature};
+
+            // Create a temporary file with content
+            let mut temp_file = NamedTempFile::new().unwrap();
+            temp_file.write_all(&content).unwrap();
+            let path = temp_file.path().to_path_buf();
+
+            // Generate key pair
+            let signing_key = SigningKey::generate(&mut OsRng);
+            let public_key = signing_key.verifying_key().to_bytes();
+
+            // Sign the content
+            let signature: Signature = signing_key.sign(&content);
+
+            // Create metadata with signature
+            let metadata = TemplateMetadata::new("test", "Test", &path)
+                .with_signature(signature.to_bytes());
+
+            // Verify
+            let registry = TemplateRegistry::new(".dx/templates");
+            let result = registry.verify_signature(&metadata, &public_key);
+
+            // Property: valid signature verifies
+            prop_assert!(result.is_ok());
+            prop_assert!(result.unwrap());
+        }
+
+        /// Property 11.2: Tampered content fails verification
+        /// If content is modified after signing, verification should fail.
+        #[test]
+        fn prop_tampered_content_fails(
+            content in proptest::collection::vec(proptest::num::u8::ANY, 10..100),
+            tamper_index in 0usize..10usize
+        ) {
+            use ed25519_dalek::{Signer, Signature};
+
+            // Generate key pair
+            let signing_key = SigningKey::generate(&mut OsRng);
+            let public_key = signing_key.verifying_key().to_bytes();
+
+            // Sign the original content
+            let signature: Signature = signing_key.sign(&content);
+
+            // Tamper with content
+            let mut tampered = content.clone();
+            let idx = tamper_index % tampered.len();
+            tampered[idx] ^= 0xFF;
+
+            // Create a temporary file with tampered content
+            let mut temp_file = NamedTempFile::new().unwrap();
+            temp_file.write_all(&tampered).unwrap();
+            let path = temp_file.path().to_path_buf();
+
+            // Create metadata with original signature
+            let metadata = TemplateMetadata::new("test", "Test", &path)
+                .with_signature(signature.to_bytes());
+
+            // Verify
+            let registry = TemplateRegistry::new(".dx/templates");
+            let result = registry.verify_signature(&metadata, &public_key);
+
+            // Property: tampered content fails verification
+            prop_assert!(result.is_err());
+        }
+
+        /// Property 11.3: Wrong key fails verification
+        /// A signature should not verify with a different public key.
+        #[test]
+        fn prop_wrong_key_fails(
+            content in proptest::collection::vec(proptest::num::u8::ANY, 10..100)
+        ) {
+            use ed25519_dalek::{Signer, Signature};
+
+            // Create a temporary file with content
+            let mut temp_file = NamedTempFile::new().unwrap();
+            temp_file.write_all(&content).unwrap();
+            let path = temp_file.path().to_path_buf();
+
+            // Generate two different key pairs
+            let signing_key1 = SigningKey::generate(&mut OsRng);
+            let signing_key2 = SigningKey::generate(&mut OsRng);
+            let wrong_public_key = signing_key2.verifying_key().to_bytes();
+
+            // Sign with key1
+            let signature: Signature = signing_key1.sign(&content);
+
+            // Create metadata with signature from key1
+            let metadata = TemplateMetadata::new("test", "Test", &path)
+                .with_signature(signature.to_bytes());
+
+            // Verify with key2 (wrong key)
+            let registry = TemplateRegistry::new(".dx/templates");
+            let result = registry.verify_signature(&metadata, &wrong_public_key);
+
+            // Property: wrong key fails verification
+            prop_assert!(result.is_err());
+        }
+
+        /// Property 11.4: Unsigned templates return false
+        /// Templates without signatures should return Ok(false), not error.
+        #[test]
+        fn prop_unsigned_returns_false(
+            id in template_id_strategy()
+        ) {
+            let metadata = TemplateMetadata::new(&id, "Test", "path");
+            let public_key = [0u8; 32];
+
+            let registry = TemplateRegistry::new(".dx/templates");
+            let result = registry.verify_signature(&metadata, &public_key);
+
+            // Property: unsigned template returns Ok(false)
+            prop_assert!(result.is_ok());
+            prop_assert!(!result.unwrap());
+        }
     }
 }
