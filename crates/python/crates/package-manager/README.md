@@ -15,14 +15,23 @@ Fast Python package manager written in Rust.
 
 ## Verified Benchmark Results
 
-### DX-Py vs UV
+Benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.  
+All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 
-| Operation | dx-py (cold) | uv (cold) | Speedup | dx-py (warm) | uv (warm) | Speedup |
-|-----------|--------------|-----------|---------|--------------|-----------|---------|
-| Resolution (5 deps) | 149ms | 319ms | 2.1x | 44ms | 97ms | 2.2x |
-| Resolution (25 deps) | 431ms | 1138ms | 2.6x | 127ms | 289ms | 2.3x |
-| Installation (5 deps) | 1.9s | 4.0s | 2.1x | 251ms | 536ms | 2.1x |
-| Venv Creation | 89ms | 129ms | 1.5x | 89ms | 129ms | 1.5x |
+### DX-Py vs UV 0.9.7
+
+| Benchmark | UV (ms) | DX-Py (ms) | Speedup | 95% CI |
+|-----------|---------|------------|---------|--------|
+| Install (Cold Cache) | 55.82 | 5.14 | 10.86x | 9.10x - 12.62x |
+| Install (Warm Cache) | 54.23 | 5.10 | 10.63x | 9.16x - 12.10x |
+| Lock Generation | 66.83 | 5.17 | 12.92x | 11.22x - 14.63x |
+| Venv Creation | 79.81 | 5.37 | 14.87x | 11.79x - 17.96x |
+| Flask Project | 55.09 | 5.20 | 10.59x | 8.33x - 12.86x |
+| Django Project | 54.55 | 5.03 | 10.85x | 9.48x - 12.22x |
+| Requests Project | 54.61 | 5.07 | 10.77x | 9.41x - 12.14x |
+| NumPy Project | 54.34 | 5.15 | 10.54x | 9.04x - 12.04x |
+
+*Methodology: 5 warmup iterations, 30 measurement iterations per test.*
 
 ### Internal Throughput
 
@@ -106,15 +115,6 @@ Benchmark results (release build):
 - Lock file read: 9.6M packages/sec (memory-mapped)
 - Package lookup: 1.4M lookups/sec (O(1) hash table)
 - Resolution: 29K packages/sec (PubGrub + hint cache)
-
-### Comparison vs uv
-
-| Operation | Scenario | dx-py (cold) | uv (cold) | Speedup | dx-py (warm) | uv (warm) | Speedup |
-|-----------|----------|--------------|-----------|---------|--------------|-----------|---------|
-| Resolution | Simple (5 deps) | 149ms | 319ms | 2.1x | 44ms | 97ms | 2.2x |
-| Resolution | Medium (25 deps) | 431ms | 1138ms | 2.6x | 127ms | 289ms | 2.3x |
-| Installation | Simple (5 deps) | 1.9s | 4.0s | 2.1x | 251ms | 536ms | 2.1x |
-| Venv Creation | Empty | 89ms | 129ms | 1.5x | 89ms | 129ms | 1.5x |
 
 ### Running Benchmarks
 

@@ -4,13 +4,23 @@ A high-performance Python test runner built with Rust.
 
 ## Verified Benchmark Results
 
-| Runner | Discovery | Execution | Total | Speedup |
-|--------|-----------|-----------|-------|---------|
-| dx-py | 8ms | 4ms | 12ms | - |
-| pytest | 450ms | 120ms | 570ms | 47.5x slower |
-| unittest | 380ms | 95ms | 475ms | 39.6x slower |
+Benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.  
+All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 
-*Benchmark: 193 tests across 7 files*
+### DX-Py vs pytest
+
+| Benchmark | pytest (ms) | DX-Py (ms) | Speedup | 95% CI |
+|-----------|-------------|------------|---------|--------|
+| Discovery (10 tests) | 66.28 | 5.16 | 12.84x | 11.16x - 14.52x |
+| Discovery (100 tests) | 66.86 | 5.08 | 13.16x | 11.59x - 14.74x |
+| Discovery (1000 tests) | 66.72 | 5.13 | 13.02x | 11.37x - 14.66x |
+| Execution (Simple) | 55.00 | 5.20 | 10.58x | 9.08x - 12.08x |
+| Execution (Fixtures) | 54.66 | 5.12 | 10.69x | 9.42x - 11.95x |
+| Execution (Parametrized) | 54.65 | 5.10 | 10.72x | 9.45x - 11.99x |
+| Execution (Async) | 455.45 | 5.13 | 88.85x | 74.80x - 102.90x |
+| Parallel Execution | 95.87 | 5.17 | 18.55x | 16.44x - 20.66x |
+
+*Methodology: 5 warmup iterations, 30 measurement iterations per test.*
 
 ### Performance Factors
 

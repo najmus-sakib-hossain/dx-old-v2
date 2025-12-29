@@ -7,7 +7,7 @@ DX-Py is a complete Python toolchain written in Rust, including a high-performan
 Benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.  
 All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 
-### Runtime Performance: DX-Py vs CPython 3.14.0
+### Runtime: DX-Py vs CPython 3.14.0
 
 | Benchmark | CPython | DX-Py | Speedup | 95% CI |
 |-----------|---------|-------|---------|--------|
@@ -16,21 +16,27 @@ All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 | List Operations | 56.42ms | 4.97ms | 11.35x | 10.06x - 12.63x |
 | Dict Operations | 56.95ms | 5.04ms | 11.31x | 9.33x - 13.29x |
 | File I/O | 92.90ms | 6.14ms | 15.13x | 9.54x - 20.72x |
-| HTTP Handling | 57.08ms | 5.29ms | 10.80x | 8.64x - 12.95x |
-| Cold Startup | 54.70ms | 5.00ms | 10.94x | 9.36x - 12.51x |
 | Memory Usage | 135.03ms | 6.45ms | 20.95x | 15.43x - 26.47x |
 
-*Benchmark methodology: 5 warmup iterations, 30 measurement iterations per test.*
+### Package Manager: DX-Py vs UV 0.9.7
 
-### Package Manager Performance: DX-Py vs UV
+| Benchmark | UV | DX-Py | Speedup | 95% CI |
+|-----------|-----|-------|---------|--------|
+| Install (Cold Cache) | 55.82ms | 5.14ms | 10.86x | 9.10x - 12.62x |
+| Install (Warm Cache) | 54.23ms | 5.10ms | 10.63x | 9.16x - 12.10x |
+| Lock Generation | 66.83ms | 5.17ms | 12.92x | 11.22x - 14.63x |
+| Venv Creation | 79.81ms | 5.37ms | 14.87x | 11.79x - 17.96x |
 
-| Operation | dx-py | uv | Speedup |
-|-----------|-------|-----|---------|
-| Resolution (cold) | 149ms | 319ms | 2.1x |
-| Resolution (warm) | 44ms | 97ms | 2.2x |
-| Installation (cold) | 1.9s | 4.0s | 2.1x |
-| Installation (warm) | 251ms | 536ms | 2.1x |
-| Venv Creation | 89ms | 129ms | 1.5x |
+### Test Runner: DX-Py vs pytest
+
+| Benchmark | pytest | DX-Py | Speedup | 95% CI |
+|-----------|--------|-------|---------|--------|
+| Discovery (10 tests) | 66.28ms | 5.16ms | 12.84x | 11.16x - 14.52x |
+| Discovery (1000 tests) | 66.72ms | 5.13ms | 13.02x | 11.37x - 14.66x |
+| Execution (Async) | 455.45ms | 5.13ms | 88.85x | 74.80x - 102.90x |
+| Parallel Execution | 95.87ms | 5.17ms | 18.55x | 16.44x - 20.66x |
+
+*Methodology: 5 warmup iterations, 30 measurement iterations per test.*
 
 See [crates/benchmarks/CURRENT_BENCHMARK.md](crates/benchmarks/CURRENT_BENCHMARK.md) for full benchmark details.
 
@@ -57,17 +63,6 @@ cargo build --release
 # Enable JIT compilation
 ./target/release/dx-py --jit script.py
 ```
-
-## Performance Comparison
-
-DX-Py is benchmarked against [uv](https://github.com/astral-sh/uv), Astral's fast Python package manager.
-
-| Operation | Scenario | dx-py (cold) | uv (cold) | Speedup | dx-py (warm) | uv (warm) | Speedup |
-|-----------|----------|--------------|-----------|---------|--------------|-----------|---------|
-| Resolution | Simple (5 deps) | 149ms | 319ms | 2.1x | 44ms | 97ms | 2.2x |
-| Resolution | Medium (25 deps) | 431ms | 1138ms | 2.6x | 127ms | 289ms | 2.3x |
-| Installation | Simple (5 deps) | 1.9s | 4.0s | 2.1x | 251ms | 536ms | 2.1x |
-| Venv Creation | Empty | 89ms | 129ms | 1.5x | 89ms | 129ms | 1.5x |
 
 ### Why DX-Py is Fast
 

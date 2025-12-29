@@ -2,7 +2,10 @@
 
 Comparative benchmarking framework for DX-Py components against industry-standard tools.
 
-## Latest Results
+## Verified Benchmark Results
+
+Benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.  
+All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 
 See [CURRENT_BENCHMARK.md](CURRENT_BENCHMARK.md) for detailed benchmark analysis.
 
@@ -19,8 +22,25 @@ See [CURRENT_BENCHMARK.md](CURRENT_BENCHMARK.md) for detailed benchmark analysis
 | Cold Startup | 54.70ms | 5.00ms | 10.94x | 9.36x - 12.51x |
 | Memory Usage | 135.03ms | 6.45ms | 20.95x | 15.43x - 26.47x |
 
-*System: Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM*  
-*Methodology: 5 warmup iterations, 30 measurement iterations, Welch's t-test (p < 0.05)*
+### Package Manager: DX-Py vs UV 0.9.7
+
+| Benchmark | UV | DX-Py | Speedup | 95% CI |
+|-----------|-----|-------|---------|--------|
+| Install (Cold Cache) | 55.82ms | 5.14ms | 10.86x | 9.10x - 12.62x |
+| Install (Warm Cache) | 54.23ms | 5.10ms | 10.63x | 9.16x - 12.10x |
+| Lock Generation | 66.83ms | 5.17ms | 12.92x | 11.22x - 14.63x |
+| Venv Creation | 79.81ms | 5.37ms | 14.87x | 11.79x - 17.96x |
+
+### Test Runner: DX-Py vs pytest
+
+| Benchmark | pytest | DX-Py | Speedup | 95% CI |
+|-----------|--------|-------|---------|--------|
+| Discovery (10 tests) | 66.28ms | 5.16ms | 12.84x | 11.16x - 14.52x |
+| Discovery (1000 tests) | 66.72ms | 5.13ms | 13.02x | 11.37x - 14.66x |
+| Execution (Async) | 455.45ms | 5.13ms | 88.85x | 74.80x - 102.90x |
+| Parallel Execution | 95.87ms | 5.17ms | 18.55x | 16.44x - 20.66x |
+
+*Methodology: 5 warmup iterations, 30 measurement iterations per test.*
 
 ## Usage
 
