@@ -114,17 +114,17 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Store compiled code in cache
     - _Requirements: 2.1_
 
-  - [-] 3.9 Write property test for tier promotion
+  - [x] 3.9 Write property test for tier promotion
     - **Property 6: JIT Tier Promotion** - functions compile at threshold
     - **Validates: Requirements 2.1**
 
-  - [ ] 3.10 Implement JIT fallback on compilation failure
+  - [x] 3.10 Implement JIT fallback on compilation failure
     - Catch compilation errors gracefully
     - Continue with interpreter execution
     - Log compilation failures for debugging
     - _Requirements: 2.5_
 
-  - [ ] 3.11 Write property test for JIT fallback
+  - [x] 3.11 Write property test for JIT fallback
     - **Property 7: JIT Fallback Correctness** - failures don't crash
     - **Validates: Requirements 2.5**
 

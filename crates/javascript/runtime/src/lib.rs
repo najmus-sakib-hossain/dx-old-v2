@@ -25,6 +25,7 @@
 #![allow(unused_variables)]
 
 pub mod compiler;
+pub mod config;
 pub mod constants;
 pub mod crystallized;
 pub mod debugger;
@@ -47,6 +48,11 @@ pub use compiler::{CompiledModule, Compiler, CompilerConfig};
 pub use compiler::{
     set_structured_exception, get_structured_exception, clear_structured_exception,
     throw_type_error, throw_reference_error, throw_range_error, throw_syntax_error,
+};
+pub use config::{
+    ProjectConfig, RuntimeConfigFile, PackageManagerConfigFile, BundlerConfigFile,
+    TestRunnerConfigFile, ConfigError, LoadedConfig, load_config, load_config_from_file,
+    merge_with_defaults,
 };
 pub use error::{
     DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, 

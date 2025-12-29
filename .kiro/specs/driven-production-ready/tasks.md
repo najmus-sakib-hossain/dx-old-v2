@@ -320,80 +320,80 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 12. Checkpoint - Agent Library Complete
   - Ensure all agent tests pass, ask the user if questions arise.
 
-- [-] 13. Expanded Workflow Library
-  - [-] 13.1 Refactor workflow module structure
+- [x] 13. Expanded Workflow Library
+  - [x] 13.1 Refactor workflow module structure
     - Create `src/workflows/mod.rs` with Workflow, WorkflowStep types
     - Define WorkflowEngine struct
     - _Requirements: 7.1_
 
-  - [ ] 13.2 Implement Analysis phase workflows (4)
+  - [x] 13.2 Implement Analysis phase workflows (4)
     - Brainstorming, Research, Product Brief, Competitive Analysis
     - _Requirements: 7.2_
 
-  - [ ] 13.3 Implement Planning phase workflows (4)
+  - [x] 13.3 Implement Planning phase workflows (4)
     - PRD, UX Design, Tech Spec, API Design
     - _Requirements: 7.3_
 
-  - [ ] 13.4 Implement Solutioning phase workflows (4)
+  - [x] 13.4 Implement Solutioning phase workflows (4)
     - Architecture, Epics and Stories, Implementation Readiness, Data Model
     - _Requirements: 7.4_
 
-  - [ ] 13.5 Implement Implementation phase workflows (5)
+  - [x] 13.5 Implement Implementation phase workflows (5)
     - Sprint Planning, Dev Story, Code Review, Retrospective, Sprint Status
     - _Requirements: 7.5_
 
-  - [ ] 13.6 Implement Quick Flow workflows (3)
+  - [x] 13.6 Implement Quick Flow workflows (3)
     - Quick Bug Fix, Quick Feature, Quick Refactor
     - _Requirements: 7.6_
 
-  - [ ] 13.7 Implement additional workflows (10+)
+  - [x] 13.7 Implement additional workflows (10+)
     - Testing: Test Design, Test Automation, Test Review
     - Documentation: Document Project, API Documentation
     - DevOps: CI Setup, Deployment
     - And more to reach 30+ total
     - _Requirements: 7.1_
 
-  - [ ] 13.8 Implement step-based execution with checkpoints
+  - [x] 13.8 Implement step-based execution with checkpoints
     - Execute workflow steps in order
     - Support checkpoint steps for user review
     - _Requirements: 7.7_
 
-  - [ ] 13.9 Write property test for workflow execution
+  - [x] 13.9 Write property test for workflow execution
     - **Property 20: Workflow Step Execution**
     - **Validates: Requirements 7.7**
 
-  - [ ] 13.10 Implement workflow branching
+  - [x] 13.10 Implement workflow branching
     - Support conditional branches in workflow steps
     - Evaluate conditions to determine next step
     - _Requirements: 7.8_
 
-  - [ ] 13.11 Write property test for workflow branching
+  - [x] 13.11 Write property test for workflow branching
     - **Property 21: Workflow Branching**
     - **Validates: Requirements 7.8**
 
-  - [ ] 13.12 Implement variable substitution
+  - [x] 13.12 Implement variable substitution
     - Support `{variable}` placeholders in templates
     - Substitute with workflow context values
     - _Requirements: 7.9_
 
-  - [ ] 13.13 Write property test for variable substitution
+  - [x] 13.13 Write property test for variable substitution
     - **Property 22: Workflow Variable Substitution**
     - **Validates: Requirements 7.9**
 
-  - [ ] 13.14 Implement progress tracking and resumption
+  - [x] 13.14 Implement progress tracking and resumption
     - Persist workflow progress to disk
     - Allow resumption from last checkpoint
     - _Requirements: 7.10_
 
-  - [ ] 13.15 Write property test for progress persistence
+  - [x] 13.15 Write property test for progress persistence
     - **Property 23: Workflow Progress Persistence**
     - **Validates: Requirements 7.10**
 
-- [ ] 14. Checkpoint - Workflow Library Complete
+- [x] 14. Checkpoint - Workflow Library Complete
   - Ensure all workflow tests pass, ask the user if questions arise.
 
-- [ ] 15. Scale-Adaptive Intelligence
-  - [ ] 15.1 Create scale module structure
+- [-] 15. Scale-Adaptive Intelligence
+  - [-] 15.1 Create scale module structure
     - Create `src/scale/mod.rs` with ProjectScale, ScaleDetector types
     - _Requirements: 8.1_
 

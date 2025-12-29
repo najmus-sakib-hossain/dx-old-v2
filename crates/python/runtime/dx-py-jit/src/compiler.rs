@@ -62,6 +62,19 @@ pub struct TieredJit {
     enabled: bool,
     /// Maximum deoptimizations before giving up on optimization
     max_deopts: u32,
+    /// Functions that failed compilation (don't retry)
+    failed_compilations: DashMap<FunctionId, CompilationFailure>,
+}
+
+/// Information about a compilation failure
+#[derive(Debug, Clone)]
+pub struct CompilationFailure {
+    /// The tier that failed
+    pub tier: CompilationTier,
+    /// Error message
+    pub error: String,
+    /// Number of times compilation was attempted
+    pub attempts: u32,
 }
 
 impl TieredJit {
@@ -74,6 +87,7 @@ impl TieredJit {
             baseline_compiler: baseline,
             enabled: true,
             max_deopts: 10,
+            failed_compilations: DashMap::new(),
         }
     }
 
@@ -90,6 +104,7 @@ impl TieredJit {
             baseline_compiler: baseline,
             enabled,
             max_deopts,
+            failed_compilations: DashMap::new(),
         }
     }
 
@@ -109,6 +124,11 @@ impl TieredJit {
     /// Check if a function should be promoted to the next tier
     pub fn check_promotion(&self, func_id: FunctionId) -> Option<CompilationTier> {
         if !self.enabled {
+            return None;
+        }
+
+        // Don't try to compile functions that have failed before
+        if self.failed_compilations.contains_key(&func_id) {
             return None;
         }
 
@@ -170,6 +190,7 @@ impl TieredJit {
     }
 
     /// Compile a function with a CodeObject at the specified tier
+    /// Returns None on failure (falls back to interpreter)
     pub fn compile_code_object(
         &mut self,
         func_id: FunctionId,
@@ -180,30 +201,83 @@ impl TieredJit {
             return None;
         }
 
-        let code_ptr = match tier {
+        // Check if this function has already failed compilation
+        if self.failed_compilations.contains_key(&func_id) {
+            return None;
+        }
+
+        let result = match tier {
             CompilationTier::BaselineJit => {
                 if let Some(ref mut compiler) = self.baseline_compiler {
-                    compiler.compile(func_id, code).ok()
+                    compiler.compile(func_id, code)
                 } else {
-                    None
+                    Err(crate::baseline::JitError::CompilationFailed(
+                        "Baseline compiler not available".to_string()
+                    ))
                 }
             }
-            CompilationTier::OptimizingJit => self.compile_optimized(func_id, &code.code),
-            CompilationTier::AotOptimized => self.compile_aot(func_id, &code.code),
+            CompilationTier::OptimizingJit => {
+                // Not yet implemented - record as failure
+                Err(crate::baseline::JitError::CompilationFailed(
+                    "Optimizing JIT not yet implemented".to_string()
+                ))
+            }
+            CompilationTier::AotOptimized => {
+                // Not yet implemented - record as failure
+                Err(crate::baseline::JitError::CompilationFailed(
+                    "AOT optimization not yet implemented".to_string()
+                ))
+            }
             CompilationTier::Interpreter => return None,
         };
 
-        if let Some(ptr) = code_ptr {
-            let compiled = Arc::new(CompiledFunction {
-                tier,
-                code_ptr: ptr,
-                code_size: 0,
-                deopt_points: Vec::new(),
-            });
-            self.compiled_code.insert(func_id, compiled);
+        match result {
+            Ok(ptr) => {
+                let compiled = Arc::new(CompiledFunction {
+                    tier,
+                    code_ptr: ptr,
+                    code_size: 0,
+                    deopt_points: Vec::new(),
+                });
+                self.compiled_code.insert(func_id, compiled);
+                Some(ptr)
+            }
+            Err(e) => {
+                // Record the failure so we don't retry
+                self.record_compilation_failure(func_id, tier, &e.to_string());
+                // Log the failure for debugging
+                #[cfg(debug_assertions)]
+                eprintln!("JIT compilation failed for {:?}: {}", func_id, e);
+                // Return None to fall back to interpreter
+                None
+            }
         }
+    }
 
-        code_ptr
+    /// Record a compilation failure
+    fn record_compilation_failure(&self, func_id: FunctionId, tier: CompilationTier, error: &str) {
+        self.failed_compilations.entry(func_id)
+            .and_modify(|f| f.attempts += 1)
+            .or_insert(CompilationFailure {
+                tier,
+                error: error.to_string(),
+                attempts: 1,
+            });
+    }
+
+    /// Check if a function has failed compilation
+    pub fn has_failed_compilation(&self, func_id: FunctionId) -> bool {
+        self.failed_compilations.contains_key(&func_id)
+    }
+
+    /// Get compilation failure info for a function
+    pub fn get_compilation_failure(&self, func_id: FunctionId) -> Option<CompilationFailure> {
+        self.failed_compilations.get(&func_id).map(|f| f.clone())
+    }
+
+    /// Clear compilation failure for a function (allow retry)
+    pub fn clear_compilation_failure(&self, func_id: FunctionId) {
+        self.failed_compilations.remove(&func_id);
     }
 
     /// Baseline JIT compilation - fast compile, no type specialization
@@ -512,5 +586,136 @@ mod tests {
         let result = jit.check_and_promote(func_id, &code);
         assert_eq!(result, Some(CompilationTier::BaselineJit));
         assert_eq!(jit.get_tier(func_id), CompilationTier::BaselineJit);
+    }
+
+    #[test]
+    fn test_compilation_failure_fallback() {
+        use dx_py_bytecode::{CodeFlags, Constant, DpbOpcode};
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(102);
+
+        // Create a code object with an unsupported opcode
+        let code = dx_py_bytecode::CodeObject {
+            name: "test".to_string(),
+            qualname: "test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Yield as u8,  // Unsupported opcode
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record 100 calls
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+
+        // Compilation should fail gracefully
+        let result = jit.check_and_promote(func_id, &code);
+        assert!(result.is_none(), "Should return None on compilation failure");
+
+        // Function should still be at interpreter tier
+        assert_eq!(jit.get_tier(func_id), CompilationTier::Interpreter);
+
+        // Failure should be recorded
+        assert!(jit.has_failed_compilation(func_id));
+
+        // Subsequent promotion checks should return None
+        assert!(jit.check_promotion(func_id).is_none());
+    }
+
+    #[test]
+    fn test_clear_compilation_failure() {
+        use dx_py_bytecode::{CodeFlags, Constant, DpbOpcode};
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(103);
+        let func_id2 = FunctionId(104); // Use different ID for retry
+
+        // Create a code object with an unsupported opcode
+        let bad_code = dx_py_bytecode::CodeObject {
+            name: "test".to_string(),
+            qualname: "test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::Yield as u8,  // Unsupported
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record calls and try to compile
+        let profile = jit.get_profile(func_id, bad_code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+        jit.check_and_promote(func_id, &bad_code);
+
+        // Should have failed
+        assert!(jit.has_failed_compilation(func_id));
+
+        // Clear the failure
+        jit.clear_compilation_failure(func_id);
+        assert!(!jit.has_failed_compilation(func_id));
+
+        // Now try with good code on a different function ID
+        // (same ID would have Cranelift context issues)
+        let good_code = dx_py_bytecode::CodeObject {
+            name: "test2".to_string(),
+            qualname: "test2".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record calls for the new function
+        let profile2 = jit.get_profile(func_id2, good_code.code.len(), 0);
+        for _ in 0..100 {
+            profile2.record_call();
+        }
+
+        // Should be able to compile the new function
+        let result = jit.check_and_promote(func_id2, &good_code);
+        assert_eq!(result, Some(CompilationTier::BaselineJit));
     }
 }

@@ -592,3 +592,817 @@ pub fn data_model() -> Workflow {
     )
     .as_builtin()
 }
+
+
+// ============ Implementation Phase ============
+
+pub fn sprint_planning() -> Workflow {
+    Workflow::new(
+        "sprint-planning",
+        "Sprint Planning",
+        WorkflowPhase::Implementation,
+        "Plan sprint work and commitments",
+    )
+    .with_step(
+        WorkflowStep::new("review-backlog", "Review Backlog", "Review prioritized backlog", "scrum-master")
+            .with_actions(vec![
+                "Review sprint goal".to_string(),
+                "Discuss top priorities".to_string(),
+                "Clarify requirements".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("capacity", "Assess Capacity", "Determine team capacity", "scrum-master")
+            .with_actions(vec![
+                "Calculate available hours".to_string(),
+                "Account for meetings".to_string(),
+                "Consider PTO".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("commit", "Sprint Commitment", "Commit to sprint work", "scrum-master")
+            .with_actions(vec![
+                "Select stories".to_string(),
+                "Break into tasks".to_string(),
+                "Confirm commitment".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn dev_story() -> Workflow {
+    Workflow::new(
+        "dev-story",
+        "Development Story",
+        WorkflowPhase::Implementation,
+        "Implement a user story",
+    )
+    .with_step(
+        WorkflowStep::new("understand", "Understand Story", "Review requirements", "developer")
+            .with_actions(vec![
+                "Read acceptance criteria".to_string(),
+                "Ask clarifying questions".to_string(),
+                "Plan approach".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("implement", "Implement", "Write code", "developer")
+            .with_actions(vec![
+                "Create feature branch".to_string(),
+                "Write implementation".to_string(),
+                "Write tests".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("test", "Test", "Verify implementation", "developer")
+            .with_actions(vec![
+                "Run unit tests".to_string(),
+                "Manual testing".to_string(),
+                "Fix issues".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("pr", "Create PR", "Submit for review", "developer")
+            .with_actions(vec![
+                "Create pull request".to_string(),
+                "Add description".to_string(),
+                "Request review".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn code_review() -> Workflow {
+    Workflow::new(
+        "code-review",
+        "Code Review",
+        WorkflowPhase::Implementation,
+        "Review code changes",
+    )
+    .with_step(
+        WorkflowStep::new("context", "Understand Context", "Review PR description", "reviewer")
+            .with_actions(vec![
+                "Read PR description".to_string(),
+                "Check linked issues".to_string(),
+                "Understand goal".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("review", "Review Code", "Examine changes", "reviewer")
+            .with_actions(vec![
+                "Check correctness".to_string(),
+                "Check security".to_string(),
+                "Check performance".to_string(),
+                "Check readability".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("feedback", "Provide Feedback", "Give constructive feedback", "reviewer")
+            .with_actions(vec![
+                "Praise good patterns".to_string(),
+                "Suggest improvements".to_string(),
+                "Approve or request changes".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn retrospective() -> Workflow {
+    Workflow::new(
+        "retrospective",
+        "Sprint Retrospective",
+        WorkflowPhase::Implementation,
+        "Reflect on sprint and improve",
+    )
+    .with_step(
+        WorkflowStep::new("gather", "Gather Feedback", "Collect team input", "scrum-master")
+            .with_actions(vec![
+                "What went well".to_string(),
+                "What didn't go well".to_string(),
+                "What to improve".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("discuss", "Discuss", "Analyze feedback", "scrum-master")
+            .with_actions(vec![
+                "Group similar items".to_string(),
+                "Identify root causes".to_string(),
+                "Prioritize issues".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("actions", "Define Actions", "Create improvement actions", "scrum-master")
+            .with_actions(vec![
+                "Define action items".to_string(),
+                "Assign owners".to_string(),
+                "Set deadlines".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn sprint_status() -> Workflow {
+    Workflow::new(
+        "sprint-status",
+        "Sprint Status",
+        WorkflowPhase::Implementation,
+        "Report sprint progress",
+    )
+    .with_step(
+        WorkflowStep::new("metrics", "Gather Metrics", "Collect sprint data", "scrum-master")
+            .with_actions(vec![
+                "Calculate velocity".to_string(),
+                "Track burndown".to_string(),
+                "Note blockers".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("report", "Create Report", "Summarize status", "scrum-master")
+            .with_actions(vec![
+                "Write summary".to_string(),
+                "Highlight risks".to_string(),
+                "Note achievements".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+// ============ Quick Flow ============
+
+pub fn quick_bug_fix() -> Workflow {
+    Workflow::new(
+        "quick-bug-fix",
+        "Quick Bug Fix",
+        WorkflowPhase::QuickFlow,
+        "Rapidly fix a bug",
+    )
+    .with_step(
+        WorkflowStep::new("reproduce", "Reproduce", "Confirm the bug", "developer")
+            .with_actions(vec![
+                "Read bug report".to_string(),
+                "Reproduce issue".to_string(),
+                "Identify root cause".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("fix", "Fix", "Implement fix", "developer")
+            .with_actions(vec![
+                "Write failing test".to_string(),
+                "Implement fix".to_string(),
+                "Verify test passes".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("verify", "Verify", "Confirm fix works", "developer")
+            .with_actions(vec![
+                "Run all tests".to_string(),
+                "Manual verification".to_string(),
+                "Create PR".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn quick_feature() -> Workflow {
+    Workflow::new(
+        "quick-feature",
+        "Quick Feature",
+        WorkflowPhase::QuickFlow,
+        "Rapidly implement a small feature",
+    )
+    .with_step(
+        WorkflowStep::new("understand", "Understand", "Clarify requirements", "developer")
+            .with_actions(vec![
+                "Review requirements".to_string(),
+                "Ask questions".to_string(),
+                "Plan approach".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("implement", "Implement", "Build feature", "developer")
+            .with_actions(vec![
+                "Write code".to_string(),
+                "Write tests".to_string(),
+                "Update docs".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("ship", "Ship", "Deploy feature", "developer")
+            .with_actions(vec![
+                "Create PR".to_string(),
+                "Get review".to_string(),
+                "Merge and deploy".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn quick_refactor() -> Workflow {
+    Workflow::new(
+        "quick-refactor",
+        "Quick Refactor",
+        WorkflowPhase::QuickFlow,
+        "Safely refactor code",
+    )
+    .with_step(
+        WorkflowStep::new("tests", "Ensure Tests", "Verify test coverage", "developer")
+            .with_actions(vec![
+                "Check coverage".to_string(),
+                "Add missing tests".to_string(),
+                "Run baseline".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("refactor", "Refactor", "Make changes", "developer")
+            .with_actions(vec![
+                "Small incremental changes".to_string(),
+                "Run tests after each".to_string(),
+                "Commit frequently".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("verify", "Verify", "Confirm behavior unchanged", "developer")
+            .with_actions(vec![
+                "Run all tests".to_string(),
+                "Compare before/after".to_string(),
+                "Create PR".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+
+// ============ Testing ============
+
+pub fn test_design() -> Workflow {
+    Workflow::new(
+        "test-design",
+        "Test Design",
+        WorkflowPhase::Testing,
+        "Design test strategy and cases",
+    )
+    .with_step(
+        WorkflowStep::new("strategy", "Test Strategy", "Define testing approach", "test-architect")
+            .with_actions(vec![
+                "Define test levels".to_string(),
+                "Identify test types".to_string(),
+                "Plan coverage".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("cases", "Test Cases", "Write test cases", "test-architect")
+            .with_actions(vec![
+                "Write test scenarios".to_string(),
+                "Define test data".to_string(),
+                "Prioritize tests".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn test_automation() -> Workflow {
+    Workflow::new(
+        "test-automation",
+        "Test Automation",
+        WorkflowPhase::Testing,
+        "Automate test execution",
+    )
+    .with_step(
+        WorkflowStep::new("framework", "Setup Framework", "Configure test framework", "test-architect")
+            .with_actions(vec![
+                "Select framework".to_string(),
+                "Configure environment".to_string(),
+                "Set up CI integration".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("implement", "Implement Tests", "Write automated tests", "developer")
+            .with_actions(vec![
+                "Write unit tests".to_string(),
+                "Write integration tests".to_string(),
+                "Write e2e tests".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("maintain", "Maintain", "Keep tests healthy", "test-architect")
+            .with_actions(vec![
+                "Fix flaky tests".to_string(),
+                "Update test data".to_string(),
+                "Improve coverage".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn test_review() -> Workflow {
+    Workflow::new(
+        "test-review",
+        "Test Review",
+        WorkflowPhase::Testing,
+        "Review test quality and coverage",
+    )
+    .with_step(
+        WorkflowStep::new("coverage", "Review Coverage", "Analyze test coverage", "test-architect")
+            .with_actions(vec![
+                "Generate coverage report".to_string(),
+                "Identify gaps".to_string(),
+                "Prioritize additions".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("quality", "Review Quality", "Assess test quality", "test-architect")
+            .with_actions(vec![
+                "Check test isolation".to_string(),
+                "Review assertions".to_string(),
+                "Identify improvements".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+// ============ Documentation ============
+
+pub fn document_project() -> Workflow {
+    Workflow::new(
+        "document-project",
+        "Document Project",
+        WorkflowPhase::Documentation,
+        "Create project documentation",
+    )
+    .with_step(
+        WorkflowStep::new("readme", "README", "Write project README", "tech-writer")
+            .with_actions(vec![
+                "Write overview".to_string(),
+                "Add installation".to_string(),
+                "Include examples".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("guides", "User Guides", "Write user documentation", "tech-writer")
+            .with_actions(vec![
+                "Write getting started".to_string(),
+                "Document features".to_string(),
+                "Add tutorials".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("reference", "Reference", "Write reference docs", "tech-writer")
+            .with_actions(vec![
+                "Document APIs".to_string(),
+                "Add configuration".to_string(),
+                "Include troubleshooting".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn api_documentation() -> Workflow {
+    Workflow::new(
+        "api-documentation",
+        "API Documentation",
+        WorkflowPhase::Documentation,
+        "Document API endpoints",
+    )
+    .with_step(
+        WorkflowStep::new("spec", "API Spec", "Write OpenAPI spec", "tech-writer")
+            .with_actions(vec![
+                "Document endpoints".to_string(),
+                "Define schemas".to_string(),
+                "Add examples".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("generate", "Generate Docs", "Generate documentation", "tech-writer")
+            .with_actions(vec![
+                "Generate from spec".to_string(),
+                "Add descriptions".to_string(),
+                "Include code samples".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+// ============ DevOps ============
+
+pub fn ci_setup() -> Workflow {
+    Workflow::new(
+        "ci-setup",
+        "CI Setup",
+        WorkflowPhase::DevOps,
+        "Set up continuous integration",
+    )
+    .with_step(
+        WorkflowStep::new("pipeline", "Define Pipeline", "Create CI pipeline", "devops")
+            .with_actions(vec![
+                "Define stages".to_string(),
+                "Configure triggers".to_string(),
+                "Set up caching".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("quality", "Quality Gates", "Add quality checks", "devops")
+            .with_actions(vec![
+                "Add linting".to_string(),
+                "Add testing".to_string(),
+                "Add security scans".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("artifacts", "Artifacts", "Configure artifacts", "devops")
+            .with_actions(vec![
+                "Build artifacts".to_string(),
+                "Store artifacts".to_string(),
+                "Version artifacts".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn deployment() -> Workflow {
+    Workflow::new(
+        "deployment",
+        "Deployment",
+        WorkflowPhase::DevOps,
+        "Deploy to production",
+    )
+    .with_step(
+        WorkflowStep::new("prepare", "Prepare", "Prepare for deployment", "devops")
+            .with_actions(vec![
+                "Verify build".to_string(),
+                "Check dependencies".to_string(),
+                "Review changes".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("deploy", "Deploy", "Execute deployment", "devops")
+            .with_actions(vec![
+                "Deploy to staging".to_string(),
+                "Run smoke tests".to_string(),
+                "Deploy to production".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("verify", "Verify", "Verify deployment", "devops")
+            .with_actions(vec![
+                "Check health".to_string(),
+                "Monitor metrics".to_string(),
+                "Confirm success".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+// ============ Additional ============
+
+pub fn security_review() -> Workflow {
+    Workflow::new(
+        "security-review",
+        "Security Review",
+        WorkflowPhase::Implementation,
+        "Review code for security issues",
+    )
+    .with_step(
+        WorkflowStep::new("scan", "Security Scan", "Run security scanners", "security")
+            .with_actions(vec![
+                "Run SAST".to_string(),
+                "Run dependency scan".to_string(),
+                "Check secrets".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("review", "Manual Review", "Review findings", "security")
+            .with_actions(vec![
+                "Triage findings".to_string(),
+                "Verify vulnerabilities".to_string(),
+                "Prioritize fixes".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("remediate", "Remediate", "Fix issues", "developer")
+            .with_actions(vec![
+                "Fix vulnerabilities".to_string(),
+                "Update dependencies".to_string(),
+                "Verify fixes".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn performance_review() -> Workflow {
+    Workflow::new(
+        "performance-review",
+        "Performance Review",
+        WorkflowPhase::Implementation,
+        "Review and optimize performance",
+    )
+    .with_step(
+        WorkflowStep::new("profile", "Profile", "Profile application", "performance")
+            .with_actions(vec![
+                "Run profiler".to_string(),
+                "Identify hotspots".to_string(),
+                "Measure baselines".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("optimize", "Optimize", "Implement optimizations", "performance")
+            .with_actions(vec![
+                "Optimize algorithms".to_string(),
+                "Reduce allocations".to_string(),
+                "Improve caching".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("verify", "Verify", "Verify improvements", "performance")
+            .with_actions(vec![
+                "Run benchmarks".to_string(),
+                "Compare results".to_string(),
+                "Document changes".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn onboarding() -> Workflow {
+    Workflow::new(
+        "onboarding",
+        "Developer Onboarding",
+        WorkflowPhase::Documentation,
+        "Onboard new team members",
+    )
+    .with_step(
+        WorkflowStep::new("setup", "Environment Setup", "Set up development environment", "mentor")
+            .with_actions(vec![
+                "Install tools".to_string(),
+                "Clone repositories".to_string(),
+                "Configure IDE".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("overview", "Project Overview", "Learn the codebase", "mentor")
+            .with_actions(vec![
+                "Architecture overview".to_string(),
+                "Key components".to_string(),
+                "Development workflow".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("first-task", "First Task", "Complete first contribution", "mentor")
+            .with_actions(vec![
+                "Pick starter task".to_string(),
+                "Implement with guidance".to_string(),
+                "Submit PR".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn tech_debt() -> Workflow {
+    Workflow::new(
+        "tech-debt",
+        "Tech Debt Reduction",
+        WorkflowPhase::Implementation,
+        "Address technical debt",
+    )
+    .with_step(
+        WorkflowStep::new("identify", "Identify Debt", "Find technical debt", "architect")
+            .with_actions(vec![
+                "Review code quality".to_string(),
+                "Check dependencies".to_string(),
+                "Assess architecture".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("prioritize", "Prioritize", "Rank debt items", "architect")
+            .with_actions(vec![
+                "Assess impact".to_string(),
+                "Estimate effort".to_string(),
+                "Create backlog".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("address", "Address Debt", "Fix debt items", "developer")
+            .with_actions(vec![
+                "Refactor code".to_string(),
+                "Update dependencies".to_string(),
+                "Improve tests".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn migration() -> Workflow {
+    Workflow::new(
+        "migration",
+        "System Migration",
+        WorkflowPhase::Implementation,
+        "Migrate to new system or version",
+    )
+    .with_step(
+        WorkflowStep::new("plan", "Plan Migration", "Create migration plan", "architect")
+            .with_actions(vec![
+                "Assess current state".to_string(),
+                "Define target state".to_string(),
+                "Plan phases".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("execute", "Execute Migration", "Perform migration", "developer")
+            .with_actions(vec![
+                "Migrate data".to_string(),
+                "Update code".to_string(),
+                "Test thoroughly".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("validate", "Validate", "Verify migration success", "test-architect")
+            .with_actions(vec![
+                "Run validation tests".to_string(),
+                "Compare data".to_string(),
+                "Confirm functionality".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn incident_response() -> Workflow {
+    Workflow::new(
+        "incident-response",
+        "Incident Response",
+        WorkflowPhase::DevOps,
+        "Respond to production incidents",
+    )
+    .with_step(
+        WorkflowStep::new("triage", "Triage", "Assess incident severity", "devops")
+            .with_actions(vec![
+                "Identify impact".to_string(),
+                "Assign severity".to_string(),
+                "Notify stakeholders".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("mitigate", "Mitigate", "Reduce impact", "devops")
+            .with_actions(vec![
+                "Implement workaround".to_string(),
+                "Scale resources".to_string(),
+                "Communicate status".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("resolve", "Resolve", "Fix root cause", "developer")
+            .with_actions(vec![
+                "Identify root cause".to_string(),
+                "Implement fix".to_string(),
+                "Deploy fix".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("postmortem", "Postmortem", "Learn from incident", "scrum-master")
+            .with_actions(vec![
+                "Document timeline".to_string(),
+                "Identify improvements".to_string(),
+                "Create action items".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+pub fn release_planning() -> Workflow {
+    Workflow::new(
+        "release-planning",
+        "Release Planning",
+        WorkflowPhase::Planning,
+        "Plan product release",
+    )
+    .with_step(
+        WorkflowStep::new("scope", "Define Scope", "Determine release scope", "pm")
+            .with_actions(vec![
+                "Review backlog".to_string(),
+                "Select features".to_string(),
+                "Define milestones".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("schedule", "Create Schedule", "Plan release timeline", "pm")
+            .with_actions(vec![
+                "Set release date".to_string(),
+                "Plan sprints".to_string(),
+                "Identify dependencies".to_string(),
+            ])
+    )
+    .with_step(
+        WorkflowStep::new("communicate", "Communicate", "Share release plan", "pm")
+            .with_actions(vec![
+                "Create release notes".to_string(),
+                "Notify stakeholders".to_string(),
+                "Update roadmap".to_string(),
+            ])
+            .as_checkpoint()
+    )
+    .as_builtin()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_all_workflows_count() {
+        let workflows = all_workflows();
+        assert!(workflows.len() >= 30, "Expected at least 30 workflows, got {}", workflows.len());
+    }
+
+    #[test]
+    fn test_all_workflows_have_unique_ids() {
+        let workflows = all_workflows();
+        let mut ids: Vec<&str> = workflows.iter().map(|w| w.id.as_str()).collect();
+        ids.sort();
+        let original_len = ids.len();
+        ids.dedup();
+        assert_eq!(ids.len(), original_len, "Duplicate workflow IDs found");
+    }
+
+    #[test]
+    fn test_all_workflows_are_builtin() {
+        let workflows = all_workflows();
+        for workflow in workflows {
+            assert!(workflow.builtin, "Workflow {} should be marked as builtin", workflow.id);
+        }
+    }
+
+    #[test]
+    fn test_all_workflows_have_steps() {
+        let workflows = all_workflows();
+        for workflow in workflows {
+            assert!(!workflow.steps.is_empty(), "Workflow {} has no steps", workflow.id);
+        }
+    }
+
+    #[test]
+    fn test_all_workflows_have_checkpoints() {
+        let workflows = all_workflows();
+        for workflow in workflows {
+            assert!(!workflow.checkpoints.is_empty(), "Workflow {} has no checkpoints", workflow.id);
+        }
+    }
+}

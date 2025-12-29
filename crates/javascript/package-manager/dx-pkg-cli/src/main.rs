@@ -16,6 +16,8 @@ mod commands;
 #[command(about = "DX Package Manager - Fast npm-compatible package manager")]
 #[command(long_about = "DX Package Manager
 
+A blazingly fast npm-compatible package manager with O(1) cached installs.
+
 FEATURES:
   • O(1) cached installs via pre-built layouts
   • Content-addressable storage
@@ -23,6 +25,18 @@ FEATURES:
   • Workspace support
   • Private registry authentication
   • Lifecycle scripts
+
+EXAMPLES:
+  dx install                Install all dependencies from package.json
+  dx add lodash             Add lodash to dependencies
+  dx add -D typescript      Add typescript to devDependencies
+  dx add -g typescript      Install typescript globally
+  dx remove lodash          Remove lodash from dependencies
+  dx run build              Run the 'build' script from package.json
+  dx list                   List installed packages
+  dx list -g                List globally installed packages
+  dx outdated               Show packages with newer versions available
+  dx audit                  Check for security vulnerabilities
 
 For more information, visit: https://github.com/dx-tools/dx-javascript")]
 #[command(version)]
@@ -41,6 +55,12 @@ enum Commands {
     ///
     /// Installs all dependencies listed in package.json. On first run, builds
     /// a cache that makes subsequent installs nearly instant (O(1) via symlink).
+    ///
+    /// Examples:
+    ///   dx install              Install all dependencies
+    ///   dx install --frozen     Install with frozen lockfile (for CI)
+    ///   dx install --production Install only production dependencies
+    ///   dx install --v3         Use v3 Binary Dawn mode with all optimizations
     Install {
         /// Specific packages to install (optional)
         packages: Vec<String>,
@@ -64,6 +84,13 @@ enum Commands {
     /// Add a package to dependencies
     ///
     /// Resolves the package version, adds it to package.json, and installs it.
+    ///
+    /// Examples:
+    ///   dx add lodash           Add latest version of lodash
+    ///   dx add lodash@4.17.21   Add specific version
+    ///   dx add lodash@^4.17.0   Add with version constraint
+    ///   dx add -D typescript    Add to devDependencies
+    ///   dx add -g typescript    Install globally
     Add {
         /// Package names with optional version (e.g., react, lodash@^4.17.0)
         packages: Vec<String>,
@@ -94,6 +121,11 @@ enum Commands {
     /// List installed packages
     ///
     /// Shows all installed packages with their versions.
+    ///
+    /// Examples:
+    ///   dx list              List direct dependencies
+    ///   dx list --depth 1    Show one level of transitive dependencies
+    ///   dx list -g           List globally installed packages
     List {
         /// Depth of dependency tree to show (0 = direct deps only)
         #[arg(short, long, default_value = "0")]
@@ -114,6 +146,11 @@ enum Commands {
     /// Run a script from package.json
     ///
     /// Executes the specified script with pre/post hooks.
+    ///
+    /// Examples:
+    ///   dx run build                    Run the 'build' script
+    ///   dx run test -- --coverage       Run test with extra arguments
+    ///   dx run build --filter "@org/*"  Run in matching workspace packages
     Run {
         /// Script name to run
         script: String,
@@ -140,6 +177,10 @@ enum Commands {
     /// Download and execute a package without installing
     ///
     /// Similar to npx - downloads and runs a package temporarily.
+    ///
+    /// Examples:
+    ///   dx dlx create-react-app my-app   Create a new React app
+    ///   dx dlx typescript@latest --help  Run latest TypeScript compiler
     Dlx {
         /// Package to run (e.g., typescript, create-react-app@latest)
         package: String,
@@ -199,8 +240,7 @@ async fn main() -> Result<()> {
             global,
         } => {
             if global {
-                println!("⚠️  Global installation not yet implemented");
-                println!("   Use: npm install -g {} for now", packages.join(" "));
+                commands::global::install_global(&packages, cli.verbose).await?;
             } else {
                 // Handle multiple packages
                 for package in &packages {
@@ -216,7 +256,7 @@ async fn main() -> Result<()> {
         }
         Commands::List { depth, global } => {
             if global {
-                println!("⚠️  Global package listing not yet implemented");
+                commands::global::list_global(cli.verbose).await?;
             } else {
                 commands::list::run(depth, cli.verbose).await?;
             }

@@ -71,6 +71,7 @@ pub mod sync;
 pub mod sysinfo;
 pub mod templates;
 pub mod validation;
+pub mod workflows;
 
 // DX Binary Dawn modules
 pub mod binary;
@@ -131,6 +132,12 @@ pub use sysinfo::{
 
 // Re-export agents system
 pub use agents::{Agent, AgentPersona, AgentRegistry, DelegationRequest, DelegationResult};
+
+// Re-export workflows system
+pub use workflows::{
+    Workflow, WorkflowPhase, WorkflowStep, WorkflowBranch,
+    WorkflowProgress, WorkflowSession, StepResult, WorkflowEngine,
+};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

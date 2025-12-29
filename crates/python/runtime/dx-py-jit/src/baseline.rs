@@ -199,17 +199,32 @@ impl BaselineCompiler {
         ctx.func.signature = sig;
         ctx.func.name = UserFuncName::user(0, clif_func_id.as_u32());
 
-        // Build the function
-        {
+        // Build the function - ensure builder_ctx is cleared on error
+        let build_result = {
             let mut builder = FunctionBuilder::new(&mut ctx.func, &mut self.builder_ctx);
-            Self::translate_function_inner(&mut builder, code)?;
-            builder.finalize();
+            let result = Self::translate_function_inner(&mut builder, code);
+            if result.is_ok() {
+                builder.finalize();
+            }
+            // builder is dropped here, which should clear the context
+            result
+        };
+
+        // If translation failed, clear context and return error
+        if let Err(e) = build_result {
+            self.module.clear_context(&mut ctx);
+            // Reset the builder context for next use
+            self.builder_ctx = FunctionBuilderContext::new();
+            return Err(e);
         }
 
         // Compile the function
         self.module
             .define_function(clif_func_id, &mut ctx)
-            .map_err(|e| JitError::CompilationFailed(e.to_string()))?;
+            .map_err(|e| {
+                self.module.clear_context(&mut ctx);
+                JitError::CompilationFailed(e.to_string())
+            })?;
 
         self.module.clear_context(&mut ctx);
 

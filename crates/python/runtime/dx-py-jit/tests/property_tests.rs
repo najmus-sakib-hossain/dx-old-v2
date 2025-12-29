@@ -683,6 +683,124 @@ proptest! {
             );
         }
     }
+
+    /// Property 7: JIT Fallback Correctness
+    /// For any function with unsupported opcodes, compilation should fail gracefully
+    /// and not crash the system
+    /// Validates: Requirements 2.5
+    #[test]
+    fn prop_jit_fallback_no_crash(opcode_idx in 0u8..10) {
+        // Test various unsupported opcodes
+        let unsupported_opcodes = [
+            DpbOpcode::Yield,
+            DpbOpcode::YieldFrom,
+            DpbOpcode::GetAwaitable,
+            DpbOpcode::GetAiter,
+            DpbOpcode::GetAnext,
+            DpbOpcode::SetupTry,
+            DpbOpcode::Raise,
+            DpbOpcode::BuildTuple,
+            DpbOpcode::BuildList,
+            DpbOpcode::BuildDict,
+        ];
+
+        let opcode = unsupported_opcodes[opcode_idx as usize % unsupported_opcodes.len()];
+
+        let code = CodeObject {
+            name: "fallback_test".to_string(),
+            qualname: "fallback_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                opcode as u8,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let func_id = FunctionId(200000000 + opcode_idx as u64);
+
+        // Compilation should fail gracefully (return Err), not panic
+        let result = compiler.compile(func_id, &code);
+        prop_assert!(
+            result.is_err(),
+            "Unsupported opcode {:?} should fail compilation",
+            opcode
+        );
+    }
+
+    /// Property 7: JIT Fallback - TieredJit handles failures gracefully
+    /// For any function that fails compilation, the JIT should record the failure
+    /// and not attempt to recompile
+    /// Validates: Requirements 2.5
+    #[test]
+    fn prop_jit_fallback_records_failure(func_id_offset in 0u64..100) {
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(300000000 + func_id_offset);
+
+        // Create a code object with an unsupported opcode
+        let code = CodeObject {
+            name: "fallback_test".to_string(),
+            qualname: "fallback_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::Yield as u8,  // Unsupported
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record enough calls to trigger compilation
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+
+        // Attempt compilation - should fail gracefully
+        let result = jit.check_and_promote(func_id, &code);
+        prop_assert!(result.is_none(), "Should return None on compilation failure");
+
+        // Failure should be recorded
+        prop_assert!(
+            jit.has_failed_compilation(func_id),
+            "Should record compilation failure"
+        );
+
+        // Function should still be at interpreter tier
+        prop_assert_eq!(
+            jit.get_tier(func_id),
+            CompilationTier::Interpreter,
+            "Should remain at interpreter tier after failure"
+        );
+
+        // Subsequent promotion checks should return None (don't retry)
+        prop_assert!(
+            jit.check_promotion(func_id).is_none(),
+            "Should not attempt to recompile failed function"
+        );
+    }
 }
 
 #[cfg(test)]

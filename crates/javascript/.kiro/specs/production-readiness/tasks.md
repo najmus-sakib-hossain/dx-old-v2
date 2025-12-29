@@ -221,41 +221,41 @@ This implementation plan transforms DX-JS from a well-architected prototype into
   - Property tests verify error format compliance
   - Tasks 9.7 and 9.8 deferred as they require significant additional infrastructure
 
-- [ ] 11. Phase 6: CLI Completeness and Configuration
-  - [ ] 11.1 Implement global package installation
+- [-] 11. Phase 6: CLI Completeness and Configuration
+  - [x] 11.1 Implement global package installation
     - Add global install directory detection (platform-specific)
     - Implement `dx install -g <package>` command
     - Create bin symlinks in global bin directory
     - _Requirements: 8.1_
   
-  - [ ] 11.2 Implement global package listing
+  - [x] 11.2 Implement global package listing
     - Implement `dx list -g` command
     - Read installed packages from global directory
     - Display package names and versions
     - _Requirements: 8.2_
   
-  - [ ] 11.3 Implement configuration file loading
+  - [x] 11.3 Implement configuration file loading
     - Create `dx-config` module
     - Support `dx.config.js` and `dx.config.json` formats
     - Implement config schema validation
     - _Requirements: 8.3_
   
-  - [ ] 11.4 Write property test for config file loading
+  - [x] 11.4 Write property test for config file loading
     - **Property 14: Configuration File Loading**
     - **Validates: Requirements 8.3**
   
-  - [ ] 11.5 Remove "not yet implemented" CLI stubs
+  - [x] 11.5 Remove "not yet implemented" CLI stubs
     - Audit all CLI commands for "not yet implemented" messages
     - Either implement the feature or remove from help output
     - _Requirements: 8.6_
   
-  - [ ] 11.6 Enhance CLI help output
+  - [x] 11.6 Enhance CLI help output
     - Add comprehensive descriptions to all commands
     - Add usage examples to each command's help
     - Ensure all flags are documented
     - _Requirements: 5.5_
   
-  - [ ] 11.7 Write property test for CLI help completeness
+  - [-] 11.7 Write property test for CLI help completeness
     - **Property 12: CLI Help Completeness**
     - **Validates: Requirements 5.5**
 
