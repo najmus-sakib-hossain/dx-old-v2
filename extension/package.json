@@ -222,6 +222,36 @@
         "command": "dx.style.showCSSViewer",
         "title": "DX Style: Show CSS Viewer",
         "icon": "$(eye)"
+      },
+      {
+        "command": "dx.generator.generate",
+        "title": "DX: Generate from Template",
+        "icon": "$(file-add)"
+      },
+      {
+        "command": "dx.generator.generateFromContext",
+        "title": "Generate from Template",
+        "icon": "$(file-add)"
+      },
+      {
+        "command": "dx.generator.listTemplates",
+        "title": "DX: List Templates",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "dx.generator.refreshTemplates",
+        "title": "DX: Refresh Templates",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "dx.generator.searchTemplates",
+        "title": "DX: Search Templates",
+        "icon": "$(search)"
+      },
+      {
+        "command": "dx.generator.showStats",
+        "title": "DX: Show Generator Stats",
+        "icon": "$(graph)"
       }
     ],
     "menus": {
@@ -230,6 +260,12 @@
           "command": "dx.refreshFromDisk",
           "when": "resourceExtname == .dx || resourceFilename == dx",
           "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "dx.generator.generateFromContext",
+          "group": "1_modification@1"
         }
       ]
     },

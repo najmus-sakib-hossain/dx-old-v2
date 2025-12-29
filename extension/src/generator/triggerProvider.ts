@@ -189,15 +189,8 @@ export class GeneratorTriggerProvider implements vscode.Disposable {
             editBuilder.replace(range, result.content!);
         });
 
-        // Position cursor at first editable placeholder (if any)
-        const placeholderMatch = result.content.match(/\$\{(\d+):?([^}]*)\}/);
-        if (placeholderMatch && placeholderMatch.index !== undefined) {
-            const newPosition = new vscode.Position(
-                position.line,
-                placeholderMatch.index
-            );
-            editor.selection = new vscode.Selection(newPosition, newPosition);
-        }
+        // Position cursor at first editable placeholder
+        await this.positionCursorAtPlaceholder(editor, position.line, result.content!);
 
         // Show token savings
         if (result.tokensSaved && result.tokensSaved > 0) {
@@ -209,45 +202,130 @@ export class GeneratorTriggerProvider implements vscode.Disposable {
     }
 
     /**
+     * Position cursor at the first editable placeholder in generated content
+     * Supports multiple placeholder formats:
+     * - ${1:placeholder} - VS Code snippet style
+     * - $0 - Final cursor position
+     * - /* cursor */ - Comment marker
+    * - __CURSOR__ - Simple marker
+        */
+    private async positionCursorAtPlaceholder(
+            editor: vscode.TextEditor,
+            startLine: number,
+            content: string
+        ): Promise < void> {
+            const lines = content.split('\n');
+
+            // Look for placeholder patterns in order of priority
+            const patterns = [
+                /\$\{1:([^}]*)\}/,      // ${1:placeholder}
+                /\$\{0\}/,              // ${0} - final position
+                /\$0/,                  // $0 - final position
+                /\/\*\s*cursor\s*\*\//, // /* cursor */
+                /__CURSOR__/,           // __CURSOR__
+            ];
+
+            for(let lineOffset = 0; lineOffset <lines.length; lineOffset++) {
+    const line = lines[lineOffset];
+
+    for (const pattern of patterns) {
+        const match = line.match(pattern);
+        if (match && match.index !== undefined) {
+            const lineNumber = startLine + lineOffset;
+            const charPosition = match.index;
+
+            // If it's a snippet placeholder with default text, select it
+            if (match[1]) {
+                const startPos = new vscode.Position(lineNumber, charPosition);
+                const endPos = new vscode.Position(
+                    lineNumber,
+                    charPosition + match[0].length
+                );
+
+                // Replace the placeholder marker with just the default text
+                const defaultText = match[1];
+                await editor.edit((editBuilder) => {
+                    editBuilder.replace(
+                        new vscode.Range(startPos, endPos),
+                        defaultText
+                    );
+                });
+
+                // Select the default text
+                const selectStart = new vscode.Position(lineNumber, charPosition);
+                const selectEnd = new vscode.Position(
+                    lineNumber,
+                    charPosition + defaultText.length
+                );
+                editor.selection = new vscode.Selection(selectStart, selectEnd);
+            } else {
+                // Just position cursor and remove marker
+                const startPos = new vscode.Position(lineNumber, charPosition);
+                const endPos = new vscode.Position(
+                    lineNumber,
+                    charPosition + match[0].length
+                );
+
+                await editor.edit((editBuilder) => {
+                    editBuilder.delete(new vscode.Range(startPos, endPos));
+                });
+
+                editor.selection = new vscode.Selection(startPos, startPos);
+            }
+
+            return;
+        }
+    }
+}
+
+// No placeholder found, position at end of first line
+const endOfFirstLine = new vscode.Position(
+    startLine,
+    lines[0].length
+);
+editor.selection = new vscode.Selection(endOfFirstLine, endOfFirstLine);
+    }
+
+    /**
      * Set up event listeners for trigger detection
      */
     private setupEventListeners(): void {
-        // Listen for Enter key to trigger generation
-        this.disposables.push(
-            vscode.commands.registerCommand(
-                'dx.generator.checkTrigger',
-                async () => {
-                    const editor = vscode.window.activeTextEditor;
-                    if (!editor) {
-                        return;
-                    }
-
-                    const position = editor.selection.active;
-                    const line = editor.document.lineAt(position.line);
-                    const triggerMatch = this.detectTrigger(line.text);
-
-                    if (triggerMatch) {
-                        await this.executeTrigger(
-                            editor.document,
-                            position,
-                            triggerMatch
-                        );
-                    } else {
-                        // No trigger found, execute default Enter behavior
-                        await vscode.commands.executeCommand(
-                            'default:type',
-                            { text: '\n' }
-                        );
-                    }
+    // Listen for Enter key to trigger generation
+    this.disposables.push(
+        vscode.commands.registerCommand(
+            'dx.generator.checkTrigger',
+            async () => {
+                const editor = vscode.window.activeTextEditor;
+                if (!editor) {
+                    return;
                 }
-            )
-        );
-    }
 
-    dispose(): void {
-        for (const disposable of this.disposables) {
-            disposable.dispose();
-        }
-        this.disposables = [];
+                const position = editor.selection.active;
+                const line = editor.document.lineAt(position.line);
+                const triggerMatch = this.detectTrigger(line.text);
+
+                if (triggerMatch) {
+                    await this.executeTrigger(
+                        editor.document,
+                        position,
+                        triggerMatch
+                    );
+                } else {
+                    // No trigger found, execute default Enter behavior
+                    await vscode.commands.executeCommand(
+                        'default:type',
+                        { text: '\n' }
+                    );
+                }
+            }
+        )
+    );
+}
+
+dispose(): void {
+    for(const disposable of this.disposables) {
+    disposable.dispose();
+}
+this.disposables = [];
     }
 }

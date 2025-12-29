@@ -165,50 +165,50 @@ This implementation plan transforms dx-generator from prototype to production-re
 - [x] 10. Checkpoint - AI Protocol Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 11. Implement VS Code Extension Integration
-  - [-] 11.1 Create `extension/src/generator/` directory structure
+- [x] 11. Implement VS Code Extension Integration
+  - [x] 11.1 Create `extension/src/generator/` directory structure
     - Create `triggerProvider.ts` for trigger detection
     - Create `templatePicker.ts` for template selection UI
     - Create `parameterInput.ts` for parameter dialogs
     - _Requirements: 2.1, 2.3, 2.4_
 
-  - [ ] 11.2 Implement trigger detection and replacement
+  - [x] 11.2 Implement trigger detection and replacement
     - Add trigger pattern matching (e.g., `//gen:component`)
     - Implement content replacement on Enter
     - Add cursor positioning after generation
     - _Requirements: 2.1, 2.5_
 
-  - [ ] 11.3 Add context menu and command palette integration
+  - [x] 11.3 Add context menu and command palette integration
     - Register "Generate from Template" context menu
     - Register "DX: Generate" command
     - Add searchable template picker
     - _Requirements: 2.2, 2.3_
 
-  - [ ] 11.4 Implement hover preview for triggers
+  - [x] 11.4 Implement hover preview for triggers
     - Add hover provider for trigger patterns
     - Show preview of generated output
     - _Requirements: 2.6_
 
-  - [ ] 11.5 Add token savings status bar
+  - [x] 11.5 Add token savings status bar
     - Show token savings after generation
     - Update status bar with cumulative savings
     - _Requirements: 10.4_
 
-  - [ ] 11.6 Register generator commands in extension.ts
+  - [x] 11.6 Register generator commands in extension.ts
     - Import generator modules
     - Register all commands and providers
     - Add configuration options
     - _Requirements: 2.1, 2.2, 2.3_
 
-- [ ] 12. Create Example Templates
-  - [ ] 12.1 Create `.dx/templates/` example templates
+- [-] 12. Create Example Templates
+  - [x] 12.1 Create `.dx/templates/` example templates
     - Create `component.dxt.hbs` - React/Vue component template
     - Create `model.dxt.hbs` - Data model template
     - Create `api-client.dxt.hbs` - API client template
     - Create `test.dxt.hbs` - Test file template
     - _Requirements: 1.3_
 
-  - [ ] 12.2 Create scaffold bundles
+  - [-] 12.2 Create scaffold bundles
     - Create `rust-crate` bundle - Full Rust crate scaffold
     - Create `react-component` bundle - Component with tests and stories
     - Create `api-endpoint` bundle - API route with handler and tests

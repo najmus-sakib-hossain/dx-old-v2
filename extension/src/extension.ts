@@ -41,6 +41,16 @@ import { BinaryCacheManager, setupCacheOnSave, registerCacheCommands } from './b
 import { HologramViewProvider, registerHologramView } from './hologramView';
 import { TokenCounterStatusBar, registerTokenCounterCommands } from './tokenCounter';
 import { registerAssetPickerCommands } from './assets/assetCommands';
+import {
+    TemplateRegistry,
+    TemplatePicker,
+    ParameterInput,
+    GeneratorTriggerProvider,
+    GeneratorStatusBar,
+    registerGeneratorCommands,
+    registerGeneratorHoverProvider,
+    registerStatusBarCommands,
+} from './generator';
 
 /**
  * Extension context holding all components
@@ -56,6 +66,9 @@ interface ExtensionContext {
     binaryCacheManager?: BinaryCacheManager;
     hologramViewProvider?: HologramViewProvider;
     tokenCounterStatusBar?: TokenCounterStatusBar;
+    // Generator components
+    generatorRegistry?: TemplateRegistry;
+    generatorStatusBar?: GeneratorStatusBar;
 }
 
 let extensionContext: ExtensionContext | undefined;
@@ -152,7 +165,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 21. Register asset picker placeholder commands (Requirements: 8.1-8.6)
         registerAssetPickerCommands(context);
 
-        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git)');
+        // 22. Initialize Generator integration (Requirements: 2.1-2.6, 10.4)
+        await initializeGenerator(context);
+
+        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator)');
 
     } catch (error) {
         console.error('DX Serializer: Activation failed:', error);
@@ -902,5 +918,56 @@ async function initializeHolographicGit(context: vscode.ExtensionContext): Promi
         console.log('DX: Holographic Git components initialized');
     } catch (error) {
         console.error('DX: Failed to initialize Holographic Git:', error);
+    }
+}
+
+/**
+ * Initialize Generator integration
+ * 
+ * Sets up:
+ * - TemplateRegistry: Template discovery and management
+ * - TemplatePicker: Template selection UI
+ * - ParameterInput: Parameter input dialogs
+ * - GeneratorTriggerProvider: Trigger detection and execution
+ * - GeneratorStatusBar: Token savings display
+ * 
+ * Requirements: 2.1-2.6, 10.4
+ */
+async function initializeGenerator(context: vscode.ExtensionContext): Promise<void> {
+    try {
+        // 1. Initialize TemplateRegistry
+        const registry = new TemplateRegistry();
+        await registry.initialize();
+
+        // 2. Initialize ParameterInput
+        const parameterInput = new ParameterInput();
+
+        // 3. Initialize TemplatePicker
+        const picker = new TemplatePicker(registry);
+
+        // 4. Initialize GeneratorTriggerProvider
+        const triggerProvider = new GeneratorTriggerProvider(registry, parameterInput);
+        context.subscriptions.push(triggerProvider);
+
+        // 5. Initialize GeneratorStatusBar
+        const statusBar = new GeneratorStatusBar();
+        context.subscriptions.push(statusBar);
+
+        // 6. Register commands
+        registerGeneratorCommands(context, registry, picker, parameterInput, triggerProvider);
+        registerStatusBarCommands(context, statusBar);
+
+        // 7. Register hover provider
+        registerGeneratorHoverProvider(context, registry, triggerProvider);
+
+        // Store in extension context
+        if (extensionContext) {
+            extensionContext.generatorRegistry = registry;
+            extensionContext.generatorStatusBar = statusBar;
+        }
+
+        console.log('DX: Generator integration initialized');
+    } catch (error) {
+        console.error('DX: Failed to initialize Generator:', error);
     }
 }
