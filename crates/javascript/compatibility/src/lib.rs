@@ -27,14 +27,14 @@
 //!
 //! ```toml
 //! [dependencies]
-//! dx-js-compatibility = { version = "0.1", features = ["default"] }
+//! dx-js-compatibility = { version = "0.0.1", features = ["default"] }
 //! ```
 //!
 //! Or with specific features:
 //!
 //! ```toml
 //! [dependencies]
-//! dx-js-compatibility = { version = "0.1", features = ["node-core", "bun-sqlite"] }
+//! dx-js-compatibility = { version = "0.0.1", features = ["node-core", "bun-sqlite"] }
 //! ```
 //!
 //! ## Example

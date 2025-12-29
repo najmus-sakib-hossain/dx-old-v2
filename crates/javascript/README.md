@@ -26,9 +26,14 @@
 
 ---
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. Many features are experimental or incomplete.
+> APIs may change without notice. Please test thoroughly before using in production environments.
+
 ## Overview
 
-DX is a complete JavaScript/TypeScript development toolchain that combines a package manager, runtime, bundler, and test runner into a single, cohesive experience. Built from the ground up in Rust for maximum performance, DX delivers significant speed improvements over existing tools while maintaining full compatibility with the npm ecosystem.
+DX is a complete JavaScript/TypeScript development toolchain that combines a package manager, runtime, bundler, and test runner into a single, cohesive experience. Built from the ground up in Rust for maximum performance, DX aims to deliver significant speed improvements over existing tools while maintaining full compatibility with the npm ecosystem.
 
 ## Features
 

@@ -19,6 +19,9 @@ serde_json = "1.0"
 dirs = "5.0"
 num_cpus = "1.16"
 chrono = { version = "0.4", features = ["serde"] }
+toml = "0.8"
+hex = "0.4"
+regex = "1.10"
 
 # Internal
 dx-www-compiler = { path = "../www/core" }
@@ -30,6 +33,7 @@ dx-icon = { path = "../icon" }
 dx-font = { path = "../font" }
 dx-media = { path = "../media" }
 dx-generator = { path = "../generator", features = ["serde-compat"] }
+driven = { path = "../driven" }
 
 [dev-dependencies]
 proptest = "1.4"

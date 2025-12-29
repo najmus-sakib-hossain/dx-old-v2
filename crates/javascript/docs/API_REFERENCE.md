@@ -1,5 +1,10 @@
 # DX-JS API Reference
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. APIs documented here may change without notice.
+> Some features may be incomplete or experimental.
+
 This document provides comprehensive API documentation for all DX-JS tools and their Rust APIs.
 
 ## Table of Contents

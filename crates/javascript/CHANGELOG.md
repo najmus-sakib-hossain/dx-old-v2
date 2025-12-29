@@ -19,9 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-## [0.2.0] - 2025-12-29
+## [0.0.1] - 2025-12-29
 
-This release focuses on production readiness, bringing comprehensive error handling, memory management, thread safety, and extensive testing to the DX toolchain.
+Initial early development release. This release establishes the foundation with error handling, memory management, thread safety, and testing infrastructure. Many features are experimental or incomplete.
 
 ### Added
 
@@ -83,11 +83,11 @@ This release focuses on production readiness, bringing comprehensive error handl
 - Thread-safe global state with proper synchronization
 - Memory-safe garbage collection
 
-## [0.1.0] - 2024-01-01
+## [0.0.0] - 2024-01-01
 
 ### Added
 
-- Initial release of DX JavaScript Toolchain
+- Initial prototype of DX JavaScript Toolchain
 - `dx-js`: JavaScript/TypeScript runtime with Cranelift JIT
 - `dx`: npm-compatible package manager
 - `dx-bundle`: ES module bundler

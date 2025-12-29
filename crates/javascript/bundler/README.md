@@ -1,5 +1,7 @@
 # DX Bundler
 
+> ⚠️ **Early Development (v0.0.1)** - Many features are experimental. APIs may change.
+
 JavaScript/TypeScript bundler with tree shaking and source maps.
 
 ## Installation

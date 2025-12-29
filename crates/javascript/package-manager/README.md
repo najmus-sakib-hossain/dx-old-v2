@@ -1,5 +1,7 @@
 # DX Package Manager
 
+> ⚠️ **Early Development (v0.0.1)** - Many features are experimental. APIs may change.
+
 npm-compatible package manager with O(1) cached installs.
 
 ## Installation

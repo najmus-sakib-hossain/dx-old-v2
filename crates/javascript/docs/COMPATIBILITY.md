@@ -16,11 +16,6 @@ This document lists the implementation status of Node.js APIs in DX-JS.
 | 🟡 Partial | Partially implemented (see notes) |
 | ❌ Not Implemented | Not yet implemented |
 | 🚫 Not Planned | Will not be implemented |
-| ⚠️ Known Issues | Has known bugs being fixed |
-
-> **JIT Compilation Note**: The JIT compiler currently has known issues with while loops and
-> function return values. These are being actively fixed. Code using these features may not
-> execute correctly until the fixes are complete.
 
 ---
 

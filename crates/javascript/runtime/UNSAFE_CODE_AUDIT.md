@@ -567,7 +567,7 @@ let content: &'static str = unsafe { std::mem::transmute(content) };
 
 | Date | Auditor | Version | Notes |
 |------|---------|---------|-------|
-| 2025-12-30 | Kiro | 0.2.0 | Initial comprehensive audit |
+| 2025-12-30 | Kiro | 0.0.1 | Initial comprehensive audit |
 
 ---
 

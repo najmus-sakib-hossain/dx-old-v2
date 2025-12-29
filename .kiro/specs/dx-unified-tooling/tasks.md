@@ -6,7 +6,7 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
 
 ## Tasks
 
-- [-] 1. Set up project structure and shared infrastructure
+- [x] 1. Set up project structure and shared infrastructure
   - [x] 1.1 Create driven CLI command module in dx-cli
     - Add `crates/cli/src/commands/driven.rs` with subcommand structure
     - Wire up to main CLI in `main.rs`
@@ -19,74 +19,74 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
     - Create unified config types in `crates/cli/src/config.rs`
     - Support `[driven]`, `[generator]`, `[dcp]` sections in dx.toml
     - _Requirements: 13.1, 13.2, 13.3, 13.4_
-  - [-] 1.4 Write property test for configuration loading
+  - [x] 1.4 Write property test for configuration loading
     - **Property 11: Configuration Loading**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6**
 
-- [ ] 2. Implement Driven CLI core commands
-  - [ ] 2.1 Implement `dx driven init` command
+- [x] 2. Implement Driven CLI core commands
+  - [x] 2.1 Implement `dx driven init` command
     - Create `.driven/` directory structure
     - Generate default `config.toml`
     - Support `-i` interactive mode
     - _Requirements: 1.1, 1.2_
-  - [ ] 2.2 Implement `dx driven sync` command
+  - [x] 2.2 Implement `dx driven sync` command
     - Load rules from source of truth
     - Emit to configured editors (Cursor, Copilot, Windsurf, Claude, Aider, Cline)
     - Support `--watch` mode with debouncing
     - _Requirements: 1.3, 1.4_
-  - [ ] 2.3 Implement `dx driven convert` command
+  - [x] 2.3 Implement `dx driven convert` command
     - Support markdown ↔ .drv ↔ editor-specific conversions
     - Preserve semantic content across formats
     - _Requirements: 1.5_
-  - [ ] 2.4 Write property test for rule sync round-trip
+  - [x] 2.4 Write property test for rule sync round-trip
     - **Property 1: Rule Sync Round-Trip**
     - **Validates: Requirements 1.3, 1.5**
-  - [ ] 2.5 Implement `dx driven template` subcommands
+  - [x] 2.5 Implement `dx driven template` subcommands
     - `list`: Display available templates with metadata
     - `apply <name>`: Apply template to project
     - `search <query>`: Search templates
     - _Requirements: 1.6, 1.7_
-  - [ ] 2.6 Implement `dx driven analyze` command
+  - [x] 2.6 Implement `dx driven analyze` command
     - Analyze project structure
     - Generate context rules based on analysis
     - _Requirements: 1.8_
-  - [ ] 2.7 Implement `dx driven validate` command
+  - [x] 2.7 Implement `dx driven validate` command
     - Validate rule syntax and semantics
     - Check for conflicts and inconsistencies
     - _Requirements: 1.9_
-  - [ ] 2.8 Implement `dx driven sign` command
+  - [x] 2.8 Implement `dx driven sign` command
     - Sign .drv files with Ed25519
     - Verify signatures
     - _Requirements: 1.10_
 
-- [ ] 3. Checkpoint - Ensure driven core CLI tests pass
+- [x] 3. Checkpoint - Ensure driven core CLI tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Implement Driven spec-driven development commands
-  - [ ] 4.1 Implement `dx driven spec init` command
+- [-] 4. Implement Driven spec-driven development commands
+  - [x] 4.1 Implement `dx driven spec init` command
     - Create spec directory with auto-numbering
     - Create git branch if configured
     - _Requirements: 2.1_
-  - [ ] 4.2 Implement `dx driven spec specify` command
+  - [x] 4.2 Implement `dx driven spec specify` command
     - Generate structured specification from description
     - Use template-driven generation
     - _Requirements: 2.2_
-  - [ ] 4.3 Implement `dx driven spec plan` command
+  - [x] 4.3 Implement `dx driven spec plan` command
     - Create implementation plan from spec
     - Include tech stack decisions
     - _Requirements: 2.3_
-  - [ ] 4.4 Implement `dx driven spec tasks` command
+  - [x] 4.4 Implement `dx driven spec tasks` command
     - Generate task list from plan
     - Support parallel task marking
     - _Requirements: 2.4_
-  - [ ] 4.5 Implement `dx driven spec analyze` command
+  - [x] 4.5 Implement `dx driven spec analyze` command
     - Cross-artifact consistency checking
     - Coverage analysis
     - _Requirements: 2.7_
-  - [ ] 4.6 Write property test for spec artifact traceability
+  - [x] 4.6 Write property test for spec artifact traceability
     - **Property 14: Spec Artifact Traceability**
     - **Validates: Requirements 2.7, 2.10**
-  - [ ] 4.7 Implement constitution file support
+  - [x] 4.7 Implement constitution file support
     - Load and apply constitution to spec generation
     - _Requirements: 2.8_
 

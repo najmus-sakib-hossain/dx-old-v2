@@ -1,6 +1,6 @@
 [package]
 name = "dx-compat-bun"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 description = "Bun-specific APIs compatibility layer for DX"
 license = "MIT OR Apache-2.0"

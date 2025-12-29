@@ -1,6 +1,6 @@
 [package]
 name = "dx-js-project-manager"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 authors = ["DX Team"]
 description = "Binary-first project management system with 30-100x performance improvements"

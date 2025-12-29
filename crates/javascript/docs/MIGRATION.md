@@ -1,5 +1,10 @@
 # Migration Guide
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. Migration paths may change as the project matures.
+> Consider running DX alongside your existing tools during evaluation.
+
 This guide helps you migrate existing Node.js/npm/Jest projects to DX-JS.
 
 ## Table of Contents

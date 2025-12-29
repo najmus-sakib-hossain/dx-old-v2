@@ -1,5 +1,10 @@
 # DX Benchmarks
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. These benchmarks are preliminary and may not reflect
+> final performance. Results vary significantly by hardware, workload, and configuration.
+
 Performance measurements for the DX JavaScript toolchain.
 
 ## Runtime Benchmark Results

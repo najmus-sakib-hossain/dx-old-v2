@@ -120,7 +120,7 @@ reports/
         "cpu": "AMD Ryzen 9 5900X",
         "cores": 24,
         "memory": "32 GB",
-        "dxVersion": "0.1.0",
+        "dxVersion": "0.0.1",
         "bunVersion": "1.0.0"
     },
     "suites": [...],

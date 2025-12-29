@@ -165,7 +165,7 @@ fn test_current_version_is_0_0_1() {
 fn test_valid_semver_examples() {
     assert!(is_valid_semver("0.0.0"));
     assert!(is_valid_semver("1.0.0"));
-    assert!(is_valid_semver("0.2.0"));
+    assert!(is_valid_semver("0.0.1"));
     assert!(is_valid_semver("1.2.3"));
     assert!(is_valid_semver("10.20.30"));
     assert!(is_valid_semver("1.0.0-alpha"));
@@ -191,8 +191,8 @@ fn test_invalid_semver_examples() {
 #[test]
 fn test_version_ordering() {
     // Test that version comparison follows semver rules
-    let v1 = parse_semver("0.1.0").unwrap();
-    let v2 = parse_semver("0.2.0").unwrap();
+    let v1 = parse_semver("0.0.1").unwrap();
+    let v2 = parse_semver("0.0.2").unwrap();
     let v3 = parse_semver("1.0.0").unwrap();
 
     assert!(v1 < v2, "0.1.0 should be less than 0.2.0");

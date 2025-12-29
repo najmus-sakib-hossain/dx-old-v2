@@ -1,5 +1,7 @@
 # DX JavaScript Runtime
 
+> ⚠️ **Early Development (v0.0.1)** - Many features are experimental. APIs may change.
+
 JavaScript/TypeScript runtime with JIT compilation.
 
 ## Installation

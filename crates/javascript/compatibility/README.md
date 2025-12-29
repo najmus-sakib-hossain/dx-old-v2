@@ -1,5 +1,7 @@
 # DX Compatibility Layer
 
+> ⚠️ **Early Development (v0.0.1)** - Many APIs are stubs or have limited functionality.
+
 Node.js and Web API compatibility for DX runtime.
 
 ## Installation

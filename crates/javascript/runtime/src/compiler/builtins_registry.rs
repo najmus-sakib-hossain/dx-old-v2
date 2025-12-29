@@ -1049,11 +1049,11 @@ fn builtin_dx_features(_args: &[Value]) -> Value {
 
 /// dx.version - returns the DX runtime version string
 ///
-/// Returns the semantic version of the DX runtime (e.g., "0.2.0")
+/// Returns the semantic version of the DX runtime (e.g., "0.0.1")
 ///
 /// # Example
 /// ```javascript
-/// console.log(dx.version); // "0.2.0"
+/// console.log(dx.version); // "0.0.1"
 /// ```
 fn builtin_dx_version(_args: &[Value]) -> Value {
     use crate::features::DxGlobal;

@@ -1346,13 +1346,27 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
 
     std::fs::create_dir_all(&spec_dir)?;
 
-    // Create spec.md
+    // Load constitution if it exists
+    let constitution_path = PathBuf::from(".driven/constitution.md");
+    let constitution_content = if constitution_path.exists() {
+        Some(std::fs::read_to_string(&constitution_path)?)
+    } else {
+        None
+    };
+
+    // Create spec.md with constitution reference if available
+    let constitution_section = if constitution_content.is_some() {
+        "\n## Constitution\n\nThis specification follows the project constitution defined in `.driven/constitution.md`.\n"
+    } else {
+        ""
+    };
+
     let spec_content = format!(r#"# Specification: {}
 
 ## Overview
 
 [Describe the feature here]
-
+{}
 ## Requirements
 
 ### Functional Requirements
@@ -1369,9 +1383,36 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
 
 - [ ] Criterion 1
 - [ ] Criterion 2
-"#, spec_name);
+"#, spec_name, constitution_section);
 
     std::fs::write(spec_dir.join("spec.md"), &spec_content)?;
+
+    // Create default constitution if it doesn't exist
+    if !constitution_path.exists() {
+        let default_constitution = r#"# Project Constitution
+
+## Core Principles
+
+1. **Code Quality**: All code must be well-tested and documented
+2. **Security First**: Security considerations must be addressed in every feature
+3. **Performance**: Performance implications must be considered and documented
+4. **Accessibility**: All user-facing features must be accessible
+
+## Development Standards
+
+- Follow the project's coding style guide
+- Write meaningful commit messages
+- Include tests for all new functionality
+- Update documentation when changing behavior
+
+## Review Process
+
+- All changes require code review
+- Security-sensitive changes require security review
+- Breaking changes require team discussion
+"#;
+        std::fs::write(&constitution_path, default_constitution)?;
+    }
 
     // Create git branch if requested
     if branch {
@@ -1387,7 +1428,8 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
                 "success": true,
                 "spec_name": spec_name,
                 "path": spec_dir.display().to_string(),
-                "branch": if branch { Some(format!("feature/{}", spec_name)) } else { None }
+                "branch": if branch { Some(format!("feature/{}", spec_name)) } else { None },
+                "constitution": constitution_path.exists()
             }));
         }
         OutputFormat::Table => {
@@ -1398,6 +1440,9 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
             println!("  Path: {}", spec_dir.display());
             if branch {
                 println!("  Branch: feature/{}", spec_name);
+            }
+            if constitution_path.exists() {
+                println!("  Constitution: {}", constitution_path.display());
             }
             println!();
             println!("  Next steps:");
@@ -1885,6 +1930,519 @@ async fn run_hooks_delete(name: &str, force: bool, format: &OutputFormat) -> Res
     }
 
     Ok(())
+}
+
+// ============================================================================
+// Hook Trigger Execution Engine
+// ============================================================================
+
+/// Hook trigger types
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TriggerType {
+    FileSave,
+    Manual,
+    Session,
+    Message,
+}
+
+impl std::fmt::Display for TriggerType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TriggerType::FileSave => write!(f, "file-save"),
+            TriggerType::Manual => write!(f, "manual"),
+            TriggerType::Session => write!(f, "session"),
+            TriggerType::Message => write!(f, "message"),
+        }
+    }
+}
+
+impl std::str::FromStr for TriggerType {
+    type Err = anyhow::Error;
+    
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_lowercase().as_str() {
+            "file-save" | "filesave" => Ok(TriggerType::FileSave),
+            "manual" => Ok(TriggerType::Manual),
+            "session" => Ok(TriggerType::Session),
+            "message" => Ok(TriggerType::Message),
+            _ => Err(anyhow::anyhow!("Unknown trigger type: {}", s)),
+        }
+    }
+}
+
+/// Hook action types
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActionType {
+    Shell,
+    Message,
+}
+
+impl std::fmt::Display for ActionType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ActionType::Shell => write!(f, "shell"),
+            ActionType::Message => write!(f, "message"),
+        }
+    }
+}
+
+impl std::str::FromStr for ActionType {
+    type Err = anyhow::Error;
+    
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_lowercase().as_str() {
+            "shell" => Ok(ActionType::Shell),
+            "message" => Ok(ActionType::Message),
+            _ => Err(anyhow::anyhow!("Unknown action type: {}", s)),
+        }
+    }
+}
+
+/// Hook definition structure
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Hook {
+    pub name: String,
+    pub description: Option<String>,
+    pub enabled: bool,
+    pub trigger: HookTrigger,
+    pub action: HookAction,
+}
+
+/// Hook trigger configuration
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct HookTrigger {
+    #[serde(rename = "type")]
+    pub trigger_type: String,
+    pub pattern: Option<String>,
+}
+
+/// Hook action configuration
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct HookAction {
+    #[serde(rename = "type")]
+    pub action_type: String,
+    pub command: Option<String>,
+    pub message: Option<String>,
+}
+
+/// Hook execution result
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct HookExecutionResult {
+    pub hook_name: String,
+    pub success: bool,
+    pub output: Option<String>,
+    pub error: Option<String>,
+    pub duration_ms: f64,
+}
+
+/// Hook trigger execution engine
+pub struct HookEngine {
+    hooks_dir: PathBuf,
+}
+
+impl HookEngine {
+    pub fn new(hooks_dir: PathBuf) -> Self {
+        Self { hooks_dir }
+    }
+
+    /// Load all hooks from the hooks directory
+    pub fn load_hooks(&self) -> Result<Vec<Hook>> {
+        if !self.hooks_dir.exists() {
+            return Ok(Vec::new());
+        }
+
+        let mut hooks = Vec::new();
+        for entry in std::fs::read_dir(&self.hooks_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            
+            if path.extension().map(|e| e == "toml").unwrap_or(false) {
+                let content = std::fs::read_to_string(&path)?;
+                if let Ok(hook) = self.parse_hook(&content) {
+                    hooks.push(hook);
+                }
+            }
+        }
+
+        Ok(hooks)
+    }
+
+    /// Parse a hook from TOML content
+    fn parse_hook(&self, content: &str) -> Result<Hook> {
+        let value: toml::Value = toml::from_str(content)?;
+        
+        let hook_section = value.get("hook")
+            .ok_or_else(|| anyhow::anyhow!("Missing [hook] section"))?;
+        let trigger_section = value.get("trigger")
+            .ok_or_else(|| anyhow::anyhow!("Missing [trigger] section"))?;
+        let action_section = value.get("action")
+            .ok_or_else(|| anyhow::anyhow!("Missing [action] section"))?;
+
+        Ok(Hook {
+            name: hook_section.get("name")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow::anyhow!("Missing hook name"))?
+                .to_string(),
+            description: hook_section.get("description")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            enabled: hook_section.get("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true),
+            trigger: HookTrigger {
+                trigger_type: trigger_section.get("type")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("Missing trigger type"))?
+                    .to_string(),
+                pattern: trigger_section.get("pattern")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string()),
+            },
+            action: HookAction {
+                action_type: action_section.get("type")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("Missing action type"))?
+                    .to_string(),
+                command: action_section.get("command")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string()),
+                message: action_section.get("message")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string()),
+            },
+        })
+    }
+
+    /// Match an event against hooks and return matching hooks
+    pub fn match_event(&self, event_type: &str, file_path: Option<&str>) -> Result<Vec<Hook>> {
+        let hooks = self.load_hooks()?;
+        
+        let matching: Vec<Hook> = hooks.into_iter()
+            .filter(|h| h.enabled)
+            .filter(|h| {
+                // Match trigger type
+                if h.trigger.trigger_type != event_type {
+                    return false;
+                }
+                
+                // For file-save triggers, match the pattern
+                if event_type == "file-save" {
+                    if let (Some(pattern), Some(path)) = (&h.trigger.pattern, file_path) {
+                        return glob_match(pattern, path);
+                    }
+                }
+                
+                true
+            })
+            .collect();
+
+        Ok(matching)
+    }
+
+    /// Execute a hook action
+    pub fn execute_hook(&self, hook: &Hook, context: &HookContext) -> HookExecutionResult {
+        let start = std::time::Instant::now();
+        
+        let result = match hook.action.action_type.as_str() {
+            "shell" => self.execute_shell_action(hook, context),
+            "message" => self.execute_message_action(hook, context),
+            _ => Err(anyhow::anyhow!("Unknown action type: {}", hook.action.action_type)),
+        };
+
+        let duration = start.elapsed();
+
+        match result {
+            Ok(output) => HookExecutionResult {
+                hook_name: hook.name.clone(),
+                success: true,
+                output: Some(output),
+                error: None,
+                duration_ms: duration.as_secs_f64() * 1000.0,
+            },
+            Err(e) => HookExecutionResult {
+                hook_name: hook.name.clone(),
+                success: false,
+                output: None,
+                error: Some(e.to_string()),
+                duration_ms: duration.as_secs_f64() * 1000.0,
+            },
+        }
+    }
+
+    /// Execute a shell command action
+    fn execute_shell_action(&self, hook: &Hook, context: &HookContext) -> Result<String> {
+        let command = hook.action.command.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("Shell action requires a command"))?;
+
+        // Substitute context variables in command
+        let expanded_command = self.expand_variables(command, context);
+
+        // Execute the command
+        let output = if cfg!(target_os = "windows") {
+            std::process::Command::new("cmd")
+                .args(["/C", &expanded_command])
+                .output()?
+        } else {
+            std::process::Command::new("sh")
+                .args(["-c", &expanded_command])
+                .output()?
+        };
+
+        if output.status.success() {
+            Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        } else {
+            Err(anyhow::anyhow!(
+                "Command failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ))
+        }
+    }
+
+    /// Execute a message action (returns the message for the agent)
+    fn execute_message_action(&self, hook: &Hook, context: &HookContext) -> Result<String> {
+        let message = hook.action.message.as_ref()
+            .or(hook.action.command.as_ref())
+            .ok_or_else(|| anyhow::anyhow!("Message action requires a message or command"))?;
+
+        // Substitute context variables
+        let expanded_message = self.expand_variables(message, context);
+        
+        Ok(expanded_message)
+    }
+
+    /// Expand context variables in a string
+    fn expand_variables(&self, template: &str, context: &HookContext) -> String {
+        let mut result = template.to_string();
+        
+        if let Some(file) = &context.file_path {
+            result = result.replace("${file}", file);
+            result = result.replace("$file", file);
+        }
+        
+        if let Some(msg) = &context.message {
+            result = result.replace("${message}", msg);
+            result = result.replace("$message", msg);
+        }
+        
+        result
+    }
+
+    /// Trigger hooks for an event and execute all matching hooks
+    pub fn trigger(&self, event_type: &str, context: HookContext) -> Vec<HookExecutionResult> {
+        let matching = match self.match_event(event_type, context.file_path.as_deref()) {
+            Ok(hooks) => hooks,
+            Err(_) => return Vec::new(),
+        };
+
+        matching.iter()
+            .map(|hook| self.execute_hook(hook, &context))
+            .collect()
+    }
+}
+
+/// Context for hook execution
+#[derive(Debug, Clone, Default)]
+pub struct HookContext {
+    pub file_path: Option<String>,
+    pub message: Option<String>,
+    pub session_id: Option<String>,
+}
+
+/// Simple glob pattern matching
+fn glob_match(pattern: &str, path: &str) -> bool {
+    // Handle common glob patterns
+    if pattern == "**/*" {
+        return true;
+    }
+    
+    // Convert glob to regex-like matching
+    let pattern_parts: Vec<&str> = pattern.split('/').collect();
+    let path_parts: Vec<&str> = path.split(['/', '\\']).collect();
+    
+    glob_match_parts(&pattern_parts, &path_parts)
+}
+
+fn glob_match_parts(pattern: &[&str], path: &[&str]) -> bool {
+    if pattern.is_empty() {
+        return path.is_empty();
+    }
+    
+    if path.is_empty() {
+        return pattern.iter().all(|p| *p == "**");
+    }
+    
+    let p = pattern[0];
+    
+    if p == "**" {
+        // ** matches zero or more directories
+        for i in 0..=path.len() {
+            if glob_match_parts(&pattern[1..], &path[i..]) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    if glob_match_segment(p, path[0]) {
+        return glob_match_parts(&pattern[1..], &path[1..]);
+    }
+    
+    false
+}
+
+fn glob_match_segment(pattern: &str, segment: &str) -> bool {
+    if pattern == "*" {
+        return true;
+    }
+    
+    // Handle *.ext patterns
+    if pattern.starts_with("*.") {
+        let ext = &pattern[2..];
+        return segment.ends_with(&format!(".{}", ext));
+    }
+    
+    // Handle prefix* patterns
+    if pattern.ends_with('*') {
+        let prefix = &pattern[..pattern.len()-1];
+        return segment.starts_with(prefix);
+    }
+    
+    pattern == segment
+}
+
+// ============================================================================
+// File Reference Resolution
+// ============================================================================
+
+/// Resolve file references in steering file content
+/// Parses `#[[file:<path>]]` syntax and inlines referenced content
+pub fn resolve_file_references(content: &str, base_dir: &PathBuf) -> Result<String> {
+    let mut result = content.to_string();
+    let re = regex::Regex::new(r"#\[\[file:([^\]]+)\]\]")?;
+    
+    // Find all matches and collect them (to avoid borrowing issues)
+    let matches: Vec<(String, String)> = re.captures_iter(content)
+        .filter_map(|cap| {
+            let full_match = cap.get(0)?.as_str().to_string();
+            let file_path = cap.get(1)?.as_str().to_string();
+            Some((full_match, file_path))
+        })
+        .collect();
+    
+    // Replace each reference with file content
+    for (full_match, file_path) in matches {
+        let resolved_path = base_dir.join(&file_path);
+        
+        let replacement = if resolved_path.exists() {
+            match std::fs::read_to_string(&resolved_path) {
+                Ok(file_content) => {
+                    // Recursively resolve references in included file
+                    let parent = resolved_path.parent().unwrap_or(base_dir);
+                    resolve_file_references(&file_content, &parent.to_path_buf())
+                        .unwrap_or(file_content)
+                }
+                Err(e) => format!("<!-- Error reading {}: {} -->", file_path, e),
+            }
+        } else {
+            format!("<!-- File not found: {} -->", file_path)
+        };
+        
+        result = result.replace(&full_match, &replacement);
+    }
+    
+    Ok(result)
+}
+
+/// Steering file with resolved content
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ResolvedSteeringFile {
+    pub name: String,
+    pub inclusion: String,
+    pub pattern: Option<String>,
+    pub content: String,
+    pub resolved_content: String,
+    pub referenced_files: Vec<String>,
+}
+
+/// Load and resolve a steering file
+pub fn load_steering_file(path: &PathBuf) -> Result<ResolvedSteeringFile> {
+    let content = std::fs::read_to_string(path)?;
+    let name = path.file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("unknown")
+        .to_string();
+    
+    // Parse frontmatter
+    let (inclusion, pattern, body) = parse_steering_frontmatter(&content);
+    
+    // Find referenced files
+    let re = regex::Regex::new(r"#\[\[file:([^\]]+)\]\]")?;
+    let referenced_files: Vec<String> = re.captures_iter(&content)
+        .filter_map(|cap| cap.get(1).map(|m| m.as_str().to_string()))
+        .collect();
+    
+    // Resolve file references
+    let base_dir = path.parent().unwrap_or(&PathBuf::from(".")).to_path_buf();
+    let resolved_content = resolve_file_references(&body, &base_dir)?;
+    
+    Ok(ResolvedSteeringFile {
+        name,
+        inclusion,
+        pattern,
+        content: body,
+        resolved_content,
+        referenced_files,
+    })
+}
+
+/// Parse steering file frontmatter
+fn parse_steering_frontmatter(content: &str) -> (String, Option<String>, String) {
+    if !content.starts_with("---") {
+        return ("always".to_string(), None, content.to_string());
+    }
+    
+    if let Some(end) = content[3..].find("---") {
+        let frontmatter = &content[3..3+end];
+        let body = &content[3+end+3..];
+        
+        let inclusion = if frontmatter.contains("inclusion: fileMatch") {
+            "fileMatch"
+        } else if frontmatter.contains("inclusion: manual") {
+            "manual"
+        } else {
+            "always"
+        };
+        
+        let pattern = frontmatter.lines()
+            .find(|l| l.starts_with("fileMatchPattern:"))
+            .map(|l| l.trim_start_matches("fileMatchPattern:").trim().trim_matches('"').to_string());
+        
+        (inclusion.to_string(), pattern, body.trim().to_string())
+    } else {
+        ("always".to_string(), None, content.to_string())
+    }
+}
+
+/// Check if a steering file should be included based on its mode and context
+pub fn should_include_steering(
+    steering: &ResolvedSteeringFile,
+    current_file: Option<&str>,
+    manual_includes: &[String],
+) -> bool {
+    match steering.inclusion.as_str() {
+        "always" => true,
+        "manual" => manual_includes.contains(&steering.name),
+        "fileMatch" => {
+            if let (Some(pattern), Some(file)) = (&steering.pattern, current_file) {
+                glob_match(pattern, file)
+            } else {
+                false
+            }
+        }
+        _ => false,
+    }
 }
 
 // ============================================================================

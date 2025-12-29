@@ -1,6 +1,6 @@
 [package]
 name = "dx-compat-s3"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 description = "S3-compatible object storage for DX"
 license = "MIT OR Apache-2.0"

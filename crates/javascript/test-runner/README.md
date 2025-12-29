@@ -1,5 +1,7 @@
 # DX Test Runner
 
+> ⚠️ **Early Development (v0.0.1)** - Many features are experimental. APIs may change.
+
 Parallel test runner with Jest-compatible API.
 
 ## Installation

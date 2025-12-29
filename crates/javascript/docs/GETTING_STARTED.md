@@ -1,5 +1,10 @@
 # Getting Started with DX-JS
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. Many features are experimental or incomplete.
+> APIs may change without notice. Please test thoroughly before using in production environments.
+
 DX-JS is a high-performance JavaScript/TypeScript toolchain written in Rust. It includes four main tools:
 
 - **dx** - A fast npm-compatible package manager

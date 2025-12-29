@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-## [0.2.0] - 2025-12-29
+## [0.0.1] - 2025-12-29
+
+Initial early development release. Many features are experimental or incomplete.
 
 ### Added
 
@@ -47,11 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No known vulnerabilities (verified with `cargo audit`)
 
-## [0.1.0] - 2024-01-01
+## [0.0.0] - 2024-01-01
 
 ### Added
 
-- Initial implementation of dx-js-project-manager
+- Initial prototype of dx-js-project-manager
 - Basic workspace management
 - Task execution framework
 - File watching support
