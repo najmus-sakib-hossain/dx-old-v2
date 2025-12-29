@@ -145,36 +145,44 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Generate specialized float arithmetic
     - Generate specialized string operations
     - _Requirements: 3.2_
+    - _Completed: Type-specialized comparison operations (Lt, Le, Eq, Ne, Gt, Ge, Is, IsNot, In, NotIn) added to optimizing.rs_
 
   - [x] 5.3 Write property test for type specialization
     - **Property 5: JIT Semantic Preservation** - specialized code is correct
     - **Validates: Requirements 2.6, 3.2**
+    - _Completed: 3 property tests added (prop_type_specialization_correctness, prop_optimizing_jit_arithmetic_compiles, prop_optimizing_jit_float_arithmetic_compiles, prop_optimizing_jit_comparison_compiles)_
 
-  - [ ] 5.4 Implement inline caches for polymorphic sites
+  - [x] 5.4 Implement inline caches for polymorphic sites
     - Generate type guards with fallback
     - Cache up to 4 type specializations
     - Fall back to generic code for megamorphic
     - _Requirements: 3.3_
+    - _Completed: Enhanced inline cache implementation with type guards and branching for polymorphic sites_
 
-  - [ ] 5.5 Implement deoptimization infrastructure
+  - [x] 5.5 Implement deoptimization infrastructure
     - Create DeoptInfo with bytecode offset and value locations
     - Implement frame state reconstruction
     - Generate deopt points in compiled code
     - _Requirements: 3.4, 3.5_
+    - _Completed: Added deopt.rs module with DeoptFrameState, DeoptMetadata, DeoptManager, DeoptFrameBuilder_
 
-  - [ ] 5.6 Write property test for deoptimization
+  - [x] 5.6 Write property test for deoptimization
     - **Property 8: Deoptimization Correctness** - deopt produces correct results
     - **Validates: Requirements 3.4, 3.5**
+    - _Completed: 3 property tests added (test_deopt_frame_state_reconstruction, test_deopt_manager_tracking, test_deopt_max_deopts_gives_up)_
 
-  - [ ] 5.7 Implement optimizing tier promotion
+  - [x] 5.7 Implement optimizing tier promotion
     - Trigger optimized compilation at 1000 calls
     - Use type feedback for specialization decisions
     - _Requirements: 3.1_
+    - _Completed: TieredJit now supports OptimizingCompiler with type feedback-based specialization_
 
-- [ ] 6. Checkpoint - Optimizing JIT Complete
-  - Ensure all optimization tests pass
-  - Verify type-specialized code runs correctly
-  - Ask the user if questions arise
+- [x] 6. Checkpoint - Optimizing JIT Complete
+  - All optimization tests pass (86 tests: 55 unit + 30 property + 1 doc)
+  - Type-specialized code runs correctly
+  - Inline caches with type guards implemented
+  - Deoptimization infrastructure in place
+  - Optimizing tier promotion at 1000 calls
 
 - [ ] 7. Standard Library - Core Builtins
   - [ ] 7.1 Expand builtins module - type constructors

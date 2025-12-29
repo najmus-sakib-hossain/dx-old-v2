@@ -1,6 +1,7 @@
 //! Tiered JIT compiler implementation
 
 use crate::baseline::BaselineCompiler;
+use crate::optimizing::OptimizingCompiler;
 use crate::profile::{FunctionProfile, PyType};
 use crate::tier::CompilationTier;
 use dashmap::DashMap;
@@ -58,6 +59,8 @@ pub struct TieredJit {
     compiled_code: DashMap<FunctionId, Arc<CompiledFunction>>,
     /// Baseline compiler
     baseline_compiler: Option<BaselineCompiler>,
+    /// Optimizing compiler
+    optimizing_compiler: Option<OptimizingCompiler>,
     /// JIT compilation enabled
     enabled: bool,
     /// Maximum deoptimizations before giving up on optimization
@@ -81,10 +84,12 @@ impl TieredJit {
     /// Create a new tiered JIT compiler
     pub fn new() -> Self {
         let baseline = BaselineCompiler::new().ok();
+        let optimizing = OptimizingCompiler::new().ok();
         Self {
             profiles: DashMap::new(),
             compiled_code: DashMap::new(),
             baseline_compiler: baseline,
+            optimizing_compiler: optimizing,
             enabled: true,
             max_deopts: 10,
             failed_compilations: DashMap::new(),
@@ -98,10 +103,16 @@ impl TieredJit {
         } else {
             None
         };
+        let optimizing = if enabled {
+            OptimizingCompiler::new().ok()
+        } else {
+            None
+        };
         Self {
             profiles: DashMap::new(),
             compiled_code: DashMap::new(),
             baseline_compiler: baseline,
+            optimizing_compiler: optimizing,
             enabled,
             max_deopts,
             failed_compilations: DashMap::new(),
@@ -217,10 +228,32 @@ impl TieredJit {
                 }
             }
             CompilationTier::OptimizingJit => {
-                // Not yet implemented - record as failure
-                Err(crate::baseline::JitError::CompilationFailed(
-                    "Optimizing JIT not yet implemented".to_string()
-                ))
+                // Get the profile for type feedback
+                let profile = self.profiles.get(&func_id);
+                
+                if let (Some(ref mut compiler), Some(profile)) = (&mut self.optimizing_compiler, profile) {
+                    // Check if the function is hot enough for optimization
+                    if profile.is_hot_for_optimization() {
+                        compiler.compile_optimized(func_id, code, &profile)
+                            .map(|compiled| compiled.code_ptr)
+                    } else {
+                        // Not hot enough, fall back to baseline
+                        if let Some(ref mut baseline) = self.baseline_compiler {
+                            baseline.compile(func_id, code)
+                        } else {
+                            Err(crate::baseline::JitError::CompilationFailed(
+                                "Baseline compiler not available".to_string()
+                            ))
+                        }
+                    }
+                } else if let Some(ref mut baseline) = self.baseline_compiler {
+                    // No optimizing compiler or profile, fall back to baseline
+                    baseline.compile(func_id, code)
+                } else {
+                    Err(crate::baseline::JitError::CompilationFailed(
+                        "No compiler available".to_string()
+                    ))
+                }
             }
             CompilationTier::AotOptimized => {
                 // Not yet implemented - record as failure

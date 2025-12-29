@@ -1096,4 +1096,97 @@ mod unit_tests {
         assert_eq!(feedback.get_types().len(), 1);
         assert!(feedback.is_monomorphic());
     }
+
+    /// Property 8: Deoptimization Correctness - Frame State Reconstruction
+    /// For any deopt point, the frame state should be correctly reconstructed
+    /// Validates: Requirements 3.4, 3.5
+    #[test]
+    fn test_deopt_frame_state_reconstruction() {
+        use dx_py_jit::deopt::{DeoptFrameBuilder, DeoptValue};
+        use dx_py_jit::DeoptReason;
+
+        // Build a frame state
+        let mut builder = DeoptFrameBuilder::new(100, 5);
+        builder.push_stack(DeoptValue::from_register(0));
+        builder.push_stack(DeoptValue::from_register(1));
+        builder.set_local(0, DeoptValue::from_local(0));
+        builder.set_local(2, DeoptValue::from_constant(42));
+
+        let frame = builder.build(DeoptReason::TypeGuardFailed);
+
+        // Verify frame state
+        assert_eq!(frame.bytecode_offset, 100);
+        assert_eq!(frame.stack.len(), 2);
+        assert_eq!(frame.locals.len(), 5);
+        assert_eq!(frame.reason, DeoptReason::TypeGuardFailed);
+    }
+
+    /// Property 8: Deoptimization Correctness - Deopt Manager
+    /// For any function, the deopt manager should correctly track deoptimizations
+    /// Validates: Requirements 3.4, 3.5
+    #[test]
+    fn test_deopt_manager_tracking() {
+        use dx_py_jit::deopt::{DeoptManager, DeoptMetadata, DeoptFrameState};
+        use dx_py_jit::DeoptReason;
+
+        let mut manager = DeoptManager::new();
+        let func_id = FunctionId(1);
+
+        // Register a function with deopt points
+        let mut metadata = DeoptMetadata::new(func_id);
+        metadata.register_deopt_point(
+            1000,
+            DeoptFrameState::new(50, DeoptReason::TypeGuardFailed),
+        );
+        manager.register_function(func_id, metadata);
+
+        // Handle a deopt
+        let result = manager.handle_deopt(&func_id, 1000);
+        assert!(result.is_some());
+        let result = result.unwrap();
+        assert_eq!(result.frame_state.bytecode_offset, 50);
+        assert!(!result.should_give_up);
+
+        // Check statistics
+        assert_eq!(manager.get_total_deopts(), 1);
+        assert_eq!(manager.get_deopts_by_reason(DeoptReason::TypeGuardFailed), 1);
+    }
+
+    /// Property 8: Deoptimization Correctness - Max Deopts
+    /// After too many deoptimizations, the function should give up on optimization
+    /// Validates: Requirements 3.4, 3.5
+    #[test]
+    fn test_deopt_max_deopts_gives_up() {
+        use dx_py_jit::deopt::{DeoptManager, DeoptMetadata, DeoptFrameState};
+        use dx_py_jit::DeoptReason;
+
+        let mut manager = DeoptManager::new();
+        let func_id = FunctionId(1);
+
+        // Register a function with max 3 deopts
+        let mut metadata = DeoptMetadata::new(func_id).with_max_deopts(3);
+        metadata.register_deopt_point(
+            1000,
+            DeoptFrameState::new(50, DeoptReason::IntegerOverflow),
+        );
+        manager.register_function(func_id, metadata);
+
+        // Trigger 4 deopts
+        for i in 0..4 {
+            let result = manager.handle_deopt(&func_id, 1000);
+            assert!(result.is_some());
+            let result = result.unwrap();
+            
+            if i < 3 {
+                assert!(!result.should_give_up, "Should not give up at deopt {}", i);
+            } else {
+                assert!(result.should_give_up, "Should give up at deopt {}", i);
+            }
+        }
+
+        // Check statistics
+        let stats = manager.get_statistics();
+        assert_eq!(stats.total_deopts, 4);
+        assert_eq!(stats.functions_given_up, 1);
+    }
 }

@@ -131,14 +131,14 @@ This implementation plan transforms dx-generator from prototype to production-re
 - [x] 7. Checkpoint - CLI Integration Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Implement Protected Region Preservation
-  - [ ] 8.1 Add protected region detection in `crates/generator/src/patcher.rs`
+- [x] 8. Implement Protected Region Preservation
+  - [x] 8.1 Add protected region detection in `crates/generator/src/patcher.rs`
     - Parse `// @dx:preserve` markers
     - Extract and store protected content
     - Merge protected regions after regeneration
     - _Requirements: 8.4_
 
-  - [ ] 8.2 Write property test for Protected Region Preservation
+  - [x] 8.2 Write property test for Protected Region Preservation
     - **Property 7: Protected Region Preservation**
     - **Validates: Requirements 8.4**
 

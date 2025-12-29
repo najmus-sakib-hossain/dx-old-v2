@@ -93,7 +93,7 @@ pub use metrics::{GenerationMetrics, MetricsTracker, TemplateStats};
 pub use params::{
     ParamValue, Parameters, PlaceholderResolver, PlaceholderValueType, SmartPlaceholder, Transform,
 };
-pub use patcher::{Patch, XorPatcher};
+pub use patcher::{Patch, ProtectedRegion, ProtectedRegionParser, XorPatcher, PRESERVE_END, PRESERVE_START};
 pub use pool::TemplatePool;
 pub use registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
 pub use render::{MacroRenderer, MicroRenderer, RenderMode, Renderer};

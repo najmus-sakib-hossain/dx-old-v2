@@ -443,8 +443,9 @@ async fn run_generate(
                 println!("{} Generated successfully!", style("✓").green());
             }
             println!();
+            let output_display = output_path.display().to_string();
             println!("  Template:     {}", template_name);
-            println!("  Output:       {}", if dry_run { "(not written)" } else { &output_path.display().to_string() });
+            println!("  Output:       {}", if dry_run { "(not written)" } else { &output_display });
             println!("  Size:         {} bytes", bytes);
             println!("  Time:         {:.2}ms", elapsed.as_secs_f64() * 1000.0);
             println!("  Tokens saved: ~{}", tokens_saved);

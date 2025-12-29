@@ -567,8 +567,10 @@ mod property_tests {
                     make_test_template("optional"),
                 ).when("include_optional"));
 
+            // Clone name_value to owned String for Parameters
+            let name_owned = name_value.clone();
             let params = Parameters::new()
-                .set("name", name_value.as_str())
+                .set("name", name_owned)
                 .set("include_optional", include_optional);
 
             let outputs = bundle.generate(&params).unwrap();
@@ -603,7 +605,7 @@ mod property_tests {
         ) {
             // Build bundle with unique path patterns
             let mut bundle = FusionBundle::new(&bundle_name);
-            let mut seen_patterns = std::collections::HashSet::new();
+            let _seen_patterns: std::collections::HashSet<String> = std::collections::HashSet::new();
 
             for (i, (tpl_name, _, _)) in templates.iter().enumerate() {
                 // Use index to ensure unique paths
@@ -616,7 +618,9 @@ mod property_tests {
                 bundle = bundle.add(fusion_tpl);
             }
 
-            let params = Parameters::new().set("name", name_value.as_str());
+            // Clone name_value to owned String for Parameters
+            let name_owned = name_value.clone();
+            let params = Parameters::new().set("name", name_owned);
             let outputs = bundle.generate(&params).unwrap();
 
             // Check all paths are unique
@@ -638,7 +642,9 @@ mod property_tests {
             name_value in file_name_strategy()
         ) {
             let bundle = FusionBundle::new("empty");
-            let params = Parameters::new().set("name", name_value.as_str());
+            // Clone name_value to owned String for Parameters
+            let name_owned = name_value.clone();
+            let params = Parameters::new().set("name", name_owned);
             let outputs = bundle.generate(&params).unwrap();
 
             prop_assert!(

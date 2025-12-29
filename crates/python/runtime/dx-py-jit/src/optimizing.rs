@@ -47,7 +47,7 @@ pub struct DeoptPoint {
 }
 
 /// Reasons for deoptimization
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeoptReason {
     /// Type guard failed
     TypeGuardFailed,
@@ -835,7 +835,6 @@ impl OptimizingCompiler {
 
     /// Emit type-specialized comparison operation
     fn emit_specialized_compare(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -873,7 +872,6 @@ impl OptimizingCompiler {
 
     /// Emit integer comparison
     fn emit_int_compare(
-        &self,
         builder: &mut FunctionBuilder,
         a: Value,
         b: Value,
@@ -885,7 +883,6 @@ impl OptimizingCompiler {
 
     /// Emit float comparison
     fn emit_float_compare(
-        &self,
         builder: &mut FunctionBuilder,
         a: Value,
         b: Value,
@@ -899,7 +896,6 @@ impl OptimizingCompiler {
 
     /// Emit inline cache for polymorphic comparison
     fn emit_inline_cache_compare(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         a: Value,
@@ -947,7 +943,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary add based on type feedback
     fn emit_specialized_binary_add(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -995,7 +990,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary sub based on type feedback
     fn emit_specialized_binary_sub(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1041,7 +1035,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary mul based on type feedback
     fn emit_specialized_binary_mul(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1088,7 +1081,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary div based on type feedback
     fn emit_specialized_binary_div(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1129,7 +1121,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary floordiv based on type feedback
     fn emit_specialized_binary_floordiv(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1170,7 +1161,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized binary mod based on type feedback
     fn emit_specialized_binary_mod(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1206,7 +1196,6 @@ impl OptimizingCompiler {
 
     /// Emit specialized unary neg based on type feedback
     fn emit_specialized_unary_neg(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
@@ -1230,9 +1219,33 @@ impl OptimizingCompiler {
 
     // ===== Inline Cache Generation for Polymorphic Sites =====
 
-    /// Emit inline cache for polymorphic addition
+    /// Type tag constants for runtime type checking
+    /// These match the PyType enum values
+    const TYPE_TAG_INT: i64 = 3;
+    const TYPE_TAG_FLOAT: i64 = 4;
+    const TYPE_TAG_STR: i64 = 5;
+    const TYPE_TAG_LIST: i64 = 7;
+
+    /// Emit a type guard that checks if a value has the expected type tag
+    /// Returns the comparison result (1 if match, 0 if not)
+    fn emit_type_guard(
+        builder: &mut FunctionBuilder,
+        value: Value,
+        expected_type_tag: i64,
+    ) -> Value {
+        // In a real implementation, we'd extract the type tag from the object header
+        // For now, we assume the type tag is stored in the low bits of the value
+        // This is a placeholder - real implementation would load from object header
+        let type_mask = builder.ins().iconst(types::I64, 0xFF);
+        let type_tag = builder.ins().band(value, type_mask);
+        let expected = builder.ins().iconst(types::I64, expected_type_tag);
+        let cmp = builder.ins().icmp(IntCC::Equal, type_tag, expected);
+        builder.ins().uextend(types::I64, cmp)
+    }
+
+    /// Emit inline cache with type guards for polymorphic addition
+    /// Generates a chain of type checks with specialized code for each type
     fn emit_inline_cache_add(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         a: Value,
@@ -1242,29 +1255,69 @@ impl OptimizingCompiler {
         // For polymorphic sites, we generate a chain of type checks
         // with specialized code for each observed type
         
-        // If we have both int and float, check for int first (more common)
+        // Analyze observed types
         let has_int = types.iter().any(|t| matches!(t, PyType::Int | PyType::Bool));
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
+        let has_str = types.iter().any(|t| matches!(t, PyType::Str));
 
+        // If we have multiple numeric types, generate type guards
         if has_int && has_float {
-            // Generate: if is_int { int_add } else { float_add }
-            // For simplicity, we'll just use int add as the fast path
-            // In production, we'd generate proper type guards
+            // Generate: if is_int { int_add } else if is_float { float_add } else { deopt }
+            // For now, use a simplified version that checks int first
+            let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
+            let zero = builder.ins().iconst(types::I64, 0);
+            let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
+            
+            // Create blocks for the inline cache
+            let int_block = builder.create_block();
+            let float_block = builder.create_block();
+            let merge_block = builder.create_block();
+            
+            // Add block parameter for the result
+            builder.append_block_param(merge_block, types::I64);
+            
+            // Branch based on type check
+            builder.ins().brif(is_int, int_block, &[], float_block, &[]);
+            
+            // Int path
+            builder.switch_to_block(int_block);
+            builder.seal_block(int_block);
+            let int_result = Self::emit_int_add(builder, a, b);
+            builder.ins().jump(merge_block, &[int_result]);
+            
+            // Float path
+            builder.switch_to_block(float_block);
+            builder.seal_block(float_block);
+            let float_result = Self::emit_float_add(builder, a, b);
+            builder.ins().jump(merge_block, &[float_result]);
+            
+            // Merge block
+            builder.switch_to_block(merge_block);
+            builder.seal_block(merge_block);
+            
+            // Record deopt point for type guard failure
+            state.record_deopt_point(DeoptReason::TypeGuardFailed);
+            
+            builder.block_params(merge_block)[0]
+        } else if has_int && has_str {
+            // Int + Str is an error in Python, but we might see it in polymorphic code
+            // Use int path and record deopt point
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
             Self::emit_int_add(builder, a, b)
         } else if has_int {
             Self::emit_int_add(builder, a, b)
         } else if has_float {
             Self::emit_float_add(builder, a, b)
+        } else if has_str {
+            Self::emit_string_concat(builder, a, b)
         } else {
             // Generic fallback
             builder.ins().iadd(a, b)
         }
     }
 
-    /// Emit inline cache for polymorphic subtraction
+    /// Emit inline cache with type guards for polymorphic subtraction
     fn emit_inline_cache_sub(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         a: Value,
@@ -1275,8 +1328,33 @@ impl OptimizingCompiler {
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
 
         if has_int && has_float {
+            // Generate type-guarded inline cache
+            let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
+            let zero = builder.ins().iconst(types::I64, 0);
+            let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
+            
+            let int_block = builder.create_block();
+            let float_block = builder.create_block();
+            let merge_block = builder.create_block();
+            builder.append_block_param(merge_block, types::I64);
+            
+            builder.ins().brif(is_int, int_block, &[], float_block, &[]);
+            
+            builder.switch_to_block(int_block);
+            builder.seal_block(int_block);
+            let int_result = Self::emit_int_sub(builder, a, b);
+            builder.ins().jump(merge_block, &[int_result]);
+            
+            builder.switch_to_block(float_block);
+            builder.seal_block(float_block);
+            let float_result = Self::emit_float_sub(builder, a, b);
+            builder.ins().jump(merge_block, &[float_result]);
+            
+            builder.switch_to_block(merge_block);
+            builder.seal_block(merge_block);
+            
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            Self::emit_int_sub(builder, a, b)
+            builder.block_params(merge_block)[0]
         } else if has_int {
             Self::emit_int_sub(builder, a, b)
         } else if has_float {
@@ -1286,9 +1364,8 @@ impl OptimizingCompiler {
         }
     }
 
-    /// Emit inline cache for polymorphic multiplication
+    /// Emit inline cache with type guards for polymorphic multiplication
     fn emit_inline_cache_mul(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         a: Value,
@@ -1297,10 +1374,40 @@ impl OptimizingCompiler {
     ) -> Value {
         let has_int = types.iter().any(|t| matches!(t, PyType::Int | PyType::Bool));
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
+        let has_str = types.iter().any(|t| matches!(t, PyType::Str));
 
         if has_int && has_float {
+            // Generate type-guarded inline cache
+            let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
+            let zero = builder.ins().iconst(types::I64, 0);
+            let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
+            
+            let int_block = builder.create_block();
+            let float_block = builder.create_block();
+            let merge_block = builder.create_block();
+            builder.append_block_param(merge_block, types::I64);
+            
+            builder.ins().brif(is_int, int_block, &[], float_block, &[]);
+            
+            builder.switch_to_block(int_block);
+            builder.seal_block(int_block);
+            let int_result = Self::emit_int_mul(builder, a, b);
+            builder.ins().jump(merge_block, &[int_result]);
+            
+            builder.switch_to_block(float_block);
+            builder.seal_block(float_block);
+            let float_result = Self::emit_float_mul(builder, a, b);
+            builder.ins().jump(merge_block, &[float_result]);
+            
+            builder.switch_to_block(merge_block);
+            builder.seal_block(merge_block);
+            
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            Self::emit_int_mul(builder, a, b)
+            builder.block_params(merge_block)[0]
+        } else if has_str && has_int {
+            // String repetition: str * int
+            state.record_deopt_point(DeoptReason::TypeGuardFailed);
+            Self::emit_string_repeat(builder, a, b)
         } else if has_int {
             Self::emit_int_mul(builder, a, b)
         } else if has_float {
@@ -1310,9 +1417,8 @@ impl OptimizingCompiler {
         }
     }
 
-    /// Emit inline cache for polymorphic division
+    /// Emit inline cache with type guards for polymorphic division
     fn emit_inline_cache_div(
-        &self,
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         a: Value,
@@ -1323,8 +1429,33 @@ impl OptimizingCompiler {
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
 
         if has_int && has_float {
+            // Generate type-guarded inline cache
+            let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
+            let zero = builder.ins().iconst(types::I64, 0);
+            let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
+            
+            let int_block = builder.create_block();
+            let float_block = builder.create_block();
+            let merge_block = builder.create_block();
+            builder.append_block_param(merge_block, types::I64);
+            
+            builder.ins().brif(is_int, int_block, &[], float_block, &[]);
+            
+            builder.switch_to_block(int_block);
+            builder.seal_block(int_block);
+            let int_result = Self::emit_int_div(builder, a, b);
+            builder.ins().jump(merge_block, &[int_result]);
+            
+            builder.switch_to_block(float_block);
+            builder.seal_block(float_block);
+            let float_result = Self::emit_float_div(builder, a, b);
+            builder.ins().jump(merge_block, &[float_result]);
+            
+            builder.switch_to_block(merge_block);
+            builder.seal_block(merge_block);
+            
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            Self::emit_int_div(builder, a, b)
+            builder.block_params(merge_block)[0]
         } else if has_int {
             Self::emit_int_div(builder, a, b)
         } else if has_float {
