@@ -188,37 +188,37 @@ This implementation plan creates a comprehensive benchmarking framework in Rust 
 - [x] 11. Checkpoint - Ensure all ReportGenerator tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 12. Implement Benchmark Suites
-  - [-] 12.1 Implement RuntimeSuite micro-benchmarks
+- [x] 12. Implement Benchmark Suites
+  - [x] 12.1 Implement RuntimeSuite micro-benchmarks
     - Integer arithmetic, string operations, list operations, dict operations
     - Create equivalent Python code for CPython and DX-Py
     - _Requirements: 2.1_
 
-  - [ ] 12.2 Implement RuntimeSuite macro-benchmarks
+  - [x] 12.2 Implement RuntimeSuite macro-benchmarks
     - JSON parsing, file I/O, HTTP handling
     - Use realistic data sizes
     - _Requirements: 2.2_
 
-  - [ ] 12.3 Implement RuntimeSuite startup and memory benchmarks
+  - [x] 12.3 Implement RuntimeSuite startup and memory benchmarks
     - Cold startup time measurement
     - Memory usage tracking
     - _Requirements: 2.4, 2.5_
 
-  - [ ] 12.4 Implement PackageSuite benchmarks
+  - [x] 12.4 Implement PackageSuite benchmarks
     - Dependency resolution (small, medium, large)
     - Installation (cold/warm cache)
     - Lock file generation, venv creation
     - _Requirements: 3.1, 3.2, 3.3, 3.5_
 
-  - [ ] 12.5 Implement PackageSuite real-world benchmarks
+  - [x] 12.5 Implement PackageSuite real-world benchmarks
     - Flask, Django, requests, numpy projects
     - _Requirements: 3.6_
 
-  - [ ] 12.6 Implement TestRunnerSuite discovery benchmarks
+  - [x] 12.6 Implement TestRunnerSuite discovery benchmarks
     - Discovery for 10, 100, 1000 tests
     - _Requirements: 4.1_
 
-  - [ ] 12.7 Implement TestRunnerSuite execution benchmarks
+  - [x] 12.7 Implement TestRunnerSuite execution benchmarks
     - Simple, fixtures, parametrized, async tests
     - Parallel execution where supported
     - _Requirements: 4.2, 4.4, 4.5, 4.6, 4.7_

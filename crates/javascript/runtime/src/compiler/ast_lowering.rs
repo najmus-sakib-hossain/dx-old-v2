@@ -16,6 +16,8 @@ use std::collections::HashMap;
 pub struct AstLowering<'a> {
     /// Source code
     source: &'a str,
+    /// Filename (for determining source type)
+    filename: &'a str,
     /// All lowered functions
     functions: Vec<TypedFunction>,
     /// Global variables
@@ -30,9 +32,10 @@ pub struct AstLowering<'a> {
 }
 
 impl<'a> AstLowering<'a> {
-    pub fn new(source: &'a str) -> Self {
+    pub fn new(source: &'a str, filename: &'a str) -> Self {
         Self {
             source,
+            filename,
             functions: Vec::new(),
             globals: Vec::new(),
             type_layouts: HashMap::new(),
@@ -64,9 +67,9 @@ impl<'a> AstLowering<'a> {
     }
 
     fn lower_source(&mut self, builder: FunctionBuilder) -> DxResult<FunctionBuilder> {
-        // Parse source with OXC
+        // Parse source with OXC - use filename to determine source type (JS vs TS)
         let allocator = Allocator::default();
-        let source_type = SourceType::default();
+        let source_type = SourceType::from_path(self.filename).unwrap_or_default();
         let parser_result = Parser::new(&allocator, self.source, source_type).parse();
 
         if !parser_result.errors.is_empty() {
@@ -118,6 +121,6 @@ impl<'a> AstLowering<'a> {
 
 /// Lower parsed AST to MIR
 pub fn lower_ast_to_mir(source: &str, ast: &ParsedAST) -> DxResult<TypedMIR> {
-    let mut lowering = AstLowering::new(source);
+    let mut lowering = AstLowering::new(source, &ast.filename);
     lowering.lower(ast)
 }
