@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-converter"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "bincode 2.0.1",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-integration-tests"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dx-pkg-cache",
  "dx-pkg-core",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-layout"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bytemuck",
  "dirs",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-npm"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -957,7 +957,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-registry-server"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "bincode 2.0.1",
@@ -990,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-security"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "dx-pkg-core",
@@ -1023,7 +1023,7 @@ dependencies = [
 
 [[package]]
 name = "dx-pkg-vite-plugin"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "dx-pkg-core",
  "dx-pkg-resolve",

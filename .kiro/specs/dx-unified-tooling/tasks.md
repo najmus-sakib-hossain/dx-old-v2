@@ -143,91 +143,98 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
 - [x] 7. Checkpoint - Ensure driven CLI tests pass
   - All driven module tests pass (hooks, steering, property tests)
 
-- [ ] 8. Enhance Generator CLI with trigger system
-  - [ ] 8.1 Implement trigger pattern configuration
+- [x] 8. Enhance Generator CLI with trigger system
+  - [x] 8.1 Implement trigger pattern configuration
     - Load trigger patterns from dx.toml
     - Support regex patterns with capture groups
     - _Requirements: 6.2_
-  - [ ] 8.2 Implement trigger pattern matcher
+  - [x] 8.2 Implement trigger pattern matcher
     - SIMD-accelerated pattern scanning
     - Extract parameters from matches
     - _Requirements: 6.1, 6.3_
-  - [ ] 8.3 Write property test for trigger pattern matching
+  - [x] 8.3 Write property test for trigger pattern matching
     - **Property 6: Trigger Pattern Matching**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
-  - [ ] 8.4 Implement file-based triggers
+    - Tests: `prop_events_within_window_single_trigger`, `prop_events_outside_window_separate_triggers`, `prop_different_paths_independent`, `prop_coalesced_count_correct`, `prop_pending_count_bounded`
+  - [x] 8.4 Implement file-based triggers
     - Watch for file creation matching patterns
     - Auto-generate from schema files
     - _Requirements: 6.4, 6.5_
-  - [ ] 8.5 Implement protected region preservation
+  - [x] 8.5 Implement protected region preservation
     - Parse `// @dx:preserve` markers
     - Preserve content during regeneration
     - _Requirements: 6.7_
-  - [ ] 8.6 Write property test for protected region preservation
+  - [x] 8.6 Write property test for protected region preservation
     - **Property 7: Protected Region Preservation**
     - **Validates: Requirements 6.7**
-  - [ ] 8.7 Write property test for template generation determinism
+    - Tests: `prop_protected_regions_parsed`, `prop_merge_preserves_content`, `prop_multiple_regions_preserved`, `prop_no_regions_unchanged`
+  - [x] 8.7 Write property test for template generation determinism
     - **Property 5: Template Generation Determinism**
     - **Validates: Requirements 5.1, 5.2**
+    - Tests: `prop_compilation_deterministic`, `prop_compile_render_equivalence`, `prop_compile_serialize_deserialize`
 
-- [ ] 9. Implement DCP CLI commands
-  - [ ] 9.1 Implement `dx dcp serve` command
+- [x] 9. Implement DCP CLI commands
+  - [x] 9.1 Implement `dx dcp serve` command
     - Start DCP server on specified port
     - Support hybrid mode with MCP
     - _Requirements: 7.1, 7.7_
-  - [ ] 9.2 Implement `dx dcp convert` command
+  - [x] 9.2 Implement `dx dcp convert` command
     - Convert MCP schemas to DCP format
     - _Requirements: 7.2_
-  - [ ] 9.3 Implement `dx dcp info` command
+  - [x] 9.3 Implement `dx dcp info` command
     - Display protocol information
     - Show capabilities
     - _Requirements: 7.3_
-  - [ ] 9.4 Implement `dx dcp validate` command
+  - [x] 9.4 Implement `dx dcp validate` command
     - Validate DCP messages
     - Provide detailed error information
     - _Requirements: 7.4_
-  - [ ] 9.5 Write property test for DCP message validation
+  - [x] 9.5 Write property test for DCP message validation
     - **Property 9: DCP Message Validation**
     - **Validates: Requirements 7.4**
-  - [ ] 9.6 Implement `dx dcp bench` command
+    - Tests: `prop_message_parsing_correctness`, `prop_schema_complete_validation`, `prop_schema_enum_validation`, `prop_schema_required_validation`
+  - [x] 9.6 Implement `dx dcp bench` command
     - Run performance benchmarks
     - Compare DCP vs MCP
     - _Requirements: 7.5_
-  - [ ] 9.7 Write property test for MCP compatibility
+  - [x] 9.7 Write property test for MCP compatibility
     - **Property 8: MCP Compatibility**
     - **Validates: Requirements 7.6, 7.7**
+    - Tests: `prop_request_round_trip`, `prop_success_response_round_trip`, `prop_error_response_round_trip`, `prop_params_translation_preserves_content`, `prop_tool_name_resolution_bidirectional`
 
-- [ ] 10. Implement DCP tool management
-  - [ ] 10.1 Implement `dx dcp tools list` command
+- [x] 10. Implement DCP tool management
+  - [x] 10.1 Implement `dx dcp tools list` command
     - Display registered tools with capabilities
     - _Requirements: 8.1_
-  - [ ] 10.2 Implement `dx dcp tools register` command
+  - [x] 10.2 Implement `dx dcp tools register` command
     - Register tool from schema
     - Validate schema
     - _Requirements: 8.2_
-  - [ ] 10.3 Implement `dx dcp tools invoke` command
+  - [x] 10.3 Implement `dx dcp tools invoke` command
     - Zero-copy tool invocation
     - O(1) dispatch via binary trie
     - _Requirements: 8.3, 7.8_
-  - [ ] 10.4 Implement `dx dcp tools sign` command
+  - [x] 10.4 Implement `dx dcp tools sign` command
     - Sign tool definitions with Ed25519
     - _Requirements: 8.4_
-  - [ ] 10.5 Implement capability manifests
+  - [x] 10.5 Implement capability manifests
     - Bitset-based permission control
     - _Requirements: 8.5_
-  - [ ] 10.6 Implement replay protection
+  - [x] 10.6 Implement replay protection
     - Nonce-based validation
     - Timestamp expiration
     - _Requirements: 8.6_
-  - [ ] 10.7 Write property test for DCP security
+  - [x] 10.7 Write property test for DCP security
     - **Property 10: DCP Security**
     - **Validates: Requirements 8.4, 8.5, 8.6**
-  - [ ] 10.8 Implement lock-free streaming
+    - Tests: `prop_nonce_reuse_rejected`, `prop_expired_timestamp_rejected`, `prop_valid_timestamp_accepted`, `prop_tool_def_signature_valid`, `prop_tool_def_tamper_detection`, `prop_invocation_signature_valid`, `prop_invocation_tamper_detection`
+  - [x] 10.8 Implement lock-free streaming
     - Ring buffer with backpressure
     - _Requirements: 8.7_
+    - Tests: `prop_ring_buffer_integrity`, `prop_ring_buffer_wrap_around`, `prop_stream_backpressure`
 
-- [ ] 11. Checkpoint - Ensure all CLI tests pass
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 11. Checkpoint - Ensure all CLI tests pass
+  - All driven, generator, and DCP property tests pass (467+ tests total)
 
 - [ ] 12. Implement VS Code Extension - Driven Panel
   - [ ] 12.1 Create Driven panel provider
