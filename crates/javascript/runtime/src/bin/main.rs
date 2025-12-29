@@ -239,7 +239,31 @@ fn run_repl() -> ExitCode {
                             // Might be incomplete, continue reading
                             continue;
                         }
-                        eprintln!("Error: {}", e);
+                        // Use the new error formatting for REPL errors
+                        let error_output = match &e {
+                            dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                                let exception = dx_js_runtime::syntax_error_with_snippet(
+                                    message,
+                                    source,
+                                    &format!("repl:{}", line_count),
+                                    *line as u32,
+                                    *column as u32,
+                                );
+                                dx_js_runtime::format_error_for_cli(&exception)
+                            }
+                            dx_js_runtime::DxError::TypeError { message } => {
+                                let exception = dx_js_runtime::JsException::type_error(message);
+                                dx_js_runtime::format_error_for_cli(&exception)
+                            }
+                            dx_js_runtime::DxError::ReferenceError { name } => {
+                                let exception = dx_js_runtime::JsException::reference_error(
+                                    format!("{} is not defined", name)
+                                );
+                                dx_js_runtime::format_error_for_cli(&exception)
+                            }
+                            _ => format!("Error: {}", e),
+                        };
+                        eprint!("{}", error_output);
                     }
                 }
             }
@@ -338,7 +362,45 @@ fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
-                    eprintln!("Runtime error: {}", e);
+                    // Use the new error formatting system
+                    // Try to create a JsException with source context if possible
+                    let error_output = match &e {
+                        dx_js_runtime::DxError::ParseErrorWithLocation { file, line, column, message } => {
+                            let exception = dx_js_runtime::syntax_error_with_snippet(
+                                message,
+                                source,
+                                file,
+                                *line as u32,
+                                *column as u32,
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                            let exception = dx_js_runtime::syntax_error_with_snippet(
+                                message,
+                                source,
+                                filename,
+                                *line as u32,
+                                *column as u32,
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::TypeError { message } => {
+                            let exception = dx_js_runtime::JsException::type_error(message);
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::ReferenceError { name } => {
+                            let exception = dx_js_runtime::JsException::reference_error(
+                                format!("{} is not defined", name)
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        _ => {
+                            // For other errors, use the default display
+                            format!("Error: {}", e)
+                        }
+                    };
+                    eprint!("{}", error_output);
                     ExitCode::from(1)
                 }
             }
@@ -395,7 +457,41 @@ fn run_with_debugger(
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
-                    eprintln!("Runtime error: {}", e);
+                    // Use the new error formatting system
+                    let error_output = match &e {
+                        dx_js_runtime::DxError::ParseErrorWithLocation { file, line, column, message } => {
+                            let exception = dx_js_runtime::syntax_error_with_snippet(
+                                message,
+                                source,
+                                file,
+                                *line as u32,
+                                *column as u32,
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                            let exception = dx_js_runtime::syntax_error_with_snippet(
+                                message,
+                                source,
+                                filename,
+                                *line as u32,
+                                *column as u32,
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::TypeError { message } => {
+                            let exception = dx_js_runtime::JsException::type_error(message);
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        dx_js_runtime::DxError::ReferenceError { name } => {
+                            let exception = dx_js_runtime::JsException::reference_error(
+                                format!("{} is not defined", name)
+                            );
+                            dx_js_runtime::format_error_for_cli(&exception)
+                        }
+                        _ => format!("Error: {}", e),
+                    };
+                    eprint!("{}", error_output);
                     ExitCode::from(1)
                 }
             }

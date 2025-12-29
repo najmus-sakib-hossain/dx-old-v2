@@ -23,17 +23,17 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Implement line number table generation
     - _Requirements: 1.3_
 
-  - [-] 1.4 Implement AST-to-bytecode compilation for expressions
+  - [x] 1.4 Implement AST-to-bytecode compilation for expressions
     - Compile literals, names, binary ops, unary ops, comparisons
     - Compile attribute access, subscript, call expressions
     - Compile list/dict/set/tuple comprehensions
     - _Requirements: 1.3, 1.4_
 
-  - [ ] 1.5 Write property test for expression compilation
+  - [x] 1.5 Write property test for expression compilation
     - **Property 1: Compilation Round-Trip** - expressions produce correct results
     - **Validates: Requirements 1.3, 1.4**
 
-  - [ ] 1.6 Implement AST-to-bytecode compilation for statements
+  - [x] 1.6 Implement AST-to-bytecode compilation for statements
     - Compile if/elif/else, while, for loops
     - Compile try/except/finally, with statements
     - Compile function definitions, class definitions

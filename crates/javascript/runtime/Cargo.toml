@@ -74,6 +74,9 @@ wgpu = { version = "24", optional = true }
 thiserror = "2.0"
 anyhow = "1.0"
 
+# Console output (colored errors)
+console = "0.15"
+
 # Utilities
 num_cpus = "1.16"
 hex = "0.4"

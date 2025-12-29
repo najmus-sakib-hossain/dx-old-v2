@@ -79,7 +79,8 @@ impl BytecodeEmitter {
     }
 
     /// Set the current line number for subsequent instructions
-    pub fn set_line(&mut self, line: u32) {
+    pub fn set_line(&mut self, line: usize) {
+        let line = line as u32;
         if line != self.current_line {
             self.line_table.push((self.code.len() as u32, line));
             self.current_line = line;

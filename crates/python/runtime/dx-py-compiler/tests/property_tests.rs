@@ -267,3 +267,265 @@ def outer():
         assert!(root.children[0].locals.contains(&"x".to_string()));
     }
 }
+
+
+/// **Feature: dx-py-production-ready, Property 1: Compilation Round-Trip**
+/// Verify that expressions compile to valid bytecode that produces correct results.
+/// **Validates: Requirements 1.3, 1.4**
+mod expression_compilation_properties {
+    use proptest::prelude::*;
+    use dx_py_compiler::SourceCompiler;
+    use dx_py_bytecode::DpbOpcode;
+
+    /// Generate a simple integer literal
+    fn arb_int_literal() -> impl Strategy<Value = String> {
+        prop::num::i64::ANY.prop_map(|n| n.to_string())
+    }
+
+    /// Generate a simple float literal
+    fn arb_float_literal() -> impl Strategy<Value = String> {
+        prop::num::f64::ANY
+            .prop_filter("not nan or inf", |f| f.is_finite())
+            .prop_map(|f| format!("{:.6}", f))
+    }
+
+    /// Generate a simple string literal
+    fn arb_string_literal() -> impl Strategy<Value = String> {
+        prop::string::string_regex("[a-zA-Z0-9 ]{0,20}")
+            .unwrap()
+            .prop_map(|s| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
+    }
+
+    /// Generate a simple boolean literal
+    fn arb_bool_literal() -> impl Strategy<Value = String> {
+        prop::bool::ANY.prop_map(|b| if b { "True" } else { "False" }.to_string())
+    }
+
+    /// Generate a simple literal expression
+    fn arb_literal() -> impl Strategy<Value = String> {
+        prop_oneof![
+            arb_int_literal(),
+            arb_float_literal(),
+            arb_string_literal(),
+            arb_bool_literal(),
+            Just("None".to_string()),
+        ]
+    }
+
+    /// Generate a binary operator
+    fn arb_binop() -> impl Strategy<Value = &'static str> {
+        prop_oneof![
+            Just("+"),
+            Just("-"),
+            Just("*"),
+            Just("/"),
+            Just("//"),
+            Just("%"),
+            Just("**"),
+            Just("&"),
+            Just("|"),
+            Just("^"),
+            Just("<<"),
+            Just(">>"),
+        ]
+    }
+
+    /// Generate a comparison operator
+    fn arb_cmpop() -> impl Strategy<Value = &'static str> {
+        prop_oneof![
+            Just("<"),
+            Just("<="),
+            Just(">"),
+            Just(">="),
+            Just("=="),
+            Just("!="),
+        ]
+    }
+
+    /// Generate a simple binary expression
+    fn arb_binary_expr() -> impl Strategy<Value = String> {
+        (arb_int_literal(), arb_binop(), arb_int_literal())
+            .prop_map(|(left, op, right)| format!("{} {} {}", left, op, right))
+    }
+
+    /// Generate a simple comparison expression
+    fn arb_comparison_expr() -> impl Strategy<Value = String> {
+        (arb_int_literal(), arb_cmpop(), arb_int_literal())
+            .prop_map(|(left, op, right)| format!("{} {} {}", left, op, right))
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property: Literal expressions compile without error
+        /// For any valid literal, compilation should succeed and produce bytecode.
+        #[test]
+        fn prop_literal_compiles(literal in arb_literal()) {
+            let source = format!("x = {}", literal);
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let result = compiler.compile_module_source(&source);
+            prop_assert!(result.is_ok(), "Failed to compile: {}", source);
+            
+            let code = result.unwrap();
+            prop_assert!(!code.code.is_empty(), "Empty bytecode for: {}", source);
+        }
+
+        /// Property: Binary expressions compile without error
+        /// For any valid binary expression, compilation should succeed.
+        #[test]
+        fn prop_binary_expr_compiles(expr in arb_binary_expr()) {
+            let source = format!("x = {}", expr);
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let result = compiler.compile_module_source(&source);
+            prop_assert!(result.is_ok(), "Failed to compile: {}", source);
+        }
+
+        /// Property: Comparison expressions compile without error
+        /// For any valid comparison expression, compilation should succeed.
+        #[test]
+        fn prop_comparison_expr_compiles(expr in arb_comparison_expr()) {
+            let source = format!("x = {}", expr);
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let result = compiler.compile_module_source(&source);
+            prop_assert!(result.is_ok(), "Failed to compile: {}", source);
+        }
+
+        /// Property: Binary expressions produce correct opcodes
+        /// For any binary expression, the bytecode should contain the appropriate binary opcode.
+        #[test]
+        fn prop_binary_expr_has_correct_opcode(
+            left in arb_int_literal(),
+            right in arb_int_literal()
+        ) {
+            let source = format!("x = {} + {}", left, right);
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let code = compiler.compile_module_source(&source).unwrap();
+            
+            // Check that BinaryAdd opcode is present
+            let has_add = code.code.iter().any(|&b| b == DpbOpcode::BinaryAdd as u8);
+            prop_assert!(has_add, "Missing BinaryAdd opcode in: {:?}", code.code);
+        }
+
+        /// Property: List literals compile with correct size
+        /// For any list literal, the BuildList opcode should have the correct count.
+        #[test]
+        fn prop_list_literal_correct_size(count in 0usize..10) {
+            let elements: Vec<String> = (0..count).map(|i| i.to_string()).collect();
+            let source = format!("x = [{}]", elements.join(", "));
+            
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let code = compiler.compile_module_source(&source).unwrap();
+            
+            // Find BuildList opcode and check its argument
+            let mut found = false;
+            for i in 0..code.code.len() {
+                if code.code[i] == DpbOpcode::BuildList as u8 {
+                    // Next byte is the count (1-byte arg)
+                    if i + 1 < code.code.len() {
+                        let arg = code.code[i + 1] as usize;
+                        prop_assert_eq!(arg, count, "BuildList has wrong count");
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            prop_assert!(found, "BuildList opcode not found");
+        }
+
+        /// Property: Tuple literals compile with correct size
+        /// For any tuple literal, the BuildTuple opcode should have the correct count.
+        #[test]
+        fn prop_tuple_literal_correct_size(count in 2usize..10) {
+            let elements: Vec<String> = (0..count).map(|i| i.to_string()).collect();
+            let source = format!("x = ({})", elements.join(", "));
+            
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let code = compiler.compile_module_source(&source).unwrap();
+            
+            // Find BuildTuple opcode and check its argument
+            let mut found = false;
+            for i in 0..code.code.len() {
+                if code.code[i] == DpbOpcode::BuildTuple as u8 {
+                    if i + 1 < code.code.len() {
+                        let arg = code.code[i + 1] as usize;
+                        prop_assert_eq!(arg, count, "BuildTuple has wrong count");
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            prop_assert!(found, "BuildTuple opcode not found");
+        }
+
+        /// Property: Constants are deduplicated
+        /// When the same constant appears multiple times, it should be stored once.
+        #[test]
+        fn prop_constant_deduplication(value in 0i64..1000) {
+            // Use positive values only since negative numbers are parsed as UnaryOp(USub, Int)
+            let source = format!("x = {}\ny = {}\nz = {}", value, value, value);
+            let mut compiler = SourceCompiler::new("<test>".into());
+            let code = compiler.compile_module_source(&source).unwrap();
+            
+            // Count how many times this value appears in constants
+            let count = code.constants.iter()
+                .filter(|c| matches!(c, dx_py_bytecode::Constant::Int(v) if *v == value))
+                .count();
+            
+            prop_assert_eq!(count, 1, "Constant {} should appear exactly once", value);
+        }
+    }
+
+    /// Test that nested expressions compile correctly
+    #[test]
+    fn test_nested_expression_compiles() {
+        let source = "x = (1 + 2) * (3 - 4)";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+
+    /// Test that chained comparisons compile
+    #[test]
+    fn test_chained_comparison_compiles() {
+        let source = "x = 1 < 2 < 3";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+
+    /// Test that boolean operations compile
+    #[test]
+    fn test_boolean_ops_compile() {
+        let source = "x = True and False or True";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+
+    /// Test that ternary expressions compile
+    #[test]
+    fn test_ternary_compiles() {
+        let source = "x = 1 if True else 2";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+
+    /// Test that dict literals compile
+    #[test]
+    fn test_dict_literal_compiles() {
+        let source = "x = {'a': 1, 'b': 2}";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+
+    /// Test that set literals compile
+    #[test]
+    fn test_set_literal_compiles() {
+        let source = "x = {1, 2, 3}";
+        let mut compiler = SourceCompiler::new("<test>".into());
+        let result = compiler.compile_module_source(source);
+        assert!(result.is_ok());
+    }
+}

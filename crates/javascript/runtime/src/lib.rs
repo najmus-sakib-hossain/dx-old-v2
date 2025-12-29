@@ -42,13 +42,20 @@ pub mod workers;
 pub mod zero_copy;
 
 pub use compiler::{CompiledModule, Compiler, CompilerConfig};
+pub use compiler::{
+    set_structured_exception, get_structured_exception, clear_structured_exception,
+    throw_type_error, throw_reference_error, throw_range_error,
+};
 pub use error::{
     DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, 
-    ErrorFormatter, DefaultErrorFormatter, SourceMapEntry, ModuleSourceMap,
+    ErrorFormatter, DefaultErrorFormatter, ConsoleErrorFormatter, SourceMapEntry, ModuleSourceMap,
     CallFrame, push_call_frame, pop_call_frame, capture_stack_trace, capture_stack_trace_limited,
     create_exception_with_stack, type_error_with_stack, reference_error_with_stack,
     range_error_with_stack, syntax_error_with_stack, register_source_map, get_source_map,
     call_stack_depth, clear_call_stack,
+    // CLI helpers
+    format_error_for_cli, format_error_plain, print_error,
+    create_error_with_snippet, syntax_error_with_snippet, type_error_with_snippet, reference_error_with_snippet,
 };
 pub use runtime::{Runtime, RuntimeConfig};
 pub use snapshot::ImmortalCache;

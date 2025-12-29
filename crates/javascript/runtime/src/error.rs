@@ -496,6 +496,269 @@ impl ErrorFormatter for DefaultErrorFormatter {
     }
 }
 
+/// Console-based error formatter using the `console` crate for cross-platform colored output
+/// 
+/// This formatter provides better terminal compatibility than raw ANSI codes,
+/// automatically detecting terminal capabilities and falling back gracefully.
+#[derive(Debug, Default)]
+pub struct ConsoleErrorFormatter {
+    /// Whether to use colors (auto-detected if None)
+    force_colors: Option<bool>,
+}
+
+impl ConsoleErrorFormatter {
+    /// Create a new console error formatter with auto-detected color support
+    pub fn new() -> Self {
+        Self { force_colors: None }
+    }
+
+    /// Create a formatter with forced color setting
+    pub fn with_colors(enabled: bool) -> Self {
+        Self { force_colors: Some(enabled) }
+    }
+
+    /// Check if colors should be used
+    fn use_colors(&self) -> bool {
+        match self.force_colors {
+            Some(forced) => forced,
+            None => {
+                // Auto-detect: use console crate's detection
+                console::Term::stderr().features().colors_supported()
+            }
+        }
+    }
+
+    /// Format a code snippet with syntax highlighting
+    fn format_snippet(&self, snippet: &CodeSnippet, use_colors: bool) -> String {
+        let mut output = String::new();
+        let max_line_num = snippet.lines.iter().map(|(n, _)| *n).max().unwrap_or(0);
+        let line_num_width = max_line_num.to_string().len().max(4);
+
+        for (line_num, content) in &snippet.lines {
+            if *line_num == snippet.error_line {
+                if use_colors {
+                    // Error line with red marker
+                    let style = console::Style::new().red().bold();
+                    let dim = console::Style::new().dim();
+                    output.push_str(&format!(
+                        "{} {:>width$} {} {}\n",
+                        style.apply_to(">"),
+                        line_num,
+                        dim.apply_to("|"),
+                        content,
+                        width = line_num_width
+                    ));
+                    // Error indicator
+                    let (start, end) = snippet.highlight_range;
+                    let padding = " ".repeat(line_num_width + 4 + start.saturating_sub(1) as usize);
+                    let indicator = "^".repeat((end - start).max(1) as usize);
+                    output.push_str(&format!("{}{}\n", padding, style.apply_to(indicator)));
+                } else {
+                    output.push_str(&format!(
+                        "> {:>width$} | {}\n",
+                        line_num,
+                        content,
+                        width = line_num_width
+                    ));
+                    let (start, end) = snippet.highlight_range;
+                    let padding = " ".repeat(line_num_width + 4 + start.saturating_sub(1) as usize);
+                    let indicator = "^".repeat((end - start).max(1) as usize);
+                    output.push_str(&format!("{}{}\n", padding, indicator));
+                }
+            } else {
+                if use_colors {
+                    let dim = console::Style::new().dim();
+                    output.push_str(&format!(
+                        "  {:>width$} {} {}\n",
+                        line_num,
+                        dim.apply_to("|"),
+                        content,
+                        width = line_num_width
+                    ));
+                } else {
+                    output.push_str(&format!(
+                        "  {:>width$} | {}\n",
+                        line_num,
+                        content,
+                        width = line_num_width
+                    ));
+                }
+            }
+        }
+
+        output
+    }
+}
+
+impl ErrorFormatter for ConsoleErrorFormatter {
+    fn format(&self, error: &JsException) -> String {
+        let mut output = String::new();
+
+        // Error header
+        output.push_str(&format!("{}: {}\n", error.error_type, error.message));
+
+        // Type info for type errors
+        if let (Some(expected), Some(received)) = (&error.expected_type, &error.received_type) {
+            output.push_str(&format!("  Expected: {}\n  Received: {}\n", expected, received));
+        }
+
+        // Location
+        if let Some(loc) = &error.location {
+            output.push_str(&format!("\n  at {}\n", loc));
+        }
+
+        // Code snippet
+        if let Some(snippet) = &error.snippet {
+            output.push_str("\n");
+            output.push_str(&self.format_snippet(snippet, false));
+        }
+
+        // Stack trace
+        if !error.stack.is_empty() {
+            output.push_str("\nStack trace:\n");
+            output.push_str(&error.format_stack_trace());
+            output.push('\n');
+        }
+
+        output
+    }
+
+    fn format_colored(&self, error: &JsException) -> String {
+        let use_colors = self.use_colors();
+        
+        if !use_colors {
+            return self.format(error);
+        }
+
+        let mut output = String::new();
+        
+        // Styles
+        let error_style = console::Style::new().red().bold();
+        let label_style = console::Style::new().yellow();
+        let location_style = console::Style::new().cyan();
+        let dim_style = console::Style::new().dim();
+
+        // Error header in red bold
+        output.push_str(&format!(
+            "{}: {}\n",
+            error_style.apply_to(&error.error_type),
+            error_style.apply_to(&error.message)
+        ));
+
+        // Type info in yellow
+        if let (Some(expected), Some(received)) = (&error.expected_type, &error.received_type) {
+            output.push_str(&format!(
+                "  {}: {}\n  {}: {}\n",
+                label_style.apply_to("Expected"),
+                expected,
+                label_style.apply_to("Received"),
+                received
+            ));
+        }
+
+        // Location in cyan
+        if let Some(loc) = &error.location {
+            output.push_str(&format!(
+                "\n  {} {}\n",
+                location_style.apply_to("at"),
+                location_style.apply_to(loc)
+            ));
+        }
+
+        // Code snippet with highlighting
+        if let Some(snippet) = &error.snippet {
+            output.push_str("\n");
+            output.push_str(&self.format_snippet(snippet, true));
+        }
+
+        // Stack trace in dim
+        if !error.stack.is_empty() {
+            output.push_str(&format!("\n{}\n", dim_style.apply_to("Stack trace:")));
+            for frame in &error.stack {
+                output.push_str(&format!("{}\n", dim_style.apply_to(frame.format_v8_style())));
+            }
+        }
+
+        output
+    }
+}
+
+// ============================================================================
+// CLI Error Formatting Helpers
+// ============================================================================
+
+/// Format a JsException for CLI output with automatic color detection
+/// 
+/// This is the recommended way to display errors in CLI applications.
+/// It automatically detects terminal capabilities and uses colors when available.
+pub fn format_error_for_cli(error: &JsException) -> String {
+    let formatter = ConsoleErrorFormatter::new();
+    formatter.format_colored(error)
+}
+
+/// Format a JsException for CLI output without colors
+pub fn format_error_plain(error: &JsException) -> String {
+    let formatter = ConsoleErrorFormatter::new();
+    formatter.format(error)
+}
+
+/// Print a JsException to stderr with automatic color detection
+pub fn print_error(error: &JsException) {
+    let formatted = format_error_for_cli(error);
+    eprint!("{}", formatted);
+}
+
+/// Create a JsException from source code with a code snippet
+/// 
+/// This is a convenience function for creating errors with full context.
+pub fn create_error_with_snippet(
+    error_type: JsErrorType,
+    message: impl Into<String>,
+    source: &str,
+    file: impl Into<String>,
+    line: u32,
+    column: u32,
+) -> JsException {
+    let file_str = file.into();
+    let snippet = CodeSnippet::from_source(source, line, column, 2);
+    
+    JsException::with_location(error_type, message, &file_str, line, column)
+        .with_snippet(snippet)
+}
+
+/// Create a syntax error with code snippet from source
+pub fn syntax_error_with_snippet(
+    message: impl Into<String>,
+    source: &str,
+    file: impl Into<String>,
+    line: u32,
+    column: u32,
+) -> JsException {
+    create_error_with_snippet(JsErrorType::SyntaxError, message, source, file, line, column)
+}
+
+/// Create a type error with code snippet from source
+pub fn type_error_with_snippet(
+    message: impl Into<String>,
+    source: &str,
+    file: impl Into<String>,
+    line: u32,
+    column: u32,
+) -> JsException {
+    create_error_with_snippet(JsErrorType::TypeError, message, source, file, line, column)
+}
+
+/// Create a reference error with code snippet from source
+pub fn reference_error_with_snippet(
+    message: impl Into<String>,
+    source: &str,
+    file: impl Into<String>,
+    line: u32,
+    column: u32,
+) -> JsException {
+    create_error_with_snippet(JsErrorType::ReferenceError, message, source, file, line, column)
+}
+
 // ============================================================================
 // Stack Unwinding for JIT-compiled Code
 // ============================================================================
@@ -1227,6 +1490,153 @@ mod tests {
     }
 
     // ========================================================================
+    // ConsoleErrorFormatter Tests
+    // ========================================================================
+
+    #[test]
+    fn test_console_error_formatter_new() {
+        let formatter = ConsoleErrorFormatter::new();
+        // Should auto-detect colors
+        let err = JsException::type_error("test error");
+        let output = formatter.format(&err);
+        assert!(output.contains("TypeError"));
+        assert!(output.contains("test error"));
+    }
+
+    #[test]
+    fn test_console_error_formatter_with_colors_disabled() {
+        let formatter = ConsoleErrorFormatter::with_colors(false);
+        let err = JsException::with_location(
+            JsErrorType::SyntaxError,
+            "Unexpected token",
+            "test.js",
+            5,
+            10,
+        );
+        
+        let output = formatter.format_colored(&err);
+        // Should not contain ANSI escape codes when colors are disabled
+        assert!(!output.contains("\x1b["));
+        assert!(output.contains("SyntaxError"));
+        assert!(output.contains("Unexpected token"));
+    }
+
+    #[test]
+    fn test_console_error_formatter_with_snippet() {
+        let formatter = ConsoleErrorFormatter::with_colors(false);
+        let source = "function foo() {\n  let x = 1;\n  return x + y;\n}\n";
+        let snippet = CodeSnippet::from_source(source, 3, 14, 1);
+        
+        let err = JsException::with_location(
+            JsErrorType::ReferenceError,
+            "y is not defined",
+            "test.js",
+            3,
+            14,
+        ).with_snippet(snippet);
+        
+        let output = formatter.format(&err);
+        assert!(output.contains("ReferenceError"));
+        assert!(output.contains("y is not defined"));
+        assert!(output.contains(">")); // Error line marker
+        assert!(output.contains("^")); // Error indicator
+    }
+
+    #[test]
+    fn test_console_error_formatter_with_stack() {
+        let formatter = ConsoleErrorFormatter::with_colors(false);
+        let mut err = JsException::type_error("undefined is not a function");
+        err.push_frame(StackFrame::new("inner", "utils.js", 10, 5));
+        err.push_frame(StackFrame::new("outer", "main.js", 20, 1));
+        
+        let output = formatter.format(&err);
+        assert!(output.contains("Stack trace:"));
+        assert!(output.contains("at inner (utils.js:10:5)"));
+        assert!(output.contains("at outer (main.js:20:1)"));
+    }
+
+    // ========================================================================
+    // CLI Helper Function Tests
+    // ========================================================================
+
+    #[test]
+    fn test_format_error_plain() {
+        let err = JsException::type_error("test error");
+        let output = format_error_plain(&err);
+        assert!(output.contains("TypeError"));
+        assert!(output.contains("test error"));
+        // Plain format should not have ANSI codes
+        assert!(!output.contains("\x1b["));
+    }
+
+    #[test]
+    fn test_create_error_with_snippet() {
+        let source = "let x = 1;\nlet y = x + z;\n";
+        let err = create_error_with_snippet(
+            JsErrorType::ReferenceError,
+            "z is not defined",
+            source,
+            "test.js",
+            2,
+            13,
+        );
+        
+        assert_eq!(err.error_type, JsErrorType::ReferenceError);
+        assert_eq!(err.message, "z is not defined");
+        assert!(err.location.is_some());
+        assert!(err.snippet.is_some());
+        
+        let loc = err.location.unwrap();
+        assert_eq!(loc.line, 2);
+        assert_eq!(loc.column, 13);
+    }
+
+    #[test]
+    fn test_syntax_error_with_snippet() {
+        let source = "function foo( {\n  return 1;\n}\n";
+        let err = syntax_error_with_snippet(
+            "Expected ')'",
+            source,
+            "test.js",
+            1,
+            14,
+        );
+        
+        assert_eq!(err.error_type, JsErrorType::SyntaxError);
+        assert!(err.snippet.is_some());
+    }
+
+    #[test]
+    fn test_type_error_with_snippet() {
+        let source = "let x = null;\nx.foo();\n";
+        let err = type_error_with_snippet(
+            "Cannot read property 'foo' of null",
+            source,
+            "test.js",
+            2,
+            1,
+        );
+        
+        assert_eq!(err.error_type, JsErrorType::TypeError);
+        assert!(err.snippet.is_some());
+    }
+
+    #[test]
+    fn test_reference_error_with_snippet() {
+        let source = "console.log(undefinedVar);\n";
+        let err = reference_error_with_snippet(
+            "undefinedVar is not defined",
+            source,
+            "test.js",
+            1,
+            13,
+        );
+        
+        assert_eq!(err.error_type, JsErrorType::ReferenceError);
+        assert!(err.snippet.is_some());
+    }
+
+    // ========================================================================
     // Stack Unwinding Tests
     // ========================================================================
 
@@ -1667,6 +2077,77 @@ mod property_tests {
                     prop_assert!(false, "Expected ParseError or ParseErrorWithLocation, got {:?}", err);
                 }
             }
+        }
+
+        /// Feature: production-readiness, Property 2: Stack Trace Accuracy
+        ///
+        /// For any call stack of depth N (where N > 0), when an error is thrown in the
+        /// innermost function, the captured stack trace SHALL contain exactly N frames,
+        /// and each frame SHALL have a valid function_name, file, line, and column.
+        ///
+        /// **Validates: Requirements 1.2**
+        #[test]
+        fn prop_stack_trace_accuracy(
+            stack_depth in 1usize..10,
+            function_names in proptest::collection::vec("[a-z][a-zA-Z0-9_]{0,20}", 1..10),
+            lines in proptest::collection::vec(1u32..1000, 1..10),
+            columns in proptest::collection::vec(1u32..100, 1..10),
+        ) {
+            // Clear any existing stack
+            clear_call_stack();
+            
+            // Limit to actual stack depth
+            let actual_depth = stack_depth.min(function_names.len()).min(lines.len()).min(columns.len());
+            
+            // Push frames onto the stack
+            for i in 0..actual_depth {
+                let frame = CallFrame::new(
+                    &function_names[i],
+                    format!("file{}.js", i),
+                    lines[i],
+                    columns[i],
+                );
+                push_call_frame(frame);
+            }
+            
+            // Capture the stack trace
+            let trace = capture_stack_trace();
+            
+            // Verify the stack trace has the correct number of frames
+            prop_assert_eq!(trace.len(), actual_depth,
+                "Stack trace should have {} frames, got {}", actual_depth, trace.len());
+            
+            // Verify each frame has valid data (in reverse order since capture_stack_trace reverses)
+            for (i, frame) in trace.iter().enumerate() {
+                let original_idx = actual_depth - 1 - i;
+                
+                // Function name should match
+                prop_assert_eq!(&frame.function_name, &function_names[original_idx],
+                    "Frame {} function name mismatch", i);
+                
+                // File should be non-empty
+                prop_assert!(!frame.file.is_empty(),
+                    "Frame {} file should not be empty", i);
+                
+                // Line should be positive
+                prop_assert!(frame.line > 0,
+                    "Frame {} line should be positive, got {}", i, frame.line);
+                
+                // Column should be positive
+                prop_assert!(frame.column > 0,
+                    "Frame {} column should be positive, got {}", i, frame.column);
+                
+                // Line should match what we pushed
+                prop_assert_eq!(frame.line, lines[original_idx],
+                    "Frame {} line mismatch", i);
+                
+                // Column should match what we pushed
+                prop_assert_eq!(frame.column, columns[original_idx],
+                    "Frame {} column mismatch", i);
+            }
+            
+            // Clean up
+            clear_call_stack();
         }
     }
 }

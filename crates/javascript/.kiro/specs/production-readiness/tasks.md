@@ -33,17 +33,17 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Map native addresses to source locations using source maps
     - _Requirements: 1.2_
   
-  - [-] 1.6 Write property test for stack trace accuracy
+  - [x] 1.6 Write property test for stack trace accuracy
     - **Property 2: Stack Trace Accuracy**
     - **Validates: Requirements 1.2**
   
-  - [ ] 1.7 Implement error formatter with code snippets
+  - [x] 1.7 Implement error formatter with code snippets
     - Create `ErrorFormatter` trait and default implementation
     - Add colored output support using `console` crate
     - Generate code snippets with error highlighting
     - _Requirements: 1.1, 1.3_
   
-  - [ ] 1.8 Integrate error handling into runtime
+  - [-] 1.8 Integrate error handling into runtime
     - Replace `f64::NAN` error returns with proper `JsException` propagation
     - Update `builtin_*` functions to capture source locations
     - Add error formatting to CLI output

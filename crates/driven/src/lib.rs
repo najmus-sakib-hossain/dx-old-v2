@@ -59,6 +59,7 @@
 
 // Core modules
 pub mod context;
+pub mod dx_integration;
 pub mod emitter;
 pub mod format;
 pub mod parser;
@@ -94,6 +95,10 @@ pub use fusion::{BinaryCache, FusionModule, HotCache, SpeculativeLoader};
 pub use security::{Capability, CapabilityManifest, Ed25519Signer, IntegrityGuard, Sandbox};
 pub use state::{AtomicSync, DirtyBits, RuleSnapshot, SharedRules, SnapshotManager};
 pub use streaming::{ChunkStreamer, ETagNegotiator, HtipDelivery, XorPatcher};
+
+// Re-export DX integration
+pub use dx_integration::DxSerializable;
+pub use dx_integration::{DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

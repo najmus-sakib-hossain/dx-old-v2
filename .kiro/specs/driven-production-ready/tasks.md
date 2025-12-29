@@ -6,22 +6,22 @@ This implementation plan transforms the `driven` crate into a production-ready A
 
 ## Tasks
 
-- [ ] 1. DX Ecosystem Integration
-  - [ ] 1.1 Add DX Serializer dependency and remove legacy serializers
+- [-] 1. DX Ecosystem Integration
+  - [x] 1.1 Add DX Serializer dependency and remove legacy serializers
     - Update Cargo.toml to add `dx-serializer` dependency
     - Remove `serde_json`, `serde_yaml`, `toml` dependencies (keep serde for derive)
     - _Requirements: 1.1, 1.2_
 
-  - [ ] 1.2 Implement DxSerializable trait for core types
+  - [x] 1.2 Implement DxSerializable trait for core types
     - Create `src/dx_integration/mod.rs` with DxSerializable trait
     - Implement for DrivenConfig, RuleSet, EditorConfig
     - _Requirements: 1.1, 1.4, 1.5_
 
-  - [ ] 1.3 Write property test for DX LLM round-trip
+  - [x] 1.3 Write property test for DX LLM round-trip
     - **Property 1: DX Serializer Round-Trip Consistency**
     - **Validates: Requirements 1.1, 1.2, 1.4, 1.5**
 
-  - [ ] 1.4 Implement DX Machine format for binary rules
+  - [x] 1.4 Implement DX Machine format for binary rules
     - Update `src/format/encoder.rs` to use DX Machine format
     - Update `src/format/decoder.rs` to use DX Machine format
     - _Requirements: 1.2_

@@ -20,6 +20,10 @@ pub use json_import::{value_to_json, JsonLoader};
 use crate::error::DxResult;
 
 pub use codegen::CompiledModule;
+pub use codegen::{
+    set_structured_exception, get_structured_exception, clear_structured_exception,
+    throw_type_error, throw_reference_error, throw_range_error,
+};
 pub use mir::{Type, TypeId, TypedMIR};
 
 /// Compiler configuration

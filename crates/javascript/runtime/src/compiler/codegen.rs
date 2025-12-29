@@ -5,7 +5,10 @@ use crate::compiler::mir::{
     TypedMIR,
 };
 use crate::compiler::OptLevel;
-use crate::error::{DxError, DxResult, ModuleSourceMap, SourceMapEntry};
+use crate::error::{
+    DxError, DxResult, ModuleSourceMap, SourceMapEntry, JsException, JsErrorType,
+    capture_stack_trace,
+};
 use crate::value::Value;
 use cranelift::prelude::*;
 use cranelift_codegen::ir::{FuncRef, TrapCode};
@@ -1147,6 +1150,69 @@ extern "C" fn builtin_set_property_dynamic(object_id: f64, key_hash: f64, value:
 thread_local! {
     static EXCEPTION_HANDLERS: std::cell::RefCell<Vec<ExceptionHandler>> = const { std::cell::RefCell::new(Vec::new()) };
     static CURRENT_EXCEPTION: std::cell::RefCell<f64> = const { std::cell::RefCell::new(f64::NAN) };
+    /// Structured exception storage for proper error reporting
+    static STRUCTURED_EXCEPTION: std::cell::RefCell<Option<JsException>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Store a structured exception for later retrieval
+pub fn set_structured_exception(exception: JsException) {
+    STRUCTURED_EXCEPTION.with(|exc| {
+        *exc.borrow_mut() = Some(exception);
+    });
+}
+
+/// Get the current structured exception if any
+pub fn get_structured_exception() -> Option<JsException> {
+    STRUCTURED_EXCEPTION.with(|exc| exc.borrow().clone())
+}
+
+/// Clear the structured exception
+pub fn clear_structured_exception() {
+    STRUCTURED_EXCEPTION.with(|exc| {
+        *exc.borrow_mut() = None;
+    });
+}
+
+/// Create and store a TypeError with the current stack trace
+pub fn throw_type_error(message: impl Into<String>) {
+    let mut exception = JsException::new(JsErrorType::TypeError, message);
+    exception.stack = capture_stack_trace();
+    if let Some(frame) = exception.stack.first() {
+        exception.location = Some(crate::error::SourceLocation::new(
+            &frame.file,
+            frame.line,
+            frame.column,
+        ));
+    }
+    set_structured_exception(exception);
+}
+
+/// Create and store a ReferenceError with the current stack trace
+pub fn throw_reference_error(message: impl Into<String>) {
+    let mut exception = JsException::new(JsErrorType::ReferenceError, message);
+    exception.stack = capture_stack_trace();
+    if let Some(frame) = exception.stack.first() {
+        exception.location = Some(crate::error::SourceLocation::new(
+            &frame.file,
+            frame.line,
+            frame.column,
+        ));
+    }
+    set_structured_exception(exception);
+}
+
+/// Create and store a RangeError with the current stack trace
+pub fn throw_range_error(message: impl Into<String>) {
+    let mut exception = JsException::new(JsErrorType::RangeError, message);
+    exception.stack = capture_stack_trace();
+    if let Some(frame) = exception.stack.first() {
+        exception.location = Some(crate::error::SourceLocation::new(
+            &frame.file,
+            frame.line,
+            frame.column,
+        ));
+    }
+    set_structured_exception(exception);
 }
 
 #[derive(Clone)]
