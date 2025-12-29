@@ -1,535 +1,373 @@
-# Implementation Plan: DX JavaScript Tooling Production Readiness
+# Implementation Plan: DX-JS Production Readiness
 
 ## Overview
 
-This implementation plan addresses 24 requirements to achieve production readiness for the DX JavaScript tooling codebase. Tasks are organized to build incrementally, starting with runtime fixes, then package manager, bundler, and finally testing/documentation.
+This implementation plan transforms DX-JS from a well-architected prototype into a production-ready toolchain. The plan is organized into 7 phases over approximately 10 weeks, with each phase building on the previous one. Tasks are ordered to ensure incremental progress with testable milestones.
 
 ## Tasks
 
-- [x] 1. Implement Complete Console API
-  - [x] 1.1 Implement console.time and console.timeEnd
-    - Add timer storage HashMap to ConsoleState
-    - Implement time() to store Instant::now()
-    - Implement timeEnd() to calculate and log elapsed time
+- [ ] 1. Phase 1: Error Handling Foundation
+  - [ ] 1.1 Create `dx-error` crate with core error types
+    - Create new crate at `runtime/src/error/` with `JsException`, `StackFrame`, `SourceLocation`, and `CodeSnippet` structs
+    - Implement `JsErrorType` enum with all JavaScript error types
+    - Add `Display` and `Error` trait implementations
     - _Requirements: 1.1, 1.2_
-  - [x] 1.2 Implement console.timeLog
-    - Log elapsed time without stopping timer
-    - _Requirements: 1.3_
-  - [x] 1.3 Implement console.count and console.countReset
-    - Add counter storage HashMap to ConsoleState
-    - Increment and log count on each call
-    - _Requirements: 1.7_
-  - [x] 1.4 Implement console.group and console.groupEnd
-    - Track indentation level
-    - Apply indentation to log output
-    - _Requirements: 1.5, 1.6_
-  - [x] 1.5 Implement console.assert
-    - Log assertion error when condition is false
-    - _Requirements: 1.8_
-  - [x] 1.6 Write property test for console timer round-trip
-    - **Property 1: Console Timer Round-Trip**
-    - **Validates: Requirements 1.1, 1.2**
-  - [x] 1.7 Write property test for console counter monotonicity
-    - **Property 2: Console Counter Monotonicity**
-    - **Validates: Requirements 1.7**
+  
+  - [ ] 1.2 Write property test for error message completeness
+    - **Property 1: Error Message Completeness**
+    - **Validates: Requirements 1.1**
+  
+  - [ ] 1.3 Implement source map generation in JIT compiler
+    - Modify `codegen.rs` to track source locations during code generation
+    - Create `ModuleSourceMap` struct to store native address to source mappings
+    - Store source maps in `CompiledModule`
+    - _Requirements: 1.3, 1.6_
+  
+  - [ ] 1.4 Write property test for syntax error position accuracy
+    - **Property 3: Syntax Error Position Accuracy**
+    - **Validates: Requirements 1.3**
+  
+  - [ ] 1.5 Implement stack unwinding for JIT-compiled code
+    - Add frame pointer tracking in generated code
+    - Implement `capture_stack_trace()` function that walks JIT frames
+    - Map native addresses to source locations using source maps
+    - _Requirements: 1.2_
+  
+  - [ ] 1.6 Write property test for stack trace accuracy
+    - **Property 2: Stack Trace Accuracy**
+    - **Validates: Requirements 1.2**
+  
+  - [ ] 1.7 Implement error formatter with code snippets
+    - Create `ErrorFormatter` trait and default implementation
+    - Add colored output support using `console` crate
+    - Generate code snippets with error highlighting
+    - _Requirements: 1.1, 1.3_
+  
+  - [ ] 1.8 Integrate error handling into runtime
+    - Replace `f64::NAN` error returns with proper `JsException` propagation
+    - Update `builtin_*` functions to capture source locations
+    - Add error formatting to CLI output
+    - _Requirements: 1.4, 1.5, 1.6_
+  
+  - [ ] 1.9 Write property test for built-in error source mapping
+    - **Property 5: Built-in Error Source Mapping**
+    - **Validates: Requirements 1.6**
 
+- [ ] 2. Checkpoint - Error Handling Complete
+  - Ensure all error handling tests pass
+  - Verify error messages contain file, line, column information
+  - Ask the user if questions arise
 
-- [x] 2. Implement Complete Async Runtime
-  - [x] 2.1 Implement Promise.all
-    - Track results array and remaining count
-    - Resolve when all resolve, reject on first rejection
+- [ ] 3. Phase 2: Memory Management
+  - [ ] 3.1 Enhance `GcConfig` with heap limits
+    - Add `max_heap_size` field to `GcConfig` (default 512MB)
+    - Update `GcHeap::with_config` to validate and store limits
+    - Add `is_near_limit()` method
     - _Requirements: 2.1_
-  - [x] 2.2 Implement Promise.race
-    - Settle with first settled promise
-    - Use AtomicBool to prevent double settlement
-    - _Requirements: 2.2_
-  - [x] 2.3 Implement Promise.allSettled
-    - Wait for all promises regardless of rejection
-    - Return array of {status, value/reason} objects
-    - _Requirements: 2.3_
-  - [x] 2.4 Implement Promise.any
-    - Resolve with first fulfilled promise
-    - Reject with AggregateError if all reject
+  
+  - [ ] 3.2 Implement checked allocation with OOM handling
+    - Create `OomError` struct with allocation details
+    - Implement `alloc_checked<T>()` method that returns `Result<GcRef<T>, OomError>`
+    - Trigger full GC before returning OOM error
+    - _Requirements: 2.2, 2.3_
+  
+  - [ ] 3.3 Write property test for heap limit enforcement
+    - **Property 6: Heap Limit Enforcement**
+    - **Validates: Requirements 2.1, 2.2**
+  
+  - [ ] 3.4 Implement memory statistics tracking
+    - Create `MemoryUsage` struct matching Node.js format
+    - Track peak heap size, GC count, GC pause times in `GcStats`
+    - Implement `memory_usage()` method on `GcHeap`
     - _Requirements: 2.4_
-  - [x] 2.5 Implement timer callback execution
-    - Execute setTimeout callbacks after delay
-    - Execute setInterval callbacks repeatedly
-    - _Requirements: 2.5, 2.6_
-  - [x] 2.6 Implement clearTimeout and clearInterval
-    - Remove timer from queue by ID
-    - _Requirements: 2.7, 2.8_
-  - [x] 2.7 Implement microtask queue ordering
-    - Process all microtasks before macrotasks
-    - _Requirements: 2.9_
-  - [x] 2.8 Write property test for Promise.all order preservation
-    - **Property 3: Promise.all Order Preservation**
-    - **Validates: Requirements 2.1**
-  - [x] 2.9 Write property test for Promise.race first settlement
-    - **Property 4: Promise.race First Settlement**
-    - **Validates: Requirements 2.2**
-  - [x] 2.10 Write property test for timer cancellation
-    - **Property 6: Timer Cancellation**
-    - **Validates: Requirements 2.5, 2.7**
-  - [x] 2.11 Write property test for microtask queue priority
-    - **Property 7: Microtask Queue Priority**
-    - **Validates: Requirements 2.9**
+  
+  - [ ] 3.5 Add `process.memoryUsage()` JavaScript API
+    - Register `process.memoryUsage` as built-in function
+    - Return object with `heapTotal`, `heapUsed`, `rss`, `external`, `arrayBuffers`
+    - _Requirements: 2.6_
+  
+  - [ ] 3.6 Write property test for memory statistics completeness
+    - **Property 7: Memory Statistics Completeness**
+    - **Validates: Requirements 2.4, 2.6**
+  
+  - [ ] 3.7 Add `--max-heap-size` CLI flag
+    - Add flag to `dx-js` CLI using clap
+    - Pass value to `DxConfig` and `GcConfig`
+    - Add validation for reasonable values (16MB - 16GB)
+    - _Requirements: 2.5_
 
-- [x] 3. Checkpoint - Verify async runtime works
-  - Run unit tests for Promise methods and timers
-  - Ensure all tests pass, ask the user if questions arise
+- [ ] 4. Checkpoint - Memory Management Complete
+  - Ensure all memory tests pass
+  - Verify OOM errors are thrown correctly
+  - Ask the user if questions arise
 
-
-- [x] 4. Complete Expression Lowering
-  - [x] 4.1 Implement conditional expression with branching
-    - Create then/else/merge blocks
-    - Emit BranchIf instruction
-    - _Requirements: 3.1_
-  - [x] 4.2 Implement update expressions (++x, x++)
-    - Handle prefix vs postfix semantics
-    - Return correct pre/post value
-    - _Requirements: 3.2_
-  - [x] 4.3 Implement this binding
-    - Add GetThis instruction
-    - Track this context in arrow vs regular functions
-    - _Requirements: 3.3_
-  - [x] 4.4 Implement typeof operator
-    - Add TypeOf instruction
-    - Return correct type string at runtime
-    - _Requirements: 3.4_
-  - [x] 4.5 Implement method call this binding
-    - Pass object as this argument for method calls
+- [ ] 5. Phase 3: Versioning and Code Cleanup
+  - [ ] 5.1 Set up workspace version inheritance
+    - Add `workspace.package.version = "0.2.0"` to root Cargo.toml
+    - Update all crate Cargo.toml files to use `version.workspace = true`
     - _Requirements: 3.5_
-  - [x] 4.6 Implement spread arguments
-    - Expand arrays into individual arguments
-    - Add ArraySpread instruction
-    - _Requirements: 3.6_
-  - [x] 4.7 Implement closure variable capture
-    - Perform free variable analysis
-    - Capture variables in closure environment
-    - _Requirements: 3.7_
-  - [ ] 4.8 Implement non-function call error
-    - Throw TypeError when calling non-function
-    - _Requirements: 3.8_
-  - [x] 4.9 Write property test for conditional expression
-    - **Property 8: Conditional Expression Evaluation**
+  
+  - [ ] 5.2 Write property test for version format validity
+    - **Property 8: Version Format Validity**
     - **Validates: Requirements 3.1**
-  - [x] 4.10 Write property test for update expressions
-    - **Property 9: Update Expression Semantics**
-    - **Validates: Requirements 3.2**
-  - [x] 4.11 Write property test for typeof
-    - **Property 10: Typeof Correctness**
-    - **Validates: Requirements 3.4**
-  - [x] 4.12 Write property test for closure capture
-    - **Property 11: Closure Variable Capture**
-    - **Validates: Requirements 3.7**
+  
+  - [ ] 5.3 Remove `#![allow(dead_code)]` from library crates
+    - Remove global allows from `runtime/src/lib.rs`
+    - Fix or remove all dead code warnings
+    - Add `#[allow(dead_code)]` only to specific items with justification
+    - _Requirements: 3.7_
+  
+  - [ ] 5.4 Remove `#![allow(unused_variables)]` from library crates
+    - Remove global allows
+    - Fix all unused variable warnings (prefix with `_` or remove)
+    - _Requirements: 3.7_
+  
+  - [ ] 5.5 Add documentation to public APIs
+    - Add `#[doc]` comments to all public structs, enums, and functions
+    - Include examples in documentation where appropriate
+    - Run `cargo doc` and fix any documentation warnings
+    - _Requirements: 3.6_
 
+- [ ] 6. Checkpoint - Versioning Complete
+  - Ensure `cargo clippy --workspace -- -D warnings` passes
+  - Verify all public APIs have documentation
+  - Ask the user if questions arise
 
-- [x] 5. Complete Statement Lowering
-  - [x] 5.1 Fix for loop condition evaluation
-    - Evaluate test condition before entering loop
-    - Generate BranchIf to skip body if false
-    - _Requirements: 4.1_
-  - [x] 5.2 Implement function declaration lowering
-    - Create TypedFunction with proper signature
-    - Register in module function table
-    - _Requirements: 4.2_
-  - [x] 5.3 Implement for-in with actual keys
-    - Get enumerable keys from object
-    - Iterate over actual keys, not placeholder
-    - _Requirements: 4.3_
-  - [x] 5.4 Handle complex variable initializers
-    - Support function calls, expressions in init
-    - _Requirements: 4.4_
-  - [ ] 5.5 Implement static class blocks
-    - Execute static blocks during class initialization
-    - _Requirements: 4.5_
-  - [x] 5.6 Implement labeled statements
-    - Track labels in context
-    - Support break/continue to labels
-    - _Requirements: 4.6_
-  - [x] 5.7 Write property test for for loop condition
-    - **Property 12: For Loop Condition Evaluation**
-    - **Validates: Requirements 4.1**
-  - [x] 5.8 Write property test for for-in enumeration
-    - **Property 13: For-In Enumeration Completeness**
-    - **Validates: Requirements 4.3**
-
-- [x] 6. Checkpoint - Verify expression/statement lowering
-  - Run compiler tests
-  - Ensure all tests pass, ask the user if questions arise
-
-
-- [x] 7. Implement Package Manager CLI Commands
-  - [x] 7.1 Implement dx add command
-    - Parse package@version spec
-    - Resolve version from registry
-    - Add to package.json
-    - Fetch and install package
-    - _Requirements: 7.1_
-  - [x] 7.2 Implement dx remove command
-    - Remove from package.json
-    - Remove from node_modules
-    - _Requirements: 7.2_
-  - [x] 7.3 Implement dx update command
-    - Check for newer compatible versions
-    - Update package.json and reinstall
-    - _Requirements: 7.3_
-  - [x] 7.4 Implement dx list command
-    - Display installed packages with versions
-    - _Requirements: 7.6_
-  - [x] 7.5 Implement dx outdated command
-    - Compare installed vs latest versions
-    - _Requirements: 7.7_
-  - [x] 7.6 Implement helpful error messages
-    - Include package name, version, and suggestions
-    - _Requirements: 7.8_
-
-- [x] 8. Implement Package Extraction
-  - [x] 8.1 Implement tarball extraction
-    - Use flate2 for gzip decompression
-    - Use tar crate for archive extraction
-    - Handle "package/" prefix in npm tarballs
-    - _Requirements: 8.1_
-  - [x] 8.2 Preserve file permissions
-    - Set Unix permissions from tar header
-    - _Requirements: 8.5_
-  - [x] 8.3 Handle symlinks
-    - Create symlinks for tar symlink entries
-    - _Requirements: 8.5_
-  - [x] 8.4 Implement hardlink extraction
-    - Use hardlinks from cache when supported
-    - _Requirements: 8.2_
-  - [x] 8.5 Implement extraction error handling
-    - Provide descriptive errors on failure
-    - _Requirements: 8.4_
-  - [ ]* 8.6 Write property test for extraction integrity
-    - **Property 14: Package Extraction Integrity**
-    - **Validates: Requirements 8.1, 8.5, 8.6**
-
-
-- [x] 9. Implement Registry and Resolution
-  - [x] 9.1 Implement metadata parsing
-    - Parse dependencies from npm metadata JSON
-    - Return actual dependencies, not empty vec
-    - _Requirements: 9.1_
-  - [x] 9.2 Implement delta updates
-    - Apply delta updates when available
-    - _Requirements: 9.2_
-  - [x] 9.3 Implement registry index serialization
-    - Full binary serialization for index
-    - _Requirements: 9.3_
-  - [x] 9.4 Store actual package names
-    - Store names, not hash placeholders
-    - _Requirements: 9.4_
-  - [x] 9.5 Implement dependency resolution
-    - Resolve version constraints
-    - Return non-empty resolved packages
-    - _Requirements: 10.1_
-  - [x] 9.6 Implement version conflict detection
-    - Detect and report conflicts
-    - _Requirements: 10.2_
-  - [x] 9.7 Implement peer dependency validation
-    - Validate peer dependency compatibility
-    - _Requirements: 10.3_
-  - [x] 9.8 Handle optional dependency failures
-    - Continue installation on optional failures
-    - _Requirements: 10.4_
-  - [ ]* 9.9 Write property test for metadata parsing
-    - **Property 15: Registry Metadata Parsing**
-    - **Validates: Requirements 9.1**
-  - [ ]* 9.10 Write property test for resolution completeness
-    - **Property 16: Dependency Resolution Completeness**
-    - **Validates: Requirements 10.1**
-  - [ ]* 9.11 Write property test for version constraint satisfaction
-    - **Property 17: Version Constraint Satisfaction**
-    - **Validates: Requirements 10.5**
-
-- [x] 10. Checkpoint - Verify package manager works
-  - Test dx add, remove, update commands
-  - Ensure all tests pass, ask the user if questions arise
-
-
-- [x] 11. Implement Bundler Watch Mode
-  - [x] 11.1 Implement file watching
-    - Use notify crate for file system events
-    - Watch source directories recursively
-    - _Requirements: 11.1_
-  - [x] 11.2 Implement change detection
-    - Filter for source file changes (.js, .ts, etc.)
-    - Debounce rapid changes
-    - _Requirements: 11.1_
-  - [x] 11.3 Implement incremental rebuild
-    - Rebuild only affected modules
-    - Track module dependencies
-    - _Requirements: 11.2_
-  - [x] 11.4 Implement HMR notifications
-    - Send update notifications to connected clients
-    - _Requirements: 11.3_
-  - [x] 11.5 Handle rebuild errors
-    - Display errors and continue watching
-    - _Requirements: 11.5_
-
-- [x] 12. Implement Bundler Cache
-  - [x] 12.1 Implement cache storage
-    - Store compiled modules with hash keys
-    - Use binary format with header
-    - _Requirements: 12.3_
-  - [x] 12.2 Implement cache lookup with mmap
-    - Memory-map cache file for fast access
-    - Binary search in sorted index
-    - _Requirements: 12.1, 12.2_
-  - [x] 12.3 Implement cache invalidation
-    - Invalidate on source file change
-    - _Requirements: 12.5_
-  - [x] 12.4 Implement corruption recovery
-    - Detect corrupted cache entries
-    - Rebuild on corruption
-    - _Requirements: 12.4_
-  - [x] 12.5 Write property test for cache round-trip
-    - **Property 18: Cache Round-Trip**
-    - **Validates: Requirements 12.1, 12.2, 12.3**
-  - [x] 12.6 Write property test for cache invalidation
-    - **Property 19: Cache Invalidation on Change**
-    - **Validates: Requirements 12.5**
-
-
-- [x] 13. Implement Node.js HTTP Compatibility
-  - [x] 13.1 Implement http.createServer
-    - Create TCP listener
-    - Parse HTTP requests
-    - _Requirements: 13.1_
-  - [x] 13.2 Implement http.request
-    - Make outgoing HTTP requests
-    - _Requirements: 13.2_
-  - [x] 13.3 Implement server.close
-    - Graceful shutdown
-    - _Requirements: 13.3_
-  - [x] 13.4 Implement response.write
-    - Buffer response body
-    - _Requirements: 13.4_
-  - [x] 13.5 Implement response.end
-    - Send complete HTTP response
-    - _Requirements: 13.5_
-
-- [x] 14. Implement HMR
-  - [x] 14.1 Implement module.hot.accept
-    - Register accept handlers
-    - _Requirements: 14.1_
-  - [x] 14.2 Implement module.hot.dispose
-    - Register dispose handlers
-    - _Requirements: 14.2_
-  - [x] 14.3 Implement module.hot.decline
-    - Mark module for full reload
-    - _Requirements: 14.3_
-  - [x] 14.4 Implement module.hot.invalidate
-    - Invalidate module
-    - _Requirements: 14.4_
-  - [x] 14.5 Implement update application
-    - Call dispose before accept
-    - _Requirements: 14.5_
-  - [x] 14.6 Implement update propagation
-    - Propagate through module graph
-    - _Requirements: 14.6_
-  - [x] 14.7 Write property test for HMR handler ordering
-    - **Property 20: HMR Handler Ordering**
-    - **Validates: Requirements 14.5**
-
-- [x] 15. Checkpoint - Verify bundler and HMR work
-  - Test watch mode and HMR
-  - Ensure all tests pass, ask the user if questions arise
-
-
-- [x] 16. Implement Module Resolution
-  - [x] 16.1 Implement AST-based import parsing
-    - Use proper parser, not string search
-    - _Requirements: 15.1_
-  - [x] 16.2 Implement actual module compilation
-    - Compile modules, not placeholder
-    - _Requirements: 15.2_
-  - [x] 16.3 Implement relative import resolution
-    - Resolve ./foo and ../bar correctly
-    - _Requirements: 15.3_
-  - [x] 16.4 Implement package import resolution
-    - Follow Node.js resolution algorithm
-    - _Requirements: 15.4_
-  - [x] 16.5 Implement conditional exports
-    - Parse and follow exports field
-    - _Requirements: 15.5_
-  - [x] 16.6 Write property test for module resolution
-    - **Property 21: Module Resolution Correctness**
-    - **Validates: Requirements 15.3, 15.4, 15.5**
-
-- [x] 17. Implement TypeScript Support
-  - [x] 17.1 Implement TSTypeLiteral handling
-    - Create proper object types
-    - _Requirements: 5.1_
-  - [x] 17.2 Implement TSFunctionType handling
-    - Parse params and return type
-    - _Requirements: 5.2_
-  - [x] 17.3 Implement enum generation
-    - Generate correct enum objects
-    - _Requirements: 5.5_
-  - [x] 17.4 Implement decorator support
-    - Apply decorators correctly
-    - _Requirements: 5.6_
-
-- [x] 18. Implement Codegen Completion
-  - [x] 18.1 Implement CreateFunction codegen
-    - Allocate proper closure object
-    - _Requirements: 6.1_
-  - [x] 18.2 Implement CreateArray codegen
-    - Allocate proper array with elements
+- [ ] 7. Phase 4: CI/CD Infrastructure
+  - [ ] 7.1 Create GitHub Actions CI workflow
+    - Create `.github/workflows/ci.yml`
+    - Add jobs for `cargo fmt --check`, `cargo clippy`, `cargo test`
+    - Configure to run on pull requests and pushes to main
+    - _Requirements: 6.1, 6.4_
+  
+  - [ ] 7.2 Add multi-platform test matrix
+    - Add matrix strategy for Linux x86_64, macOS x86_64, macOS ARM64, Windows x86_64
+    - Use appropriate runners for each platform
     - _Requirements: 6.2_
-  - [x] 18.3 Implement CreateObject codegen
-    - Allocate proper object with properties
+  
+  - [ ] 7.3 Create release workflow
+    - Create `.github/workflows/release.yml`
+    - Trigger on `v*` tags
+    - Build release binaries for all platforms
+    - Create GitHub Release with attached binaries
     - _Requirements: 6.3_
-  - [x] 18.4 Implement exception handling codegen
-    - Generate try-catch-finally code
-    - _Requirements: 6.4_
-  - [x] 18.5 Implement generator codegen
-    - Generate state machine code
-    - _Requirements: 6.5_
-  - [x] 18.6 Implement async function codegen
-    - Generate promise-based code
-    - _Requirements: 6.6_
+  
+  - [ ] 7.4 Add benchmark regression testing to CI
+    - Add benchmark job that runs `cargo bench`
+    - Store results as artifacts
+    - Compare against previous results and fail on >10% regression
+    - _Requirements: 6.6, 9.6_
 
+- [ ] 8. Checkpoint - CI/CD Complete
+  - Ensure CI workflow runs successfully
+  - Verify release workflow creates proper artifacts
+  - Ask the user if questions arise
 
-- [x] 19. Implement SIMD Optimizations
-  - [x] 19.1 Implement array vectorization
-    - Actual SIMD vectorization, not pass-through
-    - _Requirements: 16.1_
-  - [x] 19.2 Implement scalar fallbacks
-    - Fallback for unsupported platforms
-    - _Requirements: 16.4_
+- [ ] 9. Phase 5: Node.js Compatibility
+  - [ ] 9.1 Implement CommonJS module resolution
+    - Implement Node.js resolution algorithm in `runtime/src/compiler/modules.rs`
+    - Support `node_modules` lookup, `package.json` main field, directory index
+    - Handle relative and absolute paths
+    - _Requirements: 4.2_
+  
+  - [ ] 9.2 Write property test for CommonJS resolution
+    - **Property 9: CommonJS Module Resolution Correctness**
+    - **Validates: Requirements 4.2**
+  
+  - [ ] 9.3 Implement ESM module resolution
+    - Implement Node.js ESM resolution algorithm
+    - Support `package.json` exports field, conditional exports
+    - Handle `import` specifiers correctly
+    - _Requirements: 4.3_
+  
+  - [ ] 9.4 Write property test for ESM resolution
+    - **Property 10: ESM Module Resolution Correctness**
+    - **Validates: Requirements 4.3**
+  
+  - [ ] 9.5 Implement "Not implemented" error for missing APIs
+    - Create `not_implemented(api_name: &str)` helper function
+    - Update all stub implementations to use this helper
+    - Ensure error message format is consistent
+    - _Requirements: 4.6_
+  
+  - [ ] 9.6 Write property test for unimplemented API error format
+    - **Property 11: Unimplemented API Error Format**
+    - **Validates: Requirements 4.6**
+  
+  - [ ] 9.7 Increase Node.js core module coverage
+    - Audit current implementation status of `fs`, `path`, `http`, `crypto`, `buffer`, `stream`, `events`, `util`, `url`, `querystring`
+    - Implement missing high-priority APIs to reach 80% coverage
+    - _Requirements: 4.4_
+  
+  - [ ] 9.8 Create compatibility test suite
+    - Set up test harness that runs DX and Node.js on same inputs
+    - Add tests for lodash, chalk, commander basic functionality
+    - _Requirements: 4.5_
 
-- [x] 20. Implement Error Handling
-  - [x] 20.1 Fix Object method error handling
-    - Throw TypeError for non-objects
-    - _Requirements: 17.1_
-  - [x] 20.2 Fix JSON.parse error handling
-    - Throw SyntaxError with line/column
-    - _Requirements: 17.2_
-  - [x] 20.3 Improve module resolution errors
-    - Include specifier and importer in error
-    - _Requirements: 17.3_
-  - [x] 20.4 Improve package installation errors
-    - Descriptive errors, not "Coming soon"
-    - _Requirements: 17.4_
+- [ ] 10. Checkpoint - Compatibility Complete
+  - Ensure module resolution tests pass
+  - Verify compatibility tests pass for target packages
+  - Ask the user if questions arise
 
-- [x] 21. Checkpoint - Verify all runtime features
-  - Run full test suite
-  - Ensure all tests pass, ask the user if questions arise
+- [ ] 11. Phase 6: CLI Completeness and Configuration
+  - [ ] 11.1 Implement global package installation
+    - Add global install directory detection (platform-specific)
+    - Implement `dx install -g <package>` command
+    - Create bin symlinks in global bin directory
+    - _Requirements: 8.1_
+  
+  - [ ] 11.2 Implement global package listing
+    - Implement `dx list -g` command
+    - Read installed packages from global directory
+    - Display package names and versions
+    - _Requirements: 8.2_
+  
+  - [ ] 11.3 Implement configuration file loading
+    - Create `dx-config` module
+    - Support `dx.config.js` and `dx.config.json` formats
+    - Implement config schema validation
+    - _Requirements: 8.3_
+  
+  - [ ] 11.4 Write property test for config file loading
+    - **Property 14: Configuration File Loading**
+    - **Validates: Requirements 8.3**
+  
+  - [ ] 11.5 Remove "not yet implemented" CLI stubs
+    - Audit all CLI commands for "not yet implemented" messages
+    - Either implement the feature or remove from help output
+    - _Requirements: 8.6_
+  
+  - [ ] 11.6 Enhance CLI help output
+    - Add comprehensive descriptions to all commands
+    - Add usage examples to each command's help
+    - Ensure all flags are documented
+    - _Requirements: 5.5_
+  
+  - [ ] 11.7 Write property test for CLI help completeness
+    - **Property 12: CLI Help Completeness**
+    - **Validates: Requirements 5.5**
 
+- [ ] 12. Checkpoint - CLI Complete
+  - Ensure all CLI commands work or are removed
+  - Verify help output is comprehensive
+  - Ask the user if questions arise
 
-- [x] 22. Implement Workspace Support
-  - [x] 22.1 Implement workspace detection
-    - Detect npm, yarn, pnpm workspace formats
-    - _Requirements: 22.4_
-  - [x] 22.2 Implement multi-package install
-    - Install dependencies for all packages
-    - _Requirements: 22.1_
-  - [x] 22.3 Implement workspace sibling linking
-    - Link workspace sibling references
-    - _Requirements: 22.2_
-  - [x] 22.4 Implement workspace-wide scripts
-    - Run scripts across all packages
-    - _Requirements: 22.3_
-  - [x] 22.5 Write property test for workspace detection
-    - **Property 22: Workspace Detection**
-    - **Validates: Requirements 22.4**
+- [ ] 13. Phase 7: Concurrency and Feature Detection
+  - [ ] 13.1 Make GcHeap thread-local
+    - Change global `RUNTIME_HEAP` to thread-local storage
+    - Ensure each thread has its own heap instance
+    - Update all heap access to use thread-local
+    - _Requirements: 7.3_
+  
+  - [ ] 13.2 Add synchronization to global compiler state
+    - Audit `COMPILED_FUNCTIONS` and other global state
+    - Add proper `RwLock` or `Mutex` protection where needed
+    - Document thread-safety guarantees
+    - _Requirements: 7.2_
+  
+  - [ ] 13.3 Implement isolated JavaScript contexts
+    - Create `JsContext` struct that encapsulates runtime state
+    - Ensure contexts can run in parallel without interference
+    - _Requirements: 7.1_
+  
+  - [ ] 13.4 Write property test for thread safety
+    - **Property 13: Thread Safety Under Concurrent Execution**
+    - **Validates: Requirements 7.1, 7.2, 7.3, 7.4**
+  
+  - [ ] 13.5 Implement `dx.features` object
+    - Create global `dx` object with `features` property
+    - Populate with supported ECMAScript features
+    - Include TypeScript support flag
+    - _Requirements: 10.2_
+  
+  - [ ] 13.6 Write property test for feature detection object
+    - **Property 16: Feature Detection Object Structure**
+    - **Validates: Requirements 10.2, 10.4**
+  
+  - [ ] 13.7 Implement clear unsupported feature errors
+    - Update parser to report unsupported syntax clearly
+    - Update runtime to report unsupported API options
+    - _Requirements: 10.1, 10.5_
+  
+  - [ ] 13.8 Write property test for unsupported feature errors
+    - **Property 15: Unsupported Feature Error Clarity**
+    - **Validates: Requirements 10.1, 10.5**
 
-- [x] 23. Implement Security Features
-  - [x] 23.1 Implement dx audit command
-    - Check against vulnerability databases
-    - _Requirements: 23.1_
-  - [x] 23.2 Implement checksum verification
-    - Verify package integrity hashes
-    - _Requirements: 23.2_
-  - [x] 23.3 Implement vulnerability reporting
-    - Report severity and remediation
-    - _Requirements: 23.3_
-  - [x] 23.4 Implement lockfile integrity
-    - Verify lockfile integrity
-    - _Requirements: 23.4_
-  - [x] 23.5 Implement deprecation warnings
-    - Warn about deprecated packages
-    - _Requirements: 23.5_
-  - [x] 23.6 Write property test for checksum verification
-    - **Property 23: Checksum Verification**
-    - **Validates: Requirements 23.2**
+- [ ] 14. Checkpoint - Concurrency Complete
+  - Run tests with thread sanitizer: `RUSTFLAGS="-Z sanitizer=thread" cargo +nightly test`
+  - Verify no data races are reported
+  - Ask the user if questions arise
 
-- [x] 24. Implement Project Manager Cache
-  - [x] 24.1 Implement LRU eviction
-    - Evict least recently used entries
-    - _Requirements: 24.1_
-  - [x] 24.2 Implement cache expiration
-    - Remove expired entries automatically
-    - _Requirements: 24.2_
-  - [x] 24.3 Implement persistent cache
-    - Persist cache across restarts
-    - _Requirements: 24.3_
-  - [x] 24.4 Implement file change invalidation
-    - Invalidate on relevant file changes
-    - _Requirements: 24.4_
-  - [x] 24.5 Write property test for LRU eviction
-    - **Property 24: LRU Cache Eviction**
-    - **Validates: Requirements 24.1**
+- [ ] 15. Phase 8: Documentation
+  - [ ] 15.1 Create Getting Started guide
+    - Write `docs/GETTING_STARTED.md` with installation instructions
+    - Add basic usage examples for all four tools
+    - Include a simple example project
+    - _Requirements: 5.1_
+  
+  - [ ] 15.2 Create API Reference
+    - Generate rustdoc documentation
+    - Add examples to all public APIs
+    - Host documentation (GitHub Pages or docs.rs)
+    - _Requirements: 5.2_
+  
+  - [ ] 15.3 Create Compatibility Matrix
+    - Document all Node.js APIs with implementation status
+    - Create `docs/COMPATIBILITY.md` with tables
+    - Include version information for each API
+    - _Requirements: 5.3_
+  
+  - [ ] 15.4 Create Migration Guide
+    - Write `docs/MIGRATION.md` for Node.js/npm/Jest users
+    - Document differences and workarounds
+    - Include common migration patterns
+    - _Requirements: 5.4_
+  
+  - [ ] 15.5 Update README with verified claims
+    - Review all performance claims
+    - Add hardware specs and methodology to benchmarks
+    - Remove or qualify any unverified claims
+    - _Requirements: 5.6, 9.1, 9.2, 9.3, 9.4, 9.5_
 
+- [ ] 16. Final Checkpoint - Documentation Complete
+  - Review all documentation for accuracy
+  - Ensure all links work
+  - Ask the user if questions arise
 
-- [x] 25. Implement Cross-Platform Support
-  - [x] 25.1 Fix path separator handling
-    - Use std::path for cross-platform paths
-    - _Requirements: 21.2_
-  - [x] 25.2 Fix symlink handling
-    - Handle symlinks on all platforms
-    - _Requirements: 21.3_
-  - [x] 25.3 Fix file permission handling
-    - Handle permissions on all platforms
-    - _Requirements: 21.4_
-
-- [x] 26. Add Documentation
-  - [x] 26.1 Add rustdoc to public APIs
-    - Document all public functions and types
-    - _Requirements: 19.1_
-  - [x] 26.2 Create getting started guide
-    - Installation and basic usage
-    - _Requirements: 19.2_
-  - [x] 26.3 Create API reference
-    - Complete API documentation
-    - _Requirements: 19.3_
-  - [x] 26.4 Add CLI help documentation
-    - --help for all commands
-    - _Requirements: 19.5_
-
-- [x] 27. Add Benchmark Verification
-  - [x] 27.1 Create reproducible benchmarks
-    - Benchmark scripts for all platforms
-    - _Requirements: 20.1_
-  - [x] 27.2 Add comparison benchmarks
-    - Compare against npm, yarn, pnpm, Bun
-    - _Requirements: 20.2_
-  - [x] 27.3 Document benchmark methodology
-    - Explain test environment and methodology
-    - _Requirements: 20.3_
-  - [x] 27.4 Verify performance claims
-    - Ensure README claims match benchmarks
-    - _Requirements: 20.5_
-
-- [x] 28. Final Checkpoint - Full Test Suite
-  - Run all unit tests across all workspaces
-  - Run all property tests with minimum 100 iterations
-  - Verify zero test failures
-  - Ensure all tests pass, ask the user if questions arise
+- [ ] 17. Phase 9: Final Validation and Release
+  - [ ] 17.1 Run full test suite
+    - Execute all unit tests, property tests, and integration tests
+    - Ensure 100% pass rate
+    - _Requirements: All_
+  
+  - [ ] 17.2 Run test262 ECMAScript compliance tests
+    - Set up test262 test harness
+    - Run tests for claimed ECMAScript features
+    - Document pass rate and known failures
+    - _Requirements: 4.1_
+  
+  - [ ] 17.3 Verify benchmark claims
+    - Run all benchmarks on documented hardware
+    - Compare against claimed performance
+    - Update README with accurate results
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
+  
+  - [ ] 17.4 Security audit
+    - Run `cargo audit` for known vulnerabilities
+    - Review unsafe code blocks
+    - Document security considerations
+  
+  - [ ] 17.5 Prepare 1.0.0 release
+    - Update version to 1.0.0
+    - Create CHANGELOG.md
+    - Tag release and trigger release workflow
+    - Publish to crates.io
+    - _Requirements: 3.1, 6.5_
 
 ## Notes
 
-- All tasks are required (comprehensive testing from start)
-- Each task references specific requirements for traceability
-- Checkpoints ensure incremental validation
-- Property tests validate universal correctness properties
-- Unit tests validate specific examples and edge cases
-- Runtime fixes (Tasks 1-6) should be done first as they enable basic functionality
-- Package manager (Tasks 7-10) enables dependency management
-- Bundler (Tasks 11-15) enables development workflow
-- Security and workspace (Tasks 22-24) add enterprise features
-- Documentation and benchmarks (Tasks 26-27) complete production readiness
+- All tasks including property-based tests are required for comprehensive coverage
+- Each checkpoint ensures incremental validation before proceeding
+- Property tests validate universal correctness properties from the design document
+- The implementation order ensures dependencies are satisfied (e.g., error handling before memory management)
+- CI/CD is set up early (Phase 4) to catch regressions throughout remaining development
