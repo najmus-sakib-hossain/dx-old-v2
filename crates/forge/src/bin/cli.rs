@@ -1,11 +1,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use colored::*;
-use dx_forge::{
-    context,
-    daemon::DaemonServer,
-    server, storage, watcher_legacy,
-};
+use dx_forge::{context, daemon::DaemonServer, server, storage, watcher_legacy};
 use std::path::PathBuf;
 use tracing_appender::rolling;
 use tracing_subscriber::EnvFilter;

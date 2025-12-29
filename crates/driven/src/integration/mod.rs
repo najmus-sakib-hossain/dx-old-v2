@@ -29,7 +29,7 @@
 //! ```
 
 use crate::dcp::{DcpClient, DcpMessage, MessageType, ZctiBuilder};
-use crate::generator_integration::{GeneratorBridge, GenerateParams};
+use crate::generator_integration::{GenerateParams, GeneratorBridge};
 use crate::hooks::{AgentHook, HookContext};
 use crate::{DrivenError, Result};
 use std::collections::HashMap;
@@ -91,17 +91,13 @@ impl DrivenDcpBridge {
     /// Register all Driven tools in the DCP client
     pub fn register_driven_tools(&mut self, client: &mut DcpClient) -> Result<()> {
         let tools = self.get_driven_tools();
-        
+
         for tool in tools {
             let schema_hash = self.compute_schema_hash(&tool);
-            let tool_id = client.register_tool(
-                &tool.name,
-                &tool.description,
-                schema_hash,
-                tool.capabilities,
-            );
+            let tool_id =
+                client.register_tool(&tool.name, &tool.description, schema_hash, tool.capabilities);
             self.tool_ids.insert(tool.name.clone(), tool_id);
-            
+
             // Also register with MCP adapter for compatibility
             client.register_tool_mcp(&tool.name, tool_id);
         }
@@ -132,7 +128,6 @@ impl DrivenDcpBridge {
                 category: DrivenToolCategory::Rules,
                 capabilities: 0x0001,
             },
-            
             // Spec tools
             DrivenTool {
                 name: "driven.spec.init".to_string(),
@@ -152,7 +147,6 @@ impl DrivenDcpBridge {
                 category: DrivenToolCategory::Specs,
                 capabilities: 0x0002,
             },
-            
             // Hook tools
             DrivenTool {
                 name: "driven.hooks.list".to_string(),
@@ -178,7 +172,6 @@ impl DrivenDcpBridge {
                 category: DrivenToolCategory::Hooks,
                 capabilities: 0x0004,
             },
-            
             // Steering tools
             DrivenTool {
                 name: "driven.steering.list".to_string(),
@@ -192,7 +185,6 @@ impl DrivenDcpBridge {
                 category: DrivenToolCategory::Steering,
                 capabilities: 0x0008,
             },
-            
             // Template tools
             DrivenTool {
                 name: "driven.templates.list".to_string(),
@@ -236,7 +228,8 @@ impl DrivenDcpBridge {
 
     /// Create a ZCTI builder for a Driven tool
     pub fn create_invocation(&self, tool_name: &str, client: &DcpClient) -> Result<ZctiBuilder> {
-        let tool_id = self.get_tool_id(tool_name)
+        let tool_id = self
+            .get_tool_id(tool_name)
             .ok_or_else(|| DrivenError::Config(format!("Tool not found: {}", tool_name)))?;
         client.create_zcti_builder(tool_id)
     }
@@ -289,13 +282,11 @@ impl SpecScaffolder {
     /// Initialize the scaffolder by scanning existing specs
     pub fn initialize(&mut self) -> Result<()> {
         self.generator.initialize()?;
-        
+
         // Scan for existing specs to determine next number
         if self.spec_dir.exists() {
             let mut max_num = 0u32;
-            for entry in std::fs::read_dir(&self.spec_dir)
-                .map_err(|e| DrivenError::Io(e))?
-            {
+            for entry in std::fs::read_dir(&self.spec_dir).map_err(|e| DrivenError::Io(e))? {
                 let entry = entry.map_err(|e| DrivenError::Io(e))?;
                 if entry.path().is_dir() {
                     if let Some(name) = entry.file_name().to_str() {
@@ -315,7 +306,11 @@ impl SpecScaffolder {
     }
 
     /// Create a new spec with auto-numbering
-    pub fn create_spec(&mut self, name: &str, params: &GenerateParams) -> Result<SpecScaffoldResult> {
+    pub fn create_spec(
+        &mut self,
+        name: &str,
+        params: &GenerateParams,
+    ) -> Result<SpecScaffoldResult> {
         let spec_id = format!("{:03}-{}", self.next_spec_number, name);
         self.next_spec_number += 1;
 
@@ -323,10 +318,14 @@ impl SpecScaffolder {
     }
 
     /// Create a spec with a specific ID
-    pub fn create_spec_with_id(&self, spec_id: &str, params: &GenerateParams) -> Result<SpecScaffoldResult> {
+    pub fn create_spec_with_id(
+        &self,
+        spec_id: &str,
+        params: &GenerateParams,
+    ) -> Result<SpecScaffoldResult> {
         // Generate scaffold files
         let files = self.generator.generate_spec_scaffold(spec_id, params)?;
-        
+
         // Write files to disk
         let written = self.generator.write_files(&files)?;
         let written_count = written.len();
@@ -418,7 +417,7 @@ impl HookMessenger {
     /// Create a message from a hook and context
     pub fn create_message(&self, hook: &AgentHook, context: &HookContext) -> HookMessage {
         let mut ctx_map = HashMap::new();
-        
+
         // Add context data
         if let Some(file) = &context.file_path {
             ctx_map.insert("file".to_string(), file.to_string_lossy().to_string());
@@ -429,7 +428,7 @@ impl HookMessenger {
         if let Some(ext) = &context.file_ext {
             ctx_map.insert("file_ext".to_string(), ext.clone());
         }
-        
+
         // Add custom variables
         for (k, v) in &context.variables {
             ctx_map.insert(k.clone(), v.clone());
@@ -467,7 +466,7 @@ impl HookMessenger {
     fn send_dcp_message(&self, message: &HookMessage) -> Result<DcpMessage> {
         // Serialize message to binary format
         let payload = self.serialize_message(message)?;
-        
+
         // Create DCP message
         Ok(DcpMessage::new(MessageType::Prompt, 0, payload))
     }
@@ -482,10 +481,10 @@ impl HookMessenger {
             "priority": message.priority,
             "timestamp": message.timestamp,
         });
-        
+
         let payload = serde_json::to_vec(&json)
             .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))?;
-        
+
         Ok(DcpMessage::new(MessageType::Prompt, 0, payload))
     }
 
@@ -504,17 +503,17 @@ impl HookMessenger {
         //   - N bytes: value
         // - 1 byte: priority
         // - 8 bytes: timestamp
-        
+
         let mut buf = Vec::new();
-        
+
         // Hook ID
         buf.extend_from_slice(&(message.hook_id.len() as u32).to_le_bytes());
         buf.extend_from_slice(message.hook_id.as_bytes());
-        
+
         // Content
         buf.extend_from_slice(&(message.content.len() as u32).to_le_bytes());
         buf.extend_from_slice(message.content.as_bytes());
-        
+
         // Context
         buf.extend_from_slice(&(message.context.len() as u32).to_le_bytes());
         for (k, v) in &message.context {
@@ -523,18 +522,18 @@ impl HookMessenger {
             buf.extend_from_slice(&(v.len() as u32).to_le_bytes());
             buf.extend_from_slice(v.as_bytes());
         }
-        
+
         // Priority and timestamp
         buf.push(message.priority);
         buf.extend_from_slice(&message.timestamp.to_le_bytes());
-        
+
         Ok(buf)
     }
 
     /// Deserialize a message from binary format
     pub fn deserialize_message(&self, data: &[u8]) -> Result<HookMessage> {
         let mut offset = 0;
-        
+
         // Helper to read u32
         let read_u32 = |data: &[u8], offset: &mut usize| -> Result<u32> {
             if *offset + 4 > data.len() {
@@ -544,7 +543,7 @@ impl HookMessenger {
             *offset += 4;
             Ok(u32::from_le_bytes(bytes))
         };
-        
+
         // Helper to read string
         let read_string = |data: &[u8], offset: &mut usize| -> Result<String> {
             let len = read_u32(data, offset)? as usize;
@@ -557,13 +556,13 @@ impl HookMessenger {
             *offset += len;
             Ok(s)
         };
-        
+
         // Read hook_id
         let hook_id = read_string(data, &mut offset)?;
-        
+
         // Read content
         let content = read_string(data, &mut offset)?;
-        
+
         // Read context
         let ctx_count = read_u32(data, &mut offset)? as usize;
         let mut context = HashMap::new();
@@ -572,21 +571,21 @@ impl HookMessenger {
             let value = read_string(data, &mut offset)?;
             context.insert(key, value);
         }
-        
+
         // Read priority
         if offset >= data.len() {
             return Err(DrivenError::InvalidBinary("Insufficient data for priority".to_string()));
         }
         let priority = data[offset];
         offset += 1;
-        
+
         // Read timestamp
         if offset + 8 > data.len() {
             return Err(DrivenError::InvalidBinary("Insufficient data for timestamp".to_string()));
         }
         let timestamp_bytes: [u8; 8] = data[offset..offset + 8].try_into().unwrap();
         let timestamp = u64::from_le_bytes(timestamp_bytes);
-        
+
         Ok(HookMessage {
             hook_id,
             content,
@@ -600,11 +599,11 @@ impl HookMessenger {
     pub fn flush(&mut self, client: &DcpClient) -> Result<Vec<DcpMessage>> {
         let messages: Vec<_> = self.message_queue.drain(..).collect();
         let mut results = Vec::new();
-        
+
         for message in messages {
             results.push(self.send_message(client, &message)?);
         }
-        
+
         Ok(results)
     }
 
@@ -624,7 +623,6 @@ impl Default for HookMessenger {
         Self::new()
     }
 }
-
 
 // ==================== Binary Format Compatibility ====================
 
@@ -673,10 +671,10 @@ pub enum SourceCrate {
 impl CrossCrateHeader {
     /// Magic bytes for cross-crate format
     pub const MAGIC: [u8; 4] = [0x44, 0x58, 0xE2, 0x43]; // "DX∞C" (with infinity symbol byte)
-    
+
     /// Header size in bytes
     pub const SIZE: usize = std::mem::size_of::<Self>();
-    
+
     /// Current format version
     pub const CURRENT_VERSION: u16 = 1;
 
@@ -730,28 +728,25 @@ impl CrossCrateHeader {
 
     /// Convert to bytes
     pub fn as_bytes(&self) -> &[u8] {
-        unsafe {
-            std::slice::from_raw_parts(
-                self as *const Self as *const u8,
-                Self::SIZE,
-            )
-        }
+        unsafe { std::slice::from_raw_parts(self as *const Self as *const u8, Self::SIZE) }
     }
 
     /// Parse from bytes
     pub fn from_bytes(bytes: &[u8]) -> Result<&Self> {
         if bytes.len() < Self::SIZE {
-            return Err(DrivenError::InvalidBinary(
-                format!("Insufficient data for header: {} < {}", bytes.len(), Self::SIZE)
-            ));
+            return Err(DrivenError::InvalidBinary(format!(
+                "Insufficient data for header: {} < {}",
+                bytes.len(),
+                Self::SIZE
+            )));
         }
-        
+
         let header = unsafe { &*(bytes.as_ptr() as *const Self) };
-        
+
         if !header.is_valid_magic() {
             return Err(DrivenError::InvalidBinary("Invalid magic bytes".to_string()));
         }
-        
+
         Ok(header)
     }
 }
@@ -773,7 +768,7 @@ impl BinaryFormatChecker {
     pub fn validate(&self, data: &[u8]) -> Result<ValidationResult> {
         // Parse header
         let header = CrossCrateHeader::from_bytes(data)?;
-        
+
         // Check version
         if !self.is_version_supported(header.version) {
             return Ok(ValidationResult {
@@ -785,7 +780,7 @@ impl BinaryFormatChecker {
                 error: Some(format!("Unsupported version: {}", header.version)),
             });
         }
-        
+
         // Check payload length
         let expected_len = CrossCrateHeader::SIZE + header.payload_len as usize;
         if data.len() < expected_len {
@@ -797,22 +792,27 @@ impl BinaryFormatChecker {
                 checksum_valid: false,
                 error: Some(format!(
                     "Insufficient data: expected {}, got {}",
-                    expected_len, data.len()
+                    expected_len,
+                    data.len()
                 )),
             });
         }
-        
+
         // Verify checksum
         let payload = &data[CrossCrateHeader::SIZE..expected_len];
         let checksum_valid = header.verify_checksum(payload);
-        
+
         Ok(ValidationResult {
             valid: checksum_valid,
             source: header.source(),
             version: header.version,
             payload_len: header.payload_len,
             checksum_valid,
-            error: if checksum_valid { None } else { Some("Checksum mismatch".to_string()) },
+            error: if checksum_valid {
+                None
+            } else {
+                Some("Checksum mismatch".to_string())
+            },
         })
     }
 
@@ -828,14 +828,16 @@ impl BinaryFormatChecker {
     /// Unwrap payload from cross-crate format
     pub fn unwrap(&self, data: &[u8]) -> Result<(SourceCrate, Vec<u8>)> {
         let result = self.validate(data)?;
-        
+
         if !result.valid {
             return Err(DrivenError::InvalidBinary(
-                result.error.unwrap_or_else(|| "Unknown error".to_string())
+                result.error.unwrap_or_else(|| "Unknown error".to_string()),
             ));
         }
-        
-        let payload = data[CrossCrateHeader::SIZE..CrossCrateHeader::SIZE + result.payload_len as usize].to_vec();
+
+        let payload = data
+            [CrossCrateHeader::SIZE..CrossCrateHeader::SIZE + result.payload_len as usize]
+            .to_vec();
         Ok((result.source, payload))
     }
 }
@@ -882,7 +884,7 @@ mod tests {
     fn test_driven_tools_list() {
         let bridge = DrivenDcpBridge::new();
         let tools = bridge.get_driven_tools();
-        
+
         // Should have tools for each category
         assert!(tools.iter().any(|t| t.category == DrivenToolCategory::Rules));
         assert!(tools.iter().any(|t| t.category == DrivenToolCategory::Specs));
@@ -900,10 +902,10 @@ mod tests {
             category: DrivenToolCategory::Rules,
             capabilities: 0x1234,
         };
-        
+
         let hash1 = bridge.compute_schema_hash(&tool);
         let hash2 = bridge.compute_schema_hash(&tool);
-        
+
         assert_eq!(hash1, hash2);
     }
 
@@ -933,11 +935,11 @@ mod tests {
     #[test]
     fn test_hook_message_serialization_roundtrip() {
         let messenger = HookMessenger::new();
-        
+
         let mut context = HashMap::new();
         context.insert("file".to_string(), "test.rs".to_string());
         context.insert("branch".to_string(), "main".to_string());
-        
+
         let message = HookMessage {
             hook_id: "test-hook".to_string(),
             content: "Test message content".to_string(),
@@ -945,10 +947,10 @@ mod tests {
             priority: 50,
             timestamp: 1234567890,
         };
-        
+
         let serialized = messenger.serialize_message(&message).unwrap();
         let deserialized = messenger.deserialize_message(&serialized).unwrap();
-        
+
         assert_eq!(deserialized.hook_id, message.hook_id);
         assert_eq!(deserialized.content, message.content);
         assert_eq!(deserialized.priority, message.priority);
@@ -959,7 +961,7 @@ mod tests {
     #[test]
     fn test_hook_message_queue() {
         let mut messenger = HookMessenger::new();
-        
+
         // Queue messages with different priorities
         messenger.queue_message(HookMessage {
             hook_id: "low".to_string(),
@@ -968,7 +970,7 @@ mod tests {
             priority: 100,
             timestamp: 0,
         });
-        
+
         messenger.queue_message(HookMessage {
             hook_id: "high".to_string(),
             content: "High priority".to_string(),
@@ -976,7 +978,7 @@ mod tests {
             priority: 10,
             timestamp: 0,
         });
-        
+
         messenger.queue_message(HookMessage {
             hook_id: "medium".to_string(),
             content: "Medium priority".to_string(),
@@ -984,9 +986,9 @@ mod tests {
             priority: 50,
             timestamp: 0,
         });
-        
+
         assert_eq!(messenger.queue_len(), 3);
-        
+
         // Messages should be sorted by priority
         assert_eq!(messenger.message_queue[0].hook_id, "high");
         assert_eq!(messenger.message_queue[1].hook_id, "medium");
@@ -998,7 +1000,7 @@ mod tests {
     #[test]
     fn test_cross_crate_header_creation() {
         let header = CrossCrateHeader::new(SourceCrate::Driven, 100);
-        
+
         assert!(header.is_valid_magic());
         assert_eq!(header.version, CrossCrateHeader::CURRENT_VERSION);
         assert_eq!(header.source(), SourceCrate::Driven);
@@ -1009,7 +1011,7 @@ mod tests {
     fn test_cross_crate_header_checksum() {
         let payload = b"test payload data";
         let header = CrossCrateHeader::with_checksum(SourceCrate::Generator, payload);
-        
+
         assert!(header.verify_checksum(payload));
         assert!(!header.verify_checksum(b"different data"));
     }
@@ -1018,10 +1020,10 @@ mod tests {
     fn test_binary_format_wrap_unwrap() {
         let checker = BinaryFormatChecker::new();
         let payload = b"test payload for cross-crate transfer";
-        
+
         let wrapped = checker.wrap(SourceCrate::Dcp, payload);
         let (source, unwrapped) = checker.unwrap(&wrapped).unwrap();
-        
+
         assert_eq!(source, SourceCrate::Dcp);
         assert_eq!(unwrapped, payload);
     }
@@ -1030,10 +1032,10 @@ mod tests {
     fn test_binary_format_validation() {
         let checker = BinaryFormatChecker::new();
         let payload = b"validation test payload";
-        
+
         let wrapped = checker.wrap(SourceCrate::Driven, payload);
         let result = checker.validate(&wrapped).unwrap();
-        
+
         assert!(result.valid);
         assert!(result.checksum_valid);
         assert_eq!(result.source, SourceCrate::Driven);
@@ -1045,7 +1047,7 @@ mod tests {
     fn test_binary_format_invalid_magic() {
         let checker = BinaryFormatChecker::new();
         let invalid_data = vec![0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00];
-        
+
         let result = checker.validate(&invalid_data);
         assert!(result.is_err());
     }
@@ -1054,13 +1056,13 @@ mod tests {
     fn test_binary_format_corrupted_checksum() {
         let checker = BinaryFormatChecker::new();
         let payload = b"test payload";
-        
+
         let mut wrapped = checker.wrap(SourceCrate::Driven, payload);
         // Corrupt the payload
         if wrapped.len() > CrossCrateHeader::SIZE {
             wrapped[CrossCrateHeader::SIZE] ^= 0xFF;
         }
-        
+
         let result = checker.validate(&wrapped).unwrap();
         assert!(!result.valid);
         assert!(!result.checksum_valid);
@@ -1088,7 +1090,7 @@ mod property_tests {
             timestamp in 0u64..=u64::MAX,
         ) {
             let messenger = HookMessenger::new();
-            
+
             let message = HookMessage {
                 hook_id: hook_id.clone(),
                 content: content.clone(),
@@ -1096,10 +1098,10 @@ mod property_tests {
                 priority,
                 timestamp,
             };
-            
+
             let serialized = messenger.serialize_message(&message).unwrap();
             let deserialized = messenger.deserialize_message(&serialized).unwrap();
-            
+
             prop_assert_eq!(deserialized.hook_id, hook_id);
             prop_assert_eq!(deserialized.content, content);
             prop_assert_eq!(deserialized.priority, priority);
@@ -1117,10 +1119,10 @@ mod property_tests {
             ],
         ) {
             let checker = BinaryFormatChecker::new();
-            
+
             let wrapped = checker.wrap(source, &payload);
             let (unwrapped_source, unwrapped_payload) = checker.unwrap(&wrapped).unwrap();
-            
+
             prop_assert_eq!(unwrapped_source, source);
             prop_assert_eq!(unwrapped_payload, payload);
         }
@@ -1132,7 +1134,7 @@ mod property_tests {
         ) {
             let checksum1 = CrossCrateHeader::compute_checksum(&payload);
             let checksum2 = CrossCrateHeader::compute_checksum(&payload);
-            
+
             prop_assert_eq!(checksum1, checksum2);
         }
 
@@ -1144,17 +1146,17 @@ mod property_tests {
             capabilities in 0u64..=u64::MAX,
         ) {
             let bridge = DrivenDcpBridge::new();
-            
+
             let tool = DrivenTool {
                 name: name.clone(),
                 description: description.clone(),
                 category: DrivenToolCategory::Rules,
                 capabilities,
             };
-            
+
             let hash1 = bridge.compute_schema_hash(&tool);
             let hash2 = bridge.compute_schema_hash(&tool);
-            
+
             prop_assert_eq!(hash1, hash2);
         }
 
@@ -1164,7 +1166,7 @@ mod property_tests {
             priorities in prop::collection::vec(0u8..=255u8, 1..20),
         ) {
             let mut messenger = HookMessenger::new();
-            
+
             for (i, priority) in priorities.iter().enumerate() {
                 messenger.queue_message(HookMessage {
                     hook_id: format!("hook-{}", i),
@@ -1174,7 +1176,7 @@ mod property_tests {
                     timestamp: 0,
                 });
             }
-            
+
             // Verify messages are sorted by priority
             for i in 1..messenger.message_queue.len() {
                 prop_assert!(
@@ -1192,14 +1194,14 @@ mod property_tests {
         ) {
             let checker = BinaryFormatChecker::new();
             let mut wrapped = checker.wrap(SourceCrate::Driven, &payload);
-            
+
             // Only corrupt if offset is within payload area
             let payload_start = CrossCrateHeader::SIZE;
             if corrupt_offset < payload.len() {
                 let actual_offset = payload_start + corrupt_offset;
                 if actual_offset < wrapped.len() {
                     wrapped[actual_offset] ^= 0xFF;
-                    
+
                     let result = checker.validate(&wrapped).unwrap();
                     prop_assert!(!result.checksum_valid, "Corruption not detected");
                 }

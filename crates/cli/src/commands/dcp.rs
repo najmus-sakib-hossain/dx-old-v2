@@ -234,21 +234,31 @@ struct ToolInfo {
 impl DcpCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            DcpCommands::Serve { port, host, hybrid, tls, cert, key, format } => {
-                run_serve(&host, port, hybrid, tls, cert, key, &format).await
-            }
-            DcpCommands::Convert { input, output, format } => {
-                run_convert(&input, &output, &format).await
-            }
-            DcpCommands::Info { format } => {
-                run_info(&format).await
-            }
-            DcpCommands::Validate { message, file, format } => {
-                run_validate(&message, file, &format).await
-            }
-            DcpCommands::Bench { iterations, size, format } => {
-                run_bench(iterations, size, &format).await
-            }
+            DcpCommands::Serve {
+                port,
+                host,
+                hybrid,
+                tls,
+                cert,
+                key,
+                format,
+            } => run_serve(&host, port, hybrid, tls, cert, key, &format).await,
+            DcpCommands::Convert {
+                input,
+                output,
+                format,
+            } => run_convert(&input, &output, &format).await,
+            DcpCommands::Info { format } => run_info(&format).await,
+            DcpCommands::Validate {
+                message,
+                file,
+                format,
+            } => run_validate(&message, file, &format).await,
+            DcpCommands::Bench {
+                iterations,
+                size,
+                format,
+            } => run_bench(iterations, size, &format).await,
             DcpCommands::Tools(cmd) => cmd.execute().await,
         }
     }
@@ -257,18 +267,18 @@ impl DcpCommands {
 impl ToolsCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            ToolsCommands::List { format } => {
-                run_tools_list(&format).await
-            }
+            ToolsCommands::List { format } => run_tools_list(&format).await,
             ToolsCommands::Register { schema, format } => {
                 run_tools_register(&schema, &format).await
             }
             ToolsCommands::Invoke { tool, args, format } => {
                 run_tools_invoke(&tool, args, &format).await
             }
-            ToolsCommands::Sign { schema, key, format } => {
-                run_tools_sign(&schema, key, &format).await
-            }
+            ToolsCommands::Sign {
+                schema,
+                key,
+                format,
+            } => run_tools_sign(&schema, key, &format).await,
         }
     }
 }
@@ -343,13 +353,12 @@ async fn run_serve(
 // ============================================================================
 
 async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -> Result<()> {
-    use dcp::{convert_mcp_to_dcp, McpSchema};
+    use dcp::{McpSchema, convert_mcp_to_dcp};
 
-    let content = std::fs::read_to_string(input)
-        .context("Failed to read input file")?;
+    let content = std::fs::read_to_string(input).context("Failed to read input file")?;
 
-    let mcp_schema: McpSchema = serde_json::from_str(&content)
-        .context("Failed to parse MCP schema")?;
+    let mcp_schema: McpSchema =
+        serde_json::from_str(&content).context("Failed to parse MCP schema")?;
 
     let dcp_schema = convert_mcp_to_dcp(&mcp_schema)?;
 
@@ -471,7 +480,7 @@ async fn run_validate(message: &str, is_file: bool, format: &OutputFormat) -> Re
         if content[0..4] != [0x44, 0x43, 0x50, 0x00] {
             errors.push("Invalid magic bytes (expected 'DCP\\0')".to_string());
         }
-        
+
         // Extract message type
         let msg_type = content[4];
         message_type = Some(match msg_type {
@@ -508,7 +517,7 @@ async fn run_validate(message: &str, is_file: bool, format: &OutputFormat) -> Re
             if let Some(mt) = message_type {
                 println!("  Type: {}", mt);
             }
-            
+
             if !errors.is_empty() {
                 println!();
                 println!("  Errors:");
@@ -601,7 +610,6 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
     Ok(())
 }
 
-
 // ============================================================================
 // Tools List Command
 // ============================================================================
@@ -609,7 +617,7 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
 async fn run_tools_list(format: &OutputFormat) -> Result<()> {
     // Load tools from configuration
     let tools_dir = PathBuf::from(".dcp/tools");
-    
+
     let tools: Vec<ToolInfo> = if tools_dir.exists() {
         std::fs::read_dir(&tools_dir)?
             .filter_map(|e| e.ok())
@@ -617,13 +625,16 @@ async fn run_tools_list(format: &OutputFormat) -> Result<()> {
             .filter_map(|e| {
                 let content = std::fs::read_to_string(e.path()).ok()?;
                 let tool: serde_json::Value = serde_json::from_str(&content).ok()?;
-                
+
                 Some(ToolInfo {
                     name: tool.get("name")?.as_str()?.to_string(),
                     description: tool.get("description")?.as_str().unwrap_or("").to_string(),
-                    capabilities: tool.get("capabilities")
+                    capabilities: tool
+                        .get("capabilities")
                         .and_then(|c| c.as_array())
-                        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                        .map(|arr| {
+                            arr.iter().filter_map(|v| v.as_str().map(String::from)).collect()
+                        })
                         .unwrap_or_default(),
                     signed: tool.get("signature").is_some(),
                 })
@@ -688,13 +699,13 @@ async fn run_tools_list(format: &OutputFormat) -> Result<()> {
 // ============================================================================
 
 async fn run_tools_register(schema: &PathBuf, format: &OutputFormat) -> Result<()> {
-    let content = std::fs::read_to_string(schema)
-        .context("Failed to read schema file")?;
+    let content = std::fs::read_to_string(schema).context("Failed to read schema file")?;
 
-    let tool: serde_json::Value = serde_json::from_str(&content)
-        .context("Failed to parse tool schema")?;
+    let tool: serde_json::Value =
+        serde_json::from_str(&content).context("Failed to parse tool schema")?;
 
-    let name = tool.get("name")
+    let name = tool
+        .get("name")
         .and_then(|n| n.as_str())
         .ok_or_else(|| anyhow::anyhow!("Tool schema must have a 'name' field"))?;
 
@@ -708,11 +719,14 @@ async fn run_tools_register(schema: &PathBuf, format: &OutputFormat) -> Result<(
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "name": name,
-                "path": tool_path.display().to_string()
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "name": name,
+                    "path": tool_path.display().to_string()
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -735,9 +749,12 @@ async fn run_tools_register(schema: &PathBuf, format: &OutputFormat) -> Result<(
 
 async fn run_tools_invoke(tool: &str, args: Option<String>, format: &OutputFormat) -> Result<()> {
     let tool_path = PathBuf::from(".dcp/tools").join(format!("{}.json", tool));
-    
+
     if !tool_path.exists() {
-        return Err(anyhow::anyhow!("Tool '{}' not found. Run 'dx dcp tools list' to see available tools.", tool));
+        return Err(anyhow::anyhow!(
+            "Tool '{}' not found. Run 'dx dcp tools list' to see available tools.",
+            tool
+        ));
     }
 
     let args_json: serde_json::Value = if let Some(a) = args {
@@ -751,12 +768,15 @@ async fn run_tools_invoke(tool: &str, args: Option<String>, format: &OutputForma
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "tool": tool,
-                "args": args_json,
-                "result": "Tool invocation requires a running DCP server"
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "tool": tool,
+                    "args": args_json,
+                    "result": "Tool invocation requires a running DCP server"
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -780,29 +800,31 @@ async fn run_tools_invoke(tool: &str, args: Option<String>, format: &OutputForma
 // Tools Sign Command
 // ============================================================================
 
-async fn run_tools_sign(schema: &PathBuf, key: Option<PathBuf>, format: &OutputFormat) -> Result<()> {
+async fn run_tools_sign(
+    schema: &PathBuf,
+    key: Option<PathBuf>,
+    format: &OutputFormat,
+) -> Result<()> {
     use dcp::security::signing::Ed25519Signer;
 
-    let content = std::fs::read_to_string(schema)
-        .context("Failed to read schema file")?;
+    let content = std::fs::read_to_string(schema).context("Failed to read schema file")?;
 
     // Load or generate key
     let key_path = key.unwrap_or_else(|| PathBuf::from(".dcp/keys/private.key"));
-    
+
     if !key_path.exists() {
         // Generate new keypair
         let keys_dir = key_path.parent().unwrap_or(&PathBuf::from(".dcp/keys"));
         std::fs::create_dir_all(keys_dir)?;
-        
+
         let (public_key, private_key) = Ed25519Signer::generate_keypair();
         std::fs::write(&key_path, &private_key)?;
         std::fs::write(keys_dir.join("public.key"), &public_key)?;
-        
+
         println!("{} Generated new keypair at {}", style("ℹ").blue(), keys_dir.display());
     }
 
-    let private_key = std::fs::read(&key_path)
-        .context("Failed to read private key")?;
+    let private_key = std::fs::read(&key_path).context("Failed to read private key")?;
 
     let signer = Ed25519Signer::from_private_key(&private_key)?;
     let signature = signer.sign(content.as_bytes());
@@ -819,11 +841,14 @@ async fn run_tools_sign(schema: &PathBuf, key: Option<PathBuf>, format: &OutputF
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "schema": schema.display().to_string(),
-                "signature": signature_hex
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "schema": schema.display().to_string(),
+                    "signature": signature_hex
+                })
+            );
         }
         OutputFormat::Table => {
             println!();

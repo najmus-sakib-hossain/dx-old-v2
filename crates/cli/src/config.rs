@@ -296,22 +296,54 @@ pub struct DcpCompatConfig {
 // Default Value Functions
 // ============================================================================
 
-fn default_true() -> bool { true }
-fn default_debounce() -> u64 { 500 }
-fn default_source_of_truth() -> String { ".driven/rules.drv".to_string() }
-fn default_specs_dir() -> String { ".driven/specs".to_string() }
-fn default_hooks_dir() -> String { ".driven/hooks".to_string() }
-fn default_steering_dir() -> String { ".driven/steering".to_string() }
-fn default_templates_dir() -> String { ".dx/templates".to_string() }
-fn default_preserve_marker() -> String { "// @dx:preserve".to_string() }
-fn default_stats_path() -> String { ".dx/stats.json".to_string() }
-fn default_host() -> String { "127.0.0.1".to_string() }
-fn default_dcp_port() -> u16 { 9000 }
-fn default_mcp_port() -> u16 { 9001 }
-fn default_max_connections() -> usize { 100 }
-fn default_private_key_path() -> String { ".dcp/keys/private.key".to_string() }
-fn default_public_key_path() -> String { ".dcp/keys/public.key".to_string() }
-fn default_nonce_expiration() -> u64 { 300 }
+fn default_true() -> bool {
+    true
+}
+fn default_debounce() -> u64 {
+    500
+}
+fn default_source_of_truth() -> String {
+    ".driven/rules.drv".to_string()
+}
+fn default_specs_dir() -> String {
+    ".driven/specs".to_string()
+}
+fn default_hooks_dir() -> String {
+    ".driven/hooks".to_string()
+}
+fn default_steering_dir() -> String {
+    ".driven/steering".to_string()
+}
+fn default_templates_dir() -> String {
+    ".dx/templates".to_string()
+}
+fn default_preserve_marker() -> String {
+    "// @dx:preserve".to_string()
+}
+fn default_stats_path() -> String {
+    ".dx/stats.json".to_string()
+}
+fn default_host() -> String {
+    "127.0.0.1".to_string()
+}
+fn default_dcp_port() -> u16 {
+    9000
+}
+fn default_mcp_port() -> u16 {
+    9001
+}
+fn default_max_connections() -> usize {
+    100
+}
+fn default_private_key_path() -> String {
+    ".dcp/keys/private.key".to_string()
+}
+fn default_public_key_path() -> String {
+    ".dcp/keys/public.key".to_string()
+}
+fn default_nonce_expiration() -> u64 {
+    300
+}
 
 // ============================================================================
 // Default Implementations
@@ -503,12 +535,11 @@ impl Default for ToolsConfig {
     }
 }
 
-
 impl DxConfig {
     /// Load configuration from dx file or dx.toml
     pub fn load() -> Result<Self> {
         let config_path = Self::find_config_file()?;
-        
+
         match config_path {
             Some(path) => {
                 if path.extension().map(|e| e == "toml").unwrap_or(false) {
@@ -558,10 +589,10 @@ impl DxConfig {
     fn parse_toml_file(path: &PathBuf) -> Result<Self> {
         let content = std::fs::read_to_string(path)?;
         let mut config: Self = toml::from_str(&content)?;
-        
+
         // Apply environment variable overrides
         config.apply_env_overrides();
-        
+
         Ok(config)
     }
 
@@ -650,7 +681,10 @@ impl DxConfig {
 
         // Validate driven config
         if self.driven.sync.debounce_ms < 100 {
-            warnings.push("Driven sync debounce is very low (<100ms), may cause performance issues".to_string());
+            warnings.push(
+                "Driven sync debounce is very low (<100ms), may cause performance issues"
+                    .to_string(),
+            );
         }
 
         // Validate DCP config
@@ -659,11 +693,16 @@ impl DxConfig {
         }
 
         if self.dcp.security.nonce_expiration_secs < 60 {
-            warnings.push("DCP nonce expiration is very short (<60s), may cause replay issues".to_string());
+            warnings.push(
+                "DCP nonce expiration is very short (<60s), may cause replay issues".to_string(),
+            );
         }
 
         // Validate generator config
-        if self.generator.triggers_enabled && self.generator.triggers.is_empty() && self.generator.file_triggers.is_empty() {
+        if self.generator.triggers_enabled
+            && self.generator.triggers.is_empty()
+            && self.generator.file_triggers.is_empty()
+        {
             warnings.push("Generator triggers enabled but no triggers configured".to_string());
         }
 

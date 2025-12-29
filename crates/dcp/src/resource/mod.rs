@@ -31,7 +31,11 @@ pub enum ResourceContent {
 
 impl ResourceContent {
     /// Create text content
-    pub fn text(uri: impl Into<String>, mime_type: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn text(
+        uri: impl Into<String>,
+        mime_type: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
         Self::Text {
             uri: uri.into(),
             mime_type: mime_type.into(),
@@ -146,14 +150,13 @@ pub trait ResourceHandler: Send + Sync {
     }
 }
 
-
 /// Check if a URI matches a template pattern
 /// Supports simple patterns like "file:///{path}" where {path} is a wildcard
 pub fn uri_matches_template(uri: &str, template: &str) -> bool {
     // Simple matching: split by {param} placeholders
     let mut template_parts = Vec::new();
     let mut current = template;
-    
+
     while let Some(start) = current.find('{') {
         template_parts.push(&current[..start]);
         if let Some(end) = current[start..].find('}') {
@@ -224,16 +227,13 @@ impl ResourceRegistry {
 
     /// Find a handler that matches the given URI
     pub fn match_uri(&self, uri: &str) -> Option<&dyn ResourceHandler> {
-        self.handlers
-            .iter()
-            .find(|h| h.matches(uri))
-            .map(|h| h.as_ref())
+        self.handlers.iter().find(|h| h.matches(uri)).map(|h| h.as_ref())
     }
 
     /// List all resources from all handlers
     pub fn list_all(&self, cursor: Option<&str>) -> Result<ResourceList, ResourceError> {
         let mut all_resources = Vec::new();
-        
+
         for handler in &self.handlers {
             match handler.list(cursor) {
                 Ok(list) => all_resources.extend(list.resources),
@@ -249,26 +249,30 @@ impl ResourceRegistry {
 
     /// Read a resource by URI
     pub fn read(&self, uri: &str) -> Result<ResourceContent, ResourceError> {
-        let handler = self.match_uri(uri)
-            .ok_or_else(|| ResourceError::NotFound(uri.to_string()))?;
+        let handler =
+            self.match_uri(uri).ok_or_else(|| ResourceError::NotFound(uri.to_string()))?;
         handler.read(uri)
     }
 
     /// Subscribe to resource changes
-    pub async fn subscribe<F>(&self, uri: &str, callback: F) -> Result<SubscriptionId, ResourceError>
+    pub async fn subscribe<F>(
+        &self,
+        uri: &str,
+        callback: F,
+    ) -> Result<SubscriptionId, ResourceError>
     where
         F: Fn(&str) + Send + Sync + 'static,
     {
         // Check if any handler supports this URI and subscriptions
-        let handler = self.match_uri(uri)
-            .ok_or_else(|| ResourceError::NotFound(uri.to_string()))?;
-        
+        let handler =
+            self.match_uri(uri).ok_or_else(|| ResourceError::NotFound(uri.to_string()))?;
+
         if !handler.supports_subscribe() {
             return Err(ResourceError::SubscriptionNotSupported);
         }
 
         let id = SubscriptionId(self.subscription_counter.fetch_add(1, Ordering::SeqCst));
-        
+
         // Add to subscriptions
         {
             let mut subs = self.subscriptions.write().await;
@@ -308,13 +312,9 @@ impl ResourceRegistry {
         let callbacks_to_call: Vec<Arc<dyn Fn(&str) + Send + Sync>> = {
             let subs = self.subscriptions.read().await;
             let callbacks = self.callbacks.read().await;
-            
+
             subs.get(uri)
-                .map(|ids| {
-                    ids.iter()
-                        .filter_map(|id| callbacks.get(id).cloned())
-                        .collect()
-                })
+                .map(|ids| ids.iter().filter_map(|id| callbacks.get(id).cloned()).collect())
                 .unwrap_or_default()
         };
 
@@ -325,10 +325,7 @@ impl ResourceRegistry {
 
     /// Get subscription count for a URI
     pub async fn subscription_count(&self, uri: &str) -> usize {
-        self.subscriptions.read().await
-            .get(uri)
-            .map(|ids| ids.len())
-            .unwrap_or(0)
+        self.subscriptions.read().await.get(uri).map(|ids| ids.len()).unwrap_or(0)
     }
 }
 
@@ -367,7 +364,8 @@ impl ResourceHandler for MemoryResourceHandler {
     }
 
     fn list(&self, _cursor: Option<&str>) -> Result<ResourceList, ResourceError> {
-        let resources: Vec<ResourceInfo> = self.resources
+        let resources: Vec<ResourceInfo> = self
+            .resources
             .iter()
             .map(|(uri, content)| {
                 let (mime_type, name) = match content {
@@ -404,7 +402,10 @@ mod tests {
     fn test_uri_matches_template() {
         assert!(uri_matches_template("file:///path/to/file.txt", "file:///{path}"));
         assert!(uri_matches_template("file:///a.txt", "file:///{path}"));
-        assert!(uri_matches_template("http://example.com/api/users/123", "http://example.com/api/users/{id}"));
+        assert!(uri_matches_template(
+            "http://example.com/api/users/123",
+            "http://example.com/api/users/{id}"
+        ));
         assert!(!uri_matches_template("ftp://example.com", "http://{host}"));
     }
 
@@ -419,7 +420,7 @@ mod tests {
         let info = ResourceInfo::new("file:///test.txt", "Test File")
             .with_description("A test file")
             .with_mime_type("text/plain");
-        
+
         assert_eq!(info.uri, "file:///test.txt");
         assert_eq!(info.name, "Test File");
         assert_eq!(info.description, Some("A test file".to_string()));
@@ -447,7 +448,7 @@ mod tests {
     #[tokio::test]
     async fn test_resource_registry() {
         let mut registry = ResourceRegistry::new();
-        
+
         let mut handler = MemoryResourceHandler::new("file:///{path}");
         handler.add_resource(
             "file:///test.txt",
@@ -467,17 +468,20 @@ mod tests {
     #[tokio::test]
     async fn test_resource_subscriptions() {
         let mut registry = ResourceRegistry::new();
-        
+
         let handler = MemoryResourceHandler::new("file:///{path}").with_subscriptions();
         registry.register(handler);
 
         // Subscribe
         let notified = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let notified_clone = Arc::clone(&notified);
-        
-        let sub_id = registry.subscribe("file:///test.txt", move |_uri| {
-            notified_clone.store(true, Ordering::SeqCst);
-        }).await.unwrap();
+
+        let sub_id = registry
+            .subscribe("file:///test.txt", move |_uri| {
+                notified_clone.store(true, Ordering::SeqCst);
+            })
+            .await
+            .unwrap();
 
         assert_eq!(registry.subscription_count("file:///test.txt").await, 1);
 

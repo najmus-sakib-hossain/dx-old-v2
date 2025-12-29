@@ -125,9 +125,11 @@ impl WasmMemory {
     /// # Safety
     /// The pointer must remain valid for the lifetime of the application.
     #[inline(always)]
-    unsafe fn set(&self, ptr: *const u8) { unsafe {
-        *self.ptr.get() = ptr;
-    }}
+    unsafe fn set(&self, ptr: *const u8) {
+        unsafe {
+            *self.ptr.get() = ptr;
+        }
+    }
 
     /// Get the memory pointer
     #[inline(always)]
@@ -147,9 +149,11 @@ unsafe impl Sync for WasmMemory {}
 /// # Safety
 /// The shared_buffer must remain valid for the lifetime of the application.
 #[inline(always)]
-pub unsafe fn resume(shared_buffer: &[u8]) { unsafe {
-    WASM_MEMORY.set(shared_buffer.as_ptr());
-}}
+pub unsafe fn resume(shared_buffer: &[u8]) {
+    unsafe {
+        WASM_MEMORY.set(shared_buffer.as_ptr());
+    }
+}
 
 /// Check if resumed
 #[inline(always)]
@@ -162,14 +166,16 @@ pub fn is_resumed() -> bool {
 /// # Safety
 /// Must call `resume()` first with valid memory.
 #[inline(always)]
-pub unsafe fn get_state<'a>() -> Option<&'a AppState> { unsafe {
-    let ptr = WASM_MEMORY.get();
-    if ptr.is_null() {
-        None
-    } else {
-        Some(&*(ptr as *const AppState))
+pub unsafe fn get_state<'a>() -> Option<&'a AppState> {
+    unsafe {
+        let ptr = WASM_MEMORY.get();
+        if ptr.is_null() {
+            None
+        } else {
+            Some(&*(ptr as *const AppState))
+        }
     }
-}}
+}
 
 /// Handler ID type for HTML attributes
 pub type HandlerId = u8;

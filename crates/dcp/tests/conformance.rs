@@ -60,10 +60,7 @@ impl ConformanceReport {
         // Group by category
         let mut by_category: HashMap<String, Vec<&ConformanceTestResult>> = HashMap::new();
         for result in &self.results {
-            by_category
-                .entry(result.category.clone())
-                .or_default()
-                .push(result);
+            by_category.entry(result.category.clone()).or_default().push(result);
         }
 
         for (category, tests) in by_category {
@@ -188,7 +185,14 @@ impl ConformanceTestSuite {
         self.generate_report()
     }
 
-    fn add_result(&mut self, name: &str, category: &str, passed: bool, error: Option<String>, requirements: Vec<&str>) {
+    fn add_result(
+        &mut self,
+        name: &str,
+        category: &str,
+        passed: bool,
+        error: Option<String>,
+        requirements: Vec<&str>,
+    ) {
         self.results.push(ConformanceTestResult {
             name: name.to_string(),
             category: category.to_string(),
@@ -214,10 +218,13 @@ impl ConformanceTestSuite {
             passed,
             failed,
             pass_rate,
-            timestamp: format!("{}s since epoch", std::time::SystemTime::now()
-                .duration_since(std::time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()),
+            timestamp: format!(
+                "{}s since epoch",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::SystemTime::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs()
+            ),
         }
     }
 
@@ -244,13 +251,7 @@ impl ConformanceTestSuite {
             && request.get("method").map(|v| v == "initialize").unwrap_or(false)
             && request.get("params").is_some();
 
-        self.add_result(
-            "initialize_request_format",
-            "Lifecycle",
-            valid,
-            None,
-            vec!["11.4"],
-        );
+        self.add_result("initialize_request_format", "Lifecycle", valid, None, vec!["11.4"]);
     }
 
     fn test_initialize_response_format(&mut self) {
@@ -272,19 +273,11 @@ impl ConformanceTestSuite {
         });
 
         let result = response.get("result");
-        let valid = result
-            .and_then(|r| r.get("protocolVersion"))
-            .is_some()
+        let valid = result.and_then(|r| r.get("protocolVersion")).is_some()
             && result.and_then(|r| r.get("capabilities")).is_some()
             && result.and_then(|r| r.get("serverInfo")).is_some();
 
-        self.add_result(
-            "initialize_response_format",
-            "Lifecycle",
-            valid,
-            None,
-            vec!["11.4"],
-        );
+        self.add_result("initialize_response_format", "Lifecycle", valid, None, vec!["11.4"]);
     }
 
     fn test_initialized_notification(&mut self) {
@@ -294,15 +287,12 @@ impl ConformanceTestSuite {
         });
 
         let valid = notification.get("id").is_none()
-            && notification.get("method").map(|v| v == "notifications/initialized").unwrap_or(false);
+            && notification
+                .get("method")
+                .map(|v| v == "notifications/initialized")
+                .unwrap_or(false);
 
-        self.add_result(
-            "initialized_notification",
-            "Lifecycle",
-            valid,
-            None,
-            vec!["11.4"],
-        );
+        self.add_result("initialized_notification", "Lifecycle", valid, None, vec!["11.4"]);
     }
 
     fn test_protocol_version(&mut self) {
@@ -310,13 +300,7 @@ impl ConformanceTestSuite {
         let test_version = "2024-11-05";
         let valid = valid_versions.contains(&test_version);
 
-        self.add_result(
-            "protocol_version_valid",
-            "Lifecycle",
-            valid,
-            None,
-            vec!["11.4"],
-        );
+        self.add_result("protocol_version_valid", "Lifecycle", valid, None, vec!["11.4"]);
     }
 
     // =========================================================================
@@ -344,24 +328,11 @@ impl ConformanceTestSuite {
             }
         });
 
-        let tools = response
-            .get("result")
-            .and_then(|r| r.get("tools"))
-            .and_then(|t| t.as_array());
+        let tools = response.get("result").and_then(|r| r.get("tools")).and_then(|t| t.as_array());
 
-        let valid = tools.map(|t| {
-            t.iter().all(|tool| {
-                tool.get("name").is_some()
-            })
-        }).unwrap_or(false);
+        let valid = tools.map(|t| t.iter().all(|tool| tool.get("name").is_some())).unwrap_or(false);
 
-        self.add_result(
-            "tools_list_format",
-            "Tools",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("tools_list_format", "Tools", valid, None, vec!["11.1"]);
     }
 
     fn test_tools_call(&mut self) {
@@ -377,17 +348,9 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = request.get("params")
-            .and_then(|p| p.get("name"))
-            .is_some();
+        let valid = request.get("params").and_then(|p| p.get("name")).is_some();
 
-        self.add_result(
-            "tools_call_request",
-            "Tools",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("tools_call_request", "Tools", valid, None, vec!["11.1"]);
     }
 
     fn test_tools_call_error(&mut self) {
@@ -406,18 +369,10 @@ impl ConformanceTestSuite {
         });
 
         let result = response.get("result");
-        let valid = result
-            .and_then(|r| r.get("isError"))
-            .and_then(|e| e.as_bool())
-            .unwrap_or(false);
+        let valid =
+            result.and_then(|r| r.get("isError")).and_then(|e| e.as_bool()).unwrap_or(false);
 
-        self.add_result(
-            "tools_call_error_format",
-            "Tools",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("tools_call_error_format", "Tools", valid, None, vec!["11.3"]);
     }
 
     fn test_tools_list_changed_notification(&mut self) {
@@ -426,16 +381,9 @@ impl ConformanceTestSuite {
             "method": "notifications/tools/list_changed"
         });
 
-        let valid = notification.get("id").is_none()
-            && notification.get("method").is_some();
+        let valid = notification.get("id").is_none() && notification.get("method").is_some();
 
-        self.add_result(
-            "tools_list_changed_notification",
-            "Tools",
-            valid,
-            None,
-            vec!["11.5"],
-        );
+        self.add_result("tools_list_changed_notification", "Tools", valid, None, vec!["11.5"]);
     }
 
     // =========================================================================
@@ -462,19 +410,11 @@ impl ConformanceTestSuite {
             .and_then(|r| r.get("resources"))
             .and_then(|r| r.as_array());
 
-        let valid = resources.map(|r| {
-            r.iter().all(|res| {
-                res.get("uri").is_some() && res.get("name").is_some()
-            })
-        }).unwrap_or(false);
+        let valid = resources
+            .map(|r| r.iter().all(|res| res.get("uri").is_some() && res.get("name").is_some()))
+            .unwrap_or(false);
 
-        self.add_result(
-            "resources_list_format",
-            "Resources",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("resources_list_format", "Resources", valid, None, vec!["11.1"]);
     }
 
     fn test_resources_read(&mut self) {
@@ -497,20 +437,16 @@ impl ConformanceTestSuite {
             .and_then(|r| r.get("contents"))
             .and_then(|c| c.as_array());
 
-        let valid = contents.map(|c| {
-            c.iter().all(|content| {
-                content.get("uri").is_some()
-                    && (content.get("text").is_some() || content.get("blob").is_some())
+        let valid = contents
+            .map(|c| {
+                c.iter().all(|content| {
+                    content.get("uri").is_some()
+                        && (content.get("text").is_some() || content.get("blob").is_some())
+                })
             })
-        }).unwrap_or(false);
+            .unwrap_or(false);
 
-        self.add_result(
-            "resources_read_format",
-            "Resources",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("resources_read_format", "Resources", valid, None, vec!["11.1"]);
     }
 
     fn test_resources_subscribe(&mut self) {
@@ -523,17 +459,9 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = request.get("params")
-            .and_then(|p| p.get("uri"))
-            .is_some();
+        let valid = request.get("params").and_then(|p| p.get("uri")).is_some();
 
-        self.add_result(
-            "resources_subscribe_request",
-            "Resources",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("resources_subscribe_request", "Resources", valid, None, vec!["11.1"]);
     }
 
     fn test_resources_unsubscribe(&mut self) {
@@ -546,17 +474,9 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = request.get("params")
-            .and_then(|p| p.get("uri"))
-            .is_some();
+        let valid = request.get("params").and_then(|p| p.get("uri")).is_some();
 
-        self.add_result(
-            "resources_unsubscribe_request",
-            "Resources",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("resources_unsubscribe_request", "Resources", valid, None, vec!["11.1"]);
     }
 
     fn test_resources_updated_notification(&mut self) {
@@ -572,13 +492,7 @@ impl ConformanceTestSuite {
             && notification.get("method").is_some()
             && notification.get("params").and_then(|p| p.get("uri")).is_some();
 
-        self.add_result(
-            "resources_updated_notification",
-            "Resources",
-            valid,
-            None,
-            vec!["11.5"],
-        );
+        self.add_result("resources_updated_notification", "Resources", valid, None, vec!["11.5"]);
     }
 
     // =========================================================================
@@ -606,22 +520,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let prompts = response
-            .get("result")
-            .and_then(|r| r.get("prompts"))
-            .and_then(|p| p.as_array());
+        let prompts =
+            response.get("result").and_then(|r| r.get("prompts")).and_then(|p| p.as_array());
 
-        let valid = prompts.map(|p| {
-            p.iter().all(|prompt| prompt.get("name").is_some())
-        }).unwrap_or(false);
+        let valid = prompts
+            .map(|p| p.iter().all(|prompt| prompt.get("name").is_some()))
+            .unwrap_or(false);
 
-        self.add_result(
-            "prompts_list_format",
-            "Prompts",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("prompts_list_format", "Prompts", valid, None, vec!["11.1"]);
     }
 
     fn test_prompts_get(&mut self) {
@@ -646,19 +552,11 @@ impl ConformanceTestSuite {
             .and_then(|r| r.get("messages"))
             .and_then(|m| m.as_array());
 
-        let valid = messages.map(|m| {
-            m.iter().all(|msg| {
-                msg.get("role").is_some() && msg.get("content").is_some()
-            })
-        }).unwrap_or(false);
+        let valid = messages
+            .map(|m| m.iter().all(|msg| msg.get("role").is_some() && msg.get("content").is_some()))
+            .unwrap_or(false);
 
-        self.add_result(
-            "prompts_get_format",
-            "Prompts",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("prompts_get_format", "Prompts", valid, None, vec!["11.1"]);
     }
 
     fn test_prompts_get_with_arguments(&mut self) {
@@ -674,17 +572,9 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = request.get("params")
-            .and_then(|p| p.get("name"))
-            .is_some();
+        let valid = request.get("params").and_then(|p| p.get("name")).is_some();
 
-        self.add_result(
-            "prompts_get_with_arguments",
-            "Prompts",
-            valid,
-            None,
-            vec!["11.1"],
-        );
+        self.add_result("prompts_get_with_arguments", "Prompts", valid, None, vec!["11.1"]);
     }
 
     fn test_prompts_validation(&mut self) {
@@ -698,19 +588,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = error_response.get("error")
+        let valid = error_response
+            .get("error")
             .and_then(|e| e.get("code"))
             .and_then(|c| c.as_i64())
             .map(|c| c == error_codes::INVALID_PARAMS as i64)
             .unwrap_or(false);
 
-        self.add_result(
-            "prompts_validation_error",
-            "Prompts",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("prompts_validation_error", "Prompts", valid, None, vec!["11.3"]);
     }
 
     // =========================================================================
@@ -727,19 +612,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = response.get("error")
+        let valid = response
+            .get("error")
             .and_then(|e| e.get("code"))
             .and_then(|c| c.as_i64())
             .map(|c| c == error_codes::METHOD_NOT_FOUND as i64)
             .unwrap_or(false);
 
-        self.add_result(
-            "method_not_found_error",
-            "Error Handling",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("method_not_found_error", "Error Handling", valid, None, vec!["11.3"]);
     }
 
     fn test_invalid_params(&mut self) {
@@ -752,19 +632,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = response.get("error")
+        let valid = response
+            .get("error")
             .and_then(|e| e.get("code"))
             .and_then(|c| c.as_i64())
             .map(|c| c == error_codes::INVALID_PARAMS as i64)
             .unwrap_or(false);
 
-        self.add_result(
-            "invalid_params_error",
-            "Error Handling",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("invalid_params_error", "Error Handling", valid, None, vec!["11.3"]);
     }
 
     fn test_parse_error(&mut self) {
@@ -777,19 +652,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = response.get("error")
+        let valid = response
+            .get("error")
             .and_then(|e| e.get("code"))
             .and_then(|c| c.as_i64())
             .map(|c| c == error_codes::PARSE_ERROR as i64)
             .unwrap_or(false);
 
-        self.add_result(
-            "parse_error",
-            "Error Handling",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("parse_error", "Error Handling", valid, None, vec!["11.3"]);
     }
 
     fn test_invalid_request(&mut self) {
@@ -802,19 +672,14 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = response.get("error")
+        let valid = response
+            .get("error")
             .and_then(|e| e.get("code"))
             .and_then(|c| c.as_i64())
             .map(|c| c == error_codes::INVALID_REQUEST as i64)
             .unwrap_or(false);
 
-        self.add_result(
-            "invalid_request_error",
-            "Error Handling",
-            valid,
-            None,
-            vec!["11.3"],
-        );
+        self.add_result("invalid_request_error", "Error Handling", valid, None, vec!["11.3"]);
     }
 
     // =========================================================================
@@ -833,16 +698,9 @@ impl ConformanceTestSuite {
             }
         });
 
-        let valid = notification.get("id").is_none()
-            && notification.get("method").is_some();
+        let valid = notification.get("id").is_none() && notification.get("method").is_some();
 
-        self.add_result(
-            "notification_no_id",
-            "Notifications",
-            valid,
-            None,
-            vec!["11.5"],
-        );
+        self.add_result("notification_no_id", "Notifications", valid, None, vec!["11.5"]);
     }
 
     fn test_progress_notification(&mut self) {
@@ -860,13 +718,7 @@ impl ConformanceTestSuite {
         let valid = params.and_then(|p| p.get("progressToken")).is_some()
             && params.and_then(|p| p.get("progress")).is_some();
 
-        self.add_result(
-            "progress_notification_format",
-            "Notifications",
-            valid,
-            None,
-            vec!["11.5"],
-        );
+        self.add_result("progress_notification_format", "Notifications", valid, None, vec!["11.5"]);
     }
 
     fn test_log_notification(&mut self) {
@@ -883,13 +735,7 @@ impl ConformanceTestSuite {
         let params = notification.get("params");
         let valid = params.and_then(|p| p.get("level")).is_some();
 
-        self.add_result(
-            "log_notification_format",
-            "Notifications",
-            valid,
-            None,
-            vec!["11.5"],
-        );
+        self.add_result("log_notification_format", "Notifications", valid, None, vec!["11.5"]);
     }
 
     // =========================================================================
@@ -903,39 +749,26 @@ impl ConformanceTestSuite {
             "method": "test"
         });
 
-        let valid = request.get("jsonrpc")
+        let valid = request
+            .get("jsonrpc")
             .and_then(|v| v.as_str())
             .map(|v| v == "2.0")
             .unwrap_or(false);
 
-        self.add_result(
-            "jsonrpc_version_2.0",
-            "JSON-RPC 2.0",
-            valid,
-            None,
-            vec!["11.2"],
-        );
+        self.add_result("jsonrpc_version_2.0", "JSON-RPC 2.0", valid, None, vec!["11.2"]);
     }
 
     fn test_request_id_types(&mut self) {
         // Test various valid id types
         let valid_ids = vec![
-            json!(1),           // number
-            json!("abc"),       // string
-            json!(null),        // null (for responses to notifications)
+            json!(1),     // number
+            json!("abc"), // string
+            json!(null),  // null (for responses to notifications)
         ];
 
-        let all_valid = valid_ids.iter().all(|id| {
-            id.is_number() || id.is_string() || id.is_null()
-        });
+        let all_valid = valid_ids.iter().all(|id| id.is_number() || id.is_string() || id.is_null());
 
-        self.add_result(
-            "request_id_types",
-            "JSON-RPC 2.0",
-            all_valid,
-            None,
-            vec!["11.2"],
-        );
+        self.add_result("request_id_types", "JSON-RPC 2.0", all_valid, None, vec!["11.2"]);
     }
 
     fn test_batch_requests(&mut self) {
@@ -952,21 +785,15 @@ impl ConformanceTestSuite {
             }
         ]);
 
-        let valid = batch.as_array()
+        let valid = batch
+            .as_array()
             .map(|arr| {
-                arr.iter().all(|req| {
-                    req.get("jsonrpc").is_some() && req.get("method").is_some()
-                })
+                arr.iter()
+                    .all(|req| req.get("jsonrpc").is_some() && req.get("method").is_some())
             })
             .unwrap_or(false);
 
-        self.add_result(
-            "batch_requests_format",
-            "JSON-RPC 2.0",
-            valid,
-            None,
-            vec!["11.2"],
-        );
+        self.add_result("batch_requests_format", "JSON-RPC 2.0", valid, None, vec!["11.2"]);
     }
 }
 

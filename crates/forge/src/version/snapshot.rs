@@ -95,10 +95,8 @@ impl FileSnapshot {
         let content = std::fs::read(path)?;
         let hash = format!("{:x}", Sha256::digest(&content));
         let metadata = std::fs::metadata(path)?;
-        let modified = metadata
-            .modified()
-            .map(DateTime::<Utc>::from)
-            .unwrap_or_else(|_| Utc::now());
+        let modified =
+            metadata.modified().map(DateTime::<Utc>::from).unwrap_or_else(|_| Utc::now());
 
         Ok(Self {
             path: path.to_path_buf(),

@@ -106,43 +106,46 @@ impl LicenseValidator {
         // Check main LICENSE file
         let license_path = crate_info.path.join("LICENSE");
         if crate_info.has_file("LICENSE")
-            && let Ok(content) = std::fs::read_to_string(&license_path) {
-                violations.extend(self.check_license_content(crate_info, &content, "LICENSE"));
-            }
+            && let Ok(content) = std::fs::read_to_string(&license_path)
+        {
+            violations.extend(self.check_license_content(crate_info, &content, "LICENSE"));
+        }
 
         // Check LICENSE-MIT if exists
         let mit_path = crate_info.path.join("LICENSE-MIT");
         if crate_info.has_file("LICENSE-MIT")
             && let Ok(content) = std::fs::read_to_string(&mit_path)
-                && !self.is_mit_license(&content) {
-                    violations.push(
-                        Violation::new(
-                            "license-mit-invalid",
-                            &crate_info.name,
-                            ViolationCategory::License,
-                            Severity::Error,
-                            "LICENSE-MIT file does not contain valid MIT license text",
-                        )
-                        .with_file(&mit_path),
-                    );
-                }
+            && !self.is_mit_license(&content)
+        {
+            violations.push(
+                Violation::new(
+                    "license-mit-invalid",
+                    &crate_info.name,
+                    ViolationCategory::License,
+                    Severity::Error,
+                    "LICENSE-MIT file does not contain valid MIT license text",
+                )
+                .with_file(&mit_path),
+            );
+        }
 
         // Check LICENSE-APACHE if exists
         let apache_path = crate_info.path.join("LICENSE-APACHE");
         if crate_info.has_file("LICENSE-APACHE")
             && let Ok(content) = std::fs::read_to_string(&apache_path)
-                && !self.is_apache_license(&content) {
-                    violations.push(
-                        Violation::new(
-                            "license-apache-invalid",
-                            &crate_info.name,
-                            ViolationCategory::License,
-                            Severity::Error,
-                            "LICENSE-APACHE file does not contain valid Apache 2.0 license text",
-                        )
-                        .with_file(&apache_path),
-                    );
-                }
+            && !self.is_apache_license(&content)
+        {
+            violations.push(
+                Violation::new(
+                    "license-apache-invalid",
+                    &crate_info.name,
+                    ViolationCategory::License,
+                    Severity::Error,
+                    "LICENSE-APACHE file does not contain valid Apache 2.0 license text",
+                )
+                .with_file(&apache_path),
+            );
+        }
 
         violations
     }

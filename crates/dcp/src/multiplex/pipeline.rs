@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot, Mutex, RwLock};
 
-use super::connection::{MultiplexedConnection, MultiplexError};
+use super::connection::{MultiplexError, MultiplexedConnection};
 
 /// Pipelined request
 pub struct PipelinedRequest {
@@ -71,7 +71,10 @@ impl PipelinedClient {
 
     /// Send a pipelined request
     /// Returns a future that resolves when the response is received
-    pub async fn send(&self, data: Bytes) -> Result<oneshot::Receiver<Result<Bytes, MultiplexError>>, MultiplexError> {
+    pub async fn send(
+        &self,
+        data: Bytes,
+    ) -> Result<oneshot::Receiver<Result<Bytes, MultiplexError>>, MultiplexError> {
         // Check in-flight limit
         if !self.can_send() {
             return Err(MultiplexError::SendBufferFull);
@@ -89,10 +92,13 @@ impl PipelinedClient {
         // Register pending request
         {
             let mut pending = self.pending.write().await;
-            pending.insert(request_id, PendingRequest {
-                stream_id,
-                response_tx,
-            });
+            pending.insert(
+                request_id,
+                PendingRequest {
+                    stream_id,
+                    response_tx,
+                },
+            );
         }
 
         // Increment in-flight counter
@@ -105,7 +111,10 @@ impl PipelinedClient {
     }
 
     /// Send multiple requests in a batch
-    pub async fn send_batch(&self, requests: Vec<Bytes>) -> Result<Vec<oneshot::Receiver<Result<Bytes, MultiplexError>>>, MultiplexError> {
+    pub async fn send_batch(
+        &self,
+        requests: Vec<Bytes>,
+    ) -> Result<Vec<oneshot::Receiver<Result<Bytes, MultiplexError>>>, MultiplexError> {
         let mut receivers = Vec::with_capacity(requests.len());
 
         for data in requests {
@@ -117,7 +126,11 @@ impl PipelinedClient {
     }
 
     /// Process a response for a stream
-    pub async fn process_response(&self, stream_id: u16, data: Bytes) -> Result<(), MultiplexError> {
+    pub async fn process_response(
+        &self,
+        stream_id: u16,
+        data: Bytes,
+    ) -> Result<(), MultiplexError> {
         // Find the pending request for this stream
         let pending_request = {
             let mut pending = self.pending.write().await;
@@ -146,7 +159,11 @@ impl PipelinedClient {
     }
 
     /// Process an error for a stream
-    pub async fn process_error(&self, stream_id: u16, error: MultiplexError) -> Result<(), MultiplexError> {
+    pub async fn process_error(
+        &self,
+        stream_id: u16,
+        error: MultiplexError,
+    ) -> Result<(), MultiplexError> {
         // Find the pending request for this stream
         let pending_request = {
             let mut pending = self.pending.write().await;
@@ -198,7 +215,11 @@ pub struct RequestPipeline {
 
 impl RequestPipeline {
     /// Create a new request pipeline
-    pub fn new(connection: Arc<MultiplexedConnection>, max_in_flight: usize, buffer_size: usize) -> Self {
+    pub fn new(
+        connection: Arc<MultiplexedConnection>,
+        max_in_flight: usize,
+        buffer_size: usize,
+    ) -> Self {
         let (request_tx, request_rx) = mpsc::channel(buffer_size);
         let client = Arc::new(PipelinedClient::new(connection, max_in_flight));
 
@@ -215,13 +236,20 @@ impl RequestPipeline {
     }
 
     /// Submit a request to the pipeline
-    pub async fn submit(&self, data: Bytes) -> Result<oneshot::Receiver<Result<Bytes, MultiplexError>>, MultiplexError> {
+    pub async fn submit(
+        &self,
+        data: Bytes,
+    ) -> Result<oneshot::Receiver<Result<Bytes, MultiplexError>>, MultiplexError> {
         self.client.send(data).await
     }
 
     /// Process incoming responses
     /// This should be called in a loop to handle responses
-    pub async fn process_incoming(&self, stream_id: u16, data: Bytes) -> Result<(), MultiplexError> {
+    pub async fn process_incoming(
+        &self,
+        stream_id: u16,
+        data: Bytes,
+    ) -> Result<(), MultiplexError> {
         self.client.process_response(stream_id, data).await
     }
 
@@ -244,7 +272,7 @@ mod tests {
     async fn test_pipelined_client_creation() {
         let conn = Arc::new(MultiplexedConnection::new());
         let client = PipelinedClient::new(conn, 10);
-        
+
         assert_eq!(client.in_flight_count(), 0);
         assert!(client.can_send());
     }
@@ -253,17 +281,17 @@ mod tests {
     async fn test_pipelined_send() {
         let conn = Arc::new(MultiplexedConnection::new());
         let client = PipelinedClient::new(conn.clone(), 10);
-        
+
         let rx = client.send(Bytes::from("request1")).await.unwrap();
         assert_eq!(client.in_flight_count(), 1);
-        
+
         // Simulate response
         let streams = conn.active_streams().await;
         assert!(!streams.is_empty());
-        
+
         let stream_id = streams[0];
         client.process_response(stream_id, Bytes::from("response1")).await.unwrap();
-        
+
         // Check response
         let result = rx.await.unwrap();
         assert_eq!(result.unwrap(), Bytes::from("response1"));
@@ -274,13 +302,13 @@ mod tests {
     async fn test_pipelined_batch() {
         let conn = Arc::new(MultiplexedConnection::new());
         let client = PipelinedClient::new(conn.clone(), 10);
-        
+
         let requests = vec![
             Bytes::from("req1"),
             Bytes::from("req2"),
             Bytes::from("req3"),
         ];
-        
+
         let receivers = client.send_batch(requests).await.unwrap();
         assert_eq!(receivers.len(), 3);
         assert_eq!(client.in_flight_count(), 3);
@@ -290,14 +318,14 @@ mod tests {
     async fn test_pipelined_max_in_flight() {
         let conn = Arc::new(MultiplexedConnection::new());
         let client = PipelinedClient::new(conn, 2);
-        
+
         // Send two requests
         let _rx1 = client.send(Bytes::from("req1")).await.unwrap();
         let _rx2 = client.send(Bytes::from("req2")).await.unwrap();
-        
+
         assert_eq!(client.in_flight_count(), 2);
         assert!(!client.can_send());
-        
+
         // Third should fail
         let result = client.send(Bytes::from("req3")).await;
         assert!(matches!(result, Err(MultiplexError::SendBufferFull)));
@@ -307,18 +335,18 @@ mod tests {
     async fn test_pipelined_cancel_all() {
         let conn = Arc::new(MultiplexedConnection::new());
         let client = PipelinedClient::new(conn, 10);
-        
+
         let rx1 = client.send(Bytes::from("req1")).await.unwrap();
         let rx2 = client.send(Bytes::from("req2")).await.unwrap();
-        
+
         client.cancel_all().await;
-        
+
         assert_eq!(client.in_flight_count(), 0);
-        
+
         // Receivers should get errors
         let result1 = rx1.await.unwrap();
         assert!(matches!(result1, Err(MultiplexError::ConnectionClosed)));
-        
+
         let result2 = rx2.await.unwrap();
         assert!(matches!(result2, Err(MultiplexError::ConnectionClosed)));
     }
@@ -327,7 +355,7 @@ mod tests {
     async fn test_request_pipeline() {
         let conn = Arc::new(MultiplexedConnection::new());
         let pipeline = RequestPipeline::new(conn, 10, 100);
-        
+
         assert!(pipeline.can_accept());
         assert_eq!(pipeline.in_flight_count(), 0);
     }

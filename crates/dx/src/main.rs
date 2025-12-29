@@ -79,10 +79,9 @@ async fn main() {
     }
 
     // Check for offline mode and skip update checks if offline (Requirement 3.2, 3.7, 11.4)
-    if NetworkClient::is_offline()
-        && verbose {
-            ui::logger::info("Running in offline mode - update checks skipped");
-        }
+    if NetworkClient::is_offline() && verbose {
+        ui::logger::info("Running in offline mode - update checks skipped");
+    }
 
     // Run the CLI
     let result = cli.run().await;

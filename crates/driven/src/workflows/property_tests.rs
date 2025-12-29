@@ -2,8 +2,8 @@
 //!
 //! Tests Properties 20-23 from the design document.
 
+use super::{Workflow, WorkflowEngine, WorkflowPhase, WorkflowProgress, WorkflowStep};
 use proptest::prelude::*;
-use super::{Workflow, WorkflowPhase, WorkflowStep, WorkflowProgress, WorkflowEngine};
 use std::collections::HashMap;
 
 /// Generate a valid workflow ID
@@ -49,15 +49,14 @@ fn arb_agent_id() -> impl Strategy<Value = String> {
 /// Generate a workflow step
 fn arb_step(id: String) -> impl Strategy<Value = WorkflowStep> {
     (
-        arb_workflow_name(),  // name
-        "[A-Z][a-zA-Z .,]{10,50}",  // description
+        arb_workflow_name(),       // name
+        "[A-Z][a-zA-Z .,]{10,50}", // description
         arb_agent_id(),
-        prop::collection::vec("[A-Z][a-zA-Z ]{5,30}", 1..4),  // actions
-        prop::bool::ANY,  // is_checkpoint
+        prop::collection::vec("[A-Z][a-zA-Z ]{5,30}", 1..4), // actions
+        prop::bool::ANY,                                     // is_checkpoint
     )
         .prop_map(move |(name, desc, agent, actions, is_checkpoint)| {
-            let mut step = WorkflowStep::new(id.clone(), name, desc, agent)
-                .with_actions(actions);
+            let mut step = WorkflowStep::new(id.clone(), name, desc, agent).with_actions(actions);
             if is_checkpoint {
                 step = step.as_checkpoint();
             }
@@ -71,15 +70,13 @@ fn arb_workflow() -> impl Strategy<Value = Workflow> {
         arb_workflow_id(),
         arb_workflow_name(),
         arb_phase(),
-        "[A-Z][a-zA-Z .,]{10,100}",  // description
-        prop::collection::vec(arb_step_id(), 2..5),  // step IDs
+        "[A-Z][a-zA-Z .,]{10,100}",                 // description
+        prop::collection::vec(arb_step_id(), 2..5), // step IDs
     )
         .prop_flat_map(|(id, name, phase, desc, step_ids)| {
-            let steps_strategy = step_ids
-                .into_iter()
-                .map(|step_id| arb_step(step_id))
-                .collect::<Vec<_>>();
-            
+            let steps_strategy =
+                step_ids.into_iter().map(|step_id| arb_step(step_id)).collect::<Vec<_>>();
+
             (Just(id), Just(name), Just(phase), Just(desc), steps_strategy)
         })
         .prop_map(|(id, name, phase, desc, steps)| {
@@ -108,19 +105,19 @@ proptest! {
     fn prop_workflow_step_execution(workflow in arb_workflow()) {
         // Verify steps are in order
         let step_ids: Vec<&str> = workflow.steps.iter().map(|s| s.id.as_str()).collect();
-        
+
         // First step should be accessible
         let first = workflow.first_step();
         prop_assert!(first.is_some(), "Workflow should have a first step");
         prop_assert_eq!(&first.unwrap().id, &step_ids[0]);
-        
+
         // Each step should have a next step (except the last)
         for i in 0..step_ids.len() - 1 {
             let next = workflow.next_step(step_ids[i]);
             prop_assert!(next.is_some(), "Step {} should have a next step", step_ids[i]);
             prop_assert_eq!(&next.unwrap().id, &step_ids[i + 1]);
         }
-        
+
         // Last step should have no next
         let last_next = workflow.next_step(step_ids[step_ids.len() - 1]);
         prop_assert!(last_next.is_none(), "Last step should have no next step");
@@ -135,28 +132,28 @@ proptest! {
         vars in prop::collection::hash_map(arb_var_name(), arb_var_value(), 1..5),
     ) {
         let engine = WorkflowEngine::new();
-        
+
         // Create workflow with variables
         let mut workflow_with_vars = workflow.clone();
         for (k, v) in &vars {
             workflow_with_vars = workflow_with_vars.with_variable(k.clone(), v.clone());
         }
-        
+
         let progress = WorkflowProgress::new("test-session", &workflow_with_vars);
-        
+
         // Create a template with all variables
         let template: String = vars.keys()
             .map(|k| format!("{{{}}}", k))
             .collect::<Vec<_>>()
             .join(" ");
-        
+
         let result = engine.substitute_variables(&template, &progress);
-        
+
         // All placeholders should be replaced
         for (key, value) in &vars {
-            prop_assert!(!result.contains(&format!("{{{}}}", key)), 
+            prop_assert!(!result.contains(&format!("{{{}}}", key)),
                 "Placeholder {{{}}} should be replaced", key);
-            prop_assert!(result.contains(value), 
+            prop_assert!(result.contains(value),
                 "Value '{}' should be in result", value);
         }
     }
@@ -167,22 +164,22 @@ proptest! {
     fn prop_workflow_progress_persistence(workflow in arb_workflow()) {
         // Create progress
         let mut progress = WorkflowProgress::new("test-session", &workflow);
-        
+
         // Complete some steps
         if let Some(first) = workflow.first_step() {
             progress.complete_step(&first.id);
-            
+
             if let Some(second) = workflow.next_step(&first.id) {
                 progress.set_current_step(&second.id);
             }
         }
-        
+
         // Serialize to JSON
         let json = serde_json::to_string(&progress).expect("Failed to serialize progress");
-        
+
         // Deserialize back
         let loaded: WorkflowProgress = serde_json::from_str(&json).expect("Failed to deserialize progress");
-        
+
         // Verify all fields are preserved
         prop_assert_eq!(&progress.session_id, &loaded.session_id);
         prop_assert_eq!(&progress.workflow_id, &loaded.workflow_id);
@@ -196,10 +193,10 @@ proptest! {
     fn prop_workflow_checkpoints_tracked(workflow in arb_workflow()) {
         // Count checkpoint steps
         let checkpoint_count = workflow.steps.iter().filter(|s| s.is_checkpoint).count();
-        
+
         // Verify checkpoints list matches
         prop_assert_eq!(workflow.checkpoints.len(), checkpoint_count);
-        
+
         // All checkpoint IDs should be in the steps
         for checkpoint_id in &workflow.checkpoints {
             let step = workflow.get_step(checkpoint_id);
@@ -223,12 +220,12 @@ mod tests {
         )
         .with_step(
             WorkflowStep::new("step-1", "Step 1", "First step", "analyst")
-                .with_action("Do something".to_string())
+                .with_action("Do something".to_string()),
         )
         .with_step(
             WorkflowStep::new("step-2", "Step 2", "Second step", "developer")
                 .with_action("Do something else".to_string())
-                .as_checkpoint()
+                .as_checkpoint(),
         )
         .with_variable("project", "my-project");
 

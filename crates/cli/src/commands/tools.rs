@@ -56,25 +56,15 @@ async fn list_tools(verbose: bool) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
-        println!(
-            "  Start with: {}",
-            style("dx forge start").cyan()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
+        println!("  Start with: {}", style("dx forge start").cyan());
         return Ok(());
     }
 
     let mut client = DaemonClient::connect()?;
     let tools = client.list_tools()?;
 
-    println!(
-        "{} Registered Tools ({} total)",
-        style("🔧").cyan(),
-        tools.len()
-    );
+    println!("{} Registered Tools ({} total)", style("🔧").cyan(), tools.len());
     println!();
 
     for tool in tools {
@@ -120,24 +110,14 @@ async fn run_tool(tool_name: &str, args: Vec<String>) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
-        println!(
-            "  Start with: {}",
-            style("dx forge start").cyan()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
+        println!("  Start with: {}", style("dx forge start").cyan());
         return Ok(());
     }
 
     let mut client = DaemonClient::connect()?;
 
-    println!(
-        "{} Running tool: {}",
-        style("▶").cyan(),
-        style(tool_name).bold()
-    );
+    println!("{} Running tool: {}", style("▶").cyan(), style(tool_name).bold());
 
     if !args.is_empty() {
         println!("  Args: {:?}", args);
@@ -148,23 +128,14 @@ async fn run_tool(tool_name: &str, args: Vec<String>) -> Result<()> {
     let duration = start.elapsed();
 
     if result.success {
-        println!(
-            "{} {} completed in {:?}",
-            style("✓").green(),
-            tool_name,
-            duration
-        );
-        
+        println!("{} {} completed in {:?}", style("✓").green(), tool_name, duration);
+
         if result.warm_start {
             println!("  {} Warm start (cached)", style("⚡").yellow());
         }
 
         if result.cache_hits > 0 {
-            println!(
-                "  Cache: {} hits, {} misses",
-                result.cache_hits,
-                result.cache_misses
-            );
+            println!("  Cache: {} hits, {} misses", result.cache_hits, result.cache_misses);
         }
 
         if let Some(output) = result.output {
@@ -175,12 +146,8 @@ async fn run_tool(tool_name: &str, args: Vec<String>) -> Result<()> {
             }
         }
     } else {
-        println!(
-            "{} {} failed",
-            style("✗").red(),
-            tool_name
-        );
-        
+        println!("{} {} failed", style("✗").red(), tool_name);
+
         if let Some(error) = result.error {
             println!("  Error: {}", style(error).red());
         }
@@ -194,21 +161,14 @@ async fn enable_tool(tool_name: &str) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
         return Ok(());
     }
 
     let mut client = DaemonClient::connect()?;
     client.enable_tool(tool_name)?;
 
-    println!(
-        "{} Tool {} enabled",
-        style("✓").green(),
-        style(tool_name).bold()
-    );
+    println!("{} Tool {} enabled", style("✓").green(), style(tool_name).bold());
 
     Ok(())
 }
@@ -218,21 +178,14 @@ async fn disable_tool(tool_name: &str) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
         return Ok(());
     }
 
     let mut client = DaemonClient::connect()?;
     client.disable_tool(tool_name)?;
 
-    println!(
-        "{} Tool {} disabled",
-        style("○").dim(),
-        style(tool_name).bold()
-    );
+    println!("{} Tool {} disabled", style("○").dim(), style(tool_name).bold());
 
     Ok(())
 }

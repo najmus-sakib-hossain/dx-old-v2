@@ -65,10 +65,12 @@ impl DxMmap {
     /// - The data at offset must be properly aligned
     /// - The data must be valid for type T
     #[inline(always)]
-    pub unsafe fn get<T>(&self, offset: usize) -> &T { unsafe {
-        let ptr = self.as_bytes().as_ptr().add(offset) as *const T;
-        &*ptr
-    }}
+    pub unsafe fn get<T>(&self, offset: usize) -> &T {
+        unsafe {
+            let ptr = self.as_bytes().as_ptr().add(offset) as *const T;
+            &*ptr
+        }
+    }
 
     /// Zero-copy access to a slice at offset
     #[inline(always)]

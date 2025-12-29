@@ -9,6 +9,6 @@ pub use json_rpc::{
 };
 
 pub use suite::{
-    BenchmarkConfig, BenchmarkResult, BenchmarkResults, BenchmarkSuite, LatencyStats,
-    MemoryUsage, ProtocolComparison, ThroughputResult,
+    BenchmarkConfig, BenchmarkResult, BenchmarkResults, BenchmarkSuite, LatencyStats, MemoryUsage,
+    ProtocolComparison, ThroughputResult,
 };

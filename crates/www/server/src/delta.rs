@@ -178,9 +178,10 @@ impl VersionStore {
 
         // Evict oldest if at capacity (simple FIFO for now)
         if self.versions.len() >= self.max_versions
-            && let Some(oldest_key) = self.versions.keys().next().cloned() {
-                self.versions.remove(&oldest_key);
-            }
+            && let Some(oldest_key) = self.versions.keys().next().cloned()
+        {
+            self.versions.remove(&oldest_key);
+        }
 
         self.versions.insert(hash.clone(), data);
         hash

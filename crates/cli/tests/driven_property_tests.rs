@@ -254,9 +254,9 @@ proptest! {
 fn test_empty_ruleset() {
     let ruleset = TestRuleSet::new();
     let markdown = ruleset.to_markdown();
-    
+
     assert!(markdown.contains("# AI Rules"));
-    
+
     let parsed = TestRuleSet::from_markdown(&markdown).unwrap();
     assert!(parsed.rules.is_empty());
 }
@@ -301,7 +301,7 @@ fn test_json_serialization() {
 #[test]
 fn test_file_io_roundtrip() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let mut ruleset = TestRuleSet::new();
     ruleset.add_rule(TestRule {
         title: "File Test".to_string(),
@@ -361,7 +361,6 @@ fn test_multiple_rules_ordering() {
     }
 }
 
-
 // ============================================================================
 // Spec Artifact Traceability Tests
 // ============================================================================
@@ -420,11 +419,15 @@ impl TestPlan {
     }
 
     fn to_markdown(&self) -> String {
-        let mut output = format!("# Implementation Plan\n\nSpec: {}\n\n## Tasks\n\n", self.spec_name);
+        let mut output =
+            format!("# Implementation Plan\n\nSpec: {}\n\n## Tasks\n\n", self.spec_name);
         for task in &self.tasks {
             output.push_str(&format!("- [ ] {} {}\n", task.id, task.description));
             if !task.requirement_refs.is_empty() {
-                output.push_str(&format!("  - _Requirements: {}_\n", task.requirement_refs.join(", ")));
+                output.push_str(&format!(
+                    "  - _Requirements: {}_\n",
+                    task.requirement_refs.join(", ")
+                ));
             }
         }
         output
@@ -655,7 +658,6 @@ fn test_plan_markdown_generation() {
     assert!(markdown.contains("_Requirements: 1, 2_"));
 }
 
-
 // ============================================================================
 // Hook State Consistency Tests
 // ============================================================================
@@ -673,14 +675,19 @@ struct TestHook {
 
 impl TestHook {
     fn to_toml(&self) -> String {
-        let pattern_line = self.pattern.as_ref()
+        let pattern_line = self
+            .pattern
+            .as_ref()
             .map(|p| format!("pattern = \"{}\"", p))
             .unwrap_or_default();
-        let command_line = self.command.as_ref()
+        let command_line = self
+            .command
+            .as_ref()
             .map(|c| format!("command = \"{}\"", c))
             .unwrap_or_default();
-        
-        format!(r#"[hook]
+
+        format!(
+            r#"[hook]
 name = "{}"
 enabled = {}
 
@@ -691,22 +698,37 @@ type = "{}"
 [action]
 type = "{}"
 {}
-"#, self.name, self.enabled, self.trigger_type, pattern_line, self.action_type, command_line)
+"#,
+            self.name,
+            self.enabled,
+            self.trigger_type,
+            pattern_line,
+            self.action_type,
+            command_line
+        )
     }
 
     fn from_toml(content: &str) -> Result<Self, String> {
         let value: toml::Value = toml::from_str(content).map_err(|e| e.to_string())?;
-        
+
         let hook = value.get("hook").ok_or("Missing [hook] section")?;
         let trigger = value.get("trigger").ok_or("Missing [trigger] section")?;
         let action = value.get("action").ok_or("Missing [action] section")?;
-        
+
         Ok(TestHook {
             name: hook.get("name").and_then(|v| v.as_str()).ok_or("Missing name")?.to_string(),
             enabled: hook.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true),
-            trigger_type: trigger.get("type").and_then(|v| v.as_str()).ok_or("Missing trigger type")?.to_string(),
+            trigger_type: trigger
+                .get("type")
+                .and_then(|v| v.as_str())
+                .ok_or("Missing trigger type")?
+                .to_string(),
             pattern: trigger.get("pattern").and_then(|v| v.as_str()).map(|s| s.to_string()),
-            action_type: action.get("type").and_then(|v| v.as_str()).ok_or("Missing action type")?.to_string(),
+            action_type: action
+                .get("type")
+                .and_then(|v| v.as_str())
+                .ok_or("Missing action type")?
+                .to_string(),
             command: action.get("command").and_then(|v| v.as_str()).map(|s| s.to_string()),
         })
     }
@@ -736,10 +758,7 @@ fn arbitrary_trigger_type() -> impl Strategy<Value = String> {
 }
 
 fn arbitrary_action_type() -> impl Strategy<Value = String> {
-    prop_oneof![
-        Just("shell".to_string()),
-        Just("message".to_string()),
-    ]
+    prop_oneof![Just("shell".to_string()), Just("message".to_string()),]
 }
 
 fn arbitrary_hook() -> impl Strategy<Value = TestHook> {
@@ -772,4 +791,21 @@ proptest! {
     #[test]
     fn prop_hook_state_consistency(hook in arbitrary_hook()) {
         // Serialize to TOML
-        let toml = hook.to_toml(
+        let toml = hook.to_toml();
+
+        // Parse back from TOML
+        let parsed = TestHook::from_toml(&toml);
+        prop_assert!(parsed.is_ok(), "Failed to parse TOML: {:?}", parsed.err());
+
+        let mut parsed_hook = parsed.unwrap();
+        let original_enabled = parsed_hook.enabled;
+
+        // Toggle the state
+        parsed_hook.toggle_enabled();
+        prop_assert_ne!(parsed_hook.enabled, original_enabled, "Toggle should change enabled state");
+
+        // Toggle back
+        parsed_hook.toggle_enabled();
+        prop_assert_eq!(parsed_hook.enabled, original_enabled, "Double toggle should restore original state");
+    }
+}

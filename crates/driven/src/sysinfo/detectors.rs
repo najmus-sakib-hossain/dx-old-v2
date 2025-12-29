@@ -3,7 +3,7 @@
 //! This module provides additional detection utilities that can be used
 //! independently of the main SystemInfoProvider.
 
-use super::{ProjectType, ProjectInfo};
+use super::{ProjectInfo, ProjectType};
 use std::path::Path;
 
 /// Detect project type from a directory
@@ -47,7 +47,12 @@ pub fn has_git_repo(path: &Path) -> bool {
 pub fn get_project_markers(project_type: ProjectType) -> Vec<&'static str> {
     match project_type {
         ProjectType::Rust => vec!["Cargo.toml", "Cargo.lock"],
-        ProjectType::Node => vec!["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"],
+        ProjectType::Node => vec![
+            "package.json",
+            "package-lock.json",
+            "yarn.lock",
+            "pnpm-lock.yaml",
+        ],
         ProjectType::Python => vec!["pyproject.toml", "setup.py", "requirements.txt", "Pipfile"],
         ProjectType::Go => vec!["go.mod", "go.sum"],
         ProjectType::Java => vec!["pom.xml", "build.gradle", "build.gradle.kts"],
@@ -65,14 +70,11 @@ pub fn get_project_markers(project_type: ProjectType) -> Vec<&'static str> {
 /// Detect the primary language from file extensions in a directory
 pub fn detect_primary_language(path: &Path) -> Option<ProjectType> {
     use std::collections::HashMap;
-    
+
     let mut counts: HashMap<ProjectType, usize> = HashMap::new();
-    
-    let entries = walkdir::WalkDir::new(path)
-        .max_depth(3)
-        .into_iter()
-        .filter_map(|e| e.ok());
-    
+
+    let entries = walkdir::WalkDir::new(path).max_depth(3).into_iter().filter_map(|e| e.ok());
+
     for entry in entries {
         if let Some(ext) = entry.path().extension().and_then(|e| e.to_str()) {
             let project_type = match ext {
@@ -90,29 +92,27 @@ pub fn detect_primary_language(path: &Path) -> Option<ProjectType> {
                 "c" | "h" => Some(ProjectType::C),
                 _ => None,
             };
-            
+
             if let Some(pt) = project_type {
                 *counts.entry(pt).or_insert(0) += 1;
             }
         }
     }
-    
-    counts.into_iter()
-        .max_by_key(|(_, count)| *count)
-        .map(|(pt, _)| pt)
+
+    counts.into_iter().max_by_key(|(_, count)| *count).map(|(pt, _)| pt)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn test_is_rust_project() {
         let temp = TempDir::new().unwrap();
         fs::write(temp.path().join("Cargo.toml"), "[package]").unwrap();
-        
+
         assert!(is_rust_project(temp.path()));
     }
 
@@ -120,7 +120,7 @@ mod tests {
     fn test_is_node_project() {
         let temp = TempDir::new().unwrap();
         fs::write(temp.path().join("package.json"), "{}").unwrap();
-        
+
         assert!(is_node_project(temp.path()));
     }
 
@@ -128,7 +128,7 @@ mod tests {
     fn test_has_git_repo() {
         let temp = TempDir::new().unwrap();
         fs::create_dir(temp.path().join(".git")).unwrap();
-        
+
         assert!(has_git_repo(temp.path()));
     }
 

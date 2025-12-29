@@ -14,18 +14,9 @@ mod output;
 mod sample_cache;
 
 use commands::{
-    branch::BranchCommands, 
-    cache::CacheCommands,
-    config::ConfigCommands, 
-    dcp::DcpCommands,
-    driven::DrivenCommands,
-    dxm::DxmCommands,
-    font::FontCommands,
-    forge::ForgeCommands,
-    generate::GenCommands,
-    icon::IconCommands,
-    media::MediaCommands,
-    tools::ToolsCommands
+    branch::BranchCommands, cache::CacheCommands, config::ConfigCommands, dcp::DcpCommands,
+    driven::DrivenCommands, dxm::DxmCommands, font::FontCommands, forge::ForgeCommands,
+    generate::GenCommands, icon::IconCommands, media::MediaCommands, tools::ToolsCommands,
 };
 
 // Internal crate imports
@@ -202,13 +193,9 @@ async fn main() -> Result<()> {
 
 fn print_version() {
     use console::style;
-    
+
     println!();
-    println!(
-        "  {} {}",
-        style("DX CLI").cyan().bold(),
-        style(env!("CARGO_PKG_VERSION")).dim()
-    );
+    println!("  {} {}", style("DX CLI").cyan().bold(), style(env!("CARGO_PKG_VERSION")).dim());
     println!();
     println!("  Components:");
     println!("    Forge:      {}", dx_forge::VERSION);

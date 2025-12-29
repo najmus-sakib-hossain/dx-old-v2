@@ -75,10 +75,7 @@ async fn show_config(raw: bool, json: bool) -> Result<()> {
             let content = std::fs::read_to_string(path)?;
             println!("{}", content);
         } else {
-            println!(
-                "{} No dx config file found",
-                style("ℹ").blue()
-            );
+            println!("{} No dx config file found", style("ℹ").blue());
         }
         return Ok(());
     }
@@ -90,10 +87,7 @@ async fn show_config(raw: bool, json: bool) -> Result<()> {
         return Ok(());
     }
 
-    println!(
-        "{} DX Configuration",
-        style("⚙").cyan()
-    );
+    println!("{} DX Configuration", style("⚙").cyan());
     println!();
 
     // Project section
@@ -123,15 +117,9 @@ async fn show_config(raw: bool, json: bool) -> Result<()> {
 
     // Source info
     if let Some(path) = config_path {
-        println!(
-            "{}",
-            style(format!("Source: {}", path.display())).dim()
-        );
+        println!("{}", style(format!("Source: {}", path.display())).dim());
     } else {
-        println!(
-            "{}",
-            style("Source: defaults (no dx file found)").dim()
-        );
+        println!("{}", style("Source: defaults (no dx file found)").dim());
     }
 
     Ok(())
@@ -144,15 +132,8 @@ async fn init_config(force: bool, minimal: bool) -> Result<()> {
     let config_path = std::env::current_dir()?.join("dx");
 
     if config_path.exists() && !force {
-        println!(
-            "{} Config file already exists: {}",
-            style("⚠").yellow(),
-            config_path.display()
-        );
-        println!(
-            "  Use {} to overwrite",
-            style("--force").cyan()
-        );
+        println!("{} Config file already exists: {}", style("⚠").yellow(), config_path.display());
+        println!("  Use {} to overwrite", style("--force").cyan());
         return Ok(());
     }
 
@@ -176,11 +157,7 @@ dx forge start|dx forge status|dx tools run bundler
 
     std::fs::write(&config_path, content)?;
 
-    println!(
-        "{} Created config file: {}",
-        style("✓").green(),
-        config_path.display()
-    );
+    println!("{} Created config file: {}", style("✓").green(), config_path.display());
 
     Ok(())
 }
@@ -203,11 +180,7 @@ async fn get_config(key: &str) -> Result<()> {
     match value {
         Some(v) => println!("{}", v),
         None => {
-            println!(
-                "{} Unknown config key: {}",
-                style("✗").red(),
-                key
-            );
+            println!("{} Unknown config key: {}", style("✗").red(), key);
         }
     }
 
@@ -220,16 +193,8 @@ async fn set_config(key: &str, value: &str) -> Result<()> {
 
     // For now, just inform the user to edit the file manually
     // Full implementation would parse and modify the dx file
-    println!(
-        "{} Config modification not yet implemented",
-        style("ℹ").blue()
-    );
-    println!(
-        "  Edit the {} file directly to change: {} = {}",
-        style("dx").cyan(),
-        key,
-        value
-    );
+    println!("{} Config modification not yet implemented", style("ℹ").blue());
+    println!("  Edit the {} file directly to change: {} = {}", style("dx").cyan(), key, value);
 
     Ok(())
 }
@@ -247,10 +212,7 @@ async fn show_path() -> Result<()> {
                 "{} No dx config file found in current directory or parents",
                 style("ℹ").blue()
             );
-            println!(
-                "  Create one with: {}",
-                style("dx config init").cyan()
-            );
+            println!("  Create one with: {}", style("dx config init").cyan());
         }
     }
 

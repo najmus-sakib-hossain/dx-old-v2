@@ -285,11 +285,9 @@ impl FileWatcher {
             .build();
 
         // Check if the path would be ignored
-        for entry in walker {
-            if let Ok(entry) = entry {
-                if entry.path() == path {
-                    return false; // Path is not ignored
-                }
+        for entry in walker.flatten() {
+            if entry.path() == path {
+                return false; // Path is not ignored
             }
         }
 

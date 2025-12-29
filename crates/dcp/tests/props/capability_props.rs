@@ -301,7 +301,7 @@ proptest! {
             .filter(|(i, _)| i % 2 == 0)
             .map(|(_, &id)| id)
             .collect();
-        
+
         for &id in &to_clear {
             manifest.clear_tool(id);
         }
@@ -316,7 +316,7 @@ proptest! {
             .filter(|(i, _)| i % 2 != 0)
             .map(|(_, &id)| id)
             .collect();
-        
+
         for &id in &kept {
             prop_assert!(manifest.has_tool(id), "Tool {} should still be set", id);
         }

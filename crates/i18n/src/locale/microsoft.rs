@@ -130,9 +130,10 @@ impl Translator for MicrosoftTranslator {
         let translations: Vec<TranslationResponse> = response.json().await?;
 
         if let Some(first) = translations.first()
-            && let Some(translation) = first.translations.first() {
-                return Ok(translation.text.clone());
-            }
+            && let Some(translation) = first.translations.first()
+        {
+            return Ok(translation.text.clone());
+        }
 
         Err(I18nError::TranslationNotFound(text.to_string()))
     }

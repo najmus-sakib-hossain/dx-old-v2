@@ -506,22 +506,23 @@ fn extract_attributes(html: &str) -> Vec<(String, String)> {
 
                 // Get quote type
                 if let Some(&quote) = chars.peek()
-                    && (quote == '"' || quote == '\'') {
-                        chars.next(); // consume opening quote
-                        let mut value = String::new();
-                        while let Some(&vc) = chars.peek() {
-                            if vc == quote {
-                                chars.next(); // consume closing quote
-                                break;
-                            }
-                            value.push(chars.next().unwrap());
+                    && (quote == '"' || quote == '\'')
+                {
+                    chars.next(); // consume opening quote
+                    let mut value = String::new();
+                    while let Some(&vc) = chars.peek() {
+                        if vc == quote {
+                            chars.next(); // consume closing quote
+                            break;
                         }
-
-                        // Skip JSX expressions {..}
-                        if !value.starts_with('{') {
-                            attrs.push((key, value));
-                        }
+                        value.push(chars.next().unwrap());
                     }
+
+                    // Skip JSX expressions {..}
+                    if !value.starts_with('{') {
+                        attrs.push((key, value));
+                    }
+                }
             }
         }
     }

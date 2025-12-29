@@ -62,7 +62,6 @@ pub struct AgentHook {
     pub priority: u8,
 }
 
-
 impl AgentHook {
     /// Create a new hook with the given ID
     pub fn new(id: impl Into<String>) -> Self {
@@ -132,9 +131,7 @@ impl AgentHook {
         match &self.trigger {
             HookTrigger::FileChange { patterns } => {
                 let path_str = path.to_string_lossy();
-                patterns.iter().any(|pattern| {
-                    glob_match(pattern, &path_str)
-                })
+                patterns.iter().any(|pattern| glob_match(pattern, &path_str))
             }
             _ => false,
         }
@@ -147,9 +144,7 @@ impl AgentHook {
         }
 
         match &self.trigger {
-            HookTrigger::GitOperation { operations } => {
-                operations.contains(op)
-            }
+            HookTrigger::GitOperation { operations } => operations.contains(op),
             _ => false,
         }
     }
@@ -161,9 +156,7 @@ impl AgentHook {
         }
 
         match &self.trigger {
-            HookTrigger::BuildEvent { events } => {
-                events.contains(event)
-            }
+            HookTrigger::BuildEvent { events } => events.contains(event),
             _ => false,
         }
     }
@@ -175,9 +168,7 @@ impl AgentHook {
         }
 
         match &self.trigger {
-            HookTrigger::TestResult { filter } => {
-                filter.matches(result)
-            }
+            HookTrigger::TestResult { filter } => filter.matches(result),
             _ => false,
         }
     }
@@ -238,7 +229,6 @@ pub enum HookTrigger {
         cron: String,
     },
 }
-
 
 /// Git operations that can trigger hooks
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -397,9 +387,9 @@ impl HookCondition {
         // Simple expression evaluation
         // Supports: file.ext, file.path, file.name, file.size
         // Operators: ==, !=, contains, starts_with, ends_with, &&, ||
-        
+
         let expr = self.expression.trim();
-        
+
         // Handle && (AND)
         if let Some(pos) = expr.find("&&") {
             let left = &expr[..pos].trim();
@@ -408,7 +398,7 @@ impl HookCondition {
             let right_cond = HookCondition::new(*right);
             return left_cond.evaluate(context) && right_cond.evaluate(context);
         }
-        
+
         // Handle || (OR)
         if let Some(pos) = expr.find("||") {
             let left = &expr[..pos].trim();
@@ -417,7 +407,7 @@ impl HookCondition {
             let right_cond = HookCondition::new(*right);
             return left_cond.evaluate(context) || right_cond.evaluate(context);
         }
-        
+
         // Handle simple comparisons
         self.evaluate_simple(expr, context)
     }
@@ -429,14 +419,14 @@ impl HookCondition {
             let right = expr[pos + 2..].trim().trim_matches('\'').trim_matches('"');
             return self.get_value(left, context) == Some(right.to_string());
         }
-        
+
         // file.ext != 'rs'
         if let Some(pos) = expr.find("!=") {
             let left = expr[..pos].trim();
             let right = expr[pos + 2..].trim().trim_matches('\'').trim_matches('"');
             return self.get_value(left, context) != Some(right.to_string());
         }
-        
+
         // file.path.contains('src')
         if expr.contains(".contains(") {
             if let Some(start) = expr.find(".contains(") {
@@ -454,7 +444,7 @@ impl HookCondition {
             }
             return false;
         }
-        
+
         // file.path.starts_with('src')
         if expr.contains(".starts_with(") {
             if let Some(start) = expr.find(".starts_with(") {
@@ -472,7 +462,7 @@ impl HookCondition {
             }
             return false;
         }
-        
+
         // file.path.ends_with('.rs')
         if expr.contains(".ends_with(") {
             if let Some(start) = expr.find(".ends_with(") {
@@ -490,7 +480,7 @@ impl HookCondition {
             }
             return false;
         }
-        
+
         // Unknown expression - default to false
         false
     }
@@ -505,7 +495,6 @@ impl HookCondition {
         }
     }
 }
-
 
 /// Context for hook condition evaluation
 #[derive(Debug, Clone, Default)]
@@ -530,10 +519,8 @@ impl HookContext {
 
     /// Create a context from a file path
     pub fn from_path(path: &Path) -> Self {
-        let file_ext = path.extension()
-            .map(|e| e.to_string_lossy().to_string());
-        let file_name = path.file_name()
-            .map(|n| n.to_string_lossy().to_string());
+        let file_ext = path.extension().map(|e| e.to_string_lossy().to_string());
+        let file_name = path.file_name().map(|n| n.to_string_lossy().to_string());
         let file_size = std::fs::metadata(path).ok().map(|m| m.len());
 
         Self {
@@ -654,28 +641,25 @@ impl HookEngine {
     pub fn register_hook(&mut self, hook: AgentHook) -> Result<()> {
         // Check for duplicate ID
         if self.hooks.iter().any(|h| h.id == hook.id) {
-            return Err(DrivenError::Config(format!(
-                "Hook with ID '{}' already exists",
-                hook.id
-            )));
+            return Err(DrivenError::Config(format!("Hook with ID '{}' already exists", hook.id)));
         }
 
         self.hooks.push(hook);
-        
+
         // Sort by priority
         self.hooks.sort_by_key(|h| h.priority);
-        
+
         Ok(())
     }
 
     /// Unregister a hook by ID
     pub fn unregister_hook(&mut self, id: &str) -> Result<AgentHook> {
-        let pos = self.hooks.iter().position(|h| h.id == id)
-            .ok_or_else(|| DrivenError::Config(format!(
-                "Hook with ID '{}' not found",
-                id
-            )))?;
-        
+        let pos = self
+            .hooks
+            .iter()
+            .position(|h| h.id == id)
+            .ok_or_else(|| DrivenError::Config(format!("Hook with ID '{}' not found", id)))?;
+
         Ok(self.hooks.remove(pos))
     }
 
@@ -696,67 +680,54 @@ impl HookEngine {
 
     /// Enable a hook
     pub fn enable_hook(&mut self, id: &str) -> Result<()> {
-        let hook = self.get_hook_mut(id)
-            .ok_or_else(|| DrivenError::Config(format!(
-                "Hook with ID '{}' not found",
-                id
-            )))?;
+        let hook = self
+            .get_hook_mut(id)
+            .ok_or_else(|| DrivenError::Config(format!("Hook with ID '{}' not found", id)))?;
         hook.enabled = true;
         Ok(())
     }
 
     /// Disable a hook
     pub fn disable_hook(&mut self, id: &str) -> Result<()> {
-        let hook = self.get_hook_mut(id)
-            .ok_or_else(|| DrivenError::Config(format!(
-                "Hook with ID '{}' not found",
-                id
-            )))?;
+        let hook = self
+            .get_hook_mut(id)
+            .ok_or_else(|| DrivenError::Config(format!("Hook with ID '{}' not found", id)))?;
         hook.enabled = false;
         Ok(())
     }
 
     /// Find hooks that match a file change
     pub fn find_file_change_hooks(&self, path: &Path) -> Vec<&AgentHook> {
-        self.hooks.iter()
-            .filter(|h| h.matches_file_change(path))
-            .collect()
+        self.hooks.iter().filter(|h| h.matches_file_change(path)).collect()
     }
 
     /// Find hooks that match a git operation
     pub fn find_git_op_hooks(&self, op: &GitOp) -> Vec<&AgentHook> {
-        self.hooks.iter()
-            .filter(|h| h.matches_git_op(op))
-            .collect()
+        self.hooks.iter().filter(|h| h.matches_git_op(op)).collect()
     }
 
     /// Find hooks that match a build event
     pub fn find_build_event_hooks(&self, event: &BuildEvent) -> Vec<&AgentHook> {
-        self.hooks.iter()
-            .filter(|h| h.matches_build_event(event))
-            .collect()
+        self.hooks.iter().filter(|h| h.matches_build_event(event)).collect()
     }
 
     /// Find hooks that match a test result
     pub fn find_test_result_hooks(&self, result: &TestResult) -> Vec<&AgentHook> {
-        self.hooks.iter()
-            .filter(|h| h.matches_test_result(result))
-            .collect()
+        self.hooks.iter().filter(|h| h.matches_test_result(result)).collect()
     }
 
     /// Find hooks that match a manual command
     pub fn find_manual_hooks(&self, command: &str) -> Vec<&AgentHook> {
-        self.hooks.iter()
-            .filter(|h| h.matches_manual(command))
-            .collect()
+        self.hooks.iter().filter(|h| h.matches_manual(command)).collect()
     }
 
     /// Trigger hooks for a file change event
     pub fn trigger_file_change(&self, path: &Path) -> Vec<HookExecutionResult> {
         let context = HookContext::from_path(path);
         let hooks = self.find_file_change_hooks(path);
-        
-        hooks.iter()
+
+        hooks
+            .iter()
             .filter(|h| h.evaluate_condition(&context))
             .map(|h| self.execute_hook(h, &context))
             .collect()
@@ -766,8 +737,9 @@ impl HookEngine {
     pub fn trigger_git_op(&self, op: &GitOp) -> Vec<HookExecutionResult> {
         let context = HookContext::new();
         let hooks = self.find_git_op_hooks(op);
-        
-        hooks.iter()
+
+        hooks
+            .iter()
             .filter(|h| h.evaluate_condition(&context))
             .map(|h| self.execute_hook(h, &context))
             .collect()
@@ -777,8 +749,9 @@ impl HookEngine {
     pub fn trigger_build_event(&self, event: &BuildEvent) -> Vec<HookExecutionResult> {
         let context = HookContext::new();
         let hooks = self.find_build_event_hooks(event);
-        
-        hooks.iter()
+
+        hooks
+            .iter()
             .filter(|h| h.evaluate_condition(&context))
             .map(|h| self.execute_hook(h, &context))
             .collect()
@@ -792,10 +765,11 @@ impl HookEngine {
         if let Some(file) = &result.file {
             context.file_path = Some(file.clone());
         }
-        
+
         let hooks = self.find_test_result_hooks(result);
-        
-        hooks.iter()
+
+        hooks
+            .iter()
             .filter(|h| h.evaluate_condition(&context))
             .map(|h| self.execute_hook(h, &context))
             .collect()
@@ -805,8 +779,9 @@ impl HookEngine {
     pub fn trigger_manual(&self, command: &str) -> Vec<HookExecutionResult> {
         let context = HookContext::new();
         let hooks = self.find_manual_hooks(command);
-        
-        hooks.iter()
+
+        hooks
+            .iter()
             .filter(|h| h.evaluate_condition(&context))
             .map(|h| self.execute_hook(h, &context))
             .collect()
@@ -815,14 +790,14 @@ impl HookEngine {
     /// Execute a single hook
     fn execute_hook(&self, hook: &AgentHook, _context: &HookContext) -> HookExecutionResult {
         let start = std::time::Instant::now();
-        
+
         // TODO: Actually execute the hook action
         // For now, just return a placeholder result
         let duration_ms = start.elapsed().as_millis() as u64;
-        
+
         // Handle chaining
         let chained = hook.chain.clone().unwrap_or_default();
-        
+
         HookExecutionResult {
             hook_id: hook.id.clone(),
             success: true,
@@ -840,13 +815,11 @@ impl HookEngine {
         }
 
         let mut count = 0;
-        
-        for entry in std::fs::read_dir(path)
-            .map_err(DrivenError::Io)?
-        {
+
+        for entry in std::fs::read_dir(path).map_err(DrivenError::Io)? {
             let entry = entry.map_err(DrivenError::Io)?;
             let path = entry.path();
-            
+
             if path.extension().map_or(false, |e| e == "json" || e == "yaml" || e == "yml") {
                 match self.load_hook_file(&path) {
                     Ok(hook) => {
@@ -862,22 +835,21 @@ impl HookEngine {
                 }
             }
         }
-        
+
         Ok(count)
     }
 
     /// Load a single hook from a file
     fn load_hook_file(&self, path: &Path) -> Result<AgentHook> {
-        let content = std::fs::read_to_string(path)
-            .map_err(DrivenError::Io)?;
-        
+        let content = std::fs::read_to_string(path).map_err(DrivenError::Io)?;
+
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        
+
         match ext {
-            "json" => serde_json::from_str(&content)
-                .map_err(|e| DrivenError::Parse(e.to_string())),
-            "yaml" | "yml" => serde_yaml::from_str(&content)
-                .map_err(|e| DrivenError::Parse(e.to_string())),
+            "json" => serde_json::from_str(&content).map_err(|e| DrivenError::Parse(e.to_string())),
+            "yaml" | "yml" => {
+                serde_yaml::from_str(&content).map_err(|e| DrivenError::Parse(e.to_string()))
+            }
             _ => Err(DrivenError::Parse(format!("Unknown file extension: {}", ext))),
         }
     }
@@ -885,24 +857,23 @@ impl HookEngine {
     /// Save a hook to a file
     pub fn save_hook(&self, hook: &AgentHook, path: &Path) -> Result<()> {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("json");
-        
+
         let content = match ext {
             "json" => serde_json::to_string_pretty(hook)
                 .map_err(|e| DrivenError::Format(e.to_string()))?,
-            "yaml" | "yml" => serde_yaml::to_string(hook)
-                .map_err(|e| DrivenError::Format(e.to_string()))?,
+            "yaml" | "yml" => {
+                serde_yaml::to_string(hook).map_err(|e| DrivenError::Format(e.to_string()))?
+            }
             _ => return Err(DrivenError::Format(format!("Unknown file extension: {}", ext))),
         };
-        
+
         // Ensure parent directory exists
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(DrivenError::Io)?;
+            std::fs::create_dir_all(parent).map_err(DrivenError::Io)?;
         }
-        
-        std::fs::write(path, content)
-            .map_err(DrivenError::Io)?;
-        
+
+        std::fs::write(path, content).map_err(DrivenError::Io)?;
+
         Ok(())
     }
 
@@ -921,10 +892,10 @@ impl HookEngine {
         if self.running {
             return Err(DrivenError::Config("Hook engine already running".to_string()));
         }
-        
+
         // Load hooks from directory
         self.load_hooks(&self.hooks_dir.clone())?;
-        
+
         self.running = true;
         Ok(())
     }
@@ -949,7 +920,7 @@ fn glob_match(pattern: &str, text: &str) -> bool {
         if parts.len() == 2 {
             let prefix = parts[0].trim_end_matches('/');
             let suffix = parts[1].trim_start_matches('/');
-            
+
             if !prefix.is_empty() && !text.starts_with(prefix) {
                 return false;
             }
@@ -959,17 +930,17 @@ fn glob_match(pattern: &str, text: &str) -> bool {
             return true;
         }
     }
-    
+
     // Handle * (match any characters except /)
     if pattern.contains('*') && !pattern.contains("**") {
         let parts: Vec<&str> = pattern.split('*').collect();
         let mut pos = 0;
-        
+
         for (i, part) in parts.iter().enumerate() {
             if part.is_empty() {
                 continue;
             }
-            
+
             if i == 0 {
                 // First part must be at the start
                 if !text.starts_with(part) {
@@ -990,14 +961,13 @@ fn glob_match(pattern: &str, text: &str) -> bool {
                 }
             }
         }
-        
+
         return true;
     }
-    
+
     // Exact match
     pattern == text
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -1021,10 +991,9 @@ mod tests {
 
     #[test]
     fn test_file_change_matching() {
-        let hook = AgentHook::new("rust-hook")
-            .with_trigger(HookTrigger::FileChange {
-                patterns: vec!["**/*.rs".to_string()],
-            });
+        let hook = AgentHook::new("rust-hook").with_trigger(HookTrigger::FileChange {
+            patterns: vec!["**/*.rs".to_string()],
+        });
 
         assert!(hook.matches_file_change(Path::new("src/main.rs")));
         assert!(hook.matches_file_change(Path::new("lib.rs")));
@@ -1033,10 +1002,9 @@ mod tests {
 
     #[test]
     fn test_git_op_matching() {
-        let hook = AgentHook::new("git-hook")
-            .with_trigger(HookTrigger::GitOperation {
-                operations: vec![GitOp::Commit, GitOp::Push],
-            });
+        let hook = AgentHook::new("git-hook").with_trigger(HookTrigger::GitOperation {
+            operations: vec![GitOp::Commit, GitOp::Push],
+        });
 
         assert!(hook.matches_git_op(&GitOp::Commit));
         assert!(hook.matches_git_op(&GitOp::Push));
@@ -1045,10 +1013,9 @@ mod tests {
 
     #[test]
     fn test_build_event_matching() {
-        let hook = AgentHook::new("build-hook")
-            .with_trigger(HookTrigger::BuildEvent {
-                events: vec![BuildEvent::Failure, BuildEvent::Warning],
-            });
+        let hook = AgentHook::new("build-hook").with_trigger(HookTrigger::BuildEvent {
+            events: vec![BuildEvent::Failure, BuildEvent::Warning],
+        });
 
         assert!(hook.matches_build_event(&BuildEvent::Failure));
         assert!(hook.matches_build_event(&BuildEvent::Warning));
@@ -1057,9 +1024,7 @@ mod tests {
 
     #[test]
     fn test_test_filter() {
-        let filter = TestFilter::new()
-            .with_status(TestStatus::Failed)
-            .with_name_pattern("test_*");
+        let filter = TestFilter::new().with_status(TestStatus::Failed).with_name_pattern("test_*");
 
         let passing_result = TestResult {
             name: "test_something".to_string(),
@@ -1084,12 +1049,12 @@ mod tests {
     #[test]
     fn test_hook_condition_simple() {
         let condition = HookCondition::new("file.ext == 'rs'");
-        
+
         let mut context = HookContext::new();
         context.file_ext = Some("rs".to_string());
-        
+
         assert!(condition.evaluate(&context));
-        
+
         context.file_ext = Some("py".to_string());
         assert!(!condition.evaluate(&context));
     }
@@ -1097,13 +1062,13 @@ mod tests {
     #[test]
     fn test_hook_condition_and() {
         let condition = HookCondition::new("file.ext == 'rs' && file.path.contains('src')");
-        
+
         let mut context = HookContext::new();
         context.file_ext = Some("rs".to_string());
         context.file_path = Some(PathBuf::from("src/main.rs"));
-        
+
         assert!(condition.evaluate(&context));
-        
+
         context.file_path = Some(PathBuf::from("tests/main.rs"));
         assert!(!condition.evaluate(&context));
     }
@@ -1111,14 +1076,14 @@ mod tests {
     #[test]
     fn test_hook_condition_or() {
         let condition = HookCondition::new("file.ext == 'rs' || file.ext == 'py'");
-        
+
         let mut context = HookContext::new();
         context.file_ext = Some("rs".to_string());
         assert!(condition.evaluate(&context));
-        
+
         context.file_ext = Some("py".to_string());
         assert!(condition.evaluate(&context));
-        
+
         context.file_ext = Some("js".to_string());
         assert!(!condition.evaluate(&context));
     }
@@ -1126,11 +1091,11 @@ mod tests {
     #[test]
     fn test_hook_condition_contains() {
         let condition = HookCondition::new("file.path.contains('src')");
-        
+
         let mut context = HookContext::new();
         context.file_path = Some(PathBuf::from("src/lib.rs"));
         assert!(condition.evaluate(&context));
-        
+
         context.file_path = Some(PathBuf::from("tests/lib.rs"));
         assert!(!condition.evaluate(&context));
     }
@@ -1138,11 +1103,11 @@ mod tests {
     #[test]
     fn test_hook_condition_starts_with() {
         let condition = HookCondition::new("file.path.starts_with('src')");
-        
+
         let mut context = HookContext::new();
         context.file_path = Some(PathBuf::from("src/lib.rs"));
         assert!(condition.evaluate(&context));
-        
+
         context.file_path = Some(PathBuf::from("tests/lib.rs"));
         assert!(!condition.evaluate(&context));
     }
@@ -1150,11 +1115,11 @@ mod tests {
     #[test]
     fn test_hook_condition_ends_with() {
         let condition = HookCondition::new("file.path.ends_with('.rs')");
-        
+
         let mut context = HookContext::new();
         context.file_path = Some(PathBuf::from("src/lib.rs"));
         assert!(condition.evaluate(&context));
-        
+
         context.file_path = Some(PathBuf::from("src/lib.py"));
         assert!(!condition.evaluate(&context));
     }
@@ -1162,10 +1127,10 @@ mod tests {
     #[test]
     fn test_hook_engine_register() {
         let mut engine = HookEngine::new();
-        
+
         let hook = AgentHook::new("test-hook");
         engine.register_hook(hook).unwrap();
-        
+
         assert_eq!(engine.list_hooks().len(), 1);
         assert!(engine.get_hook("test-hook").is_some());
     }
@@ -1173,10 +1138,10 @@ mod tests {
     #[test]
     fn test_hook_engine_duplicate_id() {
         let mut engine = HookEngine::new();
-        
+
         let hook1 = AgentHook::new("test-hook");
         let hook2 = AgentHook::new("test-hook");
-        
+
         engine.register_hook(hook1).unwrap();
         assert!(engine.register_hook(hook2).is_err());
     }
@@ -1184,10 +1149,10 @@ mod tests {
     #[test]
     fn test_hook_engine_unregister() {
         let mut engine = HookEngine::new();
-        
+
         let hook = AgentHook::new("test-hook");
         engine.register_hook(hook).unwrap();
-        
+
         let removed = engine.unregister_hook("test-hook").unwrap();
         assert_eq!(removed.id, "test-hook");
         assert!(engine.get_hook("test-hook").is_none());
@@ -1196,13 +1161,13 @@ mod tests {
     #[test]
     fn test_hook_engine_enable_disable() {
         let mut engine = HookEngine::new();
-        
+
         let hook = AgentHook::new("test-hook");
         engine.register_hook(hook).unwrap();
-        
+
         engine.disable_hook("test-hook").unwrap();
         assert!(!engine.get_hook("test-hook").unwrap().enabled);
-        
+
         engine.enable_hook("test-hook").unwrap();
         assert!(engine.get_hook("test-hook").unwrap().enabled);
     }
@@ -1210,20 +1175,18 @@ mod tests {
     #[test]
     fn test_hook_engine_find_file_change_hooks() {
         let mut engine = HookEngine::new();
-        
-        let rust_hook = AgentHook::new("rust-hook")
-            .with_trigger(HookTrigger::FileChange {
-                patterns: vec!["**/*.rs".to_string()],
-            });
-        
-        let python_hook = AgentHook::new("python-hook")
-            .with_trigger(HookTrigger::FileChange {
-                patterns: vec!["**/*.py".to_string()],
-            });
-        
+
+        let rust_hook = AgentHook::new("rust-hook").with_trigger(HookTrigger::FileChange {
+            patterns: vec!["**/*.rs".to_string()],
+        });
+
+        let python_hook = AgentHook::new("python-hook").with_trigger(HookTrigger::FileChange {
+            patterns: vec!["**/*.py".to_string()],
+        });
+
         engine.register_hook(rust_hook).unwrap();
         engine.register_hook(python_hook).unwrap();
-        
+
         let hooks = engine.find_file_change_hooks(Path::new("src/main.rs"));
         assert_eq!(hooks.len(), 1);
         assert_eq!(hooks[0].id, "rust-hook");
@@ -1232,15 +1195,15 @@ mod tests {
     #[test]
     fn test_hook_engine_priority_ordering() {
         let mut engine = HookEngine::new();
-        
+
         let low_priority = AgentHook::new("low").with_priority(200);
         let high_priority = AgentHook::new("high").with_priority(50);
         let medium_priority = AgentHook::new("medium").with_priority(100);
-        
+
         engine.register_hook(low_priority).unwrap();
         engine.register_hook(high_priority).unwrap();
         engine.register_hook(medium_priority).unwrap();
-        
+
         let hooks = engine.list_hooks();
         assert_eq!(hooks[0].id, "high");
         assert_eq!(hooks[1].id, "medium");
@@ -1285,7 +1248,7 @@ mod tests {
     #[test]
     fn test_hook_context_from_path() {
         let context = HookContext::from_path(Path::new("src/main.rs"));
-        
+
         assert_eq!(context.file_ext, Some("rs".to_string()));
         assert_eq!(context.file_name, Some("main.rs".to_string()));
         assert!(context.file_path.is_some());
@@ -1293,10 +1256,9 @@ mod tests {
 
     #[test]
     fn test_manual_hook_matching() {
-        let hook = AgentHook::new("manual-hook")
-            .with_trigger(HookTrigger::Manual {
-                command: "lint".to_string(),
-            });
+        let hook = AgentHook::new("manual-hook").with_trigger(HookTrigger::Manual {
+            command: "lint".to_string(),
+        });
 
         assert!(hook.matches_manual("lint"));
         assert!(!hook.matches_manual("test"));
@@ -1322,7 +1284,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -1344,17 +1305,11 @@ mod property_tests {
     /// Generate an arbitrary file path
     fn arb_file_path() -> impl Strategy<Value = PathBuf> {
         (
-            prop_oneof![
-                Just("src"),
-                Just("tests"),
-                Just("lib"),
-                Just("bin"),
-            ],
+            prop_oneof![Just("src"), Just("tests"), Just("lib"), Just("bin"),],
             "[a-z_]+",
             arb_extension(),
-        ).prop_map(|(dir, name, ext)| {
-            PathBuf::from(format!("{}/{}.{}", dir, name, ext))
-        })
+        )
+            .prop_map(|(dir, name, ext)| PathBuf::from(format!("{}/{}.{}", dir, name, ext)))
     }
 
     /// Generate an arbitrary GitOp
@@ -1402,7 +1357,7 @@ mod property_tests {
             ext in arb_extension(),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook that matches the extension
             let pattern = format!("**/*.{}", ext);
             let hook = AgentHook::new("test-hook")
@@ -1410,13 +1365,13 @@ mod property_tests {
                     patterns: vec![pattern],
                 });
             engine.register_hook(hook).unwrap();
-            
+
             // Create a path with the matching extension
             let test_path = PathBuf::from(format!("src/test.{}", ext));
-            
+
             // Find matching hooks
             let hooks = engine.find_file_change_hooks(&test_path);
-            
+
             // Should find exactly one hook
             prop_assert_eq!(hooks.len(), 1);
             prop_assert_eq!(&hooks[0].id, "test-hook");
@@ -1428,17 +1383,17 @@ mod property_tests {
             op in arb_git_op(),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook that matches the operation
             let hook = AgentHook::new("git-hook")
                 .with_trigger(HookTrigger::GitOperation {
                     operations: vec![op],
                 });
             engine.register_hook(hook).unwrap();
-            
+
             // Find matching hooks
             let hooks = engine.find_git_op_hooks(&op);
-            
+
             // Should find exactly one hook
             prop_assert_eq!(hooks.len(), 1);
             prop_assert_eq!(&hooks[0].id, "git-hook");
@@ -1450,17 +1405,17 @@ mod property_tests {
             event in arb_build_event(),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook that matches the event
             let hook = AgentHook::new("build-hook")
                 .with_trigger(HookTrigger::BuildEvent {
                     events: vec![event],
                 });
             engine.register_hook(hook).unwrap();
-            
+
             // Find matching hooks
             let hooks = engine.find_build_event_hooks(&event);
-            
+
             // Should find exactly one hook
             prop_assert_eq!(hooks.len(), 1);
             prop_assert_eq!(&hooks[0].id, "build-hook");
@@ -1473,14 +1428,14 @@ mod property_tests {
             name in "[a-z_]+",
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook that matches the status
             let hook = AgentHook::new("test-hook")
                 .with_trigger(HookTrigger::TestResult {
                     filter: TestFilter::new().with_status(status),
                 });
             engine.register_hook(hook).unwrap();
-            
+
             // Create a test result
             let result = TestResult {
                 name: name.clone(),
@@ -1489,10 +1444,10 @@ mod property_tests {
                 duration_ms: Some(100),
                 error: None,
             };
-            
+
             // Find matching hooks
             let hooks = engine.find_test_result_hooks(&result);
-            
+
             // Should find exactly one hook
             prop_assert_eq!(hooks.len(), 1);
             prop_assert_eq!(&hooks[0].id, "test-hook");
@@ -1508,7 +1463,7 @@ mod property_tests {
             num_triggers in 1usize..5,
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook that matches the extension
             let pattern = format!("**/*.{}", ext);
             let hook = AgentHook::new("exec-hook")
@@ -1517,7 +1472,7 @@ mod property_tests {
                 })
                 .with_action(HookAction::new("test-agent", "Test message"));
             engine.register_hook(hook).unwrap();
-            
+
             // Trigger multiple times with matching files
             let mut total_executions = 0;
             for i in 0..num_triggers {
@@ -1525,7 +1480,7 @@ mod property_tests {
                 let results = engine.trigger_file_change(&test_path);
                 total_executions += results.len();
             }
-            
+
             // Each trigger should execute exactly once
             prop_assert_eq!(total_executions, num_triggers,
                 "Expected {} executions, got {}", num_triggers, total_executions);
@@ -1539,7 +1494,7 @@ mod property_tests {
             command in "[a-z_]+",
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a manual hook
             let hook = AgentHook::new("manual-hook")
                 .with_trigger(HookTrigger::Manual {
@@ -1547,10 +1502,10 @@ mod property_tests {
                 })
                 .with_action(HookAction::new("test-agent", "Manual trigger"));
             engine.register_hook(hook).unwrap();
-            
+
             // Trigger the manual hook
             let results = engine.trigger_manual(&command);
-            
+
             // Should execute exactly once
             prop_assert_eq!(results.len(), 1,
                 "Manual hook should execute exactly once, got {}", results.len());
@@ -1566,7 +1521,7 @@ mod property_tests {
             ext in arb_extension(),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a disabled hook
             let pattern = format!("**/*.{}", ext);
             let hook = AgentHook::new("disabled-hook")
@@ -1575,11 +1530,11 @@ mod property_tests {
                 })
                 .with_enabled(false);
             engine.register_hook(hook).unwrap();
-            
+
             // Try to trigger
             let test_path = PathBuf::from(format!("src/test.{}", ext));
             let results = engine.trigger_file_change(&test_path);
-            
+
             // Should not execute
             prop_assert_eq!(results.len(), 0,
                 "Disabled hook should not execute, got {} executions", results.len());
@@ -1594,18 +1549,18 @@ mod property_tests {
         ) {
             // Create a condition that checks extension
             let condition = HookCondition::new(format!("file.ext == '{}'", ext));
-            
+
             // Create a context with matching extension
             let mut context = HookContext::new();
             context.file_ext = Some(ext.clone());
-            
+
             // Condition should evaluate to true
             prop_assert!(condition.evaluate(&context));
-            
+
             // Create a context with non-matching extension
             let mut context2 = HookContext::new();
             context2.file_ext = Some("different".to_string());
-            
+
             // Condition should evaluate to false
             prop_assert!(!condition.evaluate(&context2));
         }
@@ -1620,20 +1575,20 @@ mod property_tests {
             let condition = HookCondition::new(
                 format!("file.ext == '{}' && file.path.contains('{}')", ext, dir)
             );
-            
+
             // Create a context that matches both
             let mut context = HookContext::new();
             context.file_ext = Some(ext.clone());
             context.file_path = Some(PathBuf::from(format!("{}/test.{}", dir, ext)));
-            
+
             // Condition should evaluate to true
             prop_assert!(condition.evaluate(&context));
-            
+
             // Create a context that matches only one
             let mut context2 = HookContext::new();
             context2.file_ext = Some(ext.clone());
             context2.file_path = Some(PathBuf::from("other/test.rs"));
-            
+
             // Condition should evaluate to false (AND requires both)
             prop_assert!(!condition.evaluate(&context2));
         }
@@ -1648,25 +1603,25 @@ mod property_tests {
             let condition = HookCondition::new(
                 format!("file.ext == '{}' || file.ext == '{}'", ext1, ext2)
             );
-            
+
             // Create a context that matches first
             let mut context1 = HookContext::new();
             context1.file_ext = Some(ext1.clone());
-            
+
             // Condition should evaluate to true
             prop_assert!(condition.evaluate(&context1));
-            
+
             // Create a context that matches second
             let mut context2 = HookContext::new();
             context2.file_ext = Some(ext2.clone());
-            
+
             // Condition should evaluate to true
             prop_assert!(condition.evaluate(&context2));
-            
+
             // Create a context that matches neither
             let mut context3 = HookContext::new();
             context3.file_ext = Some("nomatch".to_string());
-            
+
             // Condition should evaluate to false (unless ext1 or ext2 is "nomatch")
             if ext1 != "nomatch" && ext2 != "nomatch" {
                 prop_assert!(!condition.evaluate(&context3));
@@ -1681,26 +1636,26 @@ mod property_tests {
             chain_ids in prop::collection::vec("[a-z]+", 1..5),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create the main hook with a chain
             let main_hook = AgentHook::new("main")
                 .with_trigger(HookTrigger::Manual { command: "test".to_string() })
                 .with_chain(chain_ids.clone());
             engine.register_hook(main_hook).unwrap();
-            
+
             // Create the chained hooks
             for id in &chain_ids {
                 let hook = AgentHook::new(id.clone())
                     .with_trigger(HookTrigger::Manual { command: id.clone() });
                 let _ = engine.register_hook(hook); // Ignore duplicates
             }
-            
+
             // Trigger the main hook
             let results = engine.trigger_manual("test");
-            
+
             // Should have triggered the main hook
             prop_assert_eq!(results.len(), 1);
-            
+
             // The result should contain the chain
             prop_assert_eq!(&results[0].chained, &chain_ids);
         }
@@ -1723,19 +1678,19 @@ mod property_tests {
                 })
                 .with_enabled(enabled)
                 .with_priority(priority);
-            
+
             // Serialize to JSON
             let json = serde_json::to_string(&hook).expect("Should serialize");
-            
+
             // Deserialize back
             let loaded: AgentHook = serde_json::from_str(&json).expect("Should deserialize");
-            
+
             // Verify fields match
             prop_assert_eq!(loaded.id, id);
             prop_assert_eq!(loaded.name, name);
             prop_assert_eq!(loaded.enabled, enabled);
             prop_assert_eq!(loaded.priority, priority);
-            
+
             // Verify trigger matches
             match &loaded.trigger {
                 HookTrigger::FileChange { patterns } => {
@@ -1757,12 +1712,12 @@ mod property_tests {
             operations in prop::collection::vec(any::<bool>(), 1..10),
         ) {
             let mut engine = HookEngine::new();
-            
+
             // Create a hook with initial state
             let hook = AgentHook::new(id.clone())
                 .with_enabled(initial_enabled);
             engine.register_hook(hook).unwrap();
-            
+
             // Apply a sequence of enable/disable operations
             let mut expected_state = initial_enabled;
             for enable in &operations {
@@ -1773,14 +1728,14 @@ mod property_tests {
                     engine.disable_hook(&id).unwrap();
                     expected_state = false;
                 }
-                
+
                 // Verify state after each operation
                 let hook = engine.get_hook(&id).unwrap();
                 prop_assert_eq!(hook.enabled, expected_state,
                     "Hook state mismatch after operation: expected {}, got {}",
                     expected_state, hook.enabled);
             }
-            
+
             // Final state should match the last operation
             let final_hook = engine.get_hook(&id).unwrap();
             prop_assert_eq!(final_hook.enabled, expected_state);
@@ -1799,17 +1754,17 @@ mod property_tests {
             let mut hook = AgentHook::new(id.clone())
                 .with_name(name.clone())
                 .with_enabled(true);
-            
+
             // Apply state changes and verify persistence after each
             for enabled in enabled_sequence {
                 hook.enabled = enabled;
-                
+
                 // Serialize
                 let json = serde_json::to_string(&hook).expect("Should serialize");
-                
+
                 // Deserialize
                 let loaded: AgentHook = serde_json::from_str(&json).expect("Should deserialize");
-                
+
                 // State should persist
                 prop_assert_eq!(loaded.enabled, enabled,
                     "Hook enabled state did not persist: expected {}, got {}",

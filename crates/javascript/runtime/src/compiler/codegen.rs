@@ -88,9 +88,13 @@ impl CompiledModule {
 /// The actual string ID is stored as: -(id + STRING_TAG_OFFSET)
 const STRING_TAG_OFFSET: f64 = 1_000_000.0;
 
+/// BigInt tag constant - BigInts are encoded as negative numbers
+/// The actual BigInt ID is stored as: -(id + BIGINT_TAG_OFFSET)
+const BIGINT_TAG_OFFSET: f64 = 2_000_000.0;
+
 /// Check if a value is a tagged string ID
 fn is_string_id(value: f64) -> bool {
-    value < -STRING_TAG_OFFSET + 1.0 && value.fract() == 0.0
+    value < -STRING_TAG_OFFSET + 1.0 && value >= -BIGINT_TAG_OFFSET + 1.0 && value.fract() == 0.0
 }
 
 /// Decode a string ID from a tagged value
@@ -101,6 +105,21 @@ fn decode_string_id(value: f64) -> u64 {
 /// Encode a string ID as a tagged value
 fn encode_string_id(id: u64) -> f64 {
     -(id as f64 + STRING_TAG_OFFSET)
+}
+
+/// Check if a value is a tagged BigInt ID
+fn is_bigint_id(value: f64) -> bool {
+    value < -BIGINT_TAG_OFFSET + 1.0 && value.fract() == 0.0
+}
+
+/// Decode a BigInt ID from a tagged value
+fn decode_bigint_id(value: f64) -> u64 {
+    (-(value + BIGINT_TAG_OFFSET)) as u64
+}
+
+/// Encode a BigInt ID as a tagged value
+fn encode_bigint_id(id: u64) -> f64 {
+    -(id as f64 + BIGINT_TAG_OFFSET)
 }
 
 /// Allocate a string in the runtime heap (called from generated code)

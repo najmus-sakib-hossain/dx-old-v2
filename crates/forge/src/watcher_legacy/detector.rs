@@ -382,8 +382,7 @@ struct DetectionReport {
 
 static PREV_STATE: Lazy<DashMap<PathBuf, FileSnapshot>> = Lazy::new(DashMap::new);
 static LAST_OPERATION: Lazy<DashMap<String, Uuid>> = Lazy::new(DashMap::new);
-static TEMP_CONTENT_CACHE: Lazy<DashMap<PathBuf, (Arc<String>, Instant)>> =
-    Lazy::new(DashMap::new);
+static TEMP_CONTENT_CACHE: Lazy<DashMap<PathBuf, (Arc<String>, Instant)>> = Lazy::new(DashMap::new);
 static LAST_RENAME_SOURCE: Lazy<StdMutex<Option<PathBuf>>> = Lazy::new(|| StdMutex::new(None));
 
 // � Ultra-fast deduplication now handled by FILE_HASH_CACHE (ahash-based, <1µs)

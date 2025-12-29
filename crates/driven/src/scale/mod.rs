@@ -43,16 +43,8 @@ impl ProjectScale {
     /// Get recommended workflows for this scale
     pub fn recommended_workflows(&self) -> Vec<&'static str> {
         match self {
-            ProjectScale::BugFix => vec![
-                "quick-bug-fix",
-                "quick-refactor",
-            ],
-            ProjectScale::Feature => vec![
-                "quick-feature",
-                "tech-spec",
-                "dev-story",
-                "code-review",
-            ],
+            ProjectScale::BugFix => vec!["quick-bug-fix", "quick-refactor"],
+            ProjectScale::Feature => vec!["quick-feature", "tech-spec", "dev-story", "code-review"],
             ProjectScale::Product => vec![
                 "product-brief",
                 "prd",
@@ -90,14 +82,28 @@ impl ProjectScale {
             ProjectScale::BugFix => vec!["developer", "reviewer"],
             ProjectScale::Feature => vec!["developer", "architect", "reviewer", "test-architect"],
             ProjectScale::Product => vec![
-                "pm", "architect", "developer", "ux-designer", 
-                "test-architect", "reviewer", "scrum-master",
+                "pm",
+                "architect",
+                "developer",
+                "ux-designer",
+                "test-architect",
+                "reviewer",
+                "scrum-master",
             ],
             ProjectScale::Enterprise => vec![
-                "pm", "architect", "developer", "ux-designer",
-                "test-architect", "analyst", "tech-writer",
-                "scrum-master", "security", "performance",
-                "devops", "data-engineer", "reviewer",
+                "pm",
+                "architect",
+                "developer",
+                "ux-designer",
+                "test-architect",
+                "analyst",
+                "tech-writer",
+                "scrum-master",
+                "security",
+                "performance",
+                "devops",
+                "data-engineer",
+                "reviewer",
             ],
         }
     }
@@ -125,7 +131,11 @@ impl ScaleRecommendation {
             detected_scale: scale,
             confidence,
             reasoning: Vec::new(),
-            suggested_workflows: scale.recommended_workflows().iter().map(|s| s.to_string()).collect(),
+            suggested_workflows: scale
+                .recommended_workflows()
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
             suggested_agents: scale.recommended_agents().iter().map(|s| s.to_string()).collect(),
         }
     }

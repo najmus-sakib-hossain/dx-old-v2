@@ -75,8 +75,7 @@ pub mod icons {
 }
 
 /// Color mode for terminal output
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ColorMode {
     /// Always use colors
     Always,
@@ -86,7 +85,6 @@ pub enum ColorMode {
     #[default]
     Auto,
 }
-
 
 /// The DX CLI theme with Vercel-inspired styling
 ///

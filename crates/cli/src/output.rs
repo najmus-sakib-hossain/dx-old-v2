@@ -207,8 +207,7 @@ mod tests {
 
     #[test]
     fn test_error_response() {
-        let error = ErrorResponse::new("Test error", "TEST_CODE")
-            .with_hint("Try this instead");
+        let error = ErrorResponse::new("Test error", "TEST_CODE").with_hint("Try this instead");
         assert_eq!(error.error, "Test error");
         assert_eq!(error.code, "TEST_CODE");
         assert_eq!(error.hint, Some("Try this instead".to_string()));

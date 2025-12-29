@@ -109,8 +109,7 @@ pub struct RuleEntry {
 }
 
 /// Persona section defining AI agent behavior
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct PersonaSection {
     /// Name string index
     pub name_idx: u32,
@@ -125,7 +124,6 @@ pub struct PersonaSection {
     /// Principle string indices
     pub principles: Vec<u32>,
 }
-
 
 /// Standards section containing coding rules
 #[derive(Debug, Clone, Default)]

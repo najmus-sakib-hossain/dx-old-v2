@@ -78,6 +78,10 @@ anyhow = "1.0"
 # Console output (colored errors)
 console = "0.15"
 
+# BigInt support
+num-bigint = "0.4"
+num-traits = "0.2"
+
 # Utilities
 num_cpus = "1.16"
 hex = "0.4"

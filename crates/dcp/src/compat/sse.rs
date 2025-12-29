@@ -369,8 +369,8 @@ impl SseMessageHandler {
     /// Handle an incoming POST message
     pub fn handle_message(&self, json: &str) -> Result<(), String> {
         // Validate JSON
-        let _: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| format!("Invalid JSON: {}", e))?;
+        let _: serde_json::Value =
+            serde_json::from_str(json).map_err(|e| format!("Invalid JSON: {}", e))?;
 
         // Queue response (in real implementation, this would process the request)
         if let Ok(mut responses) = self.responses.write() {

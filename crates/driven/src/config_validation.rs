@@ -158,7 +158,8 @@ impl ConfigValidator {
                 message: "Source of truth path cannot be empty".to_string(),
                 suggestion: "Set to '.driven/rules.drv' or another valid path".to_string(),
             });
-        } else if !sync.source_of_truth.ends_with(".drv") && !sync.source_of_truth.ends_with(".md") {
+        } else if !sync.source_of_truth.ends_with(".drv") && !sync.source_of_truth.ends_with(".md")
+        {
             self.warnings.push(ValidationWarning {
                 field: "sync.source_of_truth".to_string(),
                 message: format!("Unusual file extension: '{}'", sync.source_of_truth),
@@ -262,7 +263,7 @@ impl ConfigValidator {
 pub fn validate_config(config: &DrivenConfig) -> Result<ValidationReport> {
     let mut validator = ConfigValidator::new();
     let report = validator.validate(config);
-    
+
     if report.has_errors() {
         Err(DrivenError::Validation(report.format_errors()))
     } else {
@@ -280,7 +281,7 @@ mod tests {
         let config = DrivenConfig::default();
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(report.valid);
         assert!(!report.has_errors());
     }
@@ -289,10 +290,10 @@ mod tests {
     fn test_empty_version() {
         let mut config = DrivenConfig::default();
         config.version = String::new();
-        
+
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(!report.valid);
         assert!(report.errors.iter().any(|e| e.field == "version"));
     }
@@ -308,10 +309,10 @@ mod tests {
             aider: false,
             cline: false,
         };
-        
+
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(report.has_warnings());
         assert!(report.warnings.iter().any(|w| w.field == "editors"));
     }
@@ -320,10 +321,10 @@ mod tests {
     fn test_empty_source_of_truth() {
         let mut config = DrivenConfig::default();
         config.sync.source_of_truth = String::new();
-        
+
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(!report.valid);
         assert!(report.errors.iter().any(|e| e.field == "sync.source_of_truth"));
     }
@@ -332,10 +333,10 @@ mod tests {
     fn test_duplicate_personas() {
         let mut config = DrivenConfig::default();
         config.templates.personas = vec!["architect".to_string(), "architect".to_string()];
-        
+
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(report.has_warnings());
         assert!(report.warnings.iter().any(|w| w.message.contains("Duplicate")));
     }
@@ -345,10 +346,10 @@ mod tests {
         let mut config = DrivenConfig::default();
         config.context.include = vec!["src/**".to_string()];
         config.context.exclude = vec!["src/**".to_string()];
-        
+
         let mut validator = ConfigValidator::new();
         let report = validator.validate(&config);
-        
+
         assert!(!report.valid);
         assert!(report.errors.iter().any(|e| e.message.contains("both included and excluded")));
     }
@@ -357,26 +358,22 @@ mod tests {
     fn test_validation_report_formatting() {
         let report = ValidationReport {
             valid: false,
-            errors: vec![
-                ValidationError {
-                    field: "test.field".to_string(),
-                    message: "Test error".to_string(),
-                    suggestion: "Fix it".to_string(),
-                },
-            ],
-            warnings: vec![
-                ValidationWarning {
-                    field: "test.warning".to_string(),
-                    message: "Test warning".to_string(),
-                    suggestion: "Consider fixing".to_string(),
-                },
-            ],
+            errors: vec![ValidationError {
+                field: "test.field".to_string(),
+                message: "Test error".to_string(),
+                suggestion: "Fix it".to_string(),
+            }],
+            warnings: vec![ValidationWarning {
+                field: "test.warning".to_string(),
+                message: "Test warning".to_string(),
+                suggestion: "Consider fixing".to_string(),
+            }],
         };
-        
+
         let errors = report.format_errors();
         assert!(errors.contains("test.field"));
         assert!(errors.contains("Test error"));
-        
+
         let warnings = report.format_warnings();
         assert!(warnings.contains("test.warning"));
         assert!(warnings.contains("Test warning"));
@@ -399,7 +396,7 @@ mod property_tests {
             let config = DrivenConfig::default();
             let mut validator = ConfigValidator::new();
             let report = validator.validate(&config);
-            
+
             prop_assert!(report.valid, "Default config should be valid");
         }
 
@@ -408,10 +405,10 @@ mod property_tests {
         fn prop_empty_version_invalid(_seed in any::<u64>()) {
             let mut config = DrivenConfig::default();
             config.version = String::new();
-            
+
             let mut validator = ConfigValidator::new();
             let report = validator.validate(&config);
-            
+
             prop_assert!(!report.valid);
             prop_assert!(report.errors.iter().any(|e| e.field == "version"));
         }
@@ -421,10 +418,10 @@ mod property_tests {
         fn prop_empty_source_of_truth_invalid(_seed in any::<u64>()) {
             let mut config = DrivenConfig::default();
             config.sync.source_of_truth = String::new();
-            
+
             let mut validator = ConfigValidator::new();
             let report = validator.validate(&config);
-            
+
             prop_assert!(!report.valid);
             prop_assert!(report.errors.iter().any(|e| e.field.contains("source_of_truth")));
         }
@@ -438,15 +435,15 @@ mod property_tests {
             let mut config = DrivenConfig::default();
             config.version = version;
             config.sync.source_of_truth = source;
-            
+
             let mut validator = ConfigValidator::new();
             let report = validator.validate(&config);
-            
+
             for error in &report.errors {
-                prop_assert!(!error.suggestion.is_empty(), 
+                prop_assert!(!error.suggestion.is_empty(),
                     "Error for '{}' should have a suggestion", error.field);
             }
-            
+
             for warning in &report.warnings {
                 prop_assert!(!warning.suggestion.is_empty(),
                     "Warning for '{}' should have a suggestion", warning.field);
@@ -460,13 +457,13 @@ mod property_tests {
         ) {
             let mut config = DrivenConfig::default();
             config.version = version;
-            
+
             let mut validator1 = ConfigValidator::new();
             let report1 = validator1.validate(&config);
-            
+
             let mut validator2 = ConfigValidator::new();
             let report2 = validator2.validate(&config);
-            
+
             prop_assert_eq!(report1.valid, report2.valid);
             prop_assert_eq!(report1.errors.len(), report2.errors.len());
             prop_assert_eq!(report1.warnings.len(), report2.warnings.len());

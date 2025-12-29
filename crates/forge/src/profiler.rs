@@ -193,8 +193,7 @@ impl Drop for ProfileGuard {
 }
 
 /// Global profiler instance
-static GLOBAL_PROFILER: once_cell::sync::Lazy<Profiler> =
-    once_cell::sync::Lazy::new(Profiler::new);
+static GLOBAL_PROFILER: once_cell::sync::Lazy<Profiler> = once_cell::sync::Lazy::new(Profiler::new);
 
 /// Profile a code block
 #[allow(unused_macros)]

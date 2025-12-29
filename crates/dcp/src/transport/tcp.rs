@@ -89,7 +89,7 @@ impl TlsConfig {
             )
         })?;
         let mut key_reader = BufReader::new(key_file);
-        
+
         let key = rustls_pemfile::private_key(&mut key_reader)
             .map_err(|e| {
                 io::Error::new(
@@ -211,7 +211,6 @@ impl Connection {
         self.created_at.elapsed()
     }
 }
-
 
 /// DCP magic bytes for binary protocol detection
 pub const DCP_MAGIC: [u8; 4] = [0x44, 0x43, 0x50, 0x01]; // "DCP\x01"
@@ -410,7 +409,7 @@ impl TcpServer {
         let protocol = Self::detect_protocol(&buffer[..n]);
 
         // Update connection protocol
-        // Note: Connection.protocol is not mutable after creation, 
+        // Note: Connection.protocol is not mutable after creation,
         // but we pass the detected protocol to the handler
 
         // Call handler with detected protocol and initial data
@@ -515,37 +514,25 @@ mod tests {
     fn test_connection_bytes_tracking() {
         let addr: SocketAddr = "127.0.0.1:8080".parse().unwrap();
         let conn = Connection::new(1, addr);
-        
+
         conn.record_read(100);
         conn.record_read(50);
         conn.record_write(200);
-        
+
         assert_eq!(conn.total_bytes_read(), 150);
         assert_eq!(conn.total_bytes_written(), 200);
     }
 
     #[test]
     fn test_detect_protocol_json() {
-        assert_eq!(
-            TcpServer::detect_protocol(b"{\"jsonrpc\":\"2.0\"}"),
-            ProtocolMode::McpJson
-        );
-        assert_eq!(
-            TcpServer::detect_protocol(b"  {\"test\":1}"),
-            ProtocolMode::McpJson
-        );
-        assert_eq!(
-            TcpServer::detect_protocol(b"[1,2,3]"),
-            ProtocolMode::McpJson
-        );
+        assert_eq!(TcpServer::detect_protocol(b"{\"jsonrpc\":\"2.0\"}"), ProtocolMode::McpJson);
+        assert_eq!(TcpServer::detect_protocol(b"  {\"test\":1}"), ProtocolMode::McpJson);
+        assert_eq!(TcpServer::detect_protocol(b"[1,2,3]"), ProtocolMode::McpJson);
     }
 
     #[test]
     fn test_detect_protocol_binary() {
-        assert_eq!(
-            TcpServer::detect_protocol(&DCP_MAGIC),
-            ProtocolMode::DcpBinary
-        );
+        assert_eq!(TcpServer::detect_protocol(&DCP_MAGIC), ProtocolMode::DcpBinary);
         assert_eq!(
             TcpServer::detect_protocol(&[0x44, 0x43, 0x50, 0x01, 0x00, 0x00]),
             ProtocolMode::DcpBinary
@@ -568,7 +555,7 @@ mod tests {
         // Acquire two permits
         let permit1 = server.try_acquire_connection();
         let permit2 = server.try_acquire_connection();
-        
+
         assert!(permit1.is_some());
         assert!(permit2.is_some());
 

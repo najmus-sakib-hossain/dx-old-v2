@@ -48,7 +48,6 @@ impl LogLevel {
     }
 }
 
-
 /// Log configuration
 #[derive(Debug, Clone)]
 pub struct LogConfig {
@@ -149,7 +148,6 @@ impl fmt::Display for LogValue {
     }
 }
 
-
 /// A structured log entry
 #[derive(Debug, Clone)]
 pub struct LogEntry {
@@ -174,11 +172,9 @@ pub struct LogEntry {
 impl LogEntry {
     /// Create a new log entry
     pub fn new(level: LogLevel, message: impl Into<String>) -> Self {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64;
-        
+        let timestamp =
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+
         Self {
             level,
             message: message.into(),
@@ -219,13 +215,13 @@ impl LogEntry {
     /// Format as JSON
     pub fn to_json(&self, service_name: &str) -> String {
         let mut json = String::from("{");
-        
+
         // Required fields
         json.push_str(&format!("\"timestamp\":{},", self.timestamp));
         json.push_str(&format!("\"level\":\"{}\",", self.level));
         json.push_str(&format!("\"message\":{},", escape_json_string(&self.message)));
         json.push_str(&format!("\"service\":\"{}\",", service_name));
-        
+
         // Optional fields
         if let Some(ref request_id) = self.request_id {
             json.push_str(&format!("\"request_id\":\"{}\",", request_id));
@@ -239,7 +235,7 @@ impl LogEntry {
         if let Some(line) = self.line {
             json.push_str(&format!("\"line\":{},", line));
         }
-        
+
         // Additional fields
         for (key, value) in &self.fields {
             let value_str = match value {
@@ -251,37 +247,32 @@ impl LogEntry {
             };
             json.push_str(&format!("\"{}\":{},", key, value_str));
         }
-        
+
         // Remove trailing comma and close
         if json.ends_with(',') {
             json.pop();
         }
         json.push('}');
-        
+
         json
     }
 
     /// Format as text
     pub fn to_text(&self) -> String {
-        let mut text = format!(
-            "{} [{}] {}",
-            format_timestamp(self.timestamp),
-            self.level,
-            self.message
-        );
-        
+        let mut text =
+            format!("{} [{}] {}", format_timestamp(self.timestamp), self.level, self.message);
+
         if let Some(ref request_id) = self.request_id {
             text.push_str(&format!(" request_id={}", request_id));
         }
-        
+
         for (key, value) in &self.fields {
             text.push_str(&format!(" {}={}", key, value));
         }
-        
+
         text
     }
 }
-
 
 /// Escape a string for JSON
 fn escape_json_string(s: &str) -> String {
@@ -308,17 +299,17 @@ fn escape_json_string(s: &str) -> String {
 fn format_timestamp(millis: u64) -> String {
     let secs = millis / 1000;
     let ms = millis % 1000;
-    
+
     // Simple UTC timestamp formatting
     let days_since_epoch = secs / 86400;
     let time_of_day = secs % 86400;
     let hours = time_of_day / 3600;
     let minutes = (time_of_day % 3600) / 60;
     let seconds = time_of_day % 60;
-    
+
     // Calculate year, month, day from days since epoch (1970-01-01)
     let (year, month, day) = days_to_ymd(days_since_epoch as i64);
-    
+
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
         year, month, day, hours, minutes, seconds, ms
@@ -330,7 +321,7 @@ fn days_to_ymd(days: i64) -> (i32, u32, u32) {
     // Simplified calculation - good enough for logging
     let mut remaining = days;
     let mut year = 1970i32;
-    
+
     loop {
         let days_in_year = if is_leap_year(year) { 366 } else { 365 };
         if remaining < days_in_year {
@@ -339,13 +330,13 @@ fn days_to_ymd(days: i64) -> (i32, u32, u32) {
         remaining -= days_in_year;
         year += 1;
     }
-    
+
     let days_in_months: [i64; 12] = if is_leap_year(year) {
         [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     } else {
         [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     };
-    
+
     let mut month = 1u32;
     for days_in_month in days_in_months.iter() {
         if remaining < *days_in_month {
@@ -354,7 +345,7 @@ fn days_to_ymd(days: i64) -> (i32, u32, u32) {
         remaining -= days_in_month;
         month += 1;
     }
-    
+
     (year, month, (remaining + 1) as u32)
 }
 
@@ -460,7 +451,6 @@ impl Default for StructuredLogger {
     }
 }
 
-
 /// Builder for log entries
 pub struct LogEntryBuilder<'a> {
     logger: &'a StructuredLogger,
@@ -524,9 +514,9 @@ mod tests {
         let entry = LogEntry::new(LogLevel::Info, "Test message")
             .with_request_id("req-123")
             .with_field("user_id", "user-456");
-        
+
         let json = entry.to_json("test-service");
-        
+
         assert!(json.contains("\"level\":\"INFO\""));
         assert!(json.contains("\"message\":\"Test message\""));
         assert!(json.contains("\"request_id\":\"req-123\""));
@@ -537,11 +527,11 @@ mod tests {
 
     #[test]
     fn test_log_entry_text() {
-        let entry = LogEntry::new(LogLevel::Error, "Something went wrong")
-            .with_request_id("req-789");
-        
+        let entry =
+            LogEntry::new(LogLevel::Error, "Something went wrong").with_request_id("req-789");
+
         let text = entry.to_text();
-        
+
         assert!(text.contains("[ERROR]"));
         assert!(text.contains("Something went wrong"));
         assert!(text.contains("request_id=req-789"));
@@ -551,7 +541,7 @@ mod tests {
     fn test_json_escaping() {
         let entry = LogEntry::new(LogLevel::Info, "Message with \"quotes\" and \nnewline");
         let json = entry.to_json("test");
-        
+
         assert!(json.contains("\\\"quotes\\\""));
         assert!(json.contains("\\n"));
     }
@@ -559,12 +549,13 @@ mod tests {
     #[test]
     fn test_structured_logger() {
         let logger = StructuredLogger::with_defaults();
-        
-        logger.info("Test info message")
+
+        logger
+            .info("Test info message")
             .request_id("req-001")
             .field("method", "tools/call")
             .emit();
-        
+
         let entries = logger.entries();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].level, LogLevel::Info);
@@ -578,12 +569,12 @@ mod tests {
             level: LogLevel::Warn,
             ..Default::default()
         });
-        
+
         logger.debug("Debug message").emit();
         logger.info("Info message").emit();
         logger.warn("Warn message").emit();
         logger.error("Error message").emit();
-        
+
         let entries = logger.entries();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].level, LogLevel::Warn);
@@ -606,7 +597,7 @@ mod tests {
             .with_field("int", 42i64)
             .with_field("float", 3.14f64)
             .with_field("bool", true);
-        
+
         assert_eq!(entry.fields.len(), 4);
     }
 }

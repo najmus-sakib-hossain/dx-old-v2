@@ -54,7 +54,6 @@ impl Interest {
     };
 }
 
-
 /// I/O event returned by poll
 #[derive(Debug, Clone)]
 pub struct Event {
@@ -252,9 +251,7 @@ mod tests {
 
     #[test]
     fn test_event_builder() {
-        let event = Event::new(Token(42))
-            .with_readable()
-            .with_writable();
+        let event = Event::new(Token(42)).with_readable().with_writable();
 
         assert_eq!(event.token, Token(42));
         assert!(event.readable);
@@ -283,7 +280,7 @@ mod tests {
         // On Windows, we get IOCP stub; on Linux, epoll; on macOS, kqueue
         // All should succeed
         assert!(result.is_ok());
-        
+
         let reactor = result.unwrap();
         // Verify we got a valid reactor
         let name = reactor.name();
@@ -296,7 +293,7 @@ mod tests {
             max_events: 512,
             prefer_io_uring: false, // Force epoll on Linux
         };
-        
+
         let result = create_reactor(config);
         assert!(result.is_ok());
     }

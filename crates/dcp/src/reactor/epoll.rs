@@ -105,11 +105,9 @@ impl Reactor for EpollReactor {
     fn poll(&mut self, timeout: Option<Duration>) -> io::Result<Vec<Event>> {
         #[cfg(target_os = "linux")]
         {
-            let timeout_ms = timeout
-                .map(|d| d.as_millis() as i32)
-                .unwrap_or(-1);
+            let timeout_ms = timeout.map(|d| d.as_millis() as i32).unwrap_or(-1);
 
-            let mut epoll_events: Vec<libc::epoll_event> = 
+            let mut epoll_events: Vec<libc::epoll_event> =
                 vec![unsafe { std::mem::zeroed() }; self.max_events];
 
             let n = unsafe {
@@ -134,7 +132,7 @@ impl Reactor for EpollReactor {
             for i in 0..n as usize {
                 let epoll_event = &epoll_events[i];
                 let fd = epoll_event.u64 as RawFd;
-                
+
                 if let Some(&token) = self.fd_to_token.get(&fd) {
                     events.push(Self::epoll_to_event(epoll_event, token));
                 }
@@ -164,9 +162,7 @@ impl Reactor for EpollReactor {
                 u64: fd as u64,
             };
 
-            let result = unsafe {
-                libc::epoll_ctl(self.epfd, libc::EPOLL_CTL_ADD, fd, &mut event)
-            };
+            let result = unsafe { libc::epoll_ctl(self.epfd, libc::EPOLL_CTL_ADD, fd, &mut event) };
 
             if result < 0 {
                 return Err(io::Error::last_os_error());
@@ -180,9 +176,10 @@ impl Reactor for EpollReactor {
     }
 
     fn modify(&mut self, token: Token, interest: Interest) -> io::Result<()> {
-        let reg = self.registrations.get_mut(&token).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Token not registered")
-        })?;
+        let reg = self
+            .registrations
+            .get_mut(&token)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Token not registered"))?;
 
         #[cfg(target_os = "linux")]
         {
@@ -191,9 +188,8 @@ impl Reactor for EpollReactor {
                 u64: reg.fd as u64,
             };
 
-            let result = unsafe {
-                libc::epoll_ctl(self.epfd, libc::EPOLL_CTL_MOD, reg.fd, &mut event)
-            };
+            let result =
+                unsafe { libc::epoll_ctl(self.epfd, libc::EPOLL_CTL_MOD, reg.fd, &mut event) };
 
             if result < 0 {
                 return Err(io::Error::last_os_error());
@@ -205,21 +201,17 @@ impl Reactor for EpollReactor {
     }
 
     fn deregister(&mut self, token: Token) -> io::Result<()> {
-        let reg = self.registrations.remove(&token).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Token not registered")
-        })?;
+        let reg = self
+            .registrations
+            .remove(&token)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Token not registered"))?;
 
         self.fd_to_token.remove(&reg.fd);
 
         #[cfg(target_os = "linux")]
         {
             let result = unsafe {
-                libc::epoll_ctl(
-                    self.epfd,
-                    libc::EPOLL_CTL_DEL,
-                    reg.fd,
-                    std::ptr::null_mut(),
-                )
+                libc::epoll_ctl(self.epfd, libc::EPOLL_CTL_DEL, reg.fd, std::ptr::null_mut())
             };
 
             if result < 0 {

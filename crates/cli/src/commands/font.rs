@@ -232,30 +232,43 @@ struct FontSamplesResult {
 impl FontCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            FontCommands::Search { query, limit, provider, category, format } => {
+            FontCommands::Search {
+                query,
+                limit,
+                provider,
+                category,
+                format,
+            } => {
                 search_fonts(&query, limit, provider.as_deref(), category.as_deref(), &format).await
             }
-            FontCommands::Download { font_id, provider, output, formats, subsets } => {
-                download_font(&font_id, &provider, &output, &formats, &subsets).await
-            }
-            FontCommands::List { provider, limit, category, format } => {
-                list_fonts(provider.as_deref(), limit, category.as_deref(), &format).await
-            }
-            FontCommands::Info { font_id, provider, format } => {
-                get_font_info(&font_id, &provider, &format).await
-            }
-            FontCommands::Samples { count, format } => {
-                get_samples(count, &format).await
-            }
-            FontCommands::Providers { format } => {
-                list_providers(&format).await
-            }
-            FontCommands::Health { format } => {
-                check_health(&format).await
-            }
-            FontCommands::Reference { font_id, provider, ref_type, weights, format } => {
-                generate_reference(&font_id, &provider, &ref_type, &weights, &format).await
-            }
+            FontCommands::Download {
+                font_id,
+                provider,
+                output,
+                formats,
+                subsets,
+            } => download_font(&font_id, &provider, &output, &formats, &subsets).await,
+            FontCommands::List {
+                provider,
+                limit,
+                category,
+                format,
+            } => list_fonts(provider.as_deref(), limit, category.as_deref(), &format).await,
+            FontCommands::Info {
+                font_id,
+                provider,
+                format,
+            } => get_font_info(&font_id, &provider, &format).await,
+            FontCommands::Samples { count, format } => get_samples(count, &format).await,
+            FontCommands::Providers { format } => list_providers(&format).await,
+            FontCommands::Health { format } => check_health(&format).await,
+            FontCommands::Reference {
+                font_id,
+                provider,
+                ref_type,
+                weights,
+                format,
+            } => generate_reference(&font_id, &provider, &ref_type, &weights, &format).await,
         }
     }
 }
@@ -267,20 +280,19 @@ async fn search_fonts(
     _category: Option<&str>,
     format: &OutputFormat,
 ) -> Result<()> {
-    let search = dx_font::FontSearch::new()
-        .context("Failed to initialize font search")?;
+    let search = dx_font::FontSearch::new().context("Failed to initialize font search")?;
 
     println!("{} Searching for fonts...", style("⚙").cyan());
 
-    let results = search.search(query).await
-        .context("Font search failed")?;
+    let results = search.search(query).await.context("Font search failed")?;
 
     let fonts: Vec<_> = results.fonts.iter().take(limit).collect();
 
     match format {
         OutputFormat::Json => {
-            let json_results: Vec<FontResult> = fonts.iter().map(|font| {
-                FontResult {
+            let json_results: Vec<FontResult> = fonts
+                .iter()
+                .map(|font| FontResult {
                     id: font.id.clone(),
                     name: font.name.clone(),
                     provider: font.provider.name().to_string(),
@@ -288,8 +300,8 @@ async fn search_fonts(
                     variants: vec![format!("{} variants", font.variant_count)],
                     subsets: vec![],
                     preview_url: font.preview_url.clone(),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = FontSearchResult {
                 success: true,
@@ -302,7 +314,8 @@ async fn search_fonts(
             println!();
             println!("{} Found {} fonts matching \"{}\"", style("🔍").cyan(), fonts.len(), query);
             println!();
-            println!("{:<25} {:<20} {:<15} {:>10}",
+            println!(
+                "{:<25} {:<20} {:<15} {:>10}",
                 style("NAME").bold(),
                 style("PROVIDER").bold(),
                 style("CATEGORY").bold(),
@@ -311,10 +324,13 @@ async fn search_fonts(
             println!("{}", "─".repeat(72));
 
             for font in &fonts {
-                let category = font.category.as_ref()
+                let category = font
+                    .category
+                    .as_ref()
                     .map(|c| format!("{:?}", c).to_lowercase())
                     .unwrap_or_else(|| "-".to_string());
-                println!("{:<25} {:<20} {:<15} {:>10}",
+                println!(
+                    "{:<25} {:<20} {:<15} {:>10}",
                     truncate(&font.name, 23),
                     font.provider.name(),
                     category,
@@ -339,8 +355,8 @@ async fn download_font(
     formats: &str,
     subsets: &str,
 ) -> Result<()> {
-    let downloader = dx_font::FontDownloader::new()
-        .context("Failed to initialize font downloader")?;
+    let downloader =
+        dx_font::FontDownloader::new().context("Failed to initialize font downloader")?;
 
     println!("{} Downloading font: {}", style("⬇").cyan(), font_id);
 
@@ -349,11 +365,11 @@ async fn download_font(
 
     let result = match provider.to_lowercase().as_str() {
         "google" | "googlefonts" => {
-            downloader.download_google_font(font_id, output, &formats_vec, &subsets_vec).await
+            downloader
+                .download_google_font(font_id, output, &formats_vec, &subsets_vec)
+                .await
         }
-        "fontsource" => {
-            downloader.download_fontsource_font(font_id, output, 400, "normal").await
-        }
+        "fontsource" => downloader.download_fontsource_font(font_id, output, 400, "normal").await,
         _ => {
             let font_provider = match provider.to_lowercase().as_str() {
                 "bunny" | "bunnyfonts" => dx_font::FontProvider::BunnyFonts,
@@ -365,7 +381,9 @@ async fn download_font(
                 formats: formats_vec.iter().map(|s| s.to_string()).collect(),
                 ..Default::default()
             };
-            downloader.download_font(&font_provider, font_id, &options).await
+            downloader
+                .download_font(&font_provider, font_id, &options)
+                .await
                 .map(|paths| paths.into_iter().next().unwrap_or_default())
         }
     };
@@ -389,20 +407,19 @@ async fn list_fonts(
     _category: Option<&str>,
     format: &OutputFormat,
 ) -> Result<()> {
-    let search = dx_font::FontSearch::new()
-        .context("Failed to initialize font search")?;
+    let search = dx_font::FontSearch::new().context("Failed to initialize font search")?;
 
     println!("{} Listing fonts...", style("⚙").cyan());
 
-    let results = search.list_all().await
-        .context("Failed to list fonts")?;
+    let results = search.list_all().await.context("Failed to list fonts")?;
 
     let fonts: Vec<_> = results.fonts.iter().take(limit).collect();
 
     match format {
         OutputFormat::Json => {
-            let json_results: Vec<FontResult> = fonts.iter().map(|font| {
-                FontResult {
+            let json_results: Vec<FontResult> = fonts
+                .iter()
+                .map(|font| FontResult {
                     id: font.id.clone(),
                     name: font.name.clone(),
                     provider: font.provider.name().to_string(),
@@ -410,8 +427,8 @@ async fn list_fonts(
                     variants: vec![format!("{} variants", font.variant_count)],
                     subsets: vec![],
                     preview_url: font.preview_url.clone(),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = FontSearchResult {
                 success: true,
@@ -422,9 +439,15 @@ async fn list_fonts(
         }
         OutputFormat::Table => {
             println!();
-            println!("{} {} fonts available (showing {})", style("📦").cyan(), results.total, fonts.len());
+            println!(
+                "{} {} fonts available (showing {})",
+                style("📦").cyan(),
+                results.total,
+                fonts.len()
+            );
             println!();
-            println!("{:<25} {:<20} {:<15} {:>10}",
+            println!(
+                "{:<25} {:<20} {:<15} {:>10}",
                 style("NAME").bold(),
                 style("PROVIDER").bold(),
                 style("CATEGORY").bold(),
@@ -433,10 +456,13 @@ async fn list_fonts(
             println!("{}", "─".repeat(72));
 
             for font in &fonts {
-                let category = font.category.as_ref()
+                let category = font
+                    .category
+                    .as_ref()
                     .map(|c| format!("{:?}", c).to_lowercase())
                     .unwrap_or_else(|| "-".to_string());
-                println!("{:<25} {:<20} {:<15} {:>10}",
+                println!(
+                    "{:<25} {:<20} {:<15} {:>10}",
                     truncate(&font.name, 23),
                     font.provider.name(),
                     category,
@@ -455,8 +481,7 @@ async fn list_fonts(
 }
 
 async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> Result<()> {
-    let search = dx_font::FontSearch::new()
-        .context("Failed to initialize font search")?;
+    let search = dx_font::FontSearch::new().context("Failed to initialize font search")?;
 
     let font_provider = match provider.to_lowercase().as_str() {
         "google" | "googlefonts" => dx_font::FontProvider::GoogleFonts,
@@ -467,59 +492,62 @@ async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> 
     };
 
     match search.get_font_details(&font_provider, font_id).await {
-        Ok(family) => {
-            match format {
-                OutputFormat::Json => {
-                    let variants: Vec<String> = family.variants.iter()
-                        .map(|v| format!("{:?}-{:?}", v.weight, v.style))
-                        .collect();
+        Ok(family) => match format {
+            OutputFormat::Json => {
+                let variants: Vec<String> = family
+                    .variants
+                    .iter()
+                    .map(|v| format!("{:?}-{:?}", v.weight, v.style))
+                    .collect();
 
-                    let response = FontInfoResult {
-                        success: true,
-                        font: Some(FontDetailResult {
-                            id: family.id,
-                            name: family.name,
-                            provider: family.provider.name().to_string(),
-                            category: family.category.as_ref().map(|c| format!("{:?}", c).to_lowercase()),
-                            variants,
-                            subsets: family.subsets,
-                            license: family.license.as_ref().map(|l| format!("{:?}", l)),
-                            designer: family.designer,
-                            description: family.description,
-                            preview_url: family.preview_url,
-                        }),
-                        error: None,
-                    };
-                    println!("{}", serde_json::to_string_pretty(&response)?);
+                let response = FontInfoResult {
+                    success: true,
+                    font: Some(FontDetailResult {
+                        id: family.id,
+                        name: family.name,
+                        provider: family.provider.name().to_string(),
+                        category: family
+                            .category
+                            .as_ref()
+                            .map(|c| format!("{:?}", c).to_lowercase()),
+                        variants,
+                        subsets: family.subsets,
+                        license: family.license.as_ref().map(|l| format!("{:?}", l)),
+                        designer: family.designer,
+                        description: family.description,
+                        preview_url: family.preview_url,
+                    }),
+                    error: None,
+                };
+                println!("{}", serde_json::to_string_pretty(&response)?);
+            }
+            OutputFormat::Table => {
+                println!();
+                println!("{} Font: {}", style("✓").green(), family.name);
+                println!();
+                println!("  ID:       {}", family.id);
+                println!("  Provider: {}", family.provider.name());
+                if let Some(cat) = &family.category {
+                    println!("  Category: {:?}", cat);
                 }
-                OutputFormat::Table => {
-                    println!();
-                    println!("{} Font: {}", style("✓").green(), family.name);
-                    println!();
-                    println!("  ID:       {}", family.id);
-                    println!("  Provider: {}", family.provider.name());
-                    if let Some(cat) = &family.category {
-                        println!("  Category: {:?}", cat);
-                    }
-                    println!("  Variants: {}", family.variants.len());
-                    if !family.subsets.is_empty() {
-                        println!("  Subsets:  {}", family.subsets.join(", "));
-                    }
-                    if let Some(license) = &family.license {
-                        println!("  License:  {:?}", license);
-                    }
-                    if let Some(designer) = &family.designer {
-                        println!("  Designer: {}", designer);
-                    }
+                println!("  Variants: {}", family.variants.len());
+                if !family.subsets.is_empty() {
+                    println!("  Subsets:  {}", family.subsets.join(", "));
                 }
-                OutputFormat::Simple => {
-                    println!("id:{}", family.id);
-                    println!("name:{}", family.name);
-                    println!("provider:{}", family.provider.name());
-                    println!("variants:{}", family.variants.len());
+                if let Some(license) = &family.license {
+                    println!("  License:  {:?}", license);
+                }
+                if let Some(designer) = &family.designer {
+                    println!("  Designer: {}", designer);
                 }
             }
-        }
+            OutputFormat::Simple => {
+                println!("id:{}", family.id);
+                println!("name:{}", family.name);
+                println!("provider:{}", family.provider.name());
+                println!("variants:{}", family.variants.len());
+            }
+        },
         Err(e) => {
             match format {
                 OutputFormat::Json => {
@@ -543,11 +571,11 @@ async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> 
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
     use crate::sample_cache::{SampleCache, cache_keys};
-    
+
     // Try to get cached samples first
     let cache = SampleCache::new().ok();
     if let Some(ref c) = cache {
-        if let Some(cached): Option<FontSamplesResult> = c.get(cache_keys::FONT_SAMPLES) {
+        if let Some(cached) = c.get::<FontSamplesResult>(cache_keys::FONT_SAMPLES) {
             // Return cached data
             match format {
                 OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -557,9 +585,8 @@ async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
             return Ok(());
         }
     }
-    
-    let search = dx_font::FontSearch::new()
-        .context("Failed to initialize font search")?;
+
+    let search = dx_font::FontSearch::new().context("Failed to initialize font search")?;
 
     // Get fonts from search to create samples - handle failures gracefully
     let results = match search.list_all().await {
@@ -633,13 +660,14 @@ async fn list_providers(format: &OutputFormat) -> Result<()> {
 
     match format {
         OutputFormat::Json => {
-            let json_providers: Vec<ProviderResult> = providers.iter().map(|(id, name, url)| {
-                ProviderResult {
+            let json_providers: Vec<ProviderResult> = providers
+                .iter()
+                .map(|(id, name, url)| ProviderResult {
                     name: name.to_string(),
                     id: id.to_string(),
                     base_url: url.to_string(),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = ProvidersListResult {
                 success: true,
@@ -652,7 +680,8 @@ async fn list_providers(format: &OutputFormat) -> Result<()> {
             println!();
             println!("{} {} font providers available", style("📦").cyan(), providers.len());
             println!();
-            println!("{:<15} {:<25} {}",
+            println!(
+                "{:<15} {:<25} {}",
                 style("ID").bold(),
                 style("NAME").bold(),
                 style("URL").bold()
@@ -674,8 +703,7 @@ async fn list_providers(format: &OutputFormat) -> Result<()> {
 }
 
 async fn check_health(format: &OutputFormat) -> Result<()> {
-    let search = dx_font::FontSearch::new()
-        .context("Failed to initialize font search")?;
+    let search = dx_font::FontSearch::new().context("Failed to initialize font search")?;
 
     println!("{} Checking provider health...", style("⚙").cyan());
 
@@ -683,13 +711,14 @@ async fn check_health(format: &OutputFormat) -> Result<()> {
 
     match format {
         OutputFormat::Json => {
-            let results: Vec<ProviderHealthResult> = health_results.iter().map(|(name, healthy, duration)| {
-                ProviderHealthResult {
+            let results: Vec<ProviderHealthResult> = health_results
+                .iter()
+                .map(|(name, healthy, duration)| ProviderHealthResult {
                     provider: name.clone(),
                     healthy: *healthy,
                     response_time_ms: Some(duration.as_millis() as u64),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = HealthResult {
                 success: true,
@@ -701,7 +730,8 @@ async fn check_health(format: &OutputFormat) -> Result<()> {
             println!();
             println!("{} Provider Health Status", style("🏥").cyan());
             println!();
-            println!("{:<25} {:<10} {:>15}",
+            println!(
+                "{:<25} {:<10} {:>15}",
                 style("PROVIDER").bold(),
                 style("STATUS").bold(),
                 style("RESPONSE TIME").bold()
@@ -719,7 +749,12 @@ async fn check_health(format: &OutputFormat) -> Result<()> {
         }
         OutputFormat::Simple => {
             for (name, healthy, duration) in &health_results {
-                println!("{}\t{}\t{}ms", name, if *healthy { "ok" } else { "fail" }, duration.as_millis());
+                println!(
+                    "{}\t{}\t{}ms",
+                    name,
+                    if *healthy { "ok" } else { "fail" },
+                    duration.as_millis()
+                );
             }
         }
     }
@@ -755,25 +790,32 @@ async fn generate_reference(
             } else {
                 String::new()
             };
-            let url = format!("https://fonts.googleapis.com/css2?family={}{}&display=swap", family, weights_param);
-            
+            let url = format!(
+                "https://fonts.googleapis.com/css2?family={}{}&display=swap",
+                family, weights_param
+            );
+
             let css_import = format!("@import url('{}');", url);
             let link_tag = format!("<link href=\"{}\" rel=\"stylesheet\">", url);
             let font_face = format!(
                 "@font-face {{\n  font-family: '{}';\n  src: url('{}') format('woff2');\n  font-weight: {};\n  font-display: swap;\n}}",
-                font_id, url, weights_vec.first().unwrap_or(&"400")
+                font_id,
+                url,
+                weights_vec.first().unwrap_or(&"400")
             );
             (css_import, font_face, link_tag)
         }
         "bunny" | "bunnyfonts" => {
             let family = font_id.replace(' ', "+");
             let url = format!("https://fonts.bunny.net/css?family={}:{}", family, weights_str);
-            
+
             let css_import = format!("@import url('{}');", url);
             let link_tag = format!("<link href=\"{}\" rel=\"stylesheet\">", url);
             let font_face = format!(
                 "@font-face {{\n  font-family: '{}';\n  src: url('{}') format('woff2');\n  font-weight: {};\n  font-display: swap;\n}}",
-                font_id, url, weights_vec.first().unwrap_or(&"400")
+                font_id,
+                url,
+                weights_vec.first().unwrap_or(&"400")
             );
             (css_import, font_face, link_tag)
         }
@@ -782,7 +824,9 @@ async fn generate_reference(
             let css_import = format!("/* Import {} from {} */", font_id, provider);
             let font_face = format!(
                 "@font-face {{\n  font-family: '{}';\n  src: local('{}');\n  font-weight: {};\n}}",
-                font_id, font_id, weights_vec.first().unwrap_or(&"400")
+                font_id,
+                font_id,
+                weights_vec.first().unwrap_or(&"400")
             );
             let link_tag = format!("<!-- Link {} from {} -->", font_id, provider);
             (css_import, font_face, link_tag)

@@ -235,9 +235,10 @@ fn extract_jsx_body(source: &str, component_name: &str) -> String {
         regex::escape(component_name)
     );
     if let Ok(regex) = Regex::new(&pattern)
-        && let Some(cap) = regex.captures(source) {
-            return cap[1].trim().to_string();
-        }
+        && let Some(cap) = regex.captures(source)
+    {
+        return cap[1].trim().to_string();
+    }
 
     // Alternative: return without parentheses
     let pattern = format!(
@@ -245,9 +246,10 @@ fn extract_jsx_body(source: &str, component_name: &str) -> String {
         regex::escape(component_name)
     );
     if let Ok(regex) = Regex::new(&pattern)
-        && let Some(cap) = regex.captures(source) {
-            return cap[1].trim().to_string();
-        }
+        && let Some(cap) = regex.captures(source)
+    {
+        return cap[1].trim().to_string();
+    }
 
     String::new()
 }

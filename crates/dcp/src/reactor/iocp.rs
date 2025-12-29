@@ -13,7 +13,7 @@ use super::{Completion, Event, Interest, RawFd, Reactor, Token};
 /// IOCP reactor for Windows
 ///
 /// Uses Windows I/O Completion Ports for true async I/O.
-/// 
+///
 /// Note: This is a stub implementation. For full IOCP support,
 /// add the `windows-sys` crate as a dependency.
 pub struct IocpReactor {
@@ -59,7 +59,7 @@ impl IocpReactor {
             // CreateIoCompletionPort(INVALID_HANDLE_VALUE, null, 0, 0)
             // For now, we provide a stub that can be extended
             // when windows-sys is added as a dependency.
-            
+
             Ok(Self {
                 max_events,
                 registrations: HashMap::new(),
@@ -92,14 +92,16 @@ impl Reactor for IocpReactor {
         {
             // Stub implementation for Windows
             // Full implementation would use GetQueuedCompletionStatusEx
-            
+
             // Simulate timeout
             if let Some(duration) = timeout {
                 std::thread::sleep(duration.min(Duration::from_millis(100)));
             }
 
             // Return events for any pending operations (simulated)
-            let events: Vec<Event> = self.pending.iter()
+            let events: Vec<Event> = self
+                .pending
+                .iter()
                 .filter_map(|op| {
                     if self.registrations.contains_key(&op.token) {
                         Some(Event::new(op.token).with_readable())
@@ -146,10 +148,7 @@ impl Reactor for IocpReactor {
             // IOCP doesn't have a modify operation - interest is per-operation
             Ok(())
         } else {
-            Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ))
+            Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"))
         }
     }
 
@@ -162,10 +161,7 @@ impl Reactor for IocpReactor {
 
     fn submit_read(&mut self, token: Token, _buf: &mut [u8]) -> io::Result<Option<Completion>> {
         if !self.registrations.contains_key(&token) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ));
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"));
         }
 
         // In full implementation:
@@ -183,10 +179,7 @@ impl Reactor for IocpReactor {
 
     fn submit_write(&mut self, token: Token, _buf: &[u8]) -> io::Result<Option<Completion>> {
         if !self.registrations.contains_key(&token) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ));
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"));
         }
 
         // In full implementation:
@@ -231,7 +224,7 @@ mod tests {
     #[test]
     fn test_iocp_register_deregister() {
         let mut reactor = IocpReactor::new(256).unwrap();
-        
+
         // Register a fake fd
         let token = reactor.register(42, Interest::READABLE).unwrap();
         assert_eq!(token, Token(1));
@@ -249,7 +242,7 @@ mod tests {
     #[test]
     fn test_iocp_submit_operations() {
         let mut reactor = IocpReactor::new(256).unwrap();
-        
+
         let token = reactor.register(42, Interest::BOTH).unwrap();
 
         // Submit read

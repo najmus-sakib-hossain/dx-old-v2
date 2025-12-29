@@ -224,8 +224,8 @@ fn run_stdio_mode() {
 fn handle_stdio_message(message: &str) -> Result<Option<String>, String> {
     use dcp::compat::json_rpc::{JsonRpcParser, RequestId};
 
-    let request = JsonRpcParser::parse_request(message)
-        .map_err(|e| format!("Parse error: {}", e))?;
+    let request =
+        JsonRpcParser::parse_request(message).map_err(|e| format!("Parse error: {}", e))?;
 
     // Check if this is a notification (no id = no response)
     if request.is_notification() {
@@ -254,39 +254,27 @@ fn handle_stdio_message(message: &str) -> Result<Option<String>, String> {
             Ok(None)
         }
         "ping" => {
-            let response = format!(
-                r#"{{"jsonrpc":"2.0","result":{{}},"id":{}}}"#,
-                id
-            );
+            let response = format!(r#"{{"jsonrpc":"2.0","result":{{}},"id":{}}}"#, id);
             Ok(Some(response))
         }
         "tools/list" => {
-            let response = format!(
-                r#"{{"jsonrpc":"2.0","result":{{"tools":[]}},"id":{}}}"#,
-                id
-            );
+            let response = format!(r#"{{"jsonrpc":"2.0","result":{{"tools":[]}},"id":{}}}"#, id);
             Ok(Some(response))
         }
         "resources/list" => {
-            let response = format!(
-                r#"{{"jsonrpc":"2.0","result":{{"resources":[]}},"id":{}}}"#,
-                id
-            );
+            let response =
+                format!(r#"{{"jsonrpc":"2.0","result":{{"resources":[]}},"id":{}}}"#, id);
             Ok(Some(response))
         }
         "prompts/list" => {
-            let response = format!(
-                r#"{{"jsonrpc":"2.0","result":{{"prompts":[]}},"id":{}}}"#,
-                id
-            );
+            let response = format!(r#"{{"jsonrpc":"2.0","result":{{"prompts":[]}},"id":{}}}"#, id);
             Ok(Some(response))
         }
         _ => {
             // Unknown method
             let response = format!(
                 r#"{{"jsonrpc":"2.0","error":{{"code":-32601,"message":"Method not found: {}"}},"id":{}}}"#,
-                request.method,
-                id
+                request.method, id
             );
             Ok(Some(response))
         }

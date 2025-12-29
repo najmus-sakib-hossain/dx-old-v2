@@ -16,21 +16,16 @@ mod tests {
     }
 
     fn arb_version() -> impl Strategy<Value = String> {
-        (0u8..10, 0u8..20, 0u8..100).prop_map(|(major, minor, patch)| {
-            format!("{}.{}.{}", major, minor, patch)
-        })
+        (0u8..10, 0u8..20, 0u8..100)
+            .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
     }
 
     fn arb_module() -> impl Strategy<Value = Module> {
-        (
-            arb_module_id(),
-            "[A-Z][a-zA-Z ]{2,30}",
-            arb_version(),
-            "[a-zA-Z0-9 .,!]{0,100}",
-        )
-            .prop_map(|(id, name, version, description)| {
+        (arb_module_id(), "[A-Z][a-zA-Z ]{2,30}", arb_version(), "[a-zA-Z0-9 .,!]{0,100}").prop_map(
+            |(id, name, version, description)| {
                 Module::new(id, name, version).with_description(description)
-            })
+            },
+        )
     }
 
     fn arb_module_with_agents() -> impl Strategy<Value = Module> {

@@ -67,7 +67,11 @@ pub struct PromptArgument {
 
 impl PromptTemplate {
     /// Create a new prompt template
-    pub fn new(name: impl Into<String>, description: impl Into<String>, template: impl Into<String>) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        template: impl Into<String>,
+    ) -> Self {
         Self {
             name: name.into(),
             description: description.into(),
@@ -77,7 +81,12 @@ impl PromptTemplate {
     }
 
     /// Add an argument
-    pub fn with_argument(mut self, name: impl Into<String>, description: impl Into<String>, required: bool) -> Self {
+    pub fn with_argument(
+        mut self,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        required: bool,
+    ) -> Self {
         self.arguments.push(PromptArgument {
             name: name.into(),
             description: description.into(),
@@ -91,9 +100,10 @@ impl PromptTemplate {
         // Check required arguments
         for arg in &self.arguments {
             if arg.required && !args.contains_key(&arg.name) {
-                return Err(CompleteAdapterError::PromptError(
-                    format!("missing required argument: {}", arg.name)
-                ));
+                return Err(CompleteAdapterError::PromptError(format!(
+                    "missing required argument: {}",
+                    arg.name
+                )));
             }
         }
 
@@ -219,36 +229,48 @@ impl CompleteMcpAdapter {
     }
 
     /// Format success response
-    pub fn format_success(&self, id: RequestId, result: Value) -> Result<String, CompleteAdapterError> {
+    pub fn format_success(
+        &self,
+        id: RequestId,
+        result: Value,
+    ) -> Result<String, CompleteAdapterError> {
         let response = JsonRpcResponse::success(id, result);
         JsonRpcParser::format_response(&response)
             .map_err(|e| CompleteAdapterError::SerializationError(e.to_string()))
     }
 
     /// Format error response
-    pub fn format_error(&self, id: RequestId, error: JsonRpcError) -> Result<String, CompleteAdapterError> {
+    pub fn format_error(
+        &self,
+        id: RequestId,
+        error: JsonRpcError,
+    ) -> Result<String, CompleteAdapterError> {
         let response = JsonRpcResponse::error(id, error);
         JsonRpcParser::format_response(&response)
             .map_err(|e| CompleteAdapterError::SerializationError(e.to_string()))
     }
-
 
     // ========================================================================
     // Lifecycle Methods
     // ========================================================================
 
     /// Handle initialize with protocol version negotiation
-    pub async fn handle_initialize(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    pub async fn handle_initialize(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
         // Extract requested protocol version
-        let requested_version = request.params.as_ref()
+        let requested_version = request
+            .params
+            .as_ref()
             .and_then(|p| p.get("protocolVersion"))
             .and_then(|v| v.as_str())
             .unwrap_or("2024-11-05");
-        
+
         // Negotiate version
         let negotiated = self.version_negotiator.negotiate(requested_version);
         *self.protocol_version.write().await = negotiated;
-        
+
         // Build capabilities based on negotiated version
         let mut capabilities = serde_json::json!({
             "tools": { "listChanged": true },
@@ -256,7 +278,7 @@ impl CompleteMcpAdapter {
             "prompts": { "listChanged": true },
             "logging": {}
         });
-        
+
         // Add version-specific capabilities
         if negotiated.supports_roots() {
             capabilities["roots"] = serde_json::json!({ "listChanged": true });
@@ -264,7 +286,7 @@ impl CompleteMcpAdapter {
         if negotiated.supports_elicitation() {
             capabilities["elicitation"] = serde_json::json!({});
         }
-        
+
         let result = serde_json::json!({
             "protocolVersion": negotiated.as_str(),
             "capabilities": capabilities,
@@ -282,7 +304,10 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle initialized notification
-    pub fn handle_initialized(&self, _request: &JsonRpcRequest) -> Result<Option<String>, CompleteAdapterError> {
+    pub fn handle_initialized(
+        &self,
+        _request: &JsonRpcRequest,
+    ) -> Result<Option<String>, CompleteAdapterError> {
         // Notification - no response
         Ok(None)
     }
@@ -297,7 +322,10 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle roots/list
-    pub async fn handle_roots_list(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    pub async fn handle_roots_list(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
         // Check if roots are supported in negotiated version
         let version = *self.protocol_version.read().await;
         if !version.supports_roots() {
@@ -310,8 +338,8 @@ impl CompleteMcpAdapter {
                         "method": "roots/list",
                         "requiredVersion": "2025-03-26",
                         "negotiatedVersion": version.as_str()
-                    })
-                )
+                    }),
+                ),
             );
         }
 
@@ -330,7 +358,10 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle elicitation/create
-    pub async fn handle_elicitation_create(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    pub async fn handle_elicitation_create(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
         // Check if elicitation is supported in negotiated version
         let version = *self.protocol_version.read().await;
         if !version.supports_elicitation() {
@@ -343,19 +374,24 @@ impl CompleteMcpAdapter {
                         "method": "elicitation/create",
                         "requiredVersion": "2025-06-18",
                         "negotiatedVersion": version.as_str()
-                    })
-                )
+                    }),
+                ),
             );
         }
 
-        let params = request.params.as_ref()
+        let params = request
+            .params
+            .as_ref()
             .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
 
-        let message = params.get("message").and_then(|v| v.as_str())
+        let message = params
+            .get("message")
+            .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing message".into()))?;
 
         // Parse optional schema
-        let requested_schema = params.get("requestedSchema")
+        let requested_schema = params
+            .get("requestedSchema")
             .map(|v| serde_json::from_value::<super::mcp2025::ElicitationSchema>(v.clone()))
             .transpose()
             .map_err(|e| CompleteAdapterError::InvalidParams(format!("invalid schema: {}", e)))?;
@@ -373,23 +409,24 @@ impl CompleteMcpAdapter {
                     .map_err(|e| CompleteAdapterError::SerializationError(e.to_string()))?;
                 self.format_success(request.id.clone(), result)
             }
-            Err(super::mcp2025::ElicitationError::Cancelled) => {
-                self.format_success(request.id.clone(), serde_json::json!({
+            Err(super::mcp2025::ElicitationError::Cancelled) => self.format_success(
+                request.id.clone(),
+                serde_json::json!({
                     "action": "cancel"
-                }))
-            }
-            Err(super::mcp2025::ElicitationError::Timeout) => {
-                self.format_error(
-                    request.id.clone(),
-                    JsonRpcError::with_data(-32000, "Elicitation timeout", serde_json::json!({}))
-                )
-            }
-            Err(super::mcp2025::ElicitationError::ValidationFailed(msg)) => {
-                self.format_error(
-                    request.id.clone(),
-                    JsonRpcError::with_data(-32602, "Validation failed", serde_json::json!({ "message": msg }))
-                )
-            }
+                }),
+            ),
+            Err(super::mcp2025::ElicitationError::Timeout) => self.format_error(
+                request.id.clone(),
+                JsonRpcError::with_data(-32000, "Elicitation timeout", serde_json::json!({})),
+            ),
+            Err(super::mcp2025::ElicitationError::ValidationFailed(msg)) => self.format_error(
+                request.id.clone(),
+                JsonRpcError::with_data(
+                    -32602,
+                    "Validation failed",
+                    serde_json::json!({ "message": msg }),
+                ),
+            ),
         }
     }
 
@@ -422,11 +459,17 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle notifications/cancelled
-    pub async fn handle_cancelled(&self, request: &JsonRpcRequest) -> Result<Option<String>, CompleteAdapterError> {
-        let params = request.params.as_ref()
+    pub async fn handle_cancelled(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<Option<String>, CompleteAdapterError> {
+        let params = request
+            .params
+            .as_ref()
             .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
 
-        let request_id = params.get("requestId")
+        let request_id = params
+            .get("requestId")
             .ok_or(CompleteAdapterError::InvalidParams("missing requestId".into()))?;
 
         let request_id = if let Some(n) = request_id.as_i64() {
@@ -452,7 +495,9 @@ impl CompleteMcpAdapter {
 
     /// Extract progressToken from request _meta
     pub fn extract_progress_token(request: &JsonRpcRequest) -> Option<String> {
-        request.params.as_ref()
+        request
+            .params
+            .as_ref()
             .and_then(|p| p.get("_meta"))
             .and_then(|m| m.get("progressToken"))
             .and_then(|t| t.as_str())
@@ -474,36 +519,56 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle tools/list
-    pub fn handle_tools_list(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let tools: Vec<Value> = self.tool_cache.keys()
-            .map(|name| serde_json::json!({
-                "name": name,
-                "description": format!("Tool: {}", name),
-                "inputSchema": { "type": "object", "properties": {} }
-            }))
+    pub fn handle_tools_list(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let tools: Vec<Value> = self
+            .tool_cache
+            .keys()
+            .map(|name| {
+                serde_json::json!({
+                    "name": name,
+                    "description": format!("Tool: {}", name),
+                    "inputSchema": { "type": "object", "properties": {} }
+                })
+            })
             .collect();
 
         self.format_success(request.id.clone(), serde_json::json!({ "tools": tools }))
     }
 
     /// Handle tools/call
-    pub fn handle_tools_call(&self, request: &JsonRpcRequest, router: &BinaryTrieRouter) -> Result<String, CompleteAdapterError> {
-        let params = request.params.as_ref()
+    pub fn handle_tools_call(
+        &self,
+        request: &JsonRpcRequest,
+        router: &BinaryTrieRouter,
+    ) -> Result<String, CompleteAdapterError> {
+        let params = request
+            .params
+            .as_ref()
             .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
 
-        let tool_name = params.get("name").and_then(|v| v.as_str())
+        let tool_name = params
+            .get("name")
+            .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing tool name".into()))?;
 
-        let tool_id = self.tool_cache.get(tool_name)
+        let tool_id = self
+            .tool_cache
+            .get(tool_name)
             .ok_or_else(|| CompleteAdapterError::UnknownTool(tool_name.into()))?;
 
         let arguments = params.get("arguments").cloned();
-        let args_bytes = arguments.map(|v| serde_json::to_vec(&v).unwrap_or_default()).unwrap_or_default();
+        let args_bytes = arguments
+            .map(|v| serde_json::to_vec(&v).unwrap_or_default())
+            .unwrap_or_default();
         let shared_args = crate::dispatch::SharedArgs::new(&args_bytes, 0);
 
         let result = router.execute(*tool_id, &shared_args)?;
         let result_value = match result {
-            ToolResult::Success(data) => serde_json::from_slice(&data).unwrap_or(Value::String(String::from_utf8_lossy(&data).into())),
+            ToolResult::Success(data) => serde_json::from_slice(&data)
+                .unwrap_or(Value::String(String::from_utf8_lossy(&data).into())),
             ToolResult::Empty => Value::Null,
             ToolResult::Error(e) => serde_json::json!({"error": e.to_string()}),
         };
@@ -518,21 +583,26 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle resources/list
-    pub async fn handle_resources_list(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let cursor = request.params.as_ref()
-            .and_then(|p| p.get("cursor"))
-            .and_then(|v| v.as_str());
+    pub async fn handle_resources_list(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let cursor = request.params.as_ref().and_then(|p| p.get("cursor")).and_then(|v| v.as_str());
 
         let registry = self.resources.read().await;
         let list = registry.list_all(cursor)?;
 
-        let resources: Vec<Value> = list.resources.iter()
-            .map(|r| serde_json::json!({
-                "uri": r.uri,
-                "name": r.name,
-                "description": r.description,
-                "mimeType": r.mime_type
-            }))
+        let resources: Vec<Value> = list
+            .resources
+            .iter()
+            .map(|r| {
+                serde_json::json!({
+                    "uri": r.uri,
+                    "name": r.name,
+                    "description": r.description,
+                    "mimeType": r.mime_type
+                })
+            })
             .collect();
 
         let mut result = serde_json::json!({ "resources": resources });
@@ -545,8 +615,8 @@ impl CompleteMcpAdapter {
         if version.supports_roots() {
             let templates = self.resource_templates.list().await;
             if !templates.is_empty() {
-                result["resourceTemplates"] = serde_json::to_value(&templates)
-                    .unwrap_or(Value::Array(vec![]));
+                result["resourceTemplates"] =
+                    serde_json::to_value(&templates).unwrap_or(Value::Array(vec![]));
             }
         }
 
@@ -554,8 +624,13 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle resources/read
-    pub async fn handle_resources_read(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let uri = request.params.as_ref()
+    pub async fn handle_resources_read(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let uri = request
+            .params
+            .as_ref()
             .and_then(|p| p.get("uri"))
             .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing uri".into()))?;
@@ -564,34 +639,51 @@ impl CompleteMcpAdapter {
         let content = registry.read(uri)?;
 
         let content_value = match content {
-            ResourceContent::Text { uri, mime_type, text } => serde_json::json!({
+            ResourceContent::Text {
+                uri,
+                mime_type,
+                text,
+            } => serde_json::json!({
                 "uri": uri,
                 "mimeType": mime_type,
                 "text": text
             }),
-            ResourceContent::Blob { uri, mime_type, blob } => serde_json::json!({
+            ResourceContent::Blob {
+                uri,
+                mime_type,
+                blob,
+            } => serde_json::json!({
                 "uri": uri,
                 "mimeType": mime_type,
                 "blob": blob
             }),
         };
 
-        self.format_success(request.id.clone(), serde_json::json!({
-            "contents": [content_value]
-        }))
+        self.format_success(
+            request.id.clone(),
+            serde_json::json!({
+                "contents": [content_value]
+            }),
+        )
     }
 
     /// Handle resources/subscribe
-    pub async fn handle_resources_subscribe(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let uri = request.params.as_ref()
+    pub async fn handle_resources_subscribe(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let uri = request
+            .params
+            .as_ref()
             .and_then(|p| p.get("uri"))
             .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing uri".into()))?;
 
         let registry = self.resources.read().await;
         // Just verify the resource exists
-        let _ = registry.match_uri(uri)
-            .ok_or_else(|| CompleteAdapterError::ResourceError(format!("resource not found: {}", uri)))?;
+        let _ = registry.match_uri(uri).ok_or_else(|| {
+            CompleteAdapterError::ResourceError(format!("resource not found: {}", uri))
+        })?;
 
         // Track subscription (using a default client ID for now)
         self.subscriptions.subscribe(uri, "default").await;
@@ -600,8 +692,13 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle resources/unsubscribe (idempotent)
-    pub async fn handle_resources_unsubscribe(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let uri = request.params.as_ref()
+    pub async fn handle_resources_unsubscribe(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let uri = request
+            .params
+            .as_ref()
             .and_then(|p| p.get("uri"))
             .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing uri".into()))?;
@@ -617,15 +714,24 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle prompts/list
-    pub fn handle_prompts_list(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let prompts: Vec<Value> = self.prompts.values()
+    pub fn handle_prompts_list(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let prompts: Vec<Value> = self
+            .prompts
+            .values()
             .map(|p| {
-                let args: Vec<Value> = p.arguments.iter()
-                    .map(|a| serde_json::json!({
-                        "name": a.name,
-                        "description": a.description,
-                        "required": a.required
-                    }))
+                let args: Vec<Value> = p
+                    .arguments
+                    .iter()
+                    .map(|a| {
+                        serde_json::json!({
+                            "name": a.name,
+                            "description": a.description,
+                            "required": a.required
+                        })
+                    })
                     .collect();
                 serde_json::json!({
                     "name": p.name,
@@ -639,32 +745,46 @@ impl CompleteMcpAdapter {
     }
 
     /// Handle prompts/get
-    pub fn handle_prompts_get(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let params = request.params.as_ref()
+    pub fn handle_prompts_get(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let params = request
+            .params
+            .as_ref()
             .ok_or(CompleteAdapterError::InvalidParams("missing params".into()))?;
 
-        let name = params.get("name").and_then(|v| v.as_str())
+        let name = params
+            .get("name")
+            .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing prompt name".into()))?;
 
-        let template = self.prompts.get(name)
-            .ok_or_else(|| CompleteAdapterError::PromptError(format!("prompt not found: {}", name)))?;
+        let template = self.prompts.get(name).ok_or_else(|| {
+            CompleteAdapterError::PromptError(format!("prompt not found: {}", name))
+        })?;
 
-        let args: HashMap<String, String> = params.get("arguments")
+        let args: HashMap<String, String> = params
+            .get("arguments")
             .and_then(|v| v.as_object())
-            .map(|obj| obj.iter()
-                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
-                .collect())
+            .map(|obj| {
+                obj.iter()
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                    .collect()
+            })
             .unwrap_or_default();
 
         let rendered = template.render(&args)?;
 
-        self.format_success(request.id.clone(), serde_json::json!({
-            "description": template.description,
-            "messages": [{
-                "role": "user",
-                "content": { "type": "text", "text": rendered }
-            }]
-        }))
+        self.format_success(
+            request.id.clone(),
+            serde_json::json!({
+                "description": template.description,
+                "messages": [{
+                    "role": "user",
+                    "content": { "type": "text", "text": rendered }
+                }]
+            }),
+        )
     }
 
     // ========================================================================
@@ -672,14 +792,20 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle logging/setLevel
-    pub async fn handle_logging_set_level(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
-        let level_str = request.params.as_ref()
+    pub async fn handle_logging_set_level(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
+        let level_str = request
+            .params
+            .as_ref()
             .and_then(|p| p.get("level"))
             .and_then(|v| v.as_str())
             .ok_or(CompleteAdapterError::InvalidParams("missing level".into()))?;
 
-        let level = LogLevel::from_str(level_str)
-            .ok_or_else(|| CompleteAdapterError::InvalidParams(format!("invalid log level: {}", level_str)))?;
+        let level = LogLevel::from_str(level_str).ok_or_else(|| {
+            CompleteAdapterError::InvalidParams(format!("invalid log level: {}", level_str))
+        })?;
 
         *self.log_level.write().await = level;
 
@@ -691,14 +817,20 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle sampling/createMessage
-    pub fn handle_sampling_create_message(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    pub fn handle_sampling_create_message(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
         // Sampling is typically handled by the client, but we provide a stub
-        self.format_success(request.id.clone(), serde_json::json!({
-            "role": "assistant",
-            "content": { "type": "text", "text": "Sampling not implemented" },
-            "model": "stub",
-            "stopReason": "end_turn"
-        }))
+        self.format_success(
+            request.id.clone(),
+            serde_json::json!({
+                "role": "assistant",
+                "content": { "type": "text", "text": "Sampling not implemented" },
+                "model": "stub",
+                "stopReason": "end_turn"
+            }),
+        )
     }
 
     // ========================================================================
@@ -706,11 +838,17 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle completion/complete
-    pub fn handle_completion_complete(&self, request: &JsonRpcRequest) -> Result<String, CompleteAdapterError> {
+    pub fn handle_completion_complete(
+        &self,
+        request: &JsonRpcRequest,
+    ) -> Result<String, CompleteAdapterError> {
         // Auto-completion stub
-        self.format_success(request.id.clone(), serde_json::json!({
-            "completion": { "values": [], "hasMore": false }
-        }))
+        self.format_success(
+            request.id.clone(),
+            serde_json::json!({
+                "completion": { "values": [], "hasMore": false }
+            }),
+        )
     }
 
     // ========================================================================
@@ -718,7 +856,11 @@ impl CompleteMcpAdapter {
     // ========================================================================
 
     /// Handle any MCP request
-    pub async fn handle_request(&self, json: &str, router: &BinaryTrieRouter) -> Result<Option<String>, CompleteAdapterError> {
+    pub async fn handle_request(
+        &self,
+        json: &str,
+        router: &BinaryTrieRouter,
+    ) -> Result<Option<String>, CompleteAdapterError> {
         let request = self.parse_request(json)?;
 
         // Check if notification (no id)
@@ -728,42 +870,42 @@ impl CompleteMcpAdapter {
             // Lifecycle
             "initialize" => Some(self.handle_initialize(&request).await?),
             "initialized" => self.handle_initialized(&request)?,
-            
+
             // Ping/Pong
             "ping" => Some(self.handle_ping(&request)?),
-            
+
             // Roots (MCP 2025-03-26+)
             "roots/list" => Some(self.handle_roots_list(&request).await?),
-            
+
             // Elicitation (MCP 2025-06-18+)
             "elicitation/create" => Some(self.handle_elicitation_create(&request).await?),
-            
+
             // Tools
             "tools/list" => Some(self.handle_tools_list(&request)?),
             "tools/call" => Some(self.handle_tools_call(&request, router)?),
-            
+
             // Resources
             "resources/list" => Some(self.handle_resources_list(&request).await?),
             "resources/read" => Some(self.handle_resources_read(&request).await?),
             "resources/subscribe" => Some(self.handle_resources_subscribe(&request).await?),
             "resources/unsubscribe" => Some(self.handle_resources_unsubscribe(&request).await?),
-            
+
             // Prompts
             "prompts/list" => Some(self.handle_prompts_list(&request)?),
             "prompts/get" => Some(self.handle_prompts_get(&request)?),
-            
+
             // Logging
             "logging/setLevel" => Some(self.handle_logging_set_level(&request).await?),
-            
+
             // Sampling
             "sampling/createMessage" => Some(self.handle_sampling_create_message(&request)?),
-            
+
             // Completion
             "completion/complete" => Some(self.handle_completion_complete(&request)?),
-            
+
             // Notifications (no response)
             "notifications/cancelled" => self.handle_cancelled(&request).await?,
-            
+
             // Unknown method
             _ => Some(self.format_error(request.id.clone(), JsonRpcError::method_not_found())?),
         };
@@ -812,7 +954,7 @@ mod tests {
     #[tokio::test]
     async fn test_complete_adapter_initialize() {
         let adapter = CompleteMcpAdapter::new();
-        
+
         // When no version is specified, should default to 2024-11-05 for backward compatibility
         let request = JsonRpcRequest::new("initialize", None, RequestId::Number(1));
         let response = adapter.handle_initialize(&request).await.unwrap();
@@ -830,12 +972,12 @@ mod tests {
     #[tokio::test]
     async fn test_complete_adapter_initialize_version_negotiation() {
         let adapter = CompleteMcpAdapter::new();
-        
+
         // Test with 2024-11-05
         let request = JsonRpcRequest::new(
             "initialize",
             Some(serde_json::json!({"protocolVersion": "2024-11-05"})),
-            RequestId::Number(1)
+            RequestId::Number(1),
         );
         let response = adapter.handle_initialize(&request).await.unwrap();
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
@@ -843,12 +985,12 @@ mod tests {
         assert_eq!(result["protocolVersion"], "2024-11-05");
         // Should not have roots capability
         assert!(result["capabilities"]["roots"].is_null());
-        
+
         // Test with 2025-03-26
         let request = JsonRpcRequest::new(
             "initialize",
             Some(serde_json::json!({"protocolVersion": "2025-03-26"})),
-            RequestId::Number(2)
+            RequestId::Number(2),
         );
         let response = adapter.handle_initialize(&request).await.unwrap();
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
@@ -858,12 +1000,12 @@ mod tests {
         assert!(result["capabilities"]["roots"].is_object());
         // Should not have elicitation capability
         assert!(result["capabilities"]["elicitation"].is_null());
-        
+
         // Test with 2025-06-18
         let request = JsonRpcRequest::new(
             "initialize",
             Some(serde_json::json!({"protocolVersion": "2025-06-18"})),
-            RequestId::Number(3)
+            RequestId::Number(3),
         );
         let response = adapter.handle_initialize(&request).await.unwrap();
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
@@ -878,8 +1020,11 @@ mod tests {
     async fn test_complete_adapter_prompts() {
         let mut adapter = CompleteMcpAdapter::new();
         adapter.register_prompt(
-            PromptTemplate::new("greet", "Greeting prompt", "Hello {{name}}!")
-                .with_argument("name", "Name to greet", true)
+            PromptTemplate::new("greet", "Greeting prompt", "Hello {{name}}!").with_argument(
+                "name",
+                "Name to greet",
+                true,
+            ),
         );
 
         // List prompts
@@ -892,7 +1037,7 @@ mod tests {
         let request = JsonRpcRequest::new(
             "prompts/get",
             Some(serde_json::json!({"name": "greet", "arguments": {"name": "World"}})),
-            RequestId::Number(2)
+            RequestId::Number(2),
         );
         let response = adapter.handle_prompts_get(&request).unwrap();
         let parsed = JsonRpcParser::parse_response(&response).unwrap();
@@ -917,7 +1062,7 @@ mod tests {
 
         let json = r#"{"jsonrpc":"2.0","method":"unknown/method","id":1}"#;
         let result = adapter.handle_request(json, &router).await.unwrap();
-        
+
         let response = JsonRpcParser::parse_response(&result.unwrap()).unwrap();
         assert!(response.is_error());
         assert_eq!(response.error.unwrap().code, -32601);

@@ -28,9 +28,11 @@ impl MappedRule {
 
         // Safety: The file is opened read-only and we maintain the mapping
         let mmap = unsafe { Mmap::map(&file) }.map_err(|e| {
-            DrivenError::Io(std::io::Error::other(
-                format!("Failed to mmap {}: {}", path.display(), e),
-            ))
+            DrivenError::Io(std::io::Error::other(format!(
+                "Failed to mmap {}: {}",
+                path.display(),
+                e
+            )))
         })?;
 
         Ok(Self {

@@ -10,8 +10,7 @@ static EXPORT: Emoji<'_, '_> = Emoji("📦 ", "");
 static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
 
 /// Export format.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum ExportFormat {
     /// JSON format.
     #[default]
@@ -21,7 +20,6 @@ pub enum ExportFormat {
     /// Archive (zip).
     Archive,
 }
-
 
 /// Options for export.
 #[derive(Debug, Default)]

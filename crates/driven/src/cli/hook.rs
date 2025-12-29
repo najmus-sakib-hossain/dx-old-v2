@@ -2,7 +2,10 @@
 //!
 //! CLI commands for managing agent hooks.
 
-use crate::hooks::{AgentHook, HookAction, HookEngine, HookTrigger, GitOp, BuildEvent, TestFilter, TestStatus, HookCondition};
+use crate::hooks::{
+    AgentHook, BuildEvent, GitOp, HookAction, HookCondition, HookEngine, HookTrigger, TestFilter,
+    TestStatus,
+};
 use crate::{DrivenError, Result};
 use std::path::{Path, PathBuf};
 
@@ -14,16 +17,13 @@ impl HookCommand {
     pub fn list(project_root: &Path) -> Result<Vec<HookInfo>> {
         let hooks_dir = project_root.join(".driven/hooks");
         let mut engine = HookEngine::with_hooks_dir(&hooks_dir);
-        
+
         if hooks_dir.exists() {
             engine.load_hooks(&hooks_dir)?;
         }
-        
-        let hooks: Vec<HookInfo> = engine.list_hooks()
-            .iter()
-            .map(|h| HookInfo::from(h))
-            .collect();
-        
+
+        let hooks: Vec<HookInfo> = engine.list_hooks().iter().map(|h| HookInfo::from(h)).collect();
+
         Ok(hooks)
     }
 
@@ -42,50 +42,47 @@ impl HookCommand {
     ) -> Result<()> {
         let hooks_dir = project_root.join(".driven/hooks");
         std::fs::create_dir_all(&hooks_dir).map_err(DrivenError::Io)?;
-        
+
         let mut engine = HookEngine::with_hooks_dir(&hooks_dir);
-        
+
         // Load existing hooks
         if hooks_dir.exists() {
             engine.load_hooks(&hooks_dir)?;
         }
-        
+
         // Check if hook already exists
         if engine.get_hook(id).is_some() {
-            return Err(DrivenError::Config(format!(
-                "Hook with ID '{}' already exists",
-                id
-            )));
+            return Err(DrivenError::Config(format!("Hook with ID '{}' already exists", id)));
         }
-        
+
         // Parse trigger
         let trigger = Self::parse_trigger(trigger_type, trigger_value)?;
-        
+
         // Create action
         let mut action = HookAction::new(agent, message);
         if let Some(wf) = workflow {
             action = action.with_workflow(wf);
         }
-        
+
         // Create hook
         let mut hook = AgentHook::new(id)
             .with_name(name.unwrap_or(id))
             .with_trigger(trigger)
             .with_action(action)
             .with_enabled(enabled);
-        
+
         // Add condition if provided
         if let Some(cond) = condition {
             hook = hook.with_condition(HookCondition::new(cond));
         }
-        
+
         // Save hook to file
         let hook_path = hooks_dir.join(format!("{}.json", id));
         engine.save_hook(&hook, &hook_path)?;
-        
+
         // Register hook
         engine.register_hook(hook)?;
-        
+
         super::print_success(&format!("Hook '{}' added successfully", id));
         Ok(())
     }
@@ -93,16 +90,16 @@ impl HookCommand {
     /// Remove a hook
     pub fn remove(project_root: &Path, id: &str) -> Result<()> {
         let hooks_dir = project_root.join(".driven/hooks");
-        
+
         if !hooks_dir.exists() {
             return Err(DrivenError::Config("No hooks directory found".to_string()));
         }
-        
+
         // Try to find and remove the hook file
         let json_path = hooks_dir.join(format!("{}.json", id));
         let yaml_path = hooks_dir.join(format!("{}.yaml", id));
         let yml_path = hooks_dir.join(format!("{}.yml", id));
-        
+
         let removed = if json_path.exists() {
             std::fs::remove_file(&json_path).map_err(DrivenError::Io)?;
             true
@@ -115,15 +112,12 @@ impl HookCommand {
         } else {
             false
         };
-        
+
         if removed {
             super::print_success(&format!("Hook '{}' removed successfully", id));
             Ok(())
         } else {
-            Err(DrivenError::Config(format!(
-                "Hook with ID '{}' not found",
-                id
-            )))
+            Err(DrivenError::Config(format!("Hook with ID '{}' not found", id)))
         }
     }
 
@@ -131,13 +125,13 @@ impl HookCommand {
     pub fn trigger(project_root: &Path, command: &str) -> Result<Vec<TriggerResult>> {
         let hooks_dir = project_root.join(".driven/hooks");
         let mut engine = HookEngine::with_hooks_dir(&hooks_dir);
-        
+
         if hooks_dir.exists() {
             engine.load_hooks(&hooks_dir)?;
         }
-        
+
         let results = engine.trigger_manual(command);
-        
+
         if results.is_empty() {
             super::print_warning(&format!("No hooks found for command '{}'", command));
         } else {
@@ -156,7 +150,7 @@ impl HookCommand {
                 }
             }
         }
-        
+
         Ok(results.into_iter().map(TriggerResult::from).collect())
     }
 
@@ -173,21 +167,21 @@ impl HookCommand {
     /// Set hook enabled state
     fn set_enabled(project_root: &Path, id: &str, enabled: bool) -> Result<()> {
         let hooks_dir = project_root.join(".driven/hooks");
-        
+
         if !hooks_dir.exists() {
             return Err(DrivenError::Config("No hooks directory found".to_string()));
         }
-        
+
         // Find the hook file
         let (hook_path, mut hook) = Self::find_and_load_hook(&hooks_dir, id)?;
-        
+
         // Update enabled state
         hook.enabled = enabled;
-        
+
         // Save back
         let engine = HookEngine::new();
         engine.save_hook(&hook, &hook_path)?;
-        
+
         let action = if enabled { "enabled" } else { "disabled" };
         super::print_success(&format!("Hook '{}' {}", id, action));
         Ok(())
@@ -196,11 +190,11 @@ impl HookCommand {
     /// Show hook details
     pub fn show(project_root: &Path, id: &str) -> Result<HookInfo> {
         let hooks_dir = project_root.join(".driven/hooks");
-        
+
         if !hooks_dir.exists() {
             return Err(DrivenError::Config("No hooks directory found".to_string()));
         }
-        
+
         let (_, hook) = Self::find_and_load_hook(&hooks_dir, id)?;
         Ok(HookInfo::from(&hook))
     }
@@ -210,7 +204,7 @@ impl HookCommand {
         let json_path = hooks_dir.join(format!("{}.json", id));
         let yaml_path = hooks_dir.join(format!("{}.yaml", id));
         let yml_path = hooks_dir.join(format!("{}.yml", id));
-        
+
         let hook_path = if json_path.exists() {
             json_path
         } else if yaml_path.exists() {
@@ -218,23 +212,22 @@ impl HookCommand {
         } else if yml_path.exists() {
             yml_path
         } else {
-            return Err(DrivenError::Config(format!(
-                "Hook with ID '{}' not found",
-                id
-            )));
+            return Err(DrivenError::Config(format!("Hook with ID '{}' not found", id)));
         };
-        
+
         let content = std::fs::read_to_string(&hook_path).map_err(DrivenError::Io)?;
         let ext = hook_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        
+
         let hook: AgentHook = match ext {
-            "json" => serde_json::from_str(&content)
-                .map_err(|e| DrivenError::Parse(e.to_string()))?,
-            "yaml" | "yml" => serde_yaml::from_str(&content)
-                .map_err(|e| DrivenError::Parse(e.to_string()))?,
+            "json" => {
+                serde_json::from_str(&content).map_err(|e| DrivenError::Parse(e.to_string()))?
+            }
+            "yaml" | "yml" => {
+                serde_yaml::from_str(&content).map_err(|e| DrivenError::Parse(e.to_string()))?
+            }
             _ => return Err(DrivenError::Parse(format!("Unknown file extension: {}", ext))),
         };
-        
+
         Ok((hook_path, hook))
     }
 
@@ -242,10 +235,8 @@ impl HookCommand {
     fn parse_trigger(trigger_type: &str, trigger_value: &str) -> Result<HookTrigger> {
         match trigger_type.to_lowercase().as_str() {
             "file" | "file_change" | "filechange" => {
-                let patterns: Vec<String> = trigger_value
-                    .split(',')
-                    .map(|s| s.trim().to_string())
-                    .collect();
+                let patterns: Vec<String> =
+                    trigger_value.split(',').map(|s| s.trim().to_string()).collect();
                 Ok(HookTrigger::FileChange { patterns })
             }
             "git" | "git_operation" | "gitoperation" => {
@@ -266,16 +257,12 @@ impl HookCommand {
                 let filter = Self::parse_test_filter(trigger_value)?;
                 Ok(HookTrigger::TestResult { filter })
             }
-            "manual" => {
-                Ok(HookTrigger::Manual {
-                    command: trigger_value.to_string(),
-                })
-            }
-            "scheduled" | "cron" => {
-                Ok(HookTrigger::Scheduled {
-                    cron: trigger_value.to_string(),
-                })
-            }
+            "manual" => Ok(HookTrigger::Manual {
+                command: trigger_value.to_string(),
+            }),
+            "scheduled" | "cron" => Ok(HookTrigger::Scheduled {
+                cron: trigger_value.to_string(),
+            }),
             _ => Err(DrivenError::Config(format!(
                 "Unknown trigger type: {}. Valid types: file, git, build, test, manual, scheduled",
                 trigger_type
@@ -316,7 +303,7 @@ impl HookCommand {
     /// Parse test filter string (format: "status:failed,name:test_*")
     fn parse_test_filter(s: &str) -> Result<TestFilter> {
         let mut filter = TestFilter::new();
-        
+
         for part in s.split(',') {
             let part = part.trim();
             if let Some((key, value)) = part.split_once(':') {
@@ -339,7 +326,7 @@ impl HookCommand {
                 }
             }
         }
-        
+
         Ok(filter)
     }
 
@@ -380,23 +367,29 @@ impl From<&AgentHook> for HookInfo {
                 ("file_change".to_string(), patterns.join(", "))
             }
             HookTrigger::GitOperation { operations } => {
-                let ops: Vec<&str> = operations.iter().map(|o| match o {
-                    GitOp::Commit => "commit",
-                    GitOp::Push => "push",
-                    GitOp::Pull => "pull",
-                    GitOp::Merge => "merge",
-                    GitOp::Checkout => "checkout",
-                    GitOp::Stash => "stash",
-                }).collect();
+                let ops: Vec<&str> = operations
+                    .iter()
+                    .map(|o| match o {
+                        GitOp::Commit => "commit",
+                        GitOp::Push => "push",
+                        GitOp::Pull => "pull",
+                        GitOp::Merge => "merge",
+                        GitOp::Checkout => "checkout",
+                        GitOp::Stash => "stash",
+                    })
+                    .collect();
                 ("git_operation".to_string(), ops.join(", "))
             }
             HookTrigger::BuildEvent { events } => {
-                let evts: Vec<&str> = events.iter().map(|e| match e {
-                    BuildEvent::Start => "start",
-                    BuildEvent::Success => "success",
-                    BuildEvent::Failure => "failure",
-                    BuildEvent::Warning => "warning",
-                }).collect();
+                let evts: Vec<&str> = events
+                    .iter()
+                    .map(|e| match e {
+                        BuildEvent::Start => "start",
+                        BuildEvent::Success => "success",
+                        BuildEvent::Failure => "failure",
+                        BuildEvent::Warning => "warning",
+                    })
+                    .collect();
                 ("build_event".to_string(), evts.join(", "))
             }
             HookTrigger::TestResult { filter } => {
@@ -412,12 +405,8 @@ impl From<&AgentHook> for HookInfo {
                 }
                 ("test_result".to_string(), parts.join(", "))
             }
-            HookTrigger::Manual { command } => {
-                ("manual".to_string(), command.clone())
-            }
-            HookTrigger::Scheduled { cron } => {
-                ("scheduled".to_string(), cron.clone())
-            }
+            HookTrigger::Manual { command } => ("manual".to_string(), command.clone()),
+            HookTrigger::Scheduled { cron } => ("scheduled".to_string(), cron.clone()),
         };
 
         Self {
@@ -462,12 +451,12 @@ impl From<crate::hooks::HookExecutionResult> for TriggerResult {
 /// Print hooks in a formatted table
 pub fn print_hooks_table(hooks: &[HookInfo]) {
     use console::style;
-    
+
     if hooks.is_empty() {
         println!("No hooks configured.");
         return;
     }
-    
+
     // Print header
     println!(
         "{:<20} {:<15} {:<30} {:<10} {:<8}",
@@ -478,7 +467,7 @@ pub fn print_hooks_table(hooks: &[HookInfo]) {
         style("Priority").bold(),
     );
     println!("{}", "-".repeat(85));
-    
+
     // Print hooks
     for hook in hooks {
         let enabled = if hook.enabled {
@@ -486,20 +475,16 @@ pub fn print_hooks_table(hooks: &[HookInfo]) {
         } else {
             style("✗").red().to_string()
         };
-        
+
         let agent_workflow = if let Some(wf) = &hook.workflow {
             format!("{}/{}", hook.agent, wf)
         } else {
             hook.agent.clone()
         };
-        
+
         println!(
             "{:<20} {:<15} {:<30} {:<10} {:<8}",
-            hook.id,
-            hook.trigger_type,
-            agent_workflow,
-            enabled,
-            hook.priority,
+            hook.id, hook.trigger_type, agent_workflow, enabled, hook.priority,
         );
     }
 }
@@ -507,7 +492,7 @@ pub fn print_hooks_table(hooks: &[HookInfo]) {
 /// Print detailed hook information
 pub fn print_hook_details(hook: &HookInfo) {
     use console::style;
-    
+
     println!("{}", style("Hook Details").bold().underlined());
     println!();
     println!("  {}: {}", style("ID").bold(), hook.id);
@@ -520,7 +505,11 @@ pub fn print_hook_details(hook: &HookInfo) {
     }
     println!("  {}: {}", style("Enabled").bold(), if hook.enabled { "Yes" } else { "No" });
     println!("  {}: {}", style("Priority").bold(), hook.priority);
-    println!("  {}: {}", style("Has Condition").bold(), if hook.has_condition { "Yes" } else { "No" });
+    println!(
+        "  {}: {}",
+        style("Has Condition").bold(),
+        if hook.has_condition { "Yes" } else { "No" }
+    );
     if hook.chain_count > 0 {
         println!("  {}: {} hooks", style("Chain").bold(), hook.chain_count);
     }
@@ -608,7 +597,7 @@ mod tests {
     fn test_add_and_list_hooks() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a hook
         HookCommand::add(
             project_root,
@@ -621,8 +610,9 @@ mod tests {
             Some("quick-review"),
             None,
             true,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // List hooks
         let hooks = HookCommand::list(project_root).unwrap();
         assert_eq!(hooks.len(), 1);
@@ -636,7 +626,7 @@ mod tests {
     fn test_remove_hook() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a hook
         HookCommand::add(
             project_root,
@@ -649,11 +639,12 @@ mod tests {
             None,
             None,
             true,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // Remove the hook
         HookCommand::remove(project_root, "test-hook").unwrap();
-        
+
         // List should be empty
         let hooks = HookCommand::list(project_root).unwrap();
         assert!(hooks.is_empty());
@@ -663,7 +654,7 @@ mod tests {
     fn test_enable_disable_hook() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a hook
         HookCommand::add(
             project_root,
@@ -676,13 +667,14 @@ mod tests {
             None,
             None,
             true,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // Disable the hook
         HookCommand::disable(project_root, "test-hook").unwrap();
         let hook = HookCommand::show(project_root, "test-hook").unwrap();
         assert!(!hook.enabled);
-        
+
         // Enable the hook
         HookCommand::enable(project_root, "test-hook").unwrap();
         let hook = HookCommand::show(project_root, "test-hook").unwrap();
@@ -693,7 +685,7 @@ mod tests {
     fn test_trigger_manual_hook() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a manual hook
         HookCommand::add(
             project_root,
@@ -706,8 +698,9 @@ mod tests {
             None,
             None,
             true,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // Trigger the hook
         let results = HookCommand::trigger(project_root, "lint").unwrap();
         assert_eq!(results.len(), 1);

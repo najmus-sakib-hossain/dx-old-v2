@@ -7,6 +7,8 @@ mod connection;
 mod header;
 mod pipeline;
 
-pub use connection::{MultiplexedConnection, StreamState, StreamStatus, MultiplexError, MAX_STREAMS};
-pub use header::{StreamHeader, StreamFlags, STREAM_HEADER_SIZE};
+pub use connection::{
+    MultiplexError, MultiplexedConnection, StreamState, StreamStatus, MAX_STREAMS,
+};
+pub use header::{StreamFlags, StreamHeader, STREAM_HEADER_SIZE};
 pub use pipeline::{PipelinedClient, RequestPipeline};

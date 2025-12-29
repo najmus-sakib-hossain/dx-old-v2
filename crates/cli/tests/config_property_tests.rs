@@ -93,14 +93,30 @@ struct TestServerConfig {
 }
 
 // Default value functions
-fn default_true() -> bool { true }
-fn default_name() -> String { "dx-project".to_string() }
-fn default_version() -> String { "0.1.0".to_string() }
-fn default_source() -> String { ".driven/rules.drv".to_string() }
-fn default_debounce() -> u64 { 500 }
-fn default_templates_dir() -> String { ".dx/templates".to_string() }
-fn default_host() -> String { "127.0.0.1".to_string() }
-fn default_port() -> u16 { 9000 }
+fn default_true() -> bool {
+    true
+}
+fn default_name() -> String {
+    "dx-project".to_string()
+}
+fn default_version() -> String {
+    "0.1.0".to_string()
+}
+fn default_source() -> String {
+    ".driven/rules.drv".to_string()
+}
+fn default_debounce() -> u64 {
+    500
+}
+fn default_templates_dir() -> String {
+    ".dx/templates".to_string()
+}
+fn default_host() -> String {
+    "127.0.0.1".to_string()
+}
+fn default_port() -> u16 {
+    9000
+}
 
 impl Default for TestDxConfig {
     fn default() -> Self {
@@ -220,12 +236,7 @@ fn arbitrary_port() -> impl Strategy<Value = u16> {
 }
 
 fn arbitrary_debounce() -> impl Strategy<Value = u64> {
-    prop_oneof![
-        Just(100u64),
-        Just(500u64),
-        Just(1000u64),
-        100u64..5000u64,
-    ]
+    prop_oneof![Just(100u64), Just(500u64), Just(1000u64), 100u64..5000u64,]
 }
 
 // ============================================================================
@@ -365,7 +376,7 @@ debounce_ms = {}
 #[test]
 fn test_empty_config() {
     let config: TestDxConfig = toml::from_str("").unwrap();
-    
+
     // All defaults should be applied
     assert_eq!(config.project.name, "dx-project");
     assert_eq!(config.driven.editors.cursor, true);

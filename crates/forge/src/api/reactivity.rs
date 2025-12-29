@@ -15,7 +15,6 @@ struct ReactivityState {
     batch_start: Option<std::time::Instant>,
 }
 
-
 fn get_reactivity_state() -> Arc<RwLock<ReactivityState>> {
     REACTIVITY_STATE
         .get_or_init(|| Arc::new(RwLock::new(ReactivityState::default())))

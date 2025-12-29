@@ -202,26 +202,14 @@ impl BenchmarkResults {
 
         md.push_str("# DCP Benchmark Results\n\n");
         md.push_str(&format!("Generated: {}\n\n", self.timestamp));
-        md.push_str(&format!(
-            "Total Duration: {:.2}s\n\n",
-            self.total_duration.as_secs_f64()
-        ));
+        md.push_str(&format!("Total Duration: {:.2}s\n\n", self.total_duration.as_secs_f64()));
 
         // Configuration
         md.push_str("## Configuration\n\n");
         md.push_str(&format!("- Iterations: {}\n", self.config.iterations));
-        md.push_str(&format!(
-            "- Warmup Iterations: {}\n",
-            self.config.warmup_iterations
-        ));
-        md.push_str(&format!(
-            "- Message Sizes: {:?}\n",
-            self.config.message_sizes
-        ));
-        md.push_str(&format!(
-            "- Concurrency Levels: {:?}\n\n",
-            self.config.concurrency_levels
-        ));
+        md.push_str(&format!("- Warmup Iterations: {}\n", self.config.warmup_iterations));
+        md.push_str(&format!("- Message Sizes: {:?}\n", self.config.message_sizes));
+        md.push_str(&format!("- Concurrency Levels: {:?}\n\n", self.config.concurrency_levels));
 
         // Latency Results
         md.push_str("## Latency Results\n\n");
@@ -583,9 +571,7 @@ fn simulate_binary_encode(value: &Value) -> Vec<u8> {
 /// Simple timestamp without external dependency.
 fn chrono_lite_timestamp() -> String {
     use std::time::SystemTime;
-    let duration = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default();
+    let duration = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     format!("{}s since epoch", duration.as_secs())
 }
 
@@ -595,9 +581,7 @@ mod tests {
 
     #[test]
     fn test_latency_stats() {
-        let durations: Vec<Duration> = (1..=100)
-            .map(|i| Duration::from_micros(i * 10))
-            .collect();
+        let durations: Vec<Duration> = (1..=100).map(|i| Duration::from_micros(i * 10)).collect();
 
         let stats = LatencyStats::from_durations(durations);
 

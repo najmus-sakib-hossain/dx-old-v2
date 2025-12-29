@@ -2,7 +2,7 @@
 //!
 //! Manages workflow execution, progress tracking, and resumption.
 
-use super::{Workflow, WorkflowPhase, WorkflowProgress, WorkflowSession, StepResult};
+use super::{StepResult, Workflow, WorkflowPhase, WorkflowProgress, WorkflowSession};
 use crate::{DrivenError, Result};
 use std::collections::HashMap;
 use std::path::Path;
@@ -63,17 +63,16 @@ impl WorkflowEngine {
 
     /// List workflows by phase
     pub fn list_by_phase(&self, phase: WorkflowPhase) -> Vec<&Workflow> {
-        self.workflows
-            .values()
-            .filter(|w| w.phase == phase)
-            .collect()
+        self.workflows.values().filter(|w| w.phase == phase).collect()
     }
 
     /// Start a new workflow session
     pub fn start(&mut self, workflow_id: &str) -> Result<WorkflowSession> {
-        let workflow = self.workflows.get(workflow_id).ok_or_else(|| {
-            DrivenError::Config(format!("Workflow '{}' not found", workflow_id))
-        })?.clone();
+        let workflow = self
+            .workflows
+            .get(workflow_id)
+            .ok_or_else(|| DrivenError::Config(format!("Workflow '{}' not found", workflow_id)))?
+            .clone();
 
         let session_id = uuid::Uuid::new_v4().to_string();
         let progress = WorkflowProgress::new(&session_id, &workflow);
@@ -105,9 +104,16 @@ impl WorkflowEngine {
                 let progress: WorkflowProgress = serde_json::from_str(&content)
                     .map_err(|e| DrivenError::Config(format!("Failed to parse progress: {}", e)))?;
 
-                let workflow = self.workflows.get(&progress.workflow_id).ok_or_else(|| {
-                    DrivenError::Config(format!("Workflow '{}' not found", progress.workflow_id))
-                })?.clone();
+                let workflow = self
+                    .workflows
+                    .get(&progress.workflow_id)
+                    .ok_or_else(|| {
+                        DrivenError::Config(format!(
+                            "Workflow '{}' not found",
+                            progress.workflow_id
+                        ))
+                    })?
+                    .clone();
 
                 let session = WorkflowSession {
                     id: session_id.to_string(),
@@ -126,9 +132,10 @@ impl WorkflowEngine {
     /// Execute the current step in a session
     pub fn execute_step(&mut self, session: &mut WorkflowSession) -> Result<StepResult> {
         let current_step_id = session.progress.current_step.clone();
-        let step = session.workflow.get_step(&current_step_id).ok_or_else(|| {
-            DrivenError::Config(format!("Step '{}' not found", current_step_id))
-        })?;
+        let step = session
+            .workflow
+            .get_step(&current_step_id)
+            .ok_or_else(|| DrivenError::Config(format!("Step '{}' not found", current_step_id)))?;
 
         // Check condition if present
         if let Some(ref condition) = step.condition {
@@ -137,8 +144,10 @@ impl WorkflowEngine {
                 if let Some(next) = session.workflow.next_step(&current_step_id) {
                     session.progress.set_current_step(&next.id);
                     self.persist_progress(session)?;
-                    return Ok(StepResult::success(Some("Step skipped due to condition".to_string()))
-                        .with_next_step(&next.id));
+                    return Ok(StepResult::success(Some(
+                        "Step skipped due to condition".to_string(),
+                    ))
+                    .with_next_step(&next.id));
                 }
             }
         }
@@ -199,7 +208,7 @@ impl WorkflowEngine {
         // Simple condition evaluation
         // Format: "variable == value" or "variable != value"
         let condition = condition.trim();
-        
+
         if condition.contains("==") {
             let parts: Vec<&str> = condition.split("==").collect();
             if parts.len() == 2 {
@@ -260,7 +269,7 @@ mod tests {
 
         let session = engine.start("quick-bug-fix");
         assert!(session.is_ok());
-        
+
         let session = session.unwrap();
         assert!(!session.id.is_empty());
         assert_eq!(session.workflow.id, "quick-bug-fix");
@@ -286,10 +295,10 @@ mod tests {
             .with_variable("author", "John");
 
         let progress = WorkflowProgress::new("session-1", &workflow);
-        
+
         let template = "Project: {project}, Author: {author}";
         let result = engine.substitute_variables(template, &progress);
-        
+
         assert_eq!(result, "Project: my-project, Author: John");
     }
 }

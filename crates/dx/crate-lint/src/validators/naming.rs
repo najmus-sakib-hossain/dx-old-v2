@@ -111,11 +111,12 @@ impl NamingValidator {
         let mut violations = Vec::new();
 
         if let Some(lib) = &crate_info.cargo_toml.lib
-            && let Some(lib_name) = &lib.name {
-                // Library names should use underscores, not hyphens
-                if lib_name.contains('-') {
-                    let suggested = lib_name.replace('-', "_");
-                    violations.push(
+            && let Some(lib_name) = &lib.name
+        {
+            // Library names should use underscores, not hyphens
+            if lib_name.contains('-') {
+                let suggested = lib_name.replace('-', "_");
+                violations.push(
                         Violation::new(
                             "naming-lib-underscore",
                             &crate_info.name,
@@ -132,27 +133,27 @@ impl NamingValidator {
                             true,
                         )),
                     );
-                }
-
-                // Library names should have dx_ prefix
-                if !lib_name.starts_with("dx_") && crate_info.crate_type != CrateType::Nested {
-                    let suggested = crate_info.expected_lib_name();
-                    violations.push(
-                        Violation::new(
-                            "naming-lib-prefix",
-                            &crate_info.name,
-                            ViolationCategory::Naming,
-                            Severity::Warning,
-                            format!(
-                                "Library name '{}' should have 'dx_' prefix. Suggested: '{}'",
-                                lib_name, suggested
-                            ),
-                        )
-                        .with_file(crate_info.cargo_toml_path())
-                        .with_fix(Fix::new(format!("Change lib name to '{}'", suggested), false)),
-                    );
-                }
             }
+
+            // Library names should have dx_ prefix
+            if !lib_name.starts_with("dx_") && crate_info.crate_type != CrateType::Nested {
+                let suggested = crate_info.expected_lib_name();
+                violations.push(
+                    Violation::new(
+                        "naming-lib-prefix",
+                        &crate_info.name,
+                        ViolationCategory::Naming,
+                        Severity::Warning,
+                        format!(
+                            "Library name '{}' should have 'dx_' prefix. Suggested: '{}'",
+                            lib_name, suggested
+                        ),
+                    )
+                    .with_file(crate_info.cargo_toml_path())
+                    .with_fix(Fix::new(format!("Change lib name to '{}'", suggested), false)),
+                );
+            }
+        }
 
         violations
     }
@@ -164,21 +165,19 @@ impl NamingValidator {
         for bin in &crate_info.cargo_toml.bins {
             // Binary names should match package name pattern
             if crate_info.crate_type == CrateType::TopLevelTool
-                && !self.tool_pattern.is_match(&bin.name) {
-                    violations.push(
-                        Violation::new(
-                            "naming-bin-pattern",
-                            &crate_info.name,
-                            ViolationCategory::Naming,
-                            Severity::Warning,
-                            format!(
-                                "Binary name '{}' should follow 'dx-{{name}}' pattern",
-                                bin.name
-                            ),
-                        )
-                        .with_file(crate_info.cargo_toml_path()),
-                    );
-                }
+                && !self.tool_pattern.is_match(&bin.name)
+            {
+                violations.push(
+                    Violation::new(
+                        "naming-bin-pattern",
+                        &crate_info.name,
+                        ViolationCategory::Naming,
+                        Severity::Warning,
+                        format!("Binary name '{}' should follow 'dx-{{name}}' pattern", bin.name),
+                    )
+                    .with_file(crate_info.cargo_toml_path()),
+                );
+            }
         }
 
         violations

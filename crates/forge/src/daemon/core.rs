@@ -137,8 +137,7 @@ pub enum DaemonEvent {
 // ============================================================================
 
 /// Runtime statistics
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DaemonStats {
     pub uptime_seconds: u64,
     pub files_changed: u64,
@@ -150,7 +149,6 @@ pub struct DaemonStats {
     pub lsp_events: u64,
     pub fs_events: u64,
 }
-
 
 // ============================================================================
 // FORGE DAEMON

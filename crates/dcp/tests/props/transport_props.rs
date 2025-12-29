@@ -5,8 +5,10 @@
 use proptest::prelude::*;
 
 use dcp::transport::{
-    framing::{FrameCodec, FrameHeader, FrameError, FRAME_HEADER_SIZE, MAX_MESSAGE_SIZE, PROTOCOL_VERSION},
-    tcp::{TcpConfig, TcpServer, ProtocolMode, Connection, DCP_MAGIC},
+    framing::{
+        FrameCodec, FrameError, FrameHeader, FRAME_HEADER_SIZE, MAX_MESSAGE_SIZE, PROTOCOL_VERSION,
+    },
+    tcp::{Connection, ProtocolMode, TcpConfig, TcpServer, DCP_MAGIC},
 };
 
 // ============================================================================
@@ -80,8 +82,28 @@ fn arb_binary_prefix() -> impl Strategy<Value = Vec<u8>> {
     // Generate DCP binary prefixes
     prop_oneof![
         Just(DCP_MAGIC.to_vec()),
-        Just([DCP_MAGIC[0], DCP_MAGIC[1], DCP_MAGIC[2], DCP_MAGIC[3], 0x00, 0x00].to_vec()),
-        Just([DCP_MAGIC[0], DCP_MAGIC[1], DCP_MAGIC[2], DCP_MAGIC[3], 0xFF, 0xFF].to_vec()),
+        Just(
+            [
+                DCP_MAGIC[0],
+                DCP_MAGIC[1],
+                DCP_MAGIC[2],
+                DCP_MAGIC[3],
+                0x00,
+                0x00
+            ]
+            .to_vec()
+        ),
+        Just(
+            [
+                DCP_MAGIC[0],
+                DCP_MAGIC[1],
+                DCP_MAGIC[2],
+                DCP_MAGIC[3],
+                0xFF,
+                0xFF
+            ]
+            .to_vec()
+        ),
     ]
 }
 
@@ -242,7 +264,7 @@ proptest! {
         let mut decoder = FrameCodec::new();
         for (i, chunk) in chunks.iter().enumerate() {
             decoder.feed(chunk);
-            
+
             // Should not have complete frame until last chunk
             if i < chunks.len() - 1 {
                 // May or may not have complete frame depending on boundaries
@@ -480,10 +502,10 @@ mod tests {
         // Whitespace before JSON
         assert_eq!(TcpServer::detect_protocol(b"   {"), ProtocolMode::McpJson);
         assert_eq!(TcpServer::detect_protocol(b"\n\t{"), ProtocolMode::McpJson);
-        
+
         // Array JSON
         assert_eq!(TcpServer::detect_protocol(b"[1,2]"), ProtocolMode::McpJson);
-        
+
         // Binary magic
         assert_eq!(TcpServer::detect_protocol(&DCP_MAGIC), ProtocolMode::DcpBinary);
     }

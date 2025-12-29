@@ -440,12 +440,11 @@ impl TemplateRegistry {
     /// For now, this creates basic metadata from the filename.
     /// In the future, this will parse frontmatter or companion .meta files.
     fn extract_metadata(&self, path: &Path) -> Result<TemplateMetadata> {
-        let file_name = path
-            .file_stem()
-            .and_then(|n| n.to_str())
-            .ok_or_else(|| GeneratorError::InvalidTemplate {
+        let file_name = path.file_stem().and_then(|n| n.to_str()).ok_or_else(|| {
+            GeneratorError::InvalidTemplate {
                 reason: "Invalid file name".to_string(),
-            })?;
+            }
+        })?;
 
         // Remove .dxt suffix if present (for .dxt.hbs files)
         let id = file_name.trim_end_matches(".dxt");
@@ -517,11 +516,8 @@ impl TemplateRegistry {
             return self.list();
         }
 
-        let mut results: Vec<_> = self
-            .templates
-            .values()
-            .filter(|t| t.matches_query(query))
-            .collect();
+        let mut results: Vec<_> =
+            self.templates.values().filter(|t| t.matches_query(query)).collect();
 
         results.sort_by(|a, b| a.id.cmp(&b.id));
         results
@@ -530,11 +526,7 @@ impl TemplateRegistry {
     /// Filter templates by tag.
     #[must_use]
     pub fn filter_by_tag(&self, tag: &str) -> Vec<&TemplateMetadata> {
-        let mut results: Vec<_> = self
-            .templates
-            .values()
-            .filter(|t| t.has_tag(tag))
-            .collect();
+        let mut results: Vec<_> = self.templates.values().filter(|t| t.has_tag(tag)).collect();
 
         results.sort_by(|a, b| a.id.cmp(&b.id));
         results
@@ -543,11 +535,8 @@ impl TemplateRegistry {
     /// Get all unique tags across all templates.
     #[must_use]
     pub fn all_tags(&self) -> Vec<String> {
-        let mut tags: Vec<_> = self
-            .templates
-            .values()
-            .flat_map(|t| t.tags.iter().cloned())
-            .collect();
+        let mut tags: Vec<_> =
+            self.templates.values().flat_map(|t| t.tags.iter().cloned()).collect();
 
         tags.sort();
         tags.dedup();
@@ -574,8 +563,8 @@ impl TemplateRegistry {
         let content = std::fs::read(&metadata.path).map_err(|e| GeneratorError::Io(e))?;
 
         // Verify signature
-        let verifying_key = VerifyingKey::from_bytes(public_key)
-            .map_err(|_| GeneratorError::SignatureInvalid)?;
+        let verifying_key =
+            VerifyingKey::from_bytes(public_key).map_err(|_| GeneratorError::SignatureInvalid)?;
 
         let sig = Signature::from_bytes(signature);
 
@@ -607,7 +596,6 @@ impl Default for TemplateRegistry {
         Self::new(".dx/templates")
     }
 }
-
 
 // ============================================================================
 // Tests
@@ -673,8 +661,7 @@ mod tests {
 
     #[test]
     fn test_template_metadata_has_tag() {
-        let meta = TemplateMetadata::new("test", "Test", "path")
-            .with_tags(["Rust", "Backend"]);
+        let meta = TemplateMetadata::new("test", "Test", "path").with_tags(["Rust", "Backend"]);
 
         assert!(meta.has_tag("rust"));
         assert!(meta.has_tag("RUST"));
@@ -789,15 +776,9 @@ mod tests {
     fn test_registry_filter_by_tag() {
         let mut registry = TemplateRegistry::new(".dx/templates");
 
-        registry.register(
-            TemplateMetadata::new("a", "A", "path").with_tags(["frontend", "react"]),
-        );
-        registry.register(
-            TemplateMetadata::new("b", "B", "path").with_tags(["frontend", "vue"]),
-        );
-        registry.register(
-            TemplateMetadata::new("c", "C", "path").with_tags(["backend", "rust"]),
-        );
+        registry.register(TemplateMetadata::new("a", "A", "path").with_tags(["frontend", "react"]));
+        registry.register(TemplateMetadata::new("b", "B", "path").with_tags(["frontend", "vue"]));
+        registry.register(TemplateMetadata::new("c", "C", "path").with_tags(["backend", "rust"]));
 
         let frontend = registry.filter_by_tag("frontend");
         assert_eq!(frontend.len(), 2);
@@ -880,8 +861,7 @@ mod tests {
         let unsigned = TemplateMetadata::new("test", "Test", "path");
         assert!(!unsigned.is_signed());
 
-        let signed = TemplateMetadata::new("test", "Test", "path")
-            .with_signature([0u8; 64]);
+        let signed = TemplateMetadata::new("test", "Test", "path").with_signature([0u8; 64]);
         assert!(signed.is_signed());
     }
 
@@ -910,7 +890,6 @@ mod tests {
         assert!(!result.unwrap());
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests for Template Registry
@@ -1191,8 +1170,8 @@ mod property_tests {
 
     use ed25519_dalek::SigningKey;
     use rand::rngs::OsRng;
-    use tempfile::NamedTempFile;
     use std::io::Write;
+    use tempfile::NamedTempFile;
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]

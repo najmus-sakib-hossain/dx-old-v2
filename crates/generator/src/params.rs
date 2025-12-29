@@ -436,8 +436,16 @@ impl PlaceholderValueType {
     #[must_use]
     pub fn matches(&self, value: &ParamValue<'_>) -> bool {
         match (self, value) {
-            (Self::String | Self::PascalCase | Self::CamelCase | Self::SnakeCase | 
-             Self::KebabCase | Self::UpperCase | Self::LowerCase, ParamValue::String(_)) => true,
+            (
+                Self::String
+                | Self::PascalCase
+                | Self::CamelCase
+                | Self::SnakeCase
+                | Self::KebabCase
+                | Self::UpperCase
+                | Self::LowerCase,
+                ParamValue::String(_),
+            ) => true,
             (Self::Integer, ParamValue::Int(_)) => true,
             (Self::Float, ParamValue::Float(_) | ParamValue::Int(_)) => true,
             (Self::Boolean, ParamValue::Bool(_)) => true,
@@ -815,7 +823,11 @@ fn singularize(s: &str) -> String {
         format!("{}y", &s[..s.len() - 3])
     } else if s.ends_with("es") && s.len() > 2 {
         let base = &s[..s.len() - 2];
-        if base.ends_with('s') || base.ends_with('x') || base.ends_with("ch") || base.ends_with("sh") {
+        if base.ends_with('s')
+            || base.ends_with('x')
+            || base.ends_with("ch")
+            || base.ends_with("sh")
+        {
             base.to_string()
         } else {
             s[..s.len() - 1].to_string()
@@ -1088,7 +1100,9 @@ mod tests {
 
         // Array type
         let arr_val = ParamValue::Array(vec![ParamValue::Int(1), ParamValue::Int(2)]);
-        assert!(PlaceholderValueType::Array(Box::new(PlaceholderValueType::Integer)).matches(&arr_val));
+        assert!(
+            PlaceholderValueType::Array(Box::new(PlaceholderValueType::Integer)).matches(&arr_val)
+        );
 
         // Optional type
         let optional_type = PlaceholderValueType::Optional(Box::new(PlaceholderValueType::String));
@@ -1176,17 +1190,22 @@ mod tests {
 
     #[test]
     fn test_transform_slice() {
-        let slice_start = Transform::Slice { start: 2, end: None };
+        let slice_start = Transform::Slice {
+            start: 2,
+            end: None,
+        };
         assert_eq!(slice_start.apply("hello"), "llo");
 
-        let slice_range = Transform::Slice { start: 1, end: Some(4) };
+        let slice_range = Transform::Slice {
+            start: 1,
+            end: Some(4),
+        };
         assert_eq!(slice_range.apply("hello"), "ell");
     }
 
     #[test]
     fn test_smart_placeholder_basic() {
-        let placeholder = SmartPlaceholder::new("name")
-            .with_type(PlaceholderValueType::String);
+        let placeholder = SmartPlaceholder::new("name").with_type(PlaceholderValueType::String);
 
         let params = Parameters::new().set("name", "TestValue");
         let result = placeholder.resolve(&params).unwrap();
@@ -1224,8 +1243,8 @@ mod tests {
 
     #[test]
     fn test_smart_placeholder_required_missing() {
-        let placeholder = SmartPlaceholder::new("required_param")
-            .with_type(PlaceholderValueType::String);
+        let placeholder =
+            SmartPlaceholder::new("required_param").with_type(PlaceholderValueType::String);
 
         let params = Parameters::new();
         let result = placeholder.resolve(&params);
@@ -1245,8 +1264,7 @@ mod tests {
 
     #[test]
     fn test_smart_placeholder_type_mismatch() {
-        let placeholder = SmartPlaceholder::new("count")
-            .with_type(PlaceholderValueType::Integer);
+        let placeholder = SmartPlaceholder::new("count").with_type(PlaceholderValueType::Integer);
 
         let params = Parameters::new().set("count", "not_a_number");
         let result = placeholder.resolve(&params);
@@ -1259,9 +1277,7 @@ mod tests {
         resolver.register(SmartPlaceholder::new("name").with_type(PlaceholderValueType::String));
         resolver.register(SmartPlaceholder::new("count").with_type(PlaceholderValueType::Integer));
 
-        let params = Parameters::new()
-            .set("name", "Test")
-            .set("count", 42);
+        let params = Parameters::new().set("name", "Test").set("count", 42);
 
         let resolved = resolver.resolve_all(&params).unwrap();
         assert_eq!(resolved.get("name").unwrap().as_str(), Some("Test"));
@@ -1273,16 +1289,14 @@ mod tests {
         let mut resolver = PlaceholderResolver::new();
 
         // base_name is independent
-        resolver.register(
-            SmartPlaceholder::new("base_name")
-                .with_type(PlaceholderValueType::String)
-        );
+        resolver
+            .register(SmartPlaceholder::new("base_name").with_type(PlaceholderValueType::String));
 
         // component_name depends on base_name (but we just test resolution order)
         resolver.register(
             SmartPlaceholder::new("component_name")
                 .with_type(PlaceholderValueType::String)
-                .depends_on("base_name")
+                .depends_on("base_name"),
         );
 
         let params = Parameters::new()
@@ -1301,17 +1315,15 @@ mod tests {
         resolver.register(
             SmartPlaceholder::new("a")
                 .with_type(PlaceholderValueType::String)
-                .depends_on("b")
+                .depends_on("b"),
         );
         resolver.register(
             SmartPlaceholder::new("b")
                 .with_type(PlaceholderValueType::String)
-                .depends_on("a")
+                .depends_on("a"),
         );
 
-        let params = Parameters::new()
-            .set("a", "value_a")
-            .set("b", "value_b");
+        let params = Parameters::new().set("a", "value_a").set("b", "value_b");
 
         let result = resolver.resolve_all(&params);
         assert!(result.is_err());
@@ -1373,7 +1385,6 @@ mod tests {
         assert_eq!(result.as_str(), Some("HELLO_WORLD"));
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests for Smart Placeholder System

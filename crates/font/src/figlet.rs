@@ -46,9 +46,10 @@ pub fn list_fonts() -> io::Result<Vec<String>> {
             let path = entry.path();
             if path.extension().is_some_and(|ext| ext == "dx")
                 && let Some(stem) = path.file_stem()
-                    && let Some(name) = stem.to_str() {
-                        fonts.push(name.to_string());
-                    }
+                && let Some(name) = stem.to_str()
+            {
+                fonts.push(name.to_string());
+            }
         }
     }
 

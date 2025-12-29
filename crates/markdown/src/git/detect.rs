@@ -90,18 +90,19 @@ fn is_dxm_format(content: &str) -> bool {
 
     // Check for N| header pattern (1|, 2|, etc.)
     if let Some(first_char) = content.chars().next()
-        && first_char.is_ascii_digit() {
-            // Look for digit followed by |
-            let mut chars = content.chars();
-            for c in chars {
-                if c == '|' {
-                    return true;
-                }
-                if !c.is_ascii_digit() {
-                    break;
-                }
+        && first_char.is_ascii_digit()
+    {
+        // Look for digit followed by |
+        let chars = content.chars();
+        for c in chars {
+            if c == '|' {
+                return true;
+            }
+            if !c.is_ascii_digit() {
+                break;
             }
         }
+    }
 
     // Check for DXM-specific patterns in content
     // Code blocks: @lang ... @
@@ -202,9 +203,10 @@ fn is_markdown_format(content: &str) -> bool {
 
     // GFM tables: | header |
     if (content.contains("\n|") || content.starts_with('|'))
-        && (content.contains("|---") || content.contains("| ---")) {
-            return true;
-        }
+        && (content.contains("|---") || content.contains("| ---"))
+    {
+        return true;
+    }
 
     // Blockquotes: > text
     if content.starts_with('>') || content.contains("\n>") {
@@ -217,9 +219,10 @@ fn is_markdown_format(content: &str) -> bool {
         if trimmed.len() >= 3 {
             let first = trimmed.chars().next().unwrap_or(' ');
             if matches!(first, '-' | '*' | '_')
-                && trimmed.chars().all(|c| c == first || c.is_whitespace()) {
-                    return true;
-                }
+                && trimmed.chars().all(|c| c == first || c.is_whitespace())
+            {
+                return true;
+            }
         }
     }
 

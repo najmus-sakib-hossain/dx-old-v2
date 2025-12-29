@@ -74,27 +74,69 @@ impl DxDir {
     }
 
     // Convenience methods for each subdirectory
-    pub fn www(&self) -> PathBuf { self.subdir("www") }
-    pub fn extension(&self) -> PathBuf { self.subdir("extension") }
-    pub fn cli(&self) -> PathBuf { self.subdir("cli") }
-    pub fn cache(&self) -> PathBuf { self.subdir("cache") }
-    pub fn runtime(&self) -> PathBuf { self.subdir("runtime") }
-    pub fn package_manager(&self) -> PathBuf { self.subdir("package-manager") }
-    pub fn workspace(&self) -> PathBuf { self.subdir("workspace") }
-    pub fn test_runner(&self) -> PathBuf { self.subdir("test-runner") }
-    pub fn compatibility(&self) -> PathBuf { self.subdir("compatibility") }
-    pub fn serializer(&self) -> PathBuf { self.subdir("serializer") }
-    pub fn forge(&self) -> PathBuf { self.subdir("forge") }
-    pub fn style(&self) -> PathBuf { self.subdir("style") }
-    pub fn ui(&self) -> PathBuf { self.subdir("ui") }
-    pub fn font(&self) -> PathBuf { self.subdir("font") }
-    pub fn media(&self) -> PathBuf { self.subdir("media") }
-    pub fn icon(&self) -> PathBuf { self.subdir("icon") }
-    pub fn i18n(&self) -> PathBuf { self.subdir("i18n") }
-    pub fn auth(&self) -> PathBuf { self.subdir("auth") }
-    pub fn test(&self) -> PathBuf { self.subdir("test") }
-    pub fn driven(&self) -> PathBuf { self.subdir("driven") }
-    pub fn generator(&self) -> PathBuf { self.subdir("generator") }
+    pub fn www(&self) -> PathBuf {
+        self.subdir("www")
+    }
+    pub fn extension(&self) -> PathBuf {
+        self.subdir("extension")
+    }
+    pub fn cli(&self) -> PathBuf {
+        self.subdir("cli")
+    }
+    pub fn cache(&self) -> PathBuf {
+        self.subdir("cache")
+    }
+    pub fn runtime(&self) -> PathBuf {
+        self.subdir("runtime")
+    }
+    pub fn package_manager(&self) -> PathBuf {
+        self.subdir("package-manager")
+    }
+    pub fn workspace(&self) -> PathBuf {
+        self.subdir("workspace")
+    }
+    pub fn test_runner(&self) -> PathBuf {
+        self.subdir("test-runner")
+    }
+    pub fn compatibility(&self) -> PathBuf {
+        self.subdir("compatibility")
+    }
+    pub fn serializer(&self) -> PathBuf {
+        self.subdir("serializer")
+    }
+    pub fn forge(&self) -> PathBuf {
+        self.subdir("forge")
+    }
+    pub fn style(&self) -> PathBuf {
+        self.subdir("style")
+    }
+    pub fn ui(&self) -> PathBuf {
+        self.subdir("ui")
+    }
+    pub fn font(&self) -> PathBuf {
+        self.subdir("font")
+    }
+    pub fn media(&self) -> PathBuf {
+        self.subdir("media")
+    }
+    pub fn icon(&self) -> PathBuf {
+        self.subdir("icon")
+    }
+    pub fn i18n(&self) -> PathBuf {
+        self.subdir("i18n")
+    }
+    pub fn auth(&self) -> PathBuf {
+        self.subdir("auth")
+    }
+    pub fn test(&self) -> PathBuf {
+        self.subdir("test")
+    }
+    pub fn driven(&self) -> PathBuf {
+        self.subdir("driven")
+    }
+    pub fn generator(&self) -> PathBuf {
+        self.subdir("generator")
+    }
 
     /// Check if .dx directory exists
     pub fn exists(&self) -> bool {

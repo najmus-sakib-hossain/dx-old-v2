@@ -157,7 +157,6 @@ pub fn developer() -> Agent {
     .as_builtin()
 }
 
-
 /// UX Designer agent - user experience
 pub fn ux_designer() -> Agent {
     Agent::new(
@@ -191,9 +190,7 @@ pub fn ux_designer() -> Agent {
         "accessibility".to_string(),
         "user-research".to_string(),
     ])
-    .with_workflows(vec![
-        "ux-design".to_string(),
-    ])
+    .with_workflows(vec!["ux-design".to_string()])
     .with_delegate("developer")
     .as_builtin()
 }
@@ -364,7 +361,6 @@ pub fn scrum_master() -> Agent {
     .as_builtin()
 }
 
-
 /// Security Auditor agent - security review
 pub fn security() -> Agent {
     Agent::new(
@@ -438,9 +434,7 @@ pub fn performance() -> Agent {
         "profiling".to_string(),
         "benchmarking".to_string(),
     ])
-    .with_workflows(vec![
-        "performance-review".to_string(),
-    ])
+    .with_workflows(vec!["performance-review".to_string()])
     .with_delegate("developer")
     .as_builtin()
 }
@@ -478,10 +472,7 @@ pub fn devops() -> Agent {
         "infrastructure".to_string(),
         "deployment".to_string(),
     ])
-    .with_workflows(vec![
-        "ci-setup".to_string(),
-        "deployment".to_string(),
-    ])
+    .with_workflows(vec!["ci-setup".to_string(), "deployment".to_string()])
     .with_delegate("developer")
     .with_delegate("security")
     .as_builtin()
@@ -520,9 +511,7 @@ pub fn data_engineer() -> Agent {
         "pipelines".to_string(),
         "etl".to_string(),
     ])
-    .with_workflows(vec![
-        "data-model".to_string(),
-    ])
+    .with_workflows(vec!["data-model".to_string()])
     .with_delegate("architect")
     .as_builtin()
 }
@@ -560,9 +549,7 @@ pub fn reviewer() -> Agent {
         "feedback".to_string(),
         "mentoring".to_string(),
     ])
-    .with_workflows(vec![
-        "code-review".to_string(),
-    ])
+    .with_workflows(vec!["code-review".to_string()])
     .as_builtin()
 }
 
@@ -599,9 +586,7 @@ pub fn mentor() -> Agent {
         "mentoring".to_string(),
         "guidance".to_string(),
     ])
-    .with_workflows(vec![
-        "onboarding".to_string(),
-    ])
+    .with_workflows(vec!["onboarding".to_string()])
     .as_builtin()
 }
 

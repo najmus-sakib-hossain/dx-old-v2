@@ -61,7 +61,8 @@ impl SignalHandler {
         // SIGTERM handler
         let term_handler = Arc::clone(&handler);
         tokio::spawn(async move {
-            let mut sigterm = signal(SignalKind::terminate()).expect("Failed to setup SIGTERM handler");
+            let mut sigterm =
+                signal(SignalKind::terminate()).expect("Failed to setup SIGTERM handler");
             loop {
                 sigterm.recv().await;
                 log_signal(Signal::Term);
@@ -72,7 +73,8 @@ impl SignalHandler {
         // SIGINT handler (Ctrl+C)
         let int_handler = Arc::clone(&handler);
         tokio::spawn(async move {
-            let mut sigint = signal(SignalKind::interrupt()).expect("Failed to setup SIGINT handler");
+            let mut sigint =
+                signal(SignalKind::interrupt()).expect("Failed to setup SIGINT handler");
             loop {
                 sigint.recv().await;
                 log_signal(Signal::Int);
@@ -140,7 +142,7 @@ pub async fn wait_for_ctrl_c() {
         use tokio::signal::unix::{signal, SignalKind};
         let mut sigint = signal(SignalKind::interrupt()).expect("Failed to setup SIGINT handler");
         let mut sigterm = signal(SignalKind::terminate()).expect("Failed to setup SIGTERM handler");
-        
+
         tokio::select! {
             _ = sigint.recv() => {
                 log_signal(Signal::Int);
@@ -168,7 +170,7 @@ mod tests {
     async fn test_signal_handler_creation() {
         let coord = Arc::new(ShutdownCoordinator::default());
         let handler = SignalHandler::new(coord);
-        
+
         assert!(!handler.coordinator().is_shutdown());
     }
 
@@ -176,12 +178,12 @@ mod tests {
     async fn test_reload_subscription() {
         let coord = Arc::new(ShutdownCoordinator::default());
         let handler = SignalHandler::new(coord);
-        
+
         let mut rx = handler.subscribe_reload();
-        
+
         // Trigger reload
         handler.trigger_reload();
-        
+
         // Should receive notification
         let result = tokio::time::timeout(Duration::from_millis(100), rx.recv()).await;
         assert!(result.is_ok());
@@ -191,17 +193,18 @@ mod tests {
     async fn test_wait_for_shutdown() {
         let coord = Arc::new(ShutdownCoordinator::default());
         let handler = Arc::new(SignalHandler::new(Arc::clone(&coord)));
-        
+
         let handler_clone = Arc::clone(&handler);
-        
+
         // Spawn task to trigger shutdown
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(10)).await;
             handler_clone.coordinator().shutdown();
         });
-        
+
         // Wait for shutdown
-        let result = tokio::time::timeout(Duration::from_millis(100), handler.wait_for_shutdown()).await;
+        let result =
+            tokio::time::timeout(Duration::from_millis(100), handler.wait_for_shutdown()).await;
         assert!(result.is_ok());
     }
 }

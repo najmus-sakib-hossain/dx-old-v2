@@ -213,9 +213,7 @@ impl ProtectedRegionParser {
                 new_regions.iter().find(|r| r.id.as_ref() == Some(id))
             } else {
                 // Match by approximate position (same start line)
-                new_regions
-                    .iter()
-                    .find(|r| r.start_line == old_region.start_line)
+                new_regions.iter().find(|r| r.start_line == old_region.start_line)
             };
 
             if let Some(new_region) = matching_new {

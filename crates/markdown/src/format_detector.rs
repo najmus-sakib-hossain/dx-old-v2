@@ -185,9 +185,10 @@ impl FormatDetector {
             }
             // Check if it's a Markdown header (not #!, #?, etc.)
             if let Some(c) = rest.chars().next()
-                && c.is_alphanumeric() {
-                    return true;
-                }
+                && c.is_alphanumeric()
+            {
+                return true;
+            }
         }
 
         // Check for semantic block syntax (> [!TYPE])

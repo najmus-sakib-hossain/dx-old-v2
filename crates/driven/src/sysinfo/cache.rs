@@ -50,10 +50,7 @@ impl SystemInfoCache {
 
     /// Check if cache is valid
     pub fn is_valid(&self, ttl: Duration) -> bool {
-        self.entry
-            .as_ref()
-            .map(|e| e.cached_at.elapsed() < ttl)
-            .unwrap_or(false)
+        self.entry.as_ref().map(|e| e.cached_at.elapsed() < ttl).unwrap_or(false)
     }
 
     /// Get the age of the cache
@@ -101,9 +98,9 @@ mod tests {
     fn test_cache_set_get() {
         let mut cache = SystemInfoCache::new();
         let info = create_test_info();
-        
+
         cache.set(info);
-        
+
         assert!(cache.get_if_valid(Duration::from_secs(60)).is_some());
         assert!(cache.is_valid(Duration::from_secs(60)));
     }
@@ -112,9 +109,9 @@ mod tests {
     fn test_cache_invalidate() {
         let mut cache = SystemInfoCache::new();
         cache.set(create_test_info());
-        
+
         cache.invalidate();
-        
+
         assert!(cache.get_if_valid(Duration::from_secs(60)).is_none());
     }
 
@@ -122,10 +119,10 @@ mod tests {
     fn test_cache_ttl_expiry() {
         let mut cache = SystemInfoCache::new();
         cache.set(create_test_info());
-        
+
         // Very short TTL
         sleep(Duration::from_millis(10));
-        
+
         assert!(cache.get_if_valid(Duration::from_millis(1)).is_none());
         assert!(!cache.is_valid(Duration::from_millis(1)));
     }

@@ -106,24 +106,24 @@ pub use streaming::{ChunkStreamer, ETagNegotiator, HtipDelivery, XorPatcher};
 
 // Re-export DX integration
 pub use dx_integration::DxSerializable;
-pub use dx_integration::{DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown};
+pub use dx_integration::{
+    DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown,
+};
 pub use dx_integration::{LegacyConverter, LegacyFormat, LegacySerializable};
 
 // Re-export DCP integration
-pub use dcp::{DcpClient, DcpConfig, ConnectionState, ToolDefinition};
+pub use dcp::{ConnectionState, DcpClient, DcpConfig, ToolDefinition};
 
 // Re-export generator integration
 pub use generator_integration::{
-    GeneratorBridge, GenerateParams, GeneratedFile, TemplateInfo, TemplateCategory,
-    DrivenTemplateProvider, DrivenTemplate, DrivenTemplateType,
+    DrivenTemplate, DrivenTemplateProvider, DrivenTemplateType, GenerateParams, GeneratedFile,
+    GeneratorBridge, TemplateCategory, TemplateInfo,
 };
 
 // Re-export cross-crate integration
 pub use integration::{
-    DrivenDcpBridge, DrivenTool, DrivenToolCategory,
-    SpecScaffolder, SpecScaffoldResult,
-    HookMessenger, HookMessage,
-    BinaryFormatChecker, CrossCrateHeader, SourceCrate,
+    BinaryFormatChecker, CrossCrateHeader, DrivenDcpBridge, DrivenTool, DrivenToolCategory,
+    HookMessage, HookMessenger, SourceCrate, SpecScaffoldResult, SpecScaffolder,
     ValidationResult as IntegrationValidationResult,
 };
 
@@ -132,28 +132,22 @@ pub use error::{EnhancedError, EnhancedResult, ErrorContext};
 
 // Re-export config validation
 pub use config_validation::{
-    ConfigValidator, ValidationError, ValidationWarning, ValidationReport,
-    validate_config,
+    ConfigValidator, ValidationError, ValidationReport, ValidationWarning, validate_config,
 };
 
 // Re-export hooks system
 pub use hooks::{
-    AgentHook, HookTrigger, HookAction, HookCondition, HookContext,
-    HookEngine, HookExecutionResult, GitOp, BuildEvent, TestFilter,
-    TestStatus, TestResult,
+    AgentHook, BuildEvent, GitOp, HookAction, HookCondition, HookContext, HookEngine,
+    HookExecutionResult, HookTrigger, TestFilter, TestResult, TestStatus,
 };
 
 // Re-export steering system
-pub use steering::{
-    SteeringRule, SteeringInclusion, SteeringEngine, AgentContext,
-    FileReference,
-};
+pub use steering::{AgentContext, FileReference, SteeringEngine, SteeringInclusion, SteeringRule};
 
 // Re-export sysinfo system
 pub use sysinfo::{
-    SystemInfo, SystemInfoProvider, OsInfo, ShellInfo, LanguageInfo,
-    PackageManagerInfo, ProjectInfo, ProjectType, GitInfo, BuildToolInfo,
-    TestFrameworkInfo, SystemInfoCache,
+    BuildToolInfo, GitInfo, LanguageInfo, OsInfo, PackageManagerInfo, ProjectInfo, ProjectType,
+    ShellInfo, SystemInfo, SystemInfoCache, SystemInfoProvider, TestFrameworkInfo,
 };
 
 // Re-export agents system
@@ -161,15 +155,15 @@ pub use agents::{Agent, AgentPersona, AgentRegistry, DelegationRequest, Delegati
 
 // Re-export workflows system
 pub use workflows::{
-    Workflow, WorkflowPhase, WorkflowStep, WorkflowBranch,
-    WorkflowProgress, WorkflowSession, StepResult, WorkflowEngine,
+    StepResult, Workflow, WorkflowBranch, WorkflowEngine, WorkflowPhase, WorkflowProgress,
+    WorkflowSession, WorkflowStep,
 };
 
 // Re-export scale system
 pub use scale::{
-    ProjectScale, ScaleDetector, ScaleRecommendation, ProjectContext as ScaleProjectContext,
-    ScaleAnalyzer, FileSizeAnalyzer, DependencyAnalyzer, TeamSizeAnalyzer,
-    HistoryAnalyzer, ComplexityAnalyzer,
+    ComplexityAnalyzer, DependencyAnalyzer, FileSizeAnalyzer, HistoryAnalyzer,
+    ProjectContext as ScaleProjectContext, ProjectScale, ScaleAnalyzer, ScaleDetector,
+    ScaleRecommendation, TeamSizeAnalyzer,
 };
 
 // Re-export modules system

@@ -103,29 +103,27 @@ fn collect_trackable_files(root: &Path) -> Result<Vec<PathBuf>> {
         .follow_links(false)
         .build();
 
-    for entry in walker {
-        if let Ok(entry) = entry {
-            let path = entry.path();
+    for entry in walker.flatten() {
+        let path = entry.path();
 
-            // Skip if not a file
-            if !path.is_file() {
-                continue;
-            }
-
-            // Skip if in ignored directories
-            if !is_trackable(path) {
-                continue;
-            }
-
-            // Skip if too large
-            if let Ok(metadata) = fs::metadata(path) {
-                if metadata.len() > MAX_FILE_SIZE {
-                    continue;
-                }
-            }
-
-            files.push(path.to_path_buf());
+        // Skip if not a file
+        if !path.is_file() {
+            continue;
         }
+
+        // Skip if in ignored directories
+        if !is_trackable(path) {
+            continue;
+        }
+
+        // Skip if too large
+        if let Ok(metadata) = fs::metadata(path) {
+            if metadata.len() > MAX_FILE_SIZE {
+                continue;
+            }
+        }
+
+        files.push(path.to_path_buf());
     }
 
     Ok(files)

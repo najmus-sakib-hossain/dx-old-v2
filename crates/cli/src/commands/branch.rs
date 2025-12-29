@@ -59,14 +59,8 @@ async fn show_status() -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
-        println!(
-            "  Start with: {}",
-            style("dx forge start").cyan()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
+        println!("  Start with: {}", style("dx forge start").cyan());
         return Ok(());
     }
 
@@ -81,41 +75,21 @@ async fn show_status() -> Result<()> {
         _ => style("⚪").to_string(),
     };
 
-    println!(
-        "{} Traffic Branch: {}",
-        branch_icon,
-        style(&status.current_color).bold()
-    );
+    println!("{} Traffic Branch: {}", branch_icon, style(&status.current_color).bold());
     println!();
 
     // Statistics
     println!("Statistics:");
-    println!(
-        "  Auto-approved (Green):  {}",
-        style(status.auto_approved).green()
-    );
-    println!(
-        "  Manual approved:        {}",
-        style(status.manual_approved).cyan()
-    );
-    println!(
-        "  Rejected:               {}",
-        style(status.rejected).red()
-    );
+    println!("  Auto-approved (Green):  {}", style(status.auto_approved).green());
+    println!("  Manual approved:        {}", style(status.manual_approved).cyan());
+    println!("  Rejected:               {}", style(status.rejected).red());
     println!();
 
     // Pending changes
     if status.pending_changes.is_empty() {
-        println!(
-            "{} No pending changes",
-            style("✓").green()
-        );
+        println!("{} No pending changes", style("✓").green());
     } else {
-        println!(
-            "{} Pending Changes ({}):",
-            style("⏳").yellow(),
-            status.pending_changes.len()
-        );
+        println!("{} Pending Changes ({}):", style("⏳").yellow(), status.pending_changes.len());
         println!();
 
         for change in &status.pending_changes {
@@ -142,10 +116,7 @@ async fn show_status() -> Result<()> {
             );
 
             if let Some(tool) = &change.tool {
-                println!(
-                    "      Tool: {}",
-                    style(tool).cyan()
-                );
+                println!("      Tool: {}", style(tool).cyan());
             }
         }
 
@@ -165,10 +136,7 @@ async fn approve_changes(all: bool, id: Option<String>) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
         return Ok(());
     }
 
@@ -176,18 +144,10 @@ async fn approve_changes(all: bool, id: Option<String>) -> Result<()> {
 
     if all {
         let count = client.approve_all_pending()?;
-        println!(
-            "{} Approved {} pending change(s)",
-            style("✓").green(),
-            count
-        );
+        println!("{} Approved {} pending change(s)", style("✓").green(), count);
     } else if let Some(change_id) = id {
         client.approve_change(&change_id)?;
-        println!(
-            "{} Approved change: {}",
-            style("✓").green(),
-            change_id
-        );
+        println!("{} Approved change: {}", style("✓").green(), change_id);
     } else {
         println!(
             "{} Specify {} or {} to approve changes",
@@ -205,10 +165,7 @@ async fn reject_changes(all: bool, id: Option<String>) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
         return Ok(());
     }
 
@@ -216,18 +173,10 @@ async fn reject_changes(all: bool, id: Option<String>) -> Result<()> {
 
     if all {
         let count = client.reject_all_pending()?;
-        println!(
-            "{} Rejected {} pending change(s)",
-            style("✗").red(),
-            count
-        );
+        println!("{} Rejected {} pending change(s)", style("✗").red(), count);
     } else if let Some(change_id) = id {
         client.reject_change(&change_id)?;
-        println!(
-            "{} Rejected change: {}",
-            style("✗").red(),
-            change_id
-        );
+        println!("{} Rejected change: {}", style("✗").red(), change_id);
     } else {
         println!(
             "{} Specify {} or {} to reject changes",
@@ -245,21 +194,14 @@ async fn show_history(limit: usize) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is not running", style("⚠").yellow());
         return Ok(());
     }
 
     let mut client = DaemonClient::connect()?;
     let history = client.get_branch_history(limit)?;
 
-    println!(
-        "{} Branch History (last {} entries):",
-        style("📜").cyan(),
-        limit
-    );
+    println!("{} Branch History (last {} entries):", style("📜").cyan(), limit);
     println!();
 
     if history.is_empty() {

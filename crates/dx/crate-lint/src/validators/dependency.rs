@@ -67,25 +67,21 @@ impl DependencyValidator {
 
         for (name, dep) in &crate_info.cargo_toml.dependencies {
             // Check if this is an internal crate
-            if self.internal_crates.contains(name)
-                && !dep.is_workspace() {
-                    let fix = Fix::new(format!("Change {} to use workspace = true", name), true);
+            if self.internal_crates.contains(name) && !dep.is_workspace() {
+                let fix = Fix::new(format!("Change {} to use workspace = true", name), true);
 
-                    violations.push(
-                        Violation::new(
-                            "dep-internal-not-workspace",
-                            &crate_info.name,
-                            ViolationCategory::Dependency,
-                            Severity::Error,
-                            format!(
-                                "Internal dependency '{}' should use {{ workspace = true }}",
-                                name
-                            ),
-                        )
-                        .with_file(&cargo_path)
-                        .with_fix(fix),
-                    );
-                }
+                violations.push(
+                    Violation::new(
+                        "dep-internal-not-workspace",
+                        &crate_info.name,
+                        ViolationCategory::Dependency,
+                        Severity::Error,
+                        format!("Internal dependency '{}' should use {{ workspace = true }}", name),
+                    )
+                    .with_file(&cargo_path)
+                    .with_fix(fix),
+                );
+            }
         }
 
         // Also check dev-dependencies
@@ -121,25 +117,26 @@ impl DependencyValidator {
             if dep.is_path() && !dep.is_workspace() {
                 // Check if this path points to an internal crate
                 if let Some(path) = dep.path()
-                    && (path.contains("crates/") || path.contains("crates\\")) {
-                        violations.push(
-                            Violation::new(
-                                "dep-path-should-use-workspace",
-                                &crate_info.name,
-                                ViolationCategory::Dependency,
-                                Severity::Warning,
-                                format!(
-                                    "Path dependency '{}' should use workspace = true instead of path",
-                                    name
-                                ),
-                            )
-                            .with_file(&cargo_path)
-                            .with_fix(Fix::new(
-                                format!("Change {} to use workspace = true", name),
-                                true,
-                            )),
-                        );
-                    }
+                    && (path.contains("crates/") || path.contains("crates\\"))
+                {
+                    violations.push(
+                        Violation::new(
+                            "dep-path-should-use-workspace",
+                            &crate_info.name,
+                            ViolationCategory::Dependency,
+                            Severity::Warning,
+                            format!(
+                                "Path dependency '{}' should use workspace = true instead of path",
+                                name
+                            ),
+                        )
+                        .with_file(&cargo_path)
+                        .with_fix(Fix::new(
+                            format!("Change {} to use workspace = true", name),
+                            true,
+                        )),
+                    );
+                }
             }
         }
 

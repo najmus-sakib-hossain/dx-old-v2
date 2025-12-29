@@ -264,12 +264,7 @@ pub mod async_transport {
         }
 
         /// Run the transport, returning channels for messages
-        pub async fn run(
-            self,
-        ) -> io::Result<(
-            mpsc::Receiver<String>,
-            mpsc::Sender<String>,
-        )> {
+        pub async fn run(self) -> io::Result<(mpsc::Receiver<String>, mpsc::Sender<String>)> {
             let (in_tx, in_rx) = mpsc::channel(100);
             let (out_tx, mut out_rx) = mpsc::channel::<String>(100);
 
@@ -349,10 +344,7 @@ mod tests {
         let mut reader = Cursor::new(input);
 
         let message = transport.read_message(&mut reader).unwrap();
-        assert_eq!(
-            message,
-            Some(r#"{"jsonrpc":"2.0","method":"test","id":1}"#.to_string())
-        );
+        assert_eq!(message, Some(r#"{"jsonrpc":"2.0","method":"test","id":1}"#.to_string()));
     }
 
     #[test]

@@ -27,10 +27,7 @@ pub enum EnhancedError {
 
     /// File not found with path context
     #[error("File not found: {path}\n  Suggestion: {suggestion}")]
-    FileNotFound {
-        path: PathBuf,
-        suggestion: String,
-    },
+    FileNotFound { path: PathBuf, suggestion: String },
 
     /// Parse error with location
     #[error("Parse error at {location}: {message}\n  Context: {context}")]
@@ -75,10 +72,7 @@ pub enum EnhancedError {
 
     /// Security error
     #[error("Security error: {message}\n  Action required: {action}")]
-    Security {
-        message: String,
-        action: String,
-    },
+    Security { message: String, action: String },
 
     /// Binary format error
     #[error("Binary format error: {message}\n  Expected: {expected}, Got: {actual}")]
@@ -90,17 +84,11 @@ pub enum EnhancedError {
 
     /// Hook error
     #[error("Hook error for '{hook_id}': {message}")]
-    Hook {
-        hook_id: String,
-        message: String,
-    },
+    Hook { hook_id: String, message: String },
 
     /// DCP protocol error
     #[error("DCP protocol error: {message}\n  Code: {code}")]
-    Protocol {
-        code: i32,
-        message: String,
-    },
+    Protocol { code: i32, message: String },
 }
 
 impl EnhancedError {
@@ -269,7 +257,7 @@ pub type EnhancedResult<T> = std::result::Result<T, EnhancedError>;
 pub trait ErrorContext<T> {
     /// Add context to an error
     fn with_context(self, context: impl FnOnce() -> String) -> EnhancedResult<T>;
-    
+
     /// Add a suggestion to an error
     fn with_suggestion(self, suggestion: impl Into<String>) -> EnhancedResult<T>;
 }
@@ -286,13 +274,7 @@ impl<T, E: std::error::Error + Send + Sync + 'static> ErrorContext<T> for Result
     }
 
     fn with_suggestion(self, suggestion: impl Into<String>) -> EnhancedResult<T> {
-        self.map_err(|e| {
-            EnhancedError::config_with_source(
-                e.to_string(),
-                suggestion,
-                e,
-            )
-        })
+        self.map_err(|e| EnhancedError::config_with_source(e.to_string(), suggestion, e))
     }
 }
 
@@ -306,7 +288,7 @@ mod tests {
             "Invalid editor configuration",
             "Check that the editor name is one of: cursor, copilot, windsurf",
         );
-        
+
         assert!(err.to_string().contains("Invalid editor configuration"));
         assert!(err.to_string().contains("Suggestion:"));
         assert_eq!(err.error_code(), "E001");
@@ -319,7 +301,7 @@ mod tests {
             "/path/to/missing.drv",
             "Run 'dx driven init' to create the configuration",
         );
-        
+
         assert!(err.to_string().contains("missing.drv"));
         assert_eq!(err.error_code(), "E002");
     }
@@ -331,7 +313,7 @@ mod tests {
             "Unexpected token",
             "Expected ':' after key name",
         );
-        
+
         assert!(err.to_string().contains("line 42"));
         assert_eq!(err.error_code(), "E003");
     }
@@ -343,7 +325,7 @@ mod tests {
             "Value must be positive",
             "Use a value between 100 and 5000",
         );
-        
+
         assert!(err.to_string().contains("debounce_ms"));
         assert_eq!(err.error_code(), "E004");
         assert!(err.is_recoverable());
@@ -351,11 +333,8 @@ mod tests {
 
     #[test]
     fn test_security_error() {
-        let err = EnhancedError::security(
-            "Invalid signature",
-            "Re-sign the file with a valid key",
-        );
-        
+        let err = EnhancedError::security("Invalid signature", "Re-sign the file with a valid key");
+
         assert!(err.to_string().contains("Invalid signature"));
         assert_eq!(err.error_code(), "E008");
         assert!(!err.is_recoverable());
@@ -375,10 +354,10 @@ mod tests {
             EnhancedError::hook("", ""),
             EnhancedError::protocol(0, ""),
         ];
-        
+
         let codes: Vec<_> = errors.iter().map(|e| e.error_code()).collect();
         let unique_codes: std::collections::HashSet<_> = codes.iter().collect();
-        
+
         assert_eq!(codes.len(), unique_codes.len(), "Error codes should be unique");
     }
 }
@@ -401,7 +380,7 @@ mod property_tests {
         ) {
             let err = EnhancedError::config(&message, &suggestion);
             let display = err.to_string();
-            
+
             prop_assert!(!display.is_empty());
             prop_assert!(display.contains(&message) || display.contains("Configuration"));
         }
@@ -413,7 +392,7 @@ mod property_tests {
         ) {
             let err1 = EnhancedError::config(&message, "suggestion");
             let err2 = EnhancedError::config("different", "suggestion");
-            
+
             // Same error type should have same code
             prop_assert_eq!(err1.error_code(), err2.error_code());
         }
@@ -426,7 +405,7 @@ mod property_tests {
             // Config errors should be recoverable
             let config_err = EnhancedError::config(&message, "fix it");
             prop_assert!(config_err.is_recoverable());
-            
+
             // Security errors should not be recoverable
             let security_err = EnhancedError::security(&message, "action");
             prop_assert!(!security_err.is_recoverable());

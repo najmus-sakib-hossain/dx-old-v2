@@ -11,9 +11,9 @@
 //! - Per-template statistics
 //! - Persistence to `.dx/stats.json`
 
-use crate::error::Result;
 #[cfg(feature = "serde-compat")]
 use crate::error::GeneratorError;
+use crate::error::Result;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -363,11 +363,10 @@ impl MetricsTracker {
             return Ok(());
         }
 
-        let content = std::fs::read_to_string(&self.path)
-            .map_err(|e| GeneratorError::Io(e))?;
+        let content = std::fs::read_to_string(&self.path).map_err(|e| GeneratorError::Io(e))?;
 
-        self.metrics = serde_json::from_str(&content)
-            .map_err(|e| GeneratorError::InvalidTemplate {
+        self.metrics =
+            serde_json::from_str(&content).map_err(|e| GeneratorError::InvalidTemplate {
                 reason: format!("Failed to parse metrics: {}", e),
             })?;
 
@@ -390,17 +389,16 @@ impl MetricsTracker {
 
         // Ensure parent directory exists
         if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| GeneratorError::Io(e))?;
+            std::fs::create_dir_all(parent).map_err(|e| GeneratorError::Io(e))?;
         }
 
-        let content = serde_json::to_string_pretty(&self.metrics)
-            .map_err(|e| GeneratorError::InvalidTemplate {
+        let content = serde_json::to_string_pretty(&self.metrics).map_err(|e| {
+            GeneratorError::InvalidTemplate {
                 reason: format!("Failed to serialize metrics: {}", e),
-            })?;
+            }
+        })?;
 
-        std::fs::write(&self.path, content)
-            .map_err(|e| GeneratorError::Io(e))?;
+        std::fs::write(&self.path, content).map_err(|e| GeneratorError::Io(e))?;
 
         self.dirty = false;
         Ok(())
@@ -480,7 +478,6 @@ impl Drop for GenerationTimer<'_> {
         self.tracker.dirty = true;
     }
 }
-
 
 // ============================================================================
 // Tests
@@ -693,7 +690,6 @@ mod tests {
         assert_eq!(stats.avg_bytes(), 0);
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests for Metrics

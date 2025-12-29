@@ -9,11 +9,11 @@
 //! - Three format outputs: LLM, Human, and Machine
 //! - Automatic table rendering for structured data
 
-use crate::{DrivenConfig, Result};
 use crate::parser::UnifiedRule;
+use crate::{DrivenConfig, Result};
 use dx_markdown::{
-    DxmDocument, DxmNode, HeaderNode, ListNode, ListItem, CodeBlockNode, InlineNode,
-    doc_to_llm, doc_to_human, doc_to_machine,
+    CodeBlockNode, DxmDocument, DxmNode, HeaderNode, InlineNode, ListItem, ListNode, doc_to_human,
+    doc_to_llm, doc_to_machine,
 };
 
 /// Configuration for DX Markdown output
@@ -83,10 +83,13 @@ fn header(level: u8, s: impl Into<String>) -> DxmNode {
 fn list(ordered: bool, items: Vec<String>) -> DxmNode {
     DxmNode::List(ListNode {
         ordered,
-        items: items.into_iter().map(|s| ListItem {
-            content: vec![text(s)],
-            nested: None,
-        }).collect(),
+        items: items
+            .into_iter()
+            .map(|s| ListItem {
+                content: vec![text(s)],
+                nested: None,
+            })
+            .collect(),
     })
 }
 
@@ -108,12 +111,8 @@ impl DxDocumentable for DrivenConfig {
         let doc = self.to_dxm_document()?;
 
         match config.format {
-            DxMarkdownFormat::Llm => {
-                Ok(doc_to_llm(&doc))
-            }
-            DxMarkdownFormat::Human => {
-                Ok(doc_to_human(&doc))
-            }
+            DxMarkdownFormat::Llm => Ok(doc_to_llm(&doc)),
+            DxMarkdownFormat::Human => Ok(doc_to_human(&doc)),
             DxMarkdownFormat::Machine => {
                 let bytes = doc_to_machine(&doc);
                 // Return base64 encoded for string representation
@@ -139,12 +138,54 @@ impl DxDocumentable for DrivenConfig {
         doc.nodes.push(header(2, "Editor Configuration"));
 
         let editor_items = vec![
-            format!("Cursor: {}", if self.editors.cursor { "enabled" } else { "disabled" }),
-            format!("Copilot: {}", if self.editors.copilot { "enabled" } else { "disabled" }),
-            format!("Windsurf: {}", if self.editors.windsurf { "enabled" } else { "disabled" }),
-            format!("Claude: {}", if self.editors.claude { "enabled" } else { "disabled" }),
-            format!("Aider: {}", if self.editors.aider { "enabled" } else { "disabled" }),
-            format!("Cline: {}", if self.editors.cline { "enabled" } else { "disabled" }),
+            format!(
+                "Cursor: {}",
+                if self.editors.cursor {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Copilot: {}",
+                if self.editors.copilot {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Windsurf: {}",
+                if self.editors.windsurf {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Claude: {}",
+                if self.editors.claude {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Aider: {}",
+                if self.editors.aider {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Cline: {}",
+                if self.editors.cline {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
         ];
         doc.nodes.push(list(false, editor_items));
 
@@ -152,8 +193,22 @@ impl DxDocumentable for DrivenConfig {
         doc.nodes.push(header(2, "Sync Configuration"));
 
         let sync_items = vec![
-            format!("Watch: {}", if self.sync.watch { "enabled" } else { "disabled" }),
-            format!("Auto Convert: {}", if self.sync.auto_convert { "enabled" } else { "disabled" }),
+            format!(
+                "Watch: {}",
+                if self.sync.watch {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
+            format!(
+                "Auto Convert: {}",
+                if self.sync.auto_convert {
+                    "enabled"
+                } else {
+                    "disabled"
+                }
+            ),
             format!("Source of Truth: {}", self.sync.source_of_truth),
         ];
         doc.nodes.push(list(false, sync_items));
@@ -171,12 +226,8 @@ impl DxDocumentable for UnifiedRule {
         let doc = self.to_dxm_document()?;
 
         match config.format {
-            DxMarkdownFormat::Llm => {
-                Ok(doc_to_llm(&doc))
-            }
-            DxMarkdownFormat::Human => {
-                Ok(doc_to_human(&doc))
-            }
+            DxMarkdownFormat::Llm => Ok(doc_to_llm(&doc)),
+            DxMarkdownFormat::Human => Ok(doc_to_human(&doc)),
             DxMarkdownFormat::Machine => {
                 let bytes = doc_to_machine(&doc);
                 Ok(base64_encode(&bytes))
@@ -188,7 +239,14 @@ impl DxDocumentable for UnifiedRule {
         let mut doc = DxmDocument::default();
 
         match self {
-            UnifiedRule::Persona { name, role, identity, style, traits, principles } => {
+            UnifiedRule::Persona {
+                name,
+                role,
+                identity,
+                style,
+                traits,
+                principles,
+            } => {
                 doc.nodes.push(header(1, format!("Persona: {}", name)));
                 doc.nodes.push(paragraph(format!("Role: {}", role)));
 
@@ -209,7 +267,12 @@ impl DxDocumentable for UnifiedRule {
                     doc.nodes.push(list(false, principles.clone()));
                 }
             }
-            UnifiedRule::Standard { category, priority, description, pattern } => {
+            UnifiedRule::Standard {
+                category,
+                priority,
+                description,
+                pattern,
+            } => {
                 doc.nodes.push(header(1, format!("Standard: {:?}", category)));
                 doc.nodes.push(paragraph(format!("Priority: {}", priority)));
                 doc.nodes.push(paragraph(description.clone()));
@@ -219,7 +282,11 @@ impl DxDocumentable for UnifiedRule {
                     doc.nodes.push(code_block(None, p.clone()));
                 }
             }
-            UnifiedRule::Context { includes, excludes, focus } => {
+            UnifiedRule::Context {
+                includes,
+                excludes,
+                focus,
+            } => {
                 doc.nodes.push(header(1, "Context"));
 
                 if !includes.is_empty() {
@@ -377,10 +444,12 @@ mod tests {
     #[test]
     fn test_driven_config_to_dx_markdown_human() {
         let config = DrivenConfig::default();
-        let md = config.to_dx_markdown_with_config(&DxMarkdownConfig {
-            format: DxMarkdownFormat::Human,
-            ..Default::default()
-        }).unwrap();
+        let md = config
+            .to_dx_markdown_with_config(&DxMarkdownConfig {
+                format: DxMarkdownFormat::Human,
+                ..Default::default()
+            })
+            .unwrap();
 
         assert!(md.contains("Driven Configuration"));
         assert!(md.contains("Editor Configuration"));
@@ -397,10 +466,12 @@ mod tests {
             principles: vec!["SOLID principles".to_string()],
         };
 
-        let md = rule.to_dx_markdown_with_config(&DxMarkdownConfig {
-            format: DxMarkdownFormat::Human,
-            ..Default::default()
-        }).unwrap();
+        let md = rule
+            .to_dx_markdown_with_config(&DxMarkdownConfig {
+                format: DxMarkdownFormat::Human,
+                ..Default::default()
+            })
+            .unwrap();
         assert!(md.contains("Architect"));
         assert!(md.contains("Traits"));
     }
@@ -414,10 +485,12 @@ mod tests {
             pattern: Some("fn my_function()".to_string()),
         };
 
-        let md = rule.to_dx_markdown_with_config(&DxMarkdownConfig {
-            format: DxMarkdownFormat::Human,
-            ..Default::default()
-        }).unwrap();
+        let md = rule
+            .to_dx_markdown_with_config(&DxMarkdownConfig {
+                format: DxMarkdownFormat::Human,
+                ..Default::default()
+            })
+            .unwrap();
         assert!(md.contains("Naming"));
         assert!(md.contains("snake_case"));
     }

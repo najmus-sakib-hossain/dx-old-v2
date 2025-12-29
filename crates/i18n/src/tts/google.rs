@@ -44,11 +44,10 @@ impl GoogleTTS {
                 continue;
             }
 
-            if current.len() + sentence.len() + 1 > 100
-                && !current.is_empty() {
-                    tokens.push(current.clone());
-                    current.clear();
-                }
+            if current.len() + sentence.len() + 1 > 100 && !current.is_empty() {
+                tokens.push(current.clone());
+                current.clear();
+            }
 
             if !current.is_empty() {
                 current.push(' ');

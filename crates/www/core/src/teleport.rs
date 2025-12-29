@@ -197,9 +197,10 @@ impl TeleportManager {
 
         // Remove from previous target
         if let Some(prev_slot) = previous
-            && let Some(target) = self.targets.get_mut(prev_slot as usize) {
-                target.remove_child(element_id);
-            }
+            && let Some(target) = self.targets.get_mut(prev_slot as usize)
+        {
+            target.remove_child(element_id);
+        }
 
         // Add to new target
         if let Some(target) = self.targets.get_mut(target_slot as usize) {
@@ -213,9 +214,10 @@ impl TeleportManager {
     /// Remove element from all targets
     pub fn remove_element(&mut self, element_id: u16) {
         if let Some(slot_id) = self.element_targets.remove(&element_id)
-            && let Some(target) = self.targets.get_mut(slot_id as usize) {
-                target.remove_child(element_id);
-            }
+            && let Some(target) = self.targets.get_mut(slot_id as usize)
+        {
+            target.remove_child(element_id);
+        }
     }
 
     /// Get current target for element

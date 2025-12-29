@@ -270,12 +270,13 @@ impl TableRenderer {
     pub fn get_cell_alignment(&self, cell: &CellValue, col_def: Option<&ColumnDef>) -> Alignment {
         // Check type hint first
         if let Some(col) = col_def
-            && let Some(hint) = &col.type_hint {
-                return match hint {
-                    TypeHint::Integer | TypeHint::Float => Alignment::Right,
-                    TypeHint::String | TypeHint::Boolean | TypeHint::Date => Alignment::Left,
-                };
-            }
+            && let Some(hint) = &col.type_hint
+        {
+            return match hint {
+                TypeHint::Integer | TypeHint::Float => Alignment::Right,
+                TypeHint::String | TypeHint::Boolean | TypeHint::Date => Alignment::Left,
+            };
+        }
 
         // Fall back to cell value type
         if self.config.align_numbers_right {

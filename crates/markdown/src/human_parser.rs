@@ -875,9 +875,10 @@ impl<'a> HumanParser<'a> {
         let start = self.pos;
         while !self.is_eof() {
             if let Some(c) = self.peek()
-                && delimiters.contains(&c) {
-                    break;
-                }
+                && delimiters.contains(&c)
+            {
+                break;
+            }
             self.advance();
         }
         self.input[start..self.pos].to_string()

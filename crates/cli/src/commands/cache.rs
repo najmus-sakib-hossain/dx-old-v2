@@ -6,7 +6,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use console::style;
 
-use crate::dx_dir::{format_size, DxDir, DX_SUBDIRS};
+use crate::dx_dir::{DX_SUBDIRS, DxDir, format_size};
 
 /// Cache management commands
 #[derive(Subcommand, Debug)]
@@ -54,7 +54,9 @@ impl CacheCommands {
         match self {
             CacheCommands::Init => init_cache(&dx_dir).await,
             CacheCommands::Status { detailed } => show_status(&dx_dir, detailed).await,
-            CacheCommands::Clean { target, all, yes } => clean_cache(&dx_dir, target, all, yes).await,
+            CacheCommands::Clean { target, all, yes } => {
+                clean_cache(&dx_dir, target, all, yes).await
+            }
             CacheCommands::Path { subdir } => show_path(&dx_dir, subdir).await,
             CacheCommands::List => list_subdirs().await,
         }
@@ -62,10 +64,7 @@ impl CacheCommands {
 }
 
 async fn init_cache(dx_dir: &DxDir) -> Result<()> {
-    println!(
-        "{} Initializing .dx directory structure...",
-        style("⚙").cyan()
-    );
+    println!("{} Initializing .dx directory structure...", style("⚙").cyan());
 
     dx_dir.init()?;
 
@@ -80,7 +79,11 @@ async fn init_cache(dx_dir: &DxDir) -> Result<()> {
     println!();
     println!("  Subdirectories:");
     for (i, subdir) in DX_SUBDIRS.iter().enumerate() {
-        let prefix = if i == DX_SUBDIRS.len() - 1 { "└──" } else { "├──" };
+        let prefix = if i == DX_SUBDIRS.len() - 1 {
+            "└──"
+        } else {
+            "├──"
+        };
         println!("  {} {}", prefix, style(subdir).dim());
     }
 
@@ -89,38 +92,24 @@ async fn init_cache(dx_dir: &DxDir) -> Result<()> {
 
 async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
     if !dx_dir.exists() {
-        println!(
-            "{} .dx directory not found",
-            style("⚠").yellow()
-        );
-        println!(
-            "  Initialize with: {}",
-            style("dx cache init").cyan()
-        );
+        println!("{} .dx directory not found", style("⚠").yellow());
+        println!("  Initialize with: {}", style("dx cache init").cyan());
         return Ok(());
     }
 
     let total_size = dx_dir.total_size()?;
-    
-    println!(
-        "{} DX Cache Status",
-        style("📦").cyan()
-    );
+
+    println!("{} DX Cache Status", style("📦").cyan());
     println!();
-    println!(
-        "  Location:   {}",
-        style(dx_dir.root().display()).cyan()
-    );
-    println!(
-        "  Total size: {}",
-        style(format_size(total_size)).yellow()
-    );
+    println!("  Location:   {}", style(dx_dir.root().display()).cyan());
+    println!("  Total size: {}", style(format_size(total_size)).yellow());
     println!();
 
     if detailed {
         let status = dx_dir.status();
-        
-        println!("  {:<20} {:>10} {:>8}", 
+
+        println!(
+            "  {:<20} {:>10} {:>8}",
             style("Directory").bold(),
             style("Size").bold(),
             style("Files").bold()
@@ -129,12 +118,7 @@ async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
 
         for s in &status {
             if s.exists && (s.size > 0 || s.file_count > 0) {
-                println!(
-                    "  {:<20} {:>10} {:>8}",
-                    s.name,
-                    format_size(s.size),
-                    s.file_count
-                );
+                println!("  {:<20} {:>10} {:>8}", s.name, format_size(s.size), s.file_count);
             }
         }
 
@@ -142,7 +126,8 @@ async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
         let empty: Vec<_> = status.iter().filter(|s| !s.exists || s.size == 0).collect();
         if !empty.is_empty() {
             println!();
-            println!("  {} Empty directories: {}", 
+            println!(
+                "  {} Empty directories: {}",
                 style("ℹ").blue(),
                 empty.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
             );
@@ -151,9 +136,9 @@ async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
         // Show top 5 by size
         let mut status = dx_dir.status();
         status.sort_by(|a, b| b.size.cmp(&a.size));
-        
+
         let top: Vec<_> = status.iter().filter(|s| s.size > 0).take(5).collect();
-        
+
         if !top.is_empty() {
             println!("  Top directories by size:");
             for s in top {
@@ -165,12 +150,9 @@ async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
                 );
             }
         }
-        
+
         println!();
-        println!(
-            "  Use {} for detailed breakdown",
-            style("dx cache status --detailed").cyan()
-        );
+        println!("  Use {} for detailed breakdown", style("dx cache status --detailed").cyan());
     }
 
     Ok(())
@@ -178,38 +160,23 @@ async fn show_status(dx_dir: &DxDir, detailed: bool) -> Result<()> {
 
 async fn clean_cache(dx_dir: &DxDir, target: Option<String>, all: bool, yes: bool) -> Result<()> {
     if !dx_dir.exists() {
-        println!(
-            "{} .dx directory not found",
-            style("ℹ").blue()
-        );
+        println!("{} .dx directory not found", style("ℹ").blue());
         return Ok(());
     }
 
     if let Some(target) = target {
         // Clean specific subdirectory
         if !DX_SUBDIRS.contains(&target.as_str()) {
-            println!(
-                "{} Unknown subdirectory: {}",
-                style("✗").red(),
-                target
-            );
-            println!(
-                "  Available: {}",
-                DX_SUBDIRS.join(", ")
-            );
+            println!("{} Unknown subdirectory: {}", style("✗").red(), target);
+            println!("  Available: {}", DX_SUBDIRS.join(", "));
             return Ok(());
         }
 
         let size = dx_dir.subdir_size(&target)?;
-        
+
         if !yes {
-            println!(
-                "{} Clean .dx/{} ({})? [y/N]",
-                style("?").yellow(),
-                target,
-                format_size(size)
-            );
-            
+            println!("{} Clean .dx/{} ({})? [y/N]", style("?").yellow(), target, format_size(size));
+
             let mut input = String::new();
             std::io::stdin().read_line(&mut input)?;
             if !input.trim().eq_ignore_ascii_case("y") {
@@ -219,22 +186,18 @@ async fn clean_cache(dx_dir: &DxDir, target: Option<String>, all: bool, yes: boo
         }
 
         dx_dir.clean_subdir(&target)?;
-        println!(
-            "{} Cleaned .dx/{}",
-            style("✓").green(),
-            target
-        );
+        println!("{} Cleaned .dx/{}", style("✓").green(), target);
     } else if all {
         // Clean all
         let total_size = dx_dir.total_size()?;
-        
+
         if !yes {
             println!(
                 "{} Clean ALL .dx cache directories ({})? [y/N]",
                 style("⚠").yellow(),
                 format_size(total_size)
             );
-            
+
             let mut input = String::new();
             std::io::stdin().read_line(&mut input)?;
             if !input.trim().eq_ignore_ascii_case("y") {
@@ -244,15 +207,9 @@ async fn clean_cache(dx_dir: &DxDir, target: Option<String>, all: bool, yes: boo
         }
 
         dx_dir.clean_all()?;
-        println!(
-            "{} Cleaned all .dx cache directories",
-            style("✓").green()
-        );
+        println!("{} Cleaned all .dx cache directories", style("✓").green());
     } else {
-        println!(
-            "{} Specify --target <dir> or --all",
-            style("ℹ").blue()
-        );
+        println!("{} Specify --target <dir> or --all", style("ℹ").blue());
         println!();
         println!("  Examples:");
         println!("    {} - Clean forge cache", style("dx cache clean --target forge").cyan());
@@ -265,11 +222,7 @@ async fn clean_cache(dx_dir: &DxDir, target: Option<String>, all: bool, yes: boo
 async fn show_path(dx_dir: &DxDir, subdir: Option<String>) -> Result<()> {
     if let Some(subdir) = subdir {
         if !DX_SUBDIRS.contains(&subdir.as_str()) {
-            println!(
-                "{} Unknown subdirectory: {}",
-                style("✗").red(),
-                subdir
-            );
+            println!("{} Unknown subdirectory: {}", style("✗").red(), subdir);
             return Ok(());
         }
         println!("{}", dx_dir.subdir(&subdir).display());
@@ -280,16 +233,13 @@ async fn show_path(dx_dir: &DxDir, subdir: Option<String>) -> Result<()> {
 }
 
 async fn list_subdirs() -> Result<()> {
-    println!(
-        "{} DX Cache Subdirectories",
-        style("📁").cyan()
-    );
+    println!("{} DX Cache Subdirectories", style("📁").cyan());
     println!();
-    
+
     for subdir in DX_SUBDIRS {
         println!("  .dx/{}", style(subdir).cyan());
     }
-    
+
     println!();
     println!("  Total: {} directories", DX_SUBDIRS.len());
 

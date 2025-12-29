@@ -6,12 +6,11 @@ use proptest::prelude::*;
 use std::collections::HashMap;
 
 use dcp::compat::{
-    CompleteMcpAdapter, PromptTemplate, JsonRpcParser, JsonRpcRequest,
-    json_rpc::RequestId,
+    json_rpc::RequestId, CompleteMcpAdapter, JsonRpcParser, JsonRpcRequest, PromptTemplate,
 };
 use dcp::dispatch::BinaryTrieRouter;
 use dcp::resource::{
-    ResourceRegistry, MemoryResourceHandler, ResourceContent, uri_matches_template,
+    uri_matches_template, MemoryResourceHandler, ResourceContent, ResourceRegistry,
 };
 
 // ============================================================================
@@ -124,11 +123,11 @@ proptest! {
         args.insert(name.clone(), value.clone());
 
         let rendered = template.render(&args).unwrap();
-        
+
         // Should contain the value
         prop_assert!(rendered.contains(&value),
             "Rendered template should contain value '{}', got: {}", value, rendered);
-        
+
         // Should not contain the placeholder
         let placeholder = format!("{{{{{}}}}}", name);
         prop_assert!(!rendered.contains(&placeholder),
@@ -233,7 +232,7 @@ proptest! {
             let result = adapter.handle_request(&json, &router).await.unwrap();
 
             prop_assert!(result.is_some(), "Should return response for unknown method");
-            
+
             let response = JsonRpcParser::parse_response(&result.unwrap()).unwrap();
             prop_assert!(response.is_error(), "Should be error response");
             prop_assert_eq!(response.error.unwrap().code, -32601,
@@ -293,7 +292,7 @@ proptest! {
         let uri = format!("{}{}", prefix, suffix);
 
         let matches = uri_matches_template(&uri, &template);
-        
+
         // If prefix matches, should match
         if uri.starts_with(&prefix) {
             prop_assert!(matches, "URI {} should match template {}", uri, template);
@@ -308,7 +307,10 @@ mod tests {
     #[test]
     fn test_uri_template_basic() {
         assert!(uri_matches_template("file:///test.txt", "file:///{path}"));
-        assert!(uri_matches_template("http://example.com/users/123", "http://example.com/users/{id}"));
+        assert!(uri_matches_template(
+            "http://example.com/users/123",
+            "http://example.com/users/{id}"
+        ));
         assert!(!uri_matches_template("ftp://test", "http://{host}"));
     }
 
@@ -316,14 +318,16 @@ mod tests {
     async fn test_resource_routing() {
         let mut registry = ResourceRegistry::new();
         let mut handler = MemoryResourceHandler::new("file:///{path}");
-        handler.add_resource("file:///test.txt", ResourceContent::text("file:///test.txt", "text/plain", "Hello"));
+        handler.add_resource(
+            "file:///test.txt",
+            ResourceContent::text("file:///test.txt", "text/plain", "Hello"),
+        );
         registry.register(handler);
 
         let found = registry.match_uri("file:///test.txt");
         assert!(found.is_some());
     }
 }
-
 
 // ============================================================================
 // Property 9: Subscription Notification

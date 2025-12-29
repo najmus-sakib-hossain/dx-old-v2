@@ -2,10 +2,10 @@
 //!
 //! Commands for managing Driven modules: install, uninstall, list, update.
 
-use std::path::{Path, PathBuf};
-use console::style;
 use crate::modules::{Module, ModuleManager, ModuleStatus};
 use crate::{DrivenError, Result};
+use console::style;
+use std::path::{Path, PathBuf};
 
 /// Module command handler
 pub struct ModuleCommand {
@@ -107,9 +107,10 @@ impl ModuleCommand {
 
         self.manager.update(module_id, new_path)?;
 
-        let new_module = self.manager.get(module_id).ok_or_else(|| {
-            DrivenError::Config("Module not found after update".to_string())
-        })?;
+        let new_module = self
+            .manager
+            .get(module_id)
+            .ok_or_else(|| DrivenError::Config("Module not found after update".to_string()))?;
 
         Ok(UpdateResult {
             module_id: module_id.to_string(),
@@ -137,14 +138,16 @@ impl ModuleCommand {
             workflows: module.workflows.clone(),
             templates: module.templates.clone(),
             resources: module.resources.clone(),
-            dependencies: module.dependencies.iter().map(|d| {
-                DependencyInfo {
+            dependencies: module
+                .dependencies
+                .iter()
+                .map(|d| DependencyInfo {
                     module_id: d.module_id.clone(),
                     version_req: d.version_req.clone(),
                     optional: d.optional,
                     installed: self.manager.is_installed(&d.module_id),
-                }
-            }).collect(),
+                })
+                .collect(),
             install_path: module.install_path.clone(),
         })
     }
@@ -358,7 +361,11 @@ pub fn print_module_details(details: &ModuleDetails) {
     }
 
     if !details.dependencies.is_empty() {
-        println!("\n  {} ({})", style("Dependencies").bold().underlined(), details.dependencies.len());
+        println!(
+            "\n  {} ({})",
+            style("Dependencies").bold().underlined(),
+            details.dependencies.len()
+        );
         for dep in &details.dependencies {
             let status = if dep.installed {
                 style("✓").green()

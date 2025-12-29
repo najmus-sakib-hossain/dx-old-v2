@@ -34,7 +34,7 @@ impl AgentRegistry {
         let content = std::fs::read_to_string(path)?;
         let agents: Vec<Agent> = serde_yaml::from_str(&content)
             .map_err(|e| DrivenError::Config(format!("Failed to parse agent YAML: {}", e)))?;
-        
+
         for agent in agents {
             self.register(agent)?;
         }
@@ -86,10 +86,7 @@ impl AgentRegistry {
 
     /// List agents by capability
     pub fn list_by_capability(&self, capability: &str) -> Vec<&Agent> {
-        self.agents
-            .values()
-            .filter(|a| a.has_capability(capability))
-            .collect()
+        self.agents.values().filter(|a| a.has_capability(capability)).collect()
     }
 
     /// List agents by workflow
@@ -143,16 +140,18 @@ impl AgentRegistry {
             )));
         }
 
-        self.get(to_agent_id).ok_or_else(|| {
-            DrivenError::Config(format!("Target agent '{}' not found", to_agent_id))
-        })
+        self.get(to_agent_id)
+            .ok_or_else(|| DrivenError::Config(format!("Target agent '{}' not found", to_agent_id)))
     }
 
     /// Process a delegation request
-    pub fn process_delegation(&self, request: &super::DelegationRequest) -> Result<super::DelegationResult> {
+    pub fn process_delegation(
+        &self,
+        request: &super::DelegationRequest,
+    ) -> Result<super::DelegationResult> {
         // Validate the delegation is allowed
         let target_agent = self.delegate(&request.from_agent, &request.to_agent)?;
-        
+
         // Return success with the target agent info
         Ok(super::DelegationResult::success(
             &target_agent.id,
@@ -170,18 +169,12 @@ impl AgentRegistry {
             None => return Vec::new(),
         };
 
-        agent
-            .delegates_to
-            .iter()
-            .filter_map(|id| self.get(id))
-            .collect()
+        agent.delegates_to.iter().filter_map(|id| self.get(id)).collect()
     }
 
     /// Find the best agent for a given capability
     pub fn find_by_capability(&self, capability: &str) -> Option<&Agent> {
-        self.agents
-            .values()
-            .find(|a| a.has_capability(capability))
+        self.agents.values().find(|a| a.has_capability(capability))
     }
 }
 
@@ -207,7 +200,7 @@ mod tests {
     fn test_get_agent() {
         let mut registry = AgentRegistry::new();
         registry.load_builtin();
-        
+
         let pm = registry.get("pm");
         assert!(pm.is_some());
         assert_eq!(pm.unwrap().name, "Product Manager");
@@ -217,7 +210,7 @@ mod tests {
     fn test_list_by_capability() {
         let mut registry = AgentRegistry::new();
         registry.load_builtin();
-        
+
         let architects = registry.list_by_capability("architecture");
         assert!(!architects.is_empty());
     }
@@ -226,19 +219,18 @@ mod tests {
     fn test_delegation() {
         let mut registry = AgentRegistry::new();
         registry.load_builtin();
-        
+
         // BMad Master can delegate to others
         let result = registry.delegate("bmad-master", "architect");
         assert!(result.is_ok());
     }
 }
 
+#[test]
+fn test_custom_agent_yaml_parsing() {
+    use super::*;
 
-    #[test]
-    fn test_custom_agent_yaml_parsing() {
-        use super::*;
-        
-        let yaml = r#"
+    let yaml = r#"
 - id: custom-agent
   name: Custom Agent
   title: Custom Title
@@ -261,13 +253,13 @@ mod tests {
     - developer
   builtin: false
 "#;
-        
-        let agents: Vec<Agent> = serde_yaml::from_str(yaml).unwrap();
-        assert_eq!(agents.len(), 1);
-        
-        let agent = &agents[0];
-        assert_eq!(agent.id, "custom-agent");
-        assert_eq!(agent.name, "Custom Agent");
-        assert!(agent.has_capability("custom-capability"));
-        assert!(agent.can_delegate_to("developer"));
-    }
+
+    let agents: Vec<Agent> = serde_yaml::from_str(yaml).unwrap();
+    assert_eq!(agents.len(), 1);
+
+    let agent = &agents[0];
+    assert_eq!(agent.id, "custom-agent");
+    assert_eq!(agent.name, "Custom Agent");
+    assert!(agent.has_capability("custom-capability"));
+    assert!(agent.can_delegate_to("developer"));
+}

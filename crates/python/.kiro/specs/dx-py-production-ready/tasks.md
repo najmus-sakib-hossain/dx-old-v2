@@ -210,37 +210,37 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - _Requirements: 4.1_
     - _Completed: Added isinstance(), hasattr(), getattr(), callable(), id(), hash(), repr(), ord(), chr(), hex(), bin(), oct(), pow(), round(), divmod(), input()_
 
-  - [ ] 7.5 Expand builtins module - I/O and execution
+  - [x] 7.5 Expand builtins module - I/O and execution
     - Implement open() with full file mode support
     - Implement input(), print() with file parameter
     - Implement exec(), eval(), compile()
     - _Requirements: 4.1_
 
-  - [ ] 7.6 Implement sys module
+  - [x] 7.6 Implement sys module
     - Implement path, argv, version, version_info, platform
     - Implement stdin, stdout, stderr
     - Implement exit(), exc_info(), getrecursionlimit(), setrecursionlimit()
     - Implement modules dict
     - _Requirements: 4.2_
 
-  - [ ] 7.7 Implement os module
+  - [x] 7.7 Implement os module
     - Implement getcwd(), chdir(), listdir(), mkdir(), makedirs()
     - Implement remove(), rmdir(), rename(), stat()
     - Implement environ, getenv(), putenv()
     - Implement path submodule (join, exists, isfile, isdir, dirname, basename)
     - _Requirements: 4.3, 4.4_
 
-  - [ ] 7.8 Write property test for os module
+  - [x] 7.8 Write property test for os module
     - **Property 9: Stdlib Function Equivalence** - file operations match CPython
     - **Validates: Requirements 4.3, 4.4, 4.13**
 
-  - [ ] 7.9 Implement io module
+  - [x] 7.9 Implement io module
     - Implement TextIOWrapper, BufferedReader, BufferedWriter
     - Implement BytesIO, StringIO
     - Implement open() integration
     - _Requirements: 4.5_
 
-  - [ ] 7.10 Implement collections module
+  - [-] 7.10 Implement collections module
     - Implement OrderedDict, defaultdict, Counter
     - Implement deque with maxlen support
     - Implement namedtuple, ChainMap

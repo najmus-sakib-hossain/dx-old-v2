@@ -22,7 +22,12 @@ pub struct KqueueReactor {
     /// Next token to assign
     next_token: usize,
     /// kqueue file descriptor (on macOS/BSD)
-    #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
     kq: RawFd,
 }
 
@@ -35,7 +40,12 @@ struct Registration {
 impl KqueueReactor {
     /// Create a new kqueue reactor
     pub fn new(max_events: usize) -> io::Result<Self> {
-        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
         {
             let kq = unsafe { libc::kqueue() };
             if kq < 0 {
@@ -59,7 +69,12 @@ impl KqueueReactor {
             })
         }
 
-        #[cfg(not(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")))]
+        #[cfg(not(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        )))]
         {
             // Stub implementation for non-BSD platforms
             Ok(Self {
@@ -72,7 +87,12 @@ impl KqueueReactor {
     }
 
     /// Register kevent changes
-    #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
     fn kevent_register(&self, fd: RawFd, interest: Interest, add: bool) -> io::Result<()> {
         let mut changes = Vec::new();
         let flags = if add {
@@ -85,7 +105,11 @@ impl KqueueReactor {
             changes.push(libc::kevent {
                 ident: fd as usize,
                 filter: libc::EVFILT_READ,
-                flags: if add && interest.readable { flags } else { libc::EV_DELETE },
+                flags: if add && interest.readable {
+                    flags
+                } else {
+                    libc::EV_DELETE
+                },
                 fflags: 0,
                 data: 0,
                 udata: std::ptr::null_mut(),
@@ -96,7 +120,11 @@ impl KqueueReactor {
             changes.push(libc::kevent {
                 ident: fd as usize,
                 filter: libc::EVFILT_WRITE,
-                flags: if add && interest.writable { flags } else { libc::EV_DELETE },
+                flags: if add && interest.writable {
+                    flags
+                } else {
+                    libc::EV_DELETE
+                },
                 fflags: 0,
                 data: 0,
                 udata: std::ptr::null_mut(),
@@ -126,7 +154,12 @@ impl KqueueReactor {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+#[cfg(any(
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd"
+))]
 impl Drop for KqueueReactor {
     fn drop(&mut self) {
         unsafe {
@@ -137,14 +170,19 @@ impl Drop for KqueueReactor {
 
 impl Reactor for KqueueReactor {
     fn poll(&mut self, timeout: Option<Duration>) -> io::Result<Vec<Event>> {
-        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
         {
             let timespec = timeout.map(|d| libc::timespec {
                 tv_sec: d.as_secs() as libc::time_t,
                 tv_nsec: d.subsec_nanos() as libc::c_long,
             });
 
-            let mut kevents: Vec<libc::kevent> = 
+            let mut kevents: Vec<libc::kevent> =
                 vec![unsafe { std::mem::zeroed() }; self.max_events];
 
             let n = unsafe {
@@ -194,7 +232,12 @@ impl Reactor for KqueueReactor {
             Ok(fd_events.into_values().collect())
         }
 
-        #[cfg(not(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")))]
+        #[cfg(not(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        )))]
         {
             // Stub for non-BSD: just sleep and return empty
             if let Some(duration) = timeout {
@@ -208,7 +251,12 @@ impl Reactor for KqueueReactor {
         let token = Token(self.next_token);
         self.next_token += 1;
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
         {
             self.kevent_register(fd, interest, true)?;
         }
@@ -220,11 +268,17 @@ impl Reactor for KqueueReactor {
     }
 
     fn modify(&mut self, token: Token, interest: Interest) -> io::Result<()> {
-        let reg = self.registrations.get_mut(&token).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Token not registered")
-        })?;
+        let reg = self
+            .registrations
+            .get_mut(&token)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Token not registered"))?;
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
         {
             // Remove old interest, add new
             self.kevent_register(reg.fd, reg.interest, false)?;
@@ -236,13 +290,19 @@ impl Reactor for KqueueReactor {
     }
 
     fn deregister(&mut self, token: Token) -> io::Result<()> {
-        let reg = self.registrations.remove(&token).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Token not registered")
-        })?;
+        let reg = self
+            .registrations
+            .remove(&token)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Token not registered"))?;
 
         self.fd_to_token.remove(&reg.fd);
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
         {
             // Ignore errors on deregister - fd might already be closed
             let _ = self.kevent_register(reg.fd, reg.interest, false);

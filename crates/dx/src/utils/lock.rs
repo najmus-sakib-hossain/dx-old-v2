@@ -90,11 +90,12 @@ impl FileLock {
     ) -> Result<Option<Self>, DxError> {
         // Ensure parent directory exists
         if let Some(parent) = lock_path.parent()
-            && !parent.exists() {
-                std::fs::create_dir_all(parent).map_err(|e| DxError::Io {
-                    message: format!("Failed to create lock directory: {}", e),
-                })?;
-            }
+            && !parent.exists()
+        {
+            std::fs::create_dir_all(parent).map_err(|e| DxError::Io {
+                message: format!("Failed to create lock directory: {}", e),
+            })?;
+        }
 
         // Open or create the lock file
         let file = OpenOptions::new()

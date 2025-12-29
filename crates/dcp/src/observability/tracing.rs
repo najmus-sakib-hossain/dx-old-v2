@@ -57,10 +57,8 @@ impl RequestIdGenerator {
     /// Generate a new request ID
     /// Format: {timestamp_ms}-{node_id}-{counter}
     pub fn generate(&self) -> String {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64;
+        let timestamp =
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
         let counter = self.counter.fetch_add(1, Ordering::Relaxed);
         format!("{:x}-{:04x}-{:08x}", timestamp, self.node_id, counter)
     }
@@ -253,10 +251,8 @@ fn generate_span_id() -> String {
 
 /// Trace ID generator
 fn generate_trace_id() -> String {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos() as u64;
+    let timestamp =
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos() as u64;
     let random = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -271,8 +267,7 @@ pub fn create_span(name: impl Into<String>) -> Span {
 
 /// Create a child span
 pub fn create_child_span(name: impl Into<String>, parent: &Span) -> Span {
-    Span::new(name, parent.trace_id.clone(), generate_span_id())
-        .with_parent(parent.span_id.clone())
+    Span::new(name, parent.trace_id.clone(), generate_span_id()).with_parent(parent.span_id.clone())
 }
 
 /// Tracer for creating and managing spans
@@ -471,7 +466,7 @@ mod tests {
         let generator = RequestIdGenerator::new();
         let id1 = generator.generate();
         let id2 = generator.generate();
-        
+
         assert_ne!(id1, id2);
         assert!(id1.contains('-'));
         assert!(id2.contains('-'));
@@ -480,7 +475,7 @@ mod tests {
     #[test]
     fn test_span_creation() {
         let span = create_span("test_operation");
-        
+
         assert_eq!(span.name, "test_operation");
         assert!(!span.trace_id.is_empty());
         assert!(!span.span_id.is_empty());
@@ -492,7 +487,7 @@ mod tests {
     fn test_child_span() {
         let parent = create_span("parent");
         let child = create_child_span("child", &parent);
-        
+
         assert_eq!(child.trace_id, parent.trace_id);
         assert_eq!(child.parent_span_id, Some(parent.span_id.clone()));
         assert_ne!(child.span_id, parent.span_id);
@@ -505,7 +500,7 @@ mod tests {
         span.set_attribute("key2", 42i64);
         span.set_attribute("key3", 3.14f64);
         span.set_attribute("key4", true);
-        
+
         assert_eq!(span.attributes.len(), 4);
     }
 
@@ -514,7 +509,7 @@ mod tests {
         let mut span = create_span("test");
         span.add_event("event1");
         span.add_event("event2");
-        
+
         assert_eq!(span.events.len(), 2);
         assert_eq!(span.events[0].name, "event1");
         assert_eq!(span.events[1].name, "event2");
@@ -525,7 +520,7 @@ mod tests {
         let mut span = create_span("test");
         std::thread::sleep(std::time::Duration::from_millis(1));
         span.end();
-        
+
         let duration = span.duration().unwrap();
         assert!(duration.as_micros() > 0);
     }
@@ -534,10 +529,10 @@ mod tests {
     fn test_request_span() {
         let request_id = "test-request-123".to_string();
         let mut span = RequestSpan::new("tools/call", request_id.clone());
-        
+
         assert_eq!(span.request_id(), "test-request-123");
         span.set_attribute("tool.name", "my_tool");
-        
+
         let finished = span.finish();
         assert_eq!(finished.status, SpanStatus::Ok);
         assert!(finished.end_time.is_some());
@@ -546,10 +541,10 @@ mod tests {
     #[test]
     fn test_tracer() {
         let tracer = Tracer::with_defaults();
-        
+
         let request_id = tracer.generate_request_id();
         assert!(!request_id.is_empty());
-        
+
         let span = tracer.start_span("test");
         assert_eq!(span.name, "test");
     }
@@ -557,17 +552,17 @@ mod tests {
     #[test]
     fn test_span_collector() {
         let collector = SpanCollector::new();
-        
+
         let mut span1 = create_span("span1");
         span1.end();
         collector.collect(span1);
-        
+
         let mut span2 = create_span("span2");
         span2.end();
         collector.collect(span2);
-        
+
         assert_eq!(collector.len(), 2);
-        
+
         let spans = collector.spans();
         assert_eq!(spans[0].name, "span1");
         assert_eq!(spans[1].name, "span2");

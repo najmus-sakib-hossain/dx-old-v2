@@ -87,11 +87,7 @@ impl ProtocolVersion {
 
     /// Get all supported versions
     pub fn all_versions() -> &'static [ProtocolVersion] {
-        &[
-            Self::V2024_11_05,
-            Self::V2025_03_26,
-            Self::V2025_06_18,
-        ]
+        &[Self::V2024_11_05, Self::V2025_03_26, Self::V2025_06_18]
     }
 
     /// Get the latest supported version
@@ -147,7 +143,6 @@ impl Default for VersionNegotiator {
         Self::new()
     }
 }
-
 
 // ============================================================================
 // Roots Support
@@ -258,7 +253,6 @@ impl Default for RootsRegistry {
     }
 }
 
-
 // ============================================================================
 // Elicitation Support
 // ============================================================================
@@ -317,17 +311,13 @@ impl ElicitationSchema {
 
     /// Add a property to the schema
     pub fn with_property(mut self, name: impl Into<String>, schema: PropertySchema) -> Self {
-        self.properties
-            .get_or_insert_with(HashMap::new)
-            .insert(name.into(), schema);
+        self.properties.get_or_insert_with(HashMap::new).insert(name.into(), schema);
         self
     }
 
     /// Add a required field
     pub fn with_required(mut self, name: impl Into<String>) -> Self {
-        self.required
-            .get_or_insert_with(Vec::new)
-            .push(name.into());
+        self.required.get_or_insert_with(Vec::new).push(name.into());
         self
     }
 }
@@ -499,18 +489,18 @@ impl ElicitationHandler {
     }
 
     /// Create an elicitation request and wait for response
-    pub async fn create(&self, request: ElicitationRequest) -> Result<ElicitationResponse, ElicitationError> {
+    pub async fn create(
+        &self,
+        request: ElicitationRequest,
+    ) -> Result<ElicitationResponse, ElicitationError> {
         let id = generate_elicitation_id();
         let (tx, rx) = oneshot::channel();
 
         self.pending.write().await.insert(id.clone(), tx);
 
         // Wait for response with timeout
-        let result = tokio::time::timeout(
-            std::time::Duration::from_secs(self.timeout_secs),
-            rx,
-        )
-        .await;
+        let result =
+            tokio::time::timeout(std::time::Duration::from_secs(self.timeout_secs), rx).await;
 
         // Clean up pending request
         self.pending.write().await.remove(&id);
@@ -518,7 +508,9 @@ impl ElicitationHandler {
         match result {
             Ok(Ok(response)) => {
                 // Validate response against schema if provided
-                if let (Some(schema), Some(content)) = (&request.requested_schema, &response.content) {
+                if let (Some(schema), Some(content)) =
+                    (&request.requested_schema, &response.content)
+                {
                     self.validate_response(schema, content)?;
                 }
                 Ok(response)
@@ -538,7 +530,11 @@ impl ElicitationHandler {
     }
 
     /// Validate response against schema
-    fn validate_response(&self, schema: &ElicitationSchema, content: &Value) -> Result<(), ElicitationError> {
+    fn validate_response(
+        &self,
+        schema: &ElicitationSchema,
+        content: &Value,
+    ) -> Result<(), ElicitationError> {
         // Validate required fields
         if let Some(required) = &schema.required {
             for field in required {
@@ -638,7 +634,6 @@ impl Default for ElicitationHandler {
     }
 }
 
-
 // ============================================================================
 // Resource Templates
 // ============================================================================
@@ -686,7 +681,7 @@ impl ResourceTemplate {
     pub fn placeholders(&self) -> Vec<String> {
         let mut placeholders = Vec::new();
         let mut chars = self.uri_template.chars().peekable();
-        
+
         while let Some(c) = chars.next() {
             if c == '{' {
                 let mut name = String::new();
@@ -702,7 +697,7 @@ impl ResourceTemplate {
                 }
             }
         }
-        
+
         placeholders
     }
 }
@@ -869,7 +864,11 @@ pub enum Content {
     Text { text: String },
     /// Image content (base64 encoded)
     #[serde(rename = "image")]
-    Image { data: String, #[serde(rename = "mimeType")] mime_type: String },
+    Image {
+        data: String,
+        #[serde(rename = "mimeType")]
+        mime_type: String,
+    },
     /// Resource reference
     #[serde(rename = "resource")]
     Resource { uri: String },
@@ -957,7 +956,6 @@ impl EnhancedToolResult {
         Self::success(vec![AnnotatedContent::new(Content::text(text))])
     }
 }
-
 
 // ============================================================================
 // Notification Manager
@@ -1105,10 +1103,7 @@ impl NotificationManager {
 
     /// Send cancellation notification
     pub fn notify_cancelled(&self, request_id: RequestId, reason: Option<String>) {
-        self.notify(Notification::Cancelled(CancellationNotification {
-            request_id,
-            reason,
-        }));
+        self.notify(Notification::Cancelled(CancellationNotification { request_id, reason }));
     }
 }
 
@@ -1149,7 +1144,7 @@ impl SubscriptionTracker {
         let mut subs = self.subscriptions.write().await;
         let should_remove;
         let removed;
-        
+
         if let Some(subscribers) = subs.get_mut(uri) {
             let len_before = subscribers.len();
             subscribers.retain(|id| id != subscriber_id);
@@ -1159,7 +1154,7 @@ impl SubscriptionTracker {
             // Return true even if not found (idempotent)
             return true;
         }
-        
+
         if should_remove {
             subs.remove(uri);
         }
@@ -1169,9 +1164,7 @@ impl SubscriptionTracker {
     /// Check if a subscriber is subscribed to a resource
     pub async fn is_subscribed(&self, uri: &str, subscriber_id: &str) -> bool {
         let subs = self.subscriptions.read().await;
-        subs.get(uri)
-            .map(|s| s.contains(&subscriber_id.to_string()))
-            .unwrap_or(false)
+        subs.get(uri).map(|s| s.contains(&subscriber_id.to_string())).unwrap_or(false)
     }
 
     /// Get all subscribers for a resource
@@ -1197,7 +1190,6 @@ impl Default for SubscriptionTracker {
         Self::new()
     }
 }
-
 
 // ============================================================================
 // Cancellation Support
@@ -1279,12 +1271,14 @@ impl CancellationToken {
     /// Mark the request as completed
     pub fn complete(&self) -> bool {
         // Only complete if still active
-        self.state.compare_exchange(
-            0, // Active
-            2, // Completed
-            Ordering::SeqCst,
-            Ordering::SeqCst,
-        ).is_ok()
+        self.state
+            .compare_exchange(
+                0, // Active
+                2, // Completed
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            )
+            .is_ok()
     }
 
     /// Get the cancellation reason
@@ -1366,7 +1360,6 @@ impl Default for CancellationManager {
     }
 }
 
-
 // ============================================================================
 // Progress Tracking
 // ============================================================================
@@ -1405,12 +1398,15 @@ impl ProgressTracker {
     /// Start tracking progress for a token
     pub async fn start(&self, token: impl Into<String>, total: Option<u64>) {
         let token = token.into();
-        self.states.write().await.insert(token.clone(), ProgressState {
-            token,
-            progress: 0.0,
-            total,
-            completed: false,
-        });
+        self.states.write().await.insert(
+            token.clone(),
+            ProgressState {
+                token,
+                progress: 0.0,
+                total,
+                completed: false,
+            },
+        );
     }
 
     /// Update progress for a token
@@ -1479,7 +1475,6 @@ impl Default for ProgressTracker {
         Self::new()
     }
 }
-
 
 // ============================================================================
 // Extended MCP Adapter
@@ -1651,22 +1646,22 @@ impl ExtendedMcpAdapter {
     /// Build capabilities object based on negotiated version
     pub async fn build_capabilities(&self) -> serde_json::Value {
         let version = *self.negotiated_version.read().await;
-        
+
         let mut capabilities = serde_json::json!({
             "tools": { "listChanged": true },
             "resources": { "subscribe": true, "listChanged": true },
             "prompts": { "listChanged": true },
             "logging": {}
         });
-        
+
         if version.supports_roots() {
             capabilities["roots"] = serde_json::json!({ "listChanged": true });
         }
-        
+
         if version.supports_elicitation() {
             capabilities["elicitation"] = serde_json::json!({});
         }
-        
+
         capabilities
     }
 
@@ -1677,7 +1672,7 @@ impl ExtendedMcpAdapter {
     /// Check if a method is available in the current version
     pub async fn is_method_available(&self, method: &str) -> bool {
         let version = *self.negotiated_version.read().await;
-        
+
         match method {
             "roots/list" => version.supports_roots(),
             "elicitation/create" => version.supports_elicitation(),
@@ -1742,7 +1737,6 @@ impl Default for ExtendedMcpAdapter {
     }
 }
 
-
 // ============================================================================
 // Tests
 // ============================================================================
@@ -1752,7 +1746,7 @@ mod tests {
     use super::*;
 
     // Protocol Version Tests
-    
+
     #[test]
     fn test_protocol_version_parsing() {
         assert_eq!(ProtocolVersion::from_str("2024-11-05"), Some(ProtocolVersion::V2024_11_05));
@@ -1795,12 +1789,12 @@ mod tests {
     #[test]
     fn test_version_negotiator() {
         let negotiator = VersionNegotiator::new();
-        
+
         // Supported versions return as-is
         assert_eq!(negotiator.negotiate("2024-11-05"), ProtocolVersion::V2024_11_05);
         assert_eq!(negotiator.negotiate("2025-03-26"), ProtocolVersion::V2025_03_26);
         assert_eq!(negotiator.negotiate("2025-06-18"), ProtocolVersion::V2025_06_18);
-        
+
         // Unsupported versions fall back to latest
         assert_eq!(negotiator.negotiate("invalid"), ProtocolVersion::V2025_06_18);
         assert_eq!(negotiator.negotiate("2099-01-01"), ProtocolVersion::V2025_06_18);
@@ -1811,15 +1805,15 @@ mod tests {
     #[tokio::test]
     async fn test_roots_registry() {
         let registry = RootsRegistry::new();
-        
+
         assert!(registry.is_empty().await);
-        
+
         registry.add_root(Root::new("file:///home/user")).await;
         assert_eq!(registry.len().await, 1);
-        
+
         registry.add_root(Root::with_name("file:///project", "Project")).await;
         assert_eq!(registry.len().await, 2);
-        
+
         let roots = registry.list().await;
         assert_eq!(roots.len(), 2);
         assert_eq!(roots[0].uri, "file:///home/user");
@@ -1831,10 +1825,10 @@ mod tests {
         let registry = RootsRegistry::new();
         registry.add_root(Root::new("file:///a")).await;
         registry.add_root(Root::new("file:///b")).await;
-        
+
         assert!(registry.remove_root("file:///a").await);
         assert_eq!(registry.len().await, 1);
-        
+
         // Removing non-existent returns false
         assert!(!registry.remove_root("file:///nonexistent").await);
     }
@@ -1847,7 +1841,7 @@ mod tests {
             .with_property("name", PropertySchema::string().with_description("User name"))
             .with_property("age", PropertySchema::number().with_minimum(0.0).with_maximum(150.0))
             .with_required("name");
-        
+
         assert_eq!(schema.schema_type, "object");
         assert!(schema.properties.as_ref().unwrap().contains_key("name"));
         assert!(schema.required.as_ref().unwrap().contains(&"name".to_string()));
@@ -1858,11 +1852,11 @@ mod tests {
         let accept = ElicitationResponse::accept(serde_json::json!({"name": "test"}));
         assert_eq!(accept.action, ElicitationAction::Accept);
         assert!(accept.content.is_some());
-        
+
         let decline = ElicitationResponse::decline();
         assert_eq!(decline.action, ElicitationAction::Decline);
         assert!(decline.content.is_none());
-        
+
         let cancel = ElicitationResponse::cancel();
         assert_eq!(cancel.action, ElicitationAction::Cancel);
     }
@@ -1873,7 +1867,7 @@ mod tests {
     fn test_resource_template_placeholders() {
         let template = ResourceTemplate::new("file:///{path}", "File");
         assert_eq!(template.placeholders(), vec!["path"]);
-        
+
         let template2 = ResourceTemplate::new("db:///{table}/{id}", "Database");
         assert_eq!(template2.placeholders(), vec!["table", "id"]);
     }
@@ -1882,10 +1876,10 @@ mod tests {
     async fn test_resource_template_matching() {
         let registry = ResourceTemplateRegistry::new();
         registry.register(ResourceTemplate::new("file:///{path}", "File")).await;
-        
+
         let result = registry.match_uri("file:///test.txt").await;
         assert!(result.is_some());
-        
+
         let (template, params) = result.unwrap();
         assert_eq!(template.name, "File");
         assert_eq!(params.len(), 1);
@@ -1895,20 +1889,15 @@ mod tests {
 
     #[test]
     fn test_extract_params() {
-        let params = ResourceTemplateRegistry::extract_params(
-            "file:///test.txt",
-            "file:///{path}"
-        );
+        let params = ResourceTemplateRegistry::extract_params("file:///test.txt", "file:///{path}");
         assert!(params.is_some());
         let params = params.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].value, "test.txt");
-        
+
         // Non-matching
-        let params = ResourceTemplateRegistry::extract_params(
-            "http://example.com",
-            "file:///{path}"
-        );
+        let params =
+            ResourceTemplateRegistry::extract_params("http://example.com", "file:///{path}");
         assert!(params.is_none());
     }
 
@@ -1919,7 +1908,7 @@ mod tests {
         let ann = Annotations::new()
             .with_audience(vec!["user".to_string(), "admin".to_string()])
             .with_priority(0.8);
-        
+
         assert_eq!(ann.audience, Some(vec!["user".to_string(), "admin".to_string()]));
         assert_eq!(ann.priority, Some(0.8));
     }
@@ -1928,7 +1917,7 @@ mod tests {
     fn test_annotations_priority_clamping() {
         let ann = Annotations::new().with_priority(1.5);
         assert_eq!(ann.priority, Some(1.0));
-        
+
         let ann = Annotations::new().with_priority(-0.5);
         assert_eq!(ann.priority, Some(0.0));
     }
@@ -1937,7 +1926,7 @@ mod tests {
     fn test_enhanced_tool_result() {
         let success = EnhancedToolResult::text("Hello");
         assert!(success.is_error.is_none());
-        
+
         let error = EnhancedToolResult::error("Something went wrong");
         assert_eq!(error.is_error, Some(true));
     }
@@ -1949,7 +1938,7 @@ mod tests {
         let notif = Notification::ToolsListChanged;
         let json = notif.to_json_rpc();
         assert!(json.contains("notifications/tools/list_changed"));
-        
+
         let progress = Notification::Progress(ProgressNotification {
             progress_token: "token-1".to_string(),
             progress: 0.5,
@@ -1965,14 +1954,14 @@ mod tests {
     #[tokio::test]
     async fn test_subscription_tracker() {
         let tracker = SubscriptionTracker::new();
-        
+
         tracker.subscribe("file:///test.txt", "client-1").await;
         assert!(tracker.is_subscribed("file:///test.txt", "client-1").await);
         assert!(!tracker.is_subscribed("file:///test.txt", "client-2").await);
-        
+
         tracker.subscribe("file:///test.txt", "client-2").await;
         assert_eq!(tracker.subscription_count("file:///test.txt").await, 2);
-        
+
         // Unsubscribe
         assert!(tracker.unsubscribe("file:///test.txt", "client-1").await);
         assert!(!tracker.is_subscribed("file:///test.txt", "client-1").await);
@@ -1982,7 +1971,7 @@ mod tests {
     #[tokio::test]
     async fn test_subscription_tracker_idempotent() {
         let tracker = SubscriptionTracker::new();
-        
+
         // Unsubscribing from non-existent subscription returns true (idempotent)
         assert!(tracker.unsubscribe("file:///nonexistent", "client-1").await);
     }

@@ -93,7 +93,7 @@ pub fn svg_to_react_native(content: &str, name: &str, snippet: bool) -> String {
     // Specific attribute replacements for React Native
     svg = svg.replace("className=", "");
     svg = svg.replace("href=", "xlinkHref=");
-    svg = svg.replace("clipPath=", "clipPath="); // Already camelCase from svg_to_jsx?
+    // clipPath is already camelCase from svg_to_jsx
     // svg_to_jsx handles kebab-case to camelCase, so stroke-width -> strokeWidth is already done.
 
     // Generate imports

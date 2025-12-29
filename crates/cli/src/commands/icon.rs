@@ -212,65 +212,74 @@ struct ErrorResponse {
 impl IconCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            IconCommands::Search { query, limit, prefix, format } => {
-                search_icons(&query, limit, prefix.as_deref(), &format).await
-            }
-            IconCommands::List { format } => {
-                list_icon_sets(&format).await
-            }
-            IconCommands::Get { prefix, id, format } => {
-                get_icon(&prefix, &id, &format).await
-            }
-            IconCommands::Samples { count, format } => {
-                get_samples(count, &format).await
-            }
-            IconCommands::Component { prefix, id, framework, typescript } => {
-                generate_component(&prefix, &id, &framework, typescript).await
-            }
-            IconCommands::Stats { format } => {
-                show_stats(&format).await
-            }
-            IconCommands::Reference { prefix, id, framework, typescript, format } => {
-                generate_reference(&prefix, &id, &framework, typescript, &format).await
-            }
+            IconCommands::Search {
+                query,
+                limit,
+                prefix,
+                format,
+            } => search_icons(&query, limit, prefix.as_deref(), &format).await,
+            IconCommands::List { format } => list_icon_sets(&format).await,
+            IconCommands::Get { prefix, id, format } => get_icon(&prefix, &id, &format).await,
+            IconCommands::Samples { count, format } => get_samples(count, &format).await,
+            IconCommands::Component {
+                prefix,
+                id,
+                framework,
+                typescript,
+            } => generate_component(&prefix, &id, &framework, typescript).await,
+            IconCommands::Stats { format } => show_stats(&format).await,
+            IconCommands::Reference {
+                prefix,
+                id,
+                framework,
+                typescript,
+                format,
+            } => generate_reference(&prefix, &id, &framework, typescript, &format).await,
         }
     }
 }
 
-async fn search_icons(query: &str, limit: usize, prefix: Option<&str>, format: &OutputFormat) -> Result<()> {
+async fn search_icons(
+    query: &str,
+    limit: usize,
+    prefix: Option<&str>,
+    format: &OutputFormat,
+) -> Result<()> {
     let mut reader = dx_icon::icons();
 
     let results: Vec<(String, &dx_icon::Icon)> = if let Some(prefix) = prefix {
         // Search within specific set
-        reader.search_in_set(prefix, query)
+        reader
+            .search_in_set(prefix, query)
             .into_iter()
             .take(limit)
             .map(|icon| (prefix.to_string(), icon))
             .collect()
     } else {
         // Search across all sets
-        reader.search(query)
-            .into_iter()
-            .take(limit)
-            .collect()
+        reader.search(query).into_iter().take(limit).collect()
     };
 
     match format {
         OutputFormat::Json => {
-            let json_results: Vec<IconResult> = results.iter().map(|(prefix, icon)| {
-                let set_name = reader.get_set_info(prefix)
-                    .map(|e| e.name.clone())
-                    .unwrap_or_else(|| prefix.clone());
-                IconResult {
-                    id: icon.id.clone(),
-                    prefix: prefix.clone(),
-                    name: icon.id.clone(),
-                    set_name,
-                    width: icon.width.unwrap_or(24),
-                    height: icon.height.unwrap_or(24),
-                    body: icon.body.clone(),
-                }
-            }).collect();
+            let json_results: Vec<IconResult> = results
+                .iter()
+                .map(|(prefix, icon)| {
+                    let set_name = reader
+                        .get_set_info(prefix)
+                        .map(|e| e.name.clone())
+                        .unwrap_or_else(|| prefix.clone());
+                    IconResult {
+                        id: icon.id.clone(),
+                        prefix: prefix.clone(),
+                        name: icon.id.clone(),
+                        set_name,
+                        width: icon.width.unwrap_or(24),
+                        height: icon.height.unwrap_or(24),
+                        body: icon.body.clone(),
+                    }
+                })
+                .collect();
 
             let response = IconSearchResult {
                 success: true,
@@ -283,13 +292,14 @@ async fn search_icons(query: &str, limit: usize, prefix: Option<&str>, format: &
             println!();
             println!("{} Found {} icons matching \"{}\"", style("🔍").cyan(), results.len(), query);
             println!();
-            println!("{:<15} {:<25} {:<10}", 
-                style("PREFIX").bold(), 
+            println!(
+                "{:<15} {:<25} {:<10}",
+                style("PREFIX").bold(),
                 style("ID").bold(),
                 style("SIZE").bold()
             );
             println!("{}", "─".repeat(52));
-            
+
             for (prefix, icon) in &results {
                 let size = format!("{}x{}", icon.width.unwrap_or(24), icon.height.unwrap_or(24));
                 println!("{:<15} {:<25} {:<10}", prefix, icon.id, size);
@@ -311,15 +321,16 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
 
     match format {
         OutputFormat::Json => {
-            let json_sets: Vec<IconSetResult> = sets.iter().map(|entry| {
-                IconSetResult {
+            let json_sets: Vec<IconSetResult> = sets
+                .iter()
+                .map(|entry| IconSetResult {
                     prefix: entry.prefix.clone(),
                     name: entry.name.clone(),
                     icon_count: entry.count,
                     author: entry.author.clone(),
                     license: entry.license.clone(),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = IconListResult {
                 success: true,
@@ -332,16 +343,18 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
             println!();
             println!("{} {} icon sets available", style("📦").cyan(), sets.len());
             println!();
-            println!("{:<15} {:<30} {:>10}", 
-                style("PREFIX").bold(), 
+            println!(
+                "{:<15} {:<30} {:>10}",
+                style("PREFIX").bold(),
                 style("NAME").bold(),
                 style("ICONS").bold()
             );
             println!("{}", "─".repeat(57));
-            
+
             for entry in &sets {
-                println!("{:<15} {:<30} {:>10}", 
-                    entry.prefix, 
+                println!(
+                    "{:<15} {:<30} {:>10}",
+                    entry.prefix,
                     truncate(&entry.name, 28),
                     entry.count
                 );
@@ -362,7 +375,8 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
 
     match reader.get(prefix, id) {
         Some(icon) => {
-            let set_name = reader.get_set_info(prefix)
+            let set_name = reader
+                .get_set_info(prefix)
                 .map(|e| e.name.clone())
                 .unwrap_or_else(|| prefix.to_string());
 
@@ -388,7 +402,11 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                     println!("{} Icon: {}/{}", style("✓").green(), prefix, id);
                     println!();
                     println!("  Set:    {}", set_name);
-                    println!("  Size:   {}x{}", icon.width.unwrap_or(24), icon.height.unwrap_or(24));
+                    println!(
+                        "  Size:   {}x{}",
+                        icon.width.unwrap_or(24),
+                        icon.height.unwrap_or(24)
+                    );
                     println!();
                     println!("  SVG Body:");
                     println!("  {}", icon.body);
@@ -422,11 +440,11 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
 
 async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
     use crate::sample_cache::{SampleCache, cache_keys};
-    
+
     // Try to get cached samples first
     let cache = SampleCache::new().ok();
     if let Some(ref c) = cache {
-        if let Some(cached): Option<IconSamplesResult> = c.get(cache_keys::ICON_SAMPLES) {
+        if let Some(cached) = c.get::<IconSamplesResult>(cache_keys::ICON_SAMPLES) {
             // Return cached data
             match format {
                 OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -436,16 +454,16 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
             return Ok(());
         }
     }
-    
+
     let mut reader = dx_icon::icons();
     let sets = reader.list_sets();
-    
+
     // Get samples from top 20 sets (by icon count)
     let mut sorted_sets: Vec<_> = sets.iter().collect();
     sorted_sets.sort_by(|a, b| b.count.cmp(&a.count));
-    
+
     let mut samples = Vec::new();
-    
+
     for entry in sorted_sets.iter().take(20) {
         // Handle potential failures gracefully - skip failed sets
         if let Some(set) = reader.get_set(&entry.prefix) {
@@ -485,10 +503,16 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
     Ok(())
 }
 
-async fn generate_component(prefix: &str, id: &str, framework: &Framework, typescript: bool) -> Result<()> {
+async fn generate_component(
+    prefix: &str,
+    id: &str,
+    framework: &Framework,
+    typescript: bool,
+) -> Result<()> {
     let mut reader = dx_icon::icons();
 
-    let icon = reader.get(prefix, id)
+    let icon = reader
+        .get(prefix, id)
         .with_context(|| format!("Icon not found: {}/{}", prefix, id))?;
 
     let component_name = dx_icon::components::to_pascal_case(id);
@@ -553,7 +577,8 @@ async fn generate_reference(
 ) -> Result<()> {
     let mut reader = dx_icon::icons();
 
-    let icon = reader.get(prefix, id)
+    let icon = reader
+        .get(prefix, id)
         .with_context(|| format!("Icon not found: {}/{}", prefix, id))?;
 
     let component_name = dx_icon::components::to_pascal_case(id);
@@ -562,50 +587,38 @@ async fn generate_reference(
     // Generate import statement based on framework
     let (import_statement, usage) = match framework {
         Framework::React => {
-            let import = format!(
-                "import {{ {} }} from '@dx-icons/{}/{}';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {{ {} }} from '@dx-icons/{}/{}';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }
         Framework::Vue => {
-            let import = format!(
-                "import {} from '@dx-icons/{}/{}.vue';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {} from '@dx-icons/{}/{}.vue';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }
         Framework::Svelte => {
-            let import = format!(
-                "import {} from '@dx-icons/{}/{}.svelte';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {} from '@dx-icons/{}/{}.svelte';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }
         Framework::Solid => {
-            let import = format!(
-                "import {{ {} }} from '@dx-icons/{}/{}';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {{ {} }} from '@dx-icons/{}/{}';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }
         Framework::Qwik => {
-            let import = format!(
-                "import {{ {} }} from '@dx-icons/{}/{}';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {{ {} }} from '@dx-icons/{}/{}';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }
         Framework::Astro => {
-            let import = format!(
-                "import {} from '@dx-icons/{}/{}.astro';",
-                component_name, prefix, id
-            );
+            let import =
+                format!("import {} from '@dx-icons/{}/{}.astro';", component_name, prefix, id);
             let usage = format!("<{} />", component_name);
             (import, usage)
         }

@@ -18,8 +18,7 @@ use tokio::sync::{Semaphore, mpsc};
 // ============================================================================
 
 /// Task priority levels
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum TaskPriority {
     /// Critical - run immediately
     Critical = 0,
@@ -33,7 +32,6 @@ pub enum TaskPriority {
     /// Background - run in spare cycles
     Background = 4,
 }
-
 
 // ============================================================================
 // WORKER TASKS

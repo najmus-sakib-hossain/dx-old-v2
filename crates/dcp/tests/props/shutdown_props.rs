@@ -29,19 +29,19 @@ proptest! {
         let rt = rt();
         rt.block_on(async {
             let coord = Arc::new(ShutdownCoordinator::new(Duration::from_millis(drain_timeout_ms)));
-            
+
             // Start multiple in-flight requests
             let mut guards = Vec::new();
             for _ in 0..num_requests {
                 guards.push(coord.request_start());
             }
-            
+
             assert_eq!(coord.in_flight_count(), num_requests as u64);
-            
+
             // Initiate shutdown
             coord.shutdown();
             assert!(coord.is_shutdown());
-            
+
             // Spawn task to complete requests after delay
             let guards_to_drop = guards;
             let request_duration = Duration::from_millis(request_duration_ms);
@@ -49,7 +49,7 @@ proptest! {
                 tokio::time::sleep(request_duration).await;
                 drop(guards_to_drop);
             });
-            
+
             // Wait for drain - should succeed since request_duration < drain_timeout
             let result = coord.wait_drain().await;
             assert!(result, "Drain should complete when requests finish before timeout");
@@ -68,21 +68,21 @@ proptest! {
         let rt = rt();
         rt.block_on(async {
             let coord = Arc::new(ShutdownCoordinator::new(Duration::from_millis(drain_timeout_ms)));
-            
+
             // Start requests that won't complete
             let mut guards = Vec::new();
             for _ in 0..num_requests {
                 guards.push(coord.request_start());
             }
-            
+
             // Initiate shutdown
             coord.shutdown();
-            
+
             // Wait for drain - should timeout
             let result = coord.wait_drain().await;
             assert!(!result, "Drain should timeout when requests don't complete");
             assert_eq!(coord.in_flight_count(), num_requests as u64);
-            
+
             // Clean up
             drop(guards);
         });
@@ -98,7 +98,7 @@ proptest! {
         let coord = ShutdownCoordinator::default();
         let mut guards = Vec::new();
         let mut expected_count = 0u64;
-        
+
         for should_add in operations {
             if should_add {
                 guards.push(coord.request_start());
@@ -107,10 +107,10 @@ proptest! {
                 guards.pop();
                 expected_count -= 1;
             }
-            
+
             assert_eq!(coord.in_flight_count(), expected_count);
         }
-        
+
         // Drop all remaining guards
         drop(guards);
         assert_eq!(coord.in_flight_count(), 0);
@@ -124,14 +124,14 @@ proptest! {
         num_shutdowns in 1usize..10,
     ) {
         let coord = ShutdownCoordinator::default();
-        
+
         assert!(!coord.is_shutdown());
-        
+
         for _ in 0..num_shutdowns {
             coord.shutdown();
             assert!(coord.is_shutdown());
         }
-        
+
         // Still shutdown after multiple calls
         assert!(coord.is_shutdown());
     }
@@ -146,15 +146,15 @@ proptest! {
         let rt = rt();
         rt.block_on(async {
             let coord = ShutdownCoordinator::new(Duration::from_millis(drain_timeout_ms));
-            
+
             // No in-flight requests
             assert_eq!(coord.in_flight_count(), 0);
-            
+
             // Drain should complete immediately
             let start = std::time::Instant::now();
             let result = coord.wait_drain().await;
             let elapsed = start.elapsed();
-            
+
             assert!(result);
             // Should complete in much less than the timeout
             assert!(elapsed < Duration::from_millis(50));
@@ -172,35 +172,35 @@ proptest! {
         let rt = rt();
         rt.block_on(async {
             let coord = Arc::new(ShutdownCoordinator::default());
-            
+
             let mut handles = Vec::new();
-            
+
             // Spawn multiple tasks that add and remove requests
             for _ in 0..num_tasks {
                 let coord_clone = Arc::clone(&coord);
                 let count = requests_per_task;
-                
+
                 handles.push(tokio::spawn(async move {
                     let mut guards = Vec::new();
-                    
+
                     // Add requests
                     for _ in 0..count {
                         guards.push(coord_clone.request_start());
                         tokio::task::yield_now().await;
                     }
-                    
+
                     // Remove requests
                     while let Some(_) = guards.pop() {
                         tokio::task::yield_now().await;
                     }
                 }));
             }
-            
+
             // Wait for all tasks
             for handle in handles {
                 handle.await.unwrap();
             }
-            
+
             // All requests should be completed
             assert_eq!(coord.in_flight_count(), 0);
         });
@@ -214,10 +214,10 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown_coordinator_basic() {
         let coord = ShutdownCoordinator::default();
-        
+
         assert!(!coord.is_shutdown());
         assert_eq!(coord.in_flight_count(), 0);
-        
+
         coord.shutdown();
         assert!(coord.is_shutdown());
     }
@@ -226,7 +226,7 @@ mod tests {
     async fn test_drain_timeout_value() {
         let timeout = Duration::from_secs(42);
         let coord = ShutdownCoordinator::new(timeout);
-        
+
         assert_eq!(coord.drain_timeout(), timeout);
     }
 }

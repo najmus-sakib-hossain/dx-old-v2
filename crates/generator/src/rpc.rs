@@ -197,7 +197,10 @@ pub struct GenerateResponse {
     /// Generated files (path -> content).
     pub files: Vec<GeneratedFile>,
     /// Error message if generation failed.
-    #[cfg_attr(feature = "serde-compat", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde-compat",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub error: Option<String>,
     /// Metrics about the generation.
     pub metrics: GenerationMetrics,
@@ -278,10 +281,16 @@ pub struct JsonRpcResponse {
     /// JSON-RPC version (always "2.0").
     pub jsonrpc: String,
     /// Result (if successful).
-    #[cfg_attr(feature = "serde-compat", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde-compat",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub result: Option<GenerateResponse>,
     /// Error (if failed).
-    #[cfg_attr(feature = "serde-compat", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde-compat",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub error: Option<JsonRpcError>,
     /// Request ID.
     pub id: JsonRpcId,
@@ -307,7 +316,10 @@ pub struct JsonRpcError {
     /// Error message.
     pub message: String,
     /// Additional data.
-    #[cfg_attr(feature = "serde-compat", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde-compat",
+        serde(skip_serializing_if = "Option::is_none")
+    )]
     pub data: Option<String>,
 }
 
@@ -382,11 +394,7 @@ impl DefaultInferrer {
     }
 
     /// Infer default values for a request.
-    pub fn infer(
-        &self,
-        request: &mut GenerateRequest,
-        template: &TemplateMetadata,
-    ) {
+    pub fn infer(&self, request: &mut GenerateRequest, template: &TemplateMetadata) {
         for param in &template.parameters {
             // Skip if already provided
             if request.parameters.contains_key(&param.name) {
@@ -401,7 +409,11 @@ impl DefaultInferrer {
     }
 
     /// Infer a single parameter value.
-    fn infer_param(&self, param: &ParameterSchema, context: &RequestContext) -> Option<RequestValue> {
+    fn infer_param(
+        &self,
+        param: &ParameterSchema,
+        context: &RequestContext,
+    ) -> Option<RequestValue> {
         // Try template default first
         if self.use_template_defaults {
             if let Some(ref default) = param.default {
@@ -478,7 +490,10 @@ impl RpcHandler {
                 })
             }
             Err(e) => {
-                format!(r#"{{"jsonrpc":"2.0","error":{{"code":{},"message":"Parse error: {}"}},"id":null}}"#, PARSE_ERROR, e)
+                format!(
+                    r#"{{"jsonrpc":"2.0","error":{{"code":{},"message":"Parse error: {}"}},"id":null}}"#,
+                    PARSE_ERROR, e
+                )
             }
         }
     }
@@ -536,8 +551,10 @@ impl RpcHandler {
         // For now, return a placeholder response
         // In a full implementation, this would call the generator
         let elapsed = start.elapsed();
-        let content = format!("// Generated from template: {}\n// Parameters: {:?}\n", 
-            request.template, request.parameters);
+        let content = format!(
+            "// Generated from template: {}\n// Parameters: {:?}\n",
+            request.template, request.parameters
+        );
         let bytes = content.len();
 
         let files = vec![GeneratedFile {
@@ -560,7 +577,7 @@ impl RpcHandler {
     fn handle_list(&self, id: JsonRpcId) -> JsonRpcResponse {
         // Return list of available templates
         let _templates: Vec<String> = self.registry.list().iter().map(|t| t.id.clone()).collect();
-        
+
         // Create a simple response with template list
         let metrics = GenerationMetrics::default();
         let response = GenerateResponse {
@@ -746,7 +763,6 @@ mod tests {
         assert_eq!(response.error.as_ref().unwrap().code, METHOD_NOT_FOUND);
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests

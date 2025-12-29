@@ -49,9 +49,9 @@ impl CargoFixer {
             if needs_fix
                 && let Some(fix) =
                     self.create_workspace_field_fix(&content, field, &cargo_path, &crate_info.name)
-                {
-                    fixes.push(fix);
-                }
+            {
+                fixes.push(fix);
+            }
         }
 
         fixes
@@ -171,17 +171,17 @@ impl CargoFixer {
         if !package.homepage.is_set()
             && let Some(fix) =
                 self.create_add_field_fix(&content, "homepage.workspace", "true", &cargo_path)
-            {
-                fixes.push(fix);
-            }
+        {
+            fixes.push(fix);
+        }
 
         // Check for missing documentation
         if !package.documentation.is_set()
             && let Some(fix) =
                 self.create_add_field_fix(&content, "documentation.workspace", "true", &cargo_path)
-            {
-                fixes.push(fix);
-            }
+        {
+            fixes.push(fix);
+        }
 
         fixes
     }
@@ -355,34 +355,35 @@ impl CargoFixer {
         // Check if there's a [lib] section with a name
         if let Some(lib) = &crate_info.cargo_toml.lib
             && let Some(lib_name) = &lib.name
-                && lib_name.contains('-') {
-                    let expected_lib_name = lib_name.replace('-', "_");
-                    let old_pattern = format!("name = \"{}\"", lib_name);
-                    let new_pattern = format!("name = \"{}\"", expected_lib_name);
+            && lib_name.contains('-')
+        {
+            let expected_lib_name = lib_name.replace('-', "_");
+            let old_pattern = format!("name = \"{}\"", lib_name);
+            let new_pattern = format!("name = \"{}\"", expected_lib_name);
 
-                    // Only fix if this is in the [lib] section
-                    if let Some(lib_section) = content.find("[lib]") {
-                        let lib_content = &content[lib_section..];
-                        if lib_content.contains(&old_pattern) {
-                            return Some(
-                                Fix::new(
-                                    format!(
-                                        "Rename lib from '{}' to '{}' (use underscores)",
-                                        lib_name, expected_lib_name
-                                    ),
-                                    true,
-                                )
-                                .with_change(FileChange::new(
-                                    cargo_path,
-                                    ChangeOperation::Modify {
-                                        old: old_pattern,
-                                        new: new_pattern,
-                                    },
-                                )),
-                            );
-                        }
-                    }
+            // Only fix if this is in the [lib] section
+            if let Some(lib_section) = content.find("[lib]") {
+                let lib_content = &content[lib_section..];
+                if lib_content.contains(&old_pattern) {
+                    return Some(
+                        Fix::new(
+                            format!(
+                                "Rename lib from '{}' to '{}' (use underscores)",
+                                lib_name, expected_lib_name
+                            ),
+                            true,
+                        )
+                        .with_change(FileChange::new(
+                            cargo_path,
+                            ChangeOperation::Modify {
+                                old: old_pattern,
+                                new: new_pattern,
+                            },
+                        )),
+                    );
                 }
+            }
+        }
 
         None
     }

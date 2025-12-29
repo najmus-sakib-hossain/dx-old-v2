@@ -7,7 +7,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
 use std::sync::Arc;
 use thiserror::Error;
-use tokio::sync::{RwLock, Mutex};
+use tokio::sync::{Mutex, RwLock};
 
 use super::header::{StreamHeader, STREAM_HEADER_SIZE};
 
@@ -294,7 +294,9 @@ impl MultiplexedConnection {
         // Get stream
         let stream = {
             let streams = self.streams.read().await;
-            streams.get(&stream_id).cloned()
+            streams
+                .get(&stream_id)
+                .cloned()
                 .ok_or(MultiplexError::StreamNotFound(stream_id))?
         };
 
@@ -320,13 +322,15 @@ impl MultiplexedConnection {
         // Get stream
         let stream = {
             let streams = self.streams.read().await;
-            streams.get(&stream_id).cloned()
+            streams
+                .get(&stream_id)
+                .cloned()
                 .ok_or(MultiplexError::StreamNotFound(stream_id))?
         };
 
         // Take data from receive buffer
         let mut state = stream.lock().await;
-        
+
         // Check for error
         if state.status == StreamStatus::Reset {
             return Err(MultiplexError::StreamError(stream_id));
@@ -340,7 +344,9 @@ impl MultiplexedConnection {
         // Get stream
         let stream = {
             let streams = self.streams.read().await;
-            streams.get(&stream_id).cloned()
+            streams
+                .get(&stream_id)
+                .cloned()
                 .ok_or(MultiplexError::StreamNotFound(stream_id))?
         };
 
@@ -357,11 +363,17 @@ impl MultiplexedConnection {
     }
 
     /// Reset a stream with error
-    pub async fn reset_stream(&self, stream_id: u16, error: Option<String>) -> Result<(), MultiplexError> {
+    pub async fn reset_stream(
+        &self,
+        stream_id: u16,
+        error: Option<String>,
+    ) -> Result<(), MultiplexError> {
         // Get stream
         let stream = {
             let streams = self.streams.read().await;
-            streams.get(&stream_id).cloned()
+            streams
+                .get(&stream_id)
+                .cloned()
                 .ok_or(MultiplexError::StreamNotFound(stream_id))?
         };
 
@@ -378,12 +390,17 @@ impl MultiplexedConnection {
     }
 
     /// Process an incoming frame
-    pub async fn process_frame(&self, header: StreamHeader, payload: Bytes) -> Result<(), MultiplexError> {
+    pub async fn process_frame(
+        &self,
+        header: StreamHeader,
+        payload: Bytes,
+    ) -> Result<(), MultiplexError> {
         if self.is_closed() {
             return Err(MultiplexError::ConnectionClosed);
         }
 
-        self.bytes_received.fetch_add((STREAM_HEADER_SIZE + payload.len()) as u64, Ordering::Relaxed);
+        self.bytes_received
+            .fetch_add((STREAM_HEADER_SIZE + payload.len()) as u64, Ordering::Relaxed);
 
         // Handle control stream
         if header.is_control() {
@@ -421,7 +438,7 @@ impl MultiplexedConnection {
         // Handle FIN
         if header.flags.is_fin() {
             state.close_remote();
-            
+
             // If fully closed, remove stream
             if state.status.is_closed() {
                 drop(state);
@@ -439,7 +456,11 @@ impl MultiplexedConnection {
     }
 
     /// Process a control frame
-    async fn process_control_frame(&self, _header: StreamHeader, _payload: Bytes) -> Result<(), MultiplexError> {
+    async fn process_control_frame(
+        &self,
+        _header: StreamHeader,
+        _payload: Bytes,
+    ) -> Result<(), MultiplexError> {
         // Control frames are for connection-level operations
         // Currently not implemented - reserved for future use
         Ok(())
@@ -454,7 +475,11 @@ impl MultiplexedConnection {
     }
 
     /// Queue a frame for sending
-    async fn queue_frame(&self, header: StreamHeader, payload: Bytes) -> Result<(), MultiplexError> {
+    async fn queue_frame(
+        &self,
+        header: StreamHeader,
+        payload: Bytes,
+    ) -> Result<(), MultiplexError> {
         if self.is_closed() {
             return Err(MultiplexError::ConnectionClosed);
         }
@@ -468,7 +493,8 @@ impl MultiplexedConnection {
     pub async fn take_frame(&self) -> Option<(StreamHeader, Bytes)> {
         let mut queue = self.send_queue.lock().await;
         let frame = queue.pop_front()?;
-        self.bytes_sent.fetch_add((STREAM_HEADER_SIZE + frame.1.len()) as u64, Ordering::Relaxed);
+        self.bytes_sent
+            .fetch_add((STREAM_HEADER_SIZE + frame.1.len()) as u64, Ordering::Relaxed);
         Some(frame)
     }
 
@@ -483,8 +509,7 @@ impl MultiplexedConnection {
     /// Get stream status
     pub async fn stream_status(&self, stream_id: u16) -> Result<StreamStatus, MultiplexError> {
         let streams = self.streams.read().await;
-        let stream = streams.get(&stream_id)
-            .ok_or(MultiplexError::StreamNotFound(stream_id))?;
+        let stream = streams.get(&stream_id).ok_or(MultiplexError::StreamNotFound(stream_id))?;
         let state = stream.lock().await;
         Ok(state.status)
     }
@@ -492,7 +517,7 @@ impl MultiplexedConnection {
     /// Close the connection
     pub async fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
-        
+
         // Reset all streams
         let streams = self.streams.read().await;
         for (_, stream) in streams.iter() {
@@ -530,7 +555,6 @@ impl Default for MultiplexedConnection {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,7 +562,7 @@ mod tests {
     #[tokio::test]
     async fn test_open_stream() {
         let conn = MultiplexedConnection::new();
-        
+
         let stream_id = conn.open_stream().await.unwrap();
         assert!(stream_id > 0);
         assert_eq!(conn.stream_count(), 1);
@@ -548,11 +572,11 @@ mod tests {
     #[tokio::test]
     async fn test_multiple_streams() {
         let conn = MultiplexedConnection::new();
-        
+
         let id1 = conn.open_stream().await.unwrap();
         let id2 = conn.open_stream().await.unwrap();
         let id3 = conn.open_stream().await.unwrap();
-        
+
         assert_ne!(id1, id2);
         assert_ne!(id2, id3);
         assert_eq!(conn.stream_count(), 3);
@@ -562,12 +586,12 @@ mod tests {
     async fn test_send_recv() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         // Simulate receiving data
         let header = StreamHeader::data(stream_id, 5);
         let payload = Bytes::from("hello");
         conn.process_frame(header, payload).await.unwrap();
-        
+
         // Receive the data
         let data = conn.recv(stream_id).await.unwrap();
         assert_eq!(data, Some(Bytes::from("hello")));
@@ -577,9 +601,9 @@ mod tests {
     async fn test_close_stream() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         conn.close_stream(stream_id).await.unwrap();
-        
+
         let status = conn.stream_status(stream_id).await.unwrap();
         assert_eq!(status, StreamStatus::HalfClosedLocal);
     }
@@ -588,9 +612,9 @@ mod tests {
     async fn test_reset_stream() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         conn.reset_stream(stream_id, Some("test error".to_string())).await.unwrap();
-        
+
         let status = conn.stream_status(stream_id).await.unwrap();
         assert_eq!(status, StreamStatus::Reset);
     }
@@ -598,25 +622,25 @@ mod tests {
     #[tokio::test]
     async fn test_stream_isolation() {
         let conn = MultiplexedConnection::new();
-        
+
         let id1 = conn.open_stream().await.unwrap();
         let id2 = conn.open_stream().await.unwrap();
-        
+
         // Send data to stream 1
         let header1 = StreamHeader::data(id1, 6);
         conn.process_frame(header1, Bytes::from("stream1")).await.unwrap();
-        
+
         // Send data to stream 2
         let header2 = StreamHeader::data(id2, 6);
         conn.process_frame(header2, Bytes::from("stream2")).await.unwrap();
-        
+
         // Reset stream 1
         conn.reset_stream(id1, None).await.unwrap();
-        
+
         // Stream 2 should still work
         let data2 = conn.recv(id2).await.unwrap();
         assert_eq!(data2, Some(Bytes::from("stream2")));
-        
+
         // Stream 1 should error
         let result = conn.recv(id1).await;
         assert!(matches!(result, Err(MultiplexError::StreamError(_))));
@@ -625,11 +649,11 @@ mod tests {
     #[tokio::test]
     async fn test_accept_stream() {
         let conn = MultiplexedConnection::new();
-        
+
         // Simulate receiving SYN
         let header = StreamHeader::syn(100);
         conn.process_frame(header, Bytes::new()).await.unwrap();
-        
+
         assert!(conn.has_stream(100).await);
         assert_eq!(conn.stream_count(), 1);
     }
@@ -638,15 +662,15 @@ mod tests {
     async fn test_connection_close() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         conn.close().await;
-        
+
         assert!(conn.is_closed());
-        
+
         // Operations should fail
         let result = conn.open_stream().await;
         assert!(matches!(result, Err(MultiplexError::ConnectionClosed)));
-        
+
         let result = conn.send(stream_id, Bytes::from("test")).await;
         assert!(matches!(result, Err(MultiplexError::ConnectionClosed)));
     }
@@ -655,7 +679,7 @@ mod tests {
     async fn test_take_frame() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         // Opening a stream queues a SYN frame
         let frame = conn.take_frame().await;
         assert!(frame.is_some());
@@ -668,20 +692,20 @@ mod tests {
     async fn test_stream_status_transitions() {
         let conn = MultiplexedConnection::new();
         let stream_id = conn.open_stream().await.unwrap();
-        
+
         // Initial status is Open
         let status = conn.stream_status(stream_id).await.unwrap();
         assert_eq!(status, StreamStatus::Open);
-        
+
         // Close local side
         conn.close_stream(stream_id).await.unwrap();
         let status = conn.stream_status(stream_id).await.unwrap();
         assert_eq!(status, StreamStatus::HalfClosedLocal);
-        
+
         // Receive FIN from remote
         let fin = StreamHeader::fin(stream_id);
         conn.process_frame(fin, Bytes::new()).await.unwrap();
-        
+
         // Stream should be removed after full close
         assert!(!conn.has_stream(stream_id).await);
     }

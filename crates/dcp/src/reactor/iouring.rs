@@ -54,12 +54,12 @@ impl IoUringReactor {
         // Check if io_uring is available by attempting to detect kernel support
         // In a real implementation, we would use the io_uring crate
         // For now, we simulate availability check
-        
+
         #[cfg(target_os = "linux")]
         {
             // Check kernel version for io_uring support (5.1+)
             let available = Self::check_io_uring_support();
-            
+
             if !available {
                 return Err(io::Error::new(
                     io::ErrorKind::Unsupported,
@@ -90,17 +90,16 @@ impl IoUringReactor {
     #[cfg(target_os = "linux")]
     fn check_io_uring_support() -> bool {
         use std::fs;
-        
+
         // Check for io_uring support by looking at kernel version
         if let Ok(version) = fs::read_to_string("/proc/version") {
             // Parse kernel version (e.g., "Linux version 5.15.0-...")
             if let Some(ver_str) = version.split_whitespace().nth(2) {
                 let parts: Vec<&str> = ver_str.split('.').collect();
                 if parts.len() >= 2 {
-                    if let (Ok(major), Ok(minor)) = (
-                        parts[0].parse::<u32>(),
-                        parts[1].parse::<u32>(),
-                    ) {
+                    if let (Ok(major), Ok(minor)) =
+                        (parts[0].parse::<u32>(), parts[1].parse::<u32>())
+                    {
                         // io_uring requires kernel 5.1+
                         return major > 5 || (major == 5 && minor >= 1);
                     }
@@ -119,10 +118,7 @@ impl IoUringReactor {
 impl Reactor for IoUringReactor {
     fn poll(&mut self, timeout: Option<Duration>) -> io::Result<Vec<Event>> {
         if !self.available {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "io_uring not available",
-            ));
+            return Err(io::Error::new(io::ErrorKind::Unsupported, "io_uring not available"));
         }
 
         // In a real implementation, this would call io_uring_wait_cqe
@@ -142,7 +138,7 @@ impl Reactor for IoUringReactor {
         // For now, return empty events (no activity)
         // Real implementation would use io_uring crate
         let _ = &self.registrations;
-        
+
         Ok(events)
     }
 
@@ -150,10 +146,7 @@ impl Reactor for IoUringReactor {
         let token = Token(self.next_token);
         self.next_token += 1;
 
-        self.registrations.insert(
-            token,
-            Registration { fd, interest },
-        );
+        self.registrations.insert(token, Registration { fd, interest });
 
         // In real implementation, we might pre-register the fd with io_uring
         // using IORING_REGISTER_FILES for better performance
@@ -166,10 +159,7 @@ impl Reactor for IoUringReactor {
             reg.interest = interest;
             Ok(())
         } else {
-            Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ))
+            Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"))
         }
     }
 
@@ -182,10 +172,7 @@ impl Reactor for IoUringReactor {
 
     fn submit_read(&mut self, token: Token, _buf: &mut [u8]) -> io::Result<Option<Completion>> {
         if !self.registrations.contains_key(&token) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ));
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"));
         }
 
         // In real implementation:
@@ -204,10 +191,7 @@ impl Reactor for IoUringReactor {
 
     fn submit_write(&mut self, token: Token, _buf: &[u8]) -> io::Result<Option<Completion>> {
         if !self.registrations.contains_key(&token) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Token not registered",
-            ));
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Token not registered"));
         }
 
         // In real implementation:

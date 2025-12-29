@@ -136,11 +136,12 @@ fn main() {
     let style_dir_str = (|| {
         if let Ok(content) = std::fs::read_to_string(".dx/config.toml")
             && let Ok(value) = content.parse::<toml::Value>()
-                && let Some(path_val) = value.get("paths").and_then(|p| p.get("style_dir"))
-                    && let Some(s) = path_val.as_str()
-                        && !s.trim().is_empty() {
-                            return s.replace('\\', "/");
-                        }
+            && let Some(path_val) = value.get("paths").and_then(|p| p.get("style_dir"))
+            && let Some(s) = path_val.as_str()
+            && !s.trim().is_empty()
+        {
+            return s.replace('\\', "/");
+        }
         ".dx/style".to_string()
     })();
     let style_dir = Path::new(&style_dir_str);

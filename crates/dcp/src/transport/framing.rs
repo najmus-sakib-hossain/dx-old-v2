@@ -135,15 +135,14 @@ impl FrameCodec {
     /// Decode a frame from the internal buffer
     /// Returns None if incomplete, Some(bytes) if complete
     pub fn decode(&mut self) -> Result<Option<Bytes>, FrameError> {
-        self.decode_from(&mut self.read_buffer.clone())
-            .map(|opt| {
-                if let Some(ref bytes) = opt {
-                    // Advance the actual buffer
-                    let consumed = FRAME_HEADER_SIZE + bytes.len();
-                    self.read_buffer.advance(consumed);
-                }
-                opt
-            })
+        self.decode_from(&mut self.read_buffer.clone()).map(|opt| {
+            if let Some(ref bytes) = opt {
+                // Advance the actual buffer
+                let consumed = FRAME_HEADER_SIZE + bytes.len();
+                self.read_buffer.advance(consumed);
+            }
+            opt
+        })
     }
 
     /// Decode a frame from the provided buffer
@@ -265,7 +264,7 @@ mod tests {
             b"".to_vec(),
             b"short".to_vec(),
             b"a longer message with more content".to_vec(),
-            vec![0u8; 1000], // Binary data
+            vec![0u8; 1000],   // Binary data
             vec![0xFF; 10000], // Larger binary
         ];
 

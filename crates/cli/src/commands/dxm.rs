@@ -11,10 +11,10 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
 use dx_markdown::{
-    LlmSerializer, HumanSerializer, BinaryBuilder,
-    to_markdown, compare_efficiency, auto_parse, detect_format,
-    ReferenceGraph, TokenDistribution,
-    git::{CleanFilter, SmudgeFilter, RepoInitializer, SyncManager, find_repo_root},
+    BinaryBuilder, HumanSerializer, LlmSerializer, ReferenceGraph, TokenDistribution, auto_parse,
+    compare_efficiency, detect_format,
+    git::{CleanFilter, RepoInitializer, SmudgeFilter, SyncManager, find_repo_root},
+    to_markdown,
 };
 
 /// DXM (DX Markdown) commands
@@ -79,7 +79,6 @@ pub enum DxmCommands {
     },
 
     // === Git Filter Commands (Holographic Git) ===
-
     /// Git clean filter: DXM → Markdown (for staging)
     Clean {
         /// Read from file instead of stdin
@@ -128,62 +127,40 @@ pub enum DxmCommands {
 impl DxmCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            DxmCommands::Convert { input, output, format } => {
-                convert_file(&input, output.as_ref(), &format).await
-            }
-            DxmCommands::Render { input, output } => {
-                render_file(&input, output.as_ref()).await
-            }
-            DxmCommands::Validate { input, verbose } => {
-                validate_file(&input, verbose).await
-            }
-            DxmCommands::Tokens { input, detailed } => {
-                show_tokens(&input, detailed).await
-            }
-            DxmCommands::Optimize { input, output, min_occurrences } => {
-                optimize_file(&input, output.as_ref(), min_occurrences).await
-            }
+            DxmCommands::Convert {
+                input,
+                output,
+                format,
+            } => convert_file(&input, output.as_ref(), &format).await,
+            DxmCommands::Render { input, output } => render_file(&input, output.as_ref()).await,
+            DxmCommands::Validate { input, verbose } => validate_file(&input, verbose).await,
+            DxmCommands::Tokens { input, detailed } => show_tokens(&input, detailed).await,
+            DxmCommands::Optimize {
+                input,
+                output,
+                min_occurrences,
+            } => optimize_file(&input, output.as_ref(), min_occurrences).await,
             // Git filter commands
-            DxmCommands::Clean { input } => {
-                run_clean_filter(input.as_ref()).await
-            }
-            DxmCommands::Smudge { input } => {
-                run_smudge_filter(input.as_ref()).await
-            }
-            DxmCommands::Init { global, hooks } => {
-                run_init(global, hooks).await
-            }
-            DxmCommands::Sync { files } => {
-                run_sync(&files).await
-            }
-            DxmCommands::Status => {
-                run_status().await
-            }
-            DxmCommands::Doctor => {
-                run_doctor().await
-            }
-            DxmCommands::TextView { input } => {
-                run_text_view(input.as_ref()).await
-            }
+            DxmCommands::Clean { input } => run_clean_filter(input.as_ref()).await,
+            DxmCommands::Smudge { input } => run_smudge_filter(input.as_ref()).await,
+            DxmCommands::Init { global, hooks } => run_init(global, hooks).await,
+            DxmCommands::Sync { files } => run_sync(&files).await,
+            DxmCommands::Status => run_status().await,
+            DxmCommands::Doctor => run_doctor().await,
+            DxmCommands::TextView { input } => run_text_view(input.as_ref()).await,
         }
     }
 }
-
 
 /// Convert a file between formats
 async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!(
-        "{} Converting {}...",
-        style("⚙").cyan(),
-        style(input.display()).cyan()
-    );
+    println!("{} Converting {}...", style("⚙").cyan(), style(input.display()).cyan());
 
     // Detect input format and parse
-    let doc = auto_parse(&content)
-        .with_context(|| "Failed to parse input file")?;
+    let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
     // Convert to requested format
     let result = match format.to_lowercase().as_str() {
@@ -212,9 +189,7 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
                 return Err(anyhow::anyhow!("Binary format requires --output file"));
             }
         }
-        "markdown" | "md" => {
-            to_markdown(&doc)
-        }
+        "markdown" | "md" => to_markdown(&doc),
         _ => {
             return Err(anyhow::anyhow!(
                 "Unknown format: {}. Use: llm, human, machine, markdown",
@@ -227,11 +202,7 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
     if let Some(out_path) = output {
         fs::write(out_path, &result)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
-        println!(
-            "{} Written to {}",
-            style("✓").green(),
-            style(out_path.display()).cyan()
-        );
+        println!("{} Written to {}", style("✓").green(), style(out_path.display()).cyan());
     } else {
         println!();
         println!("{}", result);
@@ -245,14 +216,9 @@ async fn render_file(input: &PathBuf, output: Option<&PathBuf>) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!(
-        "{} Rendering {}...",
-        style("⚙").cyan(),
-        style(input.display()).cyan()
-    );
+    println!("{} Rendering {}...", style("⚙").cyan(), style(input.display()).cyan());
 
-    let doc = auto_parse(&content)
-        .with_context(|| "Failed to parse input file")?;
+    let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
     // Generate HTML
     let html = render_to_html(&doc);
@@ -260,11 +226,7 @@ async fn render_file(input: &PathBuf, output: Option<&PathBuf>) -> Result<()> {
     if let Some(out_path) = output {
         fs::write(out_path, &html)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
-        println!(
-            "{} Rendered to {}",
-            style("✓").green(),
-            style(out_path.display()).cyan()
-        );
+        println!("{} Rendered to {}", style("✓").green(), style(out_path.display()).cyan());
     } else {
         println!();
         println!("{}", html);
@@ -278,11 +240,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!(
-        "{} Validating {}...",
-        style("⚙").cyan(),
-        style(input.display()).cyan()
-    );
+    println!("{} Validating {}...", style("⚙").cyan(), style(input.display()).cyan());
 
     // Detect format
     let format = detect_format(&content);
@@ -293,10 +251,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
     // Try to parse
     match auto_parse(&content) {
         Ok(doc) => {
-            println!(
-                "{} Valid DXM document",
-                style("✓").green()
-            );
+            println!("{} Valid DXM document", style("✓").green());
 
             if verbose {
                 println!();
@@ -309,10 +264,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
             Ok(())
         }
         Err(err) => {
-            println!(
-                "{} Validation failed",
-                style("✗").red()
-            );
+            println!("{} Validation failed", style("✗").red());
             println!();
             println!("  Error: {}", err);
 
@@ -326,40 +278,20 @@ async fn show_tokens(input: &PathBuf, detailed: bool) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!(
-        "{} Analyzing tokens in {}...",
-        style("⚙").cyan(),
-        style(input.display()).cyan()
-    );
+    println!("{} Analyzing tokens in {}...", style("⚙").cyan(), style(input.display()).cyan());
 
-    let doc = auto_parse(&content)
-        .with_context(|| "Failed to parse input file")?;
+    let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
     // Get token efficiency comparison
     let efficiency = compare_efficiency(&doc);
 
     println!();
-    println!(
-        "  {} Token Comparison",
-        style("📊").cyan()
-    );
+    println!("  {} Token Comparison", style("📊").cyan());
     println!();
-    println!(
-        "  {:<20} {:>10}",
-        style("Format").bold(),
-        style("Tokens").bold()
-    );
+    println!("  {:<20} {:>10}", style("Format").bold(), style("Tokens").bold());
     println!("  {}", "─".repeat(32));
-    println!(
-        "  {:<20} {:>10}",
-        "DXM (LLM format)",
-        efficiency.dxm_tokens
-    );
-    println!(
-        "  {:<20} {:>10}",
-        "Markdown equivalent",
-        efficiency.markdown_tokens
-    );
+    println!("  {:<20} {:>10}", "DXM (LLM format)", efficiency.dxm_tokens);
+    println!("  {:<20} {:>10}", "Markdown equivalent", efficiency.markdown_tokens);
     println!("  {}", "─".repeat(32));
 
     let savings = efficiency.reduction_percent;
@@ -369,11 +301,7 @@ async fn show_tokens(input: &PathBuf, detailed: bool) -> Result<()> {
         style(format!("{:.1}%", savings)).red()
     };
 
-    println!(
-        "  {:<20} {:>10}",
-        "Token savings",
-        savings_style
-    );
+    println!("  {:<20} {:>10}", "Token savings", savings_style);
 
     if detailed {
         println!();
@@ -399,14 +327,9 @@ async fn optimize_file(
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!(
-        "{} Optimizing {}...",
-        style("⚙").cyan(),
-        style(input.display()).cyan()
-    );
+    println!("{} Optimizing {}...", style("⚙").cyan(), style(input.display()).cyan());
 
-    let mut doc = auto_parse(&content)
-        .with_context(|| "Failed to parse input file")?;
+    let mut doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
     // Auto-generate references for repeated content
     let mut ref_graph = ReferenceGraph::new();
@@ -416,10 +339,8 @@ async fn optimize_file(
     ref_graph.auto_generate(&doc);
 
     // Update document refs
-    let new_refs: std::collections::HashMap<String, String> = ref_graph
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
+    let new_refs: std::collections::HashMap<String, String> =
+        ref_graph.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
 
     let refs_added = new_refs.len() - doc.refs.len();
     doc.refs = new_refs;
@@ -442,11 +363,7 @@ async fn optimize_file(
         println!();
         println!("{}", result);
         println!();
-        println!(
-            "{} {} references added",
-            style("ℹ").blue(),
-            refs_added
-        );
+        println!("{} {} references added", style("ℹ").blue(), refs_added);
     }
 
     Ok(())
@@ -466,9 +383,15 @@ fn render_to_html(doc: &dx_markdown::DxmDocument) -> String {
     html.push_str("    table { border-collapse: collapse; width: 100%; }\n");
     html.push_str("    th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; }\n");
     html.push_str("    th { background: #f5f5f5; }\n");
-    html.push_str("    .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 1rem; }\n");
-    html.push_str("    .info { background: #cce5ff; border-left: 4px solid #007bff; padding: 1rem; }\n");
-    html.push_str("    .quote { border-left: 4px solid #6c757d; padding-left: 1rem; color: #6c757d; }\n");
+    html.push_str(
+        "    .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 1rem; }\n",
+    );
+    html.push_str(
+        "    .info { background: #cce5ff; border-left: 4px solid #007bff; padding: 1rem; }\n",
+    );
+    html.push_str(
+        "    .quote { border-left: 4px solid #6c757d; padding-left: 1rem; color: #6c757d; }\n",
+    );
     html.push_str("  </style>\n");
     html.push_str("</head>\n<body>\n");
 
@@ -480,7 +403,10 @@ fn render_to_html(doc: &dx_markdown::DxmDocument) -> String {
     html
 }
 
-fn render_node_to_html(node: &dx_markdown::DxmNode, refs: &std::collections::HashMap<String, String>) -> String {
+fn render_node_to_html(
+    node: &dx_markdown::DxmNode,
+    refs: &std::collections::HashMap<String, String>,
+) -> String {
     use dx_markdown::{DxmNode, SemanticBlockType};
 
     match node {
@@ -545,7 +471,10 @@ fn render_node_to_html(node: &dx_markdown::DxmNode, refs: &std::collections::Has
     }
 }
 
-fn render_inlines_to_html(inlines: &[dx_markdown::InlineNode], refs: &std::collections::HashMap<String, String>) -> String {
+fn render_inlines_to_html(
+    inlines: &[dx_markdown::InlineNode],
+    refs: &std::collections::HashMap<String, String>,
+) -> String {
     use dx_markdown::InlineNode;
 
     let mut html = String::new();
@@ -580,20 +509,24 @@ fn render_inlines_to_html(inlines: &[dx_markdown::InlineNode], refs: &std::colle
                 }
             }
             InlineNode::Link { text, url, title } => {
-                let title_attr = title.as_ref()
+                let title_attr = title
+                    .as_ref()
                     .map(|t| format!(" title=\"{}\"", html_escape(t)))
                     .unwrap_or_default();
-                html.push_str(&format!("<a href=\"{}\"{}>{}</a>",
+                html.push_str(&format!(
+                    "<a href=\"{}\"{}>{}</a>",
                     html_escape(url),
                     title_attr,
                     render_inlines_to_html(text, refs)
                 ));
             }
             InlineNode::Image { alt, url, title } => {
-                let title_attr = title.as_ref()
+                let title_attr = title
+                    .as_ref()
                     .map(|t| format!(" title=\"{}\"", html_escape(t)))
                     .unwrap_or_default();
-                html.push_str(&format!("<img src=\"{}\" alt=\"{}\"{}/>",
+                html.push_str(&format!(
+                    "<img src=\"{}\" alt=\"{}\"{}/>",
                     html_escape(url),
                     html_escape(alt),
                     title_attr
@@ -612,7 +545,6 @@ fn html_escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-
 // === Git Filter Command Implementations ===
 
 /// Run the clean filter (DXM → Markdown)
@@ -625,8 +557,7 @@ async fn run_clean_filter(input: Option<&PathBuf>) -> Result<()> {
             .with_context(|| format!("Failed to read input file: {}", path.display()))?
     } else {
         let mut buffer = String::new();
-        io::stdin().read_to_string(&mut buffer)
-            .context("Failed to read from stdin")?;
+        io::stdin().read_to_string(&mut buffer).context("Failed to read from stdin")?;
         buffer
     };
 
@@ -634,7 +565,8 @@ async fn run_clean_filter(input: Option<&PathBuf>) -> Result<()> {
     match filter.dxm_to_markdown(&content) {
         Ok(markdown) => {
             // Write to stdout (for git filter)
-            io::stdout().write_all(markdown.as_bytes())
+            io::stdout()
+                .write_all(markdown.as_bytes())
                 .context("Failed to write to stdout")?;
             Ok(())
         }
@@ -656,21 +588,20 @@ async fn run_smudge_filter(input: Option<&PathBuf>) -> Result<()> {
             .with_context(|| format!("Failed to read input file: {}", path.display()))?
     } else {
         let mut buffer = String::new();
-        io::stdin().read_to_string(&mut buffer)
-            .context("Failed to read from stdin")?;
+        io::stdin().read_to_string(&mut buffer).context("Failed to read from stdin")?;
         buffer
     };
 
     // Convert Markdown to DXM (with graceful degradation)
     match filter.markdown_to_dxm(&content) {
         Ok(dxm) => {
-            io::stdout().write_all(dxm.as_bytes())
-                .context("Failed to write to stdout")?;
+            io::stdout().write_all(dxm.as_bytes()).context("Failed to write to stdout")?;
         }
         Err(e) => {
             // Graceful degradation: pass through original content
             eprintln!("Warning: Smudge filter error (passing through): {}", e);
-            io::stdout().write_all(content.as_bytes())
+            io::stdout()
+                .write_all(content.as_bytes())
                 .context("Failed to write to stdout")?;
         }
     }
@@ -685,8 +616,7 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
     } else {
         // Find repository root
         let cwd = env::current_dir().context("Failed to get current directory")?;
-        find_repo_root(&cwd)
-            .ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?
+        find_repo_root(&cwd).ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?
     };
 
     println!(
@@ -695,9 +625,7 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
         if global { " (global)" } else { "" }
     );
 
-    let initializer = RepoInitializer::new(&repo_root)
-        .with_global(global)
-        .with_hooks(hooks);
+    let initializer = RepoInitializer::new(&repo_root).with_global(global).with_hooks(hooks);
 
     match initializer.init() {
         Ok(result) => {
@@ -736,26 +664,19 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
 /// Sync .dxm files to .md shadows
 async fn run_sync(files: &[PathBuf]) -> Result<()> {
     let cwd = env::current_dir().context("Failed to get current directory")?;
-    let repo_root = find_repo_root(&cwd)
-        .ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?;
+    let repo_root =
+        find_repo_root(&cwd).ok_or_else(|| anyhow::anyhow!("Not in a git repository"))?;
 
     let manager = SyncManager::new(&repo_root);
 
     if files.is_empty() {
         // Sync all .dxm files
-        println!(
-            "{} Syncing all .dxm files...",
-            style("⚙").cyan()
-        );
+        println!("{} Syncing all .dxm files...", style("⚙").cyan());
 
         match manager.sync_all() {
             Ok(synced) => {
                 println!();
-                println!(
-                    "{} Synced {} files",
-                    style("✓").green(),
-                    synced.len()
-                );
+                println!("{} Synced {} files", style("✓").green(), synced.len());
                 for path in &synced {
                     println!("  {}", style(path.display()).dim());
                 }
@@ -768,11 +689,7 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
         }
     } else {
         // Sync specific files
-        println!(
-            "{} Syncing {} files...",
-            style("⚙").cyan(),
-            files.len()
-        );
+        println!("{} Syncing {} files...", style("⚙").cyan(), files.len());
 
         let mut synced = Vec::new();
         let mut errors = Vec::new();
@@ -786,11 +703,7 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 
         println!();
         if !synced.is_empty() {
-            println!(
-                "{} Synced {} files",
-                style("✓").green(),
-                synced.len()
-            );
+            println!("{} Synced {} files", style("✓").green(), synced.len());
             for path in &synced {
                 println!("  {}", style(path.display()).dim());
             }
@@ -813,24 +726,15 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 async fn run_status() -> Result<()> {
     use std::process::Command;
 
-    println!(
-        "{} DXM Configuration Status",
-        style("📋").cyan()
-    );
+    println!("{} DXM Configuration Status", style("📋").cyan());
     println!();
 
     // Check git filter configuration
-    let clean_filter = Command::new("git")
-        .args(["config", "--get", "filter.dxm.clean"])
-        .output();
+    let clean_filter = Command::new("git").args(["config", "--get", "filter.dxm.clean"]).output();
 
-    let smudge_filter = Command::new("git")
-        .args(["config", "--get", "filter.dxm.smudge"])
-        .output();
+    let smudge_filter = Command::new("git").args(["config", "--get", "filter.dxm.smudge"]).output();
 
-    let diff_textconv = Command::new("git")
-        .args(["config", "--get", "diff.dxm.textconv"])
-        .output();
+    let diff_textconv = Command::new("git").args(["config", "--get", "diff.dxm.textconv"]).output();
 
     // Check .gitattributes
     let cwd = env::current_dir().context("Failed to get current directory")?;
@@ -847,7 +751,7 @@ async fn run_status() -> Result<()> {
 
     // Display status
     println!("  Git Filters:");
-    
+
     if let Ok(output) = clean_filter {
         if output.status.success() {
             let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -877,7 +781,7 @@ async fn run_status() -> Result<()> {
 
     println!();
     println!("  Repository Files:");
-    
+
     if has_gitattributes {
         println!("    {} .gitattributes has DXM rules", style("✓").green());
     } else {
@@ -900,10 +804,7 @@ async fn run_status() -> Result<()> {
 async fn run_doctor() -> Result<()> {
     use std::process::Command;
 
-    println!(
-        "{} DXM Doctor - Diagnosing configuration...",
-        style("🔍").cyan()
-    );
+    println!("{} DXM Doctor - Diagnosing configuration...", style("🔍").cyan());
     println!();
 
     let mut issues = Vec::new();
@@ -926,9 +827,7 @@ async fn run_doctor() -> Result<()> {
     }
 
     // Check git version
-    let git_version = Command::new("git")
-        .args(["--version"])
-        .output();
+    let git_version = Command::new("git").args(["--version"]).output();
 
     match git_version {
         Ok(output) if output.status.success() => {
@@ -1023,26 +922,22 @@ fn walkdir_has_dxm(root: &PathBuf) -> bool {
 async fn run_text_view(input: Option<&PathBuf>) -> Result<()> {
     // Read input from file or stdin
     let content = if let Some(path) = input {
-        fs::read(path)
-            .with_context(|| format!("Failed to read input file: {}", path.display()))?
+        fs::read(path).with_context(|| format!("Failed to read input file: {}", path.display()))?
     } else {
         let mut buffer = Vec::new();
-        io::stdin().read_to_end(&mut buffer)
-            .context("Failed to read from stdin")?;
+        io::stdin().read_to_end(&mut buffer).context("Failed to read from stdin")?;
         buffer
     };
 
     // Parse the document
-    let doc = auto_parse(&content)
-        .context("Failed to parse DXM document")?;
+    let doc = auto_parse(&content).context("Failed to parse DXM document")?;
 
     // Use human serializer for readable output
     let serializer = HumanSerializer::default();
     let output = serializer.serialize(&doc);
 
     // Write to stdout
-    io::stdout().write_all(output.as_bytes())
-        .context("Failed to write to stdout")?;
+    io::stdout().write_all(output.as_bytes()).context("Failed to write to stdout")?;
 
     Ok(())
 }

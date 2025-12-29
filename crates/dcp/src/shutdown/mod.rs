@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
 
-pub use signals::{Signal, SignalHandler, setup_default_handlers, wait_for_ctrl_c};
+pub use signals::{setup_default_handlers, wait_for_ctrl_c, Signal, SignalHandler};
 
 /// Shutdown coordinator for graceful server shutdown
 pub struct ShutdownCoordinator {
@@ -68,7 +68,7 @@ impl ShutdownCoordinator {
     /// Returns true if all requests completed, false if timeout
     pub async fn wait_drain(&self) -> bool {
         let deadline = Instant::now() + self.drain_timeout;
-        
+
         while self.in_flight.load(Ordering::Acquire) > 0 {
             if Instant::now() > deadline {
                 return false;
@@ -81,7 +81,7 @@ impl ShutdownCoordinator {
     /// Wait for drain with custom timeout
     pub async fn wait_drain_with_timeout(&self, timeout: Duration) -> bool {
         let deadline = Instant::now() + timeout;
-        
+
         while self.in_flight.load(Ordering::Acquire) > 0 {
             if Instant::now() > deadline {
                 return false;
@@ -168,7 +168,8 @@ impl ShutdownProgress {
             return "Shutdown not initiated".to_string();
         }
 
-        let elapsed_str = self.elapsed
+        let elapsed_str = self
+            .elapsed
             .map(|d| format!("{:.1}s", d.as_secs_f64()))
             .unwrap_or_else(|| "unknown".to_string());
 
@@ -252,19 +253,19 @@ impl ShutdownLogger {
     /// Run periodic progress logging until shutdown completes or times out
     pub async fn run_logging(&self) {
         self.start();
-        
+
         loop {
             let progress = self.progress();
-            
+
             // Log progress
             eprintln!("[SHUTDOWN] {}", progress.to_log_message());
-            
+
             // Check if complete or timed out
             if progress.is_complete() {
                 eprintln!("[SHUTDOWN] Graceful shutdown complete");
                 break;
             }
-            
+
             if progress.is_timed_out() {
                 eprintln!(
                     "[SHUTDOWN] Timeout reached with {} requests still in-flight",
@@ -272,7 +273,7 @@ impl ShutdownLogger {
                 );
                 break;
             }
-            
+
             // Wait for next log interval
             tokio::time::sleep(self.log_interval).await;
         }
@@ -321,10 +322,10 @@ mod tests {
     fn test_shutdown_signal() {
         let coord = ShutdownCoordinator::default();
         assert!(!coord.is_shutdown());
-        
+
         coord.shutdown();
         assert!(coord.is_shutdown());
-        
+
         // Multiple shutdowns should be idempotent
         coord.shutdown();
         assert!(coord.is_shutdown());
@@ -334,33 +335,33 @@ mod tests {
     fn test_request_guard() {
         let coord = ShutdownCoordinator::default();
         assert_eq!(coord.in_flight_count(), 0);
-        
+
         {
             let _guard1 = coord.request_start();
             assert_eq!(coord.in_flight_count(), 1);
-            
+
             {
                 let _guard2 = coord.request_start();
                 assert_eq!(coord.in_flight_count(), 2);
             }
-            
+
             assert_eq!(coord.in_flight_count(), 1);
         }
-        
+
         assert_eq!(coord.in_flight_count(), 0);
     }
 
     #[test]
     fn test_manual_increment_decrement() {
         let coord = ShutdownCoordinator::default();
-        
+
         coord.increment_in_flight();
         coord.increment_in_flight();
         assert_eq!(coord.in_flight_count(), 2);
-        
+
         coord.decrement_in_flight();
         assert_eq!(coord.in_flight_count(), 1);
-        
+
         coord.decrement_in_flight();
         assert_eq!(coord.in_flight_count(), 0);
     }
@@ -368,7 +369,7 @@ mod tests {
     #[tokio::test]
     async fn test_wait_drain_immediate() {
         let coord = ShutdownCoordinator::new(Duration::from_millis(100));
-        
+
         // No in-flight requests, should return immediately
         let result = coord.wait_drain().await;
         assert!(result);
@@ -378,16 +379,16 @@ mod tests {
     async fn test_wait_drain_with_requests() {
         let coord = Arc::new(ShutdownCoordinator::new(Duration::from_secs(1)));
         let coord_clone = Arc::clone(&coord);
-        
+
         // Start a request
         let guard = coord.request_start();
-        
+
         // Spawn task to complete request after delay
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(50)).await;
             drop(guard);
         });
-        
+
         // Wait for drain
         let result = coord_clone.wait_drain().await;
         assert!(result);
@@ -397,10 +398,10 @@ mod tests {
     #[tokio::test]
     async fn test_wait_drain_timeout() {
         let coord = ShutdownCoordinator::new(Duration::from_millis(50));
-        
+
         // Start a request that won't complete
         let _guard = coord.request_start();
-        
+
         // Wait for drain should timeout
         let result = coord.wait_drain().await;
         assert!(!result);
@@ -411,16 +412,16 @@ mod tests {
     async fn test_shutdown_notification() {
         let coord = ShutdownCoordinator::default();
         let mut rx = coord.subscribe();
-        
+
         // Shutdown in another task
         let coord_clone = Arc::new(coord);
         let coord_for_shutdown = Arc::clone(&coord_clone);
-        
+
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(10)).await;
             coord_for_shutdown.shutdown();
         });
-        
+
         // Wait for notification
         let result = tokio::time::timeout(Duration::from_millis(100), rx.recv()).await;
         assert!(result.is_ok());
@@ -429,15 +430,15 @@ mod tests {
     #[test]
     fn test_shutdown_progress() {
         let coord = ShutdownCoordinator::new(Duration::from_secs(30));
-        
+
         let progress = coord.progress();
         assert!(!progress.initiated);
         assert_eq!(progress.in_flight, 0);
         assert_eq!(progress.timeout, Duration::from_secs(30));
-        
+
         coord.shutdown();
         coord.increment_in_flight();
-        
+
         let progress = coord.progress();
         assert!(progress.initiated);
         assert_eq!(progress.in_flight, 1);

@@ -407,16 +407,17 @@ impl DxConfig {
 
         // Validate media quality is in range 1-100
         if let Some(ref media) = self.tools.media
-            && (media.quality == 0 || media.quality > 100) {
-                return Err(DxError::ConfigInvalid {
-                    path: PathBuf::from("dx.toml"),
-                    line: 0,
-                    message: format!(
-                        "tools.media.quality must be between 1 and 100, got {}",
-                        media.quality
-                    ),
-                });
-            }
+            && (media.quality == 0 || media.quality > 100)
+        {
+            return Err(DxError::ConfigInvalid {
+                path: PathBuf::from("dx.toml"),
+                line: 0,
+                message: format!(
+                    "tools.media.quality must be between 1 and 100, got {}",
+                    media.quality
+                ),
+            });
+        }
 
         Ok(())
     }

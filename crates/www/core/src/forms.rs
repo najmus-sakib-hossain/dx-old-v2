@@ -214,9 +214,10 @@ impl FormSchema {
         // Check field types
         for (id, value) in &data.fields {
             if let Some(field) = self.get_field(*id)
-                && value.field_type() != field.field_type {
-                    return Err(ValidationError::TypeMismatch(field.name.clone()));
-                }
+                && value.field_type() != field.field_type
+            {
+                return Err(ValidationError::TypeMismatch(field.name.clone()));
+            }
         }
 
         Ok(())

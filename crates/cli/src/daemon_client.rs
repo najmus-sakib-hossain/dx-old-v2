@@ -2,7 +2,7 @@
 //!
 //! Provides IPC communication with the Forge daemon.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -138,10 +138,7 @@ impl DaemonClient {
             #[cfg(unix)]
             {
                 use std::process::Command;
-                let output = Command::new("kill")
-                    .arg("-0")
-                    .arg(pid.to_string())
-                    .output();
+                let output = Command::new("kill").arg("-0").arg(pid.to_string()).output();
                 if let Ok(o) = output {
                     if o.status.success() {
                         return true;
@@ -151,10 +148,8 @@ impl DaemonClient {
             #[cfg(windows)]
             {
                 use std::process::Command;
-                let output = Command::new("tasklist")
-                    .arg("/FI")
-                    .arg(format!("PID eq {}", pid))
-                    .output();
+                let output =
+                    Command::new("tasklist").arg("/FI").arg(format!("PID eq {}", pid)).output();
                 if let Ok(o) = output {
                     let stdout = String::from_utf8_lossy(&o.stdout);
                     if stdout.contains(&pid.to_string()) {
@@ -173,8 +168,9 @@ impl DaemonClient {
         #[cfg(unix)]
         {
             let socket_path = Self::socket_path();
-            let stream = UnixStream::connect(&socket_path)
-                .map_err(|e| anyhow!("Failed to connect to daemon at {}: {}", socket_path.display(), e))?;
+            let stream = UnixStream::connect(&socket_path).map_err(|e| {
+                anyhow!("Failed to connect to daemon at {}: {}", socket_path.display(), e)
+            })?;
             stream.set_read_timeout(Some(std::time::Duration::from_secs(30)))?;
             stream.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
             Ok(Self { stream })
@@ -355,8 +351,6 @@ impl DaemonClient {
     /// Read PID from file
     pub fn read_pid_file() -> Option<u32> {
         let pid_path = Self::pid_path();
-        std::fs::read_to_string(pid_path)
-            .ok()
-            .and_then(|s| s.trim().parse().ok())
+        std::fs::read_to_string(pid_path).ok().and_then(|s| s.trim().parse().ok())
     }
 }

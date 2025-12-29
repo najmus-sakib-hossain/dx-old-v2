@@ -293,7 +293,9 @@ impl GenCommands {
                 format,
             } => run_generate(&template, output, param, dry_run, force, &format).await,
 
-            GenCommands::List { category, format } => list_templates(category.as_deref(), &format).await,
+            GenCommands::List { category, format } => {
+                list_templates(category.as_deref(), &format).await
+            }
 
             GenCommands::Init { examples, target } => init_templates(examples, target).await,
 
@@ -324,19 +326,21 @@ impl GenCommands {
 impl RegistryCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            RegistryCommands::Search { query, limit, format } => {
-                registry_search(&query, limit, &format).await
-            }
+            RegistryCommands::Search {
+                query,
+                limit,
+                format,
+            } => registry_search(&query, limit, &format).await,
             RegistryCommands::Install { template, target } => {
                 registry_install(&template, target).await
             }
-            RegistryCommands::Publish { path, skip_validation } => {
-                registry_publish(&path, skip_validation).await
-            }
+            RegistryCommands::Publish {
+                path,
+                skip_validation,
+            } => registry_publish(&path, skip_validation).await,
         }
     }
 }
-
 
 // ============================================================================
 // Run Generate Command
@@ -360,9 +364,12 @@ async fn run_generate(
 
     registry.scan().context("Failed to scan template registry")?;
 
-    let template_meta = registry
-        .get(template_name)
-        .ok_or_else(|| anyhow::anyhow!("Template '{}' not found. Run 'dx gen list' to see available templates.", template_name))?;
+    let template_meta = registry.get(template_name).ok_or_else(|| {
+        anyhow::anyhow!(
+            "Template '{}' not found. Run 'dx gen list' to see available templates.",
+            template_name
+        )
+    })?;
 
     // Build parameters
     let mut gen_params = Parameters::new();
@@ -371,12 +378,10 @@ async fn run_generate(
     }
 
     // Load template
-    let template = Template::load(&template_meta.path)
-        .context("Failed to load template")?;
+    let template = Template::load(&template_meta.path).context("Failed to load template")?;
 
-    let template_size = std::fs::metadata(&template_meta.path)
-        .map(|m| m.len() as usize)
-        .unwrap_or(0);
+    let template_size =
+        std::fs::metadata(&template_meta.path).map(|m| m.len() as usize).unwrap_or(0);
 
     // Render template
     let mut renderer = Renderer::new();
@@ -427,7 +432,11 @@ async fn run_generate(
             let result = GenerateResult {
                 success: true,
                 template: template_name.to_string(),
-                output_path: if dry_run { None } else { Some(output_path.display().to_string()) },
+                output_path: if dry_run {
+                    None
+                } else {
+                    Some(output_path.display().to_string())
+                },
                 bytes,
                 time_ms: elapsed.as_secs_f64() * 1000.0,
                 tokens_saved,
@@ -445,7 +454,14 @@ async fn run_generate(
             println!();
             let output_display = output_path.display().to_string();
             println!("  Template:     {}", template_name);
-            println!("  Output:       {}", if dry_run { "(not written)" } else { &output_display });
+            println!(
+                "  Output:       {}",
+                if dry_run {
+                    "(not written)"
+                } else {
+                    &output_display
+                }
+            );
             println!("  Size:         {} bytes", bytes);
             println!("  Time:         {:.2}ms", elapsed.as_secs_f64() * 1000.0);
             println!("  Tokens saved: ~{}", tokens_saved);
@@ -533,7 +549,9 @@ async fn list_templates(category: Option<&str>, format: &OutputFormat) -> Result
             println!();
 
             if templates.is_empty() {
-                println!("  No templates found. Run 'dx gen init --examples' to create example templates.");
+                println!(
+                    "  No templates found. Run 'dx gen init --examples' to create example templates."
+                );
             } else {
                 println!(
                     "{:<20} {:<30} {:<15} {}",
@@ -685,7 +703,6 @@ mod tests {
     Ok(())
 }
 
-
 // ============================================================================
 // Compile Template Command
 // ============================================================================
@@ -712,10 +729,7 @@ async fn compile_template(
         .compile_with_stats(
             &std::fs::read(source)?,
             CompileOptions::with_name(
-                source
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("template"),
+                source.file_stem().and_then(|s| s.to_str()).unwrap_or("template"),
             ),
         )
         .context("Compilation failed")?;
@@ -740,7 +754,11 @@ async fn compile_template(
             let result = CompileResult {
                 success: true,
                 source: source.display().to_string(),
-                output: if check { None } else { Some(output_path.display().to_string()) },
+                output: if check {
+                    None
+                } else {
+                    Some(output_path.display().to_string())
+                },
                 placeholders: stats.placeholders,
                 strings: stats.unique_strings,
                 output_size: stats.output_size,
@@ -825,9 +843,8 @@ async fn run_scaffold(
 
     let elapsed = start.elapsed();
     let total_bytes: usize = outputs.iter().map(|o| o.content.len()).sum();
-    let files: Vec<String> = outputs.iter().map(|o| {
-        target.join(&o.path).display().to_string()
-    }).collect();
+    let files: Vec<String> =
+        outputs.iter().map(|o| target.join(&o.path).display().to_string()).collect();
 
     // Write files (unless dry run)
     if !dry_run {
@@ -881,8 +898,8 @@ async fn run_scaffold(
 }
 
 fn create_rust_crate_bundle() -> dx_generator::FusionBundle {
-    use dx_generator::{FusionBundle, FusionTemplate};
     use dx_generator::binary::BinaryTemplate;
+    use dx_generator::{FusionBundle, FusionTemplate};
 
     FusionBundle::new("rust-crate")
         .with_description("Complete Rust crate scaffold")
@@ -904,8 +921,8 @@ fn create_rust_crate_bundle() -> dx_generator::FusionBundle {
 }
 
 fn create_react_component_bundle() -> dx_generator::FusionBundle {
-    use dx_generator::{FusionBundle, FusionTemplate};
     use dx_generator::binary::BinaryTemplate;
+    use dx_generator::{FusionBundle, FusionTemplate};
 
     FusionBundle::new("react-component")
         .with_description("React component with tests and stories")

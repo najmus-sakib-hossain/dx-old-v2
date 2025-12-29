@@ -27,7 +27,7 @@ fn arb_ttl() -> impl Strategy<Value = Duration> {
 /// Create a project directory with marker files for a given project type
 fn create_project_dir(project_type: ProjectType) -> TempDir {
     let temp = TempDir::new().unwrap();
-    
+
     match project_type {
         ProjectType::Rust => {
             fs::write(
@@ -36,14 +36,16 @@ fn create_project_dir(project_type: ProjectType) -> TempDir {
 name = "test-project"
 version = "0.1.0"
 "#,
-            ).unwrap();
+            )
+            .unwrap();
             fs::create_dir(temp.path().join("src")).unwrap();
         }
         ProjectType::Node => {
             fs::write(
                 temp.path().join("package.json"),
                 r#"{"name": "test-project", "version": "1.0.0"}"#,
-            ).unwrap();
+            )
+            .unwrap();
         }
         ProjectType::Python => {
             fs::write(
@@ -51,29 +53,25 @@ version = "0.1.0"
                 r#"[project]
 name = "test-project"
 "#,
-            ).unwrap();
+            )
+            .unwrap();
         }
         ProjectType::Go => {
-            fs::write(
-                temp.path().join("go.mod"),
-                "module test-project\n\ngo 1.21\n",
-            ).unwrap();
+            fs::write(temp.path().join("go.mod"), "module test-project\n\ngo 1.21\n").unwrap();
         }
         ProjectType::Java => {
             fs::write(
                 temp.path().join("pom.xml"),
                 r#"<project><artifactId>test-project</artifactId></project>"#,
-            ).unwrap();
+            )
+            .unwrap();
         }
         ProjectType::Ruby => {
-            fs::write(
-                temp.path().join("Gemfile"),
-                "source 'https://rubygems.org'\n",
-            ).unwrap();
+            fs::write(temp.path().join("Gemfile"), "source 'https://rubygems.org'\n").unwrap();
         }
         _ => {}
     }
-    
+
     temp
 }
 
@@ -87,16 +85,16 @@ proptest! {
     #[test]
     fn prop_project_type_detection_accuracy(project_type in arb_project_type()) {
         let temp = create_project_dir(project_type);
-        
+
         let provider = SystemInfoProvider::default()
             .with_project_root(temp.path());
-        
+
         let detected = provider.detect_project();
-        
+
         prop_assert!(detected.is_some(), "Project should be detected");
         let project_info = detected.unwrap();
         prop_assert_eq!(
-            project_info.project_type, 
+            project_info.project_type,
             project_type,
             "Detected project type should match expected"
         );
@@ -110,25 +108,25 @@ proptest! {
     fn prop_system_info_caching(ttl_ms in 100u64..5000u64) {
         let ttl = Duration::from_millis(ttl_ms);
         let mut provider = SystemInfoProvider::new(ttl);
-        
+
         // First call populates cache
         let info1 = provider.get().unwrap();
         let collected_at1 = info1.collected_at;
-        
+
         // Verify cache is valid
         prop_assert!(provider.is_cache_valid(), "Cache should be valid after first call");
-        
+
         // Second call within TTL should return cached value
         let info2 = provider.get().unwrap();
         let collected_at2 = info2.collected_at;
-        
+
         // The collected_at timestamp should be the same (cached)
         prop_assert_eq!(
-            collected_at1, 
+            collected_at1,
             collected_at2,
             "Cached value should have same timestamp"
         );
-        
+
         // OS info should be identical
         prop_assert_eq!(info1.os, info2.os, "Cached OS info should match");
         prop_assert_eq!(info1.shell, info2.shell, "Cached shell info should match");
@@ -141,15 +139,15 @@ proptest! {
     fn prop_cache_invalidation(ttl_ms in 100u64..5000u64) {
         let ttl = Duration::from_millis(ttl_ms);
         let mut provider = SystemInfoProvider::new(ttl);
-        
+
         // Populate cache
         let _info1 = provider.get().unwrap();
         prop_assert!(provider.is_cache_valid(), "Cache should be valid");
-        
+
         // Invalidate cache
         provider.invalidate();
         prop_assert!(!provider.is_cache_valid(), "Cache should be invalid after invalidation");
-        
+
         // Next call should re-detect (cache should become valid again)
         let _info2 = provider.get().unwrap();
         prop_assert!(provider.is_cache_valid(), "Cache should be valid after re-detection");
@@ -164,9 +162,9 @@ proptest! {
     #[test]
     fn prop_os_detection_consistency(num_calls in 1usize..10usize) {
         let provider = SystemInfoProvider::default();
-        
+
         let first_os = provider.detect_os().unwrap();
-        
+
         for _ in 0..num_calls {
             let os = provider.detect_os().unwrap();
             prop_assert_eq!(&os.name, &first_os.name, "OS name should be consistent");
@@ -180,9 +178,9 @@ proptest! {
     #[test]
     fn prop_shell_detection_consistency(num_calls in 1usize..10usize) {
         let provider = SystemInfoProvider::default();
-        
+
         let first_shell = provider.detect_shell().unwrap();
-        
+
         for _ in 0..num_calls {
             let shell = provider.detect_shell().unwrap();
             prop_assert_eq!(&shell.name, &first_shell.name, "Shell name should be consistent");
@@ -196,7 +194,7 @@ proptest! {
     fn prop_cache_ttl_expiry(ttl_ms in 1u64..50u64) {
         let ttl = Duration::from_millis(ttl_ms);
         let mut cache = SystemInfoCache::new();
-        
+
         // Create minimal test info
         let info = SystemInfo {
             os: OsInfo {
@@ -218,13 +216,13 @@ proptest! {
             test_frameworks: vec![],
             collected_at: std::time::SystemTime::now(),
         };
-        
+
         cache.set(info);
         prop_assert!(cache.is_valid(ttl), "Cache should be valid immediately after set");
-        
+
         // Wait for TTL to expire
         std::thread::sleep(ttl + Duration::from_millis(10));
-        
+
         prop_assert!(!cache.is_valid(ttl), "Cache should be invalid after TTL expires");
     }
 }
@@ -248,11 +246,11 @@ mod additional_tests {
     #[test]
     fn test_mixed_project_detection() {
         let temp = TempDir::new().unwrap();
-        
+
         // Create both Rust and Node markers
         fs::write(temp.path().join("Cargo.toml"), "[package]").unwrap();
         fs::write(temp.path().join("package.json"), "{}").unwrap();
-        
+
         let detected = detect_project_type(temp.path());
         assert_eq!(detected, ProjectType::Mixed);
     }
@@ -260,7 +258,7 @@ mod additional_tests {
     #[test]
     fn test_unknown_project_detection() {
         let temp = TempDir::new().unwrap();
-        
+
         // No marker files
         let detected = detect_project_type(temp.path());
         assert_eq!(detected, ProjectType::Unknown);

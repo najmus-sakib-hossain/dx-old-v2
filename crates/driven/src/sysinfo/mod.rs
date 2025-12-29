@@ -288,16 +288,15 @@ impl SystemInfoProvider {
 
         #[cfg(not(windows))]
         {
-            let shell_path = std::env::var("SHELL")
-                .unwrap_or_else(|_| "/bin/sh".to_string());
+            let shell_path = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
             let shell_name = Path::new(&shell_path)
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("sh")
                 .to_string();
-            
+
             let version = get_shell_version(&shell_name);
-            
+
             Ok(ShellInfo {
                 name: shell_name,
                 version,
@@ -392,7 +391,7 @@ impl SystemInfoProvider {
     /// Detect project structure and type
     pub fn detect_project(&self) -> Option<ProjectInfo> {
         let root = self.project_root.as_ref()?;
-        
+
         if !root.exists() {
             return None;
         }
@@ -414,7 +413,7 @@ impl SystemInfoProvider {
     /// Detect git repository status
     pub fn detect_git(&self) -> Option<GitInfo> {
         let root = self.project_root.as_ref()?;
-        
+
         // Check if .git exists
         if !root.join(".git").exists() {
             return None;
@@ -425,7 +424,7 @@ impl SystemInfoProvider {
         let is_dirty = run_git_command(root, &["status", "--porcelain"])
             .map(|s| !s.is_empty())
             .unwrap_or(false);
-        
+
         let (ahead, behind) = get_git_ahead_behind(root);
         let last_commit = run_git_command(root, &["rev-parse", "--short", "HEAD"]);
 
@@ -512,10 +511,7 @@ impl SystemInfoProvider {
 fn get_os_version() -> String {
     #[cfg(windows)]
     {
-        if let Ok(output) = Command::new("cmd")
-            .args(["/c", "ver"])
-            .output()
-        {
+        if let Ok(output) = Command::new("cmd").args(["/c", "ver"]).output() {
             let version = String::from_utf8_lossy(&output.stdout);
             // Extract version number from "Microsoft Windows [Version 10.0.xxxxx]"
             if let Some(start) = version.find('[') {
@@ -529,10 +525,7 @@ fn get_os_version() -> String {
 
     #[cfg(target_os = "macos")]
     {
-        if let Ok(output) = Command::new("sw_vers")
-            .args(["-productVersion"])
-            .output()
-        {
+        if let Ok(output) = Command::new("sw_vers").args(["-productVersion"]).output() {
             return String::from_utf8_lossy(&output.stdout).trim().to_string();
         }
         "unknown".to_string()
@@ -540,10 +533,7 @@ fn get_os_version() -> String {
 
     #[cfg(target_os = "linux")]
     {
-        if let Ok(output) = Command::new("uname")
-            .args(["-r"])
-            .output()
-        {
+        if let Ok(output) = Command::new("uname").args(["-r"]).output() {
             return String::from_utf8_lossy(&output.stdout).trim().to_string();
         }
         "unknown".to_string()
@@ -564,26 +554,22 @@ fn get_shell_version(shell_name: &str) -> Option<String> {
         _ => return None,
     };
 
-    Command::new(shell_name)
-        .args(&args)
-        .output()
-        .ok()
-        .and_then(|output| {
-            let version = String::from_utf8_lossy(&output.stdout);
-            version.lines().next().map(|s| s.to_string())
-        })
+    Command::new(shell_name).args(&args).output().ok().and_then(|output| {
+        let version = String::from_utf8_lossy(&output.stdout);
+        version.lines().next().map(|s| s.to_string())
+    })
 }
 
 fn detect_language(cmd: &str, args: &[&str], name: &str) -> Option<LanguageInfo> {
     let output = Command::new(cmd).args(args).output().ok()?;
-    
+
     if !output.status.success() {
         return None;
     }
 
     let version_output = String::from_utf8_lossy(&output.stdout);
     let version = extract_version(&version_output);
-    
+
     let path = which::which(cmd).ok()?;
 
     Some(LanguageInfo {
@@ -595,14 +581,14 @@ fn detect_language(cmd: &str, args: &[&str], name: &str) -> Option<LanguageInfo>
 
 fn detect_package_manager(cmd: &str, args: &[&str]) -> Option<PackageManagerInfo> {
     let output = Command::new(cmd).args(args).output().ok()?;
-    
+
     if !output.status.success() {
         return None;
     }
 
     let version_output = String::from_utf8_lossy(&output.stdout);
     let version = Some(extract_version(&version_output));
-    
+
     let path = which::which(cmd).ok()?;
 
     Some(PackageManagerInfo {
@@ -614,14 +600,14 @@ fn detect_package_manager(cmd: &str, args: &[&str]) -> Option<PackageManagerInfo
 
 fn detect_build_tool(cmd: &str, args: &[&str]) -> Option<BuildToolInfo> {
     let output = Command::new(cmd).args(args).output().ok()?;
-    
+
     if !output.status.success() {
         return None;
     }
 
     let version_output = String::from_utf8_lossy(&output.stdout);
     let version = Some(extract_version(&version_output));
-    
+
     let path = which::which(cmd).ok()?;
 
     Some(BuildToolInfo {
@@ -634,13 +620,13 @@ fn detect_build_tool(cmd: &str, args: &[&str]) -> Option<BuildToolInfo> {
 fn extract_version(output: &str) -> String {
     // Try to extract version number from common patterns
     let re = regex::Regex::new(r"(\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?)").ok();
-    
+
     if let Some(re) = re {
         if let Some(caps) = re.captures(output) {
             return caps.get(1).map(|m| m.as_str().to_string()).unwrap_or_default();
         }
     }
-    
+
     output.lines().next().unwrap_or("").trim().to_string()
 }
 
@@ -693,7 +679,8 @@ fn detect_project_name(root: &Path, project_type: ProjectType) -> Option<String>
             let cargo_toml = root.join("Cargo.toml");
             if let Ok(content) = std::fs::read_to_string(&cargo_toml) {
                 if let Ok(parsed) = content.parse::<toml::Table>() {
-                    return parsed.get("package")
+                    return parsed
+                        .get("package")
                         .and_then(|p| p.get("name"))
                         .and_then(|n| n.as_str())
                         .map(|s| s.to_string());
@@ -704,19 +691,15 @@ fn detect_project_name(root: &Path, project_type: ProjectType) -> Option<String>
             let package_json = root.join("package.json");
             if let Ok(content) = std::fs::read_to_string(&package_json) {
                 if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&content) {
-                    return parsed.get("name")
-                        .and_then(|n| n.as_str())
-                        .map(|s| s.to_string());
+                    return parsed.get("name").and_then(|n| n.as_str()).map(|s| s.to_string());
                 }
             }
         }
         _ => {}
     }
-    
+
     // Fall back to directory name
-    root.file_name()
-        .and_then(|n| n.to_str())
-        .map(|s| s.to_string())
+    root.file_name().and_then(|n| n.to_str()).map(|s| s.to_string())
 }
 
 fn detect_frameworks(root: &Path, project_type: ProjectType) -> Vec<String> {
@@ -784,7 +767,11 @@ fn detect_source_dirs(root: &Path, project_type: ProjectType) -> Vec<PathBuf> {
     let common_dirs = match project_type {
         ProjectType::Rust => vec!["src", "crates"],
         ProjectType::Node => vec!["src", "lib", "app"],
-        ProjectType::Python => vec!["src", "lib", root.file_name().and_then(|n| n.to_str()).unwrap_or("")],
+        ProjectType::Python => vec![
+            "src",
+            "lib",
+            root.file_name().and_then(|n| n.to_str()).unwrap_or(""),
+        ],
         ProjectType::Go => vec!["cmd", "pkg", "internal"],
         ProjectType::Java => vec!["src/main/java", "src"],
         _ => vec!["src", "lib"],
@@ -811,8 +798,9 @@ fn run_git_command(root: &Path, args: &[&str]) -> Option<String> {
 }
 
 fn get_git_ahead_behind(root: &Path) -> (u32, u32) {
-    let output = run_git_command(root, &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]);
-    
+    let output =
+        run_git_command(root, &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]);
+
     if let Some(output) = output {
         let parts: Vec<&str> = output.split_whitespace().collect();
         if parts.len() == 2 {
@@ -821,7 +809,7 @@ fn get_git_ahead_behind(root: &Path) -> (u32, u32) {
             return (ahead, behind);
         }
     }
-    
+
     (0, 0)
 }
 
@@ -864,7 +852,7 @@ fn detect_python_test_framework(root: &Path) -> Option<TestFrameworkInfo> {
             });
         }
     }
-    
+
     // Check for pytest.ini or conftest.py
     if root.join("pytest.ini").exists() || root.join("conftest.py").exists() {
         return Some(TestFrameworkInfo {
@@ -873,7 +861,7 @@ fn detect_python_test_framework(root: &Path) -> Option<TestFrameworkInfo> {
             language: "python".to_string(),
         });
     }
-    
+
     // Default to unittest
     Some(TestFrameworkInfo {
         name: "unittest".to_string(),
@@ -882,18 +870,17 @@ fn detect_python_test_framework(root: &Path) -> Option<TestFrameworkInfo> {
     })
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn test_detect_os() {
         let provider = SystemInfoProvider::default();
         let os = provider.detect_os().unwrap();
-        
+
         assert!(!os.name.is_empty());
         assert!(!os.arch.is_empty());
         assert!(!os.family.is_empty());
@@ -903,7 +890,7 @@ mod tests {
     fn test_detect_shell() {
         let provider = SystemInfoProvider::default();
         let shell = provider.detect_shell().unwrap();
-        
+
         assert!(!shell.name.is_empty());
         assert!(shell.path.exists() || cfg!(windows)); // On Windows, path might be relative
     }
@@ -912,7 +899,7 @@ mod tests {
     fn test_detect_languages() {
         let provider = SystemInfoProvider::default();
         let languages = provider.detect_languages();
-        
+
         // At minimum, Rust should be detected since we're running Rust tests
         // But this might not always be true in CI, so just check it doesn't panic
         assert!(languages.len() >= 0);
@@ -927,12 +914,12 @@ mod tests {
 name = "test-project"
 version = "0.1.0"
 "#,
-        ).unwrap();
+        )
+        .unwrap();
         fs::create_dir(temp.path().join("src")).unwrap();
-        
-        let provider = SystemInfoProvider::default()
-            .with_project_root(temp.path());
-        
+
+        let provider = SystemInfoProvider::default().with_project_root(temp.path());
+
         let project = provider.detect_project().unwrap();
         assert_eq!(project.project_type, ProjectType::Rust);
         assert_eq!(project.name, Some("test-project".to_string()));
@@ -944,11 +931,11 @@ version = "0.1.0"
         fs::write(
             temp.path().join("package.json"),
             r#"{"name": "test-node-project", "version": "1.0.0"}"#,
-        ).unwrap();
-        
-        let provider = SystemInfoProvider::default()
-            .with_project_root(temp.path());
-        
+        )
+        .unwrap();
+
+        let provider = SystemInfoProvider::default().with_project_root(temp.path());
+
         let project = provider.detect_project().unwrap();
         assert_eq!(project.project_type, ProjectType::Node);
         assert_eq!(project.name, Some("test-node-project".to_string()));
@@ -957,18 +944,18 @@ version = "0.1.0"
     #[test]
     fn test_detect_git_repo() {
         let temp = TempDir::new().unwrap();
-        
+
         // Initialize a git repo
         let init_result = std::process::Command::new("git")
             .current_dir(temp.path())
             .args(["init"])
             .output();
-        
+
         // Skip test if git is not available
         if init_result.is_err() || !temp.path().join(".git").exists() {
             return;
         }
-        
+
         // Configure git user for the commit (required in some environments)
         let _ = std::process::Command::new("git")
             .current_dir(temp.path())
@@ -978,7 +965,7 @@ version = "0.1.0"
             .current_dir(temp.path())
             .args(["config", "user.name", "Test"])
             .output();
-        
+
         // Create an initial commit so HEAD exists
         let test_file = temp.path().join("test.txt");
         std::fs::write(&test_file, "test").unwrap();
@@ -990,15 +977,14 @@ version = "0.1.0"
             .current_dir(temp.path())
             .args(["commit", "-m", "initial"])
             .output();
-        
+
         // Skip if commit failed (git might not be properly configured)
         if commit_result.is_err() || !commit_result.unwrap().status.success() {
             return;
         }
-        
-        let provider = SystemInfoProvider::default()
-            .with_project_root(temp.path());
-        
+
+        let provider = SystemInfoProvider::default().with_project_root(temp.path());
+
         let git = provider.detect_git();
         assert!(git.is_some(), "Git should be detected when .git directory exists with commits");
     }
@@ -1006,15 +992,15 @@ version = "0.1.0"
     #[test]
     fn test_cache_behavior() {
         let mut provider = SystemInfoProvider::new(Duration::from_secs(60));
-        
+
         // First call should populate cache
         let info1 = provider.get().unwrap();
         assert!(provider.is_cache_valid());
-        
+
         // Second call should return cached value
         let info2 = provider.get().unwrap();
         assert_eq!(info1.os, info2.os);
-        
+
         // Invalidate and check
         provider.invalidate();
         assert!(!provider.is_cache_valid());
@@ -1043,8 +1029,9 @@ version = "0.1.0"
 tokio = "1.0"
 axum = "0.7"
 "#,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         let frameworks = detect_frameworks(temp.path(), ProjectType::Rust);
         assert!(frameworks.contains(&"Tokio".to_string()));
         assert!(frameworks.contains(&"Axum".to_string()));
@@ -1056,8 +1043,9 @@ axum = "0.7"
         fs::write(
             temp.path().join("package.json"),
             r#"{"dependencies": {"react": "^18.0.0", "next": "^14.0.0"}}"#,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         let frameworks = detect_frameworks(temp.path(), ProjectType::Node);
         assert!(frameworks.contains(&"React".to_string()));
         assert!(frameworks.contains(&"Next.js".to_string()));

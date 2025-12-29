@@ -6,8 +6,7 @@ use crate::protocol::HbtpProtocol;
 use std::sync::Arc;
 
 /// Worker thread strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WorkerStrategy {
     /// One worker thread per CPU core (default).
     #[default]
@@ -16,10 +15,8 @@ pub enum WorkerStrategy {
     Fixed(usize),
 }
 
-
 /// I/O backend selection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum IoBackend {
     /// io_uring (Linux 5.1+).
     IoUring,
@@ -33,7 +30,6 @@ pub enum IoBackend {
     #[default]
     Auto,
 }
-
 
 /// Builder for DxReactor.
 pub struct ReactorBuilder {

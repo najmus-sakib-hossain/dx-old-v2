@@ -57,9 +57,11 @@ pub enum ForgeCommands {
 impl ForgeCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            ForgeCommands::Start { detach, port, verbose } => {
-                start_daemon(detach, port, verbose).await
-            }
+            ForgeCommands::Start {
+                detach,
+                port,
+                verbose,
+            } => start_daemon(detach, port, verbose).await,
             ForgeCommands::Stop { force } => stop_daemon(force).await,
             ForgeCommands::Status => show_status().await,
             ForgeCommands::Restart { port } => restart_daemon(port).await,
@@ -74,19 +76,12 @@ async fn start_daemon(detach: bool, port: u16, verbose: bool) -> Result<()> {
 
     // Check if daemon is already running
     if DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is already running",
-            style("⚠").yellow()
-        );
+        println!("{} Forge daemon is already running", style("⚠").yellow());
         println!("  Use {} to check status", style("dx forge status").cyan());
         return Ok(());
     }
 
-    println!(
-        "{} Starting Forge daemon on port {}...",
-        style("⚡").cyan(),
-        port
-    );
+    println!("{} Starting Forge daemon on port {}...", style("⚡").cyan(), port);
 
     if detach {
         // Spawn daemon as background process
@@ -118,10 +113,7 @@ async fn start_daemon(detach: bool, port: u16, verbose: bool) -> Result<()> {
         tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
 
         if DaemonClient::is_daemon_running() {
-            println!(
-                "{} Forge daemon started successfully",
-                style("✓").green()
-            );
+            println!("{} Forge daemon started successfully", style("✓").green());
             println!("  LSP port: {}", style(port).cyan());
         } else {
             println!(
@@ -187,10 +179,7 @@ async fn stop_daemon(force: bool) -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is not running",
-            style("ℹ").blue()
-        );
+        println!("{} Forge daemon is not running", style("ℹ").blue());
         return Ok(());
     }
 
@@ -203,10 +192,7 @@ async fn stop_daemon(force: bool) -> Result<()> {
     match DaemonClient::connect() {
         Ok(mut client) => {
             client.send_shutdown(force)?;
-            println!(
-                "{} Forge daemon stopped",
-                style("✓").green()
-            );
+            println!("{} Forge daemon stopped", style("✓").green());
         }
         Err(e) => {
             if force {
@@ -215,10 +201,7 @@ async fn stop_daemon(force: bool) -> Result<()> {
                     #[cfg(unix)]
                     {
                         use std::process::Command;
-                        Command::new("kill")
-                            .arg("-9")
-                            .arg(pid.to_string())
-                            .output()?;
+                        Command::new("kill").arg("-9").arg(pid.to_string()).output()?;
                     }
                     #[cfg(windows)]
                     {
@@ -229,27 +212,13 @@ async fn stop_daemon(force: bool) -> Result<()> {
                             .arg(pid.to_string())
                             .output()?;
                     }
-                    println!(
-                        "{} Forge daemon force killed",
-                        style("✓").green()
-                    );
+                    println!("{} Forge daemon force killed", style("✓").green());
                 } else {
-                    println!(
-                        "{} Could not find daemon PID: {}",
-                        style("✗").red(),
-                        e
-                    );
+                    println!("{} Could not find daemon PID: {}", style("✗").red(), e);
                 }
             } else {
-                println!(
-                    "{} Could not connect to daemon: {}",
-                    style("✗").red(),
-                    e
-                );
-                println!(
-                    "  Try {} to force stop",
-                    style("dx forge stop --force").cyan()
-                );
+                println!("{} Could not connect to daemon: {}", style("✗").red(), e);
+                println!("  Try {} to force stop", style("dx forge stop --force").cyan());
             }
         }
     }
@@ -262,27 +231,16 @@ async fn show_status() -> Result<()> {
     use console::style;
 
     if !DaemonClient::is_daemon_running() {
-        println!(
-            "{} Forge daemon is {} running",
-            style("●").red(),
-            style("not").red()
-        );
-        println!(
-            "  Start with: {}",
-            style("dx forge start").cyan()
-        );
+        println!("{} Forge daemon is {} running", style("●").red(), style("not").red());
+        println!("  Start with: {}", style("dx forge start").cyan());
         return Ok(());
     }
 
     match DaemonClient::connect() {
         Ok(mut client) => {
             let status = client.get_status()?;
-            
-            println!(
-                "{} Forge daemon is {}",
-                style("●").green(),
-                style("running").green()
-            );
+
+            println!("{} Forge daemon is {}", style("●").green(), style("running").green());
             println!();
             println!("  Uptime:         {}", format_duration(status.uptime_seconds));
             println!("  Files changed:  {}", status.files_changed);
@@ -294,11 +252,7 @@ async fn show_status() -> Result<()> {
             println!("  FS events:      {}", status.fs_events);
         }
         Err(e) => {
-            println!(
-                "{} Daemon appears running but cannot connect: {}",
-                style("⚠").yellow(),
-                e
-            );
+            println!("{} Daemon appears running but cannot connect: {}", style("⚠").yellow(), e);
         }
     }
 
@@ -309,10 +263,7 @@ async fn show_status() -> Result<()> {
 async fn restart_daemon(port: u16) -> Result<()> {
     use console::style;
 
-    println!(
-        "{} Restarting Forge daemon...",
-        style("🔄").cyan()
-    );
+    println!("{} Restarting Forge daemon...", style("🔄").cyan());
 
     // Stop if running
     if DaemonClient::is_daemon_running() {
@@ -333,19 +284,12 @@ async fn show_logs(follow: bool, lines: usize) -> Result<()> {
     let log_path = DaemonClient::log_path();
 
     if !log_path.exists() {
-        println!(
-            "{} No log file found at {}",
-            style("ℹ").blue(),
-            log_path.display()
-        );
+        println!("{} No log file found at {}", style("ℹ").blue(), log_path.display());
         return Ok(());
     }
 
     if follow {
-        println!(
-            "{} Following logs (Ctrl+C to stop)...",
-            style("📜").cyan()
-        );
+        println!("{} Following logs (Ctrl+C to stop)...", style("📜").cyan());
         // Use tail -f equivalent
         #[cfg(unix)]
         {
@@ -362,18 +306,14 @@ async fn show_logs(follow: bool, lines: usize) -> Result<()> {
             use std::process::Command;
             Command::new("powershell")
                 .arg("-Command")
-                .arg(format!(
-                    "Get-Content -Path '{}' -Tail {} -Wait",
-                    log_path.display(),
-                    lines
-                ))
+                .arg(format!("Get-Content -Path '{}' -Tail {} -Wait", log_path.display(), lines))
                 .status()?;
         }
     } else {
         let content = std::fs::read_to_string(&log_path)?;
         let log_lines: Vec<&str> = content.lines().collect();
         let start = log_lines.len().saturating_sub(lines);
-        
+
         for line in &log_lines[start..] {
             println!("{}", line);
         }

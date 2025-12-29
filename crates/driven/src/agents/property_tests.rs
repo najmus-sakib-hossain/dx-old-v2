@@ -5,8 +5,8 @@
 //! with all specified properties.
 //! **Validates: Requirements 6.12**
 
-use proptest::prelude::*;
 use super::{Agent, AgentPersona, AgentRegistry};
+use proptest::prelude::*;
 
 /// Generate a valid agent ID (kebab-case)
 fn arb_agent_id() -> impl Strategy<Value = String> {
@@ -62,20 +62,18 @@ fn arb_trait() -> impl Strategy<Value = String> {
 /// Generate a valid AgentPersona
 fn arb_persona() -> impl Strategy<Value = AgentPersona> {
     (
-        arb_agent_name(),  // role
-        "[A-Z][a-zA-Z .,]{10,100}",  // identity
-        "[A-Z][a-zA-Z .,]{10,100}",  // communication_style
-        prop::collection::vec(arb_principle(), 1..5),  // principles
-        prop::collection::vec(arb_trait(), 1..5),  // traits
+        arb_agent_name(),                             // role
+        "[A-Z][a-zA-Z .,]{10,100}",                   // identity
+        "[A-Z][a-zA-Z .,]{10,100}",                   // communication_style
+        prop::collection::vec(arb_principle(), 1..5), // principles
+        prop::collection::vec(arb_trait(), 1..5),     // traits
     )
-        .prop_map(|(role, identity, style, principles, traits)| {
-            AgentPersona {
-                role,
-                identity,
-                communication_style: style,
-                principles,
-                traits,
-            }
+        .prop_map(|(role, identity, style, principles, traits)| AgentPersona {
+            role,
+            identity,
+            communication_style: style,
+            principles,
+            traits,
         })
 }
 
@@ -84,7 +82,7 @@ fn arb_agent() -> impl Strategy<Value = Agent> {
     (
         arb_agent_id(),
         arb_agent_name(),
-        arb_agent_name(),  // title
+        arb_agent_name(), // title
         arb_icon(),
         arb_persona(),
         prop::collection::vec(arb_capability(), 1..5),
@@ -114,10 +112,10 @@ proptest! {
     fn prop_agent_yaml_round_trip(agent in arb_agent()) {
         // Serialize to YAML
         let yaml = serde_yaml::to_string(&agent).expect("Failed to serialize agent");
-        
+
         // Deserialize back
         let loaded: Agent = serde_yaml::from_str(&yaml).expect("Failed to deserialize agent");
-        
+
         // Verify all properties are preserved
         prop_assert_eq!(&agent.id, &loaded.id, "ID mismatch");
         prop_assert_eq!(&agent.name, &loaded.name, "Name mismatch");
@@ -138,7 +136,7 @@ proptest! {
     fn prop_agent_capabilities_preserved(agent in arb_agent()) {
         let yaml = serde_yaml::to_string(&agent).expect("Failed to serialize");
         let loaded: Agent = serde_yaml::from_str(&yaml).expect("Failed to deserialize");
-        
+
         // All original capabilities should be present
         for cap in &agent.capabilities {
             prop_assert!(loaded.has_capability(cap), "Missing capability: {}", cap);
@@ -150,7 +148,7 @@ proptest! {
     fn prop_agent_delegation_preserved(agent in arb_agent()) {
         let yaml = serde_yaml::to_string(&agent).expect("Failed to serialize");
         let loaded: Agent = serde_yaml::from_str(&yaml).expect("Failed to deserialize");
-        
+
         // All original delegates should be present
         for delegate in &agent.delegates_to {
             prop_assert!(loaded.can_delegate_to(delegate), "Missing delegate: {}", delegate);
@@ -161,26 +159,26 @@ proptest! {
     #[test]
     fn prop_registry_stores_agents(agents in prop::collection::vec(arb_agent(), 1..10)) {
         let mut registry = AgentRegistry::new();
-        
+
         // Make IDs unique
         let mut unique_agents: Vec<Agent> = Vec::new();
         for (i, mut agent) in agents.into_iter().enumerate() {
             agent.id = format!("{}-{}", agent.id, i);
             unique_agents.push(agent);
         }
-        
+
         // Register all agents
         for agent in &unique_agents {
             registry.register(agent.clone()).expect("Failed to register");
         }
-        
+
         // Verify all agents can be retrieved
         for agent in &unique_agents {
             let retrieved = registry.get(&agent.id);
             prop_assert!(retrieved.is_some(), "Agent not found: {}", agent.id);
             prop_assert_eq!(&agent.name, &retrieved.unwrap().name);
         }
-        
+
         // Verify count matches
         prop_assert_eq!(registry.len(), unique_agents.len());
     }
@@ -197,13 +195,9 @@ mod tests {
             "Test Agent",
             "Test Title",
             "🔧",
-            AgentPersona::new(
-                "Test Role",
-                "Test identity description",
-                "Test communication style",
-            )
-            .with_principle("Test principle".to_string())
-            .with_trait("Test trait".to_string()),
+            AgentPersona::new("Test Role", "Test identity description", "Test communication style")
+                .with_principle("Test principle".to_string())
+                .with_trait("Test trait".to_string()),
         )
         .with_capability("test-cap".to_string())
         .with_workflow("test-workflow".to_string())
@@ -218,7 +212,6 @@ mod tests {
         assert!(loaded.can_delegate_to("other-agent"));
     }
 }
-
 
 // Property 19: Agent Delegation
 // *For any* agent with delegates_to configuration, delegation requests
@@ -235,23 +228,23 @@ proptest! {
         to_agent in arb_agent(),
     ) {
         let mut registry = AgentRegistry::new();
-        
+
         // Create unique IDs
         let from_id = format!("{}-from", from_agent.id);
         let to_id = format!("{}-to", to_agent.id);
-        
+
         // Create from_agent that can delegate to to_agent
         let mut from = from_agent.clone();
         from.id = from_id.clone();
         from.delegates_to = vec![to_id.clone()];
-        
+
         let mut to = to_agent.clone();
         to.id = to_id.clone();
-        
+
         // Register both agents
         registry.register(from).expect("Failed to register from agent");
         registry.register(to).expect("Failed to register to agent");
-        
+
         // Delegation should succeed
         let result = registry.delegate(&from_id, &to_id);
         prop_assert!(result.is_ok(), "Delegation should succeed");
@@ -265,23 +258,23 @@ proptest! {
         to_agent in arb_agent(),
     ) {
         let mut registry = AgentRegistry::new();
-        
+
         // Create unique IDs
         let from_id = format!("{}-from", from_agent.id);
         let to_id = format!("{}-to", to_agent.id);
-        
+
         // Create from_agent that CANNOT delegate to to_agent
         let mut from = from_agent.clone();
         from.id = from_id.clone();
         from.delegates_to = vec![]; // Empty - no delegation allowed
-        
+
         let mut to = to_agent.clone();
         to.id = to_id.clone();
-        
+
         // Register both agents
         registry.register(from).expect("Failed to register from agent");
         registry.register(to).expect("Failed to register to agent");
-        
+
         // Delegation should fail
         let result = registry.delegate(&from_id, &to_id);
         prop_assert!(result.is_err(), "Delegation should fail when not configured");
@@ -294,31 +287,31 @@ proptest! {
         delegate_agents in prop::collection::vec(arb_agent(), 1..5),
     ) {
         let mut registry = AgentRegistry::new();
-        
+
         // Create unique IDs for delegates
         let delegate_ids: Vec<String> = delegate_agents
             .iter()
             .enumerate()
             .map(|(i, a)| format!("{}-delegate-{}", a.id, i))
             .collect();
-        
+
         // Register delegate agents
         for (i, mut agent) in delegate_agents.into_iter().enumerate() {
             agent.id = delegate_ids[i].clone();
             registry.register(agent).expect("Failed to register delegate");
         }
-        
+
         // Create main agent that delegates to all
         let mut main = main_agent.clone();
         main.id = format!("{}-main", main_agent.id);
         main.delegates_to = delegate_ids.clone();
-        
+
         registry.register(main.clone()).expect("Failed to register main agent");
-        
+
         // Get delegates should return all configured delegates
         let delegates = registry.get_delegates(&main.id);
         prop_assert_eq!(delegates.len(), delegate_ids.len());
-        
+
         for delegate in delegates {
             prop_assert!(delegate_ids.contains(&delegate.id));
         }
@@ -336,15 +329,15 @@ mod delegation_tests {
 
         // BMad Master should be able to delegate to all other agents
         let bmad = registry.get("bmad-master").unwrap();
-        
+
         // Test delegation to architect
         let result = registry.delegate("bmad-master", "architect");
         assert!(result.is_ok());
-        
+
         // Test delegation to developer
         let result = registry.delegate("bmad-master", "developer");
         assert!(result.is_ok());
-        
+
         // Test delegation to security
         let result = registry.delegate("bmad-master", "security");
         assert!(result.is_ok());
@@ -365,7 +358,7 @@ mod delegation_tests {
 
         let result = registry.process_delegation(&request);
         assert!(result.is_ok());
-        
+
         let delegation_result = result.unwrap();
         assert!(delegation_result.success);
         assert_eq!(delegation_result.handled_by, "architect");

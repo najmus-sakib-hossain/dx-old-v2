@@ -225,10 +225,10 @@ impl GeneratorBridge {
     /// Initialize the bridge by scanning for templates
     pub fn initialize(&mut self) -> Result<()> {
         self.template_cache.clear();
-        
+
         // Clone paths to avoid borrow issues
         let paths: Vec<PathBuf> = self.template_paths.clone();
-        
+
         for path in &paths {
             if path.exists() {
                 self.scan_templates(path)?;
@@ -245,9 +245,7 @@ impl GeneratorBridge {
             return Ok(());
         }
 
-        for entry in std::fs::read_dir(dir)
-            .map_err(|e| DrivenError::Io(e))?
-        {
+        for entry in std::fs::read_dir(dir).map_err(|e| DrivenError::Io(e))? {
             let entry = entry.map_err(|e| DrivenError::Io(e))?;
             let path = entry.path();
 
@@ -310,10 +308,7 @@ impl GeneratorBridge {
 
     /// List templates by category
     pub fn list_templates_by_category(&self, category: TemplateCategory) -> Vec<&TemplateInfo> {
-        self.template_cache
-            .values()
-            .filter(|t| t.category == category)
-            .collect()
+        self.template_cache.values().filter(|t| t.category == category).collect()
     }
 
     /// Get a template by ID
@@ -325,8 +320,13 @@ impl GeneratorBridge {
     ///
     /// Uses the generator to render a rule template and parse the result
     /// into unified rules.
-    pub fn generate_rules(&self, template_id: &str, params: &GenerateParams) -> Result<Vec<UnifiedRule>> {
-        let _template = self.get_template(template_id)
+    pub fn generate_rules(
+        &self,
+        template_id: &str,
+        params: &GenerateParams,
+    ) -> Result<Vec<UnifiedRule>> {
+        let _template = self
+            .get_template(template_id)
             .ok_or_else(|| DrivenError::TemplateNotFound(template_id.to_string()))?;
 
         // In a full implementation, this would:
@@ -336,7 +336,7 @@ impl GeneratorBridge {
 
         // For now, return a placeholder
         let _params_map = params.to_string_map();
-        
+
         Ok(Vec::new())
     }
 
@@ -351,9 +351,7 @@ impl GeneratorBridge {
         let mut files = Vec::new();
 
         // Get spec name from params or use ID
-        let spec_name = params
-            .get_string("name")
-            .unwrap_or(spec_id);
+        let spec_name = params.get_string("name").unwrap_or(spec_id);
 
         // Generate requirements.md
         files.push(GeneratedFile {
@@ -482,8 +480,7 @@ impl GeneratorBridge {
         for file in files {
             // Create parent directories
             if let Some(parent) = file.path.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| DrivenError::Io(e))?;
+                std::fs::create_dir_all(parent).map_err(|e| DrivenError::Io(e))?;
             }
 
             // Check if file exists and overwrite flag
@@ -492,8 +489,7 @@ impl GeneratorBridge {
             }
 
             // Write the file
-            std::fs::write(&file.path, &file.content)
-                .map_err(|e| DrivenError::Io(e))?;
+            std::fs::write(&file.path, &file.content).map_err(|e| DrivenError::Io(e))?;
 
             written.push(file.path.clone());
         }
@@ -636,7 +632,7 @@ mod tests {
     #[test]
     fn test_infer_category() {
         let bridge = GeneratorBridge::new().unwrap();
-        
+
         assert_eq!(bridge.infer_category("cursor-rules"), TemplateCategory::Rule);
         assert_eq!(bridge.infer_category("spec-requirements"), TemplateCategory::Spec);
         assert_eq!(bridge.infer_category("project-scaffold"), TemplateCategory::Scaffold);
@@ -647,11 +643,10 @@ mod tests {
     #[test]
     fn test_spec_scaffold_generation() {
         let bridge = GeneratorBridge::new().unwrap();
-        let params = GenerateParams::new()
-            .set_string("name", "Test Feature");
+        let params = GenerateParams::new().set_string("name", "Test Feature");
 
         let files = bridge.generate_spec_scaffold("001", &params).unwrap();
-        
+
         assert_eq!(files.len(), 3);
         assert!(files.iter().any(|f| f.path.to_string_lossy().contains("requirements.md")));
         assert!(files.iter().any(|f| f.path.to_string_lossy().contains("design.md")));
@@ -661,7 +656,7 @@ mod tests {
     #[test]
     fn test_driven_template_provider() {
         let mut provider = DrivenTemplateProvider::new();
-        
+
         provider.register(DrivenTemplate {
             id: "test-template".to_string(),
             content: "Test content".to_string(),

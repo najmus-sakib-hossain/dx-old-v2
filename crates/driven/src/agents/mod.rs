@@ -164,7 +164,6 @@ impl AgentPersona {
     }
 }
 
-
 /// A request to delegate work from one agent to another
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DelegationRequest {

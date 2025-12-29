@@ -22,7 +22,9 @@ impl Default for MetricsConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            histogram_buckets: vec![0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
+            histogram_buckets: vec![
+                0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0,
+            ],
             endpoint_path: "/metrics".to_string(),
         }
     }
@@ -83,7 +85,9 @@ impl Histogram {
 
     /// Create with default latency buckets
     pub fn with_default_buckets() -> Self {
-        Self::new(vec![0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0])
+        Self::new(vec![
+            0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0,
+        ])
     }
 
     /// Observe a value
@@ -149,7 +153,8 @@ impl LabeledCounter {
         }
 
         let mut counters = self.counters.write().unwrap();
-        counters.entry(label.to_string())
+        counters
+            .entry(label.to_string())
             .or_insert_with(|| Arc::new(Counter::new()))
             .clone()
     }
@@ -184,7 +189,9 @@ impl LabeledHistogram {
 
     /// Create with default buckets
     pub fn with_default_buckets() -> Self {
-        Self::new(vec![0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0])
+        Self::new(vec![
+            0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0,
+        ])
     }
 
     /// Get or create a histogram for the given label
@@ -197,7 +204,8 @@ impl LabeledHistogram {
         }
 
         let mut histograms = self.histograms.write().unwrap();
-        histograms.entry(label.to_string())
+        histograms
+            .entry(label.to_string())
             .or_insert_with(|| Arc::new(Histogram::new(self.buckets.clone())))
             .clone()
     }
@@ -298,7 +306,7 @@ impl PrometheusMetrics {
             let histogram = self.request_duration_seconds.with_label(&label);
             let buckets = histogram.buckets();
             let counts = histogram.bucket_counts();
-            
+
             for (i, &bound) in buckets.iter().enumerate() {
                 output.push_str(&format!(
                     "dcp_request_duration_seconds_bucket{{method=\"{}\",le=\"{}\"}} {}\n",
@@ -307,15 +315,18 @@ impl PrometheusMetrics {
             }
             output.push_str(&format!(
                 "dcp_request_duration_seconds_bucket{{method=\"{}\",le=\"+Inf\"}} {}\n",
-                label, histogram.count()
+                label,
+                histogram.count()
             ));
             output.push_str(&format!(
                 "dcp_request_duration_seconds_sum{{method=\"{}\"}} {}\n",
-                label, histogram.sum()
+                label,
+                histogram.sum()
             ));
             output.push_str(&format!(
                 "dcp_request_duration_seconds_count{{method=\"{}\"}} {}\n",
-                label, histogram.count()
+                label,
+                histogram.count()
             ));
         }
 
@@ -387,10 +398,10 @@ mod tests {
     fn test_counter() {
         let counter = Counter::new();
         assert_eq!(counter.get(), 0);
-        
+
         counter.inc();
         assert_eq!(counter.get(), 1);
-        
+
         counter.add(5);
         assert_eq!(counter.get(), 6);
     }
@@ -398,14 +409,14 @@ mod tests {
     #[test]
     fn test_histogram() {
         let histogram = Histogram::new(vec![0.1, 0.5, 1.0]);
-        
+
         histogram.observe(0.05);
         histogram.observe(0.3);
         histogram.observe(0.8);
         histogram.observe(2.0);
-        
+
         assert_eq!(histogram.count(), 4);
-        
+
         let counts = histogram.bucket_counts();
         assert_eq!(counts[0], 1); // <= 0.1
         assert_eq!(counts[1], 2); // <= 0.5
@@ -415,11 +426,11 @@ mod tests {
     #[test]
     fn test_labeled_counter() {
         let counter = LabeledCounter::new();
-        
+
         counter.inc("method_a");
         counter.inc("method_a");
         counter.inc("method_b");
-        
+
         let all = counter.all();
         assert_eq!(all.get("method_a"), Some(&2));
         assert_eq!(all.get("method_b"), Some(&1));
@@ -428,13 +439,13 @@ mod tests {
     #[test]
     fn test_prometheus_metrics() {
         let metrics = PrometheusMetrics::with_defaults();
-        
+
         metrics.record_request("tools/list", Duration::from_millis(10));
         metrics.record_request("tools/call", Duration::from_millis(50));
         metrics.record_error("timeout");
         metrics.record_bytes("in", 1000);
         metrics.record_bytes("out", 500);
-        
+
         let output = metrics.format_prometheus();
         assert!(output.contains("dcp_requests_total"));
         assert!(output.contains("dcp_errors_total"));
@@ -444,11 +455,11 @@ mod tests {
     #[test]
     fn test_request_metrics() {
         let metrics = Arc::new(PrometheusMetrics::with_defaults());
-        
+
         let request = RequestMetrics::start(Arc::clone(&metrics), "test_method");
         std::thread::sleep(Duration::from_millis(1));
         request.finish();
-        
+
         let all = metrics.requests_total.all();
         assert_eq!(all.get("test_method"), Some(&1));
     }

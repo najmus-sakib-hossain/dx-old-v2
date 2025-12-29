@@ -2,7 +2,9 @@
 //!
 //! Feature: dcp-production
 
-use dcp::compat::sse::{EventBuffer, SseEndpointConfig, SseEvent, SseEventType, SseMessageHandler, SseTransport};
+use dcp::compat::sse::{
+    EventBuffer, SseEndpointConfig, SseEvent, SseEventType, SseMessageHandler, SseTransport,
+};
 use proptest::prelude::*;
 
 /// Generate arbitrary JSON-like data

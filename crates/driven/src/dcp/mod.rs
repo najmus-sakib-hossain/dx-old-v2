@@ -34,15 +34,18 @@ use crate::{DrivenError, Result};
 use std::collections::HashMap;
 
 // Re-export DCP types for convenience
-pub use dcp::binary::{BinaryMessageEnvelope, Flags, MessageType, ToolInvocation, ArgType, StreamChunk, ChunkFlags, SignedToolDef, SignedInvocation};
+pub use dcp::binary::{
+    ArgType, BinaryMessageEnvelope, ChunkFlags, Flags, MessageType, SignedInvocation,
+    SignedToolDef, StreamChunk, ToolInvocation,
+};
 pub use dcp::capability::CapabilityManifest;
-pub use dcp::compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter};
-pub use dcp::compat::json_rpc::RequestId;
 pub use dcp::compat::adapter::AdapterError;
+pub use dcp::compat::json_rpc::RequestId;
+pub use dcp::compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter};
 pub use dcp::security::{Signer, Verifier};
 
 /// Zero-Copy Tool Invocation (ZCTI) builder
-/// 
+///
 /// Provides a high-level API for building tool invocations with typed arguments.
 /// Arguments are encoded in a compact binary format for zero-copy passing.
 #[derive(Debug, Clone)]
@@ -149,12 +152,8 @@ impl ZctiBuilder {
 
     /// Build and return both the invocation and the argument data
     pub fn build_with_data(self) -> (ToolInvocation, Vec<u8>) {
-        let invocation = ToolInvocation::new(
-            self.tool_id,
-            self.arg_layout,
-            0,
-            self.args_data.len() as u32,
-        );
+        let invocation =
+            ToolInvocation::new(self.tool_id, self.arg_layout, 0, self.args_data.len() as u32);
         (invocation, self.args_data)
     }
 
@@ -170,7 +169,7 @@ impl ZctiBuilder {
 }
 
 /// Zero-Copy Tool Invocation (ZCTI) reader
-/// 
+///
 /// Provides a high-level API for reading arguments from a tool invocation.
 #[derive(Debug)]
 pub struct ZctiReader<'a> {
@@ -265,14 +264,18 @@ impl<'a> ZctiReader<'a> {
     pub fn read_string(&mut self) -> Result<&'a str> {
         self.check_type(ArgType::String)?;
         if self.offset + 4 > self.data.len() {
-            return Err(DrivenError::InvalidBinary("Insufficient data for string length".to_string()));
+            return Err(DrivenError::InvalidBinary(
+                "Insufficient data for string length".to_string(),
+            ));
         }
         let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
         let len = u32::from_le_bytes(len_bytes) as usize;
         self.offset += 4;
-        
+
         if self.offset + len > self.data.len() {
-            return Err(DrivenError::InvalidBinary("Insufficient data for string content".to_string()));
+            return Err(DrivenError::InvalidBinary(
+                "Insufficient data for string content".to_string(),
+            ));
         }
         let value = std::str::from_utf8(&self.data[self.offset..self.offset + len])
             .map_err(|e| DrivenError::InvalidBinary(format!("Invalid UTF-8: {}", e)))?;
@@ -285,14 +288,18 @@ impl<'a> ZctiReader<'a> {
     pub fn read_bytes(&mut self) -> Result<&'a [u8]> {
         self.check_type(ArgType::Bytes)?;
         if self.offset + 4 > self.data.len() {
-            return Err(DrivenError::InvalidBinary("Insufficient data for bytes length".to_string()));
+            return Err(DrivenError::InvalidBinary(
+                "Insufficient data for bytes length".to_string(),
+            ));
         }
         let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
         let len = u32::from_le_bytes(len_bytes) as usize;
         self.offset += 4;
-        
+
         if self.offset + len > self.data.len() {
-            return Err(DrivenError::InvalidBinary("Insufficient data for bytes content".to_string()));
+            return Err(DrivenError::InvalidBinary(
+                "Insufficient data for bytes content".to_string(),
+            ));
         }
         let value = &self.data[self.offset..self.offset + len];
         self.offset += len;
@@ -302,9 +309,10 @@ impl<'a> ZctiReader<'a> {
 
     /// Skip the current argument
     pub fn skip(&mut self) -> Result<()> {
-        let arg_type = self.peek_type()
+        let arg_type = self
+            .peek_type()
             .ok_or_else(|| DrivenError::InvalidBinary("No more arguments".to_string()))?;
-        
+
         match arg_type {
             ArgType::Null => {
                 self.arg_index += 1;
@@ -323,16 +331,21 @@ impl<'a> ZctiReader<'a> {
             }
             ArgType::String | ArgType::Bytes => {
                 if self.offset + 4 > self.data.len() {
-                    return Err(DrivenError::InvalidBinary("Insufficient data for length".to_string()));
+                    return Err(DrivenError::InvalidBinary(
+                        "Insufficient data for length".to_string(),
+                    ));
                 }
-                let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
+                let len_bytes: [u8; 4] =
+                    self.data[self.offset..self.offset + 4].try_into().unwrap();
                 let len = u32::from_le_bytes(len_bytes) as usize;
                 self.offset += 4 + len;
                 self.arg_index += 1;
             }
             ArgType::Array | ArgType::Object => {
                 // For complex types, we'd need additional metadata
-                return Err(DrivenError::InvalidBinary("Complex types not yet supported".to_string()));
+                return Err(DrivenError::InvalidBinary(
+                    "Complex types not yet supported".to_string(),
+                ));
             }
         }
         Ok(())
@@ -350,7 +363,8 @@ impl<'a> ZctiReader<'a> {
 
     /// Check that the next argument has the expected type
     fn check_type(&self, expected: ArgType) -> Result<()> {
-        let actual = self.peek_type()
+        let actual = self
+            .peek_type()
             .ok_or_else(|| DrivenError::InvalidBinary("No more arguments".to_string()))?;
         if actual != expected {
             return Err(DrivenError::InvalidBinary(format!(
@@ -363,7 +377,7 @@ impl<'a> ZctiReader<'a> {
 }
 
 /// Shared memory buffer for zero-copy argument passing
-/// 
+///
 /// This is a simple implementation that uses a Vec<u8> as the backing store.
 /// In a real implementation, this would use SharedArrayBuffer or mmap.
 #[derive(Debug)]
@@ -663,12 +677,9 @@ impl DcpMessage {
 
     /// Encode the message to bytes (envelope + payload)
     pub fn encode(&self) -> Vec<u8> {
-        let envelope = BinaryMessageEnvelope::new(
-            self.message_type,
-            self.flags,
-            self.payload.len() as u32,
-        );
-        
+        let envelope =
+            BinaryMessageEnvelope::new(self.message_type, self.flags, self.payload.len() as u32);
+
         let mut result = Vec::with_capacity(BinaryMessageEnvelope::SIZE + self.payload.len());
         result.extend_from_slice(envelope.as_bytes());
         result.extend_from_slice(&self.payload);
@@ -678,18 +689,15 @@ impl DcpMessage {
     /// Decode a message from bytes
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.len() < BinaryMessageEnvelope::SIZE {
-            return Err(DrivenError::InvalidBinary(
-                "Insufficient data for BME header".to_string()
-            ));
+            return Err(DrivenError::InvalidBinary("Insufficient data for BME header".to_string()));
         }
 
         let envelope = BinaryMessageEnvelope::from_bytes(bytes)
             .map_err(|e| DrivenError::InvalidBinary(format!("Invalid BME: {:?}", e)))?;
 
-        let message_type = envelope.get_message_type()
-            .ok_or_else(|| DrivenError::InvalidBinary(
-                format!("Unknown message type: {}", envelope.message_type)
-            ))?;
+        let message_type = envelope.get_message_type().ok_or_else(|| {
+            DrivenError::InvalidBinary(format!("Unknown message type: {}", envelope.message_type))
+        })?;
 
         let payload_len = envelope.payload_len as usize;
         let total_len = BinaryMessageEnvelope::SIZE + payload_len;
@@ -697,7 +705,8 @@ impl DcpMessage {
         if bytes.len() < total_len {
             return Err(DrivenError::InvalidBinary(format!(
                 "Insufficient data: expected {} bytes, got {}",
-                total_len, bytes.len()
+                total_len,
+                bytes.len()
             )));
         }
 
@@ -741,9 +750,7 @@ impl StreamAssembler {
     /// Add a chunk to the stream
     pub fn add_chunk(&mut self, chunk_bytes: &[u8], payload: &[u8]) -> Result<()> {
         if self.complete {
-            return Err(DrivenError::InvalidBinary(
-                "Stream already complete".to_string()
-            ));
+            return Err(DrivenError::InvalidBinary("Stream already complete".to_string()));
         }
 
         let chunk = StreamChunk::from_bytes(chunk_bytes)
@@ -773,7 +780,8 @@ impl StreamAssembler {
         if payload.len() != len as usize {
             return Err(DrivenError::InvalidBinary(format!(
                 "Payload length mismatch: header says {}, got {}",
-                len, payload.len()
+                len,
+                payload.len()
             )));
         }
 
@@ -923,10 +931,7 @@ impl DcpClient {
 
     /// Check if connected (either DCP or MCP)
     pub fn is_connected(&self) -> bool {
-        matches!(
-            self.state,
-            ConnectionState::ConnectedDcp | ConnectionState::ConnectedMcp
-        )
+        matches!(self.state, ConnectionState::ConnectedDcp | ConnectionState::ConnectedMcp)
     }
 
     /// Check if connected via DCP
@@ -974,7 +979,7 @@ impl DcpClient {
     }
 
     /// Select the best protocol for a given operation
-    /// 
+    ///
     /// Returns DCP if connected via DCP and DCP is preferred,
     /// otherwise returns MCP if available.
     pub fn select_protocol(&self) -> Option<Protocol> {
@@ -990,7 +995,7 @@ impl DcpClient {
     }
 
     /// Invoke a tool using the best available protocol
-    /// 
+    ///
     /// Automatically selects DCP or MCP based on connection state and preferences.
     pub fn invoke_tool_auto(&self, tool_id: u32, args: &[u8]) -> Result<InvocationResult> {
         match self.select_protocol() {
@@ -1000,9 +1005,11 @@ impl DcpClient {
             }
             Some(Protocol::Mcp) => {
                 // Convert to MCP format and invoke
-                let tool = self.tools.get(&tool_id)
+                let tool = self
+                    .tools
+                    .get(&tool_id)
                     .ok_or_else(|| DrivenError::Config(format!("Tool {} not found", tool_id)))?;
-                
+
                 let request = serde_json::json!({
                     "jsonrpc": "2.0",
                     "method": "tools/call",
@@ -1013,7 +1020,7 @@ impl DcpClient {
                     },
                     "id": 1
                 });
-                
+
                 let response = self.handle_mcp_request(&request.to_string())?;
                 Ok(InvocationResult::Mcp(response))
             }
@@ -1086,7 +1093,13 @@ impl DcpClient {
     }
 
     /// Register a tool
-    pub fn register_tool(&mut self, name: &str, description: &str, schema_hash: [u8; 32], capabilities: u64) -> u32 {
+    pub fn register_tool(
+        &mut self,
+        name: &str,
+        description: &str,
+        schema_hash: [u8; 32],
+        capabilities: u64,
+    ) -> u32 {
         let id = self.next_tool_id;
         self.next_tool_id += 1;
 
@@ -1133,14 +1146,18 @@ impl DcpClient {
 
         // Create tool invocation
         let invocation = ToolInvocation::new(tool_id, 0, 0, args.len() as u32);
-        
+
         // Build payload: invocation header + args
         let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args.len());
         payload.extend_from_slice(invocation.as_bytes());
         payload.extend_from_slice(args);
 
         // Create BME message
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         let message = DcpMessage::new(MessageType::Tool, flags, payload);
 
         // Encode the message
@@ -1153,7 +1170,11 @@ impl DcpClient {
 
     /// Encode a DCP message with BME envelope
     pub fn encode_message(&self, message_type: MessageType, payload: &[u8]) -> Vec<u8> {
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         let message = DcpMessage::new(message_type, flags, payload.to_vec());
         message.encode()
     }
@@ -1170,32 +1191,48 @@ impl DcpClient {
         }
 
         let invocation = ToolInvocation::new(tool_id, 0, 0, args.len() as u32);
-        
+
         let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args.len());
         payload.extend_from_slice(invocation.as_bytes());
         payload.extend_from_slice(args);
 
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         Ok(DcpMessage::new(MessageType::Tool, flags, payload))
     }
 
     /// Create a resource request message
     pub fn create_resource_message(&self, resource_uri: &str) -> DcpMessage {
         let payload = resource_uri.as_bytes().to_vec();
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         DcpMessage::new(MessageType::Resource, flags, payload)
     }
 
     /// Create a prompt message
     pub fn create_prompt_message(&self, prompt: &str) -> DcpMessage {
         let payload = prompt.as_bytes().to_vec();
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         DcpMessage::new(MessageType::Prompt, flags, payload)
     }
 
     /// Create a response message
     pub fn create_response_message(&self, response: &[u8]) -> DcpMessage {
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         DcpMessage::new(MessageType::Response, flags, response.to_vec())
     }
 
@@ -1237,14 +1274,18 @@ impl DcpClient {
         }
 
         let (invocation, args_data) = builder.build_with_data();
-        
+
         // Build payload: invocation header + args
         let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args_data.len());
         payload.extend_from_slice(invocation.as_bytes());
         payload.extend_from_slice(&args_data);
 
         // Create BME message
-        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let flags = if self.signer.is_some() {
+            Flags::SIGNED
+        } else {
+            0
+        };
         let message = DcpMessage::new(MessageType::Tool, flags, payload);
 
         // Encode and return
@@ -1254,14 +1295,12 @@ impl DcpClient {
     /// Parse a tool invocation from a received message
     pub fn parse_tool_invocation<'a>(&self, message: &'a DcpMessage) -> Result<ZctiReader<'a>> {
         if message.message_type != MessageType::Tool {
-            return Err(DrivenError::InvalidBinary(
-                "Message is not a tool invocation".to_string()
-            ));
+            return Err(DrivenError::InvalidBinary("Message is not a tool invocation".to_string()));
         }
 
         if message.payload.len() < ToolInvocation::SIZE {
             return Err(DrivenError::InvalidBinary(
-                "Payload too small for tool invocation".to_string()
+                "Payload too small for tool invocation".to_string(),
             ));
         }
 
@@ -1295,26 +1334,27 @@ impl DcpClient {
     }
 
     /// Handle an MCP JSON-RPC request and return a JSON-RPC response
-    /// 
+    ///
     /// This provides seamless fallback to MCP when DCP is unavailable.
     pub fn handle_mcp_request(&self, json: &str) -> Result<String> {
-        let adapter = self.mcp_adapter.as_ref()
+        let adapter = self
+            .mcp_adapter
+            .as_ref()
             .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
 
         // Parse the request
-        let request = adapter.parse_request(json)
+        let request = adapter
+            .parse_request(json)
             .map_err(|e| DrivenError::Parse(format!("Invalid JSON-RPC request: {:?}", e)))?;
 
         // Handle based on method
         match request.method.as_str() {
-            "initialize" => {
-                adapter.handle_initialize(&request)
-                    .map_err(|e| DrivenError::Format(format!("Failed to handle initialize: {:?}", e)))
-            }
-            "tools/list" => {
-                adapter.handle_tools_list(&request)
-                    .map_err(|e| DrivenError::Format(format!("Failed to handle tools/list: {:?}", e)))
-            }
+            "initialize" => adapter
+                .handle_initialize(&request)
+                .map_err(|e| DrivenError::Format(format!("Failed to handle initialize: {:?}", e))),
+            "tools/list" => adapter
+                .handle_tools_list(&request)
+                .map_err(|e| DrivenError::Format(format!("Failed to handle tools/list: {:?}", e))),
             "tools/call" => {
                 // For tools/call, we need to handle it ourselves since we don't have a router
                 self.handle_mcp_tools_call(&request)
@@ -1322,18 +1362,21 @@ impl DcpClient {
             "resources/list" => {
                 // Return empty resources list
                 let result = serde_json::json!({ "resources": [] });
-                adapter.format_success_response(request.id, result)
+                adapter
+                    .format_success_response(request.id, result)
                     .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
             }
             "prompts/list" => {
                 // Return empty prompts list
                 let result = serde_json::json!({ "prompts": [] });
-                adapter.format_success_response(request.id, result)
+                adapter
+                    .format_success_response(request.id, result)
                     .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
             }
             _ => {
                 // Unknown method
-                adapter.format_error_response(request.id, JsonRpcError::method_not_found())
+                adapter
+                    .format_error_response(request.id, JsonRpcError::method_not_found())
                     .map_err(|e| DrivenError::Format(format!("Failed to format error: {:?}", e)))
             }
         }
@@ -1341,29 +1384,37 @@ impl DcpClient {
 
     /// Handle an MCP tools/call request
     fn handle_mcp_tools_call(&self, request: &JsonRpcRequest) -> Result<String> {
-        let adapter = self.mcp_adapter.as_ref()
+        let adapter = self
+            .mcp_adapter
+            .as_ref()
             .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
 
         // Extract tool name and arguments from params
-        let params = request.params.as_ref()
+        let params = request
+            .params
+            .as_ref()
             .ok_or_else(|| DrivenError::Parse("Missing params".to_string()))?;
 
-        let tool_name = params.get("name")
+        let tool_name = params
+            .get("name")
             .and_then(|v| v.as_str())
             .ok_or_else(|| DrivenError::Parse("Missing tool name".to_string()))?;
 
         let arguments = params.get("arguments").cloned();
 
         // Resolve tool name to ID
-        let tool_id = adapter.resolve_tool_name(tool_name)
+        let tool_id = adapter
+            .resolve_tool_name(tool_name)
             .ok_or_else(|| DrivenError::Config(format!("Unknown tool: {}", tool_name)))?;
 
         // Check if tool exists in our registry
         if !self.tools.contains_key(&(tool_id as u32)) {
-            return adapter.format_error_response(
-                request.id.clone(),
-                JsonRpcError::new(-32602, format!("Tool not found: {}", tool_name)),
-            ).map_err(|e| DrivenError::Format(format!("Failed to format error: {:?}", e)));
+            return adapter
+                .format_error_response(
+                    request.id.clone(),
+                    JsonRpcError::new(-32602, format!("Tool not found: {}", tool_name)),
+                )
+                .map_err(|e| DrivenError::Format(format!("Failed to format error: {:?}", e)));
         }
 
         // Translate params to bytes
@@ -1378,7 +1429,8 @@ impl DcpClient {
             }]
         });
 
-        adapter.format_success_response(request.id.clone(), response_result)
+        adapter
+            .format_success_response(request.id.clone(), response_result)
             .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
     }
 
@@ -1395,16 +1447,16 @@ impl DcpClient {
                 let result: serde_json::Value = serde_json::from_slice(&message.payload)
                     .unwrap_or_else(|_| {
                         serde_json::Value::String(
-                            String::from_utf8_lossy(&message.payload).to_string()
+                            String::from_utf8_lossy(&message.payload).to_string(),
                         )
                     });
-                
+
                 let response = serde_json::json!({
                     "jsonrpc": "2.0",
                     "result": result,
                     "id": null
                 });
-                
+
                 serde_json::to_string(&response)
                     .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))
             }
@@ -1418,7 +1470,7 @@ impl DcpClient {
                 } else {
                     (-32000, "Unknown error".to_string())
                 };
-                
+
                 let response = serde_json::json!({
                     "jsonrpc": "2.0",
                     "error": {
@@ -1427,7 +1479,7 @@ impl DcpClient {
                     },
                     "id": null
                 });
-                
+
                 serde_json::to_string(&response)
                     .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))
             }
@@ -1440,10 +1492,13 @@ impl DcpClient {
 
     /// Convert an MCP JSON-RPC request to DCP message
     pub fn mcp_to_dcp(&self, json: &str) -> Result<DcpMessage> {
-        let adapter = self.mcp_adapter.as_ref()
+        let adapter = self
+            .mcp_adapter
+            .as_ref()
             .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
 
-        let request = adapter.parse_request(json)
+        let request = adapter
+            .parse_request(json)
             .map_err(|e| DrivenError::Parse(format!("Invalid JSON-RPC: {:?}", e)))?;
 
         // Determine message type based on method
@@ -1477,10 +1532,9 @@ impl DcpClient {
         if let Some(ref adapter) = self.mcp_adapter {
             // For now, return a method not found error since we don't have a router
             // In a full implementation, this would route to the appropriate handler
-            let response = adapter.format_error_response(
-                RequestId::Null,
-                JsonRpcError::method_not_found(),
-            ).map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))?;
+            let response = adapter
+                .format_error_response(RequestId::Null, JsonRpcError::method_not_found())
+                .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))?;
             Ok(response)
         } else {
             Err(DrivenError::Config("MCP adapter not available".to_string()))
@@ -1489,10 +1543,14 @@ impl DcpClient {
 
     /// Create a signed tool definition
     pub fn sign_tool_def(&self, tool_id: u32) -> Result<dcp::binary::SignedToolDef> {
-        let signer = self.signer.as_ref()
+        let signer = self
+            .signer
+            .as_ref()
             .ok_or_else(|| DrivenError::Security("Signing not enabled".to_string()))?;
 
-        let tool = self.tools.get(&tool_id)
+        let tool = self
+            .tools
+            .get(&tool_id)
             .ok_or_else(|| DrivenError::Config(format!("Tool {} not found", tool_id)))?;
 
         Ok(signer.sign_tool_def(tool_id, tool.schema_hash, tool.capabilities))
@@ -1505,11 +1563,19 @@ impl DcpClient {
     }
 
     /// Sign a tool invocation
-    /// 
+    ///
     /// Creates a signed invocation that can be verified by the server.
     /// Requires signing to be enabled.
-    pub fn sign_invocation(&self, tool_id: u32, nonce: u64, timestamp: u64, args: &[u8]) -> Result<SignedInvocation> {
-        let signer = self.signer.as_ref()
+    pub fn sign_invocation(
+        &self,
+        tool_id: u32,
+        nonce: u64,
+        timestamp: u64,
+        args: &[u8],
+    ) -> Result<SignedInvocation> {
+        let signer = self
+            .signer
+            .as_ref()
             .ok_or_else(|| DrivenError::Security("Signing not enabled".to_string()))?;
 
         if !self.tools.contains_key(&tool_id) {
@@ -1520,7 +1586,7 @@ impl DcpClient {
     }
 
     /// Verify a signed invocation
-    /// 
+    ///
     /// Verifies that the invocation was signed by the holder of the given public key.
     pub fn verify_invocation(&self, inv: &SignedInvocation, public_key: &[u8; 32]) -> Result<()> {
         Verifier::verify_invocation(inv, public_key)
@@ -1540,12 +1606,13 @@ impl DcpClient {
     // ==================== Capability Manifest Support ====================
 
     /// Parse a capability manifest from bytes
-    /// 
+    ///
     /// This is used when receiving a capability manifest from a remote server
     /// during capability negotiation.
     pub fn parse_capability_manifest(bytes: &[u8]) -> Result<&CapabilityManifest> {
-        CapabilityManifest::from_bytes(bytes)
-            .map_err(|e| DrivenError::InvalidBinary(format!("Failed to parse capability manifest: {:?}", e)))
+        CapabilityManifest::from_bytes(bytes).map_err(|e| {
+            DrivenError::InvalidBinary(format!("Failed to parse capability manifest: {:?}", e))
+        })
     }
 
     /// Serialize the current capability manifest to bytes
@@ -1599,13 +1666,14 @@ impl DcpClient {
     }
 
     /// Enforce that a tool is available before invocation
-    /// 
+    ///
     /// Returns an error if the tool is not registered in the capability manifest.
     pub fn enforce_tool(&self, tool_id: u32) -> Result<()> {
         if tool_id >= CapabilityManifest::MAX_TOOLS as u32 {
             return Err(DrivenError::Config(format!(
                 "Tool ID {} exceeds maximum ({})",
-                tool_id, CapabilityManifest::MAX_TOOLS
+                tool_id,
+                CapabilityManifest::MAX_TOOLS
             )));
         }
         if !self.capabilities.has_tool(tool_id as u16) {
@@ -1618,7 +1686,7 @@ impl DcpClient {
     }
 
     /// Enforce that a resource is available before access
-    /// 
+    ///
     /// Returns an error if the resource is not registered in the capability manifest.
     pub fn enforce_resource(&self, resource_id: u16) -> Result<()> {
         if !self.capabilities.has_resource(resource_id) {
@@ -1631,7 +1699,7 @@ impl DcpClient {
     }
 
     /// Enforce that a prompt is available before use
-    /// 
+    ///
     /// Returns an error if the prompt is not registered in the capability manifest.
     pub fn enforce_prompt(&self, prompt_id: u16) -> Result<()> {
         if !self.capabilities.has_prompt(prompt_id) {
@@ -1644,10 +1712,13 @@ impl DcpClient {
     }
 
     /// Negotiate capabilities with a remote server
-    /// 
+    ///
     /// Takes the server's capability manifest and computes the intersection,
     /// updating the local capabilities to only include mutually supported features.
-    pub fn negotiate_capabilities(&mut self, server_manifest: &CapabilityManifest) -> CapabilityManifest {
+    pub fn negotiate_capabilities(
+        &mut self,
+        server_manifest: &CapabilityManifest,
+    ) -> CapabilityManifest {
         let negotiated = self.capabilities.intersect(server_manifest);
         self.capabilities = negotiated.clone();
         negotiated
@@ -1705,7 +1776,11 @@ impl DcpClient {
 }
 
 /// Create a Binary Message Envelope
-pub fn create_envelope(message_type: MessageType, flags: u8, payload_len: u32) -> BinaryMessageEnvelope {
+pub fn create_envelope(
+    message_type: MessageType,
+    flags: u8,
+    payload_len: u32,
+) -> BinaryMessageEnvelope {
     BinaryMessageEnvelope::new(message_type, flags, payload_len)
 }
 
@@ -1748,12 +1823,7 @@ mod tests {
     fn test_tool_registration() {
         let mut client = DcpClient::with_defaults();
 
-        let tool_id = client.register_tool(
-            "test_tool",
-            "A test tool",
-            [0xAB; 32],
-            0x1234,
-        );
+        let tool_id = client.register_tool("test_tool", "A test tool", [0xAB; 32], 0x1234);
 
         assert_eq!(tool_id, 1);
         assert!(client.get_tool(tool_id).is_some());
@@ -1769,12 +1839,7 @@ mod tests {
         let mut client = DcpClient::with_defaults();
         client.enable_signing([42u8; 32]);
 
-        let tool_id = client.register_tool(
-            "signed_tool",
-            "A signed tool",
-            [0xCD; 32],
-            0x5678,
-        );
+        let tool_id = client.register_tool("signed_tool", "A signed tool", [0xCD; 32], 0x5678);
 
         let signed_def = client.sign_tool_def(tool_id).unwrap();
         assert!(client.verify_tool_def(&signed_def).is_ok());
@@ -1789,7 +1854,7 @@ mod tests {
         let args = b"test arguments";
 
         let signed_inv = client.sign_invocation(tool_id, 12345, 1234567890, args).unwrap();
-        
+
         let public_key = client.public_key().unwrap();
         assert!(client.verify_invocation(&signed_inv, &public_key).is_ok());
         assert!(client.verify_args_hash(&signed_inv, args));
@@ -1869,15 +1934,15 @@ mod tests {
     #[test]
     fn test_protocol_preference() {
         let mut client = DcpClient::with_defaults();
-        
+
         // Default should prefer DCP
         assert!(client.prefer_dcp());
         assert!(client.is_dcp_enabled());
-        
+
         // Disable DCP preference
         client.set_prefer_dcp(false);
         assert!(!client.prefer_dcp());
-        
+
         // Re-enable
         client.set_prefer_dcp(true);
         assert!(client.prefer_dcp());
@@ -1886,13 +1951,13 @@ mod tests {
     #[test]
     fn test_enable_disable_dcp() {
         let mut client = DcpClient::with_defaults();
-        
+
         assert!(client.is_dcp_enabled());
-        
+
         client.disable_dcp();
         assert!(!client.is_dcp_enabled());
         assert!(!client.prefer_dcp()); // prefer_dcp requires enabled
-        
+
         client.enable_dcp();
         assert!(client.is_dcp_enabled());
     }
@@ -1900,10 +1965,10 @@ mod tests {
     #[test]
     fn test_current_protocol() {
         let mut client = DcpClient::with_defaults();
-        
+
         // Not connected yet
         assert!(client.current_protocol().is_none());
-        
+
         // Connect (falls back to MCP)
         client.connect("tcp://localhost:9000").unwrap();
         assert_eq!(client.current_protocol(), Some(Protocol::Mcp));
@@ -1912,13 +1977,13 @@ mod tests {
     #[test]
     fn test_select_protocol() {
         let mut client = DcpClient::with_defaults();
-        
+
         // Not connected - no protocol available
         assert!(client.select_protocol().is_none());
-        
+
         // Connect (falls back to MCP)
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         // Should select MCP since that's what we're connected with
         assert_eq!(client.select_protocol(), Some(Protocol::Mcp));
     }
@@ -1926,9 +1991,9 @@ mod tests {
     #[test]
     fn test_is_mcp_connected() {
         let mut client = DcpClient::with_defaults();
-        
+
         assert!(!client.is_mcp_connected());
-        
+
         client.connect("tcp://localhost:9000").unwrap();
         assert!(client.is_mcp_connected());
         assert!(!client.is_dcp_connected());
@@ -1938,13 +2003,13 @@ mod tests {
     fn test_invoke_tool_auto() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
         client.register_tool_mcp("test_tool", tool_id);
-        
+
         let args = b"{}";
         let result = client.invoke_tool_auto(tool_id, args);
-        
+
         // Should succeed and return MCP result (since we're connected via MCP)
         assert!(result.is_ok());
         let result = result.unwrap();
@@ -1958,7 +2023,7 @@ mod tests {
         assert!(!dcp_result.is_mcp());
         assert_eq!(dcp_result.as_dcp(), Some(&[1, 2, 3][..]));
         assert!(dcp_result.as_mcp().is_none());
-        
+
         let mcp_result = InvocationResult::Mcp("{}".to_string());
         assert!(!mcp_result.is_dcp());
         assert!(mcp_result.is_mcp());
@@ -1972,7 +2037,7 @@ mod tests {
     fn test_dcp_message_tool() {
         let payload = vec![1, 2, 3, 4, 5];
         let message = DcpMessage::tool(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Tool);
         assert_eq!(message.flags, 0);
         assert_eq!(message.payload, payload);
@@ -1985,7 +2050,7 @@ mod tests {
     fn test_dcp_message_resource() {
         let payload = b"resource://test".to_vec();
         let message = DcpMessage::resource(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Resource);
         assert_eq!(message.payload, payload);
     }
@@ -1994,7 +2059,7 @@ mod tests {
     fn test_dcp_message_prompt() {
         let payload = b"Hello, AI!".to_vec();
         let message = DcpMessage::prompt(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Prompt);
         assert_eq!(message.payload, payload);
     }
@@ -2003,7 +2068,7 @@ mod tests {
     fn test_dcp_message_response() {
         let payload = b"Response data".to_vec();
         let message = DcpMessage::response(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Response);
         assert_eq!(message.payload, payload);
     }
@@ -2012,7 +2077,7 @@ mod tests {
     fn test_dcp_message_error() {
         let payload = b"Error occurred".to_vec();
         let message = DcpMessage::error(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Error);
         assert_eq!(message.payload, payload);
     }
@@ -2021,7 +2086,7 @@ mod tests {
     fn test_dcp_message_stream() {
         let payload = b"Streaming data".to_vec();
         let message = DcpMessage::stream(payload.clone());
-        
+
         assert_eq!(message.message_type, MessageType::Stream);
         assert!(message.is_streaming());
         assert_eq!(message.payload, payload);
@@ -2029,11 +2094,8 @@ mod tests {
 
     #[test]
     fn test_dcp_message_flags() {
-        let message = DcpMessage::tool(vec![])
-            .with_streaming()
-            .with_compressed()
-            .with_signed();
-        
+        let message = DcpMessage::tool(vec![]).with_streaming().with_compressed().with_signed();
+
         assert!(message.is_streaming());
         assert!(message.is_compressed());
         assert!(message.is_signed());
@@ -2095,12 +2157,12 @@ mod tests {
     #[test]
     fn test_stream_assembler_single_chunk() {
         let mut assembler = StreamAssembler::new();
-        
+
         let chunk = StreamChunk::new(0, ChunkFlags::FIRST | ChunkFlags::LAST, 5);
         let payload = vec![1, 2, 3, 4, 5];
-        
+
         assembler.add_chunk(chunk.as_bytes(), &payload).unwrap();
-        
+
         assert!(assembler.is_complete());
         assert!(!assembler.has_error());
         assert_eq!(assembler.data(), Some(payload.as_slice()));
@@ -2110,22 +2172,22 @@ mod tests {
     #[test]
     fn test_stream_assembler_multiple_chunks() {
         let mut assembler = StreamAssembler::new();
-        
+
         // First chunk
         let chunk1 = StreamChunk::first(0, 3);
         assembler.add_chunk(chunk1.as_bytes(), &[1, 2, 3]).unwrap();
         assert!(!assembler.is_complete());
-        
+
         // Continuation chunk
         let chunk2 = StreamChunk::continuation(1, 3);
         assembler.add_chunk(chunk2.as_bytes(), &[4, 5, 6]).unwrap();
         assert!(!assembler.is_complete());
-        
+
         // Last chunk
         let chunk3 = StreamChunk::last(2, 2);
         assembler.add_chunk(chunk3.as_bytes(), &[7, 8]).unwrap();
         assert!(assembler.is_complete());
-        
+
         assert_eq!(assembler.data(), Some(&[1, 2, 3, 4, 5, 6, 7, 8][..]));
         assert_eq!(assembler.chunk_count(), 3);
     }
@@ -2133,10 +2195,10 @@ mod tests {
     #[test]
     fn test_stream_assembler_out_of_order() {
         let mut assembler = StreamAssembler::new();
-        
+
         let chunk1 = StreamChunk::first(0, 3);
         assembler.add_chunk(chunk1.as_bytes(), &[1, 2, 3]).unwrap();
-        
+
         // Try to add chunk with wrong sequence
         let chunk_wrong = StreamChunk::continuation(5, 3);
         let result = assembler.add_chunk(chunk_wrong.as_bytes(), &[4, 5, 6]);
@@ -2146,10 +2208,10 @@ mod tests {
     #[test]
     fn test_stream_assembler_error_chunk() {
         let mut assembler = StreamAssembler::new();
-        
+
         let chunk = StreamChunk::error(0, 0);
         let result = assembler.add_chunk(chunk.as_bytes(), &[]);
-        
+
         assert!(result.is_err());
         assert!(assembler.has_error());
         assert!(assembler.is_complete());
@@ -2159,10 +2221,10 @@ mod tests {
     #[test]
     fn test_stream_assembler_take_data() {
         let mut assembler = StreamAssembler::new();
-        
+
         let chunk = StreamChunk::new(0, ChunkFlags::FIRST | ChunkFlags::LAST, 3);
         assembler.add_chunk(chunk.as_bytes(), &[1, 2, 3]).unwrap();
-        
+
         let data = assembler.take_data();
         assert_eq!(data, Some(vec![1, 2, 3]));
     }
@@ -2173,9 +2235,9 @@ mod tests {
     fn test_stream_builder_single_chunk() {
         let mut builder = StreamBuilder::new(100);
         let data = vec![1, 2, 3, 4, 5];
-        
+
         let chunks = builder.build_chunks(&data);
-        
+
         assert_eq!(chunks.len(), 1);
         let (chunk, payload) = &chunks[0];
         assert!(chunk.is_first());
@@ -2187,21 +2249,21 @@ mod tests {
     fn test_stream_builder_multiple_chunks() {
         let mut builder = StreamBuilder::new(3);
         let data = vec![1, 2, 3, 4, 5, 6, 7, 8];
-        
+
         let chunks = builder.build_chunks(&data);
-        
+
         assert_eq!(chunks.len(), 3);
-        
+
         // First chunk
         assert!(chunks[0].0.is_first());
         assert!(!chunks[0].0.is_last());
         assert_eq!(chunks[0].1, vec![1, 2, 3]);
-        
+
         // Middle chunk
         assert!(chunks[1].0.is_continuation());
         assert!(!chunks[1].0.is_last());
         assert_eq!(chunks[1].1, vec![4, 5, 6]);
-        
+
         // Last chunk
         assert!(!chunks[2].0.is_first());
         assert!(chunks[2].0.is_last());
@@ -2211,10 +2273,10 @@ mod tests {
     #[test]
     fn test_stream_builder_reset() {
         let mut builder = StreamBuilder::new(10);
-        
+
         let _ = builder.build_chunks(&[1, 2, 3]);
         builder.reset();
-        
+
         let chunks = builder.build_chunks(&[4, 5, 6]);
         // Copy sequence from packed struct
         let sequence = chunks[0].0.sequence;
@@ -2225,14 +2287,14 @@ mod tests {
     fn test_stream_builder_assembler_roundtrip() {
         let mut builder = StreamBuilder::new(5);
         let original_data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-        
+
         let chunks = builder.build_chunks(&original_data);
-        
+
         let mut assembler = StreamAssembler::new();
         for (chunk, payload) in chunks {
             assembler.add_chunk(chunk.as_bytes(), &payload).unwrap();
         }
-        
+
         assert!(assembler.is_complete());
         assert_eq!(assembler.take_data(), Some(original_data));
     }
@@ -2243,12 +2305,12 @@ mod tests {
     fn test_client_create_tool_message() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("test", "Test tool", [0; 32], 0);
         let args = vec![1, 2, 3, 4];
-        
+
         let message = client.create_tool_message(tool_id, &args).unwrap();
-        
+
         assert_eq!(message.message_type, MessageType::Tool);
         assert!(message.payload.len() >= ToolInvocation::SIZE + args.len());
     }
@@ -2257,7 +2319,7 @@ mod tests {
     fn test_client_create_resource_message() {
         let client = DcpClient::with_defaults();
         let message = client.create_resource_message("file:///test.txt");
-        
+
         assert_eq!(message.message_type, MessageType::Resource);
         assert_eq!(message.payload, b"file:///test.txt");
     }
@@ -2266,7 +2328,7 @@ mod tests {
     fn test_client_create_prompt_message() {
         let client = DcpClient::with_defaults();
         let message = client.create_prompt_message("Hello, AI!");
-        
+
         assert_eq!(message.message_type, MessageType::Prompt);
         assert_eq!(message.payload, b"Hello, AI!");
     }
@@ -2275,7 +2337,7 @@ mod tests {
     fn test_client_create_error_message() {
         let client = DcpClient::with_defaults();
         let message = client.create_error_message(404, "Not found");
-        
+
         assert_eq!(message.message_type, MessageType::Error);
         // First 4 bytes are error code
         assert_eq!(&message.payload[0..4], &404u32.to_le_bytes());
@@ -2285,11 +2347,11 @@ mod tests {
     #[test]
     fn test_client_encode_decode_message() {
         let client = DcpClient::with_defaults();
-        
+
         let payload = b"test payload".to_vec();
         let encoded = client.encode_message(MessageType::Response, &payload);
         let decoded = client.decode_message(&encoded).unwrap();
-        
+
         assert_eq!(decoded.message_type, MessageType::Response);
         assert_eq!(decoded.payload, payload);
     }
@@ -2297,10 +2359,10 @@ mod tests {
     #[test]
     fn test_client_stream_builder_assembler() {
         let client = DcpClient::with_defaults();
-        
+
         let mut builder = client.create_stream_builder(10);
         let assembler = client.create_stream_assembler();
-        
+
         // Verify they work
         let chunks = builder.build_chunks(&[1, 2, 3]);
         assert_eq!(chunks.len(), 1);
@@ -2311,13 +2373,10 @@ mod tests {
 
     #[test]
     fn test_zcti_builder_basic() {
-        let builder = ZctiBuilder::new(42)
-            .add_bool(true)
-            .add_i32(123)
-            .add_string("hello");
-        
+        let builder = ZctiBuilder::new(42).add_bool(true).add_i32(123).add_string("hello");
+
         assert_eq!(builder.arg_count(), 3);
-        
+
         let (invocation, data) = builder.build_with_data();
         assert_eq!(invocation.tool_id, 42);
         assert_eq!(invocation.arg_count(), 3);
@@ -2334,24 +2393,21 @@ mod tests {
             .add_f64(3.14159)
             .add_string("test")
             .add_bytes(&[0xDE, 0xAD, 0xBE, 0xEF]);
-        
+
         assert_eq!(builder.arg_count(), 7);
     }
 
     #[test]
     fn test_zcti_reader_basic() {
-        let builder = ZctiBuilder::new(42)
-            .add_bool(true)
-            .add_i32(123)
-            .add_string("hello");
-        
+        let builder = ZctiBuilder::new(42).add_bool(true).add_i32(123).add_string("hello");
+
         let (invocation, data) = builder.build_with_data();
         let mut reader = ZctiReader::new(&invocation, &data);
-        
+
         assert_eq!(reader.tool_id(), 42);
         assert_eq!(reader.arg_count(), 3);
         assert!(reader.has_more());
-        
+
         assert_eq!(reader.read_bool().unwrap(), true);
         assert_eq!(reader.read_i32().unwrap(), 123);
         assert_eq!(reader.read_string().unwrap(), "hello");
@@ -2367,10 +2423,10 @@ mod tests {
             .add_f64(3.14159)
             .add_string("test")
             .add_bytes(&[0xDE, 0xAD, 0xBE, 0xEF]);
-        
+
         let (invocation, data) = builder.build_with_data();
         let mut reader = ZctiReader::new(&invocation, &data);
-        
+
         assert_eq!(reader.read_bool().unwrap(), false);
         assert_eq!(reader.read_i32().unwrap(), -42);
         assert_eq!(reader.read_i64().unwrap(), i64::MAX);
@@ -2386,10 +2442,10 @@ mod tests {
             .add_i32(123)
             .add_string("skip me")
             .add_i64(456);
-        
+
         let (invocation, data) = builder.build_with_data();
         let mut reader = ZctiReader::new(&invocation, &data);
-        
+
         reader.skip().unwrap(); // Skip bool
         reader.skip().unwrap(); // Skip i32
         reader.skip().unwrap(); // Skip string
@@ -2401,7 +2457,7 @@ mod tests {
         let builder = ZctiBuilder::new(1).add_bool(true);
         let (invocation, data) = builder.build_with_data();
         let mut reader = ZctiReader::new(&invocation, &data);
-        
+
         // Try to read as wrong type
         let result = reader.read_i32();
         assert!(result.is_err());
@@ -2410,15 +2466,15 @@ mod tests {
     #[test]
     fn test_shared_arg_buffer() {
         let mut buffer = SharedArgBuffer::new(1024);
-        
+
         let data1 = b"hello";
         let offset1 = buffer.write(data1).unwrap();
         assert_eq!(offset1, 0);
-        
+
         let data2 = b"world";
         let offset2 = buffer.write(data2).unwrap();
         assert_eq!(offset2, 5);
-        
+
         assert_eq!(buffer.read(offset1, 5).unwrap(), b"hello");
         assert_eq!(buffer.read(offset2, 5).unwrap(), b"world");
     }
@@ -2426,7 +2482,7 @@ mod tests {
     #[test]
     fn test_shared_arg_buffer_overflow() {
         let mut buffer = SharedArgBuffer::new(10);
-        
+
         let result = buffer.write(&[0u8; 20]);
         assert!(result.is_err());
     }
@@ -2434,10 +2490,10 @@ mod tests {
     #[test]
     fn test_shared_arg_buffer_reset() {
         let mut buffer = SharedArgBuffer::new(100);
-        
+
         buffer.write(b"test").unwrap();
         assert_eq!(buffer.offset(), 4);
-        
+
         buffer.reset();
         assert_eq!(buffer.offset(), 0);
     }
@@ -2446,19 +2502,17 @@ mod tests {
     fn test_client_zcti_integration() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
-        
-        let builder = client.create_zcti_builder(tool_id).unwrap()
-            .add_string("arg1")
-            .add_i32(42);
-        
+
+        let builder = client.create_zcti_builder(tool_id).unwrap().add_string("arg1").add_i32(42);
+
         let encoded = client.invoke_tool_zcti(builder).unwrap();
-        
+
         // Decode and verify
         let message = client.decode_message(&encoded).unwrap();
         assert_eq!(message.message_type, MessageType::Tool);
-        
+
         let mut reader = client.parse_tool_invocation(&message).unwrap();
         assert_eq!(reader.tool_id(), tool_id);
         assert_eq!(reader.read_string().unwrap(), "arg1");
@@ -2471,7 +2525,7 @@ mod tests {
     fn test_mcp_adapter_available() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         assert!(client.has_mcp_fallback());
         assert!(client.mcp_adapter().is_some());
     }
@@ -2480,10 +2534,10 @@ mod tests {
     fn test_mcp_register_tool() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("read_file", "Read a file", [0; 32], 0);
         client.register_tool_mcp("read_file", tool_id);
-        
+
         let adapter = client.mcp_adapter().unwrap();
         assert_eq!(adapter.resolve_tool_name("read_file"), Some(tool_id as u16));
     }
@@ -2492,10 +2546,10 @@ mod tests {
     fn test_mcp_handle_initialize() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"initialize","id":1}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("protocolVersion"));
         assert!(response.contains("capabilities"));
     }
@@ -2504,13 +2558,13 @@ mod tests {
     fn test_mcp_handle_tools_list() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("test_tool", "Test tool", [0; 32], 0);
         client.register_tool_mcp("test_tool", tool_id);
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"tools/list","id":2}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("tools"));
         assert!(response.contains("test_tool"));
     }
@@ -2519,13 +2573,13 @@ mod tests {
     fn test_mcp_handle_tools_call() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let tool_id = client.register_tool("echo", "Echo tool", [0; 32], 0);
         client.register_tool_mcp("echo", tool_id);
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"}},"id":3}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("content"));
         assert!(response.contains("echo"));
     }
@@ -2534,10 +2588,10 @@ mod tests {
     fn test_mcp_handle_unknown_method() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"unknown/method","id":4}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("error"));
         assert!(response.contains("-32601")); // Method not found
     }
@@ -2546,10 +2600,10 @@ mod tests {
     fn test_mcp_handle_resources_list() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"resources/list","id":5}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("resources"));
         assert!(response.contains("[]")); // Empty list
     }
@@ -2558,10 +2612,10 @@ mod tests {
     fn test_mcp_handle_prompts_list() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
+
         let request = r#"{"jsonrpc":"2.0","method":"prompts/list","id":6}"#;
         let response = client.handle_mcp_request(request).unwrap();
-        
+
         assert!(response.contains("prompts"));
         assert!(response.contains("[]")); // Empty list
     }
@@ -2569,10 +2623,10 @@ mod tests {
     #[test]
     fn test_dcp_to_mcp_response() {
         let client = DcpClient::with_defaults();
-        
+
         let payload = serde_json::to_vec(&serde_json::json!({"result": "success"})).unwrap();
         let message = DcpMessage::response(payload);
-        
+
         let mcp_json = client.dcp_to_mcp(&message).unwrap();
         assert!(mcp_json.contains("jsonrpc"));
         assert!(mcp_json.contains("result"));
@@ -2581,10 +2635,10 @@ mod tests {
     #[test]
     fn test_dcp_to_mcp_error() {
         let client = DcpClient::with_defaults();
-        
+
         let message = client.create_error_message(404, "Not found");
         let mcp_json = client.dcp_to_mcp(&message).unwrap();
-        
+
         assert!(mcp_json.contains("error"));
         assert!(mcp_json.contains("404"));
         assert!(mcp_json.contains("Not found"));
@@ -2594,10 +2648,11 @@ mod tests {
     fn test_mcp_to_dcp() {
         let mut client = DcpClient::with_defaults();
         client.connect("tcp://localhost:9000").unwrap();
-        
-        let mcp_request = r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"test"},"id":1}"#;
+
+        let mcp_request =
+            r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"test"},"id":1}"#;
         let dcp_message = client.mcp_to_dcp(mcp_request).unwrap();
-        
+
         assert_eq!(dcp_message.message_type, MessageType::Tool);
         assert!(!dcp_message.payload.is_empty());
     }
@@ -2637,10 +2692,9 @@ mod tests {
 
     /// Generate an arbitrary DcpMessage
     fn arb_dcp_message() -> impl Strategy<Value = DcpMessage> {
-        (arb_message_type(), arb_flags(), arb_payload())
-            .prop_map(|(message_type, flags, payload)| {
-                DcpMessage::new(message_type, flags, payload)
-            })
+        (arb_message_type(), arb_flags(), arb_payload()).prop_map(
+            |(message_type, flags, payload)| DcpMessage::new(message_type, flags, payload),
+        )
     }
 
     /// Generate arbitrary chunk size (reasonable range)
@@ -2752,17 +2806,17 @@ mod tests {
         #[test]
         fn prop_mcp_initialize_response_valid(id in 1i64..1000) {
             let request = format!(r#"{{"jsonrpc":"2.0","method":"initialize","id":{}}}"#, id);
-            
+
             let mut client = DcpClient::with_defaults();
             client.connect("tcp://localhost:9000").expect("Connection should succeed");
-            
+
             let response = client.handle_mcp_request(&request).expect("Should handle initialize");
-            
+
             // Verify response is valid JSON-RPC
             let parsed: serde_json::Value = serde_json::from_str(&response).expect("Should be valid JSON");
             prop_assert_eq!(parsed["jsonrpc"].as_str(), Some("2.0"));
             prop_assert!(parsed.get("result").is_some() || parsed.get("error").is_some());
-            
+
             // If success, verify capabilities
             if let Some(result) = parsed.get("result") {
                 prop_assert!(result.get("capabilities").is_some());
@@ -2778,19 +2832,19 @@ mod tests {
         ) {
             let mut client = DcpClient::with_defaults();
             client.connect("tcp://localhost:9000").expect("Connection should succeed");
-            
+
             // Register tools
             for name in &tool_names {
                 let tool_id = client.register_tool(name, "Test tool", [0; 32], 0);
                 client.register_tool_mcp(name, tool_id);
             }
-            
+
             let request = r#"{"jsonrpc":"2.0","method":"tools/list","id":1}"#;
             let response = client.handle_mcp_request(request).expect("Should handle tools/list");
-            
+
             let parsed: serde_json::Value = serde_json::from_str(&response).expect("Should be valid JSON");
             let tools = parsed["result"]["tools"].as_array().expect("Should have tools array");
-            
+
             // Verify all registered tools are in the response
             for name in &tool_names {
                 let found = tools.iter().any(|t| t["name"].as_str() == Some(name.as_str()));
@@ -3090,12 +3144,12 @@ mod tests {
 
         // After negotiation, only common capabilities remain
         assert!(!negotiated.has_tool(1)); // Only client had this
-        assert!(negotiated.has_tool(2));  // Both had this
-        assert!(negotiated.has_tool(3));  // Both had this
+        assert!(negotiated.has_tool(2)); // Both had this
+        assert!(negotiated.has_tool(3)); // Both had this
         assert!(!negotiated.has_tool(4)); // Only server had this
 
         assert!(!negotiated.has_resource(1)); // Only client had this
-        assert!(negotiated.has_resource(2));  // Both had this
+        assert!(negotiated.has_resource(2)); // Both had this
         assert!(!negotiated.has_resource(3)); // Only server had this
     }
 
@@ -3137,4 +3191,3 @@ mod tests {
         assert_eq!(prompt_ids, vec![5]);
     }
 }
-

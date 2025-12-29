@@ -43,7 +43,6 @@ struct PipelineState {
     override_order: Option<Vec<String>>,
 }
 
-
 #[cfg(not(test))]
 fn get_pipeline_state() -> Arc<RwLock<PipelineState>> {
     PIPELINE_STATE

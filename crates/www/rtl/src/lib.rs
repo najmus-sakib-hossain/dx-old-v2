@@ -112,9 +112,10 @@ impl CSSFlipper {
         // Simple property flipping (in production, would use CSS parser)
         for line in ltr_css.lines() {
             if let Some((prop, val)) = Self::parse_css_line(line)
-                && let Some((flipped_prop, flipped_val)) = Self::flip_property(&prop, &val) {
-                    rtl_css.push_str(&format!("  {}: {};\n", flipped_prop, flipped_val));
-                }
+                && let Some((flipped_prop, flipped_val)) = Self::flip_property(&prop, &val)
+            {
+                rtl_css.push_str(&format!("  {}: {};\n", flipped_prop, flipped_val));
+            }
         }
 
         rtl_css.push_str("}\n");

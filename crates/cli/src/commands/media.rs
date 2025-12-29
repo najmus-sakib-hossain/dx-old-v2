@@ -250,30 +250,39 @@ struct ErrorResponse {
 impl MediaCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            MediaCommands::Search { query, media_type, provider, limit, format } => {
-                search_media(&query, media_type, provider.as_deref(), limit, &format).await
-            }
+            MediaCommands::Search {
+                query,
+                media_type,
+                provider,
+                limit,
+                format,
+            } => search_media(&query, media_type, provider.as_deref(), limit, &format).await,
             MediaCommands::Download { asset_id, output } => {
                 download_media(&asset_id, &output).await
             }
-            MediaCommands::Providers { format } => {
-                list_providers(&format).await
-            }
-            MediaCommands::Tools { media_type, format } => {
-                list_tools(media_type, &format).await
-            }
-            MediaCommands::Samples { count, format } => {
-                get_samples(count, &format).await
-            }
-            MediaCommands::Process { tool, input, output, args } => {
-                process_media(&tool, &input, output.as_ref(), &args).await
-            }
-            MediaCommands::Scrape { url, media_type, depth, limit, format } => {
-                scrape_media(&url, media_type, depth, limit, &format).await
-            }
-            MediaCommands::Reference { asset_url, alt, ref_type, framework, format } => {
-                generate_reference(&asset_url, &alt, &ref_type, &framework, &format).await
-            }
+            MediaCommands::Providers { format } => list_providers(&format).await,
+            MediaCommands::Tools { media_type, format } => list_tools(media_type, &format).await,
+            MediaCommands::Samples { count, format } => get_samples(count, &format).await,
+            MediaCommands::Process {
+                tool,
+                input,
+                output,
+                args,
+            } => process_media(&tool, &input, output.as_ref(), &args).await,
+            MediaCommands::Scrape {
+                url,
+                media_type,
+                depth,
+                limit,
+                format,
+            } => scrape_media(&url, media_type, depth, limit, &format).await,
+            MediaCommands::Reference {
+                asset_url,
+                alt,
+                ref_type,
+                framework,
+                format,
+            } => generate_reference(&asset_url, &alt, &ref_type, &framework, &format).await,
         }
     }
 }
@@ -285,8 +294,7 @@ async fn search_media(
     limit: usize,
     format: &OutputFormat,
 ) -> Result<()> {
-    let dx = dx_media::DxMedia::new()
-        .context("Failed to initialize media engine")?;
+    let dx = dx_media::DxMedia::new().context("Failed to initialize media engine")?;
 
     println!("{} Searching for media...", style("⚙").cyan());
 
@@ -300,13 +308,14 @@ async fn search_media(
         search_builder = search_builder.provider(p);
     }
 
-    let results = search_builder.execute().await
-        .context("Media search failed")?;
+    let results = search_builder.execute().await.context("Media search failed")?;
 
     match format {
         OutputFormat::Json => {
-            let json_results: Vec<MediaResult> = results.assets.iter().map(|asset| {
-                MediaResult {
+            let json_results: Vec<MediaResult> = results
+                .assets
+                .iter()
+                .map(|asset| MediaResult {
                     id: asset.id.clone(),
                     name: asset.title.clone().unwrap_or_else(|| asset.id.clone()),
                     provider: asset.provider.clone(),
@@ -316,8 +325,8 @@ async fn search_media(
                     license: asset.license.as_ref().map(|l| l.name.clone()),
                     width: asset.width,
                     height: asset.height,
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = MediaSearchResult {
                 success: true,
@@ -328,13 +337,15 @@ async fn search_media(
         }
         OutputFormat::Table => {
             println!();
-            println!("{} Found {} media assets matching \"{}\"", 
-                style("🔍").cyan(), 
-                results.assets.len(), 
+            println!(
+                "{} Found {} media assets matching \"{}\"",
+                style("🔍").cyan(),
+                results.assets.len(),
                 query
             );
             println!();
-            println!("{:<30} {:<15} {:<10} {:<15}",
+            println!(
+                "{:<30} {:<15} {:<10} {:<15}",
                 style("NAME").bold(),
                 style("PROVIDER").bold(),
                 style("TYPE").bold(),
@@ -343,14 +354,17 @@ async fn search_media(
             println!("{}", "─".repeat(72));
 
             for asset in results.assets.iter().take(limit) {
-                let name = asset.title.as_ref()
+                let name = asset
+                    .title
+                    .as_ref()
                     .map(|t| truncate(t, 28))
                     .unwrap_or_else(|| truncate(&asset.id, 28));
                 let size = match (asset.width, asset.height) {
                     (Some(w), Some(h)) => format!("{}x{}", w, h),
                     _ => "-".to_string(),
                 };
-                println!("{:<30} {:<15} {:<10} {:<15}",
+                println!(
+                    "{:<30} {:<15} {:<10} {:<15}",
                     name,
                     truncate(&asset.provider, 13),
                     format!("{:?}", asset.media_type).to_lowercase(),
@@ -370,8 +384,7 @@ async fn search_media(
 }
 
 async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
-    let dx = dx_media::DxMedia::new()
-        .context("Failed to initialize media engine")?;
+    let dx = dx_media::DxMedia::new().context("Failed to initialize media engine")?;
 
     println!("{} Downloading asset: {}", style("⬇").cyan(), asset_id);
 
@@ -385,7 +398,8 @@ async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
     let (provider, id) = (parts[0], parts[1]);
 
     // Search for the specific asset
-    let results = dx.search(id)
+    let results = dx
+        .search(id)
         .provider(provider)
         .count(1)
         .execute()
@@ -394,8 +408,7 @@ async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
 
     if let Some(asset) = results.assets.first() {
         std::fs::create_dir_all(output)?;
-        let path = dx.download_to(asset, output).await
-            .context("Download failed")?;
+        let path = dx.download_to(asset, output).await.context("Download failed")?;
         println!("{} Downloaded to: {}", style("✓").green(), path.display());
     } else {
         println!("{} Asset not found: {}", style("✗").red(), asset_id);
@@ -406,21 +419,24 @@ async fn download_media(asset_id: &str, output: &PathBuf) -> Result<()> {
 }
 
 async fn list_providers(format: &OutputFormat) -> Result<()> {
-    let dx = dx_media::DxMedia::new()
-        .context("Failed to initialize media engine")?;
+    let dx = dx_media::DxMedia::new().context("Failed to initialize media engine")?;
 
     let all_providers = dx.all_providers();
-    let available_providers: std::collections::HashSet<_> = dx.available_providers().into_iter().collect();
+    let available_providers: std::collections::HashSet<_> =
+        dx.available_providers().into_iter().collect();
 
     match format {
         OutputFormat::Json => {
-            let json_providers: Vec<ProviderResult> = all_providers.iter().map(|name| {
-                ProviderResult {
-                    name: name.clone(),
-                    media_types: vec!["image".to_string()], // Most providers support images
-                    available: available_providers.contains(name),
-                }
-            }).collect();
+            let json_providers: Vec<ProviderResult> = all_providers
+                .iter()
+                .map(|name| {
+                    ProviderResult {
+                        name: name.clone(),
+                        media_types: vec!["image".to_string()], // Most providers support images
+                        available: available_providers.contains(name),
+                    }
+                })
+                .collect();
 
             let response = ProvidersListResult {
                 success: true,
@@ -431,16 +447,14 @@ async fn list_providers(format: &OutputFormat) -> Result<()> {
         }
         OutputFormat::Table => {
             println!();
-            println!("{} {} media providers ({} available)", 
-                style("📦").cyan(), 
+            println!(
+                "{} {} media providers ({} available)",
+                style("📦").cyan(),
                 all_providers.len(),
                 available_providers.len()
             );
             println!();
-            println!("{:<20} {:<10}",
-                style("PROVIDER").bold(),
-                style("STATUS").bold()
-            );
+            println!("{:<20} {:<10}", style("PROVIDER").bold(), style("STATUS").bold());
             println!("{}", "─".repeat(32));
 
             for name in &all_providers {
@@ -454,7 +468,11 @@ async fn list_providers(format: &OutputFormat) -> Result<()> {
         }
         OutputFormat::Simple => {
             for name in &all_providers {
-                let status = if available_providers.contains(name) { "available" } else { "unavailable" };
+                let status = if available_providers.contains(name) {
+                    "available"
+                } else {
+                    "unavailable"
+                };
                 println!("{}\t{}", name, status);
             }
         }
@@ -467,33 +485,144 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
     // Define available tools
     let all_tools = vec![
         // Image tools
-        ("resize", "Resize images to specified dimensions", "image", vec!["image"], Some("ImageMagick")),
-        ("compress", "Compress images to reduce file size", "image", vec!["image"], Some("ImageMagick")),
-        ("convert", "Convert between image formats", "image", vec!["image"], Some("ImageMagick")),
-        ("favicon", "Generate favicon set from image", "image", vec!["image"], Some("ImageMagick")),
-        ("watermark", "Add watermark to images", "image", vec!["image"], Some("ImageMagick")),
-        ("crop", "Crop images to specified region", "image", vec!["image"], Some("ImageMagick")),
-        ("rotate", "Rotate images by specified angle", "image", vec!["image"], Some("ImageMagick")),
-        ("optimize", "Optimize images for web", "image", vec!["image"], Some("ImageMagick")),
-        
+        (
+            "resize",
+            "Resize images to specified dimensions",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "compress",
+            "Compress images to reduce file size",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "convert",
+            "Convert between image formats",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "favicon",
+            "Generate favicon set from image",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "watermark",
+            "Add watermark to images",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "crop",
+            "Crop images to specified region",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "rotate",
+            "Rotate images by specified angle",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
+        (
+            "optimize",
+            "Optimize images for web",
+            "image",
+            vec!["image"],
+            Some("ImageMagick"),
+        ),
         // Video tools
-        ("transcode", "Convert video to different format", "video", vec!["video"], Some("FFmpeg")),
-        ("thumbnail", "Extract thumbnail from video", "video", vec!["video"], Some("FFmpeg")),
-        ("trim", "Trim video to specified duration", "video", vec!["video"], Some("FFmpeg")),
+        (
+            "transcode",
+            "Convert video to different format",
+            "video",
+            vec!["video"],
+            Some("FFmpeg"),
+        ),
+        (
+            "thumbnail",
+            "Extract thumbnail from video",
+            "video",
+            vec!["video"],
+            Some("FFmpeg"),
+        ),
+        (
+            "trim",
+            "Trim video to specified duration",
+            "video",
+            vec!["video"],
+            Some("FFmpeg"),
+        ),
         ("gif", "Create GIF from video", "video", vec!["video"], Some("FFmpeg")),
-        ("extract-audio", "Extract audio track from video", "video", vec!["video"], Some("FFmpeg")),
-        ("compress-video", "Compress video to reduce file size", "video", vec!["video"], Some("FFmpeg")),
-        
+        (
+            "extract-audio",
+            "Extract audio track from video",
+            "video",
+            vec!["video"],
+            Some("FFmpeg"),
+        ),
+        (
+            "compress-video",
+            "Compress video to reduce file size",
+            "video",
+            vec!["video"],
+            Some("FFmpeg"),
+        ),
         // Audio tools
-        ("convert-audio", "Convert between audio formats", "audio", vec!["audio"], Some("FFmpeg")),
+        (
+            "convert-audio",
+            "Convert between audio formats",
+            "audio",
+            vec!["audio"],
+            Some("FFmpeg"),
+        ),
         ("normalize", "Normalize audio levels", "audio", vec!["audio"], Some("FFmpeg")),
-        ("trim-audio", "Trim audio to specified duration", "audio", vec!["audio"], Some("FFmpeg")),
-        ("waveform", "Generate waveform visualization", "audio", vec!["audio"], Some("FFmpeg")),
-        
+        (
+            "trim-audio",
+            "Trim audio to specified duration",
+            "audio",
+            vec!["audio"],
+            Some("FFmpeg"),
+        ),
+        (
+            "waveform",
+            "Generate waveform visualization",
+            "audio",
+            vec!["audio"],
+            Some("FFmpeg"),
+        ),
         // Document tools
-        ("pdf-compress", "Compress PDF files", "document", vec!["document"], Some("Ghostscript")),
-        ("pdf-extract", "Extract images from PDF", "document", vec!["document"], Some("Ghostscript")),
-        ("pdf-to-image", "Convert PDF pages to images", "document", vec!["document"], Some("Ghostscript")),
+        (
+            "pdf-compress",
+            "Compress PDF files",
+            "document",
+            vec!["document"],
+            Some("Ghostscript"),
+        ),
+        (
+            "pdf-extract",
+            "Extract images from PDF",
+            "document",
+            vec!["document"],
+            Some("Ghostscript"),
+        ),
+        (
+            "pdf-to-image",
+            "Convert PDF pages to images",
+            "document",
+            vec!["document"],
+            Some("Ghostscript"),
+        ),
     ];
 
     let filter_category = media_type.as_ref().map(|mt| match mt {
@@ -504,23 +633,23 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
         _ => "image",
     });
 
-    let filtered_tools: Vec<_> = all_tools.iter()
-        .filter(|(_, _, category, _, _)| {
-            filter_category.map(|fc| *category == fc).unwrap_or(true)
-        })
+    let filtered_tools: Vec<_> = all_tools
+        .iter()
+        .filter(|(_, _, category, _, _)| filter_category.map(|fc| *category == fc).unwrap_or(true))
         .collect();
 
     match format {
         OutputFormat::Json => {
-            let json_tools: Vec<ToolResult> = filtered_tools.iter().map(|(name, desc, category, input_types, dep)| {
-                ToolResult {
+            let json_tools: Vec<ToolResult> = filtered_tools
+                .iter()
+                .map(|(name, desc, category, input_types, dep)| ToolResult {
                     name: name.to_string(),
                     description: desc.to_string(),
                     category: category.to_string(),
                     input_types: input_types.iter().map(|s| s.to_string()).collect(),
                     required_dependency: dep.map(|s| s.to_string()),
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = ToolsListResult {
                 success: true,
@@ -531,9 +660,14 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
         }
         OutputFormat::Table => {
             println!();
-            println!("{} {} media processing tools available", style("🔧").cyan(), filtered_tools.len());
+            println!(
+                "{} {} media processing tools available",
+                style("🔧").cyan(),
+                filtered_tools.len()
+            );
             println!();
-            println!("{:<20} {:<10} {:<15} {}",
+            println!(
+                "{:<20} {:<10} {:<15} {}",
                 style("TOOL").bold(),
                 style("CATEGORY").bold(),
                 style("REQUIRES").bold(),
@@ -543,12 +677,7 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
 
             for (name, desc, category, _, dep) in &filtered_tools {
                 let dep_str = dep.unwrap_or("-");
-                println!("{:<20} {:<10} {:<15} {}",
-                    name,
-                    category,
-                    dep_str,
-                    truncate(desc, 35)
-                );
+                println!("{:<20} {:<10} {:<15} {}", name, category, dep_str, truncate(desc, 35));
             }
         }
         OutputFormat::Simple => {
@@ -563,11 +692,11 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
     use crate::sample_cache::{SampleCache, cache_keys};
-    
+
     // Try to get cached samples first
     let cache = SampleCache::new().ok();
     if let Some(ref c) = cache {
-        if let Some(cached): Option<MediaSamplesResult> = c.get(cache_keys::MEDIA_SAMPLES) {
+        if let Some(cached) = c.get::<MediaSamplesResult>(cache_keys::MEDIA_SAMPLES) {
             // Return cached data
             match format {
                 OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -577,14 +706,14 @@ async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
             return Ok(());
         }
     }
-    
-    let dx = dx_media::DxMedia::new()
-        .context("Failed to initialize media engine")?;
+
+    let dx = dx_media::DxMedia::new().context("Failed to initialize media engine")?;
 
     println!("{} Generating samples...", style("⚙").cyan());
 
     // Search for sample images from available providers - handle failures gracefully
-    let results = match dx.search("nature landscape")
+    let results = match dx
+        .search("nature landscape")
         .media_type(dx_media::MediaType::Image)
         .count(20)
         .execute()
@@ -683,9 +812,8 @@ async fn process_media(
 
     // Execute the tool based on category
     let result = match tool {
-        "resize" | "compress" | "convert" | "favicon" | "watermark" | "crop" | "rotate" | "optimize" => {
-            dx_media::ImageTools::process(tool, input, &output_path)
-        }
+        "resize" | "compress" | "convert" | "favicon" | "watermark" | "crop" | "rotate"
+        | "optimize" => dx_media::ImageTools::process(tool, input, &output_path),
         "transcode" | "thumbnail" | "trim" | "gif" | "extract-audio" | "compress-video" => {
             dx_media::VideoTools::process(tool, input, &output_path)
         }
@@ -732,8 +860,7 @@ async fn scrape_media(
 ) -> Result<()> {
     println!("{} Scraping media from: {}", style("🔍").cyan(), url);
 
-    let scraper = dx_media::Scraper::new()
-        .context("Failed to initialize scraper")?;
+    let scraper = dx_media::Scraper::new().context("Failed to initialize scraper")?;
 
     let media_types = media_type
         .map(|mt| vec![mt.to_dx_media_type()])
@@ -746,13 +873,14 @@ async fn scrape_media(
         max_assets: limit,
     };
 
-    let results = scraper.scrape(url, &options).await
-        .context("Scraping failed")?;
+    let results = scraper.scrape(url, &options).await.context("Scraping failed")?;
 
     match format {
         OutputFormat::Json => {
-            let json_results: Vec<MediaResult> = results.assets.iter().map(|asset| {
-                MediaResult {
+            let json_results: Vec<MediaResult> = results
+                .assets
+                .iter()
+                .map(|asset| MediaResult {
                     id: asset.id.clone(),
                     name: asset.title.clone().unwrap_or_else(|| asset.id.clone()),
                     provider: "scraper".to_string(),
@@ -762,8 +890,8 @@ async fn scrape_media(
                     license: None,
                     width: asset.width,
                     height: asset.height,
-                }
-            }).collect();
+                })
+                .collect();
 
             let response = MediaSearchResult {
                 success: true,
@@ -776,7 +904,8 @@ async fn scrape_media(
             println!();
             println!("{} Found {} media assets", style("✓").green(), results.assets.len());
             println!();
-            println!("{:<50} {:<10} {:<15}",
+            println!(
+                "{:<50} {:<10} {:<15}",
                 style("URL").bold(),
                 style("TYPE").bold(),
                 style("SIZE").bold()
@@ -788,7 +917,8 @@ async fn scrape_media(
                     (Some(w), Some(h)) => format!("{}x{}", w, h),
                     _ => "-".to_string(),
                 };
-                println!("{:<50} {:<10} {:<15}",
+                println!(
+                    "{:<50} {:<10} {:<15}",
                     truncate(&asset.url, 48),
                     format!("{:?}", asset.media_type).to_lowercase(),
                     size
@@ -826,9 +956,12 @@ async fn generate_reference(
     // Generate reference based on type and framework
     let (html_ref, jsx_ref, vue_ref) = match ref_type.to_lowercase().as_str() {
         "img" | "image" => {
-            let html = format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
-            let jsx = format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
-            let vue = format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let html =
+                format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let jsx =
+                format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let vue =
+                format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
             (html, jsx, vue)
         }
         "video" => {
@@ -878,9 +1011,12 @@ async fn generate_reference(
         }
         _ => {
             // Default to img
-            let html = format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
-            let jsx = format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
-            let vue = format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let html =
+                format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let jsx =
+                format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let vue =
+                format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
             (html, jsx, vue)
         }
     };

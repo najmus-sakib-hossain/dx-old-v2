@@ -28,8 +28,8 @@
 //! let doc = config.to_dx_markdown()?;
 //! ```
 
-mod markdown;
 pub mod legacy;
+mod markdown;
 
 use crate::{DrivenConfig, DrivenError, EditorConfig, Result};
 use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, llm_to_document};
@@ -66,53 +66,70 @@ impl DxSerializable for DrivenConfig {
         // Add metadata to context
         doc.context
             .insert("nm".to_string(), DxLlmValue::Str("driven-config".to_string()));
-        doc.context
-            .insert("v".to_string(), DxLlmValue::Str(self.version.clone()));
+        doc.context.insert("v".to_string(), DxLlmValue::Str(self.version.clone()));
         doc.context
             .insert("editor".to_string(), DxLlmValue::Str(self.default_editor.to_string()));
 
         // Add editor configuration as section 'e'
         let mut editors_section = DxSection::new(vec!["name".to_string(), "enabled".to_string()]);
-        editors_section.add_row(vec![
-            DxLlmValue::Str("cursor".to_string()),
-            DxLlmValue::Bool(self.editors.cursor),
-        ]).ok();
-        editors_section.add_row(vec![
-            DxLlmValue::Str("copilot".to_string()),
-            DxLlmValue::Bool(self.editors.copilot),
-        ]).ok();
-        editors_section.add_row(vec![
-            DxLlmValue::Str("windsurf".to_string()),
-            DxLlmValue::Bool(self.editors.windsurf),
-        ]).ok();
-        editors_section.add_row(vec![
-            DxLlmValue::Str("claude".to_string()),
-            DxLlmValue::Bool(self.editors.claude),
-        ]).ok();
-        editors_section.add_row(vec![
-            DxLlmValue::Str("aider".to_string()),
-            DxLlmValue::Bool(self.editors.aider),
-        ]).ok();
-        editors_section.add_row(vec![
-            DxLlmValue::Str("cline".to_string()),
-            DxLlmValue::Bool(self.editors.cline),
-        ]).ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("cursor".to_string()),
+                DxLlmValue::Bool(self.editors.cursor),
+            ])
+            .ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("copilot".to_string()),
+                DxLlmValue::Bool(self.editors.copilot),
+            ])
+            .ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("windsurf".to_string()),
+                DxLlmValue::Bool(self.editors.windsurf),
+            ])
+            .ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("claude".to_string()),
+                DxLlmValue::Bool(self.editors.claude),
+            ])
+            .ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("aider".to_string()),
+                DxLlmValue::Bool(self.editors.aider),
+            ])
+            .ok();
+        editors_section
+            .add_row(vec![
+                DxLlmValue::Str("cline".to_string()),
+                DxLlmValue::Bool(self.editors.cline),
+            ])
+            .ok();
         doc.sections.insert('e', editors_section);
 
         // Add sync configuration as section 's'
         let mut sync_section = DxSection::new(vec!["key".to_string(), "value".to_string()]);
-        sync_section.add_row(vec![
-            DxLlmValue::Str("watch".to_string()),
-            DxLlmValue::Bool(self.sync.watch),
-        ]).ok();
-        sync_section.add_row(vec![
-            DxLlmValue::Str("auto_convert".to_string()),
-            DxLlmValue::Bool(self.sync.auto_convert),
-        ]).ok();
-        sync_section.add_row(vec![
-            DxLlmValue::Str("source".to_string()),
-            DxLlmValue::Str(self.sync.source_of_truth.clone()),
-        ]).ok();
+        sync_section
+            .add_row(vec![
+                DxLlmValue::Str("watch".to_string()),
+                DxLlmValue::Bool(self.sync.watch),
+            ])
+            .ok();
+        sync_section
+            .add_row(vec![
+                DxLlmValue::Str("auto_convert".to_string()),
+                DxLlmValue::Bool(self.sync.auto_convert),
+            ])
+            .ok();
+        sync_section
+            .add_row(vec![
+                DxLlmValue::Str("source".to_string()),
+                DxLlmValue::Str(self.sync.source_of_truth.clone()),
+            ])
+            .ok();
         doc.sections.insert('s', sync_section);
 
         Ok(document_to_llm(&doc))
@@ -262,16 +279,12 @@ impl DxSerializable for DrivenConfig {
 
     fn from_dx_machine(data: &[u8]) -> Result<Self> {
         if data.len() < 12 {
-            return Err(DrivenError::InvalidBinary(
-                "Data too short for DrivenConfig".to_string(),
-            ));
+            return Err(DrivenError::InvalidBinary("Data too short for DrivenConfig".to_string()));
         }
 
         // Check magic
         if &data[0..4] != b"DRV1" {
-            return Err(DrivenError::InvalidBinary(
-                "Invalid magic bytes".to_string(),
-            ));
+            return Err(DrivenError::InvalidBinary("Invalid magic bytes".to_string()));
         }
 
         let editor_flags = data[4];
@@ -282,18 +295,17 @@ impl DxSerializable for DrivenConfig {
         let source_len = u16::from_le_bytes([data[10], data[11]]) as usize;
 
         if data.len() < 12 + version_len + source_len {
-            return Err(DrivenError::InvalidBinary(
-                "Data too short for strings".to_string(),
-            ));
+            return Err(DrivenError::InvalidBinary("Data too short for strings".to_string()));
         }
 
         let version = std::str::from_utf8(&data[12..12 + version_len])
             .map_err(|e| DrivenError::InvalidBinary(format!("Invalid UTF-8 in version: {}", e)))?
             .to_string();
 
-        let source_of_truth = std::str::from_utf8(&data[12 + version_len..12 + version_len + source_len])
-            .map_err(|e| DrivenError::InvalidBinary(format!("Invalid UTF-8 in source: {}", e)))?
-            .to_string();
+        let source_of_truth =
+            std::str::from_utf8(&data[12 + version_len..12 + version_len + source_len])
+                .map_err(|e| DrivenError::InvalidBinary(format!("Invalid UTF-8 in source: {}", e)))?
+                .to_string();
 
         Ok(DrivenConfig {
             version,
@@ -340,8 +352,10 @@ fn read_slot_string(data: &[u8], slot_offset: usize) -> Result<String> {
         Ok(s.to_string())
     } else if marker == HEAP_MARKER {
         // Heap string: offset in bytes 0-3, length in bytes 4-7
-        let offset = u32::from_le_bytes([slot_data[0], slot_data[1], slot_data[2], slot_data[3]]) as usize;
-        let len = u32::from_le_bytes([slot_data[4], slot_data[5], slot_data[6], slot_data[7]]) as usize;
+        let offset =
+            u32::from_le_bytes([slot_data[0], slot_data[1], slot_data[2], slot_data[3]]) as usize;
+        let len =
+            u32::from_le_bytes([slot_data[4], slot_data[5], slot_data[6], slot_data[7]]) as usize;
 
         // Calculate actual heap position
         let heap_start = slot_offset + offset;
@@ -379,10 +393,7 @@ fn editor_from_byte(byte: u8) -> Result<crate::Editor> {
         3 => Ok(crate::Editor::Claude),
         4 => Ok(crate::Editor::Aider),
         5 => Ok(crate::Editor::Cline),
-        _ => Err(DrivenError::InvalidBinary(format!(
-            "Unknown editor byte: {}",
-            byte
-        ))),
+        _ => Err(DrivenError::InvalidBinary(format!("Unknown editor byte: {}", byte))),
     }
 }
 
@@ -428,7 +439,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod prop_tests {
     use super::*;
@@ -448,7 +458,14 @@ mod prop_tests {
 
     /// Generate arbitrary EditorConfig values
     fn arb_editor_config() -> impl Strategy<Value = EditorConfig> {
-        (any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>())
+        (
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+        )
             .prop_map(|(cursor, copilot, windsurf, claude, aider, cline)| EditorConfig {
                 cursor,
                 copilot,
@@ -461,12 +478,13 @@ mod prop_tests {
 
     /// Generate arbitrary SyncConfig values
     fn arb_sync_config() -> impl Strategy<Value = crate::SyncConfig> {
-        (any::<bool>(), any::<bool>(), "[a-zA-Z0-9_./]{1,50}")
-            .prop_map(|(watch, auto_convert, source)| crate::SyncConfig {
+        (any::<bool>(), any::<bool>(), "[a-zA-Z0-9_./]{1,50}").prop_map(
+            |(watch, auto_convert, source)| crate::SyncConfig {
                 watch,
                 auto_convert,
                 source_of_truth: source,
-            })
+            },
+        )
     }
 
     /// Generate arbitrary DrivenConfig values

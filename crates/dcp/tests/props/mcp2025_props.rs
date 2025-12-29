@@ -5,19 +5,14 @@
 
 use proptest::prelude::*;
 
-use dcp::compat::{
-    ProtocolVersion, VersionNegotiator,
-    Root, RootsRegistry,
-    ElicitationSchema, PropertySchema, ElicitationAction, ElicitationResponse,
-    ResourceTemplate, ResourceTemplateRegistry,
-    Annotations, Content, AnnotatedContent,
-    SubscriptionTracker,
-    NotificationManager, Notification,
-    CancellationManager, CancellationState,
-    ProgressTracker, ProgressNotification,
-    CompleteMcpAdapter, JsonRpcParser,
-};
 use dcp::compat::json_rpc::RequestId;
+use dcp::compat::{
+    AnnotatedContent, Annotations, CancellationManager, CancellationState, CompleteMcpAdapter,
+    Content, ElicitationAction, ElicitationResponse, ElicitationSchema, JsonRpcParser,
+    Notification, NotificationManager, ProgressNotification, ProgressTracker, PropertySchema,
+    ProtocolVersion, ResourceTemplate, ResourceTemplateRegistry, Root, RootsRegistry,
+    SubscriptionTracker, VersionNegotiator,
+};
 
 // ============================================================================
 // Property 1: Protocol Version Negotiation
@@ -43,9 +38,8 @@ fn arb_unsupported_version() -> impl Strategy<Value = String> {
         Just("2099-12-31".to_string()),
         Just("invalid".to_string()),
         Just("".to_string()),
-        "[a-z0-9-]{1,20}".prop_filter("not a valid version", |s| {
-            ProtocolVersion::from_str(s).is_none()
-        }),
+        "[a-z0-9-]{1,20}"
+            .prop_filter("not a valid version", |s| { ProtocolVersion::from_str(s).is_none() }),
     ]
 }
 
@@ -58,7 +52,7 @@ proptest! {
     fn prop_version_negotiation_supported(version in arb_supported_version()) {
         let negotiator = VersionNegotiator::new();
         let negotiated = negotiator.negotiate(&version);
-        
+
         // Should return the exact requested version
         prop_assert_eq!(negotiated.as_str(), version.as_str(),
             "Supported version {} should negotiate to itself", version);
@@ -70,7 +64,7 @@ proptest! {
     fn prop_version_negotiation_fallback(version in arb_unsupported_version()) {
         let negotiator = VersionNegotiator::new();
         let negotiated = negotiator.negotiate(&version);
-        
+
         // Should fall back to latest
         prop_assert_eq!(negotiated, ProtocolVersion::latest(),
             "Unsupported version {} should fall back to latest", version);
@@ -83,7 +77,7 @@ proptest! {
         for version in ProtocolVersion::all_versions() {
             let version_str = version.as_str();
             let parsed = ProtocolVersion::from_str(version_str);
-            
+
             prop_assert_eq!(parsed, Some(*version),
                 "Version {} should round-trip through string", version_str);
         }
@@ -108,13 +102,13 @@ proptest! {
         let v1 = ProtocolVersion::V2024_11_05;
         prop_assert!(!v1.supports_roots(), "V2024_11_05 should not support roots");
         prop_assert!(!v1.supports_elicitation(), "V2024_11_05 should not support elicitation");
-        
+
         // V2025_03_26 - roots, no elicitation
         let v2 = ProtocolVersion::V2025_03_26;
         prop_assert!(v2.supports_roots(), "V2025_03_26 should support roots");
         prop_assert!(!v2.supports_elicitation(), "V2025_03_26 should not support elicitation");
         prop_assert!(v2.supports_progress(), "V2025_03_26 should support progress");
-        
+
         // V2025_06_18 - all features
         let v3 = ProtocolVersion::V2025_06_18;
         prop_assert!(v3.supports_roots(), "V2025_06_18 should support roots");
@@ -134,17 +128,18 @@ proptest! {
 /// Generate arbitrary root with unique URI
 fn arb_root(index: usize) -> impl Strategy<Value = Root> {
     (
-        "[a-z]{1,10}",  // unique path component
-        prop::option::of("[A-Za-z]{1,20}"),  // no spaces to avoid edge cases
-    ).prop_map(move |(path, name)| {
-        // Include index to ensure uniqueness
-        let uri = format!("file:///{}-{}", path, index);
-        if let Some(n) = name {
-            Root::with_name(uri, n)
-        } else {
-            Root::new(uri)
-        }
-    })
+        "[a-z]{1,10}",                      // unique path component
+        prop::option::of("[A-Za-z]{1,20}"), // no spaces to avoid edge cases
+    )
+        .prop_map(move |(path, name)| {
+            // Include index to ensure uniqueness
+            let uri = format!("file:///{}-{}", path, index);
+            if let Some(n) = name {
+                Root::with_name(uri, n)
+            } else {
+                Root::new(uri)
+            }
+        })
 }
 
 /// Generate a vector of roots with unique URIs
@@ -165,7 +160,7 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let registry = RootsRegistry::new();
-            
+
             // Generate unique roots
             let roots: Vec<Root> = (0..root_count)
                 .map(|i| {
@@ -176,17 +171,17 @@ proptest! {
                     }
                 })
                 .collect();
-            
+
             // Add all roots
             for root in &roots {
                 registry.add_root(root.clone()).await;
             }
-            
+
             // List should return all roots
             let listed = registry.list().await;
             prop_assert_eq!(listed.len(), roots.len(),
                 "Listed roots count should match added count");
-            
+
             // Each root should be present with exact fields
             for root in &roots {
                 let found = listed.iter().find(|r| r.uri == root.uri);
@@ -194,7 +189,7 @@ proptest! {
                 prop_assert_eq!(&found.unwrap().name, &root.name,
                     "Root name should be preserved");
             }
-            
+
             Ok(())
         })?;
     }
@@ -206,31 +201,31 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let registry = RootsRegistry::new();
-            
+
             // Generate unique roots
             let roots: Vec<Root> = (0..root_count)
                 .map(|i| Root::new(format!("file:///path{}", i)))
                 .collect();
-            
+
             // Add all roots
             for root in &roots {
                 registry.add_root(root.clone()).await;
             }
-            
+
             // Remove first root
             let removed_uri = &roots[0].uri;
             let was_removed = registry.remove_root(removed_uri).await;
             prop_assert!(was_removed, "Remove should return true for existing root");
-            
+
             // List should have one fewer
             let listed = registry.list().await;
             prop_assert_eq!(listed.len(), roots.len() - 1,
                 "List should have one fewer root after removal");
-            
+
             // Removed root should not be in list
             let found = listed.iter().find(|r| r.uri == *removed_uri);
             prop_assert!(found.is_none(), "Removed root should not be in list");
-            
+
             Ok(())
         })?;
     }
@@ -254,11 +249,11 @@ proptest! {
         rt.block_on(async {
             let registry = RootsRegistry::new();
             let mut receiver = registry.subscribe();
-            
+
             // Add roots and count notifications
             for i in 0..root_count {
                 registry.add_root(Root::new(format!("file:///path{}", i))).await;
-                
+
                 // Should receive notification for each add
                 let result = tokio::time::timeout(
                     std::time::Duration::from_millis(100),
@@ -266,17 +261,17 @@ proptest! {
                 ).await;
                 prop_assert!(result.is_ok(), "Should receive notification for add {}", i);
             }
-            
+
             // Remove a root
             registry.remove_root("file:///path0").await;
-            
+
             // Should receive notification for remove
             let result = tokio::time::timeout(
                 std::time::Duration::from_millis(100),
                 receiver.recv()
             ).await;
             prop_assert!(result.is_ok(), "Should receive notification for remove");
-            
+
             Ok(())
         })?;
     }
@@ -292,20 +287,21 @@ proptest! {
 /// Generate arbitrary resource template
 fn arb_resource_template() -> impl Strategy<Value = ResourceTemplate> {
     (
-        "[a-z]+://\\{[a-z]+\\}",  // Simple URI template
-        "[A-Za-z ]{1,20}",        // Name
-        prop::option::of("[A-Za-z ]{1,50}"),  // Description
-        prop::option::of("(text/plain|application/json|text/html)"),  // MIME type
-    ).prop_map(|(uri, name, desc, mime)| {
-        let mut template = ResourceTemplate::new(uri, name);
-        if let Some(d) = desc {
-            template = template.with_description(d);
-        }
-        if let Some(m) = mime {
-            template = template.with_mime_type(m);
-        }
-        template
-    })
+        "[a-z]+://\\{[a-z]+\\}",             // Simple URI template
+        "[A-Za-z ]{1,20}",                   // Name
+        prop::option::of("[A-Za-z ]{1,50}"), // Description
+        prop::option::of("(text/plain|application/json|text/html)"), // MIME type
+    )
+        .prop_map(|(uri, name, desc, mime)| {
+            let mut template = ResourceTemplate::new(uri, name);
+            if let Some(d) = desc {
+                template = template.with_description(d);
+            }
+            if let Some(m) = mime {
+                template = template.with_mime_type(m);
+            }
+            template
+        })
 }
 
 proptest! {
@@ -318,17 +314,17 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let registry = ResourceTemplateRegistry::new();
-            
+
             // Register all templates
             for template in &templates {
                 registry.register(template.clone()).await;
             }
-            
+
             // List should return all templates
             let listed = registry.list().await;
             prop_assert_eq!(listed.len(), templates.len(),
                 "Listed templates count should match registered count");
-            
+
             // Each template should be present with exact metadata
             for template in &templates {
                 let found = listed.iter().find(|t| t.uri_template == template.uri_template);
@@ -338,7 +334,7 @@ proptest! {
                 prop_assert_eq!(&found.description, &template.description, "Description should be preserved");
                 prop_assert_eq!(&found.mime_type, &template.mime_type, "MIME type should be preserved");
             }
-            
+
             Ok(())
         })?;
     }
@@ -351,15 +347,15 @@ proptest! {
         placeholders in prop::collection::vec("[a-z]{1,10}", 1..5)
     ) {
         // Build template with placeholders
-        let uri_template = format!("{}{}", prefix, 
+        let uri_template = format!("{}{}", prefix,
             placeholders.iter().map(|p| format!("{{{}}}", p)).collect::<Vec<_>>().join("/"));
-        
+
         let template = ResourceTemplate::new(&uri_template, "Test");
         let extracted = template.placeholders();
-        
+
         prop_assert_eq!(extracted.len(), placeholders.len(),
             "Should extract correct number of placeholders");
-        
+
         for (i, placeholder) in placeholders.iter().enumerate() {
             prop_assert_eq!(&extracted[i], placeholder,
                 "Placeholder {} should match", i);
@@ -387,25 +383,25 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let tracker = SubscriptionTracker::new();
-            
+
             // Unsubscribe from non-existent subscription should succeed
             let result = tracker.unsubscribe(&uri, &subscriber_id).await;
             prop_assert!(result, "Unsubscribe should succeed for non-existent subscription");
-            
+
             // Subscribe then unsubscribe should succeed
             tracker.subscribe(&uri, &subscriber_id).await;
             prop_assert!(tracker.is_subscribed(&uri, &subscriber_id).await,
                 "Should be subscribed after subscribe");
-            
+
             let result = tracker.unsubscribe(&uri, &subscriber_id).await;
             prop_assert!(result, "Unsubscribe should succeed for existing subscription");
             prop_assert!(!tracker.is_subscribed(&uri, &subscriber_id).await,
                 "Should not be subscribed after unsubscribe");
-            
+
             // Double unsubscribe should still succeed (idempotent)
             let result = tracker.unsubscribe(&uri, &subscriber_id).await;
             prop_assert!(result, "Double unsubscribe should succeed (idempotent)");
-            
+
             Ok(())
         })?;
     }
@@ -420,26 +416,26 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let tracker = SubscriptionTracker::new();
-            
+
             // Generate unique subscriber IDs
             let subscribers: Vec<String> = (0..subscriber_count)
                 .map(|i| format!("subscriber-{}", i))
                 .collect();
-            
+
             // Subscribe all
             for sub in &subscribers {
                 tracker.subscribe(&uri, sub).await;
             }
-            
+
             // Unsubscribe first
             tracker.unsubscribe(&uri, &subscribers[0]).await;
-            
+
             // Others should still be subscribed
             for sub in &subscribers[1..] {
                 prop_assert!(tracker.is_subscribed(&uri, sub).await,
                     "Subscriber {} should still be subscribed", sub);
             }
-            
+
             Ok(())
         })?;
     }
@@ -456,16 +452,17 @@ fn arb_annotations() -> impl Strategy<Value = Annotations> {
     (
         prop::option::of(prop::collection::vec("[a-z]{1,10}", 0..5)),
         prop::option::of(0.0f64..=1.0f64),
-    ).prop_map(|(audience, priority)| {
-        let mut ann = Annotations::new();
-        if let Some(a) = audience {
-            ann = ann.with_audience(a);
-        }
-        if let Some(p) = priority {
-            ann = ann.with_priority(p);
-        }
-        ann
-    })
+    )
+        .prop_map(|(audience, priority)| {
+            let mut ann = Annotations::new();
+            if let Some(a) = audience {
+                ann = ann.with_audience(a);
+            }
+            if let Some(p) = priority {
+                ann = ann.with_priority(p);
+            }
+            ann
+        })
 }
 
 proptest! {
@@ -477,16 +474,16 @@ proptest! {
     fn prop_annotation_preservation(annotations in arb_annotations()) {
         let content = AnnotatedContent::new(Content::text("test"))
             .with_annotations(annotations.clone());
-        
+
         // Serialize and deserialize
         let json = serde_json::to_string(&content).unwrap();
         let deserialized: AnnotatedContent = serde_json::from_str(&json).unwrap();
-        
+
         // Check audience is preserved exactly
         prop_assert_eq!(&deserialized.annotations.as_ref().and_then(|a| a.audience.clone()),
             &annotations.audience,
             "Audience should be preserved through serialization");
-        
+
         // Check priority is preserved (with floating point tolerance)
         match (&deserialized.annotations.as_ref().and_then(|a| a.priority), &annotations.priority) {
             (Some(d), Some(o)) => {
@@ -503,7 +500,7 @@ proptest! {
     #[test]
     fn prop_priority_clamping(priority in -10.0f64..10.0f64) {
         let ann = Annotations::new().with_priority(priority);
-        
+
         if let Some(p) = ann.priority {
             prop_assert!(p >= 0.0 && p <= 1.0,
                 "Priority {} should be clamped to [0.0, 1.0], got {}", priority, p);
@@ -522,16 +519,17 @@ proptest! {
 fn arb_elicitation_schema() -> impl Strategy<Value = ElicitationSchema> {
     prop::collection::vec(
         (
-            "[a-z]{1,10}",  // property name
+            "[a-z]{1,10}", // property name
             prop_oneof![
                 Just("string".to_string()),
                 Just("number".to_string()),
                 Just("boolean".to_string()),
             ],
-            any::<bool>(),  // required
+            any::<bool>(), // required
         ),
-        0..5
-    ).prop_map(|props| {
+        0..5,
+    )
+    .prop_map(|props| {
         let mut schema = ElicitationSchema::object();
         for (name, prop_type, required) in props {
             let prop_schema = match prop_type.as_str() {
@@ -559,16 +557,16 @@ proptest! {
         // Verify schema serialization round-trip
         let json = serde_json::to_string(&schema).unwrap();
         let deserialized: ElicitationSchema = serde_json::from_str(&json).unwrap();
-        
+
         prop_assert_eq!(deserialized.schema_type, schema.schema_type,
             "Schema type should be preserved");
-        
+
         // Verify properties are preserved
         if let (Some(orig_props), Some(deser_props)) = (&schema.properties, &deserialized.properties) {
             prop_assert_eq!(orig_props.len(), deser_props.len(),
                 "Property count should be preserved");
         }
-        
+
         // Verify required fields are preserved
         prop_assert_eq!(deserialized.required, schema.required,
             "Required fields should be preserved");
@@ -583,13 +581,13 @@ proptest! {
             1 => ElicitationResponse::decline(),
             _ => ElicitationResponse::cancel(),
         };
-        
+
         let json = serde_json::to_string(&response).unwrap();
         let deserialized: ElicitationResponse = serde_json::from_str(&json).unwrap();
-        
+
         prop_assert_eq!(deserialized.action, response.action,
             "Action should be preserved through serialization");
-        
+
         // Content should only be present for accept
         match response.action {
             ElicitationAction::Accept => {
@@ -622,7 +620,7 @@ proptest! {
         rt.block_on(async {
             let manager = NotificationManager::new();
             let mut receiver = manager.subscribe();
-            
+
             // Send notification based on type
             match notification_type {
                 0 => manager.notify_tools_changed(),
@@ -630,16 +628,16 @@ proptest! {
                 2 => manager.notify_prompts_changed(),
                 _ => manager.notify_roots_changed(),
             };
-            
+
             // Should receive the notification
             let result = tokio::time::timeout(
                 std::time::Duration::from_millis(100),
                 receiver.recv()
             ).await;
-            
+
             prop_assert!(result.is_ok(), "Should receive notification");
             let notification = result.unwrap().unwrap();
-            
+
             // Verify correct notification type
             match notification_type {
                 0 => prop_assert!(matches!(notification, Notification::ToolsListChanged)),
@@ -647,7 +645,7 @@ proptest! {
                 2 => prop_assert!(matches!(notification, Notification::PromptsListChanged)),
                 _ => prop_assert!(matches!(notification, Notification::RootsListChanged)),
             }
-            
+
             Ok(())
         })?;
     }
@@ -662,18 +660,18 @@ proptest! {
             2 => Notification::PromptsListChanged,
             _ => Notification::RootsListChanged,
         };
-        
+
         let json = notification.to_json_rpc();
-        
+
         // Should be valid JSON
         let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
-        
+
         // Should have jsonrpc field
         prop_assert_eq!(&parsed["jsonrpc"], "2.0");
-        
+
         // Should have method field
         prop_assert!(parsed["method"].is_string());
-        
+
         // Should NOT have id field (notifications don't have id)
         prop_assert!(parsed.get("id").is_none());
     }
@@ -697,30 +695,30 @@ proptest! {
         rt.block_on(async {
             let manager = CancellationManager::new();
             let id = RequestId::Number(request_id);
-            
+
             // Create token
             let token = manager.create_token(id.clone()).await;
-            
+
             // Initially active
             prop_assert_eq!(token.state(), CancellationState::Active,
                 "Token should be active initially");
             prop_assert!(!token.is_cancelled(), "Should not be cancelled initially");
             prop_assert!(!token.is_completed(), "Should not be completed initially");
-            
+
             // Cancel the request
             let cancelled = manager.cancel(&id, Some("test reason".to_string())).await;
             prop_assert!(cancelled, "Cancel should succeed for active request");
-            
+
             // Should be cancelled now
             prop_assert_eq!(token.state(), CancellationState::Cancelled,
                 "Token should be cancelled after cancel");
             prop_assert!(token.is_cancelled(), "Should be cancelled");
             prop_assert!(!token.is_completed(), "Should not be completed");
-            
+
             // Cancelling again should fail (already cancelled)
             let cancelled_again = manager.cancel(&id, None).await;
             prop_assert!(!cancelled_again, "Cancel should fail for already cancelled request");
-            
+
             Ok(())
         })?;
     }
@@ -733,24 +731,24 @@ proptest! {
         rt.block_on(async {
             let manager = CancellationManager::new();
             let id = RequestId::Number(request_id);
-            
+
             // Create token
             let token = manager.create_token(id.clone()).await;
-            
+
             // Complete the request
             let completed = token.complete();
             prop_assert!(completed, "Complete should succeed for active request");
             prop_assert_eq!(token.state(), CancellationState::Completed,
                 "Token should be completed");
-            
+
             // Cancelling completed request should fail gracefully
             let cancelled = manager.cancel(&id, None).await;
             prop_assert!(!cancelled, "Cancel should fail for completed request");
-            
+
             // State should still be completed
             prop_assert_eq!(token.state(), CancellationState::Completed,
                 "Token should still be completed");
-            
+
             Ok(())
         })?;
     }
@@ -763,14 +761,14 @@ proptest! {
         rt.block_on(async {
             let manager = CancellationManager::new();
             let id = RequestId::Number(request_id);
-            
+
             let token = manager.create_token(id.clone()).await;
             manager.cancel(&id, Some(reason.clone())).await;
-            
+
             let stored_reason = token.reason().await;
             prop_assert_eq!(stored_reason, Some(reason),
                 "Cancellation reason should be preserved");
-            
+
             Ok(())
         })?;
     }
@@ -797,40 +795,40 @@ proptest! {
         rt.block_on(async {
             let tracker = ProgressTracker::new();
             let mut receiver = tracker.subscribe();
-            
+
             // Start tracking
             tracker.start(&token, Some(100)).await;
             prop_assert!(tracker.is_tracking(&token).await,
                 "Should be tracking after start");
-            
+
             // Update progress and verify notifications
             for progress in &progress_values {
                 tracker.update(&token, *progress).await;
-                
+
                 let result = tokio::time::timeout(
                     std::time::Duration::from_millis(100),
                     receiver.recv()
                 ).await;
-                
+
                 prop_assert!(result.is_ok(), "Should receive progress notification");
                 let notification = result.unwrap().unwrap();
                 prop_assert_eq!(&notification.progress_token, &token,
                     "Progress token should match");
             }
-            
+
             // Complete and verify final notification
             tracker.complete(&token).await;
-            
+
             let result = tokio::time::timeout(
                 std::time::Duration::from_millis(100),
                 receiver.recv()
             ).await;
-            
+
             prop_assert!(result.is_ok(), "Should receive completion notification");
             let notification = result.unwrap().unwrap();
             prop_assert_eq!(notification.progress, 1.0,
                 "Completion notification should have progress 1.0");
-            
+
             Ok(())
         })?;
     }
@@ -847,14 +845,14 @@ proptest! {
             let tracker = ProgressTracker::new();
             tracker.start(&token, None).await;
             tracker.update(&token, progress).await;
-            
+
             let state = tracker.get(&token).await;
             prop_assert!(state.is_some(), "Should have state after update");
-            
+
             let p = state.unwrap().progress;
             prop_assert!(p >= 0.0 && p <= 1.0,
                 "Progress {} should be clamped to [0.0, 1.0], got {}", progress, p);
-            
+
             Ok(())
         })?;
     }
@@ -876,31 +874,31 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let adapter = CompleteMcpAdapter::new();
-            
+
             // Create ping request
             let request_json = format!(
                 r#"{{"jsonrpc":"2.0","method":"ping","id":{}}}"#,
                 request_id
             );
-            
+
             let router = dcp::dispatch::BinaryTrieRouter::new();
             let result = adapter.handle_request(&request_json, &router).await;
-            
+
             prop_assert!(result.is_ok(), "Ping should not error");
             let response = result.unwrap();
             prop_assert!(response.is_some(), "Ping should return response");
-            
+
             let response_str = response.unwrap();
             let parsed = JsonRpcParser::parse_response(&response_str).unwrap();
-            
+
             prop_assert!(parsed.is_success(), "Ping should succeed");
-            
+
             // Result should be empty object
             let result_value = parsed.result.unwrap();
             prop_assert!(result_value.is_object(), "Result should be object");
             prop_assert!(result_value.as_object().unwrap().is_empty(),
                 "Result should be empty object");
-            
+
             Ok(())
         })?;
     }
@@ -926,7 +924,7 @@ mod tests {
             .with_property("name", PropertySchema::string())
             .with_property("age", PropertySchema::number().with_minimum(0.0))
             .with_required("name");
-        
+
         let json = serde_json::to_string(&schema).unwrap();
         assert!(json.contains("\"type\":\"object\""));
         assert!(json.contains("\"name\""));
@@ -937,7 +935,7 @@ mod tests {
         let accept = ElicitationResponse::accept(serde_json::json!({"name": "test"}));
         let json = serde_json::to_string(&accept).unwrap();
         assert!(json.contains("\"action\":\"accept\""));
-        
+
         let decline = ElicitationResponse::decline();
         let json = serde_json::to_string(&decline).unwrap();
         assert!(json.contains("\"action\":\"decline\""));
@@ -948,11 +946,11 @@ mod tests {
         let text = Content::text("hello");
         let json = serde_json::to_string(&text).unwrap();
         assert!(json.contains("\"type\":\"text\""));
-        
+
         let image = Content::image("base64data", "image/png");
         let json = serde_json::to_string(&image).unwrap();
         assert!(json.contains("\"type\":\"image\""));
-        
+
         let resource = Content::resource("file:///test.txt");
         let json = serde_json::to_string(&resource).unwrap();
         assert!(json.contains("\"type\":\"resource\""));

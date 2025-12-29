@@ -359,11 +359,8 @@ fn main() -> anyhow::Result<()> {
                 driven::cli::print_steering_details(&rule);
             }
             SteerAction::Inject { file, keys } => {
-                let content = driven::cli::SteerCommand::inject(
-                    &project_root,
-                    file.as_deref(),
-                    &keys,
-                )?;
+                let content =
+                    driven::cli::SteerCommand::inject(&project_root, file.as_deref(), &keys)?;
                 println!("{}", content);
             }
         },

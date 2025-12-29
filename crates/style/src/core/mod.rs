@@ -592,7 +592,7 @@ pub fn rebuild_styles(
             let mut html_string = String::from_utf8_lossy(&html_bytes).to_string();
             let mut modified = false;
             for (old_name, old_def) in prev_registry.definitions() {
-                if group_registry.definitions().find(|(n, _)| *n == old_name).is_some() {
+                if group_registry.definitions().any(|(n, _)| n == old_name) {
                     continue;
                 }
                 let mut prev_set: AHashSet<String> = AHashSet::default();
@@ -688,7 +688,7 @@ pub fn rebuild_styles(
                                 .unwrap_or(0.5);
                         let mut prev_set: AHashSet<String> = AHashSet::default();
                         if let Some(prev_def) =
-                            prev_registry.definitions().find(|(n, _)| *n == old_name)
+                            prev_registry.definitions().find(|(n, _)| n == old_name)
                         {
                             for u in &prev_def.1.utilities {
                                 if u.is_empty() {

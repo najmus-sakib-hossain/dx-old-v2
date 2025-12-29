@@ -212,18 +212,19 @@ impl MetadataValidator {
                 .with_fix(Fix::new("Add description field", true)),
             );
         } else if let Some(desc) = &package.description
-            && desc.len() < 10 {
-                violations.push(
-                    Violation::new(
-                        "metadata-description-short",
-                        &crate_info.name,
-                        ViolationCategory::Metadata,
-                        Severity::Warning,
-                        "Package description should be at least 10 characters",
-                    )
-                    .with_file(&cargo_path),
-                );
-            }
+            && desc.len() < 10
+        {
+            violations.push(
+                Violation::new(
+                    "metadata-description-short",
+                    &crate_info.name,
+                    ViolationCategory::Metadata,
+                    Severity::Warning,
+                    "Package description should be at least 10 characters",
+                )
+                .with_file(&cargo_path),
+            );
+        }
 
         // Check documentation
         if !package.documentation.is_set() {

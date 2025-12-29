@@ -122,40 +122,47 @@ fn parse_manifest_content(source: &str, _verbose: bool) -> Result<PwaManifest> {
         }
 
         // Parse name: name "My App"
-        if line.starts_with("name") && !line.starts_with("short_name")
-            && let Some(value) = extract_quoted(line) {
-                manifest.name = value;
-            }
+        if line.starts_with("name")
+            && !line.starts_with("short_name")
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.name = value;
+        }
 
         // Parse short_name: short_name "App"
         if line.starts_with("short_name")
-            && let Some(value) = extract_quoted(line) {
-                manifest.short_name = value;
-            }
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.short_name = value;
+        }
 
         // Parse theme_color: theme_color "#1a1a2e"
         if line.starts_with("theme_color")
-            && let Some(value) = extract_quoted(line) {
-                manifest.theme_color = value;
-            }
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.theme_color = value;
+        }
 
         // Parse background_color: background_color "#16213e"
         if line.starts_with("background_color")
-            && let Some(value) = extract_quoted(line) {
-                manifest.background_color = value;
-            }
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.background_color = value;
+        }
 
         // Parse display: display "standalone"
         if line.starts_with("display")
-            && let Some(value) = extract_quoted(line) {
-                manifest.display = value;
-            }
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.display = value;
+        }
 
         // Parse description: description "A great app"
         if line.starts_with("description")
-            && let Some(value) = extract_quoted(line) {
-                manifest.description = value;
-            }
+            && let Some(value) = extract_quoted(line)
+        {
+            manifest.description = value;
+        }
     }
 
     Ok(manifest)

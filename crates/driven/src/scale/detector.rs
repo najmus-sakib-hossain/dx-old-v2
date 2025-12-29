@@ -3,11 +3,11 @@
 //! Combines multiple analyzers to detect project scale.
 
 use super::{
-    analyzers::{
-        ComplexityAnalyzer, DependencyAnalyzer, FileSizeAnalyzer, 
-        HistoryAnalyzer, ScaleAnalyzer, TeamSizeAnalyzer,
-    },
     ProjectContext, ProjectScale, ScaleRecommendation,
+    analyzers::{
+        ComplexityAnalyzer, DependencyAnalyzer, FileSizeAnalyzer, HistoryAnalyzer, ScaleAnalyzer,
+        TeamSizeAnalyzer,
+    },
 };
 use std::collections::HashMap;
 
@@ -55,7 +55,7 @@ impl ScaleDetector {
 
         // Collect votes from all analyzers
         let mut votes: HashMap<ProjectScale, f32> = HashMap::new();
-        
+
         for analyzer in &self.analyzers {
             if let Some((scale, confidence)) = analyzer.analyze(context) {
                 *votes.entry(scale).or_insert(0.0) += confidence;
@@ -109,7 +109,7 @@ impl ScaleDetector {
                 *votes.entry(scale).or_insert(0.0) += confidence;
                 total_confidence += confidence;
                 analyzer_count += 1;
-                
+
                 reasoning.push(format!(
                     "{} suggests {} (confidence: {:.0}%)",
                     analyzer.name(),
@@ -147,8 +147,7 @@ impl ScaleDetector {
             reasoning.push(format!("Project has {} contributors", contributors));
         }
 
-        ScaleRecommendation::new(detected_scale, overall_confidence)
-            .with_reasons(reasoning)
+        ScaleRecommendation::new(detected_scale, overall_confidence).with_reasons(reasoning)
     }
 
     /// Select appropriate workflows based on detected scale
@@ -175,7 +174,7 @@ mod tests {
             .with_lines_of_code(200)
             .with_file_count(5)
             .with_dependency_count(3);
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::BugFix);
     }
@@ -188,7 +187,7 @@ mod tests {
             .with_file_count(30)
             .with_dependency_count(15)
             .with_contributor_count(2);
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::Feature);
     }
@@ -203,7 +202,7 @@ mod tests {
             .with_contributor_count(5)
             .with_ci_cd(true)
             .with_tests(true);
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::Product);
     }
@@ -220,7 +219,7 @@ mod tests {
             .with_ci_cd(true)
             .with_tests(true)
             .with_docs(true);
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::Enterprise);
     }
@@ -231,7 +230,7 @@ mod tests {
         let context = ProjectContext::new()
             .with_lines_of_code(200000) // Would normally be Enterprise
             .with_scale_override(ProjectScale::BugFix);
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::BugFix);
     }
@@ -243,7 +242,7 @@ mod tests {
             .with_lines_of_code(10000)
             .with_file_count(100)
             .with_dependency_count(30);
-        
+
         let recommendation = detector.recommend(&context);
         assert!(!recommendation.reasoning.is_empty());
         assert!(recommendation.confidence > 0.0);
@@ -253,10 +252,8 @@ mod tests {
     #[test]
     fn test_select_workflows() {
         let detector = ScaleDetector::new();
-        let context = ProjectContext::new()
-            .with_lines_of_code(100)
-            .with_file_count(3);
-        
+        let context = ProjectContext::new().with_lines_of_code(100).with_file_count(3);
+
         let workflows = detector.select_workflows(&context);
         assert!(workflows.contains(&"quick-bug-fix"));
     }
@@ -264,10 +261,8 @@ mod tests {
     #[test]
     fn test_select_agents() {
         let detector = ScaleDetector::new();
-        let context = ProjectContext::new()
-            .with_lines_of_code(100000)
-            .with_contributor_count(20);
-        
+        let context = ProjectContext::new().with_lines_of_code(100000).with_contributor_count(20);
+
         let agents = detector.select_agents(&context);
         assert!(agents.contains(&"security"));
         assert!(agents.contains(&"devops"));
@@ -277,7 +272,7 @@ mod tests {
     fn test_default_scale_without_data() {
         let detector = ScaleDetector::new();
         let context = ProjectContext::new();
-        
+
         let scale = detector.detect(&context);
         assert_eq!(scale, ProjectScale::Feature); // Default
     }

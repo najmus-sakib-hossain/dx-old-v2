@@ -2,7 +2,9 @@
 //!
 //! Feature: dcp-production
 
-use dcp::compat::stdio::{frame_message, unframe_message, MessageFramer, StdioConfig, StdioTransport};
+use dcp::compat::stdio::{
+    frame_message, unframe_message, MessageFramer, StdioConfig, StdioTransport,
+};
 use proptest::prelude::*;
 use std::io::Cursor;
 

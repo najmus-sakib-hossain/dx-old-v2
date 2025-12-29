@@ -74,9 +74,9 @@
 //! - Wildcard: `*` (any version)
 //! - Optional dependencies: marked with `optional: true`
 
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
 
 use crate::{DrivenError, Result};
 
@@ -389,10 +389,7 @@ impl ModuleManager {
     pub fn update(&mut self, module_id: &str, new_module_path: &Path) -> Result<()> {
         // Verify the module is installed
         if !self.installed.contains_key(module_id) {
-            return Err(DrivenError::Config(format!(
-                "Module '{}' is not installed",
-                module_id
-            )));
+            return Err(DrivenError::Config(format!("Module '{}' is not installed", module_id)));
         }
 
         // Load new module manifest
@@ -547,7 +544,7 @@ impl ModuleManager {
     fn parse_dx_manifest(&self, content: &str) -> Result<Module> {
         // Parse DX LLM format manifest
         let mut module = Module::new("", "", "");
-        
+
         for line in content.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {

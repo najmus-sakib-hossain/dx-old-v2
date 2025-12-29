@@ -5,7 +5,7 @@
 //! configurable TTL.
 
 use anyhow::{Context, Result};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -70,11 +70,11 @@ impl SampleCache {
     pub fn new() -> Result<Self> {
         let project_root = std::env::current_dir()?;
         let dx_dir = DxDir::new(&project_root);
-        
+
         // Ensure cache directory exists
         let cache_dir = dx_dir.cache();
         std::fs::create_dir_all(&cache_dir)?;
-        
+
         Ok(Self { cache_dir })
     }
 

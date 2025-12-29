@@ -105,9 +105,10 @@ impl EditorConfig {
         }
 
         if let Some(size) = self.font_size
-            && (!(6..=72).contains(&size)) {
-                return Err(crate::Error::validation("Font size must be between 6 and 72"));
-            }
+            && (!(6..=72).contains(&size))
+        {
+            return Err(crate::Error::validation("Font size must be between 6 and 72"));
+        }
 
         Ok(())
     }

@@ -33,17 +33,19 @@ pub enum PrefetchHint {
 /// The pointer must be valid (but doesn't need to be aligned).
 #[inline(always)]
 #[cfg(target_arch = "x86_64")]
-pub unsafe fn prefetch(ptr: *const u8, hint: PrefetchHint) { unsafe {
-    #[cfg(target_feature = "sse")]
-    {
-        use std::arch::x86_64::*;
-        match hint {
-            PrefetchHint::Temporal => _mm_prefetch(ptr as *const i8, _MM_HINT_T0),
-            PrefetchHint::NonTemporal => _mm_prefetch(ptr as *const i8, _MM_HINT_NTA),
-            PrefetchHint::Exclusive => _mm_prefetch(ptr as *const i8, _MM_HINT_T0),
+pub unsafe fn prefetch(ptr: *const u8, hint: PrefetchHint) {
+    unsafe {
+        #[cfg(target_feature = "sse")]
+        {
+            use std::arch::x86_64::*;
+            match hint {
+                PrefetchHint::Temporal => _mm_prefetch(ptr as *const i8, _MM_HINT_T0),
+                PrefetchHint::NonTemporal => _mm_prefetch(ptr as *const i8, _MM_HINT_NTA),
+                PrefetchHint::Exclusive => _mm_prefetch(ptr as *const i8, _MM_HINT_T0),
+            }
         }
     }
-}}
+}
 
 /// Prefetch - no-op for non-x86 platforms
 #[inline(always)]
@@ -59,18 +61,22 @@ pub unsafe fn prefetch(_ptr: *const u8, _hint: PrefetchHint) {
 /// * `lines` - Number of cache lines to prefetch
 /// * `hint` - Prefetch hint
 #[inline]
-pub unsafe fn prefetch_lines(ptr: *const u8, lines: usize, hint: PrefetchHint) { unsafe {
-    for i in 0..lines {
-        prefetch(ptr.add(i * CACHE_LINE_SIZE), hint);
+pub unsafe fn prefetch_lines(ptr: *const u8, lines: usize, hint: PrefetchHint) {
+    unsafe {
+        for i in 0..lines {
+            prefetch(ptr.add(i * CACHE_LINE_SIZE), hint);
+        }
     }
-}}
+}
 
 /// Prefetch a range of bytes
 #[inline]
-pub unsafe fn prefetch_range(ptr: *const u8, size: usize, hint: PrefetchHint) { unsafe {
-    let lines = size.div_ceil(CACHE_LINE_SIZE);
-    prefetch_lines(ptr, lines, hint);
-}}
+pub unsafe fn prefetch_range(ptr: *const u8, size: usize, hint: PrefetchHint) {
+    unsafe {
+        let lines = size.div_ceil(CACHE_LINE_SIZE);
+        prefetch_lines(ptr, lines, hint);
+    }
+}
 
 /// Prefetching iterator wrapper
 ///

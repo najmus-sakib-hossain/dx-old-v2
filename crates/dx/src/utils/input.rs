@@ -232,28 +232,27 @@ impl InputValidator {
         // Check for symlinks that escape the project
         if path.exists()
             && let Ok(metadata) = std::fs::symlink_metadata(path)
-                && metadata.file_type().is_symlink()
-                    && let Ok(target) = std::fs::read_link(path) {
-                        let resolved_target = if target.is_absolute() {
-                            target
-                        } else {
-                            path.parent().unwrap_or(Path::new(".")).join(&target)
-                        };
+            && metadata.file_type().is_symlink()
+            && let Ok(target) = std::fs::read_link(path)
+        {
+            let resolved_target = if target.is_absolute() {
+                target
+            } else {
+                path.parent().unwrap_or(Path::new(".")).join(&target)
+            };
 
-                        if let Ok(canonical_target) = resolved_target.canonicalize() {
-                            let canonical_root = project_root
-                                .canonicalize()
-                                .unwrap_or_else(|_| project_root.to_path_buf());
-                            if !canonical_target.starts_with(&canonical_root) {
-                                return Err(SecurityWarning {
-                                    issue_type: SecurityIssueType::SymlinkEscape,
-                                    description: "Symlink points outside project directory"
-                                        .to_string(),
-                                    path: Some(path.to_path_buf()),
-                                });
-                            }
-                        }
-                    }
+            if let Ok(canonical_target) = resolved_target.canonicalize() {
+                let canonical_root =
+                    project_root.canonicalize().unwrap_or_else(|_| project_root.to_path_buf());
+                if !canonical_target.starts_with(&canonical_root) {
+                    return Err(SecurityWarning {
+                        issue_type: SecurityIssueType::SymlinkEscape,
+                        description: "Symlink points outside project directory".to_string(),
+                        path: Some(path.to_path_buf()),
+                    });
+                }
+            }
+        }
 
         Ok(normalized)
     }

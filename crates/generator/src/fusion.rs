@@ -399,7 +399,6 @@ mod tests {
     }
 }
 
-
 // ============================================================================
 // Property-Based Tests for Fusion Bundles
 // ============================================================================
@@ -441,11 +440,7 @@ mod property_tests {
         (
             file_name_strategy(),
             proptest::collection::vec(
-                (
-                    file_name_strategy(),
-                    path_pattern_strategy(),
-                    any::<bool>(),
-                ),
+                (file_name_strategy(), path_pattern_strategy(), any::<bool>()),
                 1..5,
             ),
         )

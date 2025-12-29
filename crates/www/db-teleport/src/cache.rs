@@ -82,10 +82,7 @@ impl QueryCache {
 
         // Register table dependencies for invalidation
         for table in &query.table_dependencies {
-            self.table_queries
-                .entry(table.clone())
-                .or_default()
-                .push(query_id.clone());
+            self.table_queries.entry(table.clone()).or_default().push(query_id.clone());
         }
 
         self.queries.insert(query_id, query);

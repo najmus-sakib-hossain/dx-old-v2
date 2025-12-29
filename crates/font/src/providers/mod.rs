@@ -144,7 +144,7 @@ impl ProviderRegistry {
                     let search_result = timeout(Duration::from_secs(15), provider.search(&query))
                         .instrument(info_span!("provider_search", provider = %provider_name, query = %query.query))
                         .await;
-                    
+
                     match search_result {
                         Ok(Ok(fonts)) => {
                             tracing::debug!(

@@ -1390,3 +1390,8 @@ And make sure that driven, dcp and generator is production ready and professiona
 
 Good, now please study this codebase and tell me is this codebase production ready, professional or not - Give me brutal truths!!! And use git bash for testing stuffs!!!
 
+
+Please study the crates www folder now please tell me is that codebase folder production and professional codebase? Give me brutal truths - And as you can see in our codebase about we have dx-serializer, dx-markdown, and other dx tools in the crates folder - Our main power is that we already have our own custom best stuffs so in our dx-www framework please make sure that we use all our dx tools correctly!!! After giving me brutal truhts about the codebase please create a spec to solve all weakness and in that spec please make sure to put dx-www create new other commands accesibile by the dx-cli and our dx-extension correctly!!!
+
+At this rust codebase please run rust formatter and cargo clippy auto fix - and in the crates style, forge and icons has some warnings - so please fix all of the warnings!!!
+

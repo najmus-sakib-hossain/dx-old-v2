@@ -87,13 +87,14 @@ impl ReportGenerator {
             output.push_str("## Violations by Category\n\n");
             for category in ViolationCategory::all() {
                 if let Some(violations) = report.by_category.get(category)
-                    && !violations.is_empty() {
-                        output.push_str(&format!(
-                            "- **{}**: {} violations\n",
-                            category.display_name(),
-                            violations.len()
-                        ));
-                    }
+                    && !violations.is_empty()
+                {
+                    output.push_str(&format!(
+                        "- **{}**: {} violations\n",
+                        category.display_name(),
+                        violations.len()
+                    ));
+                }
             }
             output.push('\n');
         }
@@ -202,13 +203,14 @@ impl ReportGenerator {
             output.push_str(&format!("{}Violations by Category:{}\n", bold, reset));
             for category in ViolationCategory::all() {
                 if let Some(violations) = report.by_category.get(category)
-                    && !violations.is_empty() {
-                        output.push_str(&format!(
-                            "├─ {}: {}\n",
-                            category.display_name(),
-                            violations.len()
-                        ));
-                    }
+                    && !violations.is_empty()
+                {
+                    output.push_str(&format!(
+                        "├─ {}: {}\n",
+                        category.display_name(),
+                        violations.len()
+                    ));
+                }
             }
             output.push('\n');
         }

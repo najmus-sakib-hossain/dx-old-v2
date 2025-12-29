@@ -57,12 +57,18 @@ impl AtomicSync {
 
     /// Try to start a sync (returns false if already syncing)
     pub fn try_start(&self) -> bool {
-        if self.in_progress
+        if self
+            .in_progress
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok() { {
+            .is_ok()
+        {
+            {
                 self.state.store(SyncState::Syncing as u64, Ordering::SeqCst);
                 true
-            } } else { false }
+            }
+        } else {
+            false
+        }
     }
 
     /// Mark sync as completed

@@ -172,8 +172,7 @@ pub enum TypeHint {
 }
 
 /// Cell value in a table.
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum CellValue {
     /// Text value
     Text(String),
@@ -187,7 +186,6 @@ pub enum CellValue {
     #[default]
     Null,
 }
-
 
 /// List node (ordered or unordered).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -232,8 +230,7 @@ impl Default for SemanticBlockNode {
 ///
 /// These provide semantic meaning to content blocks, allowing AI systems
 /// to understand the purpose of each section.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SemanticBlockType {
     /// Warning block (#!)
     Warning,
@@ -247,7 +244,6 @@ pub enum SemanticBlockType {
     /// Example block (#x)
     Example,
 }
-
 
 /// Priority levels for content filtering.
 ///

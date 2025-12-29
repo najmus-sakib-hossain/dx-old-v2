@@ -2,7 +2,7 @@
 //!
 //! CLI commands for managing agent steering rules.
 
-use crate::steering::{SteeringRule, SteeringInclusion, SteeringEngine, AgentContext};
+use crate::steering::{AgentContext, SteeringEngine, SteeringInclusion, SteeringRule};
 use crate::{DrivenError, Result};
 use std::path::{Path, PathBuf};
 
@@ -14,16 +14,14 @@ impl SteerCommand {
     pub fn list(project_root: &Path) -> Result<Vec<SteeringInfo>> {
         let steering_dir = project_root.join(".driven/steering");
         let mut engine = SteeringEngine::with_steering_dir(&steering_dir);
-        
+
         if steering_dir.exists() {
             engine.load_steering(&steering_dir)?;
         }
-        
-        let rules: Vec<SteeringInfo> = engine.list_rules()
-            .iter()
-            .map(|r| SteeringInfo::from(r))
-            .collect();
-        
+
+        let rules: Vec<SteeringInfo> =
+            engine.list_rules().iter().map(|r| SteeringInfo::from(r)).collect();
+
         Ok(rules)
     }
 
@@ -39,23 +37,23 @@ impl SteerCommand {
     ) -> Result<()> {
         let steering_dir = project_root.join(".driven/steering");
         std::fs::create_dir_all(&steering_dir).map_err(DrivenError::Io)?;
-        
+
         // Parse inclusion type
         let inclusion = Self::parse_inclusion(inclusion_type, pattern_or_key)?;
-        
+
         // Create rule
         let rule = SteeringRule::new(id)
             .with_name(name.unwrap_or(id))
             .with_inclusion(inclusion)
             .with_content(content)
             .with_priority(priority.unwrap_or(100));
-        
+
         // Save rule to file
         let rule_path = steering_dir.join(format!("{}.md", id));
-        
+
         let engine = SteeringEngine::new();
         engine.save_rule(&rule, &rule_path)?;
-        
+
         super::print_success(&format!("Steering rule '{}' added successfully", id));
         Ok(())
     }
@@ -63,43 +61,44 @@ impl SteerCommand {
     /// Remove a steering rule
     pub fn remove(project_root: &Path, id: &str) -> Result<()> {
         let steering_dir = project_root.join(".driven/steering");
-        
+
         if !steering_dir.exists() {
             return Err(DrivenError::Config("No steering directory found".to_string()));
         }
-        
+
         let rule_path = steering_dir.join(format!("{}.md", id));
-        
+
         if rule_path.exists() {
             std::fs::remove_file(&rule_path).map_err(DrivenError::Io)?;
             super::print_success(&format!("Steering rule '{}' removed successfully", id));
             Ok(())
         } else {
-            Err(DrivenError::Config(format!(
-                "Steering rule with ID '{}' not found",
-                id
-            )))
+            Err(DrivenError::Config(format!("Steering rule with ID '{}' not found", id)))
         }
     }
 
     /// Test which rules apply to a file
-    pub fn test(project_root: &Path, file_path: &Path, manual_keys: &[String]) -> Result<Vec<SteeringInfo>> {
+    pub fn test(
+        project_root: &Path,
+        file_path: &Path,
+        manual_keys: &[String],
+    ) -> Result<Vec<SteeringInfo>> {
         let steering_dir = project_root.join(".driven/steering");
         let mut engine = SteeringEngine::with_steering_dir(&steering_dir);
-        
+
         if steering_dir.exists() {
             engine.load_steering(&steering_dir)?;
         }
-        
+
         // Build context
         let mut context = AgentContext::new().with_file(file_path);
         for key in manual_keys {
             context = context.with_manual_key(key);
         }
-        
+
         // Get applicable rules
         let rules = engine.get_rules_for_context(&context);
-        
+
         Ok(rules.iter().map(|r| SteeringInfo::from(*r)).collect())
     }
 
@@ -107,30 +106,32 @@ impl SteerCommand {
     pub fn show(project_root: &Path, id: &str) -> Result<SteeringInfo> {
         let steering_dir = project_root.join(".driven/steering");
         let mut engine = SteeringEngine::with_steering_dir(&steering_dir);
-        
+
         if steering_dir.exists() {
             engine.load_steering(&steering_dir)?;
         }
-        
-        let rule = engine.get_rule(id)
-            .ok_or_else(|| DrivenError::Config(format!(
-                "Steering rule with ID '{}' not found",
-                id
-            )))?;
-        
+
+        let rule = engine.get_rule(id).ok_or_else(|| {
+            DrivenError::Config(format!("Steering rule with ID '{}' not found", id))
+        })?;
+
         Ok(SteeringInfo::from(rule))
     }
 
     /// Get the combined steering content for a context
-    pub fn inject(project_root: &Path, file_path: Option<&Path>, manual_keys: &[String]) -> Result<String> {
+    pub fn inject(
+        project_root: &Path,
+        file_path: Option<&Path>,
+        manual_keys: &[String],
+    ) -> Result<String> {
         let steering_dir = project_root.join(".driven/steering");
         let mut engine = SteeringEngine::with_steering_dir(&steering_dir);
-        
+
         if steering_dir.exists() {
             engine.load_steering(&steering_dir)?;
             engine.resolve_all_file_references(project_root)?;
         }
-        
+
         // Build context
         let mut context = AgentContext::new();
         if let Some(path) = file_path {
@@ -139,26 +140,29 @@ impl SteerCommand {
         for key in manual_keys {
             context = context.with_manual_key(key);
         }
-        
+
         Ok(engine.inject_into_context(&context))
     }
 
     /// Parse inclusion type from string
-    fn parse_inclusion(inclusion_type: &str, pattern_or_key: Option<&str>) -> Result<SteeringInclusion> {
+    fn parse_inclusion(
+        inclusion_type: &str,
+        pattern_or_key: Option<&str>,
+    ) -> Result<SteeringInclusion> {
         match inclusion_type.to_lowercase().as_str() {
             "always" => Ok(SteeringInclusion::Always),
             "filematch" | "file_match" | "file" => {
-                let pattern = pattern_or_key.ok_or_else(|| DrivenError::Config(
-                    "fileMatch inclusion requires a pattern".to_string()
-                ))?;
+                let pattern = pattern_or_key.ok_or_else(|| {
+                    DrivenError::Config("fileMatch inclusion requires a pattern".to_string())
+                })?;
                 Ok(SteeringInclusion::FileMatch {
                     pattern: pattern.to_string(),
                 })
             }
             "manual" => {
-                let key = pattern_or_key.ok_or_else(|| DrivenError::Config(
-                    "manual inclusion requires a key".to_string()
-                ))?;
+                let key = pattern_or_key.ok_or_else(|| {
+                    DrivenError::Config("manual inclusion requires a key".to_string())
+                })?;
                 Ok(SteeringInclusion::Manual {
                     key: key.to_string(),
                 })
@@ -191,9 +195,7 @@ impl From<&SteeringRule> for SteeringInfo {
             SteeringInclusion::FileMatch { pattern } => {
                 ("fileMatch".to_string(), Some(pattern.clone()))
             }
-            SteeringInclusion::Manual { key } => {
-                ("manual".to_string(), Some(key.clone()))
-            }
+            SteeringInclusion::Manual { key } => ("manual".to_string(), Some(key.clone())),
         };
 
         // Create content preview (first 50 chars)
@@ -219,12 +221,12 @@ impl From<&SteeringRule> for SteeringInfo {
 /// Print steering rules in a formatted table
 pub fn print_steering_table(rules: &[SteeringInfo]) {
     use console::style;
-    
+
     if rules.is_empty() {
         println!("No steering rules configured.");
         return;
     }
-    
+
     // Print header
     println!(
         "{:<20} {:<15} {:<25} {:<8}",
@@ -234,17 +236,14 @@ pub fn print_steering_table(rules: &[SteeringInfo]) {
         style("Priority").bold(),
     );
     println!("{}", "-".repeat(70));
-    
+
     // Print rules
     for rule in rules {
         let inclusion_value = rule.inclusion_value.as_deref().unwrap_or("-");
-        
+
         println!(
             "{:<20} {:<15} {:<25} {:<8}",
-            rule.id,
-            rule.inclusion_type,
-            inclusion_value,
-            rule.priority,
+            rule.id, rule.inclusion_type, inclusion_value, rule.priority,
         );
     }
 }
@@ -252,7 +251,7 @@ pub fn print_steering_table(rules: &[SteeringInfo]) {
 /// Print detailed steering rule information
 pub fn print_steering_details(rule: &SteeringInfo) {
     use console::style;
-    
+
     println!("{}", style("Steering Rule Details").bold().underlined());
     println!();
     println!("  {}: {}", style("ID").bold(), rule.id);
@@ -319,7 +318,7 @@ mod tests {
     fn test_add_and_list_steering() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a steering rule
         SteerCommand::add(
             project_root,
@@ -329,8 +328,9 @@ mod tests {
             None,
             "# Rust Standards\n\nUse these standards.",
             Some(50),
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // List steering rules
         let rules = SteerCommand::list(project_root).unwrap();
         assert_eq!(rules.len(), 1);
@@ -344,21 +344,13 @@ mod tests {
     fn test_remove_steering() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a steering rule
-        SteerCommand::add(
-            project_root,
-            "test-rule",
-            None,
-            "always",
-            None,
-            "# Test",
-            None,
-        ).unwrap();
-        
+        SteerCommand::add(project_root, "test-rule", None, "always", None, "# Test", None).unwrap();
+
         // Remove the rule
         SteerCommand::remove(project_root, "test-rule").unwrap();
-        
+
         // List should be empty
         let rules = SteerCommand::list(project_root).unwrap();
         assert!(rules.is_empty());
@@ -368,18 +360,11 @@ mod tests {
     fn test_test_steering() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add an always rule
-        SteerCommand::add(
-            project_root,
-            "always-rule",
-            None,
-            "always",
-            None,
-            "# Always",
-            None,
-        ).unwrap();
-        
+        SteerCommand::add(project_root, "always-rule", None, "always", None, "# Always", None)
+            .unwrap();
+
         // Add a file match rule
         SteerCommand::add(
             project_root,
@@ -389,22 +374,15 @@ mod tests {
             Some("**/*.rs"),
             "# Rust",
             None,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         // Test with Rust file
-        let rules = SteerCommand::test(
-            project_root,
-            Path::new("src/main.rs"),
-            &[],
-        ).unwrap();
+        let rules = SteerCommand::test(project_root, Path::new("src/main.rs"), &[]).unwrap();
         assert_eq!(rules.len(), 2); // always + rust
-        
+
         // Test with Python file
-        let rules = SteerCommand::test(
-            project_root,
-            Path::new("src/main.py"),
-            &[],
-        ).unwrap();
+        let rules = SteerCommand::test(project_root, Path::new("src/main.py"), &[]).unwrap();
         assert_eq!(rules.len(), 1); // only always
     }
 
@@ -412,18 +390,11 @@ mod tests {
     fn test_inject_steering() {
         let temp_dir = TempDir::new().unwrap();
         let project_root = temp_dir.path();
-        
+
         // Add a steering rule
-        SteerCommand::add(
-            project_root,
-            "test-rule",
-            None,
-            "always",
-            None,
-            "# Test Content",
-            None,
-        ).unwrap();
-        
+        SteerCommand::add(project_root, "test-rule", None, "always", None, "# Test Content", None)
+            .unwrap();
+
         // Inject steering
         let content = SteerCommand::inject(project_root, None, &[]).unwrap();
         assert!(content.contains("# Test Content"));

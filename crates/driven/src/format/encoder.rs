@@ -344,10 +344,10 @@ mod prop_tests {
     /// Generate arbitrary WorkflowStepData
     fn arb_workflow_step() -> impl Strategy<Value = crate::parser::WorkflowStepData> {
         (
-            "[a-zA-Z][a-zA-Z0-9_]{0,20}",  // name
-            "[a-zA-Z0-9 .,!?]{1,100}",      // description
-            proptest::option::of("[a-zA-Z0-9 .,!?]{1,50}"),  // condition
-            proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,50}", 0..5),  // actions
+            "[a-zA-Z][a-zA-Z0-9_]{0,20}",                              // name
+            "[a-zA-Z0-9 .,!?]{1,100}",                                 // description
+            proptest::option::of("[a-zA-Z0-9 .,!?]{1,50}"),            // condition
+            proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,50}", 0..5), // actions
         )
             .prop_map(|(name, description, condition, actions)| {
                 crate::parser::WorkflowStepData {
@@ -364,43 +364,59 @@ mod prop_tests {
         prop_oneof![
             // Persona rule
             (
-                "[a-zA-Z][a-zA-Z0-9_]{0,20}",  // name
-                "[a-zA-Z0-9 .,!?]{1,100}",      // role
-                proptest::option::of("[a-zA-Z0-9 .,!?]{1,100}"),  // identity
-                proptest::option::of("[a-zA-Z0-9 .,!?]{1,50}"),   // style
-                proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,30}", 0..5),  // traits
-                proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,50}", 0..5),  // principles
-            ).prop_map(|(name, role, identity, style, traits, principles)| {
-                UnifiedRule::Persona { name, role, identity, style, traits, principles }
-            }),
+                "[a-zA-Z][a-zA-Z0-9_]{0,20}",                              // name
+                "[a-zA-Z0-9 .,!?]{1,100}",                                 // role
+                proptest::option::of("[a-zA-Z0-9 .,!?]{1,100}"),           // identity
+                proptest::option::of("[a-zA-Z0-9 .,!?]{1,50}"),            // style
+                proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,30}", 0..5), // traits
+                proptest::collection::vec("[a-zA-Z0-9 .,!?]{1,50}", 0..5), // principles
+            )
+                .prop_map(|(name, role, identity, style, traits, principles)| {
+                    UnifiedRule::Persona {
+                        name,
+                        role,
+                        identity,
+                        style,
+                        traits,
+                        principles,
+                    }
+                }),
             // Standard rule
             (
                 arb_rule_category(),
-                0u8..=255u8,  // priority
-                "[a-zA-Z0-9 .,!?]{1,200}",  // description
-                proptest::option::of("[a-zA-Z0-9 .,!?*_/]{1,100}"),  // pattern
-            ).prop_map(|(category, priority, description, pattern)| {
-                UnifiedRule::Standard { category, priority, description, pattern }
-            }),
+                0u8..=255u8,                                        // priority
+                "[a-zA-Z0-9 .,!?]{1,200}",                          // description
+                proptest::option::of("[a-zA-Z0-9 .,!?*_/]{1,100}"), // pattern
+            )
+                .prop_map(|(category, priority, description, pattern)| {
+                    UnifiedRule::Standard {
+                        category,
+                        priority,
+                        description,
+                        pattern,
+                    }
+                }),
             // Context rule
             (
-                proptest::collection::vec("[a-zA-Z0-9*_./]{1,50}", 0..5),  // includes
-                proptest::collection::vec("[a-zA-Z0-9*_./]{1,50}", 0..5),  // excludes
-                proptest::collection::vec("[a-zA-Z0-9 ]{1,30}", 0..5),     // focus
-            ).prop_map(|(includes, excludes, focus)| {
-                UnifiedRule::Context { includes, excludes, focus }
-            }),
+                proptest::collection::vec("[a-zA-Z0-9*_./]{1,50}", 0..5), // includes
+                proptest::collection::vec("[a-zA-Z0-9*_./]{1,50}", 0..5), // excludes
+                proptest::collection::vec("[a-zA-Z0-9 ]{1,30}", 0..5),    // focus
+            )
+                .prop_map(|(includes, excludes, focus)| {
+                    UnifiedRule::Context {
+                        includes,
+                        excludes,
+                        focus,
+                    }
+                }),
             // Workflow rule
             (
-                "[a-zA-Z][a-zA-Z0-9_-]{0,30}",  // name
-                proptest::collection::vec(arb_workflow_step(), 0..5),  // steps
-            ).prop_map(|(name, steps)| {
-                UnifiedRule::Workflow { name, steps }
-            }),
+                "[a-zA-Z][a-zA-Z0-9_-]{0,30}",                        // name
+                proptest::collection::vec(arb_workflow_step(), 0..5), // steps
+            )
+                .prop_map(|(name, steps)| { UnifiedRule::Workflow { name, steps } }),
             // Raw rule
-            "[a-zA-Z0-9 .,!?\n]{1,500}".prop_map(|content| {
-                UnifiedRule::Raw { content }
-            }),
+            "[a-zA-Z0-9 .,!?\n]{1,500}".prop_map(|content| { UnifiedRule::Raw { content } }),
         ]
     }
 
@@ -408,26 +424,58 @@ mod prop_tests {
     fn rules_equal(a: &UnifiedRule, b: &UnifiedRule) -> bool {
         match (a, b) {
             (
-                UnifiedRule::Persona { name: n1, role: r1, identity: i1, style: s1, traits: t1, principles: p1 },
-                UnifiedRule::Persona { name: n2, role: r2, identity: i2, style: s2, traits: t2, principles: p2 },
-            ) => {
-                n1 == n2 && r1 == r2 && i1 == i2 && s1 == s2 && t1 == t2 && p1 == p2
-            }
+                UnifiedRule::Persona {
+                    name: n1,
+                    role: r1,
+                    identity: i1,
+                    style: s1,
+                    traits: t1,
+                    principles: p1,
+                },
+                UnifiedRule::Persona {
+                    name: n2,
+                    role: r2,
+                    identity: i2,
+                    style: s2,
+                    traits: t2,
+                    principles: p2,
+                },
+            ) => n1 == n2 && r1 == r2 && i1 == i2 && s1 == s2 && t1 == t2 && p1 == p2,
             (
-                UnifiedRule::Standard { category: c1, priority: p1, description: d1, pattern: pt1 },
-                UnifiedRule::Standard { category: c2, priority: p2, description: d2, pattern: pt2 },
-            ) => {
-                c1 == c2 && p1 == p2 && d1 == d2 && pt1 == pt2
-            }
+                UnifiedRule::Standard {
+                    category: c1,
+                    priority: p1,
+                    description: d1,
+                    pattern: pt1,
+                },
+                UnifiedRule::Standard {
+                    category: c2,
+                    priority: p2,
+                    description: d2,
+                    pattern: pt2,
+                },
+            ) => c1 == c2 && p1 == p2 && d1 == d2 && pt1 == pt2,
             (
-                UnifiedRule::Context { includes: i1, excludes: e1, focus: f1 },
-                UnifiedRule::Context { includes: i2, excludes: e2, focus: f2 },
-            ) => {
-                i1 == i2 && e1 == e2 && f1 == f2
-            }
+                UnifiedRule::Context {
+                    includes: i1,
+                    excludes: e1,
+                    focus: f1,
+                },
+                UnifiedRule::Context {
+                    includes: i2,
+                    excludes: e2,
+                    focus: f2,
+                },
+            ) => i1 == i2 && e1 == e2 && f1 == f2,
             (
-                UnifiedRule::Workflow { name: n1, steps: s1 },
-                UnifiedRule::Workflow { name: n2, steps: s2 },
+                UnifiedRule::Workflow {
+                    name: n1,
+                    steps: s1,
+                },
+                UnifiedRule::Workflow {
+                    name: n2,
+                    steps: s2,
+                },
             ) => {
                 if n1 != n2 || s1.len() != s2.len() {
                     return false;
@@ -439,10 +487,7 @@ mod prop_tests {
                         && a.actions == b.actions
                 })
             }
-            (
-                UnifiedRule::Raw { content: c1 },
-                UnifiedRule::Raw { content: c2 },
-            ) => c1 == c2,
+            (UnifiedRule::Raw { content: c1 }, UnifiedRule::Raw { content: c2 }) => c1 == c2,
             _ => false,
         }
     }

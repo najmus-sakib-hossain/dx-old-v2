@@ -8,8 +8,7 @@ static SYNC: Emoji<'_, '_> = Emoji("🔄 ", "");
 static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
 
 /// Sync direction.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum SyncDirection {
     /// Pull changes from IDE configs into dx-workspace.
     Pull,
@@ -19,7 +18,6 @@ pub enum SyncDirection {
     /// Bidirectional sync (detect changes and merge).
     Both,
 }
-
 
 /// Options for synchronization.
 #[derive(Debug, Default)]

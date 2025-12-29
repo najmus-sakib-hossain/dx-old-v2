@@ -485,25 +485,35 @@ struct SteeringFileInfo {
 impl DrivenCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            DrivenCommands::Init { interactive, target, format } => {
-                run_init(interactive, target, &format).await
-            }
-            DrivenCommands::Sync { watch, debounce, editor, format } => {
-                run_sync(watch, debounce, editor, &format).await
-            }
-            DrivenCommands::Convert { input, output, format } => {
-                run_convert(&input, &output, &format).await
-            }
+            DrivenCommands::Init {
+                interactive,
+                target,
+                format,
+            } => run_init(interactive, target, &format).await,
+            DrivenCommands::Sync {
+                watch,
+                debounce,
+                editor,
+                format,
+            } => run_sync(watch, debounce, editor, &format).await,
+            DrivenCommands::Convert {
+                input,
+                output,
+                format,
+            } => run_convert(&input, &output, &format).await,
             DrivenCommands::Template(cmd) => cmd.execute().await,
-            DrivenCommands::Analyze { target, output, format } => {
-                run_analyze(target, output, &format).await
-            }
-            DrivenCommands::Validate { file, format } => {
-                run_validate(file, &format).await
-            }
-            DrivenCommands::Sign { file, key, generate_key, format } => {
-                run_sign(&file, key, generate_key, &format).await
-            }
+            DrivenCommands::Analyze {
+                target,
+                output,
+                format,
+            } => run_analyze(target, output, &format).await,
+            DrivenCommands::Validate { file, format } => run_validate(file, &format).await,
+            DrivenCommands::Sign {
+                file,
+                key,
+                generate_key,
+                format,
+            } => run_sign(&file, key, generate_key, &format).await,
             DrivenCommands::Spec(cmd) => cmd.execute().await,
             DrivenCommands::Hooks(cmd) => cmd.execute().await,
             DrivenCommands::Steering(cmd) => cmd.execute().await,
@@ -517,12 +527,16 @@ impl TemplateCommands {
             TemplateCommands::List { category, format } => {
                 run_template_list(category, &format).await
             }
-            TemplateCommands::Apply { name, target, format } => {
-                run_template_apply(&name, target, &format).await
-            }
-            TemplateCommands::Search { query, limit, format } => {
-                run_template_search(&query, limit, &format).await
-            }
+            TemplateCommands::Apply {
+                name,
+                target,
+                format,
+            } => run_template_apply(&name, target, &format).await,
+            TemplateCommands::Search {
+                query,
+                limit,
+                format,
+            } => run_template_search(&query, limit, &format).await,
         }
     }
 }
@@ -530,27 +544,20 @@ impl TemplateCommands {
 impl SpecCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            SpecCommands::Init { name, branch, format } => {
-                run_spec_init(name, branch, &format).await
-            }
-            SpecCommands::Specify { description, format } => {
-                run_spec_specify(&description, &format).await
-            }
-            SpecCommands::Plan { stack, format } => {
-                run_spec_plan(stack, &format).await
-            }
-            SpecCommands::Tasks { format } => {
-                run_spec_tasks(&format).await
-            }
-            SpecCommands::Implement { task, format } => {
-                run_spec_implement(task, &format).await
-            }
-            SpecCommands::Clarify { format } => {
-                run_spec_clarify(&format).await
-            }
-            SpecCommands::Analyze { format } => {
-                run_spec_analyze(&format).await
-            }
+            SpecCommands::Init {
+                name,
+                branch,
+                format,
+            } => run_spec_init(name, branch, &format).await,
+            SpecCommands::Specify {
+                description,
+                format,
+            } => run_spec_specify(&description, &format).await,
+            SpecCommands::Plan { stack, format } => run_spec_plan(stack, &format).await,
+            SpecCommands::Tasks { format } => run_spec_tasks(&format).await,
+            SpecCommands::Implement { task, format } => run_spec_implement(task, &format).await,
+            SpecCommands::Clarify { format } => run_spec_clarify(&format).await,
+            SpecCommands::Analyze { format } => run_spec_analyze(&format).await,
         }
     }
 }
@@ -558,21 +565,22 @@ impl SpecCommands {
 impl HooksCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            HooksCommands::List { format } => {
-                run_hooks_list(&format).await
-            }
-            HooksCommands::Create { name, trigger, pattern, action, command, format } => {
-                run_hooks_create(&name, trigger, pattern, action, command, &format).await
-            }
-            HooksCommands::Enable { name, format } => {
-                run_hooks_enable(&name, &format).await
-            }
-            HooksCommands::Disable { name, format } => {
-                run_hooks_disable(&name, &format).await
-            }
-            HooksCommands::Delete { name, force, format } => {
-                run_hooks_delete(&name, force, &format).await
-            }
+            HooksCommands::List { format } => run_hooks_list(&format).await,
+            HooksCommands::Create {
+                name,
+                trigger,
+                pattern,
+                action,
+                command,
+                format,
+            } => run_hooks_create(&name, trigger, pattern, action, command, &format).await,
+            HooksCommands::Enable { name, format } => run_hooks_enable(&name, &format).await,
+            HooksCommands::Disable { name, format } => run_hooks_disable(&name, &format).await,
+            HooksCommands::Delete {
+                name,
+                force,
+                format,
+            } => run_hooks_delete(&name, force, &format).await,
         }
     }
 }
@@ -580,19 +588,17 @@ impl HooksCommands {
 impl SteeringCommands {
     pub async fn execute(self) -> Result<()> {
         match self {
-            SteeringCommands::List { format } => {
-                run_steering_list(&format).await
-            }
-            SteeringCommands::Create { name, inclusion, pattern, format } => {
-                run_steering_create(&name, &inclusion, pattern, &format).await
-            }
-            SteeringCommands::Edit { name } => {
-                run_steering_edit(&name).await
-            }
+            SteeringCommands::List { format } => run_steering_list(&format).await,
+            SteeringCommands::Create {
+                name,
+                inclusion,
+                pattern,
+                format,
+            } => run_steering_create(&name, &inclusion, pattern, &format).await,
+            SteeringCommands::Edit { name } => run_steering_edit(&name).await,
         }
     }
 }
-
 
 // ============================================================================
 // Init Command
@@ -606,9 +612,12 @@ async fn run_init(interactive: bool, target: Option<PathBuf>, format: &OutputFor
 
     // Create directory structure
     std::fs::create_dir_all(&driven_dir).context("Failed to create .driven directory")?;
-    std::fs::create_dir_all(driven_dir.join("hooks")).context("Failed to create hooks directory")?;
-    std::fs::create_dir_all(driven_dir.join("steering")).context("Failed to create steering directory")?;
-    std::fs::create_dir_all(driven_dir.join("specs")).context("Failed to create specs directory")?;
+    std::fs::create_dir_all(driven_dir.join("hooks"))
+        .context("Failed to create hooks directory")?;
+    std::fs::create_dir_all(driven_dir.join("steering"))
+        .context("Failed to create steering directory")?;
+    std::fs::create_dir_all(driven_dir.join("specs"))
+        .context("Failed to create specs directory")?;
 
     let mut files_created = vec![
         ".driven/".to_string(),
@@ -622,7 +631,7 @@ async fn run_init(interactive: bool, target: Option<PathBuf>, format: &OutputFor
         // Interactive mode - prompt for settings
         println!("{} Interactive setup mode", style("⚙").cyan());
         println!();
-        
+
         // For now, use defaults - full interactive mode would use dialoguer
         DrivenConfig::default()
     } else {
@@ -631,8 +640,7 @@ async fn run_init(interactive: bool, target: Option<PathBuf>, format: &OutputFor
 
     // Write config file
     let config_path = driven_dir.join("config.toml");
-    let config_content = toml::to_string_pretty(&config)
-        .context("Failed to serialize config")?;
+    let config_content = toml::to_string_pretty(&config).context("Failed to serialize config")?;
     std::fs::write(&config_path, &config_content)?;
     files_created.push(".driven/config.toml".to_string());
 
@@ -750,19 +758,31 @@ async fn run_sync(
         }]
     } else {
         let mut eds = Vec::new();
-        if config.editors.cursor { eds.push(Editor::Cursor); }
-        if config.editors.copilot { eds.push(Editor::Copilot); }
-        if config.editors.windsurf { eds.push(Editor::Windsurf); }
-        if config.editors.claude { eds.push(Editor::Claude); }
-        if config.editors.aider { eds.push(Editor::Aider); }
-        if config.editors.cline { eds.push(Editor::Cline); }
+        if config.editors.cursor {
+            eds.push(Editor::Cursor);
+        }
+        if config.editors.copilot {
+            eds.push(Editor::Copilot);
+        }
+        if config.editors.windsurf {
+            eds.push(Editor::Windsurf);
+        }
+        if config.editors.claude {
+            eds.push(Editor::Claude);
+        }
+        if config.editors.aider {
+            eds.push(Editor::Aider);
+        }
+        if config.editors.cline {
+            eds.push(Editor::Cline);
+        }
         eds
     };
 
     // Sync to each editor
     for ed in &editors_to_sync {
         let path = ed.rule_path();
-        
+
         // Create parent directory if needed
         if let Some(parent) = PathBuf::from(path).parent() {
             if !parent.as_os_str().is_empty() {
@@ -856,14 +876,16 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
 
     // Determine output format and write
     let output_ext = output.extension().and_then(|e| e.to_str()).unwrap_or("");
-    
+
     match output_ext {
         "drv" => {
             rules.save_binary(output)?;
         }
         "md" | "markdown" => {
             // Emit as markdown
-            let content = rules.rules.iter()
+            let content = rules
+                .rules
+                .iter()
                 .map(|r| format!("## {}\n\n{}\n", r.title, r.content))
                 .collect::<Vec<_>>()
                 .join("\n");
@@ -880,7 +902,9 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
                 rules.emit_windsurf(output)?;
             } else {
                 // Default to markdown
-                let content = rules.rules.iter()
+                let content = rules
+                    .rules
+                    .iter()
                     .map(|r| format!("## {}\n\n{}\n", r.title, r.content))
                     .collect::<Vec<_>>()
                     .join("\n");
@@ -920,7 +944,6 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
     Ok(())
 }
 
-
 // ============================================================================
 // Template Commands
 // ============================================================================
@@ -932,7 +955,8 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
     let templates = registry.list_all();
 
     let filtered: Vec<_> = if let Some(ref cat) = category {
-        templates.into_iter()
+        templates
+            .into_iter()
             .filter(|t| t.category.to_lowercase() == cat.to_lowercase())
             .collect()
     } else {
@@ -944,12 +968,15 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
             let result = TemplateListResult {
                 success: true,
                 total: filtered.len(),
-                templates: filtered.iter().map(|t| TemplateInfo {
-                    id: t.id.clone(),
-                    name: t.name.clone(),
-                    category: t.category.clone(),
-                    description: t.description.clone(),
-                }).collect(),
+                templates: filtered
+                    .iter()
+                    .map(|t| TemplateInfo {
+                        id: t.id.clone(),
+                        name: t.name.clone(),
+                        category: t.category.clone(),
+                        description: t.description.clone(),
+                    })
+                    .collect(),
             };
             println!("{}", serde_json::to_string_pretty(&result)?);
         }
@@ -989,34 +1016,42 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
     Ok(())
 }
 
-async fn run_template_apply(name: &str, target: Option<PathBuf>, format: &OutputFormat) -> Result<()> {
+async fn run_template_apply(
+    name: &str,
+    target: Option<PathBuf>,
+    format: &OutputFormat,
+) -> Result<()> {
     use driven::TemplateRegistry;
 
     let registry = TemplateRegistry::new();
     let target_dir = target.unwrap_or_else(|| PathBuf::from("."));
 
-    let template = registry.get(name)
+    let template = registry
+        .get(name)
         .ok_or_else(|| anyhow::anyhow!("Template '{}' not found", name))?;
 
     // Apply template
     let content = template.render(&std::collections::HashMap::new())?;
-    
+
     // Determine output path based on template type
     let output_path = target_dir.join(".driven").join("rules.md");
-    
+
     if let Some(parent) = output_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    
+
     std::fs::write(&output_path, &content)?;
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "template": name,
-                "output": output_path.display().to_string()
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "template": name,
+                    "output": output_path.display().to_string()
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1044,12 +1079,15 @@ async fn run_template_search(query: &str, limit: usize, format: &OutputFormat) -
             let result = TemplateListResult {
                 success: true,
                 total: results.len(),
-                templates: results.iter().map(|t| TemplateInfo {
-                    id: t.id.clone(),
-                    name: t.name.clone(),
-                    category: t.category.clone(),
-                    description: t.description.clone(),
-                }).collect(),
+                templates: results
+                    .iter()
+                    .map(|t| TemplateInfo {
+                        id: t.id.clone(),
+                        name: t.name.clone(),
+                        category: t.category.clone(),
+                        description: t.description.clone(),
+                    })
+                    .collect(),
             };
             println!("{}", serde_json::to_string_pretty(&result)?);
         }
@@ -1125,7 +1163,7 @@ async fn run_analyze(
             println!("  Files analyzed:   {}", files_analyzed);
             println!("  Rules generated:  {}", rules_generated);
             println!("  Time:             {:.2}ms", elapsed.as_secs_f64() * 1000.0);
-            
+
             if let Some(path) = output_path {
                 println!("  Output:           {}", path);
             }
@@ -1152,7 +1190,7 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
     use driven::{Linter, RuleSet};
 
     let file_path = file.unwrap_or_else(|| PathBuf::from(".driven/rules.drv"));
-    
+
     // Try to load rules
     let rules = if file_path.extension().map(|e| e == "drv").unwrap_or(false) {
         RuleSet::load_binary(&file_path)?
@@ -1163,7 +1201,8 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
     let linter = Linter::new();
     let results = linter.lint(&rules.rules);
 
-    let errors: Vec<_> = results.iter()
+    let errors: Vec<_> = results
+        .iter()
         .filter(|r| r.severity == driven::validation::Severity::Error)
         .map(|r| ValidationError {
             rule: r.rule_id.clone(),
@@ -1171,7 +1210,8 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
         })
         .collect();
 
-    let warnings: Vec<_> = results.iter()
+    let warnings: Vec<_> = results
+        .iter()
         .filter(|r| r.severity == driven::validation::Severity::Warning)
         .map(|r| ValidationWarning {
             rule: r.rule_id.clone(),
@@ -1252,20 +1292,23 @@ async fn run_sign(
 
     if generate_key {
         let (public_key, private_key) = Ed25519Signer::generate_keypair();
-        
+
         let key_dir = PathBuf::from(".driven/keys");
         std::fs::create_dir_all(&key_dir)?;
-        
+
         std::fs::write(key_dir.join("private.key"), &private_key)?;
         std::fs::write(key_dir.join("public.key"), &public_key)?;
 
         match format {
             OutputFormat::Json => {
-                println!("{}", serde_json::json!({
-                    "success": true,
-                    "private_key": key_dir.join("private.key").display().to_string(),
-                    "public_key": key_dir.join("public.key").display().to_string()
-                }));
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "success": true,
+                        "private_key": key_dir.join("private.key").display().to_string(),
+                        "public_key": key_dir.join("public.key").display().to_string()
+                    })
+                );
             }
             OutputFormat::Table => {
                 println!();
@@ -1325,7 +1368,6 @@ async fn run_sign(
     Ok(())
 }
 
-
 // ============================================================================
 // Spec Commands
 // ============================================================================
@@ -1339,7 +1381,7 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_dir())
         .collect();
-    
+
     let next_num = existing.len() + 1;
     let spec_name = name.unwrap_or_else(|| format!("{:03}-feature", next_num));
     let spec_dir = specs_dir.join(&spec_name);
@@ -1361,7 +1403,8 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
         ""
     };
 
-    let spec_content = format!(r#"# Specification: {}
+    let spec_content = format!(
+        r#"# Specification: {}
 
 ## Overview
 
@@ -1383,7 +1426,9 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
 
 - [ ] Criterion 1
 - [ ] Criterion 2
-"#, spec_name, constitution_section);
+"#,
+        spec_name, constitution_section
+    );
 
     std::fs::write(spec_dir.join("spec.md"), &spec_content)?;
 
@@ -1424,13 +1469,16 @@ async fn run_spec_init(name: Option<String>, branch: bool, format: &OutputFormat
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "spec_name": spec_name,
-                "path": spec_dir.display().to_string(),
-                "branch": if branch { Some(format!("feature/{}", spec_name)) } else { None },
-                "constitution": constitution_path.exists()
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "spec_name": spec_name,
+                    "path": spec_dir.display().to_string(),
+                    "branch": if branch { Some(format!("feature/{}", spec_name)) } else { None },
+                    "constitution": constitution_path.exists()
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1464,12 +1512,15 @@ async fn run_spec_specify(description: &str, format: &OutputFormat) -> Result<()
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "spec": active_spec.display().to_string(),
-                "description": description,
-                "message": "Specification generation requires AI assistance"
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "spec": active_spec.display().to_string(),
+                    "description": description,
+                    "message": "Specification generation requires AI assistance"
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1478,7 +1529,10 @@ async fn run_spec_specify(description: &str, format: &OutputFormat) -> Result<()
             println!("  Spec: {}", active_spec.display());
             println!("  Description: {}", description);
             println!();
-            println!("  {} This command generates structured specifications from descriptions.", style("ℹ").blue());
+            println!(
+                "  {} This command generates structured specifications from descriptions.",
+                style("ℹ").blue()
+            );
             println!("    Use with an AI assistant for best results.");
         }
         OutputFormat::Simple => {
@@ -1494,8 +1548,9 @@ async fn run_spec_plan(stack: Option<String>, format: &OutputFormat) -> Result<(
     let active_spec = find_active_spec(&specs_dir)?;
 
     let plan_path = active_spec.join("plan.md");
-    
-    let plan_content = format!(r#"# Implementation Plan
+
+    let plan_content = format!(
+        r#"# Implementation Plan
 
 ## Tech Stack
 
@@ -1531,17 +1586,22 @@ async fn run_spec_plan(stack: Option<String>, format: &OutputFormat) -> Result<(
 
 - [Risk 1]
 - [Risk 2]
-"#, stack.as_deref().unwrap_or("To be determined"));
+"#,
+        stack.as_deref().unwrap_or("To be determined")
+    );
 
     std::fs::write(&plan_path, &plan_content)?;
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "plan_path": plan_path.display().to_string(),
-                "stack": stack
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "plan_path": plan_path.display().to_string(),
+                    "stack": stack
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1565,7 +1625,7 @@ async fn run_spec_tasks(format: &OutputFormat) -> Result<()> {
     let active_spec = find_active_spec(&specs_dir)?;
 
     let tasks_path = active_spec.join("tasks.md");
-    
+
     let tasks_content = r#"# Task List
 
 ## Tasks
@@ -1587,10 +1647,13 @@ async fn run_spec_tasks(format: &OutputFormat) -> Result<()> {
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "tasks_path": tasks_path.display().to_string()
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "tasks_path": tasks_path.display().to_string()
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1609,11 +1672,14 @@ async fn run_spec_tasks(format: &OutputFormat) -> Result<()> {
 async fn run_spec_implement(task: Option<usize>, format: &OutputFormat) -> Result<()> {
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "task": task,
-                "message": "Implementation requires AI assistance"
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "task": task,
+                    "message": "Implementation requires AI assistance"
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1635,16 +1701,22 @@ async fn run_spec_implement(task: Option<usize>, format: &OutputFormat) -> Resul
 async fn run_spec_clarify(format: &OutputFormat) -> Result<()> {
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "message": "Clarification workflow requires AI assistance"
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "message": "Clarification workflow requires AI assistance"
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
             println!("{} Clarification workflow", style("❓").cyan());
             println!();
-            println!("  {} Use with an AI assistant to clarify underspecified areas.", style("ℹ").blue());
+            println!(
+                "  {} Use with an AI assistant to clarify underspecified areas.",
+                style("ℹ").blue()
+            );
         }
         OutputFormat::Simple => {
             println!("clarify");
@@ -1665,15 +1737,18 @@ async fn run_spec_analyze(format: &OutputFormat) -> Result<()> {
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "spec": active_spec.display().to_string(),
-                "artifacts": {
-                    "spec": spec_exists,
-                    "plan": plan_exists,
-                    "tasks": tasks_exists
-                }
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "spec": active_spec.display().to_string(),
+                    "artifacts": {
+                        "spec": spec_exists,
+                        "plan": plan_exists,
+                        "tasks": tasks_exists
+                    }
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1682,9 +1757,30 @@ async fn run_spec_analyze(format: &OutputFormat) -> Result<()> {
             println!("  Spec: {}", active_spec.display());
             println!();
             println!("  Artifacts:");
-            println!("    {} spec.md", if spec_exists { style("✓").green() } else { style("✗").red() });
-            println!("    {} plan.md", if plan_exists { style("✓").green() } else { style("✗").red() });
-            println!("    {} tasks.md", if tasks_exists { style("✓").green() } else { style("✗").red() });
+            println!(
+                "    {} spec.md",
+                if spec_exists {
+                    style("✓").green()
+                } else {
+                    style("✗").red()
+                }
+            );
+            println!(
+                "    {} plan.md",
+                if plan_exists {
+                    style("✓").green()
+                } else {
+                    style("✗").red()
+                }
+            );
+            println!(
+                "    {} tasks.md",
+                if tasks_exists {
+                    style("✓").green()
+                } else {
+                    style("✗").red()
+                }
+            );
         }
         OutputFormat::Simple => {
             println!("{}\t{}\t{}", spec_exists, plan_exists, tasks_exists);
@@ -1707,11 +1803,11 @@ fn find_active_spec(specs_dir: &PathBuf) -> Result<PathBuf> {
 
     specs.sort_by_key(|e| std::cmp::Reverse(e.path()));
 
-    specs.first()
+    specs
+        .first()
         .map(|e| e.path())
         .ok_or_else(|| anyhow::anyhow!("No specs found. Run 'dx driven spec init' first."))
 }
-
 
 // ============================================================================
 // Hooks Commands
@@ -1719,7 +1815,7 @@ fn find_active_spec(specs_dir: &PathBuf) -> Result<PathBuf> {
 
 async fn run_hooks_list(format: &OutputFormat) -> Result<()> {
     let hooks_dir = PathBuf::from(".driven/hooks");
-    
+
     let hooks: Vec<HookInfo> = if hooks_dir.exists() {
         std::fs::read_dir(&hooks_dir)?
             .filter_map(|e| e.ok())
@@ -1727,7 +1823,7 @@ async fn run_hooks_list(format: &OutputFormat) -> Result<()> {
             .filter_map(|e| {
                 let content = std::fs::read_to_string(e.path()).ok()?;
                 let hook: toml::Value = toml::from_str(&content).ok()?;
-                
+
                 Some(HookInfo {
                     name: hook.get("hook")?.get("name")?.as_str()?.to_string(),
                     trigger_type: hook.get("trigger")?.get("type")?.as_str()?.to_string(),
@@ -1755,7 +1851,9 @@ async fn run_hooks_list(format: &OutputFormat) -> Result<()> {
             println!();
 
             if hooks.is_empty() {
-                println!("  No hooks configured. Run 'dx driven hooks create <name>' to create one.");
+                println!(
+                    "  No hooks configured. Run 'dx driven hooks create <name>' to create one."
+                );
             } else {
                 println!(
                     "{:<20} {:<15} {:<15} {}",
@@ -1808,7 +1906,8 @@ async fn run_hooks_create(
     let file_pattern = pattern.unwrap_or_else(|| "**/*".to_string());
     let cmd = command.unwrap_or_else(|| "echo 'Hook triggered'".to_string());
 
-    let hook_content = format!(r#"[hook]
+    let hook_content = format!(
+        r#"[hook]
 name = "{}"
 description = "Auto-generated hook"
 enabled = true
@@ -1820,18 +1919,23 @@ pattern = "{}"
 [action]
 type = "{}"
 command = "{}"
-"#, name, trigger_type, file_pattern, action_type, cmd);
+"#,
+        name, trigger_type, file_pattern, action_type, cmd
+    );
 
     let hook_path = hooks_dir.join(format!("{}.toml", name));
     std::fs::write(&hook_path, &hook_content)?;
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "name": name,
-                "path": hook_path.display().to_string()
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "name": name,
+                    "path": hook_path.display().to_string()
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1860,7 +1964,7 @@ async fn run_hooks_disable(name: &str, format: &OutputFormat) -> Result<()> {
 
 async fn set_hook_enabled(name: &str, enabled: bool, format: &OutputFormat) -> Result<()> {
     let hook_path = PathBuf::from(".driven/hooks").join(format!("{}.toml", name));
-    
+
     if !hook_path.exists() {
         return Err(anyhow::anyhow!("Hook '{}' not found", name));
     }
@@ -1880,11 +1984,14 @@ async fn set_hook_enabled(name: &str, enabled: bool, format: &OutputFormat) -> R
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "name": name,
-                "enabled": enabled
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "name": name,
+                    "enabled": enabled
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1900,25 +2007,32 @@ async fn set_hook_enabled(name: &str, enabled: bool, format: &OutputFormat) -> R
 
 async fn run_hooks_delete(name: &str, force: bool, format: &OutputFormat) -> Result<()> {
     let hook_path = PathBuf::from(".driven/hooks").join(format!("{}.toml", name));
-    
+
     if !hook_path.exists() {
         return Err(anyhow::anyhow!("Hook '{}' not found", name));
     }
 
     if !force {
         // In a real implementation, we'd prompt for confirmation
-        println!("{} Deleting hook '{}'. Use --force to skip confirmation.", style("⚠").yellow(), name);
+        println!(
+            "{} Deleting hook '{}'. Use --force to skip confirmation.",
+            style("⚠").yellow(),
+            name
+        );
     }
 
     std::fs::remove_file(&hook_path)?;
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "name": name,
-                "deleted": true
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "name": name,
+                    "deleted": true
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -1959,7 +2073,7 @@ impl std::fmt::Display for TriggerType {
 
 impl std::str::FromStr for TriggerType {
     type Err = anyhow::Error;
-    
+
     fn from_str(s: &str) -> Result<Self> {
         match s.to_lowercase().as_str() {
             "file-save" | "filesave" => Ok(TriggerType::FileSave),
@@ -1990,7 +2104,7 @@ impl std::fmt::Display for ActionType {
 
 impl std::str::FromStr for ActionType {
     type Err = anyhow::Error;
-    
+
     fn from_str(s: &str) -> Result<Self> {
         match s.to_lowercase().as_str() {
             "shell" => Ok(ActionType::Shell),
@@ -2057,7 +2171,7 @@ impl HookEngine {
         for entry in std::fs::read_dir(&self.hooks_dir)? {
             let entry = entry?;
             let path = entry.path();
-            
+
             if path.extension().map(|e| e == "toml").unwrap_or(false) {
                 let content = std::fs::read_to_string(&path)?;
                 if let Ok(hook) = self.parse_hook(&content) {
@@ -2072,43 +2186,49 @@ impl HookEngine {
     /// Parse a hook from TOML content
     fn parse_hook(&self, content: &str) -> Result<Hook> {
         let value: toml::Value = toml::from_str(content)?;
-        
-        let hook_section = value.get("hook")
-            .ok_or_else(|| anyhow::anyhow!("Missing [hook] section"))?;
-        let trigger_section = value.get("trigger")
+
+        let hook_section =
+            value.get("hook").ok_or_else(|| anyhow::anyhow!("Missing [hook] section"))?;
+        let trigger_section = value
+            .get("trigger")
             .ok_or_else(|| anyhow::anyhow!("Missing [trigger] section"))?;
-        let action_section = value.get("action")
-            .ok_or_else(|| anyhow::anyhow!("Missing [action] section"))?;
+        let action_section =
+            value.get("action").ok_or_else(|| anyhow::anyhow!("Missing [action] section"))?;
 
         Ok(Hook {
-            name: hook_section.get("name")
+            name: hook_section
+                .get("name")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow::anyhow!("Missing hook name"))?
                 .to_string(),
-            description: hook_section.get("description")
+            description: hook_section
+                .get("description")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string()),
-            enabled: hook_section.get("enabled")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true),
+            enabled: hook_section.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true),
             trigger: HookTrigger {
-                trigger_type: trigger_section.get("type")
+                trigger_type: trigger_section
+                    .get("type")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| anyhow::anyhow!("Missing trigger type"))?
                     .to_string(),
-                pattern: trigger_section.get("pattern")
+                pattern: trigger_section
+                    .get("pattern")
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string()),
             },
             action: HookAction {
-                action_type: action_section.get("type")
+                action_type: action_section
+                    .get("type")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| anyhow::anyhow!("Missing action type"))?
                     .to_string(),
-                command: action_section.get("command")
+                command: action_section
+                    .get("command")
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string()),
-                message: action_section.get("message")
+                message: action_section
+                    .get("message")
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string()),
             },
@@ -2118,22 +2238,23 @@ impl HookEngine {
     /// Match an event against hooks and return matching hooks
     pub fn match_event(&self, event_type: &str, file_path: Option<&str>) -> Result<Vec<Hook>> {
         let hooks = self.load_hooks()?;
-        
-        let matching: Vec<Hook> = hooks.into_iter()
+
+        let matching: Vec<Hook> = hooks
+            .into_iter()
             .filter(|h| h.enabled)
             .filter(|h| {
                 // Match trigger type
                 if h.trigger.trigger_type != event_type {
                     return false;
                 }
-                
+
                 // For file-save triggers, match the pattern
                 if event_type == "file-save" {
                     if let (Some(pattern), Some(path)) = (&h.trigger.pattern, file_path) {
                         return glob_match(pattern, path);
                     }
                 }
-                
+
                 true
             })
             .collect();
@@ -2144,7 +2265,7 @@ impl HookEngine {
     /// Execute a hook action
     pub fn execute_hook(&self, hook: &Hook, context: &HookContext) -> HookExecutionResult {
         let start = std::time::Instant::now();
-        
+
         let result = match hook.action.action_type.as_str() {
             "shell" => self.execute_shell_action(hook, context),
             "message" => self.execute_message_action(hook, context),
@@ -2173,7 +2294,10 @@ impl HookEngine {
 
     /// Execute a shell command action
     fn execute_shell_action(&self, hook: &Hook, context: &HookContext) -> Result<String> {
-        let command = hook.action.command.as_ref()
+        let command = hook
+            .action
+            .command
+            .as_ref()
             .ok_or_else(|| anyhow::anyhow!("Shell action requires a command"))?;
 
         // Substitute context variables in command
@@ -2181,51 +2305,47 @@ impl HookEngine {
 
         // Execute the command
         let output = if cfg!(target_os = "windows") {
-            std::process::Command::new("cmd")
-                .args(["/C", &expanded_command])
-                .output()?
+            std::process::Command::new("cmd").args(["/C", &expanded_command]).output()?
         } else {
-            std::process::Command::new("sh")
-                .args(["-c", &expanded_command])
-                .output()?
+            std::process::Command::new("sh").args(["-c", &expanded_command]).output()?
         };
 
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).to_string())
         } else {
-            Err(anyhow::anyhow!(
-                "Command failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ))
+            Err(anyhow::anyhow!("Command failed: {}", String::from_utf8_lossy(&output.stderr)))
         }
     }
 
     /// Execute a message action (returns the message for the agent)
     fn execute_message_action(&self, hook: &Hook, context: &HookContext) -> Result<String> {
-        let message = hook.action.message.as_ref()
+        let message = hook
+            .action
+            .message
+            .as_ref()
             .or(hook.action.command.as_ref())
             .ok_or_else(|| anyhow::anyhow!("Message action requires a message or command"))?;
 
         // Substitute context variables
         let expanded_message = self.expand_variables(message, context);
-        
+
         Ok(expanded_message)
     }
 
     /// Expand context variables in a string
     fn expand_variables(&self, template: &str, context: &HookContext) -> String {
         let mut result = template.to_string();
-        
+
         if let Some(file) = &context.file_path {
             result = result.replace("${file}", file);
             result = result.replace("$file", file);
         }
-        
+
         if let Some(msg) = &context.message {
             result = result.replace("${message}", msg);
             result = result.replace("$message", msg);
         }
-        
+
         result
     }
 
@@ -2236,9 +2356,7 @@ impl HookEngine {
             Err(_) => return Vec::new(),
         };
 
-        matching.iter()
-            .map(|hook| self.execute_hook(hook, &context))
-            .collect()
+        matching.iter().map(|hook| self.execute_hook(hook, &context)).collect()
     }
 }
 
@@ -2256,11 +2374,11 @@ fn glob_match(pattern: &str, path: &str) -> bool {
     if pattern == "**/*" {
         return true;
     }
-    
+
     // Convert glob to regex-like matching
     let pattern_parts: Vec<&str> = pattern.split('/').collect();
     let path_parts: Vec<&str> = path.split(['/', '\\']).collect();
-    
+
     glob_match_parts(&pattern_parts, &path_parts)
 }
 
@@ -2268,13 +2386,13 @@ fn glob_match_parts(pattern: &[&str], path: &[&str]) -> bool {
     if pattern.is_empty() {
         return path.is_empty();
     }
-    
+
     if path.is_empty() {
         return pattern.iter().all(|p| *p == "**");
     }
-    
+
     let p = pattern[0];
-    
+
     if p == "**" {
         // ** matches zero or more directories
         for i in 0..=path.len() {
@@ -2284,11 +2402,11 @@ fn glob_match_parts(pattern: &[&str], path: &[&str]) -> bool {
         }
         return false;
     }
-    
+
     if glob_match_segment(p, path[0]) {
         return glob_match_parts(&pattern[1..], &path[1..]);
     }
-    
+
     false
 }
 
@@ -2296,19 +2414,19 @@ fn glob_match_segment(pattern: &str, segment: &str) -> bool {
     if pattern == "*" {
         return true;
     }
-    
+
     // Handle *.ext patterns
     if pattern.starts_with("*.") {
         let ext = &pattern[2..];
         return segment.ends_with(&format!(".{}", ext));
     }
-    
+
     // Handle prefix* patterns
     if pattern.ends_with('*') {
-        let prefix = &pattern[..pattern.len()-1];
+        let prefix = &pattern[..pattern.len() - 1];
         return segment.starts_with(prefix);
     }
-    
+
     pattern == segment
 }
 
@@ -2321,20 +2439,21 @@ fn glob_match_segment(pattern: &str, segment: &str) -> bool {
 pub fn resolve_file_references(content: &str, base_dir: &PathBuf) -> Result<String> {
     let mut result = content.to_string();
     let re = regex::Regex::new(r"#\[\[file:([^\]]+)\]\]")?;
-    
+
     // Find all matches and collect them (to avoid borrowing issues)
-    let matches: Vec<(String, String)> = re.captures_iter(content)
+    let matches: Vec<(String, String)> = re
+        .captures_iter(content)
         .filter_map(|cap| {
             let full_match = cap.get(0)?.as_str().to_string();
             let file_path = cap.get(1)?.as_str().to_string();
             Some((full_match, file_path))
         })
         .collect();
-    
+
     // Replace each reference with file content
     for (full_match, file_path) in matches {
         let resolved_path = base_dir.join(&file_path);
-        
+
         let replacement = if resolved_path.exists() {
             match std::fs::read_to_string(&resolved_path) {
                 Ok(file_content) => {
@@ -2348,10 +2467,10 @@ pub fn resolve_file_references(content: &str, base_dir: &PathBuf) -> Result<Stri
         } else {
             format!("<!-- File not found: {} -->", file_path)
         };
-        
+
         result = result.replace(&full_match, &replacement);
     }
-    
+
     Ok(result)
 }
 
@@ -2369,24 +2488,22 @@ pub struct ResolvedSteeringFile {
 /// Load and resolve a steering file
 pub fn load_steering_file(path: &PathBuf) -> Result<ResolvedSteeringFile> {
     let content = std::fs::read_to_string(path)?;
-    let name = path.file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("unknown")
-        .to_string();
-    
+    let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown").to_string();
+
     // Parse frontmatter
     let (inclusion, pattern, body) = parse_steering_frontmatter(&content);
-    
+
     // Find referenced files
     let re = regex::Regex::new(r"#\[\[file:([^\]]+)\]\]")?;
-    let referenced_files: Vec<String> = re.captures_iter(&content)
+    let referenced_files: Vec<String> = re
+        .captures_iter(&content)
         .filter_map(|cap| cap.get(1).map(|m| m.as_str().to_string()))
         .collect();
-    
+
     // Resolve file references
     let base_dir = path.parent().unwrap_or(&PathBuf::from(".")).to_path_buf();
     let resolved_content = resolve_file_references(&body, &base_dir)?;
-    
+
     Ok(ResolvedSteeringFile {
         name,
         inclusion,
@@ -2402,11 +2519,11 @@ fn parse_steering_frontmatter(content: &str) -> (String, Option<String>, String)
     if !content.starts_with("---") {
         return ("always".to_string(), None, content.to_string());
     }
-    
+
     if let Some(end) = content[3..].find("---") {
-        let frontmatter = &content[3..3+end];
-        let body = &content[3+end+3..];
-        
+        let frontmatter = &content[3..3 + end];
+        let body = &content[3 + end + 3..];
+
         let inclusion = if frontmatter.contains("inclusion: fileMatch") {
             "fileMatch"
         } else if frontmatter.contains("inclusion: manual") {
@@ -2414,11 +2531,11 @@ fn parse_steering_frontmatter(content: &str) -> (String, Option<String>, String)
         } else {
             "always"
         };
-        
-        let pattern = frontmatter.lines()
-            .find(|l| l.starts_with("fileMatchPattern:"))
-            .map(|l| l.trim_start_matches("fileMatchPattern:").trim().trim_matches('"').to_string());
-        
+
+        let pattern = frontmatter.lines().find(|l| l.starts_with("fileMatchPattern:")).map(|l| {
+            l.trim_start_matches("fileMatchPattern:").trim().trim_matches('"').to_string()
+        });
+
         (inclusion.to_string(), pattern, body.trim().to_string())
     } else {
         ("always".to_string(), None, content.to_string())
@@ -2451,7 +2568,7 @@ pub fn should_include_steering(
 
 async fn run_steering_list(format: &OutputFormat) -> Result<()> {
     let steering_dir = PathBuf::from(".driven/steering");
-    
+
     let files: Vec<SteeringFileInfo> = if steering_dir.exists() {
         std::fs::read_dir(&steering_dir)?
             .filter_map(|e| e.ok())
@@ -2459,11 +2576,11 @@ async fn run_steering_list(format: &OutputFormat) -> Result<()> {
             .filter_map(|e| {
                 let content = std::fs::read_to_string(e.path()).ok()?;
                 let name = e.path().file_stem()?.to_string_lossy().to_string();
-                
+
                 // Parse frontmatter
                 let (inclusion, pattern) = if content.starts_with("---") {
                     if let Some(end) = content[3..].find("---") {
-                        let frontmatter = &content[3..3+end];
+                        let frontmatter = &content[3..3 + end];
                         let inc = if frontmatter.contains("inclusion: fileMatch") {
                             "fileMatch"
                         } else if frontmatter.contains("inclusion: manual") {
@@ -2471,11 +2588,17 @@ async fn run_steering_list(format: &OutputFormat) -> Result<()> {
                         } else {
                             "always"
                         };
-                        
-                        let pat = frontmatter.lines()
+
+                        let pat = frontmatter
+                            .lines()
                             .find(|l| l.starts_with("fileMatchPattern:"))
-                            .map(|l| l.trim_start_matches("fileMatchPattern:").trim().trim_matches('"').to_string());
-                        
+                            .map(|l| {
+                                l.trim_start_matches("fileMatchPattern:")
+                                    .trim()
+                                    .trim_matches('"')
+                                    .to_string()
+                            });
+
                         (inc.to_string(), pat)
                     } else {
                         ("always".to_string(), None)
@@ -2483,8 +2606,12 @@ async fn run_steering_list(format: &OutputFormat) -> Result<()> {
                 } else {
                     ("always".to_string(), None)
                 };
-                
-                Some(SteeringFileInfo { name, inclusion, pattern })
+
+                Some(SteeringFileInfo {
+                    name,
+                    inclusion,
+                    pattern,
+                })
             })
             .collect()
     } else {
@@ -2506,7 +2633,9 @@ async fn run_steering_list(format: &OutputFormat) -> Result<()> {
             println!();
 
             if files.is_empty() {
-                println!("  No steering files found. Run 'dx driven steering create <name>' to create one.");
+                println!(
+                    "  No steering files found. Run 'dx driven steering create <name>' to create one."
+                );
             } else {
                 println!(
                     "{:<25} {:<15} {}",
@@ -2548,22 +2677,27 @@ async fn run_steering_create(
     let frontmatter = match inclusion {
         "fileMatch" => {
             let pat = pattern.unwrap_or_else(|| "**/*".to_string());
-            format!(r#"---
+            format!(
+                r#"---
 inclusion: fileMatch
 fileMatchPattern: "{}"
 ---
 
-"#, pat)
+"#,
+                pat
+            )
         }
         "manual" => r#"---
 inclusion: manual
 ---
 
-"#.to_string(),
+"#
+        .to_string(),
         _ => String::new(), // "always" doesn't need frontmatter
     };
 
-    let content = format!(r#"{}# {}
+    let content = format!(
+        r#"{}# {}
 
 ## Guidelines
 
@@ -2572,19 +2706,24 @@ Add your steering guidelines here.
 ## References
 
 You can reference other files using: #[[file:path/to/file]]
-"#, frontmatter, name);
+"#,
+        frontmatter, name
+    );
 
     let file_path = steering_dir.join(format!("{}.md", name));
     std::fs::write(&file_path, &content)?;
 
     match format {
         OutputFormat::Json => {
-            println!("{}", serde_json::json!({
-                "success": true,
-                "name": name,
-                "path": file_path.display().to_string(),
-                "inclusion": inclusion
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "success": true,
+                    "name": name,
+                    "path": file_path.display().to_string(),
+                    "inclusion": inclusion
+                })
+            );
         }
         OutputFormat::Table => {
             println!();
@@ -2604,14 +2743,14 @@ You can reference other files using: #[[file:path/to/file]]
 
 async fn run_steering_edit(name: &str) -> Result<()> {
     let file_path = PathBuf::from(".driven/steering").join(format!("{}.md", name));
-    
+
     if !file_path.exists() {
         return Err(anyhow::anyhow!("Steering file '{}' not found", name));
     }
 
     // Try to open in default editor
     let editor = std::env::var("EDITOR").unwrap_or_else(|_| "code".to_string());
-    
+
     std::process::Command::new(&editor)
         .arg(&file_path)
         .spawn()

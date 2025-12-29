@@ -44,7 +44,6 @@ struct BranchingState {
     last_application: Option<Vec<PathBuf>>,
 }
 
-
 fn get_branching_state() -> Arc<RwLock<BranchingState>> {
     BRANCHING_STATE
         .get_or_init(|| Arc::new(RwLock::new(BranchingState::default())))
@@ -217,11 +216,11 @@ pub fn revert_most_recent_application() -> Result<Vec<PathBuf>> {
 // ========================================================================
 
 /// Vote Green/Yellow/Red/NoOpinion on a FileChange
-pub fn submit_branching_vote(file: &PathBuf, vote: BranchingVote) -> Result<()> {
+pub fn submit_branching_vote(file: &Path, vote: BranchingVote) -> Result<()> {
     let state = get_branching_state();
     let mut state = state.write();
 
-    state.votes.entry(file.clone()).or_default().push(vote);
+    state.votes.entry(file.to_path_buf()).or_default().push(vote);
 
     Ok(())
 }

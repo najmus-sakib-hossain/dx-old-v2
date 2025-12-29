@@ -104,9 +104,10 @@ impl<T: Clone> Debouncer<T> {
     pub fn take_ready(&self, key: &str) -> Option<T> {
         let mut pending = self.pending.lock().unwrap();
         if let Some(event) = pending.get(key)
-            && Instant::now().duration_since(event.timestamp) >= self.window {
-                return pending.remove(key).map(|e| e.event);
-            }
+            && Instant::now().duration_since(event.timestamp) >= self.window
+        {
+            return pending.remove(key).map(|e| e.event);
+        }
         None
     }
 

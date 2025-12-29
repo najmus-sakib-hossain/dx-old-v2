@@ -244,7 +244,11 @@ impl WorkflowStep {
     }
 
     /// Add a branch
-    pub fn with_branch(mut self, condition: impl Into<String>, next_step: impl Into<String>) -> Self {
+    pub fn with_branch(
+        mut self,
+        condition: impl Into<String>,
+        next_step: impl Into<String>,
+    ) -> Self {
         self.branches.push(WorkflowBranch {
             condition: condition.into(),
             next_step: next_step.into(),
