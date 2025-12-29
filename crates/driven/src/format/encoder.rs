@@ -456,7 +456,7 @@ mod prop_tests {
         /// Note: The current binary format has these limitations:
         /// - Only one Persona per file (last one wins)
         /// - Only one Workflow per file (last one wins)
-        /// - Only one Context per file (last one wins)
+        /// - Only one Context per file (last one wins, and only written if non-empty)
         /// - Empty Context (no include/exclude patterns) is not written
         #[test]
         fn prop_drv_binary_roundtrip(rules in proptest::collection::vec(arb_unified_rule(), 0..10)) {
@@ -469,26 +469,27 @@ mod prop_tests {
             // Count expected rules after encoding (accounting for format limitations)
             // - Only one Persona is kept (last one)
             // - Only one Workflow is kept (last one)
-            // - Only one Context is kept (last one, and only if non-empty)
+            // - Only one Context is kept (last one, and only written if non-empty)
             // - All Standards are kept
             // - Raw rules become Standards
             let has_persona = rules.iter().any(|r| matches!(r, UnifiedRule::Persona { .. }));
             let has_workflow = rules.iter().any(|r| matches!(r, UnifiedRule::Workflow { .. }));
-            // Context is only written if it has include or exclude patterns
-            let has_non_empty_context = rules.iter().any(|r| {
-                if let UnifiedRule::Context { includes, excludes, .. } = r {
-                    !includes.is_empty() || !excludes.is_empty()
-                } else {
-                    false
-                }
-            });
+
+            // The last Context wins, and it's only written if it has patterns
+            let last_context = rules.iter().rev().find(|r| matches!(r, UnifiedRule::Context { .. }));
+            let has_written_context = if let Some(UnifiedRule::Context { includes, excludes, .. }) = last_context {
+                !includes.is_empty() || !excludes.is_empty()
+            } else {
+                false
+            };
+
             let standard_count = rules.iter().filter(|r| {
                 matches!(r, UnifiedRule::Standard { .. } | UnifiedRule::Raw { .. })
             }).count();
 
             let expected_count = (if has_persona { 1 } else { 0 })
                 + (if has_workflow { 1 } else { 0 })
-                + (if has_non_empty_context { 1 } else { 0 })
+                + (if has_written_context { 1 } else { 0 })
                 + standard_count;
 
             prop_assert_eq!(decoded.len(), expected_count, "Rule count mismatch");

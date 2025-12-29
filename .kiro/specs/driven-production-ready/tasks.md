@@ -26,11 +26,11 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - Update `src/format/decoder.rs` to use DX Machine format
     - _Requirements: 1.2_
 
-  - [ ] 1.5 Write property test for DX Machine round-trip
+  - [x] 1.5 Write property test for DX Machine round-trip
     - **Property 2: DX Machine Format Round-Trip Consistency**
     - **Validates: Requirements 1.2**
 
-  - [ ] 1.6 Add DX Markdown dependency and integrate
+  - [x] 1.6 Add DX Markdown dependency and integrate
     - Update Cargo.toml to add `dx-markdown` dependency
     - Update documentation generation to use DX Markdown
     - _Requirements: 1.3_
