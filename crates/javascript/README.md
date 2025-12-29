@@ -131,6 +131,26 @@ cargo test -p dx-js-runtime
 cargo test -p dx-pkg-core
 ```
 
+## Performance
+
+Runtime benchmarks comparing DX-JS against Bun 1.3.5 on AMD Ryzen 5 5600G (12 cores), Windows:
+
+| Benchmark | DX-JS | Bun | Difference |
+|-----------|-------|-----|------------|
+| Hello World (startup) | 80ms | 96ms | 1.2x faster |
+| Fibonacci (CPU) | 45ms | 162ms | 3.6x faster |
+| Memory Stress | 41ms | 275ms | 6.7x faster |
+| Async Concurrent | 41ms | 110ms | 2.7x faster |
+| TypeScript Execution | 41ms | 86ms | 2.1x faster |
+
+*Benchmarks run with 5 iterations, 2 warmup runs. Results may vary by system.*
+
+To run benchmarks:
+```bash
+cd benchmarks/dx-vs-bun
+bash run-bench.sh
+```
+
 ## Documentation
 
 - [Getting Started](docs/GETTING_STARTED.md)

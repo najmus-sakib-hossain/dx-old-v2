@@ -1,6 +1,20 @@
 # DX vs Bun Benchmark Suite
 
-A comprehensive benchmark suite comparing the DX JavaScript toolchain against Bun across all major components.
+A benchmark suite comparing the DX JavaScript runtime against Bun.
+
+## Latest Results
+
+Measured on AMD Ryzen 5 5600G (12 cores), 7GB RAM, Windows. DX-JS vs Bun 1.3.5.
+
+| Benchmark | DX-JS | Bun | Difference |
+|-----------|-------|-----|------------|
+| Hello World (startup) | 80ms | 96ms | 1.2x faster |
+| Fibonacci (CPU) | 45ms | 162ms | 3.6x faster |
+| Memory Stress | 41ms | 275ms | 6.7x faster |
+| Async Concurrent | 41ms | 110ms | 2.7x faster |
+| TypeScript Execution | 41ms | 86ms | 2.1x faster |
+
+**Methodology**: 5 iterations, 2 warmup runs excluded.
 
 ## Overview
 
