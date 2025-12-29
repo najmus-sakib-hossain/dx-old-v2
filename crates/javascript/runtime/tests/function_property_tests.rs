@@ -26,12 +26,12 @@ proptest! {
         // A function declaration should create a callable function object
         // function add(a, b) { return a + b; }
         // add(1, 2) should return 3
-        
+
         // Simulate function behavior
         fn add(a: i32, b: i32) -> i32 {
             a.wrapping_add(b)
         }
-        
+
         prop_assert_eq!(add(1, 2), 3);
         prop_assert_eq!(add(0, 0), 0);
         prop_assert_eq!(add(-1, 1), 0);
@@ -43,7 +43,7 @@ proptest! {
         fn multiply(x: i32, y: i32) -> i32 {
             x.wrapping_mul(y)
         }
-        
+
         prop_assert_eq!(multiply(a, b), a.wrapping_mul(b));
     }
 
@@ -52,12 +52,12 @@ proptest! {
         // A function without a return statement should return undefined
         // function noReturn() { let x = 1; }
         // noReturn() should return undefined (represented as None here)
-        
+
         fn no_return() -> Option<i32> {
             let _x = 1;
             None // undefined
         }
-        
+
         prop_assert!(no_return().is_none());
     }
 
@@ -70,7 +70,7 @@ proptest! {
             }
             0
         }
-        
+
         if condition {
             prop_assert_eq!(early_return(condition, value), value);
         } else {
@@ -90,7 +90,7 @@ proptest! {
     fn function_expression_is_callable(x in any::<i32>()) {
         // const square = function(n) { return n * n; };
         // square(x) should return x * x
-        
+
         let square = |n: i32| n.wrapping_mul(n);
         prop_assert_eq!(square(x), x.wrapping_mul(x));
     }
@@ -98,11 +98,11 @@ proptest! {
     #[test]
     fn named_function_expression_can_recurse(n in 0u32..10) {
         // const factorial = function fact(n) { return n <= 1 ? 1 : n * fact(n-1); };
-        
+
         fn factorial(n: u32) -> u32 {
             if n <= 1 { 1 } else { n.wrapping_mul(factorial(n - 1)) }
         }
-        
+
         // Verify factorial is computed correctly
         let expected = (1..=n).product::<u32>();
         let expected = if n == 0 { 1 } else { expected };
@@ -124,11 +124,11 @@ proptest! {
         //   value: 42,
         //   getArrow: function() { return () => this.value; }
         // };
-        
+
         // Simulate by capturing a "this" variable
         let this = this_value;
         let arrow = || this;
-        
+
         prop_assert_eq!(arrow(), this_value);
     }
 
@@ -137,7 +137,7 @@ proptest! {
         // Arrow function's `this` cannot be changed by call/apply/bind
         let this = this_value;
         let arrow = || this;
-        
+
         // Even if we try to "rebind", the arrow function keeps its original this
         let result = arrow();
         prop_assert_eq!(result, this_value);
@@ -151,7 +151,7 @@ proptest! {
             let inner = || this;
             inner()
         };
-        
+
         prop_assert_eq!(outer(), this_value);
     }
 }
@@ -169,10 +169,10 @@ proptest! {
         //   let x = captured;
         //   return function inner() { return x; };
         // }
-        
+
         let x = captured;
         let inner = || x;
-        
+
         prop_assert_eq!(inner(), captured);
     }
 
@@ -182,11 +182,11 @@ proptest! {
         //   let x = a, y = b;
         //   return function inner() { return x + y; };
         // }
-        
+
         let x = a;
         let y = b;
         let inner = || x.wrapping_add(y);
-        
+
         prop_assert_eq!(inner(), a.wrapping_add(b));
     }
 
@@ -197,14 +197,14 @@ proptest! {
         // const get = () => x;
         // x = x + 1;
         // get() should return initial + 1
-        
+
         use std::cell::Cell;
         let x = Cell::new(initial);
         let get = || x.get();
-        
+
         // Modify x
         x.set(initial.wrapping_add(1));
-        
+
         // Closure sees the updated value
         prop_assert_eq!(get(), initial.wrapping_add(1));
     }
@@ -225,7 +225,7 @@ proptest! {
         //     };
         //   };
         // }
-        
+
         let a = outer_val;
         let middle = || {
             let b = middle_val;
@@ -235,7 +235,7 @@ proptest! {
             };
             inner()
         };
-        
+
         prop_assert_eq!(middle(), outer_val.wrapping_add(middle_val).wrapping_add(inner_val));
     }
 
@@ -244,15 +244,15 @@ proptest! {
         // Multiple closures capturing the same variable should see the same value
         use std::cell::Cell;
         let shared = Cell::new(initial);
-        
+
         let get1 = || shared.get();
         let get2 = || shared.get();
         let set = |v: i32| shared.set(v);
-        
+
         prop_assert_eq!(get1(), get2());
-        
+
         set(initial.wrapping_add(10));
-        
+
         prop_assert_eq!(get1(), initial.wrapping_add(10));
         prop_assert_eq!(get2(), initial.wrapping_add(10));
     }
@@ -269,9 +269,9 @@ proptest! {
     fn parameters_are_bound_in_order(a in any::<i32>(), b in any::<i32>(), c in any::<i32>()) {
         // function f(x, y, z) { return [x, y, z]; }
         // f(a, b, c) should return [a, b, c]
-        
+
         let f = |x: i32, y: i32, z: i32| (x, y, z);
-        
+
         prop_assert_eq!(f(a, b, c), (a, b, c));
     }
 
@@ -279,9 +279,9 @@ proptest! {
     fn missing_parameters_are_undefined(a in any::<i32>()) {
         // function f(x, y) { return y; }
         // f(a) should return undefined (None)
-        
+
         let f = |_x: i32, y: Option<i32>| y;
-        
+
         prop_assert!(f(a, None).is_none());
         prop_assert_eq!(f(a, Some(42)), Some(42));
     }
@@ -290,9 +290,9 @@ proptest! {
     fn extra_parameters_are_ignored(a in any::<i32>(), b in any::<i32>()) {
         // function f(x) { return x; }
         // f(a, b) should return a (b is ignored)
-        
+
         let f = |x: i32| x;
-        
+
         // In JS, extra args are ignored but accessible via arguments
         // Here we just verify the first parameter is used
         prop_assert_eq!(f(a), a);
@@ -301,12 +301,12 @@ proptest! {
     #[test]
     fn default_parameters_work(a in any::<i32>()) {
         // function f(x, y = 10) { return x + y; }
-        
+
         let f = |x: i32, y: Option<i32>| {
             let y = y.unwrap_or(10);
             x.wrapping_add(y)
         };
-        
+
         prop_assert_eq!(f(a, None), a.wrapping_add(10));
         prop_assert_eq!(f(a, Some(5)), a.wrapping_add(5));
     }
@@ -324,11 +324,11 @@ proptest! {
         // function a(n) { return b(n); }
         // function b(n) { return c(n); }
         // function c(n) { return n * 2; }
-        
+
         let c = |n: i32| n.wrapping_mul(2);
         let b = |n: i32| c(n);
         let a = |n: i32| b(n);
-        
+
         prop_assert_eq!(a(x), x.wrapping_mul(2));
     }
 
@@ -340,13 +340,13 @@ proptest! {
         //   return n * 2;
         // }
         // outer(x) should return x * 2, not x
-        
+
         let outer = |n: i32| {
             let inner = || n;
             let _ = inner(); // Call inner but ignore its return
             n.wrapping_mul(2)
         };
-        
+
         prop_assert_eq!(outer(x), x.wrapping_mul(2));
     }
 
@@ -356,14 +356,14 @@ proptest! {
         //   if (n > 0) return n;
         //   return -n;
         // }
-        
+
         let f = |n: i32| {
             if n > 0 {
                 return n;
             }
             -n
         };
-        
+
         if x > 0 {
             prop_assert_eq!(f(x), x);
         } else {
@@ -384,10 +384,10 @@ proptest! {
         // function apply(f, n) { return f(n); }
         // function double(n) { return n * 2; }
         // apply(double, x) should return x * 2
-        
+
         let apply = |f: fn(i32) -> i32, n: i32| f(n);
         let double = |n: i32| n.wrapping_mul(2);
-        
+
         prop_assert_eq!(apply(double, x), x.wrapping_mul(2));
     }
 
@@ -396,10 +396,10 @@ proptest! {
         // function makeAdder(n) { return function(m) { return n + m; }; }
         // const add5 = makeAdder(5);
         // add5(x) should return x + 5
-        
+
         let make_adder = |n: i32| move |m: i32| n.wrapping_add(m);
         let add5 = make_adder(5);
-        
+
         prop_assert_eq!(add5(x), x.wrapping_add(5));
     }
 
@@ -414,10 +414,10 @@ proptest! {
         //     };
         //   };
         // }
-        
+
         let add3 = |x: i32, y: i32, z: i32| x.wrapping_add(y).wrapping_add(z);
         let curried = |a: i32| move |b: i32| move |c: i32| add3(a, b, c);
-        
+
         prop_assert_eq!(curried(a)(b)(c), a.wrapping_add(b).wrapping_add(c));
     }
 }

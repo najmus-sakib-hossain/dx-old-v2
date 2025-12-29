@@ -147,7 +147,6 @@ impl Headers {
     }
 }
 
-
 /// Server handle.
 pub struct Server {
     /// Port the server is listening on
@@ -332,10 +331,7 @@ mod tests {
     fn test_response_json() {
         let response = Response::json(r#"{"key": "value"}"#);
         assert_eq!(response.status, StatusCode::OK);
-        assert_eq!(
-            response.headers.get("content-type"),
-            Some("application/json")
-        );
+        assert_eq!(response.headers.get("content-type"), Some("application/json"));
     }
 
     #[test]
@@ -348,9 +344,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_serve_creates_server() {
-        let options = SimpleServeOptions::new(0, |_req| {
-            Box::pin(async move { Response::ok("test") })
-        });
+        let options =
+            SimpleServeOptions::new(0, |_req| Box::pin(async move { Response::ok("test") }));
 
         // Port 0 lets the OS assign a port
         let result = serve(options).await;

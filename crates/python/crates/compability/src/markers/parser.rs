@@ -29,7 +29,7 @@ pub enum MarkerOp {
 
 impl MarkerOp {
     /// Parse operator from string
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn parse(s: &str) -> Option<Self> {
         match s.trim() {
             "==" => Some(MarkerOp::Equal),
             "!=" => Some(MarkerOp::NotEqual),
@@ -110,7 +110,7 @@ impl MarkerParser {
     /// Tokenize the input
     fn tokenize(&mut self) -> Result<(), MarkerError> {
         let chars: Vec<char> = self.input.chars().collect();
-        
+
         while self.pos < chars.len() {
             self.skip_whitespace(&chars);
             if self.pos >= chars.len() {
@@ -130,7 +130,7 @@ impl MarkerParser {
                 self.tokens.push(Token::Literal(literal));
             } else if c.is_alphabetic() || c == '_' {
                 let ident = self.read_identifier(&chars);
-                
+
                 // Check for keywords and operators
                 if ident == "and" {
                     self.tokens.push(Token::And);
@@ -179,18 +179,18 @@ impl MarkerParser {
     fn read_string(&mut self, chars: &[char], quote: char) -> Result<String, MarkerError> {
         self.pos += 1; // Skip opening quote
         let start = self.pos;
-        
+
         while self.pos < chars.len() && chars[self.pos] != quote {
             self.pos += 1;
         }
-        
+
         if self.pos >= chars.len() {
             return Err(MarkerError::ParseError {
                 position: start,
                 message: "Unterminated string".to_string(),
             });
         }
-        
+
         let s: String = chars[start..self.pos].iter().collect();
         self.pos += 1; // Skip closing quote
         Ok(s)
@@ -198,7 +198,11 @@ impl MarkerParser {
 
     fn read_identifier(&mut self, chars: &[char]) -> String {
         let start = self.pos;
-        while self.pos < chars.len() && (chars[self.pos].is_alphanumeric() || chars[self.pos] == '_' || chars[self.pos] == '.') {
+        while self.pos < chars.len()
+            && (chars[self.pos].is_alphanumeric()
+                || chars[self.pos] == '_'
+                || chars[self.pos] == '.')
+        {
             self.pos += 1;
         }
         chars[start..self.pos].iter().collect()
@@ -330,7 +334,7 @@ mod tests {
     fn test_parse_simple_comparison() {
         let mut parser = MarkerParser::new("python_version >= '3.8'");
         let expr = parser.parse().unwrap();
-        
+
         match expr {
             MarkerExpr::Compare { left, op, right } => {
                 assert_eq!(left, MarkerValue::Variable("python_version".to_string()));
@@ -345,7 +349,7 @@ mod tests {
     fn test_parse_and_expression() {
         let mut parser = MarkerParser::new("python_version >= '3.8' and sys_platform == 'linux'");
         let expr = parser.parse().unwrap();
-        
+
         assert!(matches!(expr, MarkerExpr::And(_, _)));
     }
 
@@ -353,7 +357,7 @@ mod tests {
     fn test_parse_or_expression() {
         let mut parser = MarkerParser::new("sys_platform == 'linux' or sys_platform == 'darwin'");
         let expr = parser.parse().unwrap();
-        
+
         assert!(matches!(expr, MarkerExpr::Or(_, _)));
     }
 
@@ -361,7 +365,7 @@ mod tests {
     fn test_parse_in_operator() {
         let mut parser = MarkerParser::new("'linux' in sys_platform");
         let expr = parser.parse().unwrap();
-        
+
         match expr {
             MarkerExpr::Compare { op, .. } => {
                 assert_eq!(op, MarkerOp::In);

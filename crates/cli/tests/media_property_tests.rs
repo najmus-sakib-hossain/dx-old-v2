@@ -191,41 +191,38 @@ fn test_tools_filtering_by_media_type() {
 fn test_missing_dependency_error_messages() {
     // Test dependency checking for known tools
     let tools_with_deps = vec![
-        ("resize", "ImageMagick"),
-        ("transcode", "FFmpeg"),
-        ("pdf-compress", "Ghostscript"),
+        ("image::convert", "ImageMagick"),
+        ("video::transcode", "FFmpeg"),
+        ("document::pdf_compress", "Ghostscript"),
     ];
     
     for (tool, expected_dep) in tools_with_deps {
-        let check = dx_media::check_tool_dependency(tool);
+        // Find the dependency info for this tool
+        let dep_info = dx_media::find_dependency_for_tool(tool);
         
-        // The check should return information about the dependency
-        if !check.available {
-            // If not available, should have an install hint
-            assert!(
-                check.install_hint.is_some(),
-                "Missing dependency for {} should have install hint",
-                tool
-            );
-            
-            let hint = check.install_hint.as_ref().unwrap();
-            // Hint should mention how to install
-            assert!(
-                hint.contains("install") || hint.contains("Install") || 
-                hint.contains("brew") || hint.contains("apt") || hint.contains("choco"),
-                "Install hint for {} should contain installation instructions: {}",
-                tool, hint
-            );
-        }
+        // The dependency should be found
+        assert!(
+            dep_info.is_some(),
+            "Should find dependency info for tool {}",
+            tool
+        );
         
-        // The dependency name should be known
-        if let Some(dep_info) = dx_media::find_dependency_for_tool(tool) {
-            assert!(
-                dep_info.name.contains(expected_dep) || expected_dep.contains(&dep_info.name),
-                "Dependency for {} should be {}, got {}",
-                tool, expected_dep, dep_info.name
-            );
-        }
+        let dep = dep_info.unwrap();
+        
+        // The dependency name should match expected
+        assert!(
+            dep.name.contains(expected_dep) || expected_dep.contains(dep.name),
+            "Dependency for {} should be {}, got {}",
+            tool, expected_dep, dep.name
+        );
+        
+        // The install hint should contain installation instructions
+        assert!(
+            dep.install_hint.contains("install") || dep.install_hint.contains("Install") || 
+            dep.install_hint.contains("brew") || dep.install_hint.contains("apt") || dep.install_hint.contains("choco"),
+            "Install hint for {} should contain installation instructions: {}",
+            tool, dep.install_hint
+        );
     }
 }
 

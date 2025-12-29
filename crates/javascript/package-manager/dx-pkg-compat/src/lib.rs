@@ -5,7 +5,7 @@
 //! - npm registry proxy
 //! - Semver resolution
 
-use dx_pkg_core::{Result, version::Version};
+use dx_pkg_core::{version::Version, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -36,13 +36,14 @@ impl PackageJson {
     /// Read package.json from file
     pub fn read(path: &Path) -> Result<Self> {
         let content = fs::read_to_string(path)?;
-        let pkg: PackageJson = serde_json::from_str(&content)
-            .map_err(|e| dx_pkg_core::Error::parse_with_location(
+        let pkg: PackageJson = serde_json::from_str(&content).map_err(|e| {
+            dx_pkg_core::Error::parse_with_location(
                 format!("Invalid package.json: {}", e),
                 path,
                 0,
-                0
-            ))?;
+                0,
+            )
+        })?;
         Ok(pkg)
     }
 
@@ -74,12 +75,8 @@ pub fn parse_npm_version(version_str: &str) -> Result<Version> {
         return Err(dx_pkg_core::Error::invalid_version(version_str));
     }
 
-    let major = parts[0]
-        .parse()
-        .map_err(|_| dx_pkg_core::Error::invalid_version(version_str))?;
-    let minor = parts[1]
-        .parse()
-        .map_err(|_| dx_pkg_core::Error::invalid_version(version_str))?;
+    let major = parts[0].parse().map_err(|_| dx_pkg_core::Error::invalid_version(version_str))?;
+    let minor = parts[1].parse().map_err(|_| dx_pkg_core::Error::invalid_version(version_str))?;
     let patch = parts[2]
         .split('-')
         .next()

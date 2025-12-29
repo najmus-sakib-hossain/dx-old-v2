@@ -39,11 +39,13 @@ fn arb_dpl_header() -> impl Strategy<Value = DplHeader> {
             )| {
                 let mut python_version = [0u8; 16];
                 let pv_bytes = python_version_str.as_bytes();
-                python_version[..pv_bytes.len().min(15)].copy_from_slice(&pv_bytes[..pv_bytes.len().min(15)]);
+                python_version[..pv_bytes.len().min(15)]
+                    .copy_from_slice(&pv_bytes[..pv_bytes.len().min(15)]);
 
                 let mut platform = [0u8; 32];
                 let pl_bytes = platform_str.as_bytes();
-                platform[..pl_bytes.len().min(31)].copy_from_slice(&pl_bytes[..pl_bytes.len().min(31)]);
+                platform[..pl_bytes.len().min(31)]
+                    .copy_from_slice(&pl_bytes[..pl_bytes.len().min(31)]);
 
                 let mut content_hash = [0u8; 32];
                 content_hash.copy_from_slice(&hash_vec);

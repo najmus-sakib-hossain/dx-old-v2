@@ -94,7 +94,7 @@ impl CompatibilityReport {
 
         for result in results {
             total_duration += result.duration;
-            
+
             let category = Self::categorize_package(&result.package);
             let entry = category_counts.entry(category.clone()).or_insert((0, 0));
             entry.0 += 1;
@@ -107,10 +107,13 @@ impl CompatibilityReport {
                 }
                 VerificationStatus::PartiallyCompatible => {
                     partially_compatible += 1;
-                    let issues: Vec<String> = result.test_results
+                    let issues: Vec<String> = result
+                        .test_results
                         .iter()
                         .filter(|t| !t.passed)
-                        .map(|t| t.message.clone().unwrap_or_else(|| format!("Test '{}' failed", t.name)))
+                        .map(|t| {
+                            t.message.clone().unwrap_or_else(|| format!("Test '{}' failed", t.name))
+                        })
                         .collect();
                     (CompatibilityLevel::Partial, issues)
                 }
@@ -147,12 +150,15 @@ impl CompatibilityReport {
                 } else {
                     0.0
                 };
-                (name.clone(), CategoryCompatibility {
-                    name,
-                    total,
-                    compatible: compat,
-                    percentage,
-                })
+                (
+                    name.clone(),
+                    CategoryCompatibility {
+                        name,
+                        total,
+                        compatible: compat,
+                        percentage,
+                    },
+                )
             })
             .collect();
 
@@ -190,25 +196,34 @@ impl CompatibilityReport {
     /// Generate a text summary
     pub fn summary(&self) -> String {
         let mut output = String::new();
-        
+
         output.push_str("=== DX-Py Package Compatibility Report ===\n\n");
-        
+
         output.push_str(&format!("Total packages tested: {}\n", self.total_packages));
-        output.push_str(&format!("  Compatible:          {} ({:.1}%)\n", 
-            self.compatible, self.full_compatibility_percentage()));
+        output.push_str(&format!(
+            "  Compatible:          {} ({:.1}%)\n",
+            self.compatible,
+            self.full_compatibility_percentage()
+        ));
         output.push_str(&format!("  Partially compatible: {}\n", self.partially_compatible));
         output.push_str(&format!("  Incompatible:        {}\n", self.incompatible));
         output.push_str(&format!("  Not installed:       {}\n", self.not_installed));
         output.push_str(&format!("  Errors:              {}\n", self.errors));
-        output.push_str(&format!("\nOverall compatibility: {:.1}%\n", 
-            self.compatibility_percentage()));
-        output.push_str(&format!("Total verification time: {:.2}s\n", 
-            self.total_duration.as_secs_f64()));
+        output.push_str(&format!(
+            "\nOverall compatibility: {:.1}%\n",
+            self.compatibility_percentage()
+        ));
+        output.push_str(&format!(
+            "Total verification time: {:.2}s\n",
+            self.total_duration.as_secs_f64()
+        ));
 
         output.push_str("\n--- By Category ---\n");
         for (name, cat) in &self.by_category {
-            output.push_str(&format!("  {}: {}/{} ({:.1}%)\n", 
-                name, cat.compatible, cat.total, cat.percentage));
+            output.push_str(&format!(
+                "  {}: {}/{} ({:.1}%)\n",
+                name, cat.compatible, cat.total, cat.percentage
+            ));
         }
 
         if !self.packages.iter().any(|p| p.level == CompatibilityLevel::None) {
@@ -218,8 +233,11 @@ impl CompatibilityReport {
         output.push_str("\n--- Incompatible Packages ---\n");
         for pkg in &self.packages {
             if pkg.level == CompatibilityLevel::None {
-                output.push_str(&format!("  {}: {}\n", pkg.name, 
-                    pkg.issues.first().unwrap_or(&"Unknown error".to_string())));
+                output.push_str(&format!(
+                    "  {}: {}\n",
+                    pkg.name,
+                    pkg.issues.first().unwrap_or(&"Unknown error".to_string())
+                ));
             }
         }
 
@@ -229,18 +247,19 @@ impl CompatibilityReport {
     /// Generate JSON report
     pub fn to_json(&self) -> String {
         let mut json = String::from("{\n");
-        
+
         json.push_str(&format!("  \"total_packages\": {},\n", self.total_packages));
         json.push_str(&format!("  \"compatible\": {},\n", self.compatible));
         json.push_str(&format!("  \"partially_compatible\": {},\n", self.partially_compatible));
         json.push_str(&format!("  \"incompatible\": {},\n", self.incompatible));
         json.push_str(&format!("  \"not_installed\": {},\n", self.not_installed));
         json.push_str(&format!("  \"errors\": {},\n", self.errors));
-        json.push_str(&format!("  \"compatibility_percentage\": {:.2},\n", 
-            self.compatibility_percentage()));
-        json.push_str(&format!("  \"total_duration_ms\": {},\n", 
-            self.total_duration.as_millis()));
-        
+        json.push_str(&format!(
+            "  \"compatibility_percentage\": {:.2},\n",
+            self.compatibility_percentage()
+        ));
+        json.push_str(&format!("  \"total_duration_ms\": {},\n", self.total_duration.as_millis()));
+
         json.push_str("  \"packages\": [\n");
         for (i, pkg) in self.packages.iter().enumerate() {
             json.push_str(&format!("    {{\n"));
@@ -249,10 +268,13 @@ impl CompatibilityReport {
             json.push_str(&format!("      \"import_ok\": {},\n", pkg.import_ok));
             json.push_str(&format!("      \"basic_ops_ok\": {},\n", pkg.basic_ops_ok));
             json.push_str(&format!("      \"category\": \"{}\"\n", pkg.category));
-            json.push_str(&format!("    }}{}\n", if i < self.packages.len() - 1 { "," } else { "" }));
+            json.push_str(&format!(
+                "    }}{}\n",
+                if i < self.packages.len() - 1 { "," } else { "" }
+            ));
         }
         json.push_str("  ]\n");
-        
+
         json.push_str("}\n");
         json
     }
@@ -260,30 +282,31 @@ impl CompatibilityReport {
     /// Categorize a package
     fn categorize_package(package: &str) -> String {
         match package {
-            "requests" | "flask" | "django" | "fastapi" | "aiohttp" |
-            "httpx" | "urllib3" | "starlette" | "uvicorn" | "gunicorn" |
-            "werkzeug" | "jinja2" => "web".to_string(),
-            
-            "numpy" | "pandas" | "scipy" | "matplotlib" | "scikit-learn" |
-            "tensorflow" | "torch" | "keras" | "xgboost" | "lightgbm" => "data_science".to_string(),
-            
-            "sqlalchemy" | "psycopg2" | "pymysql" | "redis" | "pymongo" |
-            "aiosqlite" | "asyncpg" | "motor" | "elasticsearch" => "database".to_string(),
-            
-            "pytest" | "unittest" | "mock" | "coverage" | "hypothesis" |
-            "faker" | "responses" => "testing".to_string(),
-            
-            "click" | "typer" | "rich" | "tqdm" | "colorama" |
-            "argparse" | "fire" | "docopt" => "cli".to_string(),
-            
+            "requests" | "flask" | "django" | "fastapi" | "aiohttp" | "httpx" | "urllib3"
+            | "starlette" | "uvicorn" | "gunicorn" | "werkzeug" | "jinja2" => "web".to_string(),
+
+            "numpy" | "pandas" | "scipy" | "matplotlib" | "scikit-learn" | "tensorflow"
+            | "torch" | "keras" | "xgboost" | "lightgbm" => "data_science".to_string(),
+
+            "sqlalchemy" | "psycopg2" | "pymysql" | "redis" | "pymongo" | "aiosqlite"
+            | "asyncpg" | "motor" | "elasticsearch" => "database".to_string(),
+
+            "pytest" | "unittest" | "mock" | "coverage" | "hypothesis" | "faker" | "responses" => {
+                "testing".to_string()
+            }
+
+            "click" | "typer" | "rich" | "tqdm" | "colorama" | "argparse" | "fire" | "docopt" => {
+                "cli".to_string()
+            }
+
             "asyncio" | "trio" | "anyio" | "aiofiles" => "async".to_string(),
-            
+
             "cryptography" | "pycryptodome" | "bcrypt" => "security".to_string(),
-            
+
             "Pillow" | "opencv-python" | "imageio" | "scikit-image" => "imaging".to_string(),
-            
+
             "boto3" | "botocore" | "aiobotocore" | "s3fs" => "aws".to_string(),
-            
+
             _ => "other".to_string(),
         }
     }
@@ -357,7 +380,7 @@ mod tests {
         ];
 
         let report = CompatibilityReport::from_results(results);
-        
+
         assert_eq!(report.total_packages, 2);
         assert_eq!(report.compatible, 1);
         assert_eq!(report.not_installed, 1);
@@ -387,7 +410,7 @@ mod tests {
         ];
 
         let report = CompatibilityReport::from_results(results);
-        
+
         assert_eq!(report.full_compatibility_percentage(), 50.0);
     }
 }

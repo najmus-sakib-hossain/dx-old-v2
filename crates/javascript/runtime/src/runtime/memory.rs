@@ -4,7 +4,7 @@
 //! Can be optimized with platform-specific mmap/VirtualAlloc later.
 
 use crate::error::DxResult;
-use std::alloc::{Layout, alloc, dealloc};
+use std::alloc::{alloc, dealloc, Layout};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Arena allocator for zero-allocation execution

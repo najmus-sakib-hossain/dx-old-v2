@@ -145,10 +145,7 @@ pub unsafe fn compare_versions_simd(
     let minor_eq = _mm256_cmpeq_epi32(minors, min_minor);
 
     // Compare patch >= min_patch (patch > min_patch - 1)
-    let patch_ge = _mm256_cmpgt_epi32(
-        patches,
-        _mm256_sub_epi32(min_patch, _mm256_set1_epi32(1)),
-    );
+    let patch_ge = _mm256_cmpgt_epi32(patches, _mm256_sub_epi32(min_patch, _mm256_set1_epi32(1)));
 
     // Result: major > min OR (major == min AND (minor > min OR (minor == min AND patch >= min)))
     let minor_match = _mm256_or_si256(minor_gt, _mm256_and_si256(minor_eq, patch_ge));
@@ -165,10 +162,7 @@ pub fn compare_versions_scalar(
     constraint_min: &PackedVersion,
     candidates: &[PackedVersion],
 ) -> Vec<bool> {
-    candidates
-        .iter()
-        .map(|c| c.satisfies_gte(constraint_min))
-        .collect()
+    candidates.iter().map(|c| c.satisfies_gte(constraint_min)).collect()
 }
 
 /// Compare versions using SIMD if available, otherwise scalar
@@ -236,10 +230,10 @@ mod tests {
     fn test_scalar_comparison() {
         let constraint = PackedVersion::new(1, 5, 0);
         let candidates = vec![
-            PackedVersion::new(1, 4, 0),  // false
-            PackedVersion::new(1, 5, 0),  // true (equal)
-            PackedVersion::new(1, 6, 0),  // true
-            PackedVersion::new(2, 0, 0),  // true
+            PackedVersion::new(1, 4, 0), // false
+            PackedVersion::new(1, 5, 0), // true (equal)
+            PackedVersion::new(1, 6, 0), // true
+            PackedVersion::new(2, 0, 0), // true
         ];
 
         let results = compare_versions_scalar(&constraint, &candidates);

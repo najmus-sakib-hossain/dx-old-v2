@@ -351,11 +351,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_echo_command() {
-        let output = ShellCommand::new("echo")
-            .arg("hello")
-            .nothrow()
-            .run()
-            .await;
+        let output = ShellCommand::new("echo").arg("hello").nothrow().run().await;
 
         // This test may fail on systems without echo
         if let Ok(out) = output {

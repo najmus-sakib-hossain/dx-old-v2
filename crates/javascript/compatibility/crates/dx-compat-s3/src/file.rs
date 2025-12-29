@@ -78,17 +78,13 @@ impl S3File {
 
     /// Read file as bytes.
     pub async fn array_buffer(&self) -> S3Result<Vec<u8>> {
-        let response = self
-            .bucket
-            .get_object(&self.key)
-            .await
-            .map_err(|e| {
-                if e.to_string().contains("NoSuchKey") || e.to_string().contains("404") {
-                    S3Error::NoSuchKey(self.key.clone())
-                } else {
-                    S3Error::Network(e.to_string())
-                }
-            })?;
+        let response = self.bucket.get_object(&self.key).await.map_err(|e| {
+            if e.to_string().contains("NoSuchKey") || e.to_string().contains("404") {
+                S3Error::NoSuchKey(self.key.clone())
+            } else {
+                S3Error::Network(e.to_string())
+            }
+        })?;
 
         Ok(response.to_vec())
     }

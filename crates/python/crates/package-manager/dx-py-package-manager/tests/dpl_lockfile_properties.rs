@@ -16,9 +16,8 @@ fn arb_package_name() -> impl Strategy<Value = String> {
 
 /// Generate a valid version string
 fn arb_version() -> impl Strategy<Value = String> {
-    (1u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (1u32..100, 0u32..100, 0u32..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Generate a source hash
@@ -36,14 +35,14 @@ fn arb_package_entry() -> impl Strategy<Value = (String, String, [u8; 32])> {
 }
 
 /// Generate a list of unique package entries
-fn arb_unique_packages(min: usize, max: usize) -> impl Strategy<Value = Vec<(String, String, [u8; 32])>> {
+fn arb_unique_packages(
+    min: usize,
+    max: usize,
+) -> impl Strategy<Value = Vec<(String, String, [u8; 32])>> {
     proptest::collection::vec(arb_package_entry(), min..max).prop_map(|entries| {
         // Deduplicate by name
         let mut seen = std::collections::HashSet::new();
-        entries
-            .into_iter()
-            .filter(|(name, _, _)| seen.insert(name.clone()))
-            .collect()
+        entries.into_iter().filter(|(name, _, _)| seen.insert(name.clone())).collect()
     })
 }
 
@@ -199,22 +198,17 @@ proptest! {
     }
 }
 
-
 // =============================================================================
 // Property Tests for DPL Enhancements (Task 5)
 // =============================================================================
 
 /// Generate a list of extra names
 fn arb_extras() -> impl Strategy<Value = Vec<String>> {
-    proptest::collection::vec("[a-z][a-z0-9_]{0,10}", 0..10)
-        .prop_map(|extras| {
-            // Deduplicate
-            let mut seen = std::collections::HashSet::new();
-            extras
-                .into_iter()
-                .filter(|e| seen.insert(e.clone()))
-                .collect()
-        })
+    proptest::collection::vec("[a-z][a-z0-9_]{0,10}", 0..10).prop_map(|extras| {
+        // Deduplicate
+        let mut seen = std::collections::HashSet::new();
+        extras.into_iter().filter(|e| seen.insert(e.clone())).collect()
+    })
 }
 
 proptest! {

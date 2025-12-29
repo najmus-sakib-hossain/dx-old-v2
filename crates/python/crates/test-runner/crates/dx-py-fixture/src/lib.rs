@@ -74,8 +74,7 @@ impl FixtureDefinition {
     pub fn new(name: impl Into<String>, module_path: impl Into<PathBuf>, line_number: u32) -> Self {
         let name = name.into();
         let module_path = module_path.into();
-        let name_hash = blake3::hash(name.as_bytes())
-            .as_bytes()[0..8]
+        let name_hash = blake3::hash(name.as_bytes()).as_bytes()[0..8]
             .iter()
             .fold(0u64, |acc, &b| (acc << 8) | b as u64);
 
@@ -166,7 +165,10 @@ impl FixtureManager {
     }
 
     /// Resolve fixtures for a test, returning them in dependency order
-    pub fn resolve_fixtures(&self, fixture_names: &[String]) -> Result<Vec<ResolvedFixture>, FixtureError> {
+    pub fn resolve_fixtures(
+        &self,
+        fixture_names: &[String],
+    ) -> Result<Vec<ResolvedFixture>, FixtureError> {
         let mut resolved = Vec::new();
         let mut to_resolve: VecDeque<String> = fixture_names.iter().cloned().collect();
         let mut seen = HashSet::new();
@@ -179,7 +181,9 @@ impl FixtureManager {
             }
             seen.insert(name.clone());
 
-            let fixture = self.fixtures.get(&name)
+            let fixture = self
+                .fixtures
+                .get(&name)
                 .ok_or_else(|| FixtureError::NotFound(format!("Fixture '{}' not found", name)))?;
 
             // Add dependencies to the queue
@@ -235,11 +239,8 @@ impl FixtureManager {
         }
 
         // Kahn's algorithm
-        let mut queue: VecDeque<&str> = in_degree
-            .iter()
-            .filter(|(_, &deg)| deg == 0)
-            .map(|(&name, _)| name)
-            .collect();
+        let mut queue: VecDeque<&str> =
+            in_degree.iter().filter(|(_, &deg)| deg == 0).map(|(&name, _)| name).collect();
 
         let mut result = Vec::new();
 
@@ -259,19 +260,20 @@ impl FixtureManager {
         }
 
         if result.len() != names.len() {
-            return Err(FixtureError::NotFound("Circular dependency detected in fixtures".to_string()));
+            return Err(FixtureError::NotFound(
+                "Circular dependency detected in fixtures".to_string(),
+            ));
         }
 
         Ok(result)
     }
 
     /// Get fixtures that need teardown in reverse order
-    pub fn get_teardown_order<'a>(&self, fixtures: &'a [ResolvedFixture]) -> Vec<&'a ResolvedFixture> {
-        fixtures
-            .iter()
-            .filter(|f| f.definition.is_generator)
-            .rev()
-            .collect()
+    pub fn get_teardown_order<'a>(
+        &self,
+        fixtures: &'a [ResolvedFixture],
+    ) -> Vec<&'a ResolvedFixture> {
+        fixtures.iter().filter(|f| f.definition.is_generator).rev().collect()
     }
 
     /// Mark a fixture as active for its scope
@@ -289,9 +291,7 @@ impl FixtureManager {
 
     /// Check if a fixture is currently active
     pub fn is_active(&self, name: &str) -> bool {
-        self.active_fixtures
-            .values()
-            .any(|fixtures| fixtures.contains(name))
+        self.active_fixtures.values().any(|fixtures| fixtures.contains(name))
     }
 
     /// Get the fixture cache

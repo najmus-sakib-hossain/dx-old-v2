@@ -1,8 +1,8 @@
 //! Cryptographic operations.
 
-use sha2::{Sha256, Sha512, Digest};
-use md5::Md5;  // md-5 crate re-exports as md5
 use hmac::{Hmac, Mac};
+use md5::Md5; // md-5 crate re-exports as md5
+use sha2::{Digest, Sha256, Sha512};
 
 /// Hash algorithm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,12 +91,12 @@ impl HmacHash {
     /// Create a new HMAC instance
     pub fn new(algorithm: HashAlgorithm, key: &[u8]) -> Result<Self, &'static str> {
         let state = match algorithm {
-            HashAlgorithm::Sha256 => {
-                HmacState::Sha256(Hmac::<Sha256>::new_from_slice(key).map_err(|_| "Invalid key length")?)
-            }
-            HashAlgorithm::Sha512 => {
-                HmacState::Sha512(Hmac::<Sha512>::new_from_slice(key).map_err(|_| "Invalid key length")?)
-            }
+            HashAlgorithm::Sha256 => HmacState::Sha256(
+                Hmac::<Sha256>::new_from_slice(key).map_err(|_| "Invalid key length")?,
+            ),
+            HashAlgorithm::Sha512 => HmacState::Sha512(
+                Hmac::<Sha512>::new_from_slice(key).map_err(|_| "Invalid key length")?,
+            ),
             _ => return Err("Unsupported algorithm for HMAC"),
         };
         Ok(Self { algorithm, state })
@@ -153,7 +153,11 @@ pub fn create_hash(algorithm: HashAlgorithm, data: &[u8]) -> Vec<u8> {
 }
 
 /// Create HMAC of data
-pub fn create_hmac(algorithm: HashAlgorithm, key: &[u8], data: &[u8]) -> Result<Vec<u8>, &'static str> {
+pub fn create_hmac(
+    algorithm: HashAlgorithm,
+    key: &[u8],
+    data: &[u8],
+) -> Result<Vec<u8>, &'static str> {
     let mut hmac = HmacHash::new(algorithm, key)?;
     hmac.update(data);
     Ok(hmac.digest())
@@ -184,7 +188,7 @@ pub fn timing_safe_equal(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
-    
+
     let mut result = 0u8;
     for (x, y) in a.iter().zip(b.iter()) {
         result |= x ^ y;
@@ -201,7 +205,7 @@ pub fn pbkdf2(
     algorithm: HashAlgorithm,
 ) -> Result<Vec<u8>, &'static str> {
     let mut key = vec![0u8; key_length];
-    
+
     match algorithm {
         HashAlgorithm::Sha256 => {
             pbkdf2::pbkdf2::<Hmac<Sha256>>(password, salt, iterations, &mut key)
@@ -213,7 +217,7 @@ pub fn pbkdf2(
         }
         _ => return Err("Unsupported algorithm for PBKDF2"),
     }
-    
+
     Ok(key)
 }
 
@@ -232,10 +236,10 @@ mod tests {
         let mut hash = Hash::new(HashAlgorithm::Sha256);
         hash.update(b"hello").update(b" world");
         let digest = hash.digest_hex();
-        
+
         let direct = create_hash(HashAlgorithm::Sha256, b"hello world");
         let direct_hex: String = direct.iter().map(|b| format!("{:02x}", b)).collect();
-        
+
         assert_eq!(digest, direct_hex);
     }
 

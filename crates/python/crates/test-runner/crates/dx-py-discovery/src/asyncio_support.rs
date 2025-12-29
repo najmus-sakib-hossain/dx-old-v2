@@ -64,9 +64,10 @@ impl AsyncTestDetector {
     /// Check if a test is an async test
     pub fn is_async_test(&self, test: &TestCase) -> bool {
         // Check for explicit @pytest.mark.asyncio marker
-        let has_asyncio_marker = test.markers.iter().any(|m| {
-            m.name == "pytest.mark.asyncio" || m.name == "asyncio"
-        });
+        let has_asyncio_marker = test
+            .markers
+            .iter()
+            .any(|m| m.name == "pytest.mark.asyncio" || m.name == "asyncio");
 
         match self.config.mode {
             AsyncioMode::Strict => has_asyncio_marker,
@@ -96,7 +97,7 @@ impl AsyncTestDetector {
                 }
             }
         }
-        
+
         self.config.default_loop_scope
     }
 
@@ -104,8 +105,8 @@ impl AsyncTestDetector {
     pub fn fixture_needs_event_loop(&self, fixture_name: &str, markers: &[Marker]) -> bool {
         // Check for @pytest.fixture with async
         markers.iter().any(|m| {
-            (m.name == "fixture" || m.name == "pytest.fixture") &&
-            m.args.iter().any(|a| a.contains("async"))
+            (m.name == "fixture" || m.name == "pytest.fixture")
+                && m.args.iter().any(|a| a.contains("async"))
         }) || fixture_name == "event_loop"
     }
 }

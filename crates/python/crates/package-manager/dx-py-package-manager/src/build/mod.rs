@@ -48,9 +48,7 @@ impl BuildFrontend {
 
         let (build_backend, build_requires) = match &pyproject.build_system {
             Some(bs) => (
-                bs.build_backend
-                    .clone()
-                    .unwrap_or_else(|| DEFAULT_BUILD_BACKEND.to_string()),
+                bs.build_backend.clone().unwrap_or_else(|| DEFAULT_BUILD_BACKEND.to_string()),
                 if bs.requires.is_empty() {
                     DEFAULT_BUILD_REQUIRES.iter().map(|s| s.to_string()).collect()
                 } else {
@@ -138,7 +136,8 @@ impl BuildFrontend {
         std::fs::create_dir_all(output_dir)?;
 
         // Build the wheel using the backend
-        let wheel_path = build_env.build_wheel(&self.project_dir, output_dir, &self.build_backend)?;
+        let wheel_path =
+            build_env.build_wheel(&self.project_dir, output_dir, &self.build_backend)?;
 
         Ok(wheel_path)
     }
@@ -154,7 +153,8 @@ impl BuildFrontend {
         std::fs::create_dir_all(output_dir)?;
 
         // Build the sdist using the backend
-        let sdist_path = build_env.build_sdist(&self.project_dir, output_dir, &self.build_backend)?;
+        let sdist_path =
+            build_env.build_sdist(&self.project_dir, output_dir, &self.build_backend)?;
 
         Ok(sdist_path)
     }
@@ -215,9 +215,7 @@ impl BuildEnvironment {
             .map_err(|e| Error::Cache(format!("Failed to install build requirements: {}", e)))?;
 
         if !status.success() {
-            return Err(Error::Cache(
-                "Failed to install build requirements".to_string(),
-            ));
+            return Err(Error::Cache("Failed to install build requirements".to_string()));
         }
 
         Ok(())

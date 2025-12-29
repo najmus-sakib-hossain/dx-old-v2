@@ -59,10 +59,7 @@ impl PackageStore {
     /// store_root/{hash[0:2]}/{hash[2:4]}/{hash}.dxpkg
     pub fn get_path(&self, hash: &[u8; 32]) -> PathBuf {
         let hex = hex::encode(hash);
-        self.root
-            .join(&hex[0..2])
-            .join(&hex[2..4])
-            .join(format!("{}.dxpkg", hex))
+        self.root.join(&hex[0..2]).join(&hex[2..4]).join(format!("{}.dxpkg", hex))
     }
 
     /// Check if a package with the given hash exists in the store
@@ -142,9 +139,7 @@ impl PackageStore {
         }
 
         let file = File::open(&path)?;
-        let mmap = unsafe {
-            Mmap::map(&file).map_err(|e| StoreError::MmapFailed(e.to_string()))?
-        };
+        let mmap = unsafe { Mmap::map(&file).map_err(|e| StoreError::MmapFailed(e.to_string()))? };
 
         // Verify magic and version
         if mmap.len() < std::mem::size_of::<PackageIndexHeader>() {
@@ -222,11 +217,7 @@ impl PackageStore {
     /// Store a package with files
     ///
     /// Creates a .dxpkg file with header, file data, and index.
-    pub fn store_package(
-        &self,
-        hash: &[u8; 32],
-        files: &[(&str, &[u8])],
-    ) -> StoreResult<PathBuf> {
+    pub fn store_package(&self, hash: &[u8; 32], files: &[(&str, &[u8])]) -> StoreResult<PathBuf> {
         let path = self.get_path(hash);
 
         // If already exists, return existing path
@@ -252,12 +243,8 @@ impl PackageStore {
         let total_size = index_offset + index_bytes.len() as u64;
 
         // Build header
-        let header = PackageIndexHeader::new(
-            index.file_count(),
-            index_offset,
-            data_offset,
-            total_size,
-        );
+        let header =
+            PackageIndexHeader::new(index.file_count(), index_offset, data_offset, total_size);
 
         // Assemble final package
         let mut package = Vec::with_capacity(total_size as usize);
@@ -421,12 +408,7 @@ impl PackageStore {
 #[cfg(unix)]
 fn create_symlink(src: &Path, dst: &Path) -> StoreResult<()> {
     std::os::unix::fs::symlink(src, dst).map_err(|e| {
-        StoreError::SymlinkFailed(format!(
-            "{} -> {}: {}",
-            src.display(),
-            dst.display(),
-            e
-        ))
+        StoreError::SymlinkFailed(format!("{} -> {}: {}", src.display(), dst.display(), e))
     })
 }
 
@@ -435,21 +417,11 @@ fn create_symlink(src: &Path, dst: &Path) -> StoreResult<()> {
     // On Windows, use junction for directories, symlink for files
     if src.is_dir() {
         junction::create(src, dst).map_err(|e| {
-            StoreError::SymlinkFailed(format!(
-                "{} -> {}: {}",
-                src.display(),
-                dst.display(),
-                e
-            ))
+            StoreError::SymlinkFailed(format!("{} -> {}: {}", src.display(), dst.display(), e))
         })
     } else {
         std::os::windows::fs::symlink_file(src, dst).map_err(|e| {
-            StoreError::SymlinkFailed(format!(
-                "{} -> {}: {}",
-                src.display(),
-                dst.display(),
-                e
-            ))
+            StoreError::SymlinkFailed(format!("{} -> {}: {}", src.display(), dst.display(), e))
         })
     }
 }
@@ -465,10 +437,9 @@ mod tests {
         let store = PackageStore::open(temp.path()).unwrap();
 
         let hash = [
-            0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89,
-            0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89,
-            0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89,
-            0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89,
+            0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45,
+            0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01,
+            0x23, 0x45, 0x67, 0x89,
         ];
 
         let path = store.get_path(&hash);

@@ -22,9 +22,8 @@ fn arb_package_name() -> impl Strategy<Value = String> {
 
 /// Generate arbitrary version strings
 fn arb_version() -> impl Strategy<Value = String> {
-    (1u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (1u32..100, 0u32..100, 0u32..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Generate arbitrary Python module content
@@ -34,7 +33,11 @@ fn arb_module_content() -> impl Strategy<Value = String> {
         .prop_map(|var_name| {
             format!(
                 "# Auto-generated module\n\n{} = 42\n\ndef main():\n    return 0\n",
-                if var_name.is_empty() { "value".to_string() } else { var_name }
+                if var_name.is_empty() {
+                    "value".to_string()
+                } else {
+                    var_name
+                }
             )
         })
 }
@@ -42,7 +45,7 @@ fn arb_module_content() -> impl Strategy<Value = String> {
 /// Create a test project with the given name and version
 fn create_test_project(dir: &std::path::Path, name: &str, version: &str, content: &str) {
     let normalized = name.replace('-', "_");
-    
+
     // Create pyproject.toml
     let pyproject = format!(
         r#"[project]
@@ -91,11 +94,11 @@ proptest! {
         // Verify .pth file exists and points to source
         prop_assert!(install.pth_file.exists(), ".pth file should exist");
         let pth_content = fs::read_to_string(&install.pth_file).unwrap();
-        
+
         // .pth should contain a path that includes the project directory
         let project_path = project_dir.path().to_string_lossy();
         prop_assert!(
-            pth_content.contains(&*project_path) || 
+            pth_content.contains(&*project_path) ||
             PathBuf::from(pth_content.trim()).exists(),
             ".pth should point to valid source directory"
         );
@@ -340,7 +343,7 @@ fn test_entry_point_generation() {
     let scripts_dir = site_packages.path().parent().unwrap().join("Scripts");
     #[cfg(not(windows))]
     let scripts_dir = site_packages.path().parent().unwrap().join("bin");
-    
+
     // Note: We can't easily test script generation without a proper venv structure
     // This test verifies the basic install works with scripts defined
 

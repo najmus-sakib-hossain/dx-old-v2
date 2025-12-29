@@ -69,9 +69,9 @@ fn row_to_value(row: &Row, idx: usize) -> rusqlite::Result<Value> {
         ValueRef::Null => Ok(Value::Null),
         ValueRef::Integer(i) => Ok(Value::Integer(i)),
         ValueRef::Real(f) => Ok(Value::Real(f)),
-        ValueRef::Text(s) => Ok(Value::Text(
-            std::str::from_utf8(s).unwrap_or_default().to_string(),
-        )),
+        ValueRef::Text(s) => {
+            Ok(Value::Text(std::str::from_utf8(s).unwrap_or_default().to_string()))
+        }
         ValueRef::Blob(b) => Ok(Value::Blob(b.to_vec())),
     }
 }
@@ -84,12 +84,9 @@ mod tests {
     #[test]
     fn test_prepared_statement_all() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)")
-            .unwrap();
-        db.run("INSERT INTO test (name) VALUES (?)", &[Value::from("Alice")])
-            .unwrap();
-        db.run("INSERT INTO test (name) VALUES (?)", &[Value::from("Bob")])
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)").unwrap();
+        db.run("INSERT INTO test (name) VALUES (?)", &[Value::from("Alice")]).unwrap();
+        db.run("INSERT INTO test (name) VALUES (?)", &[Value::from("Bob")]).unwrap();
 
         let stmt = db.prepare("SELECT * FROM test WHERE name = ?").unwrap();
         let rows = stmt.all(&[Value::from("Alice")]).unwrap();
@@ -101,10 +98,8 @@ mod tests {
     #[test]
     fn test_prepared_statement_get() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)")
-            .unwrap();
-        db.run("INSERT INTO test (value) VALUES (?)", &[Value::from(42)])
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)").unwrap();
+        db.run("INSERT INTO test (value) VALUES (?)", &[Value::from(42)]).unwrap();
 
         let stmt = db.prepare("SELECT * FROM test WHERE id = ?").unwrap();
         let row = stmt.get(&[Value::from(1)]).unwrap();
@@ -116,8 +111,7 @@ mod tests {
     #[test]
     fn test_prepared_statement_run() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)")
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)").unwrap();
 
         let stmt = db.prepare("INSERT INTO test (value) VALUES (?)").unwrap();
         let count = stmt.run(&[Value::from(1)]).unwrap();

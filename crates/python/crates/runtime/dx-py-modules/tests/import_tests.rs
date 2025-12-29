@@ -433,7 +433,7 @@ fn test_module_value_variants() {
     let none = ModuleValue::None;
     let bool_val = ModuleValue::Bool(true);
     let int_val = ModuleValue::Int(42);
-    let float_val = ModuleValue::Float(3.14);
+    let float_val = ModuleValue::Float(3.125);
     let str_val = ModuleValue::Str("hello".to_string());
     let list_val = ModuleValue::List(vec!["a".to_string(), "b".to_string()]);
 

@@ -11,8 +11,7 @@ pub struct Url {
 impl Url {
     /// Parse a URL string.
     pub fn parse(input: &str) -> WebResult<Self> {
-        let inner = url::Url::parse(input)
-            .map_err(|e| WebError::Url(e.to_string()))?;
+        let inner = url::Url::parse(input).map_err(|e| WebError::Url(e.to_string()))?;
         Ok(Self { inner })
     }
 
@@ -98,19 +97,12 @@ impl URLSearchParams {
 
     /// Get a parameter value.
     pub fn get(&self, name: &str) -> Option<&str> {
-        self.params
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
+        self.params.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
     }
 
     /// Get all values for a parameter.
     pub fn get_all(&self, name: &str) -> Vec<&str> {
-        self.params
-            .iter()
-            .filter(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
-            .collect()
+        self.params.iter().filter(|(k, _)| k == name).map(|(_, v)| v.as_str()).collect()
     }
 
     /// Set a parameter.

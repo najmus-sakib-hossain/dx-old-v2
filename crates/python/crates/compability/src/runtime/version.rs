@@ -87,7 +87,7 @@ impl PythonVersion {
     /// Parse from a version string like "3.12.0" or "3.12.0a1"
     pub fn parse(s: &str) -> Result<Self, VersionParseError> {
         let s = s.trim();
-        
+
         // Handle pre-release suffixes
         let (version_part, pre_release) = if let Some(idx) = s.find(|c: char| c.is_alphabetic()) {
             let (ver, pre) = s.split_at(idx);
@@ -97,23 +97,26 @@ impl PythonVersion {
         };
 
         let parts: Vec<&str> = version_part.split('.').collect();
-        
+
         if parts.is_empty() || parts.len() > 3 {
             return Err(VersionParseError::InvalidFormat(s.to_string()));
         }
 
-        let major = parts[0].parse::<u8>()
+        let major = parts[0]
+            .parse::<u8>()
             .map_err(|_| VersionParseError::InvalidComponent("major".to_string()))?;
-        
+
         let minor = if parts.len() > 1 {
-            parts[1].parse::<u8>()
+            parts[1]
+                .parse::<u8>()
                 .map_err(|_| VersionParseError::InvalidComponent("minor".to_string()))?
         } else {
             0
         };
 
         let patch = if parts.len() > 2 {
-            parts[2].parse::<u8>()
+            parts[2]
+                .parse::<u8>()
                 .map_err(|_| VersionParseError::InvalidComponent("patch".to_string()))?
         } else {
             0
@@ -129,17 +132,20 @@ impl PythonVersion {
 
     fn parse_pre_release(s: &str) -> Result<PreRelease, VersionParseError> {
         let s = s.to_lowercase();
-        
+
         if let Some(num) = s.strip_prefix("a") {
-            let n = num.parse::<u32>()
+            let n = num
+                .parse::<u32>()
                 .map_err(|_| VersionParseError::InvalidPreRelease(s.clone()))?;
             Ok(PreRelease::Alpha(n))
         } else if let Some(num) = s.strip_prefix("b") {
-            let n = num.parse::<u32>()
+            let n = num
+                .parse::<u32>()
                 .map_err(|_| VersionParseError::InvalidPreRelease(s.clone()))?;
             Ok(PreRelease::Beta(n))
         } else if let Some(num) = s.strip_prefix("rc") {
-            let n = num.parse::<u32>()
+            let n = num
+                .parse::<u32>()
                 .map_err(|_| VersionParseError::InvalidPreRelease(s.clone()))?;
             Ok(PreRelease::ReleaseCandidate(n))
         } else {

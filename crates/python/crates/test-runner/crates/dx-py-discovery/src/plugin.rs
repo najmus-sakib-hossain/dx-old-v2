@@ -201,19 +201,22 @@ impl PluginManager {
     }
 
     /// Discover all conftest.py files from root to the given path
-    pub fn discover_conftest_files(&mut self, test_path: &Path) -> Result<Vec<&ConftestFile>, DiscoveryError> {
+    pub fn discover_conftest_files(
+        &mut self,
+        test_path: &Path,
+    ) -> Result<Vec<&ConftestFile>, DiscoveryError> {
         let mut conftest_paths = Vec::new();
-        
+
         // Walk from root to test_path, collecting conftest.py files
         let mut current = self.root_dir.clone();
         let relative = test_path.strip_prefix(&self.root_dir).unwrap_or(test_path);
-        
+
         // Check root conftest
         let root_conftest = current.join("conftest.py");
         if root_conftest.exists() {
             conftest_paths.push(root_conftest);
         }
-        
+
         // Walk through path components
         for component in relative.components() {
             if let std::path::Component::Normal(name) = component {
@@ -224,24 +227,21 @@ impl PluginManager {
                 }
             }
         }
-        
+
         // Parse each conftest file
         for path in conftest_paths {
             if !self.conftest_files.contains_key(&path) {
                 let conftest = self.parse_conftest(&path)?;
-                
+
                 // Register hooks
                 for hook in &conftest.hooks {
-                    self.hooks
-                        .entry(hook.hook_type)
-                        .or_insert_with(Vec::new)
-                        .push(hook.clone());
+                    self.hooks.entry(hook.hook_type).or_insert_with(Vec::new).push(hook.clone());
                 }
-                
+
                 self.conftest_files.insert(path.clone(), conftest);
             }
         }
-        
+
         // Return conftest files in order (root first)
         Ok(self.conftest_files.values().collect())
     }
@@ -250,14 +250,21 @@ impl PluginManager {
     fn parse_conftest(&mut self, path: &Path) -> Result<ConftestFile, DiscoveryError> {
         let source = std::fs::read_to_string(path)?;
         let tree = self.parser.parse(&source)?;
-        
+
         let mut hooks = Vec::new();
         let mut fixtures = Vec::new();
         let mut plugin_imports = Vec::new();
-        
+
         // Walk the AST to find hooks, fixtures, and plugin imports
-        self.walk_conftest_ast(tree.root_node(), source.as_bytes(), path, &mut hooks, &mut fixtures, &mut plugin_imports);
-        
+        self.walk_conftest_ast(
+            tree.root_node(),
+            source.as_bytes(),
+            path,
+            &mut hooks,
+            &mut fixtures,
+            &mut plugin_imports,
+        );
+
         Ok(ConftestFile {
             path: path.to_path_buf(),
             hooks,
@@ -282,7 +289,8 @@ impl PluginManager {
                     // Check if it's a hook
                     for hook_type in HookType::all() {
                         if name == hook_type.function_name() {
-                            let (tryfirst, trylast, hookwrapper) = self.get_hook_markers(node, source);
+                            let (tryfirst, trylast, hookwrapper) =
+                                self.get_hook_markers(node, source);
                             hooks.push(HookImplementation {
                                 hook_type: *hook_type,
                                 conftest_path: path.to_path_buf(),
@@ -294,7 +302,7 @@ impl PluginManager {
                             break;
                         }
                     }
-                    
+
                     // Check if it's a fixture
                     if self.has_fixture_decorator(node, source) {
                         fixtures.push(name);
@@ -309,7 +317,7 @@ impl PluginManager {
             }
             _ => {}
         }
-        
+
         // Recurse into children
         for child in node.children(&mut node.walk()) {
             self.walk_conftest_ast(child, source, path, hooks, fixtures, plugin_imports);
@@ -348,7 +356,7 @@ impl PluginManager {
         let mut tryfirst = false;
         let mut trylast = false;
         let mut hookwrapper = false;
-        
+
         if let Some(parent) = node.parent() {
             if parent.kind() == "decorated_definition" {
                 for child in parent.children(&mut parent.walk()) {
@@ -367,7 +375,7 @@ impl PluginManager {
                 }
             }
         }
-        
+
         (tryfirst, trylast, hookwrapper)
     }
 
@@ -376,7 +384,7 @@ impl PluginManager {
         // Look for: pytest_plugins = ["plugin1", "plugin2"]
         let mut found_name = false;
         let mut plugins = Vec::new();
-        
+
         for child in node.children(&mut node.walk()) {
             if child.kind() == "identifier" {
                 let name = self.node_text(child, source);
@@ -393,7 +401,7 @@ impl PluginManager {
                 }
             }
         }
-        
+
         if found_name && !plugins.is_empty() {
             Some(plugins)
         } else {
@@ -410,22 +418,18 @@ impl PluginManager {
 
     /// Get hooks for a specific type, sorted by priority
     pub fn get_hooks(&self, hook_type: HookType) -> Vec<&HookImplementation> {
-        let mut hooks: Vec<_> = self.hooks
-            .get(&hook_type)
-            .map(|h| h.iter().collect())
-            .unwrap_or_default();
-        
+        let mut hooks: Vec<_> =
+            self.hooks.get(&hook_type).map(|h| h.iter().collect()).unwrap_or_default();
+
         // Sort by priority: tryfirst first, then normal, then trylast
-        hooks.sort_by(|a, b| {
-            match (a.tryfirst, b.tryfirst, a.trylast, b.trylast) {
-                (true, false, _, _) => std::cmp::Ordering::Less,
-                (false, true, _, _) => std::cmp::Ordering::Greater,
-                (_, _, true, false) => std::cmp::Ordering::Greater,
-                (_, _, false, true) => std::cmp::Ordering::Less,
-                _ => std::cmp::Ordering::Equal,
-            }
+        hooks.sort_by(|a, b| match (a.tryfirst, b.tryfirst, a.trylast, b.trylast) {
+            (true, false, _, _) => std::cmp::Ordering::Less,
+            (false, true, _, _) => std::cmp::Ordering::Greater,
+            (_, _, true, false) => std::cmp::Ordering::Greater,
+            (_, _, false, true) => std::cmp::Ordering::Less,
+            _ => std::cmp::Ordering::Equal,
         });
-        
+
         hooks
     }
 
@@ -434,7 +438,7 @@ impl PluginManager {
         // This would check which plugins are installed
         // For now, we detect based on conftest imports
         let mut detected = Vec::new();
-        
+
         for conftest in self.conftest_files.values() {
             for import in &conftest.plugin_imports {
                 if import.contains("pytest_cov") || import.contains("cov") {
@@ -451,12 +455,12 @@ impl PluginManager {
                 }
             }
         }
-        
+
         // Deduplicate
         detected.sort_by_key(|p| *p as u8);
         detected.dedup();
         self.detected_plugins = detected;
-        
+
         &self.detected_plugins
     }
 

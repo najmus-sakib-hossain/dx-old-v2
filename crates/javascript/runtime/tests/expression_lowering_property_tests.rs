@@ -138,11 +138,11 @@ mod update_expression_tests {
             // The side effect should happen exactly once
             let mut x = initial;
             let mut side_effect_count = 0;
-            
+
             // Simulate ++x
             side_effect_count += 1;
             x += 1;
-            
+
             prop_assert_eq!(side_effect_count, 1);
             prop_assert_eq!(x, initial + 1);
         }
@@ -283,7 +283,7 @@ mod closure_capture_tests {
             // Closures in JavaScript capture by reference
             let value = initial;
             let get_value = || value;
-            
+
             // Initial capture
             let captured = get_value();
             prop_assert_eq!(captured, initial);
@@ -307,7 +307,7 @@ mod closure_capture_tests {
             // Multiple closures capturing the same variable should be independent
             let closure1 = || value;
             let closure2 = || value;
-            
+
             prop_assert_eq!(closure1(), closure2());
         }
 

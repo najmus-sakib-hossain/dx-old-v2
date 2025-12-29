@@ -55,6 +55,7 @@ pub struct TestResult {
 /// Package verifier for checking compatibility
 pub struct PackageVerifier {
     python_path: PathBuf,
+    #[allow(dead_code)]
     site_packages: PathBuf,
     timeout: Duration,
 }
@@ -76,7 +77,7 @@ impl PackageVerifier {
             .and_then(|p| p.parent())
             .map(|p| p.join("lib").join("site-packages"))
             .unwrap_or_default();
-        
+
         Self {
             python_path,
             site_packages,
@@ -93,7 +94,7 @@ impl PackageVerifier {
     /// Verify a single package
     pub fn verify(&self, package: &str) -> VerificationResult {
         let start = Instant::now();
-        
+
         // Check if package is installed
         if !self.is_installed(package) {
             return VerificationResult {
@@ -108,11 +109,11 @@ impl PackageVerifier {
         }
 
         let mut test_results = Vec::new();
-        
+
         // Test import
         let import_result = self.test_import(package);
         test_results.push(import_result.clone());
-        
+
         if !import_result.passed {
             return VerificationResult {
                 package: package.to_string(),
@@ -163,7 +164,7 @@ impl PackageVerifier {
         let output = Command::new(&self.python_path)
             .args(["-c", &format!("import {}", Self::normalize_import(package))])
             .output();
-        
+
         matches!(output, Ok(o) if o.status.success())
     }
 
@@ -171,7 +172,7 @@ impl PackageVerifier {
     fn test_import(&self, package: &str) -> TestResult {
         let start = Instant::now();
         let import_name = Self::normalize_import(package);
-        
+
         let output = Command::new(&self.python_path)
             .args(["-c", &format!("import {}", import_name)])
             .output();
@@ -215,33 +216,44 @@ impl PackageVerifier {
     /// Test requests package operations
     fn test_requests_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("requests_session", r#"
+            self.run_python_test(
+                "requests_session",
+                r#"
 import requests
 s = requests.Session()
 assert hasattr(s, 'get')
 assert hasattr(s, 'post')
 print('OK')
-"#),
-            self.run_python_test("requests_response", r#"
+"#,
+            ),
+            self.run_python_test(
+                "requests_response",
+                r#"
 import requests
 r = requests.Response()
 assert hasattr(r, 'status_code')
 assert hasattr(r, 'json')
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test flask package operations
     fn test_flask_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("flask_app", r#"
+            self.run_python_test(
+                "flask_app",
+                r#"
 from flask import Flask
 app = Flask(__name__)
 assert app is not None
 print('OK')
-"#),
-            self.run_python_test("flask_route", r#"
+"#,
+            ),
+            self.run_python_test(
+                "flask_route",
+                r#"
 from flask import Flask
 app = Flask(__name__)
 @app.route('/')
@@ -249,20 +261,26 @@ def index():
     return 'Hello'
 assert '/' in [r.rule for r in app.url_map.iter_rules()]
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test fastapi package operations
     fn test_fastapi_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("fastapi_app", r#"
+            self.run_python_test(
+                "fastapi_app",
+                r#"
 from fastapi import FastAPI
 app = FastAPI()
 assert app is not None
 print('OK')
-"#),
-            self.run_python_test("fastapi_route", r#"
+"#,
+            ),
+            self.run_python_test(
+                "fastapi_route",
+                r#"
 from fastapi import FastAPI
 app = FastAPI()
 @app.get('/')
@@ -270,75 +288,99 @@ def read_root():
     return {'Hello': 'World'}
 assert len(app.routes) > 0
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test pandas package operations
     fn test_pandas_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("pandas_dataframe", r#"
+            self.run_python_test(
+                "pandas_dataframe",
+                r#"
 import pandas as pd
 df = pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]})
 assert len(df) == 3
 assert list(df.columns) == ['a', 'b']
 print('OK')
-"#),
-            self.run_python_test("pandas_series", r#"
+"#,
+            ),
+            self.run_python_test(
+                "pandas_series",
+                r#"
 import pandas as pd
 s = pd.Series([1, 2, 3, 4, 5])
 assert len(s) == 5
 assert s.sum() == 15
 print('OK')
-"#),
-            self.run_python_test("pandas_operations", r#"
+"#,
+            ),
+            self.run_python_test(
+                "pandas_operations",
+                r#"
 import pandas as pd
 df = pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]})
 result = df['a'] + df['b']
 assert list(result) == [5, 7, 9]
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test numpy package operations
     fn test_numpy_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("numpy_array", r#"
+            self.run_python_test(
+                "numpy_array",
+                r#"
 import numpy as np
 arr = np.array([1, 2, 3, 4, 5])
 assert len(arr) == 5
 assert arr.sum() == 15
 print('OK')
-"#),
-            self.run_python_test("numpy_operations", r#"
+"#,
+            ),
+            self.run_python_test(
+                "numpy_operations",
+                r#"
 import numpy as np
 a = np.array([1, 2, 3])
 b = np.array([4, 5, 6])
 c = a + b
 assert list(c) == [5, 7, 9]
 print('OK')
-"#),
-            self.run_python_test("numpy_matrix", r#"
+"#,
+            ),
+            self.run_python_test(
+                "numpy_matrix",
+                r#"
 import numpy as np
 m = np.array([[1, 2], [3, 4]])
 assert m.shape == (2, 2)
 assert m[0, 0] == 1
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test sqlalchemy package operations
     fn test_sqlalchemy_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("sqlalchemy_engine", r#"
+            self.run_python_test(
+                "sqlalchemy_engine",
+                r#"
 from sqlalchemy import create_engine
 engine = create_engine('sqlite:///:memory:')
 assert engine is not None
 print('OK')
-"#),
-            self.run_python_test("sqlalchemy_table", r#"
+"#,
+            ),
+            self.run_python_test(
+                "sqlalchemy_table",
+                r#"
 from sqlalchemy import create_engine, MetaData, Table, Column, Integer, String
 engine = create_engine('sqlite:///:memory:')
 metadata = MetaData()
@@ -348,49 +390,58 @@ users = Table('users', metadata,
 )
 metadata.create_all(engine)
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test django package operations
     fn test_django_ops(&self) -> Vec<TestResult> {
         vec![
-            self.run_python_test("django_import", r#"
+            self.run_python_test(
+                "django_import",
+                r#"
 import django
 assert hasattr(django, 'VERSION')
 print('OK')
-"#),
-            self.run_python_test("django_conf", r#"
+"#,
+            ),
+            self.run_python_test(
+                "django_conf",
+                r#"
 import django
 from django.conf import settings
 settings.configure(DEBUG=True)
 assert settings.DEBUG == True
 print('OK')
-"#),
+"#,
+            ),
         ]
     }
 
     /// Test generic package operations
     fn test_generic_ops(&self, package: &str) -> Vec<TestResult> {
         let import_name = Self::normalize_import(package);
-        vec![
-            self.run_python_test(&format!("{}_attributes", package), &format!(r#"
+        vec![self.run_python_test(
+            &format!("{}_attributes", package),
+            &format!(
+                r#"
 import {}
 m = {}
 assert hasattr(m, '__name__')
 assert hasattr(m, '__version__') or hasattr(m, 'VERSION') or True
 print('OK')
-"#, import_name, import_name)),
-        ]
+"#,
+                import_name, import_name
+            ),
+        )]
     }
 
     /// Run a Python test and return the result
     fn run_python_test(&self, name: &str, code: &str) -> TestResult {
         let start = Instant::now();
-        
-        let output = Command::new(&self.python_path)
-            .args(["-c", code])
-            .output();
+
+        let output = Command::new(&self.python_path).args(["-c", code]).output();
 
         match output {
             Ok(o) if o.status.success() => TestResult {
@@ -433,45 +484,137 @@ print('OK')
     pub fn top_100_packages() -> Vec<&'static str> {
         vec![
             // Web frameworks
-            "requests", "flask", "django", "fastapi", "aiohttp",
-            "httpx", "urllib3", "starlette", "uvicorn", "gunicorn",
+            "requests",
+            "flask",
+            "django",
+            "fastapi",
+            "aiohttp",
+            "httpx",
+            "urllib3",
+            "starlette",
+            "uvicorn",
+            "gunicorn",
             // Data science
-            "numpy", "pandas", "scipy", "matplotlib", "scikit-learn",
-            "tensorflow", "torch", "keras", "xgboost", "lightgbm",
+            "numpy",
+            "pandas",
+            "scipy",
+            "matplotlib",
+            "scikit-learn",
+            "tensorflow",
+            "torch",
+            "keras",
+            "xgboost",
+            "lightgbm",
             // Database
-            "sqlalchemy", "psycopg2", "pymysql", "redis", "pymongo",
-            "sqlite3", "aiosqlite", "asyncpg", "motor", "elasticsearch",
+            "sqlalchemy",
+            "psycopg2",
+            "pymysql",
+            "redis",
+            "pymongo",
+            "sqlite3",
+            "aiosqlite",
+            "asyncpg",
+            "motor",
+            "elasticsearch",
             // Utilities
-            "click", "typer", "rich", "tqdm", "colorama",
-            "python-dotenv", "pydantic", "attrs", "dataclasses", "typing-extensions",
+            "click",
+            "typer",
+            "rich",
+            "tqdm",
+            "colorama",
+            "python-dotenv",
+            "pydantic",
+            "attrs",
+            "dataclasses",
+            "typing-extensions",
             // Testing
-            "pytest", "unittest", "mock", "coverage", "hypothesis",
-            "faker", "factory-boy", "responses", "httpretty", "vcrpy",
+            "pytest",
+            "unittest",
+            "mock",
+            "coverage",
+            "hypothesis",
+            "faker",
+            "factory-boy",
+            "responses",
+            "httpretty",
+            "vcrpy",
             // Serialization
-            "json", "yaml", "toml", "msgpack", "protobuf",
-            "orjson", "ujson", "simplejson", "pickle", "cloudpickle",
+            "json",
+            "yaml",
+            "toml",
+            "msgpack",
+            "protobuf",
+            "orjson",
+            "ujson",
+            "simplejson",
+            "pickle",
+            "cloudpickle",
             // Async
-            "asyncio", "trio", "anyio", "aiofiles", "aiocache",
+            "asyncio",
+            "trio",
+            "anyio",
+            "aiofiles",
+            "aiocache",
             // Parsing
-            "beautifulsoup4", "lxml", "html5lib", "cssselect", "parsel",
+            "beautifulsoup4",
+            "lxml",
+            "html5lib",
+            "cssselect",
+            "parsel",
             // Cryptography
-            "cryptography", "pycryptodome", "hashlib", "secrets", "bcrypt",
+            "cryptography",
+            "pycryptodome",
+            "hashlib",
+            "secrets",
+            "bcrypt",
             // Image processing
-            "Pillow", "opencv-python", "imageio", "scikit-image", "wand",
+            "Pillow",
+            "opencv-python",
+            "imageio",
+            "scikit-image",
+            "wand",
             // CLI
-            "argparse", "fire", "docopt", "plumbum", "sh",
+            "argparse",
+            "fire",
+            "docopt",
+            "plumbum",
+            "sh",
             // Logging
-            "logging", "loguru", "structlog", "python-json-logger", "coloredlogs",
+            "logging",
+            "loguru",
+            "structlog",
+            "python-json-logger",
+            "coloredlogs",
             // Date/Time
-            "datetime", "python-dateutil", "arrow", "pendulum", "pytz",
+            "datetime",
+            "python-dateutil",
+            "arrow",
+            "pendulum",
+            "pytz",
             // File handling
-            "pathlib", "os", "shutil", "glob", "fnmatch",
+            "pathlib",
+            "os",
+            "shutil",
+            "glob",
+            "fnmatch",
             // Networking
-            "socket", "paramiko", "fabric", "netmiko", "scapy",
+            "socket",
+            "paramiko",
+            "fabric",
+            "netmiko",
+            "scapy",
             // AWS
-            "boto3", "botocore", "aiobotocore", "s3fs", "smart-open",
+            "boto3",
+            "botocore",
+            "aiobotocore",
+            "s3fs",
+            "smart-open",
             // Other popular
-            "jinja2", "markupsafe", "werkzeug", "itsdangerous", "certifi",
+            "jinja2",
+            "markupsafe",
+            "werkzeug",
+            "itsdangerous",
+            "certifi",
         ]
     }
 }

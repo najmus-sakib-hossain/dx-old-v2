@@ -18,9 +18,8 @@ fn arb_package_name() -> impl Strategy<Value = String> {
 
 /// Generate valid version strings
 fn arb_version() -> impl Strategy<Value = String> {
-    (1u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (1u32..100, 0u32..100, 0u32..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Generate Python tags
@@ -77,16 +76,8 @@ fn arb_wheel_filename() -> impl Strategy<Value = String> {
 /// Generate platform environments
 fn arb_platform_env() -> impl Strategy<Value = PlatformEnvironment> {
     (
-        prop_oneof![
-            Just(Os::Windows),
-            Just(Os::Linux),
-            Just(Os::MacOs),
-        ],
-        prop_oneof![
-            Just(Arch::X86_64),
-            Just(Arch::Aarch64),
-            Just(Arch::X86),
-        ],
+        prop_oneof![Just(Os::Windows), Just(Os::Linux), Just(Os::MacOs),],
+        prop_oneof![Just(Arch::X86_64), Just(Arch::Aarch64), Just(Arch::X86),],
         8u32..15,
     )
         .prop_map(|(os, arch, minor)| {
@@ -95,11 +86,7 @@ fn arb_platform_env() -> impl Strategy<Value = PlatformEnvironment> {
             } else {
                 None
             };
-            let macos_version = if os == Os::MacOs {
-                Some((10, 9))
-            } else {
-                None
-            };
+            let macos_version = if os == Os::MacOs { Some((10, 9)) } else { None };
             PlatformEnvironment {
                 os,
                 arch,
@@ -290,12 +277,17 @@ fn test_wheel_parsing_specific_cases() {
         ("requests-2.31.0-py3-none-any.whl", "requests", "2.31.0"),
         ("numpy-1.26.0-cp312-cp312-manylinux_2_17_x86_64.whl", "numpy", "1.26.0"),
         ("six-1.16.0-py2.py3-none-any.whl", "six", "1.16.0"),
-        ("cryptography-41.0.0-cp312-abi3-manylinux_2_28_x86_64.whl", "cryptography", "41.0.0"),
+        (
+            "cryptography-41.0.0-cp312-abi3-manylinux_2_28_x86_64.whl",
+            "cryptography",
+            "41.0.0",
+        ),
         ("pywin32-306-cp312-cp312-win_amd64.whl", "pywin32", "306"),
     ];
 
     for (filename, expected_name, expected_version) in cases {
-        let wheel = WheelTag::parse(filename).unwrap_or_else(|_| panic!("should parse {}", filename));
+        let wheel =
+            WheelTag::parse(filename).unwrap_or_else(|_| panic!("should parse {}", filename));
         assert_eq!(wheel.name, expected_name, "name mismatch for {}", filename);
         assert_eq!(wheel.version, expected_version, "version mismatch for {}", filename);
     }
@@ -315,9 +307,7 @@ fn test_incompatible_wheels_filtered() {
     };
 
     // Windows-only wheel should not be selected on Linux
-    let wheels = vec![
-        WheelTag::parse("pkg-1.0.0-cp312-cp312-win_amd64.whl").unwrap(),
-    ];
+    let wheels = vec![WheelTag::parse("pkg-1.0.0-cp312-cp312-win_amd64.whl").unwrap()];
 
     let best = select_best_wheel(&wheels, &env);
     assert!(best.is_none(), "Windows wheel should not be compatible on Linux");

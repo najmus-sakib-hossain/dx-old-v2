@@ -143,11 +143,8 @@ pub struct ElementProxy {
 
 impl ElementProxy {
     fn new(el: &lol_html::html_content::Element) -> Self {
-        let attributes: Vec<(String, String)> = el
-            .attributes()
-            .iter()
-            .map(|a| (a.name(), a.value()))
-            .collect();
+        let attributes: Vec<(String, String)> =
+            el.attributes().iter().map(|a| (a.name(), a.value())).collect();
 
         Self {
             tag_name: el.tag_name(),
@@ -211,10 +208,7 @@ impl ElementProxy {
 
     /// Get an attribute value.
     pub fn get_attribute(&self, name: &str) -> Option<String> {
-        self.attributes
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, v)| v.clone())
+        self.attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone())
     }
 
     /// Set an attribute value.

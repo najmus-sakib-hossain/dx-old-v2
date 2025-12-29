@@ -62,7 +62,7 @@ fn test_flame_graph() {
 
 #[test]
 fn test_simd_operations() {
-    use dx_js_runtime::simd::{SimdF32x4, SimdI32x4, vector_add_f32};
+    use dx_js_runtime::simd::{vector_add_f32, SimdF32x4, SimdI32x4};
 
     let a = SimdF32x4::new(1.0, 2.0, 3.0, 4.0);
     let b = SimdF32x4::splat(2.0);

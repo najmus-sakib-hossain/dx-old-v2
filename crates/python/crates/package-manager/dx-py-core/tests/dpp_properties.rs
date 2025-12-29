@@ -58,9 +58,9 @@ fn arb_dpp_header() -> impl Strategy<Value = DppHeader> {
 /// Generate arbitrary valid DPP metadata
 fn arb_dpp_metadata() -> impl Strategy<Value = DppMetadata> {
     (
-        1u16..256u16,  // name_len (at least 1 char)
-        1u16..64u16,   // version_len
-        0u16..128u16,  // python_requires_len (can be 0)
+        1u16..256u16, // name_len (at least 1 char)
+        1u16..64u16,  // version_len
+        0u16..128u16, // python_requires_len (can be 0)
     )
         .prop_map(|(name_len, version_len, python_requires_len)| {
             DppMetadata::new(name_len, version_len, python_requires_len)

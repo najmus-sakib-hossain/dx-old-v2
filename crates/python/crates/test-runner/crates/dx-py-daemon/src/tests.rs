@@ -55,8 +55,7 @@ fn test_test_case_creation() {
 
 #[test]
 fn test_test_case_with_class() {
-    let test = TestCase::new("test_method", "tests/test_class.py", 20)
-        .with_class("TestClass");
+    let test = TestCase::new("test_method", "tests/test_class.py", 20).with_class("TestClass");
     assert_eq!(test.name, "test_method");
     assert_eq!(test.class_name, Some("TestClass".to_string()));
     assert_eq!(test.full_name(), "TestClass::test_method");

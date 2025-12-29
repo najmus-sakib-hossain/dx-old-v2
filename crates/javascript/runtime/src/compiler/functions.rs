@@ -95,7 +95,7 @@ impl FunctionCompiler {
     }
 
     /// Compile an async function
-    /// 
+    ///
     /// Async functions are transformed into a state machine that:
     /// 1. Creates a Promise immediately
     /// 2. Starts executing the function body
@@ -122,7 +122,9 @@ impl FunctionCompiler {
 
         // Create the promise that will be returned
         let promise_local = builder.add_local("__promise__".to_string(), Type::Any);
-        builder.emit(TypedInstruction::CreatePromise { dest: promise_local });
+        builder.emit(TypedInstruction::CreatePromise {
+            dest: promise_local,
+        });
 
         // Create async state tracking
         let state = AsyncFunctionState {
@@ -137,7 +139,7 @@ impl FunctionCompiler {
         if let Some(body) = &func.body {
             let mut lowerer = StatementLowerer::new(builder);
             lowerer.set_async_context(func_id, promise_local);
-            
+
             for stmt in &body.statements {
                 lowerer.lower_statement(stmt)?;
             }
@@ -219,7 +221,9 @@ impl FunctionCompiler {
 
         // Create the promise that will be returned
         let promise_local = builder.add_local("__promise__".to_string(), Type::Any);
-        builder.emit(TypedInstruction::CreatePromise { dest: promise_local });
+        builder.emit(TypedInstruction::CreatePromise {
+            dest: promise_local,
+        });
 
         // Create async state tracking
         let state = AsyncFunctionState {
@@ -240,7 +244,7 @@ impl FunctionCompiler {
             let body = &arrow.body;
             let mut lowerer = StatementLowerer::new(builder);
             lowerer.set_async_context(func_id, promise_local);
-            
+
             for stmt in &body.statements {
                 lowerer.lower_statement(stmt)?;
             }
@@ -380,7 +384,7 @@ impl ClassCompiler {
             self.next_func_id += 1;
 
             let mut builder = FunctionBuilder::new(func_id, static_init_name);
-            
+
             // Add 'this' parameter bound to the class constructor
             builder.add_param("this".to_string(), Type::Object(type_id));
 

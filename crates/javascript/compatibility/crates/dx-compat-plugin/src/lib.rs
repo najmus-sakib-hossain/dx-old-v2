@@ -15,8 +15,8 @@ mod error;
 mod loader;
 
 pub use builder::{
-    Filter, ImportKind, OnLoadArgs, OnLoadHandler, OnLoadResult, OnResolveArgs,
-    OnResolveHandler, OnResolveResult, PluginBuilder,
+    Filter, ImportKind, OnLoadArgs, OnLoadHandler, OnLoadResult, OnResolveArgs, OnResolveHandler,
+    OnResolveResult, PluginBuilder,
 };
 pub use error::{PluginError, PluginResult};
 pub use loader::Loader;

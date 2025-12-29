@@ -63,16 +63,13 @@ mod compile_benchmarks {
         // Create test assets
         let small_asset = EmbeddedAsset::new("small.txt", b"Hello, World!", "text/plain").unwrap();
         let medium_data: Vec<u8> = (0..10 * 1024).map(|i| (i % 256) as u8).collect();
-        let medium_asset = EmbeddedAsset::new("medium.bin", &medium_data, "application/octet-stream").unwrap();
+        let medium_asset =
+            EmbeddedAsset::new("medium.bin", &medium_data, "application/octet-stream").unwrap();
 
         group.bench_function("create_bundle", |b| {
             b.iter(|| {
-                let mut bundle = AssetBundle::new(
-                    Target::LinuxX64,
-                    "index.js",
-                    "test-app",
-                    "1.0.0",
-                );
+                let mut bundle =
+                    AssetBundle::new(Target::LinuxX64, "index.js", "test-app", "1.0.0");
                 bundle.add_asset(small_asset.clone());
                 bundle.add_asset(medium_asset.clone());
                 black_box(bundle)
@@ -84,9 +81,7 @@ mod compile_benchmarks {
         bundle.add_asset(small_asset.clone());
         bundle.add_asset(medium_asset.clone());
 
-        group.bench_function("serialize_bundle", |b| {
-            b.iter(|| bundle.to_bytes())
-        });
+        group.bench_function("serialize_bundle", |b| b.iter(|| bundle.to_bytes()));
 
         let bytes = bundle.to_bytes().unwrap();
         group.throughput(Throughput::Bytes(bytes.len() as u64));
@@ -119,18 +114,12 @@ mod macro_benchmarks {
         obj.insert("enabled".to_string(), MacroValue::Bool(true));
         let value = MacroValue::Object(obj);
 
-        group.bench_function("to_json", |b| {
-            b.iter(|| value.to_json())
-        });
+        group.bench_function("to_json", |b| b.iter(|| value.to_json()));
 
         let json = value.to_json().unwrap();
-        group.bench_function("from_json", |b| {
-            b.iter(|| MacroValue::from_json(black_box(&json)))
-        });
+        group.bench_function("from_json", |b| b.iter(|| MacroValue::from_json(black_box(&json))));
 
-        group.bench_function("to_js_literal", |b| {
-            b.iter(|| value.to_js_literal())
-        });
+        group.bench_function("to_js_literal", |b| b.iter(|| value.to_js_literal()));
 
         group.finish();
     }
@@ -141,23 +130,17 @@ mod macro_benchmarks {
         let mut group = c.benchmark_group("macro/context");
 
         let ctx = MacroContext::with_config(
-            MacroConfig::new()
-                .env_var("TEST_VAR", "test_value")
-                .allow_env(true),
+            MacroConfig::new().env_var("TEST_VAR", "test_value").allow_env(true),
         );
 
-        group.bench_function("env_lookup", |b| {
-            b.iter(|| ctx.env(black_box("TEST_VAR")))
-        });
+        group.bench_function("env_lookup", |b| b.iter(|| ctx.env(black_box("TEST_VAR"))));
 
         group.bench_function("execute_simple", |b| {
             b.iter(|| ctx.execute(|_| Ok(MacroValue::Integer(42))))
         });
 
         group.bench_function("execute_cached", |b| {
-            b.iter(|| {
-                ctx.execute_cached("bench_key", |_| Ok(MacroValue::Integer(42)))
-            })
+            b.iter(|| ctx.execute_cached("bench_key", |_| Ok(MacroValue::Integer(42))))
         });
 
         group.finish();
@@ -180,15 +163,8 @@ fn macro_benchmarks(c: &mut Criterion) {
 
 // Placeholder for future benchmarks when features are enabled
 fn placeholder_benchmark(c: &mut Criterion) {
-    c.bench_function("baseline", |b| {
-        b.iter(|| black_box(1 + 1))
-    });
+    c.bench_function("baseline", |b| b.iter(|| black_box(1 + 1)));
 }
 
-criterion_group!(
-    benches,
-    placeholder_benchmark,
-    compile_benchmarks,
-    macro_benchmarks,
-);
+criterion_group!(benches, placeholder_benchmark, compile_benchmarks, macro_benchmarks,);
 criterion_main!(benches);

@@ -61,9 +61,9 @@ impl TestVM {
                 }
 
                 // Super fast boolean push
-                0x22 => self.push(Value::bool(true)),  // PushTrue
+                0x22 => self.push(Value::bool(true)), // PushTrue
                 0x23 => self.push(Value::bool(false)), // PushFalse
-                0x24 => self.push(Value::null()),      // PushNull
+                0x24 => self.push(Value::null()),     // PushNull
                 0x25 => self.push(Value::undefined()), // PushUndefined
 
                 // Assertions
@@ -197,11 +197,7 @@ impl TestVM {
         }
 
         let duration = start.elapsed();
-        let first_failure = self
-            .assertions
-            .iter()
-            .position(|a| !a.passed)
-            .map(|i| i as u16);
+        let first_failure = self.assertions.iter().position(|a| !a.passed).map(|i| i as u16);
 
         TestResult {
             status: self.status,

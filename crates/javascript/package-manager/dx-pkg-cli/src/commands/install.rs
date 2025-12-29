@@ -77,7 +77,9 @@ pub async fn run(packages: Vec<String>, verbose: bool) -> Result<()> {
             eprintln!("  • Check your network connection");
             eprintln!("  • Verify the package name is correct");
             eprintln!("  • Try running with --verbose for more details");
-            eprintln!("  • Check if the package exists on npm: https://www.npmjs.com/package/<name>");
+            eprintln!(
+                "  • Check if the package exists on npm: https://www.npmjs.com/package/<name>"
+            );
             return Err(anyhow::anyhow!("{}", e));
         }
     }

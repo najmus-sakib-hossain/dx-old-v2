@@ -4,8 +4,8 @@
 //! - Property 17: Plugin Hook Filter Matching
 
 use dx_compat_plugin::{
-    Filter, ImportKind, Loader, OnLoadArgs, OnLoadResult, OnResolveArgs, OnResolveResult,
-    Plugin, PluginBuilder, PluginRegistry,
+    Filter, ImportKind, Loader, OnLoadArgs, OnLoadResult, OnResolveArgs, OnResolveResult, Plugin,
+    PluginBuilder, PluginRegistry,
 };
 use proptest::prelude::*;
 

@@ -1,6 +1,6 @@
 //! Binary test index (.dxti) format for fast test discovery caching
 
-use dx_py_core::{DiscoveryError, TestCase, Marker, FixtureId};
+use dx_py_core::{DiscoveryError, FixtureId, Marker, TestCase};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
@@ -73,9 +73,7 @@ impl TestIndex {
         let mut magic = [0u8; 4];
         reader.read_exact(&mut magic)?;
         if &magic != MAGIC {
-            return Err(DiscoveryError::IndexCorrupted(
-                "Invalid magic bytes".into(),
-            ));
+            return Err(DiscoveryError::IndexCorrupted("Invalid magic bytes".into()));
         }
 
         // Read version
@@ -108,11 +106,9 @@ impl TestIndex {
         writer.write_all(&self.version.to_le_bytes())?;
 
         // Write the rest as bincode
-        bincode::serialize_into(&mut writer, self)
-            .map_err(|e| DiscoveryError::IoError(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                e.to_string(),
-            )))?;
+        bincode::serialize_into(&mut writer, self).map_err(|e| {
+            DiscoveryError::IoError(std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))
+        })?;
 
         writer.flush()?;
         Ok(())
@@ -122,12 +118,7 @@ impl TestIndex {
     pub fn all_tests(&self) -> Vec<TestCase> {
         self.files
             .values()
-            .flat_map(|entry| {
-                entry
-                    .tests
-                    .iter()
-                    .map(|t| t.to_test_case(&entry.path))
-            })
+            .flat_map(|entry| entry.tests.iter().map(|t| t.to_test_case(&entry.path)))
             .collect()
     }
 
@@ -136,13 +127,7 @@ impl TestIndex {
         let hash = Self::hash_path(path);
         self.files
             .get(&hash)
-            .map(|entry| {
-                entry
-                    .tests
-                    .iter()
-                    .map(|t| t.to_test_case(&entry.path))
-                    .collect()
-            })
+            .map(|entry| entry.tests.iter().map(|t| t.to_test_case(&entry.path)).collect())
             .unwrap_or_default()
     }
 
@@ -181,8 +166,7 @@ impl TestIndex {
         let hash = blake3::hash(path.to_string_lossy().as_bytes());
         let bytes = hash.as_bytes();
         u64::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ])
     }
 

@@ -6,13 +6,13 @@
 //! - Retry with exponential backoff
 //! - Speculative fetching (Markov prediction)
 
-use dx_pkg_core::{Result, error::Error, hash::ContentHash, version::Version};
+use dx_pkg_core::{error::Error, hash::ContentHash, version::Version, Result};
 use dx_pkg_registry::DxrpClient;
 use futures::future::join_all;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{Mutex, Semaphore};
-use tokio::time::{Duration, sleep};
+use tokio::time::{sleep, Duration};
 
 /// Maximum concurrent downloads
 const MAX_CONCURRENT: usize = 20;
@@ -154,7 +154,7 @@ impl ParallelFetcher {
                     if actual_hash != req.content_hash {
                         return Err(Error::integrity(
                             &req.name,
-                            format!("expected {:x}, got {:x}", req.content_hash, actual_hash)
+                            format!("expected {:x}, got {:x}", req.content_hash, actual_hash),
                         ));
                     }
 
@@ -174,9 +174,12 @@ impl ParallelFetcher {
                     attempts += 1;
                     if attempts >= MAX_RETRIES {
                         return Err(Error::network_with_context(
-                            format!("Failed to download {} after {} attempts: {}", req.name, attempts, e),
+                            format!(
+                                "Failed to download {} after {} attempts: {}",
+                                req.name, attempts, e
+                            ),
                             format!("registry://{}:{}", "localhost", 9001),
-                            None
+                            None,
                         ));
                     }
 
@@ -231,40 +234,35 @@ impl SpeculativeFetcher {
     /// Default predictions based on common package co-occurrences
     fn default_predictions() -> HashMap<String, Vec<String>> {
         let mut predictions = HashMap::new();
-        
+
         // React ecosystem
-        predictions.insert("react".to_string(), vec![
-            "react-dom".to_string(),
-            "scheduler".to_string(),
-        ]);
-        predictions.insert("react-dom".to_string(), vec![
-            "scheduler".to_string(),
-        ]);
-        
+        predictions
+            .insert("react".to_string(), vec!["react-dom".to_string(), "scheduler".to_string()]);
+        predictions.insert("react-dom".to_string(), vec!["scheduler".to_string()]);
+
         // Next.js ecosystem
-        predictions.insert("next".to_string(), vec![
-            "react".to_string(),
-            "react-dom".to_string(),
-            "@next/env".to_string(),
-        ]);
-        
+        predictions.insert(
+            "next".to_string(),
+            vec![
+                "react".to_string(),
+                "react-dom".to_string(),
+                "@next/env".to_string(),
+            ],
+        );
+
         // TypeScript ecosystem
-        predictions.insert("typescript".to_string(), vec![
-            "@types/node".to_string(),
-        ]);
-        
+        predictions.insert("typescript".to_string(), vec!["@types/node".to_string()]);
+
         // Express ecosystem
-        predictions.insert("express".to_string(), vec![
-            "body-parser".to_string(),
-            "cookie-parser".to_string(),
-        ]);
-        
+        predictions.insert(
+            "express".to_string(),
+            vec!["body-parser".to_string(), "cookie-parser".to_string()],
+        );
+
         // Testing
-        predictions.insert("jest".to_string(), vec![
-            "@types/jest".to_string(),
-            "ts-jest".to_string(),
-        ]);
-        
+        predictions
+            .insert("jest".to_string(), vec!["@types/jest".to_string(), "ts-jest".to_string()]);
+
         predictions
     }
 
@@ -277,7 +275,7 @@ impl SpeculativeFetcher {
         // Check if any requested packages are already pre-fetched
         let mut results = Vec::new();
         let mut remaining_requests = Vec::new();
-        
+
         {
             let prefetch_data = self.prefetch_data.lock().await;
             for req in requests.clone() {
@@ -294,7 +292,7 @@ impl SpeculativeFetcher {
                 }
             }
         }
-        
+
         // Fetch remaining packages
         if !remaining_requests.is_empty() {
             let fetched = self.base.fetch_many(remaining_requests).await?;
@@ -324,14 +322,14 @@ impl SpeculativeFetcher {
                 }
             }
         }
-        
+
         drop(cache); // Release lock before spawning tasks
 
         // Pre-fetch predicted packages in background
         if !to_prefetch.is_empty() {
             let prefetch_data = Arc::clone(&self.prefetch_data);
             let prefetch_handles = Arc::clone(&self.prefetch_handles);
-            
+
             let handle = tokio::spawn(async move {
                 // Note: In production, we'd resolve versions and get content hashes
                 // For now, just log that we're pre-fetching
@@ -341,13 +339,13 @@ impl SpeculativeFetcher {
                     // 2. Get the content hash
                     // 3. Download the tarball
                     // 4. Store in prefetch_data cache
-                    
+
                     // Placeholder: log the pre-fetch attempt
                     #[cfg(debug_assertions)]
                     eprintln!("Pre-fetching predicted package: {}", pkg_name);
                 }
             });
-            
+
             // Store handle for cleanup
             let mut handles = prefetch_handles.lock().await;
             handles.push(handle);
@@ -359,13 +357,13 @@ impl SpeculativeFetcher {
         let mut cache = self.prediction_cache.lock().await;
         cache.insert(package.to_string(), dependencies);
     }
-    
+
     /// Add pre-fetched data to cache (for testing or manual pre-fetch)
     pub async fn add_prefetched(&self, content_hash: ContentHash, data: Vec<u8>) {
         let mut prefetch_data = self.prefetch_data.lock().await;
         prefetch_data.insert(content_hash, data);
     }
-    
+
     /// Wait for all background pre-fetch tasks to complete
     pub async fn wait_for_prefetch(&self) {
         let mut handles = self.prefetch_handles.lock().await;
@@ -373,7 +371,7 @@ impl SpeculativeFetcher {
             let _ = handle.await;
         }
     }
-    
+
     /// Get statistics from base fetcher
     pub async fn stats(&self) -> FetchStats {
         self.base.stats().await
@@ -432,7 +430,7 @@ mod tests {
         // Default predictions should include react
         let cache = fetcher.prediction_cache.lock().await;
         assert!(cache.contains_key("react"));
-        
+
         // Train model with additional data
         drop(cache);
         fetcher.train("custom-pkg", vec!["dep1".into(), "dep2".into()]).await;
@@ -440,17 +438,17 @@ mod tests {
         let cache = fetcher.prediction_cache.lock().await;
         assert!(cache.contains_key("custom-pkg"));
     }
-    
+
     #[tokio::test]
     async fn test_prefetch_cache() {
         let client = DxrpClient::new("localhost", 9001);
         let fetcher = SpeculativeFetcher::new(client);
-        
+
         // Add pre-fetched data
         let test_hash: ContentHash = 12345;
         let test_data = vec![1, 2, 3, 4, 5];
         fetcher.add_prefetched(test_hash, test_data.clone()).await;
-        
+
         // Verify it's in the cache
         let prefetch_data = fetcher.prefetch_data.lock().await;
         assert!(prefetch_data.contains_key(&test_hash));

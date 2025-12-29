@@ -2,10 +2,10 @@
 //!
 //! Main configuration structures for dx-py.
 
-use std::path::PathBuf;
-use serde::{Deserialize, Serialize};
 use crate::runtime::PythonVersion;
 use crate::uv::UvConfig;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// dx-py configuration
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -14,23 +14,23 @@ pub struct DxPyConfig {
     /// Target Python version
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python_version: Option<PythonVersion>,
-    
+
     /// Primary package index
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index_url: Option<String>,
-    
+
     /// Additional indexes
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_index_urls: Vec<String>,
-    
+
     /// Cache directory
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_dir: Option<PathBuf>,
-    
+
     /// Maximum concurrent downloads
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_concurrent_downloads: Option<u32>,
-    
+
     /// uv compatibility settings
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uv_compat: Option<UvConfig>,

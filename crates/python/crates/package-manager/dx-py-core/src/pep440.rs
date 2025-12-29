@@ -229,9 +229,8 @@ impl FromStr for Pep440Version {
         // Parse epoch (N!)
         if let Some(idx) = remaining.find('!') {
             let epoch_str = &remaining[..idx];
-            version.epoch = epoch_str
-                .parse()
-                .map_err(|_| ParseError::InvalidEpoch(epoch_str.to_string()))?;
+            version.epoch =
+                epoch_str.parse().map_err(|_| ParseError::InvalidEpoch(epoch_str.to_string()))?;
             remaining = &remaining[idx + 1..];
         }
 
@@ -275,7 +274,7 @@ fn split_release_modifiers(s: &str) -> (&str, &str) {
     // Release is digits and dots, modifiers start with letter or hyphen/underscore
     let mut end = s.len();
     let chars: Vec<char> = s.chars().collect();
-    
+
     for (i, &c) in chars.iter().enumerate() {
         if c.is_ascii_alphabetic() || c == '-' || c == '_' {
             // Check if this is part of release (shouldn't be)
@@ -308,9 +307,7 @@ fn parse_release_segments(s: &str) -> Result<Vec<u32>, ParseError> {
         if part.is_empty() {
             continue;
         }
-        let num: u32 = part
-            .parse()
-            .map_err(|_| ParseError::InvalidRelease(part.to_string()))?;
+        let num: u32 = part.parse().map_err(|_| ParseError::InvalidRelease(part.to_string()))?;
         segments.push(num);
     }
 
@@ -587,10 +584,10 @@ impl Ord for Pep440Version {
 /// Lower phase = earlier in release cycle
 fn version_phase(dev: &Option<u32>, pre: &Option<PreRelease>) -> u8 {
     match (dev, pre) {
-        (Some(_), None) => 0,      // dev only (e.g., 1.0.0.dev1)
-        (Some(_), Some(_)) => 1,   // pre + dev (e.g., 1.0.0a1.dev1)
-        (None, Some(_)) => 2,      // pre only (e.g., 1.0.0a1)
-        (None, None) => 3,         // release or post
+        (Some(_), None) => 0,    // dev only (e.g., 1.0.0.dev1)
+        (Some(_), Some(_)) => 1, // pre + dev (e.g., 1.0.0a1.dev1)
+        (None, Some(_)) => 2,    // pre only (e.g., 1.0.0a1)
+        (None, None) => 3,       // release or post
     }
 }
 

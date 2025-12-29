@@ -334,7 +334,7 @@ mod tests {
         let (secs1, nanos1) = hrtime();
         std::thread::sleep(std::time::Duration::from_millis(10));
         let (secs2, nanos2) = hrtime();
-        
+
         let time1 = secs1 * 1_000_000_000 + nanos1;
         let time2 = secs2 * 1_000_000_000 + nanos2;
         assert!(time2 > time1);

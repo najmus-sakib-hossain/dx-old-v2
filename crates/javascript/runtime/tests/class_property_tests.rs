@@ -26,18 +26,18 @@ proptest! {
     fn class_creates_constructor(_dummy in Just(())) {
         // class Point { constructor(x, y) { this.x = x; this.y = y; } }
         // new Point(1, 2) should create an object with x=1, y=2
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn new(x: i32, y: i32) -> Self {
                 Self { x, y }
             }
         }
-        
+
         let p = Point::new(1, 2);
         prop_assert_eq!(p.x, 1);
         prop_assert_eq!(p.y, 2);
@@ -46,18 +46,18 @@ proptest! {
     #[test]
     fn class_constructor_receives_arguments(x in any::<i32>(), y in any::<i32>()) {
         // class Point { constructor(x, y) { this.x = x; this.y = y; } }
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn new(x: i32, y: i32) -> Self {
                 Self { x, y }
             }
         }
-        
+
         let p = Point::new(x, y);
         prop_assert_eq!(p.x, x);
         prop_assert_eq!(p.y, y);
@@ -67,15 +67,15 @@ proptest! {
     fn class_without_constructor_has_default(_dummy in Just(())) {
         // class Empty {}
         // new Empty() should work and create an empty object
-        
+
         struct Empty;
-        
+
         impl Empty {
             fn new() -> Self {
                 Self
             }
         }
-        
+
         let _e = Empty::new();
         // Just verify it doesn't panic
     }
@@ -94,22 +94,22 @@ proptest! {
         //   constructor(x, y) { this.x = x; this.y = y; }
         //   sum() { return this.x + this.y; }
         // }
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn new(x: i32, y: i32) -> Self {
                 Self { x, y }
             }
-            
+
             fn sum(&self) -> i32 {
                 self.x.wrapping_add(self.y)
             }
         }
-        
+
         let p = Point::new(x, y);
         prop_assert_eq!(p.sum(), x.wrapping_add(y));
     }
@@ -120,21 +120,21 @@ proptest! {
         //   constructor(value) { this.value = value; }
         //   getValue() { return this.value; }
         // }
-        
+
         struct Counter {
             value: i32,
         }
-        
+
         impl Counter {
             fn new(value: i32) -> Self {
                 Self { value }
             }
-            
+
             fn get_value(&self) -> i32 {
                 self.value
             }
         }
-        
+
         let c = Counter::new(value);
         prop_assert_eq!(c.get_value(), value);
     }
@@ -145,21 +145,21 @@ proptest! {
         //   constructor(value) { this.value = value; }
         //   add(n) { this.value += n; }
         // }
-        
+
         struct Counter {
             value: i32,
         }
-        
+
         impl Counter {
             fn new(value: i32) -> Self {
                 Self { value }
             }
-            
+
             fn add(&mut self, n: i32) {
                 self.value = self.value.wrapping_add(n);
             }
         }
-        
+
         let mut c = Counter::new(initial);
         c.add(delta);
         prop_assert_eq!(c.value, initial.wrapping_add(delta));
@@ -179,15 +179,15 @@ proptest! {
         //   static add(a, b) { return a + b; }
         // }
         // Math.add(1, 2) should return 3
-        
+
         struct Math;
-        
+
         impl Math {
             fn add(a: i32, b: i32) -> i32 {
                 a.wrapping_add(b)
             }
         }
-        
+
         prop_assert_eq!(Math::add(a, b), a.wrapping_add(b));
     }
 
@@ -197,17 +197,17 @@ proptest! {
         // class Counter {
         //   static create() { return new Counter(0); }
         // }
-        
+
         struct Counter {
             value: i32,
         }
-        
+
         impl Counter {
             fn create() -> Self {
                 Self { value: 0 }
             }
         }
-        
+
         let c = Counter::create();
         prop_assert_eq!(c.value, 0);
     }
@@ -217,15 +217,15 @@ proptest! {
         // class Config {
         //   static defaultValue = value;
         // }
-        
+
         struct Config;
-        
+
         impl Config {
             fn default_value() -> i32 {
                 42 // Static value
             }
         }
-        
+
         // Static properties are accessible on the class
         let _ = Config::default_value();
     }
@@ -247,23 +247,23 @@ proptest! {
         // class Point3D extends Point {
         //   constructor(x, y, z) { super(x, y); this.z = z; }
         // }
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn sum(&self) -> i32 {
                 self.x.wrapping_add(self.y)
             }
         }
-        
+
         struct Point3D {
             base: Point,
             z: i32,
         }
-        
+
         impl Point3D {
             fn new(x: i32, y: i32, z: i32) -> Self {
                 Self {
@@ -271,12 +271,12 @@ proptest! {
                     z,
                 }
             }
-            
+
             fn sum(&self) -> i32 {
                 self.base.sum()
             }
         }
-        
+
         let p = Point3D::new(x, y, 0);
         prop_assert_eq!(p.sum(), x.wrapping_add(y));
     }
@@ -289,28 +289,28 @@ proptest! {
         // class Dog extends Animal {
         //   speak() { return "Woof!"; }
         // }
-        
+
         trait Animal {
             fn speak(&self) -> &'static str;
         }
-        
+
         struct GenericAnimal;
         impl Animal for GenericAnimal {
             fn speak(&self) -> &'static str {
                 "..."
             }
         }
-        
+
         struct Dog;
         impl Animal for Dog {
             fn speak(&self) -> &'static str {
                 "Woof!"
             }
         }
-        
+
         let animal: &dyn Animal = &GenericAnimal;
         let dog: &dyn Animal = &Dog;
-        
+
         prop_assert_eq!(animal.speak(), "...");
         prop_assert_eq!(dog.speak(), "Woof!");
         let _ = value; // Use the value to satisfy proptest
@@ -324,23 +324,23 @@ proptest! {
         // class Point3D extends Point {
         //   constructor(x, y, z) { super(x, y); this.z = z; }
         // }
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn new(x: i32, y: i32) -> Self {
                 Self { x, y }
             }
         }
-        
+
         struct Point3D {
             base: Point,
             z: i32,
         }
-        
+
         impl Point3D {
             fn new(x: i32, y: i32, z: i32) -> Self {
                 Self {
@@ -349,7 +349,7 @@ proptest! {
                 }
             }
         }
-        
+
         let p = Point3D::new(x, y, z);
         prop_assert_eq!(p.base.x, x);
         prop_assert_eq!(p.base.y, y);
@@ -364,23 +364,23 @@ proptest! {
         // class Point3D extends Point {
         //   sum() { return super.sum() + this.z; }
         // }
-        
+
         struct Point {
             x: i32,
             y: i32,
         }
-        
+
         impl Point {
             fn sum(&self) -> i32 {
                 self.x.wrapping_add(self.y)
             }
         }
-        
+
         struct Point3D {
             base: Point,
             z: i32,
         }
-        
+
         impl Point3D {
             fn new(x: i32, y: i32, z: i32) -> Self {
                 Self {
@@ -388,12 +388,12 @@ proptest! {
                     z,
                 }
             }
-            
+
             fn sum(&self) -> i32 {
                 self.base.sum().wrapping_add(self.z) // super.sum() + this.z
             }
         }
-        
+
         let p = Point3D::new(x, y, z);
         prop_assert_eq!(p.sum(), x.wrapping_add(y).wrapping_add(z));
     }
@@ -412,22 +412,22 @@ proptest! {
         //   constructor(w, h) { this.width = w; this.height = h; }
         //   get area() { return this.width * this.height; }
         // }
-        
+
         struct Rectangle {
             width: i32,
             height: i32,
         }
-        
+
         impl Rectangle {
             fn new(width: i32, height: i32) -> Self {
                 Self { width, height }
             }
-            
+
             fn area(&self) -> i32 {
                 self.width.wrapping_mul(self.height)
             }
         }
-        
+
         let r = Rectangle::new(x, y);
         prop_assert_eq!(r.area(), x.wrapping_mul(y));
     }
@@ -439,28 +439,28 @@ proptest! {
         //   get value() { return this._value; }
         //   set value(v) { this._value = v; }
         // }
-        
+
         struct Box {
             _value: i32,
         }
-        
+
         impl Box {
             fn new(value: i32) -> Self {
                 Self { _value: value }
             }
-            
+
             fn value(&self) -> i32 {
                 self._value
             }
-            
+
             fn set_value(&mut self, v: i32) {
                 self._value = v;
             }
         }
-        
+
         let mut b = Box::new(initial);
         prop_assert_eq!(b.value(), initial);
-        
+
         b.set_value(new_value);
         prop_assert_eq!(b.value(), new_value);
     }
@@ -472,28 +472,28 @@ proptest! {
         //   get length() { return this._items.length; }
         //   push(item) { this._items.push(item); }
         // }
-        
+
         struct Stack {
             items: Vec<i32>,
         }
-        
+
         impl Stack {
             fn new() -> Self {
                 Self { items: Vec::new() }
             }
-            
+
             fn length(&self) -> usize {
                 self.items.len()
             }
-            
+
             fn push(&mut self, item: i32) {
                 self.items.push(item);
             }
         }
-        
+
         let mut s = Stack::new();
         prop_assert_eq!(s.length(), 0);
-        
+
         for (i, &v) in values.iter().enumerate() {
             s.push(v);
             prop_assert_eq!(s.length(), i + 1);
@@ -513,18 +513,18 @@ proptest! {
         // class Animal {}
         // const a = new Animal();
         // a instanceof Animal should be true
-        
+
         trait TypeCheck {
             fn is_animal(&self) -> bool;
         }
-        
+
         struct Animal;
         impl TypeCheck for Animal {
             fn is_animal(&self) -> bool {
                 true
             }
         }
-        
+
         let a = Animal;
         prop_assert!(a.is_animal());
     }
@@ -536,19 +536,19 @@ proptest! {
         // const d = new Dog();
         // d instanceof Animal should be true
         // d instanceof Dog should be true
-        
+
         trait Animal {
             fn is_animal(&self) -> bool { true }
         }
-        
+
         trait Dog: Animal {
             fn is_dog(&self) -> bool { true }
         }
-        
+
         struct MyDog;
         impl Animal for MyDog {}
         impl Dog for MyDog {}
-        
+
         let d = MyDog;
         prop_assert!(d.is_animal());
         prop_assert!(d.is_dog());
@@ -569,25 +569,25 @@ proptest! {
         //   increment() { this.#count++; }
         //   getCount() { return this.#count; }
         // }
-        
+
         struct Counter {
             count: i32, // Private field (simulated)
         }
-        
+
         impl Counter {
             fn new() -> Self {
                 Self { count: 0 }
             }
-            
+
             fn increment(&mut self) {
                 self.count = self.count.wrapping_add(1);
             }
-            
+
             fn get_count(&self) -> i32 {
                 self.count
             }
         }
-        
+
         let mut c = Counter::new();
         for _ in 0..value.abs() % 100 {
             c.increment();

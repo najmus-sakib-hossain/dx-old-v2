@@ -6,19 +6,19 @@
 use bytemuck::{Pod, Zeroable};
 use std::time::Duration;
 
-pub mod mock;
 pub mod coverage;
+pub mod mock;
 pub mod snapshot;
 
-pub use mock::{Jest, MockFunction, MockValue, MockCall, Spy, FakeTimers, ModuleMockRegistry};
 pub use coverage::{
-    FileCoverage, StatementCoverage, BranchCoverage, BranchType, FunctionCoverage,
-    CodeInstrumenter, CoverageCollector, CoverageSummary, FileCoverageSummary,
-    CoverageReporter, CoverageThresholds, ThresholdResult, ThresholdFailure,
+    BranchCoverage, BranchType, CodeInstrumenter, CoverageCollector, CoverageReporter,
+    CoverageSummary, CoverageThresholds, FileCoverage, FileCoverageSummary, FunctionCoverage,
+    StatementCoverage, ThresholdFailure, ThresholdResult,
 };
+pub use mock::{FakeTimers, Jest, MockCall, MockFunction, MockValue, ModuleMockRegistry, Spy};
 pub use snapshot::{
-    SnapshotFile, Snapshot, SnapshotResult, SnapshotSerializer, SnapshotValue,
-    SnapshotManager, InlineSnapshot, generate_diff,
+    generate_diff, InlineSnapshot, Snapshot, SnapshotFile, SnapshotManager, SnapshotResult,
+    SnapshotSerializer, SnapshotValue,
 };
 
 /// Magic bytes for DX Test Layout format

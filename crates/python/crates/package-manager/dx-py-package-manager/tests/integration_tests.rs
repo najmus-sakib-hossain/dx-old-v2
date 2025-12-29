@@ -12,9 +12,7 @@ async fn test_resolve_requests_package() {
     let client = AsyncPyPiClient::new();
     let mut resolver = PyPiResolver::new(client);
 
-    let deps = vec![
-        DependencySpec::parse("requests>=2.28").unwrap(),
-    ];
+    let deps = vec![DependencySpec::parse("requests>=2.28").unwrap()];
 
     let resolution = resolver.resolve(&deps).await.unwrap();
 
@@ -30,7 +28,7 @@ async fn test_resolve_requests_package() {
 
     // Should have transitive dependencies
     let dep_names: Vec<_> = resolution.packages.iter().map(|p| p.name.as_str()).collect();
-    
+
     // requests typically depends on urllib3, certifi, charset-normalizer, idna
     println!("Resolved packages: {:?}", dep_names);
     assert!(dep_names.len() >= 2, "Should have transitive dependencies");
@@ -46,7 +44,7 @@ async fn test_fetch_package_metadata() {
 
     assert_eq!(info.info.name.to_lowercase(), "requests");
     assert!(!info.releases.is_empty(), "Should have releases");
-    
+
     // Check that we have version info
     assert!(!info.info.version.is_empty(), "Should have a version");
 }
@@ -60,7 +58,7 @@ async fn test_fetch_package_versions() {
     let versions = client.get_versions("flask").await.unwrap();
 
     assert!(!versions.is_empty(), "Should have versions");
-    
+
     // Flask has been around for a while, should have many versions
     assert!(versions.len() > 10, "Flask should have many versions");
 }
@@ -75,7 +73,7 @@ async fn test_fetch_package_dependencies() {
 
     // Flask 3.0.0 has dependencies like Werkzeug, Jinja2, etc.
     assert!(!deps.is_empty(), "Flask should have dependencies");
-    
+
     let dep_names: Vec<_> = deps.iter().map(|d| d.name.as_str()).collect();
     println!("Flask dependencies: {:?}", dep_names);
 }
@@ -129,9 +127,7 @@ async fn test_resolve_with_markers() {
     let mut resolver = PyPiResolver::new(client);
 
     // colorama is typically only needed on Windows
-    let deps = vec![
-        DependencySpec::parse("colorama; sys_platform == 'win32'").unwrap(),
-    ];
+    let deps = vec![DependencySpec::parse("colorama; sys_platform == 'win32'").unwrap()];
 
     let resolution = resolver.resolve(&deps).await.unwrap();
 
@@ -141,13 +137,12 @@ async fn test_resolve_with_markers() {
     {
         assert!(!resolution.packages.is_empty(), "Should resolve colorama on Windows");
     }
-    
+
     #[cfg(not(windows))]
     {
         assert!(resolution.packages.is_empty(), "Should not resolve colorama on non-Windows");
     }
 }
-
 
 /// Test downloading and installing a wheel
 #[tokio::test]
@@ -197,8 +192,10 @@ async fn test_download_and_install_wheel() {
 
     // Verify files exist in site-packages
     let six_py = site_packages_dir.path().join("six.py");
-    assert!(six_py.exists() || site_packages_dir.path().join("six/__init__.py").exists(),
-        "six.py or six/__init__.py should exist");
+    assert!(
+        six_py.exists() || site_packages_dir.path().join("six/__init__.py").exists(),
+        "six.py or six/__init__.py should exist"
+    );
 
     // Verify dist-info exists
     assert!(installed.dist_info.exists(), "dist-info should exist");
@@ -238,7 +235,6 @@ async fn test_uninstall_package() {
     let six_py = site_packages_dir.path().join("six.py");
     assert!(!six_py.exists(), "six.py should be removed");
 }
-
 
 // NOTE: The following tests are disabled because they reference dx_py_workspace
 // which is not yet implemented. They will be re-enabled when the workspace

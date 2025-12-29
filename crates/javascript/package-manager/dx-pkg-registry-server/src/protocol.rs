@@ -95,11 +95,7 @@ impl DxrpResponse {
     /// Create success response
     pub fn ok(payload: &[u8]) -> Self {
         let hash = blake3::hash(payload);
-        let hash_u64 = u64::from_le_bytes(
-            hash.as_bytes()[0..8]
-                .try_into()
-                .unwrap_or([0u8; 8]),
-        );
+        let hash_u64 = u64::from_le_bytes(hash.as_bytes()[0..8].try_into().unwrap_or([0u8; 8]));
 
         Self {
             status: DxrpStatus::Ok,
@@ -112,11 +108,7 @@ impl DxrpResponse {
     pub fn error(msg: &str) -> Self {
         let payload = msg.as_bytes();
         let hash = blake3::hash(payload);
-        let hash_u64 = u64::from_le_bytes(
-            hash.as_bytes()[0..8]
-                .try_into()
-                .unwrap_or([0u8; 8]),
-        );
+        let hash_u64 = u64::from_le_bytes(hash.as_bytes()[0..8].try_into().unwrap_or([0u8; 8]));
 
         Self {
             status: DxrpStatus::Error,

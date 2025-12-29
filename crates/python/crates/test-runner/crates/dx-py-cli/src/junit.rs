@@ -57,7 +57,8 @@ impl JUnitReport {
         testsuites.push_attribute(("failures", summary.failed.to_string().as_str()));
         testsuites.push_attribute(("errors", summary.errors.to_string().as_str()));
         testsuites.push_attribute(("skipped", summary.skipped.to_string().as_str()));
-        testsuites.push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
+        testsuites
+            .push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
         writer
             .write_event(Event::Start(testsuites))
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
@@ -69,7 +70,8 @@ impl JUnitReport {
         testsuite.push_attribute(("failures", summary.failed.to_string().as_str()));
         testsuite.push_attribute(("errors", summary.errors.to_string().as_str()));
         testsuite.push_attribute(("skipped", summary.skipped.to_string().as_str()));
-        testsuite.push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
+        testsuite
+            .push_attribute(("time", format!("{:.3}", summary.duration.as_secs_f64()).as_str()));
         writer
             .write_event(Event::Start(testsuite))
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
@@ -198,11 +200,11 @@ impl JUnitReport {
 /// Validate that XML is well-formed JUnit format
 pub fn validate_junit_xml(xml: &str) -> bool {
     // Basic validation: check for required elements
-    xml.contains("<?xml") &&
-    xml.contains("<testsuites") &&
-    xml.contains("<testsuite") &&
-    xml.contains("</testsuites>") &&
-    xml.contains("</testsuite>")
+    xml.contains("<?xml")
+        && xml.contains("<testsuites")
+        && xml.contains("<testsuite")
+        && xml.contains("</testsuites>")
+        && xml.contains("</testsuite>")
 }
 
 #[cfg(test)]
@@ -222,10 +224,7 @@ mod tests {
     #[test]
     fn test_passing_test() {
         let mut report = JUnitReport::new("test-suite");
-        report.add_result(
-            "test_example",
-            TestResult::pass(TestId(1), Duration::from_millis(100)),
-        );
+        report.add_result("test_example", TestResult::pass(TestId(1), Duration::from_millis(100)));
 
         let xml = report.to_xml().unwrap();
         assert!(validate_junit_xml(&xml));
@@ -273,10 +272,7 @@ mod tests {
     #[test]
     fn test_mixed_results() {
         let mut report = JUnitReport::new("test-suite");
-        report.add_result(
-            "test_pass",
-            TestResult::pass(TestId(1), Duration::from_millis(10)),
-        );
+        report.add_result("test_pass", TestResult::pass(TestId(1), Duration::from_millis(10)));
         report.add_result(
             "test_fail",
             TestResult::fail(TestId(2), Duration::from_millis(20), "failed"),
@@ -298,10 +294,7 @@ mod tests {
         let path = temp_dir.path().join("test-results.xml");
 
         let mut report = JUnitReport::new("test-suite");
-        report.add_result(
-            "test_example",
-            TestResult::pass(TestId(1), Duration::from_millis(100)),
-        );
+        report.add_result("test_example", TestResult::pass(TestId(1), Duration::from_millis(100)));
 
         report.write_to_file(&path).unwrap();
 

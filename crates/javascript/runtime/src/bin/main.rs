@@ -157,7 +157,11 @@ fn run_repl() -> ExitCode {
 
     loop {
         // Show prompt
-        let prompt = if input_buffer.is_empty() { "> " } else { "... " };
+        let prompt = if input_buffer.is_empty() {
+            "> "
+        } else {
+            "... "
+        };
         print!("{}", prompt);
         if stdout.flush().is_err() {
             break;
@@ -229,8 +233,9 @@ fn run_repl() -> ExitCode {
                     Err(e) => {
                         // Check if it's a parse error that might be fixed with more input
                         let err_str = e.to_string();
-                        if err_str.contains("Unexpected end of file") || 
-                           err_str.contains("Expected") {
+                        if err_str.contains("Unexpected end of file")
+                            || err_str.contains("Expected")
+                        {
                             // Might be incomplete, continue reading
                             continue;
                         }
@@ -248,12 +253,12 @@ fn run_repl() -> ExitCode {
 /// Check if the input looks complete (simple heuristic)
 fn is_input_complete(input: &str) -> bool {
     let trimmed = input.trim();
-    
+
     // Empty input is complete
     if trimmed.is_empty() {
         return true;
     }
-    
+
     // Count brackets
     let mut brace_count = 0i32;
     let mut bracket_count = 0i32;
@@ -262,32 +267,32 @@ fn is_input_complete(input: &str) -> bool {
     let mut string_char = ' ';
     let mut in_template = false;
     let mut escape_next = false;
-    
+
     for ch in trimmed.chars() {
         if escape_next {
             escape_next = false;
             continue;
         }
-        
+
         if ch == '\\' {
             escape_next = true;
             continue;
         }
-        
+
         if in_string {
             if ch == string_char {
                 in_string = false;
             }
             continue;
         }
-        
+
         if in_template {
             if ch == '`' {
                 in_template = false;
             }
             continue;
         }
-        
+
         match ch {
             '"' | '\'' => {
                 in_string = true;
@@ -305,7 +310,7 @@ fn is_input_complete(input: &str) -> bool {
             _ => {}
         }
     }
-    
+
     // Input is complete if all brackets are balanced and we're not in a string
     brace_count == 0 && bracket_count == 0 && paren_count == 0 && !in_string && !in_template
 }
@@ -320,7 +325,7 @@ fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
                     if !matches!(result, dx_js_runtime::Value::Undefined) {
                         println!("{}", result);
                     }
-                    
+
                     let elapsed = start.elapsed();
                     if env::var("DX_DEBUG").is_ok() {
                         let stats = runtime.cache_stats();
@@ -329,7 +334,7 @@ fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
                         eprintln!("  Cache: {} hits, {} misses", stats.hits, stats.misses);
                         eprintln!("  Total time: {:?}", elapsed);
                     }
-                    
+
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -346,7 +351,13 @@ fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
 }
 
 /// Run with debugger attached
-fn run_with_debugger(source: &str, filename: &str, start: Instant, port: u16, break_on_start: bool) -> ExitCode {
+fn run_with_debugger(
+    source: &str,
+    filename: &str,
+    start: Instant,
+    port: u16,
+    break_on_start: bool,
+) -> ExitCode {
     use dx_js_runtime::debugger::CdpServer;
 
     // Start CDP server
@@ -371,7 +382,7 @@ fn run_with_debugger(source: &str, filename: &str, start: Instant, port: u16, br
                     if !matches!(result, dx_js_runtime::Value::Undefined) {
                         println!("{}", result);
                     }
-                    
+
                     let elapsed = start.elapsed();
                     if env::var("DX_DEBUG").is_ok() {
                         let stats = runtime.cache_stats();
@@ -380,7 +391,7 @@ fn run_with_debugger(source: &str, filename: &str, start: Instant, port: u16, br
                         eprintln!("  Cache: {} hits, {} misses", stats.hits, stats.misses);
                         eprintln!("  Total time: {:?}", elapsed);
                     }
-                    
+
                     ExitCode::SUCCESS
                 }
                 Err(e) => {

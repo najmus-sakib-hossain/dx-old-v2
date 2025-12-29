@@ -2,11 +2,11 @@
 //!
 //! Memory-map transformed modules, skip unchanged files
 
-pub mod warm;
 pub mod persistent;
+pub mod warm;
 
-pub use warm::WarmCache;
 pub use persistent::PersistentCache;
+pub use warm::WarmCache;
 
 use dx_bundle_core::ContentHash;
 use std::path::Path;

@@ -1,4 +1,4 @@
-use xxhash_rust::xxh3::{xxh3_64, xxh3_128};
+use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 /// Content hash type (128-bit xxhash)
 pub type ContentHash = u128;

@@ -158,7 +158,7 @@ impl WorkspaceManager {
 
         // Compute hash of the changed file
         let new_hash = self.compute_package_json_hash(path)?;
-        
+
         // Check if the file actually changed
         if let Some(old_hash) = self.package_json_hashes.get(path) {
             if *old_hash == new_hash {
@@ -176,10 +176,8 @@ impl WorkspaceManager {
 
     /// Regenerate entire manifest from source files
     pub fn regenerate(&mut self) -> Result<(), WorkspaceError> {
-        let root = self.workspace_root.clone().ok_or_else(|| {
-            WorkspaceError::ManifestNotFound {
-                path: PathBuf::from("workspace root not set"),
-            }
+        let root = self.workspace_root.clone().ok_or_else(|| WorkspaceError::ManifestNotFound {
+            path: PathBuf::from("workspace root not set"),
         })?;
 
         // Scan for all package.json files
@@ -192,11 +190,11 @@ impl WorkspaceManager {
         for (idx, pkg_path) in package_jsons.iter().enumerate() {
             let pkg_data = self.parse_package_json(pkg_path)?;
             name_to_idx.insert(pkg_data.name.clone(), idx as u32);
-            
+
             // Update hash cache
             let hash = self.compute_package_json_hash(pkg_path)?;
             self.package_json_hashes.insert(pkg_path.clone(), hash);
-            
+
             packages.push(pkg_data);
         }
 
@@ -229,43 +227,43 @@ impl WorkspaceManager {
     fn regenerate_incremental(&mut self, changed_path: &Path) -> Result<(), WorkspaceError> {
         // Parse the changed package.json
         let changed_pkg = self.parse_package_json(changed_path)?;
-        
+
         // Check if this is a new package or an update
         let existing_idx = self.name_index.get(&changed_pkg.name).copied();
-        
+
         if let Some(idx) = existing_idx {
             if let Some(data) = &mut self.data {
                 // Update existing package
                 data.packages[idx as usize] = changed_pkg;
-                
+
                 // Rebuild dependency edges (dependencies might have changed)
-                let name_to_idx: rustc_hash::FxHashMap<String, u32> = data.packages
+                let name_to_idx: rustc_hash::FxHashMap<String, u32> = data
+                    .packages
                     .iter()
                     .enumerate()
                     .map(|(i, p)| (p.name.clone(), i as u32))
                     .collect();
-                
+
                 let packages_ref = &data.packages;
                 data.dependency_edges = build_dependency_edges_static(packages_ref, &name_to_idx);
-                
+
                 // Recompute topological order
                 data.compute_topological_order()?;
-                
+
                 return Ok(());
             }
         }
-        
+
         // New package or no existing data - do full regeneration
         self.regenerate()
     }
 
     /// Detect added/removed packages by scanning the workspace
     pub fn detect_package_changes(&self) -> Result<PackageChanges, WorkspaceError> {
-        let root = self.workspace_root.as_ref().ok_or_else(|| {
-            WorkspaceError::ManifestNotFound {
+        let root =
+            self.workspace_root.as_ref().ok_or_else(|| WorkspaceError::ManifestNotFound {
                 path: PathBuf::from("workspace root not set"),
-            }
-        })?;
+            })?;
 
         // Scan current package.json files
         let current_packages = self.scan_package_jsons(root)?;
@@ -299,7 +297,10 @@ impl WorkspaceManager {
     }
 
     /// Apply detected package changes to the workspace
-    pub fn apply_package_changes(&mut self, changes: &PackageChanges) -> Result<(), WorkspaceError> {
+    pub fn apply_package_changes(
+        &mut self,
+        changes: &PackageChanges,
+    ) -> Result<(), WorkspaceError> {
         if changes.is_empty() {
             return Ok(());
         }
@@ -356,7 +357,7 @@ impl WorkspaceManager {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             if path.is_file() && path.file_name().map(|n| n == "package.json").unwrap_or(false) {
                 results.push(path);
             } else if path.is_dir() {
@@ -378,27 +379,19 @@ impl WorkspaceManager {
     #[cfg(feature = "config")]
     fn parse_package_json(&self, path: &Path) -> Result<PackageData, WorkspaceError> {
         let content = std::fs::read_to_string(path).map_err(|e| WorkspaceError::Io(e))?;
-        
-        let json: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
-            WorkspaceError::ManifestCorrupted {
+
+        let json: serde_json::Value =
+            serde_json::from_str(&content).map_err(|e| WorkspaceError::ManifestCorrupted {
                 reason: format!("Invalid JSON in {}: {}", path.display(), e),
                 hash_mismatch: false,
-            }
-        })?;
+            })?;
 
-        let name = json.get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or("unnamed")
-            .to_string();
+        let name = json.get("name").and_then(|v| v.as_str()).unwrap_or("unnamed").to_string();
 
-        let version_str = json.get("version")
-            .and_then(|v| v.as_str())
-            .unwrap_or("0.0.0");
+        let version_str = json.get("version").and_then(|v| v.as_str()).unwrap_or("0.0.0");
         let version = parse_version(version_str);
 
-        let is_private = json.get("private")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+        let is_private = json.get("private").and_then(|v| v.as_bool()).unwrap_or(false);
 
         // Extract dependencies
         let mut dependencies = Vec::new();
@@ -433,12 +426,14 @@ impl WorkspaceManager {
     #[cfg(not(feature = "config"))]
     fn parse_package_json(&self, path: &Path) -> Result<PackageData, WorkspaceError> {
         let content = std::fs::read_to_string(path).map_err(|e| WorkspaceError::Io(e))?;
-        
+
         // Simple JSON parsing without serde_json
         let name = extract_json_string(&content, "name").unwrap_or_else(|| "unnamed".to_string());
-        let version_str = extract_json_string(&content, "version").unwrap_or_else(|| "0.0.0".to_string());
+        let version_str =
+            extract_json_string(&content, "version").unwrap_or_else(|| "0.0.0".to_string());
         let version = parse_version(&version_str);
-        let is_private = content.contains("\"private\": true") || content.contains("\"private\":true");
+        let is_private =
+            content.contains("\"private\": true") || content.contains("\"private\":true");
 
         // Get relative path from workspace root
         let pkg_path = if let Some(root) = &self.workspace_root {
@@ -527,7 +522,8 @@ fn parse_version(version: &str) -> (u16, u16, u16) {
     let parts: Vec<&str> = version.split('.').collect();
     let major = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0);
     let minor = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
-    let patch = parts.get(2)
+    let patch = parts
+        .get(2)
         .and_then(|s| {
             // Handle versions like "1.0.0-beta.1"
             s.split('-').next().and_then(|p| p.parse().ok())
@@ -562,11 +558,11 @@ fn extract_json_string(content: &str, key: &str) -> Option<String> {
     let after_key = &content[start + pattern.len()..];
     let colon_pos = after_key.find(':')?;
     let after_colon = after_key[colon_pos + 1..].trim_start();
-    
+
     if !after_colon.starts_with('"') {
         return None;
     }
-    
+
     let value_start = 1; // Skip opening quote
     let value_end = after_colon[value_start..].find('"')?;
     Some(after_colon[value_start..value_start + value_end].to_string())
@@ -613,24 +609,22 @@ mod tests {
 
     fn create_temp_workspace() -> TempDir {
         let temp_dir = TempDir::new().unwrap();
-        
+
         // Create package directories
         let pkg_a = temp_dir.path().join("packages/a");
         let pkg_b = temp_dir.path().join("packages/b");
         fs::create_dir_all(&pkg_a).unwrap();
         fs::create_dir_all(&pkg_b).unwrap();
-        
+
         // Create package.json files
-        fs::write(
-            pkg_a.join("package.json"),
-            r#"{"name": "pkg-a", "version": "1.0.0"}"#,
-        ).unwrap();
-        
+        fs::write(pkg_a.join("package.json"), r#"{"name": "pkg-a", "version": "1.0.0"}"#).unwrap();
+
         fs::write(
             pkg_b.join("package.json"),
             r#"{"name": "pkg-b", "version": "1.0.0", "dependencies": {"pkg-a": "^1.0.0"}}"#,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         temp_dir
     }
 
@@ -710,10 +704,10 @@ mod tests {
     #[test]
     fn test_regenerate_workspace() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         assert_eq!(manager.package_count(), 2);
         assert!(manager.get_package("pkg-a").is_some());
         assert!(manager.get_package("pkg-b").is_some());
@@ -722,18 +716,15 @@ mod tests {
     #[test]
     fn test_detect_package_changes_added() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         // Add a new package
         let pkg_c = temp_dir.path().join("packages/c");
         fs::create_dir_all(&pkg_c).unwrap();
-        fs::write(
-            pkg_c.join("package.json"),
-            r#"{"name": "pkg-c", "version": "1.0.0"}"#,
-        ).unwrap();
-        
+        fs::write(pkg_c.join("package.json"), r#"{"name": "pkg-c", "version": "1.0.0"}"#).unwrap();
+
         let changes = manager.detect_package_changes().unwrap();
         assert_eq!(changes.added.len(), 1);
         assert!(changes.removed.is_empty());
@@ -743,13 +734,13 @@ mod tests {
     #[test]
     fn test_detect_package_changes_removed() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         // Remove a package
         fs::remove_dir_all(temp_dir.path().join("packages/b")).unwrap();
-        
+
         let changes = manager.detect_package_changes().unwrap();
         assert!(changes.added.is_empty());
         assert_eq!(changes.removed.len(), 1);
@@ -759,16 +750,17 @@ mod tests {
     #[test]
     fn test_detect_package_changes_modified() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         // Modify a package
         fs::write(
             temp_dir.path().join("packages/a/package.json"),
             r#"{"name": "pkg-a", "version": "2.0.0"}"#,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         let changes = manager.detect_package_changes().unwrap();
         assert!(changes.added.is_empty());
         assert!(changes.removed.is_empty());
@@ -778,21 +770,22 @@ mod tests {
     #[test]
     fn test_apply_package_changes() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         // Add a new package
         let pkg_c = temp_dir.path().join("packages/c");
         fs::create_dir_all(&pkg_c).unwrap();
         fs::write(
             pkg_c.join("package.json"),
             r#"{"name": "pkg-c", "version": "1.0.0", "dependencies": {"pkg-b": "^1.0.0"}}"#,
-        ).unwrap();
-        
+        )
+        .unwrap();
+
         let changes = manager.detect_package_changes().unwrap();
         manager.apply_package_changes(&changes).unwrap();
-        
+
         assert_eq!(manager.package_count(), 3);
         assert!(manager.get_package("pkg-c").is_some());
     }
@@ -800,20 +793,17 @@ mod tests {
     #[test]
     fn test_update_package_triggers_regeneration() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
         manager.regenerate().unwrap();
-        
+
         let pkg_a_path = temp_dir.path().join("packages/a/package.json");
-        
+
         // Modify the package
-        fs::write(
-            &pkg_a_path,
-            r#"{"name": "pkg-a", "version": "2.0.0"}"#,
-        ).unwrap();
-        
+        fs::write(&pkg_a_path, r#"{"name": "pkg-a", "version": "2.0.0"}"#).unwrap();
+
         manager.update_package(&pkg_a_path).unwrap();
-        
+
         let pkg = manager.get_package("pkg-a").unwrap();
         assert_eq!(pkg.version, (2, 0, 0));
     }
@@ -832,7 +822,7 @@ mod tests {
         let changes = PackageChanges::default();
         assert!(changes.is_empty());
         assert_eq!(changes.len(), 0);
-        
+
         let changes = PackageChanges {
             added: vec![PathBuf::from("test")],
             removed: vec![],
@@ -845,17 +835,17 @@ mod tests {
     #[test]
     fn test_regeneration_idempotence() {
         let temp_dir = create_temp_workspace();
-        
+
         let mut manager = WorkspaceManager::with_root(temp_dir.path().to_path_buf());
-        
+
         // First regeneration
         manager.regenerate().unwrap();
         let first_data = manager.data.clone();
-        
+
         // Second regeneration without changes
         manager.regenerate().unwrap();
         let second_data = manager.data.clone();
-        
+
         // Results should be identical
         assert_eq!(first_data, second_data);
     }

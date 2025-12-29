@@ -44,9 +44,7 @@ impl Database {
 
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
-            statement_cache: Arc::new(Mutex::new(LruCache::new(
-                NonZeroUsize::new(100).unwrap(),
-            ))),
+            statement_cache: Arc::new(Mutex::new(LruCache::new(NonZeroUsize::new(100).unwrap()))),
         })
     }
 
@@ -59,9 +57,7 @@ impl Database {
 
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
-            statement_cache: Arc::new(Mutex::new(LruCache::new(
-                NonZeroUsize::new(100).unwrap(),
-            ))),
+            statement_cache: Arc::new(Mutex::new(LruCache::new(NonZeroUsize::new(100).unwrap()))),
         })
     }
 
@@ -186,7 +182,6 @@ impl Database {
         Ok(())
     }
 }
-
 
 /// Transaction handle for atomic operations.
 pub struct Transaction<'a> {
@@ -355,9 +350,9 @@ fn row_to_value(row: &Row, idx: usize) -> rusqlite::Result<Value> {
         ValueRef::Null => Ok(Value::Null),
         ValueRef::Integer(i) => Ok(Value::Integer(i)),
         ValueRef::Real(f) => Ok(Value::Real(f)),
-        ValueRef::Text(s) => Ok(Value::Text(
-            std::str::from_utf8(s).unwrap_or_default().to_string(),
-        )),
+        ValueRef::Text(s) => {
+            Ok(Value::Text(std::str::from_utf8(s).unwrap_or_default().to_string()))
+        }
         ValueRef::Blob(b) => Ok(Value::Blob(b.to_vec())),
     }
 }
@@ -369,8 +364,7 @@ mod tests {
     #[test]
     fn test_memory_database() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)")
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)").unwrap();
     }
 
     #[test]
@@ -394,10 +388,8 @@ mod tests {
     #[test]
     fn test_get_single_row() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)")
-            .unwrap();
-        db.run("INSERT INTO test (value) VALUES (?)", &[Value::from("test")])
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)").unwrap();
+        db.run("INSERT INTO test (value) VALUES (?)", &[Value::from("test")]).unwrap();
 
         let row = db.get("SELECT * FROM test WHERE id = ?", &[Value::from(1)]).unwrap();
         assert!(row.is_some());
@@ -407,8 +399,7 @@ mod tests {
     #[test]
     fn test_transaction_commit() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)")
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)").unwrap();
 
         db.transaction(|tx| {
             tx.run("INSERT INTO test (value) VALUES (?)", &[Value::from(1)])?;
@@ -424,8 +415,7 @@ mod tests {
     #[test]
     fn test_transaction_rollback() {
         let db = Database::memory().unwrap();
-        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)")
-            .unwrap();
+        db.exec("CREATE TABLE test (id INTEGER PRIMARY KEY, value INTEGER)").unwrap();
 
         let result: SqliteResult<()> = db.transaction(|tx| {
             tx.run("INSERT INTO test (value) VALUES (?)", &[Value::from(1)])?;

@@ -28,6 +28,7 @@ pub enum DetectionError {
 /// Detection cache for performance
 #[derive(Debug, Default)]
 pub struct DetectionCache {
+    #[allow(dead_code)]
     runtimes: Vec<PythonRuntime>,
 }
 
@@ -150,7 +151,16 @@ impl RuntimeDetector {
         let python_names = if cfg!(windows) {
             vec!["python.exe", "python3.exe"]
         } else {
-            vec!["python", "python3", "python3.8", "python3.9", "python3.10", "python3.11", "python3.12", "python3.13"]
+            vec![
+                "python",
+                "python3",
+                "python3.8",
+                "python3.9",
+                "python3.10",
+                "python3.11",
+                "python3.12",
+                "python3.13",
+            ]
         };
 
         for name in python_names {
@@ -182,7 +192,11 @@ impl RuntimeDetector {
             if let Ok(output) = Command::new(cmd).arg("--version").output() {
                 if output.status.success() {
                     if let Ok(runtime) = self.detect_runtime_from_command(cmd) {
-                        if runtime.version.is_supported() && !runtimes.iter().any(|r: &PythonRuntime| r.executable == runtime.executable) {
+                        if runtime.version.is_supported()
+                            && !runtimes
+                                .iter()
+                                .any(|r: &PythonRuntime| r.executable == runtime.executable)
+                        {
                             runtimes.push(runtime);
                         }
                     }
@@ -223,13 +237,13 @@ impl RuntimeDetector {
         #[cfg(not(windows))]
         let which_cmd = "which";
 
-        let output = Command::new(which_cmd)
-            .arg(cmd)
-            .output()?;
+        let output = Command::new(which_cmd).arg(cmd).output()?;
 
         if output.status.success() {
             let path_str = String::from_utf8_lossy(&output.stdout);
-            let path = path_str.lines().next()
+            let path = path_str
+                .lines()
+                .next()
                 .ok_or_else(|| DetectionError::ParseError("Empty which output".to_string()))?;
             Ok(PathBuf::from(path.trim()))
         } else {
@@ -239,9 +253,7 @@ impl RuntimeDetector {
 
     /// Get Python version from executable
     fn get_version(&self, exe_path: &PathBuf) -> Result<PythonVersion, DetectionError> {
-        let output = Command::new(exe_path)
-            .arg("--version")
-            .output()?;
+        let output = Command::new(exe_path).arg("--version").output()?;
 
         if !output.status.success() {
             return Err(DetectionError::ParseError("Python --version failed".to_string()));
@@ -249,14 +261,11 @@ impl RuntimeDetector {
 
         let version_str = String::from_utf8_lossy(&output.stdout);
         let version_str = version_str.trim();
-        
-        // Handle both "Python 3.12.0" and just "3.12.0"
-        let version_part = version_str
-            .strip_prefix("Python ")
-            .unwrap_or(version_str);
 
-        PythonVersion::parse(version_part)
-            .map_err(|e| DetectionError::ParseError(e.to_string()))
+        // Handle both "Python 3.12.0" and just "3.12.0"
+        let version_part = version_str.strip_prefix("Python ").unwrap_or(version_str);
+
+        PythonVersion::parse(version_part).map_err(|e| DetectionError::ParseError(e.to_string()))
     }
 
     /// Determine installation source from path
@@ -265,7 +274,10 @@ impl RuntimeDetector {
 
         if path_str.contains("pyenv") {
             InstallationSource::Pyenv
-        } else if path_str.contains("conda") || path_str.contains("miniconda") || path_str.contains("anaconda") {
+        } else if path_str.contains("conda")
+            || path_str.contains("miniconda")
+            || path_str.contains("anaconda")
+        {
             InstallationSource::Conda
         } else if path_str.contains("homebrew") || path_str.contains("/opt/homebrew") {
             InstallationSource::Homebrew
@@ -340,16 +352,14 @@ except:
 print(json.dumps(caps))
 "#;
 
-        let output = Command::new(exe_path)
-            .args(["-c", script])
-            .output()?;
+        let output = Command::new(exe_path).args(["-c", script]).output()?;
 
         if !output.status.success() {
             return Ok(RuntimeCapabilities::default());
         }
 
         let json_str = String::from_utf8_lossy(&output.stdout);
-        
+
         #[derive(serde::Deserialize)]
         struct Caps {
             has_pip: bool,
@@ -373,9 +383,15 @@ print(json.dumps(caps))
     }
 
     /// Find a specific Python version
-    pub fn find_version(&self, major: u8, minor: u8) -> Result<Option<PythonRuntime>, DetectionError> {
+    pub fn find_version(
+        &self,
+        major: u8,
+        minor: u8,
+    ) -> Result<Option<PythonRuntime>, DetectionError> {
         let runtimes = self.detect_all()?;
-        Ok(runtimes.into_iter().find(|r| r.version.major == major && r.version.minor == minor))
+        Ok(runtimes
+            .into_iter()
+            .find(|r| r.version.major == major && r.version.minor == minor))
     }
 
     /// Add custom search path

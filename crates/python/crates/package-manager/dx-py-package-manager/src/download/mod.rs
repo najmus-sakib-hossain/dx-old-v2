@@ -154,11 +154,7 @@ impl DownloadManager {
             .map_err(|e| Error::Network(format!("Request failed for {}: {}", url, e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "HTTP {} for {}",
-                response.status(),
-                url
-            )));
+            return Err(Error::Network(format!("HTTP {} for {}", response.status(), url)));
         }
 
         let bytes = response
@@ -177,21 +173,25 @@ impl DownloadManager {
     }
 
     /// Download multiple files in parallel
-    pub async fn download_many(&self, requests: Vec<DownloadRequest>) -> Vec<Result<DownloadResult>> {
+    pub async fn download_many(
+        &self,
+        requests: Vec<DownloadRequest>,
+    ) -> Vec<Result<DownloadResult>> {
         let semaphore = Arc::new(Semaphore::new(self.max_concurrent));
-        
+
         let futures = requests.into_iter().map(|req| {
             let sem = Arc::clone(&semaphore);
             let client = self.clone();
-            
+
             async move {
-                let _permit = sem.acquire().await.map_err(|e| {
-                    Error::Network(format!("Semaphore error: {}", e))
-                })?;
-                
+                let _permit = sem
+                    .acquire()
+                    .await
+                    .map_err(|e| Error::Network(format!("Semaphore error: {}", e)))?;
+
                 let data = client.download_verified(&req.url, &req.expected_sha256).await?;
                 let sha256 = compute_sha256(&data);
-                
+
                 Ok(DownloadResult {
                     data,
                     filename: req.filename,
@@ -200,10 +200,7 @@ impl DownloadManager {
             }
         });
 
-        stream::iter(futures)
-            .buffer_unordered(self.max_concurrent)
-            .collect()
-            .await
+        stream::iter(futures).buffer_unordered(self.max_concurrent).collect().await
     }
 
     /// Download with progress callback
@@ -225,11 +222,7 @@ impl DownloadManager {
             .map_err(|e| Error::Network(format!("Request failed for {}: {}", url, e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "HTTP {} for {}",
-                response.status(),
-                url
-            )));
+            return Err(Error::Network(format!("HTTP {} for {}", response.status(), url)));
         }
 
         let total_size = response.content_length().unwrap_or(0);
@@ -238,9 +231,8 @@ impl DownloadManager {
 
         let mut stream = response.bytes_stream();
         while let Some(chunk_result) = stream.next().await {
-            let chunk = chunk_result.map_err(|e| {
-                Error::Network(format!("Failed to read chunk: {}", e))
-            })?;
+            let chunk =
+                chunk_result.map_err(|e| Error::Network(format!("Failed to read chunk: {}", e)))?;
             data.extend_from_slice(&chunk);
             downloaded += chunk.len() as u64;
             on_progress(downloaded, total_size);
@@ -274,7 +266,7 @@ pub fn compute_sha256(data: &[u8]) -> String {
 pub fn verify_sha256(data: &[u8], expected: &str) -> Result<()> {
     let computed = compute_sha256(data);
     let expected_lower = expected.to_lowercase();
-    
+
     if computed != expected_lower {
         return Err(Error::Cache(format!(
             "SHA256 mismatch: expected {}, got {}",
@@ -292,10 +284,7 @@ mod tests {
     fn test_compute_sha256() {
         let data = b"hello world";
         let hash = compute_sha256(data);
-        assert_eq!(
-            hash,
-            "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
-        );
+        assert_eq!(hash, "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9");
     }
 
     #[test]

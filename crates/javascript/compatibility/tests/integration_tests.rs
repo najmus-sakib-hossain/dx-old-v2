@@ -27,10 +27,13 @@ mod core_tests {
         let platform = Platform::current();
         let name = platform.name();
         assert!(!name.is_empty());
-        
+
         // Platform should be one of the known values
         assert!(
-            matches!(platform, Platform::Linux | Platform::MacOS | Platform::Windows | Platform::Unknown),
+            matches!(
+                platform,
+                Platform::Linux | Platform::MacOS | Platform::Windows | Platform::Unknown
+            ),
             "Platform should be a known variant"
         );
     }
@@ -40,7 +43,7 @@ mod core_tests {
         let arch = Architecture::current();
         let name = arch.name();
         assert!(!name.is_empty());
-        
+
         // Architecture should be one of the known values
         assert!(
             matches!(arch, Architecture::X64 | Architecture::Arm64 | Architecture::Unknown),
@@ -51,11 +54,17 @@ mod core_tests {
     #[test]
     fn test_system_info() {
         let info = system_info();
-        
+
         assert!(!info.version.is_empty());
-        assert!(matches!(info.platform, Platform::Linux | Platform::MacOS | Platform::Windows | Platform::Unknown));
-        assert!(matches!(info.arch, Architecture::X64 | Architecture::Arm64 | Architecture::Unknown));
-        
+        assert!(matches!(
+            info.platform,
+            Platform::Linux | Platform::MacOS | Platform::Windows | Platform::Unknown
+        ));
+        assert!(matches!(
+            info.arch,
+            Architecture::X64 | Architecture::Arm64 | Architecture::Unknown
+        ));
+
         // Display should work
         let display = format!("{}", info);
         assert!(display.contains("dx-js-compatibility"));
@@ -169,7 +178,7 @@ mod core_tests {
 
         let io_error = Error::new(ErrorKind::NotFound, "file not found");
         let compat_error: CompatError = io_error.into();
-        
+
         let display = format!("{}", compat_error);
         assert!(display.contains("file not found") || display.contains("IO error"));
     }

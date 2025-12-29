@@ -36,10 +36,7 @@ impl ReadableStream {
     /// Tee the stream into two.
     pub fn tee(self) -> (ReadableStream, ReadableStream) {
         let chunks = self.chunks.clone();
-        (
-            ReadableStream::new(chunks.clone()),
-            ReadableStream::new(chunks),
-        )
+        (ReadableStream::new(chunks.clone()), ReadableStream::new(chunks))
     }
 }
 

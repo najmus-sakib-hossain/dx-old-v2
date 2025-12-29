@@ -35,7 +35,10 @@ impl DynamicLibrary {
     pub fn open(path: impl AsRef<Path>) -> FfiResult<Self> {
         let path_str = path.as_ref().to_string_lossy().to_string();
         let lib = unsafe { Library::new(path.as_ref())? };
-        Ok(Self { lib, path: path_str })
+        Ok(Self {
+            lib,
+            path: path_str,
+        })
     }
 
     /// Get the library path.

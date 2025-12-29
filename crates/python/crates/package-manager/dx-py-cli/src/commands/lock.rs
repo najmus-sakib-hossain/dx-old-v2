@@ -30,10 +30,8 @@ pub fn run(upgrade: bool) -> Result<()> {
     println!("Resolving dependencies...");
 
     // Parse dependencies into DependencySpec
-    let parsed_specs: Vec<DependencySpec> = deps
-        .iter()
-        .filter_map(|d| DependencySpec::parse(d).ok())
-        .collect();
+    let parsed_specs: Vec<DependencySpec> =
+        deps.iter().filter_map(|d| DependencySpec::parse(d).ok()).collect();
 
     if parsed_specs.is_empty() {
         println!("No valid dependencies found.");
@@ -44,9 +42,7 @@ pub fn run(upgrade: bool) -> Result<()> {
     let rt = tokio::runtime::Runtime::new()
         .map_err(|e| dx_py_core::Error::Cache(format!("Failed to create runtime: {}", e)))?;
 
-    let resolution = rt.block_on(async {
-        resolve_with_pypi(&parsed_specs, upgrade).await
-    })?;
+    let resolution = rt.block_on(async { resolve_with_pypi(&parsed_specs, upgrade).await })?;
 
     // Build lock file
     println!("Creating lock file...");
@@ -67,11 +63,12 @@ pub fn run(upgrade: bool) -> Result<()> {
     std::fs::write(lock_path, lock_data)?;
 
     println!("\nLock file written to dx-py.lock");
-    println!("Resolved {} packages in {}ms", 
-        resolution.packages.len(), 
+    println!(
+        "Resolved {} packages in {}ms",
+        resolution.packages.len(),
         resolution.resolution_time_ms
     );
-    
+
     if resolution.from_cache {
         println!("(used cached resolution)");
     }

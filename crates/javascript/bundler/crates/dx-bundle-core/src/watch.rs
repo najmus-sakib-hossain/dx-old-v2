@@ -85,9 +85,7 @@ impl FileWatcher {
     /// Stop watching a path
     pub fn unwatch(&mut self, path: &Path) -> Result<(), WatchError> {
         if self.watched_paths.contains(path) {
-            self.watcher
-                .unwatch(path)
-                .map_err(|e| WatchError::WatchError(e.to_string()))?;
+            self.watcher.unwatch(path).map_err(|e| WatchError::WatchError(e.to_string()))?;
             self.watched_paths.remove(path);
         }
         Ok(())
@@ -142,10 +140,7 @@ impl FileWatcher {
 
     /// Check if an event is relevant (create, modify, remove)
     fn is_relevant_event(&self, event: &Event) -> bool {
-        matches!(
-            event.kind,
-            EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
-        )
+        matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_))
     }
 
     /// Check if a path should be included based on extension and ignore rules
@@ -180,7 +175,6 @@ pub enum WatchError {
     #[error("Rebuild failed: {0}")]
     RebuildError(String),
 }
-
 
 /// HMR update notification
 #[derive(Clone, Debug)]

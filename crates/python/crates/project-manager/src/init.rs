@@ -118,7 +118,10 @@ pub struct ProjectInitializer {
 impl ProjectInitializer {
     /// Create a new project initializer
     pub fn new(target_dir: PathBuf, options: InitOptions) -> Self {
-        Self { target_dir, options }
+        Self {
+            target_dir,
+            options,
+        }
     }
 
     /// Initialize the project
@@ -166,7 +169,7 @@ impl ProjectInitializer {
         if self.options.create_tests {
             let tests_dir = self.target_dir.join("tests");
             std::fs::create_dir_all(&tests_dir)?;
-            
+
             let test_init = tests_dir.join("__init__.py");
             std::fs::write(&test_init, "")?;
             created_files.push(test_init);
@@ -191,16 +194,14 @@ impl ProjectInitializer {
     /// Create the package directory structure
     fn create_package_structure(&self) -> Result<PathBuf> {
         let package_name = self.package_name();
-        
+
         let package_dir = match self.options.layout {
             ProjectLayout::Src => {
                 let src_dir = self.target_dir.join("src");
                 std::fs::create_dir_all(&src_dir)?;
                 src_dir.join(&package_name)
             }
-            ProjectLayout::Flat => {
-                self.target_dir.join(&package_name)
-            }
+            ProjectLayout::Flat => self.target_dir.join(&package_name),
         };
 
         std::fs::create_dir_all(&package_dir)?;
@@ -225,7 +226,7 @@ impl ProjectInitializer {
                 // CLI: create cli.py with argparse
                 let cli_content = self.generate_cli_module();
                 std::fs::write(package_dir.join("cli.py"), &cli_content)?;
-                
+
                 let main_content = self.generate_cli_main();
                 std::fs::write(package_dir.join("__main__.py"), &main_content)?;
             }
@@ -237,30 +238,33 @@ impl ProjectInitializer {
     /// Generate pyproject.toml content
     fn generate_pyproject(&self) -> Result<String> {
         let package_name = self.package_name();
-        
-        let authors = if let (Some(name), Some(email)) = (&self.options.author, &self.options.author_email) {
-            format!("authors = [{{ name = \"{}\", email = \"{}\" }}]\n", name, email)
-        } else if let Some(name) = &self.options.author {
-            format!("authors = [{{ name = \"{}\" }}]\n", name)
-        } else {
-            String::new()
-        };
+
+        let authors =
+            if let (Some(name), Some(email)) = (&self.options.author, &self.options.author_email) {
+                format!("authors = [{{ name = \"{}\", email = \"{}\" }}]\n", name, email)
+            } else if let Some(name) = &self.options.author {
+                format!("authors = [{{ name = \"{}\" }}]\n", name)
+            } else {
+                String::new()
+            };
 
         let description = if self.options.description.is_empty() {
-            format!("A Python {} project", match self.options.template {
-                ProjectTemplate::Library => "library",
-                ProjectTemplate::Application => "application",
-                ProjectTemplate::Cli => "CLI",
-            })
+            format!(
+                "A Python {} project",
+                match self.options.template {
+                    ProjectTemplate::Library => "library",
+                    ProjectTemplate::Application => "application",
+                    ProjectTemplate::Cli => "CLI",
+                }
+            )
         } else {
             self.options.description.clone()
         };
 
         let scripts = match self.options.template {
-            ProjectTemplate::Cli => format!(
-                "\n[project.scripts]\n{} = \"{}:main\"\n",
-                self.options.name, package_name
-            ),
+            ProjectTemplate::Cli => {
+                format!("\n[project.scripts]\n{} = \"{}:main\"\n", self.options.name, package_name)
+            }
             _ => String::new(),
         };
 
@@ -348,7 +352,8 @@ def hello(name: str = "World") -> str:
         A greeting string.
     """
     return f"Hello, {name}!"
-"#.to_string()
+"#
+        .to_string()
     }
 
     /// Generate application main.py content
@@ -363,7 +368,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-"#.to_string()
+"#
+        .to_string()
     }
 
     /// Generate CLI module content
@@ -443,11 +449,14 @@ if __name__ == "__main__":
     /// Generate README.md content
     fn generate_readme(&self) -> String {
         let description = if self.options.description.is_empty() {
-            format!("A Python {} project", match self.options.template {
-                ProjectTemplate::Library => "library",
-                ProjectTemplate::Application => "application",
-                ProjectTemplate::Cli => "CLI tool",
-            })
+            format!(
+                "A Python {} project",
+                match self.options.template {
+                    ProjectTemplate::Library => "library",
+                    ProjectTemplate::Application => "application",
+                    ProjectTemplate::Cli => "CLI tool",
+                }
+            )
         } else {
             self.options.description.clone()
         };
@@ -597,13 +606,14 @@ pyrightconfig.json
 
 # Local development
 .python-version
-"#.to_string()
+"#
+        .to_string()
     }
 
     /// Generate test file content
     fn generate_test_file(&self) -> String {
         let package_name = self.package_name();
-        
+
         match self.options.template {
             ProjectTemplate::Library => format!(
                 r#""""Tests for {package_name}."""
@@ -743,9 +753,10 @@ mod tests {
     #[test]
     fn test_init_existing_project_fails() {
         let temp_dir = TempDir::new().unwrap();
-        
+
         // Create existing pyproject.toml
-        std::fs::write(temp_dir.path().join("pyproject.toml"), "[project]\nname = \"existing\"").unwrap();
+        std::fs::write(temp_dir.path().join("pyproject.toml"), "[project]\nname = \"existing\"")
+            .unwrap();
 
         let options = InitOptions {
             name: "new-project".to_string(),

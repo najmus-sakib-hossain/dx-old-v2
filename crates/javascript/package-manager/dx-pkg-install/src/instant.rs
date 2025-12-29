@@ -3,7 +3,7 @@
 //! This is the breakthrough: Instead of O(n) file operations,
 //! we do O(1) - just symlink to a pre-built layout.
 
-use dx_pkg_layout::{LayoutCache, ResolvedPackage, compute_packages_hash};
+use dx_pkg_layout::{compute_packages_hash, LayoutCache, ResolvedPackage};
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};

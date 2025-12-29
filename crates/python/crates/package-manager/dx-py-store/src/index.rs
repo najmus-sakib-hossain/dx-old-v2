@@ -147,9 +147,7 @@ impl PackageIndex {
     /// For larger packages, we use the hash for faster lookup
     pub fn find_file(&self, path: &str) -> Option<&PackageFileEntry> {
         let hash = fnv1a_hash(path.as_bytes());
-        self.entries
-            .iter()
-            .find(|e| e.path_hash == hash && e.path_str() == path)
+        self.entries.iter().find(|e| e.path_hash == hash && e.path_str() == path)
     }
 
     /// Serialize the index to bytes

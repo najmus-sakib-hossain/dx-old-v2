@@ -282,7 +282,7 @@ mod tests {
         let result = int_fn.call(&[PyValue::Str(Arc::from("42"))]).unwrap();
         assert!(matches!(result, PyValue::Int(42)));
 
-        let result = int_fn.call(&[PyValue::Float(3.14)]).unwrap();
+        let result = int_fn.call(&[PyValue::Float(3.125)]).unwrap();
         assert!(matches!(result, PyValue::Int(3)));
     }
 

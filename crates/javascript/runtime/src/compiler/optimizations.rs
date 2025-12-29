@@ -9,8 +9,8 @@
 //! - SIMD vectorization
 
 use crate::compiler::mir::{
-    BinOpKind, BlockId, Constant, LocalId, PrimitiveType, Terminator, Type,
-    TypedFunction, TypedInstruction, TypedMIR,
+    BinOpKind, BlockId, Constant, LocalId, PrimitiveType, Terminator, Type, TypedFunction,
+    TypedInstruction, TypedMIR,
 };
 use crate::error::DxResult;
 use std::collections::{HashMap, HashSet};
@@ -111,7 +111,9 @@ impl OptimizationPipeline {
                         | TypedInstruction::InstanceOf { dest, .. }
                         | TypedInstruction::In { dest, .. }
                         | TypedInstruction::Delete { dest, .. }
-                        | TypedInstruction::DeleteComputed { dest, .. } => used_locals.contains(dest),
+                        | TypedInstruction::DeleteComputed { dest, .. } => {
+                            used_locals.contains(dest)
+                        }
 
                         // Generator/async instructions that define locals
                         TypedInstruction::GeneratorYield { dest, .. }
@@ -189,7 +191,12 @@ impl OptimizationPipeline {
                             used.insert(*arg);
                         }
                     }
-                    TypedInstruction::CallFunction { callee, args, this_arg, .. } => {
+                    TypedInstruction::CallFunction {
+                        callee,
+                        args,
+                        this_arg,
+                        ..
+                    } => {
                         used.insert(*callee);
                         for arg in args {
                             used.insert(*arg);
@@ -280,8 +287,16 @@ impl ConstantFolder {
                     }
 
                     // Try to fold binary operations
-                    TypedInstruction::BinOp { dest, op, left, right, op_type } => {
-                        if let Some(folded) = self.try_fold_binop(*dest, *op, *left, *right, *op_type) {
+                    TypedInstruction::BinOp {
+                        dest,
+                        op,
+                        left,
+                        right,
+                        op_type,
+                    } => {
+                        if let Some(folded) =
+                            self.try_fold_binop(*dest, *op, *left, *right, *op_type)
+                        {
                             // Replace with constant
                             self.known_constants.insert(*dest, folded.clone());
                             new_instructions.push(TypedInstruction::Const {
@@ -436,12 +451,8 @@ impl LoopOptimizer {
     /// Find blocks that are loop headers (have back edges)
     fn find_loop_headers(&self, func: &TypedFunction) -> Vec<BlockId> {
         let mut headers = Vec::new();
-        let block_order: HashMap<BlockId, usize> = func
-            .blocks
-            .iter()
-            .enumerate()
-            .map(|(i, b)| (b.id, i))
-            .collect();
+        let block_order: HashMap<BlockId, usize> =
+            func.blocks.iter().enumerate().map(|(i, b)| (b.id, i)).collect();
 
         for block in &func.blocks {
             let block_idx = block_order[&block.id];
@@ -453,7 +464,11 @@ impl LoopOptimizer {
                         }
                     }
                 }
-                Terminator::Branch { then_block, else_block, .. } => {
+                Terminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                } => {
                     if let Some(&then_idx) = block_order.get(then_block) {
                         if then_idx <= block_idx {
                             headers.push(*then_block);
@@ -493,7 +508,11 @@ impl LoopOptimizer {
                 Terminator::Goto(target) if *target == header => {
                     in_loop = false;
                 }
-                Terminator::Branch { then_block, else_block, .. } => {
+                Terminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                } => {
                     if *then_block == header || *else_block == header {
                         in_loop = false;
                     }
@@ -554,9 +573,7 @@ impl LoopOptimizer {
 
             // Property access is invariant if object is defined outside loop
             TypedInstruction::GetProperty { object, .. }
-            | TypedInstruction::GetPropertyDynamic { object, .. } => {
-                !loop_defined.contains(object)
-            }
+            | TypedInstruction::GetPropertyDynamic { object, .. } => !loop_defined.contains(object),
 
             // Side-effecting instructions are never invariant
             TypedInstruction::Call { .. }
@@ -589,8 +606,9 @@ impl LoopOptimizer {
             | TypedInstruction::CreateArray { dest, .. }
             | TypedInstruction::CreateObject { dest, .. }
             | TypedInstruction::Allocate { dest, .. } => Some(*dest),
-            TypedInstruction::Call { dest, .. }
-            | TypedInstruction::CallFunction { dest, .. } => *dest,
+            TypedInstruction::Call { dest, .. } | TypedInstruction::CallFunction { dest, .. } => {
+                *dest
+            }
             _ => None,
         }
     }
@@ -607,10 +625,8 @@ impl LoopOptimizer {
         // and move the instructions there
 
         // Remove invariants from their original blocks
-        let to_remove: HashSet<(BlockId, usize)> = invariants
-            .iter()
-            .map(|(bid, idx, _)| (*bid, *idx))
-            .collect();
+        let to_remove: HashSet<(BlockId, usize)> =
+            invariants.iter().map(|(bid, idx, _)| (*bid, *idx)).collect();
 
         for block in &mut func.blocks {
             let mut new_instructions = Vec::new();
@@ -832,10 +848,7 @@ impl SimdOptimizer {
     pub fn is_vectorizable(&self, instr: &TypedInstruction) -> bool {
         match instr {
             TypedInstruction::BinOp { op_type, .. } => {
-                matches!(
-                    op_type,
-                    PrimitiveType::I32 | PrimitiveType::F64 | PrimitiveType::I64
-                )
+                matches!(op_type, PrimitiveType::I32 | PrimitiveType::F64 | PrimitiveType::I64)
             }
             _ => false,
         }
@@ -876,11 +889,7 @@ impl Monomorphizer {
         let specialized_name = format!(
             "{}_{}",
             func_name,
-            type_args
-                .iter()
-                .map(|t| format!("{:?}", t))
-                .collect::<Vec<_>>()
-                .join("_")
+            type_args.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join("_")
         );
         Ok(specialized_name)
     }
@@ -890,11 +899,7 @@ impl Monomorphizer {
         let key = format!(
             "{}_{}",
             func_name,
-            type_args
-                .iter()
-                .map(|t| format!("{:?}", t))
-                .collect::<Vec<_>>()
-                .join("_")
+            type_args.iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>().join("_")
         );
         self.specialized_functions.contains_key(&key)
     }
@@ -959,9 +964,21 @@ mod tests {
                     terminator: Terminator::Return(Some(LocalId(2))),
                 }],
                 locals: vec![
-                    TypedLocal { name: "a".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
-                    TypedLocal { name: "b".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
-                    TypedLocal { name: "c".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 2 },
+                    TypedLocal {
+                        name: "a".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 0,
+                    },
+                    TypedLocal {
+                        name: "b".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 1,
+                    },
+                    TypedLocal {
+                        name: "c".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 2,
+                    },
                 ],
                 is_pure: true,
             }],
@@ -977,7 +994,11 @@ mod tests {
         assert_eq!(block.instructions.len(), 3);
 
         // Third instruction should now be a constant 30.0
-        if let TypedInstruction::Const { value: Constant::F64(v), .. } = &block.instructions[2] {
+        if let TypedInstruction::Const {
+            value: Constant::F64(v),
+            ..
+        } = &block.instructions[2]
+        {
             assert_eq!(*v, 30.0);
         } else {
             panic!("Expected constant folding to produce Const instruction");
@@ -1011,8 +1032,16 @@ mod tests {
                     terminator: Terminator::Return(Some(LocalId(0))),
                 }],
                 locals: vec![
-                    TypedLocal { name: "used".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
-                    TypedLocal { name: "unused".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
+                    TypedLocal {
+                        name: "used".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 0,
+                    },
+                    TypedLocal {
+                        name: "unused".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 1,
+                    },
                 ],
                 is_pure: true,
             }],
@@ -1028,7 +1057,11 @@ mod tests {
         assert_eq!(block.instructions.len(), 1);
 
         // Only the used constant should remain
-        if let TypedInstruction::Const { dest, value: Constant::F64(v) } = &block.instructions[0] {
+        if let TypedInstruction::Const {
+            dest,
+            value: Constant::F64(v),
+        } = &block.instructions[0]
+        {
             assert_eq!(dest.0, 0);
             assert_eq!(*v, 42.0);
         } else {
@@ -1048,12 +1081,10 @@ mod tests {
             return_type: Type::Any,
             blocks: vec![TypedBlock {
                 id: BlockId(0),
-                instructions: vec![
-                    TypedInstruction::CreateObject {
-                        dest: LocalId(0),
-                        properties: vec![],
-                    },
-                ],
+                instructions: vec![TypedInstruction::CreateObject {
+                    dest: LocalId(0),
+                    properties: vec![],
+                }],
                 terminator: Terminator::Return(Some(LocalId(0))),
             }],
             locals: vec![TypedLocal {
@@ -1096,8 +1127,16 @@ mod tests {
                 terminator: Terminator::Return(Some(LocalId(1))), // Return primitive, not object
             }],
             locals: vec![
-                TypedLocal { name: "obj".to_string(), ty: Type::Any, index: 0 },
-                TypedLocal { name: "result".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
+                TypedLocal {
+                    name: "obj".to_string(),
+                    ty: Type::Any,
+                    index: 0,
+                },
+                TypedLocal {
+                    name: "result".to_string(),
+                    ty: Type::Primitive(PrimitiveType::F64),
+                    index: 1,
+                },
             ],
             is_pure: false,
         };
@@ -1128,13 +1167,7 @@ mod tests {
         let optimizer = SimdOptimizer::new();
 
         // Check vector widths
-        assert_eq!(
-            optimizer.get_vector_width(&Type::Primitive(PrimitiveType::I32)),
-            4
-        );
-        assert_eq!(
-            optimizer.get_vector_width(&Type::Primitive(PrimitiveType::F64)),
-            2
-        );
+        assert_eq!(optimizer.get_vector_width(&Type::Primitive(PrimitiveType::I32)), 4);
+        assert_eq!(optimizer.get_vector_width(&Type::Primitive(PrimitiveType::F64)), 2);
     }
 }

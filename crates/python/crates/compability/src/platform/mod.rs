@@ -3,12 +3,12 @@
 //! Provides functionality for detecting OS, architecture, ABI, and generating wheel tags.
 
 mod detector;
-mod wheel_tags;
 mod manylinux;
+mod wheel_tags;
 
-pub use detector::{Platform, PlatformDetector, Os, Libc};
-pub use wheel_tags::{WheelTag, WheelTagGenerator};
+pub use detector::{Libc, Os, Platform, PlatformDetector};
 pub use manylinux::{ManylinuxTag, MusllinuxTag};
+pub use wheel_tags::{WheelTag, WheelTagGenerator};
 
 use serde::{Deserialize, Serialize};
 
@@ -37,7 +37,12 @@ impl Default for Architecture {
         return Architecture::Aarch64;
         #[cfg(target_arch = "arm")]
         return Architecture::Arm;
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64", target_arch = "arm")))]
+        #[cfg(not(any(
+            target_arch = "x86_64",
+            target_arch = "x86",
+            target_arch = "aarch64",
+            target_arch = "arm"
+        )))]
         return Architecture::Other(std::env::consts::ARCH.to_string());
     }
 }

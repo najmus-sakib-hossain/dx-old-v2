@@ -132,7 +132,12 @@ impl HmrServer {
         let hash = std::fs::metadata(path)
             .ok()
             .and_then(|m| m.modified().ok())
-            .map(|t| format!("{:x}", t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()))
+            .map(|t| {
+                format!(
+                    "{:x}",
+                    t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
+                )
+            })
             .unwrap_or_else(|| "unknown".to_string());
 
         let update_type = match ext {
@@ -161,9 +166,7 @@ impl HmrServer {
         let extensions = self.watched_extensions.read().clone();
 
         if let Some(update) = Self::create_update(path, &self.root, &extensions, &self.graph) {
-            self.update_tx
-                .send(update)
-                .map_err(|e| HmrError::UpdateFailed(e.to_string()))?;
+            self.update_tx.send(update).map_err(|e| HmrError::UpdateFailed(e.to_string()))?;
         }
 
         Ok(())

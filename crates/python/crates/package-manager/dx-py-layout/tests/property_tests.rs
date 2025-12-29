@@ -44,14 +44,13 @@ fn arb_package() -> impl Strategy<Value = TestPackage> {
 }
 
 /// Generator for package lists with unique names
-fn arb_package_list(size: impl Into<prop::collection::SizeRange>) -> impl Strategy<Value = Vec<TestPackage>> {
+fn arb_package_list(
+    size: impl Into<prop::collection::SizeRange>,
+) -> impl Strategy<Value = Vec<TestPackage>> {
     prop::collection::vec(arb_package(), size).prop_map(|packages| {
         // Deduplicate by name
         let mut seen = HashSet::new();
-        packages
-            .into_iter()
-            .filter(|p| seen.insert(p.name.clone()))
-            .collect()
+        packages.into_iter().filter(|p| seen.insert(p.name.clone())).collect()
     })
 }
 
@@ -259,7 +258,6 @@ fn test_layout_cache_open_creates_directory() {
     assert!(layouts_path.exists());
 }
 
-
 #[test]
 fn test_build_layout_creates_site_packages() {
     let temp = TempDir::new().unwrap();
@@ -286,15 +284,15 @@ fn test_build_layout_creates_site_packages() {
 
     // Build layout
     let layout_path = cache.build_layout(&project_hash, &packages).unwrap();
-    
+
     println!("Layout count after build: {}", cache.layout_count());
-    
+
     // Check site-packages exists
     let site_packages = layout_path.join("site-packages");
     println!("Layout path: {:?}", layout_path);
     println!("Site-packages path: {:?}", site_packages);
     println!("Site-packages exists: {}", site_packages.exists());
-    
+
     // List contents
     if site_packages.exists() {
         println!("Site-packages contents:");
@@ -302,16 +300,16 @@ fn test_build_layout_creates_site_packages() {
             println!("  {:?}", entry.unwrap().path());
         }
     }
-    
+
     assert!(site_packages.exists(), "site-packages should exist after build_layout");
 
     // Check if layout is in index using contains
     println!("Layout in index (contains): {}", cache.contains(&project_hash));
-    
+
     // Check using get
     let entry = cache.get(&project_hash);
     println!("Layout entry from get: {:?}", entry.is_some());
-    
+
     if let Some(e) = &entry {
         println!("Entry layout_name_str: {:?}", e.layout_name_str());
         let expected_path = cache.root().join(e.layout_name_str());
@@ -321,7 +319,7 @@ fn test_build_layout_creates_site_packages() {
         println!("Expected site-packages: {:?}", expected_site_packages);
         println!("Expected site-packages exists: {}", expected_site_packages.exists());
     }
-    
+
     // Verify layout
     let is_valid = cache.verify_layout(&project_hash).unwrap();
     println!("Is valid: {}", is_valid);

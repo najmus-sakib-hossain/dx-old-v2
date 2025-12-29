@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 
 /// Load environment variables from .env files
-/// 
+///
 /// Files are loaded in order of precedence (later files override earlier):
 /// 1. .env - Base environment
 /// 2. .env.local - Local overrides
@@ -20,15 +20,15 @@ use std::path::Path;
 /// 4. .env.{NODE_ENV}.local - Environment-specific local overrides
 pub fn load_dotenv(base_path: Option<&Path>) -> HashMap<String, String> {
     let mut env_vars = HashMap::new();
-    
+
     // Determine base path (current directory if not specified)
     let base = base_path
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    
+
     // Get NODE_ENV from system environment
     let node_env = std::env::var("NODE_ENV").unwrap_or_else(|_| "development".to_string());
-    
+
     // Load files in order of precedence
     let files = [
         ".env".to_string(),
@@ -36,14 +36,14 @@ pub fn load_dotenv(base_path: Option<&Path>) -> HashMap<String, String> {
         format!(".env.{}", node_env),
         format!(".env.{}.local", node_env),
     ];
-    
+
     for file in &files {
         let path = base.join(file);
         if let Ok(contents) = fs::read_to_string(&path) {
             parse_dotenv(&contents, &mut env_vars);
         }
     }
-    
+
     env_vars
 }
 
@@ -51,12 +51,12 @@ pub fn load_dotenv(base_path: Option<&Path>) -> HashMap<String, String> {
 fn parse_dotenv(contents: &str, env_vars: &mut HashMap<String, String>) {
     for line in contents.lines() {
         let line = line.trim();
-        
+
         // Skip empty lines and comments
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        
+
         // Parse KEY=VALUE format
         if let Some((key, value)) = parse_env_line(line) {
             env_vars.insert(key, value);
@@ -70,7 +70,7 @@ fn parse_env_line(line: &str) -> Option<(String, String)> {
     let mut in_quotes = false;
     let mut quote_char = ' ';
     let mut equals_pos = None;
-    
+
     for (i, ch) in line.char_indices() {
         if !in_quotes {
             if ch == '"' || ch == '\'' {
@@ -84,12 +84,12 @@ fn parse_env_line(line: &str) -> Option<(String, String)> {
             in_quotes = false;
         }
     }
-    
+
     let equals_pos = equals_pos?;
-    
+
     let key = line[..equals_pos].trim().to_string();
     let value = line[equals_pos + 1..].trim();
-    
+
     // Handle quoted values
     let value = if (value.starts_with('"') && value.ends_with('"'))
         || (value.starts_with('\'') && value.ends_with('\''))
@@ -106,11 +106,11 @@ fn parse_env_line(line: &str) -> Option<(String, String)> {
         };
         value.to_string()
     };
-    
+
     if key.is_empty() {
         return None;
     }
-    
+
     Some((key, value))
 }
 
@@ -118,7 +118,7 @@ fn parse_env_line(line: &str) -> Option<(String, String)> {
 fn unescape_value(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
-    
+
     while let Some(ch) = chars.next() {
         if ch == '\\' {
             if let Some(&next) = chars.peek() {
@@ -158,7 +158,7 @@ fn unescape_value(s: &str) -> String {
             result.push(ch);
         }
     }
-    
+
     result
 }
 

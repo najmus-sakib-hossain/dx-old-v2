@@ -159,10 +159,8 @@ impl MacroValue {
                 format!("[{}]", items.join(", "))
             }
             MacroValue::Object(obj) => {
-                let items: Vec<String> = obj
-                    .iter()
-                    .map(|(k, v)| format!("{:?}: {}", k, v.to_js_literal()))
-                    .collect();
+                let items: Vec<String> =
+                    obj.iter().map(|(k, v)| format!("{:?}: {}", k, v.to_js_literal())).collect();
                 format!("{{{}}}", items.join(", "))
             }
         }
@@ -219,7 +217,6 @@ impl<T: Into<MacroValue>> From<Option<T>> for MacroValue {
         }
     }
 }
-
 
 /// Configuration for macro execution.
 #[derive(Debug, Clone)]
@@ -359,9 +356,7 @@ impl MacroContext {
     /// Read a file as string.
     pub fn read_file(&self, path: impl AsRef<Path>) -> MacroResult<String> {
         if !self.config.allow_fs {
-            return Err(MacroError::FileAccess(
-                "File system access is disabled".to_string(),
-            ));
+            return Err(MacroError::FileAccess("File system access is disabled".to_string()));
         }
 
         let path = self.resolve_path(path.as_ref())?;
@@ -371,9 +366,7 @@ impl MacroContext {
     /// Read a file as bytes.
     pub fn read_file_bytes(&self, path: impl AsRef<Path>) -> MacroResult<Vec<u8>> {
         if !self.config.allow_fs {
-            return Err(MacroError::FileAccess(
-                "File system access is disabled".to_string(),
-            ));
+            return Err(MacroError::FileAccess("File system access is disabled".to_string()));
         }
 
         let path = self.resolve_path(path.as_ref())?;
@@ -389,9 +382,7 @@ impl MacroContext {
     /// Check if a file exists.
     pub fn file_exists(&self, path: impl AsRef<Path>) -> MacroResult<bool> {
         if !self.config.allow_fs {
-            return Err(MacroError::FileAccess(
-                "File system access is disabled".to_string(),
-            ));
+            return Err(MacroError::FileAccess("File system access is disabled".to_string()));
         }
 
         let path = self.resolve_path(path.as_ref())?;
@@ -401,9 +392,7 @@ impl MacroContext {
     /// Get an environment variable.
     pub fn env(&self, key: &str) -> MacroResult<Option<String>> {
         if !self.config.allow_env {
-            return Err(MacroError::EnvVar(
-                "Environment variable access is disabled".to_string(),
-            ));
+            return Err(MacroError::EnvVar("Environment variable access is disabled".to_string()));
         }
 
         Ok(self.config.env.get(key).cloned())
@@ -417,9 +406,7 @@ impl MacroContext {
     /// Get all environment variables.
     pub fn env_all(&self) -> MacroResult<HashMap<String, String>> {
         if !self.config.allow_env {
-            return Err(MacroError::EnvVar(
-                "Environment variable access is disabled".to_string(),
-            ));
+            return Err(MacroError::EnvVar("Environment variable access is disabled".to_string()));
         }
 
         Ok(self.config.env.clone())
@@ -435,9 +422,8 @@ impl MacroContext {
 
         // Check allowed paths if configured
         if !self.config.allowed_paths.is_empty() {
-            let canonical = resolved
-                .canonicalize()
-                .map_err(|e| MacroError::FileAccess(e.to_string()))?;
+            let canonical =
+                resolved.canonicalize().map_err(|e| MacroError::FileAccess(e.to_string()))?;
 
             let allowed = self.config.allowed_paths.iter().any(|allowed| {
                 if let Ok(allowed_canonical) = allowed.canonicalize() {
@@ -465,7 +451,6 @@ impl MacroContext {
     }
 }
 
-
 /// Macro definition for registration.
 #[derive(Debug, Clone)]
 pub struct MacroDefinition {
@@ -481,7 +466,11 @@ pub struct MacroDefinition {
 
 impl MacroDefinition {
     /// Create a new macro definition.
-    pub fn new(name: impl Into<String>, module: impl Into<String>, function: impl Into<String>) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        module: impl Into<String>,
+        function: impl Into<String>,
+    ) -> Self {
         Self {
             name: name.into(),
             module: module.into(),
@@ -648,9 +637,7 @@ mod chrono_lite {
     use std::time::SystemTime;
 
     pub fn format_iso8601(time: SystemTime) -> String {
-        let duration = time
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
+        let duration = time.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
         let secs = duration.as_secs();
 
         // Simple calculation (not accounting for leap seconds)
@@ -718,8 +705,16 @@ mod base64_impl {
 
         while i < data.len() {
             let b0 = data[i] as usize;
-            let b1 = if i + 1 < data.len() { data[i + 1] as usize } else { 0 };
-            let b2 = if i + 2 < data.len() { data[i + 2] as usize } else { 0 };
+            let b1 = if i + 1 < data.len() {
+                data[i + 1] as usize
+            } else {
+                0
+            };
+            let b2 = if i + 2 < data.len() {
+                data[i + 2] as usize
+            } else {
+                0
+            };
 
             result.push(ALPHABET[b0 >> 2] as char);
             result.push(ALPHABET[((b0 & 0x03) << 4) | (b1 >> 4)] as char);
@@ -801,9 +796,7 @@ mod tests {
     #[test]
     fn test_macro_context_env() {
         let ctx = MacroContext::with_config(
-            MacroConfig::new()
-                .env_var("TEST_VAR", "test_value")
-                .allow_env(true),
+            MacroConfig::new().env_var("TEST_VAR", "test_value").allow_env(true),
         );
 
         assert_eq!(ctx.env("TEST_VAR").unwrap(), Some("test_value".to_string()));
@@ -855,8 +848,7 @@ mod tests {
         let mut registry = MacroRegistry::new();
 
         registry.register(
-            MacroDefinition::new("test", "test_module", "test_fn")
-                .description("A test macro"),
+            MacroDefinition::new("test", "test_module", "test_fn").description("A test macro"),
         );
 
         assert!(registry.has("test"));
@@ -871,8 +863,7 @@ mod tests {
     #[test]
     fn test_macro_expansion() {
         let value = MacroValue::String("hello".into());
-        let expansion = MacroExpansion::new(value.clone())
-            .with_location("test.ts", 10, 5);
+        let expansion = MacroExpansion::new(value.clone()).with_location("test.ts", 10, 5);
 
         assert_eq!(expansion.js_literal, "\"hello\"");
         assert!(expansion.location.is_some());

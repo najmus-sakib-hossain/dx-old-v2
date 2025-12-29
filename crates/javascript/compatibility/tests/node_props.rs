@@ -197,7 +197,7 @@ mod tests {
             filename in "[a-zA-Z0-9_]{1,20}\\.(txt|json|rs|md)"
         ) {
             use dx_js_compatibility::node::error::ErrorCode;
-            
+
             let rt = tokio::runtime::Runtime::new().unwrap();
             let result: Result<(), TestCaseError> = rt.block_on(async {
                 let nonexistent_path = format!("/nonexistent_dir_12345/{}", filename);

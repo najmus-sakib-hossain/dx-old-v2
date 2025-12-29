@@ -4,7 +4,7 @@
 //! Packages are stored by their content hash for deduplication, with a
 //! memory-mapped index for O(1) lookups.
 
-use dx_pkg_core::{Result, error::Error, hash::ContentHash};
+use dx_pkg_core::{error::Error, hash::ContentHash, Result};
 use dx_pkg_format::DxpPackage;
 use memmap2::MmapMut;
 use parking_lot::RwLock;

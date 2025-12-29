@@ -356,14 +356,12 @@ impl PlatformEnvironment {
         let mut tags = Vec::new();
 
         match self.os {
-            Os::Windows => {
-                match self.arch {
-                    Arch::X86_64 => tags.push("win_amd64".to_string()),
-                    Arch::X86 => tags.push("win32".to_string()),
-                    Arch::Aarch64 => tags.push("win_arm64".to_string()),
-                    _ => {}
-                }
-            }
+            Os::Windows => match self.arch {
+                Arch::X86_64 => tags.push("win_amd64".to_string()),
+                Arch::X86 => tags.push("win32".to_string()),
+                Arch::Aarch64 => tags.push("win_arm64".to_string()),
+                _ => {}
+            },
             Os::MacOs => {
                 if let Some((major, minor)) = self.macos_version {
                     let arch_tag = match self.arch {
@@ -375,7 +373,7 @@ impl PlatformEnvironment {
 
                     // Add tags for this version and older
                     for m in (0..=minor).rev() {
-                        tags.push(format!("macosx_{}_{}_{}",major, m, arch_tag));
+                        tags.push(format!("macosx_{}_{}_{}", major, m, arch_tag));
                     }
 
                     // Universal tags
@@ -492,19 +490,11 @@ impl WheelTag {
             // Build tags are numeric or start with a number
             let potential_build = parts[2];
             if potential_build.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
-                (
-                    parts[0].to_string(),
-                    parts[1].to_string(),
-                    Some(potential_build.to_string()),
-                )
+                (parts[0].to_string(), parts[1].to_string(), Some(potential_build.to_string()))
             } else {
                 // No build tag, name might have hyphens
                 let name_parts = &parts[..parts.len() - 4];
-                (
-                    name_parts.join("-"),
-                    parts[parts.len() - 4].to_string(),
-                    None,
-                )
+                (name_parts.join("-"), parts[parts.len() - 4].to_string(), None)
             }
         } else {
             (parts[0].to_string(), parts[1].to_string(), None)
@@ -533,25 +523,19 @@ impl WheelTag {
     /// Check Python compatibility
     fn python_compatible(&self, env: &PlatformEnvironment) -> bool {
         let env_tags = env.python_tags();
-        self.python_tags
-            .iter()
-            .any(|t| env_tags.iter().any(|e| tags_match(t, e)))
+        self.python_tags.iter().any(|t| env_tags.iter().any(|e| tags_match(t, e)))
     }
 
     /// Check ABI compatibility
     fn abi_compatible(&self, env: &PlatformEnvironment) -> bool {
         let env_tags = env.abi_tags();
-        self.abi_tags
-            .iter()
-            .any(|t| env_tags.iter().any(|e| tags_match(t, e)))
+        self.abi_tags.iter().any(|t| env_tags.iter().any(|e| tags_match(t, e)))
     }
 
     /// Check platform compatibility
     fn platform_compatible(&self, env: &PlatformEnvironment) -> bool {
         let env_tags = env.platform_tags();
-        self.platform_tags
-            .iter()
-            .any(|t| env_tags.iter().any(|e| tags_match(t, e)))
+        self.platform_tags.iter().any(|t| env_tags.iter().any(|e| tags_match(t, e)))
     }
 
     /// Calculate specificity score (higher = more specific = preferred)
@@ -597,12 +581,11 @@ impl WheelTag {
         }
 
         // Bonus for matching current platform exactly
-        if self.platform_tags.iter().any(|t| {
-            env.platform_tags()
-                .first()
-                .map(|e| tags_match(t, e))
-                .unwrap_or(false)
-        }) {
+        if self
+            .platform_tags
+            .iter()
+            .any(|t| env.platform_tags().first().map(|e| tags_match(t, e)).unwrap_or(false))
+        {
             score += 500;
         }
 
@@ -616,15 +599,9 @@ impl WheelTag {
         let platform = self.platform_tags.join(".");
 
         if let Some(ref build) = self.build {
-            format!(
-                "{}-{}-{}-{}-{}-{}.whl",
-                self.name, self.version, build, python, abi, platform
-            )
+            format!("{}-{}-{}-{}-{}-{}.whl", self.name, self.version, build, python, abi, platform)
         } else {
-            format!(
-                "{}-{}-{}-{}-{}.whl",
-                self.name, self.version, python, abi, platform
-            )
+            format!("{}-{}-{}-{}-{}.whl", self.name, self.version, python, abi, platform)
         }
     }
 }
@@ -666,8 +643,7 @@ mod tests {
 
     #[test]
     fn test_parse_cpython_wheel() {
-        let wheel =
-            WheelTag::parse("numpy-1.26.0-cp312-cp312-manylinux_2_17_x86_64.whl").unwrap();
+        let wheel = WheelTag::parse("numpy-1.26.0-cp312-cp312-manylinux_2_17_x86_64.whl").unwrap();
         assert_eq!(wheel.name, "numpy");
         assert_eq!(wheel.version, "1.26.0");
         assert_eq!(wheel.python_tags, vec!["cp312"]);

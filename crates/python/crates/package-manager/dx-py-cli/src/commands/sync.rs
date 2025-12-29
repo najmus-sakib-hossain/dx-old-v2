@@ -9,9 +9,7 @@ use std::time::Instant;
 
 use dx_py_core::Result;
 use dx_py_layout::{LayoutCache, ResolvedPackage};
-use dx_py_package_manager::{
-    AsyncPyPiClient, DplLockFile, GlobalCache, WheelInstaller,
-};
+use dx_py_package_manager::{AsyncPyPiClient, DplLockFile, GlobalCache, WheelInstaller};
 use dx_py_store::PackageStore;
 
 /// Run the sync command
@@ -46,11 +44,11 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
     let cache_dir = dirs::cache_dir()
         .map(|p| p.join("dx-py"))
         .unwrap_or_else(|| Path::new(".dx-py-cache").to_path_buf());
-    
+
     let cache = GlobalCache::new(&cache_dir)?;
     let store = Arc::new(
         PackageStore::open(cache_dir.join("store"))
-            .map_err(|e| dx_py_core::Error::Cache(e.to_string()))?
+            .map_err(|e| dx_py_core::Error::Cache(e.to_string()))?,
     );
     let layouts_path = cache_dir.join("layouts");
 
@@ -80,7 +78,7 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
     if layout_cache.contains(&project_hash) {
         // Warm install path - use cached layout
         let install_start = Instant::now();
-        
+
         if verbose {
             println!("  Layout cache hit!");
         }
@@ -89,7 +87,7 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
             Ok(result) => {
                 let install_time = install_start.elapsed();
                 println!("\n✓ Installed {} packages from cache", package_count);
-                
+
                 if verbose {
                     println!("\nCache Statistics:");
                     println!("  Layout cache: HIT");
@@ -97,7 +95,7 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
                     println!("  Install time: {:.2}ms", install_time.as_secs_f64() * 1000.0);
                     println!("  Total time: {:.2}ms", start_time.elapsed().as_secs_f64() * 1000.0);
                 }
-                
+
                 return Ok(());
             }
             Err(e) => {
@@ -148,7 +146,12 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
                     println!("✗ cache error: {}", e);
                     // Try downloading instead
                     if let Err(e) = rt.block_on(download_and_install(
-                        &client, &installer, &cache, name, version, &platform_env
+                        &client,
+                        &installer,
+                        &cache,
+                        name,
+                        version,
+                        &platform_env,
                     )) {
                         eprintln!("    Failed to download: {}", e);
                         continue;
@@ -160,7 +163,12 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
         } else {
             // Download from PyPI
             match rt.block_on(download_and_install(
-                &client, &installer, &cache, name, version, &platform_env
+                &client,
+                &installer,
+                &cache,
+                name,
+                version,
+                &platform_env,
             )) {
                 Ok(()) => {
                     println!("✓ (downloaded)");
@@ -231,10 +239,12 @@ async fn download_and_install(
     platform_env: &dx_py_core::wheel::PlatformEnvironment,
 ) -> Result<()> {
     // Find best wheel for this platform
-    let dist = client.find_distribution(name, version, platform_env).await?
-        .ok_or_else(|| dx_py_core::Error::Cache(
-            format!("No compatible distribution found for {}=={}", name, version)
-        ))?;
+    let dist = client.find_distribution(name, version, platform_env).await?.ok_or_else(|| {
+        dx_py_core::Error::Cache(format!(
+            "No compatible distribution found for {}=={}",
+            name, version
+        ))
+    })?;
 
     // Download the wheel
     let data = client.download(&dist.url, &dist.digests.sha256).await?;

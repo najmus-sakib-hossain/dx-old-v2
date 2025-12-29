@@ -156,31 +156,22 @@ impl NodeError {
     /// Create an ENOENT error for a missing file.
     pub fn enoent(path: impl Into<String>) -> Self {
         let path_str = path.into();
-        Self::new(
-            ErrorCode::ENOENT,
-            format!("ENOENT: no such file or directory, '{}'", path_str),
-        )
-        .with_path(path_str)
+        Self::new(ErrorCode::ENOENT, format!("ENOENT: no such file or directory, '{}'", path_str))
+            .with_path(path_str)
     }
 
     /// Create an EACCES error for permission denied.
     pub fn eacces(path: impl Into<String>) -> Self {
         let path_str = path.into();
-        Self::new(
-            ErrorCode::EACCES,
-            format!("EACCES: permission denied, '{}'", path_str),
-        )
-        .with_path(path_str)
+        Self::new(ErrorCode::EACCES, format!("EACCES: permission denied, '{}'", path_str))
+            .with_path(path_str)
     }
 
     /// Create an EEXIST error for file already exists.
     pub fn eexist(path: impl Into<String>) -> Self {
         let path_str = path.into();
-        Self::new(
-            ErrorCode::EEXIST,
-            format!("EEXIST: file already exists, '{}'", path_str),
-        )
-        .with_path(path_str)
+        Self::new(ErrorCode::EEXIST, format!("EEXIST: file already exists, '{}'", path_str))
+            .with_path(path_str)
     }
 
     /// Create an EISDIR error for illegal operation on directory.
@@ -196,11 +187,8 @@ impl NodeError {
     /// Create an ENOTDIR error for not a directory.
     pub fn enotdir(path: impl Into<String>) -> Self {
         let path_str = path.into();
-        Self::new(
-            ErrorCode::ENOTDIR,
-            format!("ENOTDIR: not a directory, '{}'", path_str),
-        )
-        .with_path(path_str)
+        Self::new(ErrorCode::ENOTDIR, format!("ENOTDIR: not a directory, '{}'", path_str))
+            .with_path(path_str)
     }
 }
 
@@ -233,10 +221,7 @@ mod tests {
 
     #[test]
     fn test_error_code_from_io() {
-        assert_eq!(
-            ErrorCode::from_io_error_kind(io::ErrorKind::NotFound),
-            ErrorCode::ENOENT
-        );
+        assert_eq!(ErrorCode::from_io_error_kind(io::ErrorKind::NotFound), ErrorCode::ENOENT);
         assert_eq!(
             ErrorCode::from_io_error_kind(io::ErrorKind::PermissionDenied),
             ErrorCode::EACCES

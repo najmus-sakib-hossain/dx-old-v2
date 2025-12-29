@@ -2,7 +2,7 @@
 //!
 //! Provides zero-copy memory-mapped access to DXP packages with O(1) file lookups.
 
-use dx_pkg_core::{DXP_MAGIC, DxpHeader, Error, Result, xxhash64, xxhash128};
+use dx_pkg_core::{xxhash128, xxhash64, DxpHeader, Error, Result, DXP_MAGIC};
 use memmap2::Mmap;
 use std::collections::HashMap;
 use std::fs::File;
@@ -12,7 +12,10 @@ use std::path::Path;
 mod compression;
 mod index;
 
-use compression::{compress_lz4, compress_zstd, decompress, choose_compression, COMPRESSION_NONE, COMPRESSION_LZ4, COMPRESSION_ZSTD};
+use compression::{
+    choose_compression, compress_lz4, compress_zstd, decompress, COMPRESSION_LZ4, COMPRESSION_NONE,
+    COMPRESSION_ZSTD,
+};
 use index::FileIndex;
 pub use index::FileIndexEntry;
 
@@ -94,12 +97,10 @@ impl DxpPackage {
         // Try to get file paths from metadata first
         if let Ok(metadata) = self.get_metadata() {
             if let Some(files) = metadata.get("files").and_then(|f| f.as_array()) {
-                return files.iter()
-                    .filter_map(|f| f.as_str().map(|s| s.to_string()))
-                    .collect();
+                return files.iter().filter_map(|f| f.as_str().map(|s| s.to_string())).collect();
             }
         }
-        
+
         // Fallback to hash-based names if metadata doesn't have file paths
         self.index.list()
     }
@@ -120,24 +121,26 @@ impl DxpPackage {
     pub fn get_dependencies(&self) -> Vec<(u64, u64)> {
         let deps_offset = self.header.deps_offset as usize;
         let deps_count = self.header.deps_count as usize;
-        
+
         if deps_count == 0 || deps_offset >= self.mmap.len() {
             return Vec::new();
         }
-        
+
         let mut deps = Vec::with_capacity(deps_count);
         let mut offset = deps_offset;
-        
+
         for _ in 0..deps_count {
             if offset + 16 > self.mmap.len() {
                 break;
             }
-            let name_hash = u64::from_le_bytes(self.mmap[offset..offset+8].try_into().unwrap_or([0; 8]));
-            let version_hash = u64::from_le_bytes(self.mmap[offset+8..offset+16].try_into().unwrap_or([0; 8]));
+            let name_hash =
+                u64::from_le_bytes(self.mmap[offset..offset + 8].try_into().unwrap_or([0; 8]));
+            let version_hash =
+                u64::from_le_bytes(self.mmap[offset + 8..offset + 16].try_into().unwrap_or([0; 8]));
             deps.push((name_hash, version_hash));
             offset += 16;
         }
-        
+
         deps
     }
 
@@ -145,33 +148,36 @@ impl DxpPackage {
     pub fn get_metadata(&self) -> Result<serde_json::Value> {
         let metadata_offset = self.header.metadata_offset as usize;
         let metadata_size = self.header.metadata_size as usize;
-        
+
         if metadata_size == 0 || metadata_offset >= self.mmap.len() {
             return Ok(serde_json::json!({}));
         }
-        
+
         let end = std::cmp::min(metadata_offset + metadata_size, self.mmap.len());
         let metadata_bytes = &self.mmap[metadata_offset..end];
-        
+
         serde_json::from_slice(metadata_bytes)
             .map_err(|e| Error::Compression(format!("Invalid metadata JSON: {}", e)))
     }
 
     /// Get package name from metadata
     pub fn get_name(&self) -> Option<String> {
-        self.get_metadata().ok()
+        self.get_metadata()
+            .ok()
             .and_then(|m| m.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
     }
 
     /// Get package version from metadata
     pub fn get_version(&self) -> Option<String> {
-        self.get_metadata().ok()
+        self.get_metadata()
+            .ok()
             .and_then(|m| m.get("version").and_then(|v| v.as_str()).map(|s| s.to_string()))
     }
 
     /// Get dependencies with names from metadata
     pub fn get_dependencies_with_names(&self) -> Vec<(String, String)> {
-        self.get_metadata().ok()
+        self.get_metadata()
+            .ok()
             .and_then(|m| m.get("dependencies").and_then(|d| d.as_array()).cloned())
             .map(|deps| {
                 deps.iter()
@@ -233,11 +239,12 @@ impl DxpBuilder {
 
         // Prepare compressed file data and index entries
         let mut file_data: Vec<u8> = Vec::new();
-        let mut index_entries: Vec<FileIndexEntry> = vec![FileIndexEntry::default(); table_size as usize];
+        let mut index_entries: Vec<FileIndexEntry> =
+            vec![FileIndexEntry::default(); table_size as usize];
 
         for (path, content) in &self.files {
             let path_hash = xxhash64(path.as_bytes());
-            
+
             // Choose compression based on file size
             let compression_type = choose_compression(content.len());
             let (compressed_data, flags) = match compression_type {

@@ -50,11 +50,11 @@ impl FromStr for ManylinuxTag {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let s = s.to_lowercase();
-        
+
         // Remove architecture suffix if present (e.g., _x86_64, _aarch64)
         // Architecture suffixes are at the end and follow a pattern like _arch
         let tag_part = strip_arch_suffix(&s);
-        
+
         if tag_part == "manylinux1" {
             Ok(ManylinuxTag::Manylinux1)
         } else if tag_part == "manylinux2010" {
@@ -62,7 +62,8 @@ impl FromStr for ManylinuxTag {
         } else if tag_part == "manylinux2014" {
             Ok(ManylinuxTag::Manylinux2014)
         } else if tag_part.starts_with("manylinux_") {
-            let parts: Vec<&str> = tag_part.strip_prefix("manylinux_").unwrap().split('_').collect();
+            let parts: Vec<&str> =
+                tag_part.strip_prefix("manylinux_").unwrap().split('_').collect();
             if parts.len() >= 2 {
                 let major = parts[0].parse().map_err(|_| ManylinuxParseError::InvalidVersion)?;
                 let minor = parts[1].parse().map_err(|_| ManylinuxParseError::InvalidVersion)?;
@@ -107,14 +108,14 @@ impl FromStr for MusllinuxTag {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let s = s.to_lowercase();
-        
+
         if !s.starts_with("musllinux_") {
             return Err(ManylinuxParseError::InvalidFormat);
         }
 
         let version_part = s.strip_prefix("musllinux_").unwrap();
         let parts: Vec<&str> = version_part.split('_').take(2).collect();
-        
+
         if parts.len() < 2 {
             return Err(ManylinuxParseError::InvalidFormat);
         }
@@ -141,10 +142,16 @@ pub enum ManylinuxParseError {
 fn strip_arch_suffix(s: &str) -> &str {
     // Known architecture suffixes
     const ARCH_SUFFIXES: &[&str] = &[
-        "_x86_64", "_i686", "_aarch64", "_armv7l", "_ppc64le", "_s390x",
-        "_arm64", "_universal2",
+        "_x86_64",
+        "_i686",
+        "_aarch64",
+        "_armv7l",
+        "_ppc64le",
+        "_s390x",
+        "_arm64",
+        "_universal2",
     ];
-    
+
     for suffix in ARCH_SUFFIXES {
         if s.ends_with(suffix) {
             return &s[..s.len() - suffix.len()];
@@ -174,7 +181,13 @@ mod tests {
     #[test]
     fn test_parse_manylinux_x_y() {
         let tag: ManylinuxTag = "manylinux_2_28_x86_64".parse().unwrap();
-        assert_eq!(tag, ManylinuxTag::ManylinuxXY { major: 2, minor: 28 });
+        assert_eq!(
+            tag,
+            ManylinuxTag::ManylinuxXY {
+                major: 2,
+                minor: 28
+            }
+        );
         assert_eq!(tag.min_glibc_version(), (2, 28));
     }
 

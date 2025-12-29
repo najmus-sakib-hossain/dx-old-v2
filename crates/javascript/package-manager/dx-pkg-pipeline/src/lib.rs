@@ -23,9 +23,9 @@
 //!                   [Start download pkg2] ────>
 //! ```
 
-use dx_pkg_registry_index::{RegistryIndex, VersionInfo};
+use dx_pkg_registry_index::RegistryIndex;
 use futures::stream::{FuturesUnordered, StreamExt};
-use hashbrown::{HashMap, HashSet};
+use hashbrown::HashSet;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Instant;
@@ -180,7 +180,6 @@ impl SpeculativePipeline {
 
                     // No more incoming packages
                     else => {
-                        active = false;
                         // Drain remaining downloads
                         while downloads.next().await.is_some() {}
                         break;
@@ -196,7 +195,7 @@ impl SpeculativePipeline {
         }
 
         // Wait for pipeline to complete
-        let resolved_count = resolver.await.unwrap_or(0);
+        let _resolved_count = resolver.await.unwrap_or(0);
         downloader.await.ok();
 
         let elapsed = start.elapsed();

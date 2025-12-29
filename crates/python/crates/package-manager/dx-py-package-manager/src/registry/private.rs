@@ -64,7 +64,8 @@ impl RegistryCredentials {
             Some(format!("Bearer {}", token))
         } else if let (Some(ref user), Some(ref pass)) = (&self.username, &self.password) {
             use base64::Engine;
-            let encoded = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", user, pass));
+            let encoded =
+                base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", user, pass));
             Some(format!("Basic {}", encoded))
         } else {
             None
@@ -441,8 +442,7 @@ impl NetrcCredentialProvider {
                     if let (Some(machine), Some(login), Some(password)) =
                         (&current_machine, &current_login, &current_password)
                     {
-                        self.entries
-                            .insert(machine.clone(), (login.clone(), password.clone()));
+                        self.entries.insert(machine.clone(), (login.clone(), password.clone()));
                     }
                     current_machine = None;
                     current_login = None;
@@ -502,14 +502,14 @@ impl CredentialProvider for NetrcCredentialProvider {
 fn extract_host(url: &str) -> Option<String> {
     let url = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
     let host_part = url.split('/').next()?;
-    
+
     // Handle user:pass@host format
     let host = if let Some(at_idx) = host_part.find('@') {
         &host_part[at_idx + 1..]
     } else {
         host_part
     };
-    
+
     // Remove port (but be careful with IPv6)
     let host = if host.starts_with('[') {
         // IPv6 address
@@ -517,7 +517,7 @@ fn extract_host(url: &str) -> Option<String> {
     } else {
         host.split(':').next().unwrap_or(host)
     };
-    
+
     Some(host.to_string())
 }
 

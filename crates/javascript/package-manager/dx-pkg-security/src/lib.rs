@@ -7,10 +7,10 @@
 //! - Attack vector protection
 //! - Checksum verification for package integrity
 
-use anyhow::{Result, bail};
+use anyhow::{bail, Result};
 use dx_pkg_core::hash::ContentHash;
 use serde::{Deserialize, Serialize};
-use sha2::{Sha256, Sha512, Digest};
+use sha2::{Digest, Sha256, Sha512};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -141,7 +141,7 @@ impl ChecksumVerifier {
     pub fn verify(data: &[u8], integrity: &str) -> Result<bool> {
         let info = IntegrityInfo::parse(integrity)
             .ok_or_else(|| anyhow::anyhow!("Invalid integrity string format: {}", integrity))?;
-        
+
         Self::verify_with_info(data, &info)
     }
 
@@ -160,10 +160,10 @@ impl ChecksumVerifier {
         let mut hasher = Sha512::new();
         hasher.update(data);
         let actual = hasher.finalize();
-        
+
         // Decode expected hash from base64
         let expected = base64_decode(expected_base64)?;
-        
+
         Ok(actual.as_slice() == expected.as_slice())
     }
 
@@ -172,10 +172,10 @@ impl ChecksumVerifier {
         let mut hasher = Sha256::new();
         hasher.update(data);
         let actual = hasher.finalize();
-        
+
         // Decode expected hash from base64
         let expected = base64_decode(expected_base64)?;
-        
+
         Ok(actual.as_slice() == expected.as_slice())
     }
 
@@ -184,7 +184,7 @@ impl ChecksumVerifier {
         let actual = dx_pkg_core::hash::xxhash64(data);
         let expected = u64::from_str_radix(expected_hex, 16)
             .map_err(|_| anyhow::anyhow!("Invalid hex hash: {}", expected_hex))?;
-        
+
         Ok(actual == expected)
     }
 
@@ -193,7 +193,7 @@ impl ChecksumVerifier {
         let actual = dx_pkg_core::hash::xxhash128(data);
         let expected = u128::from_str_radix(expected_hex, 16)
             .map_err(|_| anyhow::anyhow!("Invalid hex hash: {}", expected_hex))?;
-        
+
         Ok(actual == expected)
     }
 
@@ -434,78 +434,84 @@ impl SecurityAuditor {
 // Base64 encoding/decoding helpers
 fn base64_encode(data: &[u8]) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    
+
     let mut result = String::new();
     let mut i = 0;
-    
+
     while i < data.len() {
         let b0 = data[i] as usize;
-        let b1 = if i + 1 < data.len() { data[i + 1] as usize } else { 0 };
-        let b2 = if i + 2 < data.len() { data[i + 2] as usize } else { 0 };
-        
+        let b1 = if i + 1 < data.len() {
+            data[i + 1] as usize
+        } else {
+            0
+        };
+        let b2 = if i + 2 < data.len() {
+            data[i + 2] as usize
+        } else {
+            0
+        };
+
         result.push(ALPHABET[b0 >> 2] as char);
         result.push(ALPHABET[((b0 & 0x03) << 4) | (b1 >> 4)] as char);
-        
+
         if i + 1 < data.len() {
             result.push(ALPHABET[((b1 & 0x0f) << 2) | (b2 >> 6)] as char);
         } else {
             result.push('=');
         }
-        
+
         if i + 2 < data.len() {
             result.push(ALPHABET[b2 & 0x3f] as char);
         } else {
             result.push('=');
         }
-        
+
         i += 3;
     }
-    
+
     result
 }
 
 fn base64_decode(s: &str) -> Result<Vec<u8>> {
     const DECODE_TABLE: [i8; 128] = [
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1, -1, 63,
-        52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -1, -1, -1,
-        -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,
-        15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1, -1, -1,
-        -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
-        41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1,
+        -1, 63, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -1, -1, -1, -1, 0, 1, 2, 3, 4,
+        5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1,
+        -1, -1, -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+        46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1,
     ];
-    
+
     let s = s.trim_end_matches('=');
     let mut result = Vec::with_capacity(s.len() * 3 / 4);
     let bytes: Vec<u8> = s.bytes().collect();
-    
+
     let mut i = 0;
     while i + 3 < bytes.len() {
         let b0 = DECODE_TABLE[bytes[i] as usize] as u8;
         let b1 = DECODE_TABLE[bytes[i + 1] as usize] as u8;
         let b2 = DECODE_TABLE[bytes[i + 2] as usize] as u8;
         let b3 = DECODE_TABLE[bytes[i + 3] as usize] as u8;
-        
+
         result.push((b0 << 2) | (b1 >> 4));
         result.push((b1 << 4) | (b2 >> 2));
         result.push((b2 << 6) | b3);
-        
+
         i += 4;
     }
-    
+
     // Handle remaining bytes
     if i + 1 < bytes.len() {
         let b0 = DECODE_TABLE[bytes[i] as usize] as u8;
         let b1 = DECODE_TABLE[bytes[i + 1] as usize] as u8;
         result.push((b0 << 2) | (b1 >> 4));
-        
+
         if i + 2 < bytes.len() {
             let b2 = DECODE_TABLE[bytes[i + 2] as usize] as u8;
             result.push((b1 << 4) | (b2 >> 2));
         }
     }
-    
+
     Ok(result)
 }
 
@@ -577,10 +583,10 @@ mod tests {
     fn test_checksum_sha256() {
         let data = b"test data for hashing";
         let hash = ChecksumVerifier::compute_sha256(data);
-        
+
         // Verify the computed hash
         assert!(ChecksumVerifier::verify_sha256(data, &hash).unwrap());
-        
+
         // Verify wrong data fails
         assert!(!ChecksumVerifier::verify_sha256(b"wrong data", &hash).unwrap());
     }
@@ -589,10 +595,10 @@ mod tests {
     fn test_checksum_sha512() {
         let data = b"test data for hashing";
         let hash = ChecksumVerifier::compute_sha512(data);
-        
+
         // Verify the computed hash
         assert!(ChecksumVerifier::verify_sha512(data, &hash).unwrap());
-        
+
         // Verify wrong data fails
         assert!(!ChecksumVerifier::verify_sha512(b"wrong data", &hash).unwrap());
     }
@@ -614,7 +620,7 @@ mod tests {
     fn test_compute_integrity() {
         let data = b"hello world";
         let integrity = ChecksumVerifier::compute_integrity(data);
-        
+
         assert!(integrity.starts_with("sha512-"));
         assert!(ChecksumVerifier::verify(data, &integrity).unwrap());
     }
@@ -631,33 +637,36 @@ mod tests {
     fn test_audit_with_integrity() {
         let caps = SecurityCapabilities::for_install("./node_modules");
         let auditor = SecurityAuditor::new(caps);
-        
+
         let data = b"package content";
         let integrity = ChecksumVerifier::compute_integrity(data);
-        
+
         // Valid integrity should pass
-        let result = auditor.audit_package_with_integrity(
-            Path::new("./node_modules/test"),
-            data,
-            &integrity,
-            data.len() as u64,
-        ).unwrap();
-        
+        let result = auditor
+            .audit_package_with_integrity(
+                Path::new("./node_modules/test"),
+                data,
+                &integrity,
+                data.len() as u64,
+            )
+            .unwrap();
+
         assert!(result.passed);
-        
+
         // Invalid integrity should fail
-        let result = auditor.audit_package_with_integrity(
-            Path::new("./node_modules/test"),
-            b"different content",
-            &integrity,
-            15,
-        ).unwrap();
-        
+        let result = auditor
+            .audit_package_with_integrity(
+                Path::new("./node_modules/test"),
+                b"different content",
+                &integrity,
+                15,
+            )
+            .unwrap();
+
         assert!(!result.passed);
         assert!(result.issues.iter().any(|i| i.category == IssueCategory::ChecksumMismatch));
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {

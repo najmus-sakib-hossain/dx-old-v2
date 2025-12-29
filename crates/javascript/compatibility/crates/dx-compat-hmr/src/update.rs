@@ -161,7 +161,7 @@ impl<'a> UpdatePropagator<'a> {
 
         for path in changed_paths {
             let result = self.propagate(path);
-            
+
             if result.needs_reload {
                 return PropagationResult::full_reload();
             }
@@ -174,8 +174,10 @@ impl<'a> UpdatePropagator<'a> {
         }
 
         // Deduplicate
-        let updated: Vec<String> = all_updated.into_iter().collect::<HashSet<_>>().into_iter().collect();
-        let disposed: Vec<String> = all_disposed.into_iter().collect::<HashSet<_>>().into_iter().collect();
+        let updated: Vec<String> =
+            all_updated.into_iter().collect::<HashSet<_>>().into_iter().collect();
+        let disposed: Vec<String> =
+            all_disposed.into_iter().collect::<HashSet<_>>().into_iter().collect();
 
         PropagationResult {
             updated,
@@ -216,7 +218,7 @@ mod tests {
         );
 
         let result = propagator.propagate("component.js");
-        
+
         assert!(!result.needs_reload);
         assert_eq!(result.boundary, Some("component.js".to_string()));
     }
@@ -224,9 +226,8 @@ mod tests {
     #[test]
     fn test_parent_accepts_dependency() {
         let graph = create_test_graph();
-        let dep_accepting: HashMap<String, HashSet<String>> = HashMap::from([
-            ("app.js".to_string(), HashSet::from(["utils.js".to_string()])),
-        ]);
+        let dep_accepting: HashMap<String, HashSet<String>> =
+            HashMap::from([("app.js".to_string(), HashSet::from(["utils.js".to_string()]))]);
 
         let propagator = UpdatePropagator::new(
             |path| graph.get(path).cloned().unwrap_or_default(),
@@ -236,7 +237,7 @@ mod tests {
         );
 
         let result = propagator.propagate("utils.js");
-        
+
         assert!(!result.needs_reload);
         assert_eq!(result.boundary, Some("app.js".to_string()));
     }
@@ -253,7 +254,7 @@ mod tests {
         );
 
         let result = propagator.propagate("component.js");
-        
+
         assert!(result.needs_reload);
     }
 
@@ -270,17 +271,14 @@ mod tests {
         );
 
         let result = propagator.propagate("component.js");
-        
+
         assert!(result.needs_reload);
     }
 
     #[test]
     fn test_batch_propagation() {
         let graph = create_test_graph();
-        let self_accepting = HashSet::from([
-            "component.js".to_string(),
-            "utils.js".to_string(),
-        ]);
+        let self_accepting = HashSet::from(["component.js".to_string(), "utils.js".to_string()]);
 
         let propagator = UpdatePropagator::new(
             |path| graph.get(path).cloned().unwrap_or_default(),
@@ -289,11 +287,9 @@ mod tests {
             |_| false,
         );
 
-        let result = propagator.propagate_batch(&[
-            "component.js".to_string(),
-            "utils.js".to_string(),
-        ]);
-        
+        let result =
+            propagator.propagate_batch(&["component.js".to_string(), "utils.js".to_string()]);
+
         assert!(!result.needs_reload);
         assert_eq!(result.updated.len(), 2);
     }

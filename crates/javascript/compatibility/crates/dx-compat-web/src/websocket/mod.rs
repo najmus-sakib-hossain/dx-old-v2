@@ -88,16 +88,15 @@ impl From<Message> for tungstenite::Message {
             Message::Binary(b) => tungstenite::Message::Binary(b.into()),
             Message::Ping(b) => tungstenite::Message::Ping(b.into()),
             Message::Pong(b) => tungstenite::Message::Pong(b.into()),
-            Message::Close(frame) => tungstenite::Message::Close(frame.map(|f| {
-                tungstenite::protocol::CloseFrame {
+            Message::Close(frame) => {
+                tungstenite::Message::Close(frame.map(|f| tungstenite::protocol::CloseFrame {
                     code: tungstenite::protocol::frame::coding::CloseCode::from(f.code),
                     reason: f.reason.into(),
-                }
-            })),
+                }))
+            }
         }
     }
 }
-
 
 /// WebSocket client implementation.
 ///
@@ -192,10 +191,7 @@ impl WebSocket {
     pub async fn send(&self, message: Message) -> WebResult<()> {
         let state = *self.ready_state.read().await;
         if state != ReadyState::Open {
-            return Err(WebError::WebSocket(format!(
-                "WebSocket is not open (state: {:?})",
-                state
-            )));
+            return Err(WebError::WebSocket(format!("WebSocket is not open (state: {:?})", state)));
         }
 
         if let Some(sender) = &self.sender {

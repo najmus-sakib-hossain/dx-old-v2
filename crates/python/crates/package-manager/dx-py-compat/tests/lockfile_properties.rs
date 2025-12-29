@@ -23,9 +23,8 @@ fn arb_package_name() -> impl Strategy<Value = String> {
 
 /// Generate arbitrary version strings
 fn arb_version() -> impl Strategy<Value = String> {
-    (1u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (1u32..100, 0u32..100, 0u32..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Generate arbitrary package source
@@ -78,10 +77,8 @@ fn arb_lock_file() -> impl Strategy<Value = LockFile> {
     prop::collection::vec(arb_locked_package(), 1..10).prop_map(|packages| {
         // Ensure unique package names
         let mut seen = HashSet::new();
-        let unique_packages: Vec<_> = packages
-            .into_iter()
-            .filter(|p| seen.insert(p.name.clone()))
-            .collect();
+        let unique_packages: Vec<_> =
+            packages.into_iter().filter(|p| seen.insert(p.name.clone())).collect();
 
         LockFile {
             packages: unique_packages,
@@ -351,14 +348,12 @@ fn test_cross_format_conversion() {
                 source: Some(PackageSource::Registry {
                     url: "https://pypi.org/simple".to_string(),
                 }),
-                dependencies: vec![
-                    LockedDependency {
-                        name: "urllib3".to_string(),
-                        version: Some(">=1.21".to_string()),
-                        markers: None,
-                        extras: Vec::new(),
-                    },
-                ],
+                dependencies: vec![LockedDependency {
+                    name: "urllib3".to_string(),
+                    version: Some(">=1.21".to_string()),
+                    markers: None,
+                    extras: Vec::new(),
+                }],
                 extras: Vec::new(),
                 markers: None,
                 hashes: Vec::new(),
@@ -400,16 +395,8 @@ fn test_cross_format_conversion() {
             _ => unreachable!(),
         };
 
-        assert!(
-            parsed.contains("requests"),
-            "{} format should contain requests",
-            format_name
-        );
-        assert!(
-            parsed.contains("urllib3"),
-            "{} format should contain urllib3",
-            format_name
-        );
+        assert!(parsed.contains("requests"), "{} format should contain requests", format_name);
+        assert!(parsed.contains("urllib3"), "{} format should contain urllib3", format_name);
 
         let requests = parsed.get_package("requests").unwrap();
         assert_eq!(

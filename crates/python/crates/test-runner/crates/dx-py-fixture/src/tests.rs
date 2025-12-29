@@ -137,22 +137,22 @@ fn test_fixture_manager_teardown_order() {
     let temp_dir = tempdir().unwrap();
     let mut manager = FixtureManager::new(temp_dir.path()).unwrap();
 
-    let fixture1 = FixtureDefinition::new("fixture1", "tests/conftest.py", 10)
-        .with_generator(true);
-    let fixture2 = FixtureDefinition::new("fixture2", "tests/conftest.py", 20)
-        .with_generator(true);
-    let fixture3 = FixtureDefinition::new("fixture3", "tests/conftest.py", 30)
-        .with_generator(false);
+    let fixture1 = FixtureDefinition::new("fixture1", "tests/conftest.py", 10).with_generator(true);
+    let fixture2 = FixtureDefinition::new("fixture2", "tests/conftest.py", 20).with_generator(true);
+    let fixture3 =
+        FixtureDefinition::new("fixture3", "tests/conftest.py", 30).with_generator(false);
 
     manager.register(fixture1);
     manager.register(fixture2);
     manager.register(fixture3);
 
-    let resolved = manager.resolve_fixtures(&[
-        "fixture1".to_string(),
-        "fixture2".to_string(),
-        "fixture3".to_string(),
-    ]).unwrap();
+    let resolved = manager
+        .resolve_fixtures(&[
+            "fixture1".to_string(),
+            "fixture2".to_string(),
+            "fixture3".to_string(),
+        ])
+        .unwrap();
 
     let teardown = manager.get_teardown_order(&resolved);
 

@@ -79,11 +79,11 @@ impl ImportChecker {
     /// Check import with submodules
     pub fn check_import_deep(&mut self, package: &str) -> ImportResult {
         let mut result = self.check_import(package);
-        
+
         if result.success {
             result.submodules = self.discover_submodules(package);
         }
-        
+
         result
     }
 
@@ -91,8 +91,9 @@ impl ImportChecker {
     fn do_check_import(&self, package: &str) -> ImportResult {
         let start = Instant::now();
         let import_name = Self::normalize_import(package);
-        
-        let code = format!(r#"
+
+        let code = format!(
+            r#"
 import sys
 import traceback
 
@@ -113,11 +114,11 @@ except Exception as e:
     print("ERROR")
     print(str(e))
     traceback.print_exc()
-"#, import_name);
+"#,
+            import_name
+        );
 
-        let output = Command::new(&self.python_path)
-            .args(["-c", &code])
-            .output();
+        let output = Command::new(&self.python_path).args(["-c", &code]).output();
 
         let duration = start.elapsed();
 
@@ -125,7 +126,7 @@ except Exception as e:
             Ok(o) => {
                 let stdout = String::from_utf8_lossy(&o.stdout);
                 let stderr = String::from_utf8_lossy(&o.stderr);
-                
+
                 if stdout.starts_with("SUCCESS") {
                     ImportResult {
                         package: package.to_string(),
@@ -138,10 +139,11 @@ except Exception as e:
                     let lines: Vec<&str> = stdout.lines().collect();
                     let error_type = lines.first().unwrap_or(&"ERROR").to_string();
                     let message = lines.get(1).unwrap_or(&"Unknown error").to_string();
-                    let missing_module = lines.iter()
+                    let missing_module = lines
+                        .iter()
                         .find(|l| l.starts_with("MISSING:"))
                         .map(|l| l.trim_start_matches("MISSING:").to_string());
-                    
+
                     ImportResult {
                         package: package.to_string(),
                         success: false,
@@ -174,8 +176,9 @@ except Exception as e:
     /// Discover submodules of a package
     fn discover_submodules(&self, package: &str) -> Vec<String> {
         let import_name = Self::normalize_import(package);
-        
-        let code = format!(r#"
+
+        let code = format!(
+            r#"
 import {}
 import pkgutil
 import sys
@@ -184,18 +187,15 @@ module = sys.modules['{}']
 if hasattr(module, '__path__'):
     for importer, modname, ispkg in pkgutil.iter_modules(module.__path__):
         print(modname)
-"#, import_name, import_name);
+"#,
+            import_name, import_name
+        );
 
-        let output = Command::new(&self.python_path)
-            .args(["-c", &code])
-            .output();
+        let output = Command::new(&self.python_path).args(["-c", &code]).output();
 
         match output {
             Ok(o) if o.status.success() => {
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .map(|s| s.to_string())
-                    .collect()
+                String::from_utf8_lossy(&o.stdout).lines().map(|s| s.to_string()).collect()
             }
             _ => vec![],
         }
@@ -238,7 +238,7 @@ mod tests {
             missing_module: Some("nonexistent".to_string()),
             traceback: None,
         };
-        
+
         assert_eq!(error.error_type, "ModuleNotFoundError");
         assert_eq!(error.missing_module, Some("nonexistent".to_string()));
     }
@@ -252,7 +252,7 @@ mod tests {
             error: None,
             submodules: vec!["adapters".to_string(), "auth".to_string()],
         };
-        
+
         assert!(result.success);
         assert_eq!(result.submodules.len(), 2);
     }

@@ -10,6 +10,7 @@ mod commands;
 mod config;
 mod daemon_client;
 mod dx_dir;
+mod output;
 
 use commands::{
     branch::BranchCommands, 

@@ -3,8 +3,8 @@
 //! **Feature: dx-py-hardening, Property 7: SHA256 Verification**
 //! **Validates: Requirements 1.3, 8.2**
 
-use proptest::prelude::*;
 use dx_py_package_manager::{compute_sha256, verify_sha256};
+use proptest::prelude::*;
 
 proptest! {
     /// Property 7: SHA256 Verification
@@ -38,7 +38,7 @@ proptest! {
         let hash = compute_sha256(&data);
         let upper_hash = hash.to_uppercase();
         let lower_hash = hash.to_lowercase();
-        
+
         prop_assert!(verify_sha256(&data, &upper_hash).is_ok());
         prop_assert!(verify_sha256(&data, &lower_hash).is_ok());
     }

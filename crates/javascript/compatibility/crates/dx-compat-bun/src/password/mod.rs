@@ -10,14 +10,14 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Algorithm {
     /// Argon2id (default, recommended)
-    /// 
+    ///
     /// Argon2id is the winner of the Password Hashing Competition and is
     /// recommended for most use cases. It provides resistance against both
     /// GPU and side-channel attacks.
     #[default]
     Argon2id,
     /// bcrypt
-    /// 
+    ///
     /// bcrypt is a well-established algorithm that's still secure but
     /// has some limitations compared to Argon2id.
     Bcrypt,
@@ -134,13 +134,9 @@ pub fn hash(password: &str, options: Option<HashOptions>) -> BunResult<String> {
 fn hash_argon2(password: &str, options: Argon2Options) -> BunResult<String> {
     let salt = SaltString::generate(&mut rand::thread_rng());
 
-    let params = argon2::Params::new(
-        options.memory_cost,
-        options.time_cost,
-        options.parallelism,
-        None,
-    )
-    .map_err(|e| BunError::Password(format!("Invalid Argon2 params: {}", e)))?;
+    let params =
+        argon2::Params::new(options.memory_cost, options.time_cost, options.parallelism, None)
+            .map_err(|e| BunError::Password(format!("Invalid Argon2 params: {}", e)))?;
 
     let argon2 = Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
 
@@ -151,7 +147,8 @@ fn hash_argon2(password: &str, options: Argon2Options) -> BunResult<String> {
 }
 
 fn hash_bcrypt(password: &str, options: BcryptOptions) -> BunResult<String> {
-    bcrypt::hash(password, options.cost).map_err(|e| BunError::Password(format!("bcrypt hash failed: {}", e)))
+    bcrypt::hash(password, options.cost)
+        .map_err(|e| BunError::Password(format!("bcrypt hash failed: {}", e)))
 }
 
 /// Verify a password against a hash.
@@ -184,7 +181,8 @@ fn verify_argon2(password: &str, hash: &str) -> BunResult<bool> {
 }
 
 fn verify_bcrypt(password: &str, hash: &str) -> BunResult<bool> {
-    bcrypt::verify(password, hash).map_err(|e| BunError::Password(format!("bcrypt verify failed: {}", e)))
+    bcrypt::verify(password, hash)
+        .map_err(|e| BunError::Password(format!("bcrypt verify failed: {}", e)))
 }
 
 /// Hash a password asynchronously.

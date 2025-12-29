@@ -52,12 +52,12 @@ mod tests {
     #[test]
     fn test_cache_basic() {
         let mut cache = MarkerCache::new(10);
-        
+
         assert!(cache.get("test").is_none());
-        
+
         cache.insert("test".to_string(), true);
         assert_eq!(cache.get("test"), Some(true));
-        
+
         cache.insert("test2".to_string(), false);
         assert_eq!(cache.get("test2"), Some(false));
     }
@@ -65,11 +65,11 @@ mod tests {
     #[test]
     fn test_cache_eviction() {
         let mut cache = MarkerCache::new(2);
-        
+
         cache.insert("a".to_string(), true);
         cache.insert("b".to_string(), true);
         cache.insert("c".to_string(), true);
-        
+
         // "a" should be evicted
         assert!(cache.get("a").is_none());
         assert!(cache.get("b").is_some());

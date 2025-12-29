@@ -26,15 +26,11 @@ fn arb_file_content() -> impl Strategy<Value = Vec<u8>> {
 
 /// Generator for package files
 fn arb_package_files() -> impl Strategy<Value = Vec<(String, Vec<u8>)>> {
-    prop::collection::vec((arb_file_path(), arb_file_content()), 1..10)
-        .prop_map(|files| {
-            // Deduplicate paths
-            let mut seen = HashSet::new();
-            files
-                .into_iter()
-                .filter(|(path, _)| seen.insert(path.clone()))
-                .collect()
-        })
+    prop::collection::vec((arb_file_path(), arb_file_content()), 1..10).prop_map(|files| {
+        // Deduplicate paths
+        let mut seen = HashSet::new();
+        files.into_iter().filter(|(path, _)| seen.insert(path.clone())).collect()
+    })
 }
 
 /// Generator for Blake3 hashes
@@ -347,7 +343,6 @@ mod edge_cases {
     }
 }
 
-
 // =============================================================================
 // Property 11: Package Store Symlink Installation
 // =============================================================================
@@ -477,10 +472,8 @@ mod concurrent_tests {
             let content = format!("package {} content", i);
             let path = format!("pkg{}/module.py", i);
             let files = vec![(path.clone(), content.as_bytes().to_vec())];
-            let file_refs: Vec<(&str, &[u8])> = files
-                .iter()
-                .map(|(p, c)| (p.as_str(), c.as_slice()))
-                .collect();
+            let file_refs: Vec<(&str, &[u8])> =
+                files.iter().map(|(p, c)| (p.as_str(), c.as_slice())).collect();
 
             let hash = *blake3::hash(content.as_bytes()).as_bytes();
             store.store_package(&hash, &file_refs).unwrap();
@@ -528,10 +521,8 @@ mod concurrent_tests {
                 let content = format!("thread {} content", i);
                 let path = format!("pkg{}/module.py", i);
                 let files = vec![(path.clone(), content.as_bytes().to_vec())];
-                let file_refs: Vec<(&str, &[u8])> = files
-                    .iter()
-                    .map(|(p, c)| (p.as_str(), c.as_slice()))
-                    .collect();
+                let file_refs: Vec<(&str, &[u8])> =
+                    files.iter().map(|(p, c)| (p.as_str(), c.as_slice())).collect();
 
                 let hash = *blake3::hash(content.as_bytes()).as_bytes();
                 store_clone.store_package(&hash, &file_refs).unwrap();

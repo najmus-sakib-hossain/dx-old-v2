@@ -116,11 +116,7 @@ pub async fn rmdir(path: impl AsRef<Path>, recursive: bool) -> NodeResult<()> {
 /// Append data to file.
 pub async fn append_file(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> NodeResult<()> {
     use tokio::io::AsyncWriteExt;
-    let mut file = async_fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .await?;
+    let mut file = async_fs::OpenOptions::new().create(true).append(true).open(path).await?;
     file.write_all(data.as_ref()).await?;
     Ok(())
 }
@@ -144,7 +140,7 @@ pub async fn symlink(target: impl AsRef<Path>, path: impl AsRef<Path>) -> NodeRe
 pub async fn symlink(target: impl AsRef<Path>, path: impl AsRef<Path>) -> NodeResult<()> {
     let target = target.as_ref();
     let path = path.as_ref();
-    
+
     // Check if target is a directory
     if async_fs::metadata(target).await.map(|m| m.is_dir()).unwrap_or(false) {
         async_fs::symlink_dir(target, path).await?;
@@ -182,10 +178,7 @@ pub async fn chmod(_path: impl AsRef<Path>, _mode: u32) -> NodeResult<()> {
 
 /// Truncate file to specified length.
 pub async fn truncate(path: impl AsRef<Path>, len: u64) -> NodeResult<()> {
-    let file = async_fs::OpenOptions::new()
-        .write(true)
-        .open(path)
-        .await?;
+    let file = async_fs::OpenOptions::new().write(true).open(path).await?;
     file.set_len(len).await?;
     Ok(())
 }
@@ -319,10 +312,7 @@ pub mod sync {
     /// Append to file synchronously.
     pub fn append_file_sync(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> NodeResult<()> {
         use std::io::Write;
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)?;
+        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
         file.write_all(data.as_ref())?;
         Ok(())
     }

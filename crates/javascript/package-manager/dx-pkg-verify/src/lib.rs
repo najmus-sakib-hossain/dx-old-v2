@@ -5,7 +5,7 @@
 //! - Ed25519 signature checks
 //! - Parallel batch verification
 
-use dx_pkg_core::{Result, hash::ContentHash};
+use dx_pkg_core::{hash::ContentHash, Result};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 

@@ -24,8 +24,9 @@ pub struct MockCall {
 }
 
 /// Simplified value representation for mocking
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum MockValue {
+    #[default]
     Undefined,
     Null,
     Boolean(bool),
@@ -45,12 +46,6 @@ impl MockValue {
             MockValue::String(s) => !s.is_empty(),
             MockValue::Array(_) | MockValue::Object(_) | MockValue::Function(_) => true,
         }
-    }
-}
-
-impl Default for MockValue {
-    fn default() -> Self {
-        MockValue::Undefined
     }
 }
 
@@ -79,7 +74,6 @@ pub struct MockFunction {
     /// Rejected value for async mocks (mockRejectedValue)
     rejected_value: Arc<RwLock<Option<MockValue>>>,
 }
-
 
 impl MockFunction {
     /// Create a new mock function
@@ -249,11 +243,7 @@ impl MockFunction {
 
     /// Check if the mock was called with specific arguments
     pub fn was_called_with(&self, expected_args: &[MockValue]) -> bool {
-        self.calls
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|call| call.args == expected_args)
+        self.calls.lock().unwrap().iter().any(|call| call.args == expected_args)
     }
 
     /// Check if the last call had specific arguments
@@ -303,7 +293,6 @@ impl std::fmt::Debug for MockFunction {
     }
 }
 
-
 /// Spy on an existing function/method
 /// Unlike MockFunction, a spy preserves the original implementation by default
 #[derive(Clone)]
@@ -340,7 +329,7 @@ impl Spy {
     pub fn call(&self, args: Vec<MockValue>) -> MockValue {
         // If call_through is enabled and we have an original, use it
         let should_call_through = *self.call_through.read().unwrap();
-        
+
         if should_call_through {
             if let Some(ref original) = *self.original_impl.read().unwrap() {
                 let result = original(&args);
@@ -422,7 +411,6 @@ impl Default for Spy {
     }
 }
 
-
 /// Module mock registry
 /// Tracks mocked modules and their mock implementations
 pub struct ModuleMockRegistry {
@@ -496,7 +484,6 @@ impl Default for ModuleMockRegistry {
         Self::new()
     }
 }
-
 
 /// Timer entry for fake timers
 #[derive(Debug, Clone)]
@@ -572,9 +559,9 @@ impl FakeTimers {
     pub fn set_timeout(&self, callback: MockFunction, delay: u64) -> u64 {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let callback_id = callback.id;
-        
+
         self.callbacks.lock().unwrap().insert(callback_id, callback);
-        
+
         let timer = FakeTimer {
             id,
             callback_id,
@@ -582,11 +569,11 @@ impl FakeTimers {
             interval: None,
             active: true,
         };
-        
+
         let mut timers = self.timers.lock().unwrap();
         timers.push(timer);
         timers.sort_by_key(|t| t.fire_at);
-        
+
         id
     }
 
@@ -594,9 +581,9 @@ impl FakeTimers {
     pub fn set_interval(&self, callback: MockFunction, interval: u64) -> u64 {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let callback_id = callback.id;
-        
+
         self.callbacks.lock().unwrap().insert(callback_id, callback);
-        
+
         let timer = FakeTimer {
             id,
             callback_id,
@@ -604,11 +591,11 @@ impl FakeTimers {
             interval: Some(interval),
             active: true,
         };
-        
+
         let mut timers = self.timers.lock().unwrap();
         timers.push(timer);
         timers.sort_by_key(|t| t.fire_at);
-        
+
         id
     }
 
@@ -629,30 +616,30 @@ impl FakeTimers {
     pub fn advance_timers_by_time(&self, ms: u64) -> Vec<u64> {
         let target_time = *self.current_time.read().unwrap() + ms;
         let mut fired_callbacks = Vec::new();
-        
+
         loop {
             let timers = self.timers.lock().unwrap();
-            
+
             // Find next timer to fire
             let next_timer = timers
                 .iter()
                 .filter(|t| t.active && t.fire_at <= target_time)
                 .min_by_key(|t| t.fire_at)
                 .cloned();
-            
+
             drop(timers);
-            
+
             match next_timer {
                 Some(timer) => {
                     // Advance time to timer fire time
                     *self.current_time.write().unwrap() = timer.fire_at;
-                    
+
                     // Execute callback
                     if let Some(callback) = self.callbacks.lock().unwrap().get(&timer.callback_id) {
                         callback.call(vec![]);
                         fired_callbacks.push(timer.callback_id);
                     }
-                    
+
                     // Handle interval rescheduling
                     let mut timers = self.timers.lock().unwrap();
                     if let Some(interval) = timer.interval {
@@ -668,7 +655,7 @@ impl FakeTimers {
                 None => break,
             }
         }
-        
+
         // Set final time
         *self.current_time.write().unwrap() = target_time;
         fired_callbacks
@@ -679,35 +666,31 @@ impl FakeTimers {
         let mut fired_callbacks = Vec::new();
         let mut iterations = 0;
         const MAX_ITERATIONS: usize = 100_000;
-        
+
         loop {
             iterations += 1;
             if iterations > MAX_ITERATIONS {
                 panic!("Exceeded maximum timer iterations - possible infinite loop");
             }
-            
+
             let timers = self.timers.lock().unwrap();
-            
+
             // Find next active timer
-            let next_timer = timers
-                .iter()
-                .filter(|t| t.active)
-                .min_by_key(|t| t.fire_at)
-                .cloned();
-            
+            let next_timer = timers.iter().filter(|t| t.active).min_by_key(|t| t.fire_at).cloned();
+
             drop(timers);
-            
+
             match next_timer {
                 Some(timer) => {
                     // Advance time
                     *self.current_time.write().unwrap() = timer.fire_at;
-                    
+
                     // Execute callback
                     if let Some(callback) = self.callbacks.lock().unwrap().get(&timer.callback_id) {
                         callback.call(vec![]);
                         fired_callbacks.push(timer.callback_id);
                     }
-                    
+
                     // Handle interval - for runAllTimers, we only run intervals once
                     let mut timers = self.timers.lock().unwrap();
                     timers.retain(|t| t.id != timer.id);
@@ -715,7 +698,7 @@ impl FakeTimers {
                 None => break,
             }
         }
-        
+
         fired_callbacks
     }
 
@@ -723,31 +706,32 @@ impl FakeTimers {
     pub fn run_only_pending_timers(&self) -> Vec<u64> {
         let mut fired_callbacks = Vec::new();
         let snapshot_time = *self.current_time.read().unwrap();
-        
+
         // Get all timers that were pending at snapshot time
-        let pending: Vec<_> = self.timers
+        let pending: Vec<_> = self
+            .timers
             .lock()
             .unwrap()
             .iter()
             .filter(|t| t.active && t.fire_at >= snapshot_time)
             .cloned()
             .collect();
-        
+
         for timer in pending {
             if timer.interval.is_some() {
                 continue; // Skip intervals
             }
-            
+
             *self.current_time.write().unwrap() = timer.fire_at;
-            
+
             if let Some(callback) = self.callbacks.lock().unwrap().get(&timer.callback_id) {
                 callback.call(vec![]);
                 fired_callbacks.push(timer.callback_id);
             }
-            
+
             self.timers.lock().unwrap().retain(|t| t.id != timer.id);
         }
-        
+
         fired_callbacks
     }
 
@@ -756,7 +740,7 @@ impl FakeTimers {
         let timers = self.timers.lock().unwrap();
         let next = timers.iter().filter(|t| t.active).min_by_key(|t| t.fire_at).cloned();
         drop(timers);
-        
+
         if let Some(timer) = next {
             let advance_by = timer.fire_at.saturating_sub(*self.current_time.read().unwrap());
             let fired = self.advance_timers_by_time(advance_by);
@@ -793,7 +777,6 @@ impl Default for FakeTimers {
         Self::new()
     }
 }
-
 
 /// Jest-compatible mock API
 /// Provides the familiar jest.fn(), jest.spyOn(), jest.mock() interface
@@ -944,15 +927,15 @@ mod tests {
     #[test]
     fn test_mock_function_basic() {
         let mock = MockFunction::new();
-        
+
         // Initially not called
         assert!(!mock.was_called());
         assert_eq!(mock.call_count(), 0);
-        
+
         // Call it
         let result = mock.call(vec![MockValue::Number(42.0)]);
         assert_eq!(result, MockValue::Undefined);
-        
+
         // Now it's been called
         assert!(mock.was_called());
         assert_eq!(mock.call_count(), 1);
@@ -963,7 +946,7 @@ mod tests {
     fn test_mock_return_value() {
         let mock = MockFunction::new();
         mock.mock_return_value(MockValue::String("hello".to_string()));
-        
+
         let result = mock.call(vec![]);
         assert_eq!(result, MockValue::String("hello".to_string()));
     }
@@ -974,7 +957,7 @@ mod tests {
         mock.mock_return_value(MockValue::String("default".to_string()));
         mock.mock_return_value_once(MockValue::String("first".to_string()));
         mock.mock_return_value_once(MockValue::String("second".to_string()));
-        
+
         assert_eq!(mock.call(vec![]), MockValue::String("first".to_string()));
         assert_eq!(mock.call(vec![]), MockValue::String("second".to_string()));
         assert_eq!(mock.call(vec![]), MockValue::String("default".to_string()));
@@ -991,7 +974,7 @@ mod tests {
                 MockValue::Undefined
             }
         });
-        
+
         let result = mock.call(vec![MockValue::Number(21.0)]);
         assert_eq!(result, MockValue::Number(42.0));
     }
@@ -1002,14 +985,14 @@ mod tests {
         mock.mock_return_value(MockValue::Boolean(true));
         mock.call(vec![]);
         mock.call(vec![]);
-        
+
         assert_eq!(mock.call_count(), 2);
-        
+
         // Clear only clears calls
         mock.mock_clear();
         assert_eq!(mock.call_count(), 0);
         assert_eq!(mock.call(vec![]), MockValue::Boolean(true)); // Return value preserved
-        
+
         // Reset clears everything
         mock.mock_reset();
         assert_eq!(mock.call_count(), 0);
@@ -1025,7 +1008,7 @@ mod tests {
                 MockValue::Undefined
             }
         });
-        
+
         // Spy calls through to original by default
         let result = spy.call(vec![MockValue::Number(5.0)]);
         assert_eq!(result, MockValue::Number(6.0));
@@ -1035,13 +1018,13 @@ mod tests {
     #[test]
     fn test_spy_mock_implementation() {
         let spy = Spy::with_original(|_| MockValue::String("original".to_string()));
-        
+
         // Override with mock implementation
         spy.mock_implementation(|_| MockValue::String("mocked".to_string()));
-        
+
         let result = spy.call(vec![]);
         assert_eq!(result, MockValue::String("mocked".to_string()));
-        
+
         // Restore original
         spy.mock_restore();
         let result = spy.call(vec![]);
@@ -1052,16 +1035,16 @@ mod tests {
     fn test_fake_timers_basic() {
         let timers = FakeTimers::new();
         timers.use_fake_timers();
-        
+
         let callback = MockFunction::new();
         timers.set_timeout(callback.clone(), 1000);
-        
+
         assert_eq!(callback.call_count(), 0);
-        
+
         // Advance by 500ms - not fired yet
         timers.advance_timers_by_time(500);
         assert_eq!(callback.call_count(), 0);
-        
+
         // Advance by another 500ms - now fired
         timers.advance_timers_by_time(500);
         assert_eq!(callback.call_count(), 1);
@@ -1071,10 +1054,10 @@ mod tests {
     fn test_fake_timers_interval() {
         let timers = FakeTimers::new();
         timers.use_fake_timers();
-        
+
         let callback = MockFunction::new();
         timers.set_interval(callback.clone(), 100);
-        
+
         // Advance by 350ms - should fire 3 times
         timers.advance_timers_by_time(350);
         assert_eq!(callback.call_count(), 3);
@@ -1084,14 +1067,14 @@ mod tests {
     fn test_fake_timers_clear() {
         let timers = FakeTimers::new();
         timers.use_fake_timers();
-        
+
         let callback = MockFunction::new();
         let id = timers.set_timeout(callback.clone(), 1000);
-        
+
         // Clear before it fires
         timers.clear_timeout(id);
         timers.advance_timers_by_time(2000);
-        
+
         assert_eq!(callback.call_count(), 0);
     }
 
@@ -1099,17 +1082,17 @@ mod tests {
     fn test_fake_timers_run_all() {
         let timers = FakeTimers::new();
         timers.use_fake_timers();
-        
+
         let cb1 = MockFunction::new();
         let cb2 = MockFunction::new();
         let cb3 = MockFunction::new();
-        
+
         timers.set_timeout(cb1.clone(), 100);
         timers.set_timeout(cb2.clone(), 200);
         timers.set_timeout(cb3.clone(), 300);
-        
+
         timers.run_all_timers();
-        
+
         assert_eq!(cb1.call_count(), 1);
         assert_eq!(cb2.call_count(), 1);
         assert_eq!(cb3.call_count(), 1);
@@ -1119,14 +1102,14 @@ mod tests {
     #[test]
     fn test_jest_api() {
         let jest = Jest::new();
-        
+
         // Create mock
         let mock = jest.fn_mock();
         mock.mock_return_value(MockValue::Number(42.0));
-        
+
         assert_eq!(mock.call(vec![]), MockValue::Number(42.0));
         assert!(mock.was_called());
-        
+
         // Clear all
         jest.clear_all_mocks();
         assert!(!mock.was_called());
@@ -1135,24 +1118,23 @@ mod tests {
     #[test]
     fn test_module_mock_registry() {
         let registry = ModuleMockRegistry::new();
-        
+
         let mut exports = HashMap::new();
         exports.insert("default".to_string(), MockFunction::new());
         exports.insert("helper".to_string(), MockFunction::new());
-        
+
         registry.mock_module("./utils", exports);
-        
+
         assert!(registry.is_mocked("./utils"));
         assert!(!registry.is_mocked("./other"));
-        
+
         let mock = registry.get_mock("./utils", "default");
         assert!(mock.is_some());
-        
+
         registry.unmock("./utils");
         assert!(!registry.is_mocked("./utils"));
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {

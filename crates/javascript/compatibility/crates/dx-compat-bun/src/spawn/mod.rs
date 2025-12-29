@@ -63,9 +63,7 @@ impl SpawnOptions {
 
     /// Set environment variable.
     pub fn env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
-        self.env
-            .get_or_insert_with(HashMap::new)
-            .insert(key.into(), value.into());
+        self.env.get_or_insert_with(HashMap::new).insert(key.into(), value.into());
         self
     }
 
@@ -215,7 +213,6 @@ impl Subprocess {
     }
 }
 
-
 /// Exit status from a subprocess.
 #[derive(Debug, Clone)]
 pub struct ExitStatus {
@@ -301,9 +298,7 @@ pub async fn spawn(cmd: &[&str], options: Option<SpawnOptions>) -> BunResult<Sub
     command.stdout(options.stdout);
     command.stderr(options.stderr);
 
-    let mut child = command
-        .spawn()
-        .map_err(|e| BunError::Spawn(format!("Spawn failed: {}", e)))?;
+    let mut child = command.spawn().map_err(|e| BunError::Spawn(format!("Spawn failed: {}", e)))?;
 
     let pid = child.id().unwrap_or(0);
     let stdin = child.stdin.take();
@@ -359,9 +354,7 @@ pub fn spawn_sync(cmd: &[&str], options: Option<SpawnOptions>) -> BunResult<Sync
     command.stdout(Stdio::piped());
     command.stderr(Stdio::piped());
 
-    let output = command
-        .output()
-        .map_err(|e| BunError::Spawn(format!("Spawn failed: {}", e)))?;
+    let output = command.output().map_err(|e| BunError::Spawn(format!("Spawn failed: {}", e)))?;
 
     Ok(SyncSubprocess {
         status: ExitStatus {

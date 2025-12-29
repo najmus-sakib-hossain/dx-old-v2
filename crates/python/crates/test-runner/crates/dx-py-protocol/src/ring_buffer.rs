@@ -55,22 +55,18 @@ impl RingBuffer {
     /// Write data to the buffer
     pub fn write(&mut self, data: &[u8]) -> Result<(), ProtocolError> {
         if data.len() > self.free_space() {
-            return Err(ProtocolError::SharedMemoryError(
-                "Ring buffer full".to_string(),
-            ));
+            return Err(ProtocolError::SharedMemoryError("Ring buffer full".to_string()));
         }
 
         let write_pos = self.write_pos.load(Ordering::Acquire);
-        
+
         for (i, &byte) in data.iter().enumerate() {
             let pos = (write_pos + i) % self.capacity;
             self.data[pos] = byte;
         }
 
-        self.write_pos.store(
-            (write_pos + data.len()) % self.capacity,
-            Ordering::Release,
-        );
+        self.write_pos
+            .store((write_pos + data.len()) % self.capacity, Ordering::Release);
 
         Ok(())
     }
@@ -91,10 +87,7 @@ impl RingBuffer {
             result.push(self.data[pos]);
         }
 
-        self.read_pos.store(
-            (read_pos + len) % self.capacity,
-            Ordering::Release,
-        );
+        self.read_pos.store((read_pos + len) % self.capacity, Ordering::Release);
 
         Ok(result)
     }

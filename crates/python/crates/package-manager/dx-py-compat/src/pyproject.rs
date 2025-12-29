@@ -65,10 +65,7 @@ impl PyProjectToml {
 
     /// Get dependencies
     pub fn dependencies(&self) -> &[String] {
-        self.project
-            .as_ref()
-            .and_then(|p| p.dependencies.as_deref())
-            .unwrap_or(&[])
+        self.project.as_ref().and_then(|p| p.dependencies.as_deref()).unwrap_or(&[])
     }
 
     /// Get optional dependencies for a group
@@ -141,7 +138,10 @@ pub enum LicenseField {
     /// Simple text license
     Text(String),
     /// Table with file or text
-    Table { file: Option<String>, text: Option<String> },
+    Table {
+        file: Option<String>,
+        text: Option<String>,
+    },
 }
 
 /// Author/maintainer information
@@ -216,7 +216,6 @@ pub struct BuildSystem {
     #[serde(default, rename = "backend-path")]
     pub backend_path: Option<Vec<String>>,
 }
-
 
 /// Binary header for pyproject.dx format
 #[repr(C, packed)]
@@ -334,24 +333,31 @@ pub fn convert_from_binary(binary: &[u8]) -> Result<PyProjectToml> {
     // Parse sections
     let project = if project_size > 0 {
         let project_bytes = &binary[project_offset..project_offset + project_size];
-        Some(serde_json::from_slice(project_bytes)
-            .map_err(|e| Error::Cache(format!("Failed to parse project: {}", e)))?)
+        Some(
+            serde_json::from_slice(project_bytes)
+                .map_err(|e| Error::Cache(format!("Failed to parse project: {}", e)))?,
+        )
     } else {
         None
     };
 
     let tool = if tool_size > 0 {
         let tool_bytes = &binary[tool_offset..tool_offset + tool_size];
-        Some(serde_json::from_slice(tool_bytes)
-            .map_err(|e| Error::Cache(format!("Failed to parse tool: {}", e)))?)
+        Some(
+            serde_json::from_slice(tool_bytes)
+                .map_err(|e| Error::Cache(format!("Failed to parse tool: {}", e)))?,
+        )
     } else {
         None
     };
 
     let build_system = if build_system_size > 0 {
-        let build_system_bytes = &binary[build_system_offset..build_system_offset + build_system_size];
-        Some(serde_json::from_slice(build_system_bytes)
-            .map_err(|e| Error::Cache(format!("Failed to parse build-system: {}", e)))?)
+        let build_system_bytes =
+            &binary[build_system_offset..build_system_offset + build_system_size];
+        Some(
+            serde_json::from_slice(build_system_bytes)
+                .map_err(|e| Error::Cache(format!("Failed to parse build-system: {}", e)))?,
+        )
     } else {
         None
     };
@@ -443,13 +449,13 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 "#;
         let original = PyProjectToml::parse(toml).unwrap();
-        
+
         // Convert to binary
         let binary = convert_to_binary(&original).unwrap();
-        
+
         // Convert back
         let restored = convert_from_binary(&binary).unwrap();
-        
+
         // Compare
         assert_eq!(original.name(), restored.name());
         assert_eq!(original.version(), restored.version());

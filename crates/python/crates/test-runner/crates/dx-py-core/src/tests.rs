@@ -14,10 +14,7 @@ fn arb_fixture_id() -> impl Strategy<Value = FixtureId> {
 }
 
 fn arb_marker() -> impl Strategy<Value = Marker> {
-    (
-        "[a-z_][a-z0-9_]{0,20}",
-        prop::collection::vec("[a-zA-Z0-9_]+", 0..5),
-    )
+    ("[a-z_][a-z0-9_]{0,20}", prop::collection::vec("[a-zA-Z0-9_]+", 0..5))
         .prop_map(|(name, args)| Marker::with_args(name, args))
 }
 
@@ -68,16 +65,14 @@ fn arb_test_result() -> impl Strategy<Value = TestResult> {
         prop::option::of("[a-zA-Z0-9 \n]{0,200}"),
         arb_assertion_stats(),
     )
-        .prop_map(|(id, status, dur_us, stdout, stderr, tb, assertions)| {
-            TestResult {
-                test_id: id,
-                status,
-                duration: Duration::from_micros(dur_us),
-                stdout,
-                stderr,
-                traceback: tb,
-                assertions,
-            }
+        .prop_map(|(id, status, dur_us, stdout, stderr, tb, assertions)| TestResult {
+            test_id: id,
+            status,
+            duration: Duration::from_micros(dur_us),
+            stdout,
+            stderr,
+            traceback: tb,
+            assertions,
         })
 }
 
@@ -130,25 +125,36 @@ fn test_case_full_name_without_class() {
 
 #[test]
 fn test_case_full_name_with_class() {
-    let tc = TestCase::new("test_example", "test_file.py", 10)
-        .with_class("TestClass");
+    let tc = TestCase::new("test_example", "test_file.py", 10).with_class("TestClass");
     assert_eq!(tc.full_name(), "TestClass::test_example");
 }
 
 #[test]
 fn test_status_is_success() {
     assert!(TestStatus::Pass.is_success());
-    assert!(TestStatus::Skip { reason: "skipped".into() }.is_success());
+    assert!(TestStatus::Skip {
+        reason: "skipped".into()
+    }
+    .is_success());
     assert!(!TestStatus::Fail.is_success());
-    assert!(!TestStatus::Error { message: "error".into() }.is_success());
+    assert!(!TestStatus::Error {
+        message: "error".into()
+    }
+    .is_success());
 }
 
 #[test]
 fn test_status_is_failure() {
     assert!(!TestStatus::Pass.is_failure());
-    assert!(!TestStatus::Skip { reason: "skipped".into() }.is_failure());
+    assert!(!TestStatus::Skip {
+        reason: "skipped".into()
+    }
+    .is_failure());
     assert!(TestStatus::Fail.is_failure());
-    assert!(TestStatus::Error { message: "error".into() }.is_failure());
+    assert!(TestStatus::Error {
+        message: "error".into()
+    }
+    .is_failure());
 }
 
 #[test]

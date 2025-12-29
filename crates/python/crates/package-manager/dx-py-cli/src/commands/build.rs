@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use dx_py_package_manager::BuildFrontend;
 use dx_py_core::Result;
+use dx_py_package_manager::BuildFrontend;
 
 /// Run the build command
 pub fn run(output: &str, wheel_only: bool, sdist_only: bool) -> Result<()> {
@@ -14,15 +14,15 @@ pub fn run(output: &str, wheel_only: bool, sdist_only: bool) -> Result<()> {
 
     let build_frontend = BuildFrontend::new(&project_dir)?;
 
-    let name = build_frontend.name().ok_or_else(|| {
-        dx_py_core::Error::Cache("No project name in pyproject.toml".to_string())
-    })?;
+    let name = build_frontend
+        .name()
+        .ok_or_else(|| dx_py_core::Error::Cache("No project name in pyproject.toml".to_string()))?;
 
     let version = build_frontend.version().unwrap_or("0.0.0");
 
     println!("Building {} v{}...", name, version);
     println!("  Build backend: {}", build_frontend.build_backend());
-    
+
     let requires = build_frontend.build_requires();
     if !requires.is_empty() {
         println!("  Build requires: {}", requires.join(", "));
@@ -73,7 +73,7 @@ pub fn run(output: &str, wheel_only: bool, sdist_only: bool) -> Result<()> {
 
     println!("\nBuild complete!");
     println!("Output directory: {}", output_dir.display());
-    
+
     if !built_files.is_empty() {
         println!("\nBuilt files:");
         for file in &built_files {
@@ -86,12 +86,16 @@ pub fn run(output: &str, wheel_only: bool, sdist_only: bool) -> Result<()> {
                 } else {
                     format!("{} bytes", size)
                 };
-                println!("  {} ({})", file.file_name().unwrap_or_default().to_string_lossy(), size_str);
+                println!(
+                    "  {} ({})",
+                    file.file_name().unwrap_or_default().to_string_lossy(),
+                    size_str
+                );
             } else {
                 println!("  {}", file.display());
             }
         }
-        
+
         println!("\nTo publish:");
         let files_arg = built_files
             .iter()

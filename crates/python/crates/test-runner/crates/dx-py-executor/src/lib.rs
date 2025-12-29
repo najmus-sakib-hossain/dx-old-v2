@@ -3,8 +3,8 @@
 //! This crate implements a work-stealing executor that distributes
 //! tests across workers with dynamic load balancing and real Python execution.
 
-pub use dx_py_core::{ExecutionError, TestCase, TestResult, TestId, TestStatus, AssertionStats};
-pub use dx_py_daemon::{DaemonPool, DaemonConfig, DaemonError};
+pub use dx_py_core::{AssertionStats, ExecutionError, TestCase, TestId, TestResult, TestStatus};
+pub use dx_py_daemon::{DaemonConfig, DaemonError, DaemonPool};
 
 use crossbeam::deque::{Injector, Stealer, Worker};
 use std::collections::HashMap;
@@ -137,7 +137,10 @@ impl WorkStealingExecutor {
                 loop {
                     match self.global_queue.steal() {
                         crossbeam::deque::Steal::Success(test) => {
-                            results.push(TestResult::error(test.id, format!("Daemon pool creation failed: {}", e)));
+                            results.push(TestResult::error(
+                                test.id,
+                                format!("Daemon pool creation failed: {}", e),
+                            ));
                         }
                         crossbeam::deque::Steal::Empty => break,
                         crossbeam::deque::Steal::Retry => continue,
@@ -148,13 +151,9 @@ impl WorkStealingExecutor {
         };
 
         // Create per-worker local queues
-        let workers: Vec<Worker<TestCase>> = (0..num_workers)
-            .map(|_| Worker::new_fifo())
-            .collect();
+        let workers: Vec<Worker<TestCase>> = (0..num_workers).map(|_| Worker::new_fifo()).collect();
 
-        let stealers: Vec<Stealer<TestCase>> = workers.iter()
-            .map(|w| w.stealer())
-            .collect();
+        let stealers: Vec<Stealer<TestCase>> = workers.iter().map(|w| w.stealer()).collect();
 
         let stealers = Arc::new(stealers);
 
@@ -273,13 +272,13 @@ fn worker_loop(
             Some(test) => {
                 // Execute the test using the daemon pool
                 let result = execute_test_with_daemon(&daemon_pool, &test, id, timeout);
-                
+
                 let test_id = result.test_id;
                 {
                     let mut results = results.lock().unwrap();
                     results.insert(test_id, result);
                 }
-                
+
                 pending.fetch_sub(1, Ordering::Release);
                 completed.fetch_add(1, Ordering::Release);
             }
@@ -360,9 +359,7 @@ fn execute_test_with_daemon(
                 assertions: AssertionStats::default(),
             }
         }
-        Err(e) => {
-            TestResult::error(test.id, format!("Execution error: {}", e))
-        }
+        Err(e) => TestResult::error(test.id, format!("Execution error: {}", e)),
     };
 
     // Release the worker back to the pool

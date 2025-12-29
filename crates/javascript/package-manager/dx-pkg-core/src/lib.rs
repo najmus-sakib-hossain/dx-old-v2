@@ -36,10 +36,10 @@ pub mod platform;
 pub mod version;
 
 pub use error::{Error, Result};
-pub use hash::{ContentHash, xxhash64, xxhash128};
+pub use hash::{xxhash128, xxhash64, ContentHash};
 pub use headers::{DxlHeader, DxpHeader, DxrpRequestHeader, DxrpResponseHeader};
-pub use platform::{normalize_path, to_unix_path, is_safe_path, create_symlink, create_junction};
-pub use version::{Version, VersionConstraint, decode_version, encode_version};
+pub use platform::{create_junction, create_symlink, is_safe_path, normalize_path, to_unix_path};
+pub use version::{decode_version, encode_version, Version, VersionConstraint};
 
 /// Magic numbers for binary format identification
 pub const DXP_MAGIC: &[u8; 4] = b"DXP\0";

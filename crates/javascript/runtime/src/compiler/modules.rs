@@ -84,8 +84,7 @@ impl PackageJson {
 
     /// Read package.json from file
     pub fn read(path: &Path) -> DxResult<Self> {
-        let content =
-            std::fs::read_to_string(path).map_err(|e| DxError::IoError(e.to_string()))?;
+        let content = std::fs::read_to_string(path).map_err(|e| DxError::IoError(e.to_string()))?;
         Self::parse(&content)
     }
 
@@ -127,7 +126,12 @@ impl PackageJson {
     }
 
     /// Resolve exports field according to Node.js algorithm
-    fn resolve_exports(&self, exports: &ExportsField, subpath: &str, is_esm: bool) -> Option<String> {
+    fn resolve_exports(
+        &self,
+        exports: &ExportsField,
+        subpath: &str,
+        is_esm: bool,
+    ) -> Option<String> {
         match exports {
             ExportsField::String(s) => {
                 if subpath == "." || subpath.is_empty() {
@@ -287,10 +291,7 @@ impl ModuleResolver {
 
         // Regular packages
         if let Some(slash_pos) = specifier.find('/') {
-            (
-                specifier[..slash_pos].to_string(),
-                format!("./{}", &specifier[slash_pos + 1..]),
-            )
+            (specifier[..slash_pos].to_string(), format!("./{}", &specifier[slash_pos + 1..]))
         } else {
             (specifier.to_string(), ".".to_string())
         }
@@ -369,9 +370,23 @@ impl ModuleResolver {
         // Try index files
         if path.is_dir() {
             let index_files = if is_esm {
-                &["index.mjs", "index.mts", "index.js", "index.ts", "index.tsx", "index.jsx"][..]
+                &[
+                    "index.mjs",
+                    "index.mts",
+                    "index.js",
+                    "index.ts",
+                    "index.tsx",
+                    "index.jsx",
+                ][..]
             } else {
-                &["index.js", "index.ts", "index.tsx", "index.jsx", "index.mjs", "index.mts"][..]
+                &[
+                    "index.js",
+                    "index.ts",
+                    "index.tsx",
+                    "index.jsx",
+                    "index.mjs",
+                    "index.mts",
+                ][..]
             };
 
             for index in index_files {
@@ -459,9 +474,7 @@ impl ModuleResolver {
                     .map(|imp| imp.specifier)
                     .collect()
             }
-            ModuleType::CommonJS => {
-                CommonJSParser::extract_requires(&content)
-            }
+            ModuleType::CommonJS => CommonJSParser::extract_requires(&content),
             ModuleType::JSON | ModuleType::WASM => Vec::new(),
         };
 
@@ -469,9 +482,12 @@ impl ModuleResolver {
         let export_statements = match module_type {
             ModuleType::ESModule => ESModuleParser::extract_exports(&content),
             ModuleType::CommonJS => Vec::new(), // CommonJS exports are dynamic
-            ModuleType::JSON | ModuleType::WASM => vec![ExportStatement { name: "default".to_string(), is_default: true }],
+            ModuleType::JSON | ModuleType::WASM => vec![ExportStatement {
+                name: "default".to_string(),
+                is_default: true,
+            }],
         };
-        
+
         let mut exports = HashMap::new();
         for (i, export) in export_statements.iter().enumerate() {
             exports.insert(export.name.clone(), i);
@@ -497,14 +513,14 @@ impl ESModuleParser {
         let allocator = oxc_allocator::Allocator::default();
         let source_type = oxc_span::SourceType::default().with_module(true);
         let parsed = oxc_parser::Parser::new(&allocator, source, source_type).parse();
-        
+
         if !parsed.errors.is_empty() {
             // Fall back to simple parsing on error
             return Self::extract_imports_simple(source);
         }
-        
+
         let mut imports = Vec::new();
-        
+
         for stmt in &parsed.program.body {
             match stmt {
                 oxc_ast::ast::Statement::ImportDeclaration(import_decl) => {
@@ -514,14 +530,16 @@ impl ESModuleParser {
                     // Strip trailing quote if present (OXC bug workaround)
                     let specifier = {
                         let bytes = raw_value.as_bytes();
-                        if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
-                            String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                        if !bytes.is_empty()
+                            && (bytes[bytes.len() - 1] == b'\'' || bytes[bytes.len() - 1] == b'"')
+                        {
+                            String::from_utf8_lossy(&bytes[..bytes.len() - 1]).to_string()
                         } else {
                             raw_value.to_string()
                         }
                     };
                     let mut import_names = Vec::new();
-                    
+
                     // Collect imported names
                     if let Some(specifiers) = &import_decl.specifiers {
                         for spec in specifiers {
@@ -538,7 +556,7 @@ impl ESModuleParser {
                             }
                         }
                     }
-                    
+
                     imports.push(ImportStatement {
                         specifier,
                         imports: import_names,
@@ -551,18 +569,21 @@ impl ESModuleParser {
                         let raw_value = source.value.as_str();
                         let specifier = {
                             let bytes = raw_value.as_bytes();
-                            if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
-                                String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                            if !bytes.is_empty()
+                                && (bytes[bytes.len() - 1] == b'\''
+                                    || bytes[bytes.len() - 1] == b'"')
+                            {
+                                String::from_utf8_lossy(&bytes[..bytes.len() - 1]).to_string()
                             } else {
                                 raw_value.to_string()
                             }
                         };
                         let mut import_names = Vec::new();
-                        
+
                         for spec in &export_decl.specifiers {
                             import_names.push(spec.local.name().to_string());
                         }
-                        
+
                         imports.push(ImportStatement {
                             specifier,
                             imports: import_names,
@@ -575,8 +596,10 @@ impl ESModuleParser {
                     let raw_value = export_all.source.value.as_str();
                     let specifier = {
                         let bytes = raw_value.as_bytes();
-                        if !bytes.is_empty() && (bytes[bytes.len()-1] == b'\'' || bytes[bytes.len()-1] == b'"') {
-                            String::from_utf8_lossy(&bytes[..bytes.len()-1]).to_string()
+                        if !bytes.is_empty()
+                            && (bytes[bytes.len() - 1] == b'\'' || bytes[bytes.len() - 1] == b'"')
+                        {
+                            String::from_utf8_lossy(&bytes[..bytes.len() - 1]).to_string()
                         } else {
                             raw_value.to_string()
                         }
@@ -590,10 +613,10 @@ impl ESModuleParser {
                 _ => {}
             }
         }
-        
+
         imports
     }
-    
+
     /// Simple fallback import extraction (for when AST parsing fails)
     fn extract_imports_simple(source: &str) -> Vec<ImportStatement> {
         let mut imports = Vec::new();
@@ -625,14 +648,14 @@ impl ESModuleParser {
         let allocator = oxc_allocator::Allocator::default();
         let source_type = oxc_span::SourceType::default().with_module(true);
         let parsed = oxc_parser::Parser::new(&allocator, source, source_type).parse();
-        
+
         if !parsed.errors.is_empty() {
             // Fall back to simple parsing on error
             return Self::extract_exports_simple(source);
         }
-        
+
         let mut exports = Vec::new();
-        
+
         for stmt in &parsed.program.body {
             match stmt {
                 oxc_ast::ast::Statement::ExportDefaultDeclaration(_) => {
@@ -647,7 +670,10 @@ impl ESModuleParser {
                         match decl {
                             oxc_ast::ast::Declaration::VariableDeclaration(var_decl) => {
                                 for declarator in &var_decl.declarations {
-                                    if let oxc_ast::ast::BindingPatternKind::BindingIdentifier(ident) = &declarator.id.kind {
+                                    if let oxc_ast::ast::BindingPatternKind::BindingIdentifier(
+                                        ident,
+                                    ) = &declarator.id.kind
+                                    {
                                         exports.push(ExportStatement {
                                             name: ident.name.to_string(),
                                             is_default: false,
@@ -674,7 +700,7 @@ impl ESModuleParser {
                             _ => {}
                         }
                     }
-                    
+
                     // Named exports from specifiers
                     for spec in &export_decl.specifiers {
                         exports.push(ExportStatement {
@@ -695,10 +721,10 @@ impl ESModuleParser {
                 _ => {}
             }
         }
-        
+
         exports
     }
-    
+
     /// Simple fallback export extraction
     fn extract_exports_simple(source: &str) -> Vec<ExportStatement> {
         let mut exports = Vec::new();
@@ -786,7 +812,7 @@ impl CommonJSModule {
     pub fn new(filename: PathBuf) -> Self {
         let dirname = filename.parent().unwrap_or(Path::new(".")).to_path_buf();
         let id = filename.to_string_lossy().to_string();
-        
+
         // Build module search paths
         let mut paths = Vec::new();
         let mut current = dirname.clone();
@@ -798,7 +824,7 @@ impl CommonJSModule {
                 break;
             }
         }
-        
+
         Self {
             id,
             filename,
@@ -907,12 +933,13 @@ impl CommonJSRequire {
     pub fn require(&mut self, specifier: &str, from: &Path) -> DxResult<&CommonJSModule> {
         // Resolve the module path
         let resolved = self.resolver.resolve(specifier, from)?;
-        
+
         // Check cache first
         if self.cache.contains(&resolved) {
-            return self.cache.get(&resolved).ok_or_else(|| {
-                DxError::ModuleNotFound(resolved.display().to_string())
-            });
+            return self
+                .cache
+                .get(&resolved)
+                .ok_or_else(|| DxError::ModuleNotFound(resolved.display().to_string()));
         }
 
         // Check for circular dependency
@@ -940,9 +967,9 @@ impl CommonJSRequire {
         self.module_stack.pop();
 
         // Return the loaded module
-        self.cache.get(&resolved).ok_or_else(|| {
-            DxError::ModuleNotFound(resolved.display().to_string())
-        })
+        self.cache
+            .get(&resolved)
+            .ok_or_else(|| DxError::ModuleNotFound(resolved.display().to_string()))
     }
 
     /// Load a module from disk
@@ -970,7 +997,7 @@ impl CommonJSRequire {
                     // Recursively load dependency
                     let _ = self.require(&req, path);
                 }
-                
+
                 // Add as child
                 if let Some(module) = self.cache.get_mut(path) {
                     module.add_child(dep_path.to_string_lossy().to_string());
@@ -1015,18 +1042,18 @@ impl ModuleInterop {
     /// Returns the module's exports as a namespace object
     pub fn import_cjs_from_esm(cjs_module: &CommonJSModule) -> HashMap<String, usize> {
         let mut namespace = HashMap::new();
-        
+
         // Copy all exports
         for (name, &value) in cjs_module.get_exports() {
             namespace.insert(name.clone(), value);
         }
-        
+
         // If there's no default export, create one from module.exports
         if !namespace.contains_key("default") {
             // In real implementation, this would be the module.exports value
             // For now, we just note that default should be the exports object
         }
-        
+
         namespace
     }
 
@@ -1218,7 +1245,7 @@ impl ModuleGraph {
             }
 
             in_stack.insert(id);
-            
+
             if let Some(node) = graph.get(id) {
                 for &dep_id in &node.dependencies {
                     visit(graph, dep_id, visited, in_stack, result)?;
@@ -1338,10 +1365,10 @@ impl ModuleLoader {
         let module_type = self.detect_module_type(&resolved)?;
         let entry_id = self.graph.add_module(resolved.clone(), module_type);
         self.graph.set_entry_point(entry_id);
-        
+
         // Load the module and its dependencies
         self.load_module(entry_id)?;
-        
+
         Ok(entry_id)
     }
 
@@ -1349,9 +1376,10 @@ impl ModuleLoader {
     fn load_module(&mut self, id: usize) -> DxResult<()> {
         // Get module info
         let (path, module_type) = {
-            let node = self.graph.get(id).ok_or_else(|| {
-                DxError::ModuleNotFound(format!("Module {} not found", id))
-            })?;
+            let node = self
+                .graph
+                .get(id)
+                .ok_or_else(|| DxError::ModuleNotFound(format!("Module {} not found", id)))?;
             if node.status != ModuleStatus::Unlinked {
                 return Ok(()); // Already loaded
             }
@@ -1414,7 +1442,7 @@ impl ModuleLoader {
             if import.is_type_only {
                 continue; // Skip type-only imports
             }
-            
+
             let resolved = self.resolver.resolve(&import.specifier, &path)?;
             let dep_type = self.detect_module_type(&resolved)?;
             let dep_id = self.graph.add_module(resolved, dep_type);
@@ -1440,7 +1468,7 @@ impl ModuleLoader {
     /// Detect module type from file path
     fn detect_module_type(&self, path: &Path) -> DxResult<ModuleType> {
         let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
-        
+
         match ext {
             "json" => Ok(ModuleType::JSON),
             "wasm" => Ok(ModuleType::WASM),
@@ -1458,7 +1486,7 @@ impl ModuleLoader {
                         }
                     }
                 }
-                
+
                 // Default to ESModule for .js/.ts files
                 Ok(ModuleType::ESModule)
             }
@@ -1494,26 +1522,27 @@ impl ModuleLoader {
     /// Link all modules (resolve export bindings)
     pub fn link(&mut self) -> DxResult<()> {
         let order = self.evaluation_order()?;
-        
+
         for &id in &order {
             self.link_module(id)?;
         }
-        
+
         Ok(())
     }
 
     /// Link a single module's exports
     fn link_module(&mut self, id: usize) -> DxResult<()> {
         let (exports, imports, dependencies) = {
-            let node = self.graph.get(id).ok_or_else(|| {
-                DxError::ModuleNotFound(format!("Module {} not found", id))
-            })?;
+            let node = self
+                .graph
+                .get(id)
+                .ok_or_else(|| DxError::ModuleNotFound(format!("Module {} not found", id)))?;
             (node.exports.clone(), node.imports.clone(), node.dependencies.clone())
         };
 
         // Build export bindings
         let mut export_bindings = HashMap::new();
-        
+
         // Direct exports
         for export in &exports {
             export_bindings.insert(export.name.clone(), (id, export.name.clone()));
@@ -1523,7 +1552,7 @@ impl ModuleLoader {
         for (i, import) in imports.iter().enumerate() {
             if i < dependencies.len() {
                 let dep_id = dependencies[i];
-                
+
                 // Check for re-exports (export { x } from 'y' or export * from 'y')
                 for name in &import.imports {
                     if name == "*" {
@@ -1556,11 +1585,11 @@ impl ModuleLoader {
         let resolved = self.resolver.resolve(specifier, from)?;
         let module_type = self.detect_module_type(&resolved)?;
         let id = self.graph.add_module(resolved, module_type);
-        
+
         // Load if not already loaded
         self.load_module(id)?;
         self.link_module(id)?;
-        
+
         Ok(id)
     }
 
@@ -1624,13 +1653,13 @@ impl DynamicImportHandler {
     /// Process pending imports
     pub fn process_pending(&mut self) -> Vec<(usize, Result<usize, String>)> {
         let mut results = Vec::new();
-        
+
         while let Some(import) = self.pending.pop_front() {
             let result = {
                 let mut loader = self.loader.write().unwrap();
                 loader.resolve_dynamic_import(&import.specifier, &import.referrer)
             };
-            
+
             match result {
                 Ok(module_id) => {
                     results.push((import.promise_id, Ok(module_id)));
@@ -1640,7 +1669,7 @@ impl DynamicImportHandler {
                 }
             }
         }
-        
+
         results
     }
 
@@ -1663,10 +1692,10 @@ mod tests {
         let mut graph = ModuleGraph::new();
         let id1 = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
         let id2 = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
-        
+
         assert_eq!(id1, 0);
         assert_eq!(id2, 1);
-        
+
         // Adding same path returns same ID
         let id1_again = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
         assert_eq!(id1_again, id1);
@@ -1678,11 +1707,11 @@ mod tests {
         let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
         let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
         let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
-        
+
         // a -> b -> c
         graph.add_dependency(a, b);
         graph.add_dependency(b, c);
-        
+
         assert_eq!(graph.get(a).unwrap().dependencies, vec![b]);
         assert_eq!(graph.get(b).unwrap().dependencies, vec![c]);
         assert_eq!(graph.get(b).unwrap().dependents, vec![a]);
@@ -1695,19 +1724,19 @@ mod tests {
         let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
         let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
         let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
-        
+
         // a -> b -> c (a depends on b, b depends on c)
         graph.add_dependency(a, b);
         graph.add_dependency(b, c);
         graph.set_entry_point(a);
-        
+
         let order = graph.topological_order().unwrap();
-        
+
         // c should come before b, b before a
         let c_pos = order.iter().position(|&x| x == c).unwrap();
         let b_pos = order.iter().position(|&x| x == b).unwrap();
         let a_pos = order.iter().position(|&x| x == a).unwrap();
-        
+
         assert!(c_pos < b_pos);
         assert!(b_pos < a_pos);
     }
@@ -1718,12 +1747,12 @@ mod tests {
         let a = graph.add_module(PathBuf::from("a.js"), ModuleType::ESModule);
         let b = graph.add_module(PathBuf::from("b.js"), ModuleType::ESModule);
         let c = graph.add_module(PathBuf::from("c.js"), ModuleType::ESModule);
-        
+
         // a -> b -> c -> a (cycle)
         graph.add_dependency(a, b);
         graph.add_dependency(b, c);
         graph.add_dependency(c, a);
-        
+
         let cycles = graph.find_cycles();
         assert!(!cycles.is_empty());
     }
@@ -1744,15 +1773,15 @@ mod tests {
                 "./utils": "./utils.js"
             }
         }"#;
-        
+
         let pkg = PackageJson::parse(json).unwrap();
         assert_eq!(pkg.name, Some("test-package".to_string()));
         assert!(pkg.is_esm());
-        
+
         // Test exports resolution
         let entry = pkg.resolve_entry(".", true);
         assert_eq!(entry, Some("./index.mjs".to_string()));
-        
+
         let entry_cjs = pkg.resolve_entry(".", false);
         assert_eq!(entry_cjs, Some("./index.cjs".to_string()));
     }
@@ -1765,9 +1794,9 @@ mod tests {
             import * as ns from './namespace.js';
             import type { Type } from './types.ts';
         "#;
-        
+
         let imports = ESModuleParser::extract_imports(source);
-        
+
         assert_eq!(imports.len(), 4);
         assert_eq!(imports[0].specifier, "./utils.js");
         assert_eq!(imports[1].specifier, "lodash");
@@ -1784,9 +1813,9 @@ mod tests {
             export default function() {}
             export { x, y } from './other.js';
         "#;
-        
+
         let exports = ESModuleParser::extract_exports(source);
-        
+
         // Should have: foo, bar, Baz, default, x, y
         assert!(exports.iter().any(|e| e.name == "foo"));
         assert!(exports.iter().any(|e| e.name == "bar"));
@@ -1801,9 +1830,9 @@ mod tests {
             const path = require("path");
             const local = require('./local');
         "#;
-        
+
         let requires = CommonJSParser::extract_requires(source);
-        
+
         assert_eq!(requires.len(), 3);
         assert!(requires.contains(&"fs".to_string()));
         assert!(requires.contains(&"path".to_string()));
@@ -1813,7 +1842,7 @@ mod tests {
     #[test]
     fn test_commonjs_module_creation() {
         let module = CommonJSModule::new(PathBuf::from("/project/src/index.js"));
-        
+
         assert_eq!(module.id, "/project/src/index.js");
         assert_eq!(module.filename, PathBuf::from("/project/src/index.js"));
         assert_eq!(module.dirname, PathBuf::from("/project/src"));
@@ -1825,10 +1854,10 @@ mod tests {
     #[test]
     fn test_commonjs_module_exports() {
         let mut module = CommonJSModule::new(PathBuf::from("/project/index.js"));
-        
+
         module.set_export("foo".to_string(), 42);
         module.set_export("bar".to_string(), 100);
-        
+
         assert_eq!(module.get_export("foo"), Some(42));
         assert_eq!(module.get_export("bar"), Some(100));
         assert_eq!(module.get_export("baz"), None);
@@ -1838,10 +1867,10 @@ mod tests {
     fn test_commonjs_module_parent_child() {
         let mut parent = CommonJSModule::new(PathBuf::from("/project/parent.js"));
         let mut child = CommonJSModule::new(PathBuf::from("/project/child.js"));
-        
+
         child.set_parent(parent.id.clone());
         parent.add_child(child.id.clone());
-        
+
         assert_eq!(child.parent, Some("/project/parent.js".to_string()));
         assert!(parent.children.contains(&"/project/child.js".to_string()));
     }
@@ -1851,11 +1880,11 @@ mod tests {
         let mut cache = CommonJSCache::new();
         let path = PathBuf::from("/project/module.js");
         let module = CommonJSModule::new(path.clone());
-        
+
         assert!(!cache.contains(&path));
-        
+
         cache.insert(path.clone(), module);
-        
+
         assert!(cache.contains(&path));
         assert!(cache.get(&path).is_some());
     }
@@ -1865,9 +1894,9 @@ mod tests {
         let mut cjs_module = CommonJSModule::new(PathBuf::from("/project/cjs.js"));
         cjs_module.set_export("foo".to_string(), 1);
         cjs_module.set_export("bar".to_string(), 2);
-        
+
         let namespace = ModuleInterop::import_cjs_from_esm(&cjs_module);
-        
+
         assert_eq!(namespace.get("foo"), Some(&1));
         assert_eq!(namespace.get("bar"), Some(&2));
     }
@@ -1877,9 +1906,9 @@ mod tests {
         let mut esm_exports = HashMap::new();
         esm_exports.insert("default".to_string(), 42);
         esm_exports.insert("named".to_string(), 100);
-        
+
         let default_export = ModuleInterop::require_esm_from_cjs(&esm_exports);
-        
+
         assert_eq!(default_export, Some(42));
     }
 }

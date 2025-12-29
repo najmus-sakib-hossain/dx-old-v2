@@ -13,14 +13,13 @@ fn valid_path_component() -> impl Strategy<Value = String> {
 
 /// Generate a valid relative path with 1-5 components
 fn valid_relative_path() -> impl Strategy<Value = PathBuf> {
-    prop::collection::vec(valid_path_component(), 1..5)
-        .prop_map(|components| {
-            let mut path = PathBuf::new();
-            for component in components {
-                path.push(component);
-            }
-            path
-        })
+    prop::collection::vec(valid_path_component(), 1..5).prop_map(|components| {
+        let mut path = PathBuf::new();
+        for component in components {
+            path.push(component);
+        }
+        path
+    })
 }
 
 /// Generate a file extension
@@ -54,10 +53,10 @@ proptest! {
         child in valid_path_component()
     ) {
         let path = Path::new(&base).join(&child);
-        
+
         // Path should have exactly 2 components
         prop_assert_eq!(path.components().count(), 2);
-        
+
         // Path should contain both components
         let path_str = path.to_string_lossy();
         prop_assert!(path_str.contains(&base));
@@ -70,7 +69,7 @@ proptest! {
     fn prop_path_normalization_idempotent(path in valid_relative_path()) {
         let normalized = normalize_path(&path);
         let double_normalized = normalize_path(&normalized);
-        
+
         prop_assert_eq!(normalized, double_normalized);
     }
 
@@ -79,14 +78,14 @@ proptest! {
     #[test]
     fn prop_extension_extraction_consistent(path in path_with_extension()) {
         let ext = path.extension();
-        
+
         // Should have an extension
         prop_assert!(ext.is_some());
-        
+
         // Extension should be one of our valid extensions
         let ext_str = ext.unwrap().to_string_lossy();
         prop_assert!(
-            ext_str == "js" || ext_str == "ts" || ext_str == "json" || 
+            ext_str == "js" || ext_str == "ts" || ext_str == "json" ||
             ext_str == "mjs" || ext_str == "cjs"
         );
     }
@@ -98,7 +97,7 @@ proptest! {
         if let Some(parent) = path.parent() {
             let path_components = path.components().count();
             let parent_components = parent.components().count();
-            
+
             prop_assert!(parent_components < path_components);
         }
     }
@@ -108,7 +107,7 @@ proptest! {
     #[test]
     fn prop_file_name_extractable(path in valid_relative_path()) {
         let file_name = path.file_name();
-        
+
         // Non-empty paths should have a file name
         if path.components().count() > 0 {
             prop_assert!(file_name.is_some());
@@ -124,7 +123,7 @@ proptest! {
     ) {
         let resolved1 = base.join(&relative);
         let resolved2 = base.join(&relative);
-        
+
         prop_assert_eq!(resolved1, resolved2);
     }
 
@@ -134,11 +133,11 @@ proptest! {
     fn prop_path_string_roundtrip(path in valid_relative_path()) {
         let path_str = path.to_string_lossy().to_string();
         let restored = PathBuf::from(&path_str);
-        
+
         // Components should match
         let original_components: Vec<_> = path.components().collect();
         let restored_components: Vec<_> = restored.components().collect();
-        
+
         prop_assert_eq!(original_components.len(), restored_components.len());
     }
 
@@ -147,7 +146,7 @@ proptest! {
     #[test]
     fn prop_join_empty_identity(path in valid_relative_path()) {
         let joined = path.join("");
-        
+
         // Should be equivalent to original
         prop_assert_eq!(path.components().count(), joined.components().count());
     }
@@ -158,15 +157,15 @@ proptest! {
     fn prop_file_stem_extraction(path in path_with_extension()) {
         let stem = path.file_stem();
         let ext = path.extension();
-        
+
         prop_assert!(stem.is_some());
         prop_assert!(ext.is_some());
-        
+
         // Stem should not contain the extension
         let stem_str = stem.unwrap().to_string_lossy();
         let ext_str = ext.unwrap().to_string_lossy();
         let suffix = format!(".{}", ext_str);
-        
+
         prop_assert!(!stem_str.ends_with(&suffix), "Stem should not end with extension");
     }
 }
@@ -174,7 +173,7 @@ proptest! {
 /// Normalize a path by resolving . and .. components
 fn normalize_path(path: &Path) -> PathBuf {
     let mut normalized = PathBuf::new();
-    
+
     for component in path.components() {
         match component {
             std::path::Component::CurDir => {
@@ -189,7 +188,7 @@ fn normalize_path(path: &Path) -> PathBuf {
             }
         }
     }
-    
+
     normalized
 }
 
@@ -216,7 +215,7 @@ mod unit_tests {
         let base = Path::new("src");
         let child = "index.js";
         let joined = base.join(child);
-        
+
         // Should work on all platforms
         assert!(joined.to_string_lossy().contains("src"));
         assert!(joined.to_string_lossy().contains("index.js"));
@@ -226,7 +225,7 @@ mod unit_tests {
     fn test_extension_extraction() {
         let path = PathBuf::from("file.js");
         assert_eq!(path.extension().unwrap(), "js");
-        
+
         let path = PathBuf::from("file.test.ts");
         assert_eq!(path.extension().unwrap(), "ts");
     }
@@ -235,7 +234,7 @@ mod unit_tests {
     fn test_file_stem_extraction() {
         let path = PathBuf::from("file.js");
         assert_eq!(path.file_stem().unwrap(), "file");
-        
+
         let path = PathBuf::from("file.test.ts");
         assert_eq!(path.file_stem().unwrap(), "file.test");
     }

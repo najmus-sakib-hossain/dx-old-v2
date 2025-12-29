@@ -94,8 +94,8 @@ impl VersionConstraint {
                     .ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
                 Ok(Self::Lt(version))
             } else {
-                let version = PackedVersion::parse(s)
-                    .ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
+                let version =
+                    PackedVersion::parse(s).ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
                 Ok(Self::Exact(version))
             }
         } else if let Some(version_str) = s.strip_prefix('>') {
@@ -103,20 +103,16 @@ impl VersionConstraint {
                 // >1.0.0 is treated as >=1.0.1 (next patch)
                 let version = PackedVersion::parse(version_str)
                     .ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
-                Ok(Self::Gte(PackedVersion::new(
-                    version.major,
-                    version.minor,
-                    version.patch + 1,
-                )))
+                Ok(Self::Gte(PackedVersion::new(version.major, version.minor, version.patch + 1)))
             } else {
-                let version = PackedVersion::parse(s)
-                    .ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
+                let version =
+                    PackedVersion::parse(s).ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
                 Ok(Self::Exact(version))
             }
         } else {
             // Assume exact version if no operator
-            let version = PackedVersion::parse(s)
-                .ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
+            let version =
+                PackedVersion::parse(s).ok_or_else(|| Error::InvalidVersion(s.to_string()))?;
             Ok(Self::Exact(version))
         }
     }
@@ -149,7 +145,6 @@ impl VersionConstraint {
         }
     }
 }
-
 
 /// A dependency requirement
 #[derive(Debug, Clone)]
@@ -246,7 +241,7 @@ impl Resolution {
 }
 
 /// Package version provider trait
-/// 
+///
 /// Implementations provide available versions and dependencies for packages.
 pub trait VersionProvider {
     /// Get all available versions for a package (sorted newest first)
@@ -272,10 +267,11 @@ impl InMemoryProvider {
     /// Add a package version
     pub fn add_package(&mut self, name: &str, version: &str, deps: Vec<Dependency>) {
         let packed = PackedVersion::parse(version).unwrap_or_default();
-        self.packages
-            .entry(name.to_string())
-            .or_default()
-            .push((packed, version.to_string(), deps));
+        self.packages.entry(name.to_string()).or_default().push((
+            packed,
+            version.to_string(),
+            deps,
+        ));
     }
 }
 
@@ -294,16 +290,12 @@ impl VersionProvider for InMemoryProvider {
             .packages
             .get(package)
             .and_then(|versions| {
-                versions
-                    .iter()
-                    .find(|(v, _, _)| v == version)
-                    .map(|(_, _, deps)| deps.clone())
+                versions.iter().find(|(v, _, _)| v == version).map(|(_, _, deps)| deps.clone())
             })
             .unwrap_or_default();
         Ok(deps)
     }
 }
-
 
 /// PubGrub-based dependency resolver
 ///
@@ -354,10 +346,7 @@ impl<P: VersionProvider> Resolver<P> {
         self.hints.store(input_hash, &resolution);
 
         let elapsed = start.elapsed();
-        Ok(Resolution::new(
-            resolution.packages,
-            elapsed.as_millis() as u64,
-        ))
+        Ok(Resolution::new(resolution.packages, elapsed.as_millis() as u64))
     }
 
     /// Hash dependencies for cache lookup
@@ -399,10 +388,7 @@ impl<P: VersionProvider> Resolver<P> {
             }
 
             // Add constraint
-            constraints
-                .entry(dep.name.clone())
-                .or_default()
-                .push(dep.constraint.clone());
+            constraints.entry(dep.name.clone()).or_default().push(dep.constraint.clone());
 
             // Get available versions
             let versions = self.provider.get_versions(&dep.name)?;
@@ -453,37 +439,31 @@ impl<P: VersionProvider> Resolver<P> {
         let packed: Vec<PackedVersion> = versions.iter().map(|(v, _)| *v).collect();
 
         // Use SIMD to filter versions that satisfy minimum constraint
-        let mut candidates: Vec<(PackedVersion, String)> = if let Some(min) =
-            package_constraints.iter().find_map(|c| c.min_version())
-        {
-            let matches = compare_versions(&min, &packed);
-            versions
-                .iter()
-                .zip(matches.iter())
-                .filter(|(_, &matches)| matches)
-                .map(|((v, s), _)| (*v, s.clone()))
-                .collect()
-        } else {
-            versions.to_vec()
-        };
+        let mut candidates: Vec<(PackedVersion, String)> =
+            if let Some(min) = package_constraints.iter().find_map(|c| c.min_version()) {
+                let matches = compare_versions(&min, &packed);
+                versions
+                    .iter()
+                    .zip(matches.iter())
+                    .filter(|(_, &matches)| matches)
+                    .map(|((v, s), _)| (*v, s.clone()))
+                    .collect()
+            } else {
+                versions.to_vec()
+            };
 
         // Filter by all constraints (scalar for complex constraints)
-        candidates.retain(|(v, _)| {
-            package_constraints.iter().all(|c| c.satisfies(v))
-        });
+        candidates.retain(|(v, _)| package_constraints.iter().all(|c| c.satisfies(v)));
 
         // Sort by version descending (prefer newest)
         candidates.sort_by(|a, b| b.0.cmp(&a.0));
 
-        candidates.into_iter().next().ok_or_else(|| {
-            Error::NoMatchingVersion {
-                package: package.to_string(),
-                constraint: format!("{:?}", package_constraints),
-            }
+        candidates.into_iter().next().ok_or_else(|| Error::NoMatchingVersion {
+            package: package.to_string(),
+            constraint: format!("{:?}", package_constraints),
         })
     }
 }
-
 
 /// Resolution snapshot for hint cache
 #[derive(Debug, Clone)]
@@ -501,10 +481,7 @@ pub struct ResolutionSnapshot {
 impl ResolutionSnapshot {
     /// Create a new snapshot
     pub fn new(input_hash: u64, packages: Vec<ResolvedPackage>) -> Self {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         Self {
             input_hash,
@@ -516,10 +493,7 @@ impl ResolutionSnapshot {
 
     /// Check if the snapshot is still valid
     pub fn is_valid(&self) -> bool {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         now < self.created_at + self.valid_for
     }
@@ -601,11 +575,8 @@ impl HintCache {
         if let Some((snapshot, overlap)) = best_match {
             if overlap * 10 >= dep_names.len() * 9 {
                 // Compute delta
-                let cached_map: HashMap<_, _> = snapshot
-                    .packages
-                    .iter()
-                    .map(|p| (&p.name, p))
-                    .collect();
+                let cached_map: HashMap<_, _> =
+                    snapshot.packages.iter().map(|p| (&p.name, p)).collect();
 
                 let mut packages = Vec::new();
                 let mut needs_full_resolve = false;
@@ -638,11 +609,8 @@ impl HintCache {
 
     /// Evict the oldest entry
     fn evict_oldest(&mut self) {
-        if let Some(oldest_key) = self
-            .hints
-            .iter()
-            .min_by_key(|(_, v)| v.created_at)
-            .map(|(k, _)| *k)
+        if let Some(oldest_key) =
+            self.hints.iter().min_by_key(|(_, v)| v.created_at).map(|(k, _)| *k)
         {
             self.hints.remove(&oldest_key);
         }
@@ -663,7 +631,6 @@ impl HintCache {
         self.hints.is_empty()
     }
 }
-
 
 /// Async resolver that fetches from PyPI
 pub struct PyPiResolver {
@@ -748,10 +715,7 @@ impl PyPiResolver {
         self.hints.store(input_hash, &resolution);
 
         let elapsed = start.elapsed();
-        Ok(Resolution::new(
-            resolution.packages,
-            elapsed.as_millis() as u64,
-        ))
+        Ok(Resolution::new(resolution.packages, elapsed.as_millis() as u64))
     }
 
     /// Evaluate markers for a dependency
@@ -826,10 +790,7 @@ impl PyPiResolver {
             visited.insert(dep.name.clone());
 
             // Add constraint
-            constraints
-                .entry(dep.name.clone())
-                .or_default()
-                .push(dep.constraint.clone());
+            constraints.entry(dep.name.clone()).or_default().push(dep.constraint.clone());
 
             // Fetch versions from PyPI
             let versions = self.client.get_versions(&dep.name).await?;
@@ -840,9 +801,7 @@ impl PyPiResolver {
             // Convert to PackedVersion and find best match
             let packed_versions: Vec<(PackedVersion, String)> = versions
                 .iter()
-                .filter_map(|v| {
-                    PackedVersion::parse(v).map(|pv| (pv, v.clone()))
-                })
+                .filter_map(|v| PackedVersion::parse(v).map(|pv| (pv, v.clone())))
                 .collect();
 
             let best = self.find_best_version(&dep.name, &constraints, &packed_versions)?;
@@ -852,7 +811,7 @@ impl PyPiResolver {
 
             // Fetch dependencies for this version
             let sub_deps = self.client.get_dependencies(&dep.name, &best.1).await?;
-            
+
             // Filter by markers and convert
             for sub_dep in sub_deps {
                 if self.evaluate_markers(&sub_dep) {
@@ -891,15 +850,12 @@ impl PyPiResolver {
         // Sort by version descending (prefer newest)
         candidates.sort_by(|a, b| b.0.cmp(&a.0));
 
-        candidates.into_iter().next().ok_or_else(|| {
-            Error::NoMatchingVersion {
-                package: package.to_string(),
-                constraint: format!("{:?}", package_constraints),
-            }
+        candidates.into_iter().next().ok_or_else(|| Error::NoMatchingVersion {
+            package: package.to_string(),
+            constraint: format!("{:?}", package_constraints),
         })
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -907,10 +863,7 @@ mod tests {
 
     #[test]
     fn test_version_constraint_parse() {
-        assert!(matches!(
-            VersionConstraint::parse("*").unwrap(),
-            VersionConstraint::Any
-        ));
+        assert!(matches!(VersionConstraint::parse("*").unwrap(), VersionConstraint::Any));
         assert!(matches!(
             VersionConstraint::parse("==1.2.3").unwrap(),
             VersionConstraint::Exact(_)
@@ -919,10 +872,7 @@ mod tests {
             VersionConstraint::parse(">=1.0.0").unwrap(),
             VersionConstraint::Gte(_)
         ));
-        assert!(matches!(
-            VersionConstraint::parse("<2.0.0").unwrap(),
-            VersionConstraint::Lt(_)
-        ));
+        assert!(matches!(VersionConstraint::parse("<2.0.0").unwrap(), VersionConstraint::Lt(_)));
         assert!(matches!(
             VersionConstraint::parse(">=1.0.0,<2.0.0").unwrap(),
             VersionConstraint::Range { .. }
@@ -962,7 +912,10 @@ mod tests {
         provider.add_package("requests", "2.30.0", vec![]);
 
         let mut resolver = Resolver::new(provider);
-        let deps = vec![Dependency::new("requests", VersionConstraint::Gte(PackedVersion::new(2, 28, 0)))];
+        let deps = vec![Dependency::new(
+            "requests",
+            VersionConstraint::Gte(PackedVersion::new(2, 28, 0)),
+        )];
 
         let resolution = resolver.resolve(&deps).unwrap();
         assert_eq!(resolution.packages.len(), 1);
@@ -999,12 +952,22 @@ mod tests {
     #[test]
     fn test_resolution_conflict() {
         let mut provider = InMemoryProvider::new();
-        provider.add_package("a", "1.0.0", vec![
-            Dependency::new("c", VersionConstraint::Exact(PackedVersion::new(1, 0, 0))),
-        ]);
-        provider.add_package("b", "1.0.0", vec![
-            Dependency::new("c", VersionConstraint::Exact(PackedVersion::new(2, 0, 0))),
-        ]);
+        provider.add_package(
+            "a",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(1, 0, 0)),
+            )],
+        );
+        provider.add_package(
+            "b",
+            "1.0.0",
+            vec![Dependency::new(
+                "c",
+                VersionConstraint::Exact(PackedVersion::new(2, 0, 0)),
+            )],
+        );
         provider.add_package("c", "1.0.0", vec![]);
         provider.add_package("c", "2.0.0", vec![]);
 

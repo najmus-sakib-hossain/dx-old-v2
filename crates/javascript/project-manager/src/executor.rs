@@ -196,7 +196,7 @@ impl TaskExecutor {
 
         // Actually execute the command
         let output = self.run_command(&task.command)?;
-        
+
         let duration_us = start.elapsed().as_micros() as u64;
 
         let result = TaskOutput {
@@ -268,17 +268,17 @@ impl TaskExecutor {
     /// Execute all tasks in dependency order
     pub fn execute_all(&mut self) -> Result<Vec<TaskOutput>, TaskError> {
         let mut outputs = Vec::new();
-        
+
         loop {
             let ready = self.parallel_tasks();
             if ready.is_empty() {
                 break;
             }
-            
+
             // Execute ready tasks (could be parallelized with rayon)
             for task_idx in ready {
                 let output = self.execute(task_idx)?;
-                
+
                 // Check for failure
                 if output.exit_code != 0 {
                     return Err(TaskError::ExecutionFailed {
@@ -286,11 +286,11 @@ impl TaskExecutor {
                         stderr: String::from_utf8_lossy(&output.stderr).to_string(),
                     });
                 }
-                
+
                 outputs.push(output);
             }
         }
-        
+
         Ok(outputs)
     }
 
@@ -298,15 +298,15 @@ impl TaskExecutor {
     #[cfg(feature = "parallel")]
     pub fn execute_parallel(&mut self) -> Result<Vec<TaskOutput>, TaskError> {
         use rayon::prelude::*;
-        
+
         let mut outputs = Vec::new();
-        
+
         loop {
             let ready = self.parallel_tasks();
             if ready.is_empty() {
                 break;
             }
-            
+
             // Execute ready tasks in parallel
             let results: Vec<_> = ready
                 .par_iter()
@@ -314,9 +314,9 @@ impl TaskExecutor {
                     let data = self.data.as_ref().unwrap();
                     let task = &data.tasks[task_idx as usize];
                     let start = Instant::now();
-                    
+
                     let cmd_output = self.run_command(&task.command);
-                    
+
                     match cmd_output {
                         Ok(output) => Ok(TaskOutput {
                             task_idx,
@@ -329,37 +329,42 @@ impl TaskExecutor {
                     }
                 })
                 .collect();
-            
+
             // Process results
             for result in results {
                 let output = result?;
-                
+
                 if output.exit_code != 0 {
                     return Err(TaskError::ExecutionFailed {
                         exit_code: output.exit_code,
                         stderr: String::from_utf8_lossy(&output.stderr).to_string(),
                     });
                 }
-                
+
                 self.completed.set(output.task_idx as usize, true);
                 outputs.push(output);
             }
         }
-        
+
         Ok(outputs)
     }
 
     /// Execute a single task by name
-    pub fn execute_by_name(&mut self, package_idx: u32, name: &str) -> Result<TaskOutput, TaskError> {
-        let task_idx = *self.task_index.get(&(package_idx, name.to_string()))
-            .ok_or_else(|| TaskError::TaskNotFound {
+    pub fn execute_by_name(
+        &mut self,
+        package_idx: u32,
+        name: &str,
+    ) -> Result<TaskOutput, TaskError> {
+        let task_idx = *self.task_index.get(&(package_idx, name.to_string())).ok_or_else(|| {
+            TaskError::TaskNotFound {
                 package: format!("package {}", package_idx),
                 task: name.to_string(),
-            })?;
-        
+            }
+        })?;
+
         // Execute dependencies first
         self.execute_dependencies(task_idx)?;
-        
+
         // Execute the task
         self.execute(task_idx)
     }
@@ -372,7 +377,8 @@ impl TaskExecutor {
         })?;
 
         // Find all dependencies
-        let deps: Vec<u32> = data.dependency_edges
+        let deps: Vec<u32> = data
+            .dependency_edges
             .iter()
             .filter(|(_, to)| *to == task_idx)
             .map(|(from, _)| *from)
@@ -383,7 +389,7 @@ impl TaskExecutor {
             if !self.is_completed(dep_idx) {
                 self.execute_dependencies(dep_idx)?;
                 let output = self.execute(dep_idx)?;
-                
+
                 if output.exit_code != 0 {
                     return Err(TaskError::DependencyFailed {
                         task_idx: dep_idx,
@@ -398,9 +404,7 @@ impl TaskExecutor {
 
     /// Get task execution order (topological sort)
     pub fn execution_order(&self) -> Vec<u32> {
-        self.data.as_ref()
-            .map(|d| d.topological_order.clone())
-            .unwrap_or_default()
+        self.data.as_ref().map(|d| d.topological_order.clone()).unwrap_or_default()
     }
 }
 
@@ -421,12 +425,12 @@ mod tests {
         let build_cmd = "echo build-complete";
         #[cfg(not(windows))]
         let build_cmd = "echo build-complete";
-        
+
         #[cfg(windows)]
         let test_cmd = "echo test-complete";
         #[cfg(not(windows))]
         let test_cmd = "echo test-complete";
-        
+
         let mut data = TaskGraphData {
             tasks: vec![
                 TaskData {
@@ -573,31 +577,29 @@ mod tests {
         let cmd = "echo Hello from Windows";
         #[cfg(not(windows))]
         let cmd = "echo Hello from Unix";
-        
+
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "shell-test".to_string(),
-                    package_idx: 0,
-                    command: cmd.to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "shell-test".to_string(),
+                package_idx: 0,
+                command: cmd.to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_eq!(output.exit_code, 0);
-        
+
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains("Hello"));
     }
@@ -610,31 +612,29 @@ mod tests {
         let cmd = "echo %PATH%";
         #[cfg(not(windows))]
         let cmd = "echo $PATH";
-        
+
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "env-test".to_string(),
-                    package_idx: 0,
-                    command: cmd.to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "env-test".to_string(),
+                package_idx: 0,
+                command: cmd.to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_eq!(output.exit_code, 0);
-        
+
         // PATH should be non-empty
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(!stdout.trim().is_empty());
@@ -648,31 +648,29 @@ mod tests {
         let cmd = "echo first & echo second";
         #[cfg(not(windows))]
         let cmd = "echo first && echo second";
-        
+
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "chain-test".to_string(),
-                    package_idx: 0,
-                    command: cmd.to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "chain-test".to_string(),
+                package_idx: 0,
+                command: cmd.to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_eq!(output.exit_code, 0);
-        
+
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains("first"));
         assert!(stdout.contains("second"));
@@ -686,28 +684,26 @@ mod tests {
         let cmd = "exit /b 1";
         #[cfg(not(windows))]
         let cmd = "exit 1";
-        
+
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "fail-test".to_string(),
-                    package_idx: 0,
-                    command: cmd.to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "fail-test".to_string(),
+                package_idx: 0,
+                command: cmd.to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_ne!(output.exit_code, 0);
     }
@@ -718,29 +714,27 @@ mod tests {
     fn test_unix_shell_features() {
         // Test pipe support
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "pipe-test".to_string(),
-                    package_idx: 0,
-                    command: "echo 'hello world' | tr 'a-z' 'A-Z'".to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "pipe-test".to_string(),
+                package_idx: 0,
+                command: "echo 'hello world' | tr 'a-z' 'A-Z'".to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_eq!(output.exit_code, 0);
-        
+
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains("HELLO WORLD"));
     }
@@ -750,29 +744,27 @@ mod tests {
     #[test]
     fn test_unix_subshell() {
         let mut data = TaskGraphData {
-            tasks: vec![
-                TaskData {
-                    name: "subshell-test".to_string(),
-                    package_idx: 0,
-                    command: "(echo 'in subshell')".to_string(),
-                    definition_hash: [0; 8],
-                    frame_budget_us: 0,
-                    cacheable: false,
-                },
-            ],
+            tasks: vec![TaskData {
+                name: "subshell-test".to_string(),
+                package_idx: 0,
+                command: "(echo 'in subshell')".to_string(),
+                definition_hash: [0; 8],
+                frame_budget_us: 0,
+                cacheable: false,
+            }],
             dependency_edges: vec![],
             topological_order: vec![0],
             parallel_groups: vec![],
         };
         data.compute_parallel_groups();
-        
+
         let bytes = BtgSerializer::serialize(&data).unwrap();
         let mut executor = TaskExecutor::new();
         executor.load_from_bytes(&bytes).unwrap();
-        
+
         let output = executor.execute(0).unwrap();
         assert_eq!(output.exit_code, 0);
-        
+
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains("in subshell"));
     }

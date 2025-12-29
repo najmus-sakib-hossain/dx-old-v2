@@ -15,11 +15,10 @@ fn package_name_strategy() -> impl Strategy<Value = String> {
 
 /// Generate a list of package names
 fn package_names_strategy(min: usize, max: usize) -> impl Strategy<Value = Vec<String>> {
-    prop::collection::vec(package_name_strategy(), min..=max)
-        .prop_filter("unique names", |names| {
-            let unique: HashSet<_> = names.iter().collect();
-            unique.len() == names.len()
-        })
+    prop::collection::vec(package_name_strategy(), min..=max).prop_filter("unique names", |names| {
+        let unique: HashSet<_> = names.iter().collect();
+        unique.len() == names.len()
+    })
 }
 
 /// Create a minimal pyproject.toml for a package
@@ -372,7 +371,6 @@ version = "1.0.0"
     assert!(!manager.is_workspace());
 }
 
-
 // ============================================================================
 // Property 13: Workspace Build Order Tests
 // Validates: Requirements 6.3.4, 6.3.5
@@ -383,10 +381,8 @@ fn create_pyproject_with_deps(name: &str, version: &str, path_deps: &[&str]) -> 
     let deps_str = if path_deps.is_empty() {
         String::new()
     } else {
-        let deps: Vec<String> = path_deps
-            .iter()
-            .map(|d| format!("\"{} @ file://../{}\"", d, d))
-            .collect();
+        let deps: Vec<String> =
+            path_deps.iter().map(|d| format!("\"{} @ file://../{}\"", d, d)).collect();
         format!("dependencies = [{}]", deps.join(", "))
     };
 
@@ -673,7 +669,8 @@ members = ["packages/*"]
     std::fs::write(
         core_dir.join("pyproject.toml"),
         create_pyproject_with_deps("core", "0.1.0", &[]),
-    ).unwrap();
+    )
+    .unwrap();
 
     // Create utils (depends on core)
     let utils_dir = packages_dir.join("utils");
@@ -681,7 +678,8 @@ members = ["packages/*"]
     std::fs::write(
         utils_dir.join("pyproject.toml"),
         create_pyproject_with_deps("utils", "0.1.0", &["core"]),
-    ).unwrap();
+    )
+    .unwrap();
 
     // Create app (depends on utils)
     let app_dir = packages_dir.join("app");
@@ -689,7 +687,8 @@ members = ["packages/*"]
     std::fs::write(
         app_dir.join("pyproject.toml"),
         create_pyproject_with_deps("app", "0.1.0", &["utils"]),
-    ).unwrap();
+    )
+    .unwrap();
 
     let mut manager = dx_py_workspace::WorkspaceManager::load(root).unwrap();
     let sorted = manager.sorted_members().unwrap();

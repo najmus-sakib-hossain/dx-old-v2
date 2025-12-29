@@ -1,11 +1,11 @@
 //! Atomizer - Converts JavaScript/TypeScript to DXM binary format
-//! 
+//!
 //! This runs at install time (or lazily) to pre-compile node_modules.
 //! The result is a .dxm file ready for zero-parse bundling.
 
-use crate::format::{DxmModule, fnv1a_hash};
-use std::path::Path;
+use crate::format::{fnv1a_hash, DxmModule};
 use std::fs;
+use std::path::Path;
 
 /// Atomizer configuration
 #[derive(Debug, Clone)]
@@ -47,16 +47,16 @@ pub struct AtomizeResult {
 pub fn atomize(source: &str, config: &AtomizerConfig) -> AtomizeResult {
     let source_hash = fnv1a_hash(source);
     let mut module = DxmModule::new(source_hash);
-    
+
     // Step 1: Extract exports
     let exports = extract_exports(source);
-    
+
     // Step 2: Extract imports
     let imports = extract_imports(source);
-    
+
     // Step 3: Process the body (minify, strip, etc.)
     let processed = process_body(source, config);
-    
+
     // Step 4: Calculate export offsets (simplified - real impl would parse AST)
     for (_i, export_name) in exports.iter().enumerate() {
         // Find the export in the processed code
@@ -64,13 +64,13 @@ pub fn atomize(source: &str, config: &AtomizerConfig) -> AtomizeResult {
             module.add_export(export_name, offset as u32, 100); // Simplified length
         }
     }
-    
+
     // Step 5: Set the body
     let body_bytes = processed.into_bytes();
     let atomized_size = module.total_size() + body_bytes.len();
-    
+
     module.set_body(body_bytes);
-    
+
     AtomizeResult {
         module,
         exports,
@@ -81,44 +81,43 @@ pub fn atomize(source: &str, config: &AtomizerConfig) -> AtomizeResult {
 }
 
 /// Atomize an npm package from node_modules
-pub fn atomize_package(package_path: &Path, config: &AtomizerConfig) -> Result<AtomizeResult, String> {
+pub fn atomize_package(
+    package_path: &Path,
+    config: &AtomizerConfig,
+) -> Result<AtomizeResult, String> {
     // Read package.json to find entry point
     let pkg_json_path = package_path.join("package.json");
     if !pkg_json_path.exists() {
         return Err(format!("No package.json found in {:?}", package_path));
     }
-    
+
     let pkg_json = fs::read_to_string(&pkg_json_path)
         .map_err(|e| format!("Failed to read package.json: {}", e))?;
-    
+
     // Parse entry point (simplified - real impl would use serde_json)
-    let main = extract_main_from_package_json(&pkg_json)
-        .unwrap_or("index.js".to_string());
-    
+    let main = extract_main_from_package_json(&pkg_json).unwrap_or("index.js".to_string());
+
     let entry_path = package_path.join(&main);
     if !entry_path.exists() {
         return Err(format!("Entry point not found: {:?}", entry_path));
     }
-    
+
     let source = fs::read_to_string(&entry_path)
         .map_err(|e| format!("Failed to read entry point: {}", e))?;
-    
+
     Ok(atomize(&source, config))
 }
 
 /// Write atomized module to .dxm file
 pub fn write_dxm(module: &DxmModule, output_path: &Path) -> Result<(), String> {
     let bytes = module.to_bytes();
-    fs::write(output_path, bytes)
-        .map_err(|e| format!("Failed to write DXM: {}", e))
+    fs::write(output_path, bytes).map_err(|e| format!("Failed to write DXM: {}", e))
 }
 
 /// Read DXM module from file
 pub fn read_dxm(path: &Path) -> Result<DxmModule, String> {
-    let bytes = fs::read(path)
-        .map_err(|e| format!("Failed to read DXM: {}", e))?;
-    DxmModule::from_bytes(&bytes)
-        .map_err(|e| e.to_string())
+    let bytes = fs::read(path).map_err(|e| format!("Failed to read DXM: {}", e))?;
+    DxmModule::from_bytes(&bytes).map_err(|e| e.to_string())
 }
 
 // ============== Internal Functions ==============
@@ -126,19 +125,19 @@ pub fn read_dxm(path: &Path) -> Result<DxmModule, String> {
 /// Extract export names from source
 fn extract_exports(source: &str) -> Vec<String> {
     let mut exports = Vec::new();
-    
+
     // Pattern: export { name1, name2 }
     // Pattern: export const/let/var/function/class name
     // Pattern: export default
-    
+
     for line in source.lines() {
         let trimmed = line.trim();
-        
+
         // export { ... }
         if trimmed.starts_with("export {") {
             if let Some(start) = trimmed.find('{') {
                 if let Some(end) = trimmed.find('}') {
-                    let names = &trimmed[start+1..end];
+                    let names = &trimmed[start + 1..end];
                     for name in names.split(',') {
                         let name = name.trim();
                         // Handle "name as alias" syntax
@@ -151,14 +150,16 @@ fn extract_exports(source: &str) -> Vec<String> {
             }
         }
         // export const/let/var/function/class name
-        else if trimmed.starts_with("export const ") 
-            || trimmed.starts_with("export let ") 
+        else if trimmed.starts_with("export const ")
+            || trimmed.starts_with("export let ")
             || trimmed.starts_with("export var ")
             || trimmed.starts_with("export function ")
-            || trimmed.starts_with("export class ") {
+            || trimmed.starts_with("export class ")
+        {
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
             if parts.len() >= 3 {
-                let name = parts[2].trim_end_matches(|c| c == '=' || c == '(' || c == ')' || c == '{');
+                let name =
+                    parts[2].trim_end_matches(|c| c == '=' || c == '(' || c == ')' || c == '{');
                 exports.push(name.to_string());
             }
         }
@@ -167,17 +168,17 @@ fn extract_exports(source: &str) -> Vec<String> {
             exports.push("default".to_string());
         }
     }
-    
+
     exports
 }
 
 /// Extract import specifiers from source
 fn extract_imports(source: &str) -> Vec<String> {
     let mut imports = Vec::new();
-    
+
     for line in source.lines() {
         let trimmed = line.trim();
-        
+
         // import ... from 'module'
         if trimmed.starts_with("import ") {
             if let Some(from_idx) = trimmed.find(" from ") {
@@ -195,29 +196,28 @@ fn extract_imports(source: &str) -> Vec<String> {
             if let Some(start) = trimmed.find("require(") {
                 let rest = &trimmed[start + 8..];
                 if let Some(end) = rest.find(')') {
-                    let module = rest[..end]
-                        .trim_matches(|c| c == '\'' || c == '"');
+                    let module = rest[..end].trim_matches(|c| c == '\'' || c == '"');
                     imports.push(module.to_string());
                 }
             }
         }
     }
-    
+
     imports
 }
 
 /// Process the body (minify, strip comments, etc.)
 fn process_body(source: &str, config: &AtomizerConfig) -> String {
     let mut result = source.to_string();
-    
+
     if config.strip_comments {
         result = strip_comments(&result);
     }
-    
+
     if config.minify {
         result = minify_js(&result);
     }
-    
+
     result
 }
 
@@ -226,29 +226,28 @@ fn strip_comments(source: &str) -> String {
     let mut result = String::with_capacity(source.len());
     let chars: Vec<char> = source.chars().collect();
     let mut i = 0;
-    
+
     while i < chars.len() {
         // Single line comment
-        if i + 1 < chars.len() && chars[i] == '/' && chars[i+1] == '/' {
+        if i + 1 < chars.len() && chars[i] == '/' && chars[i + 1] == '/' {
             // Skip until newline
             while i < chars.len() && chars[i] != '\n' {
                 i += 1;
             }
         }
         // Multi-line comment
-        else if i + 1 < chars.len() && chars[i] == '/' && chars[i+1] == '*' {
+        else if i + 1 < chars.len() && chars[i] == '/' && chars[i + 1] == '*' {
             i += 2;
-            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i+1] == '/') {
+            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
                 i += 1;
             }
             i += 2; // Skip */
-        }
-        else {
+        } else {
             result.push(chars[i]);
             i += 1;
         }
     }
-    
+
     result
 }
 
@@ -258,7 +257,7 @@ fn minify_js(source: &str) -> String {
     let mut last_was_space = false;
     let mut in_string = false;
     let mut string_char = '"';
-    
+
     for ch in source.chars() {
         if in_string {
             result.push(ch);
@@ -279,7 +278,7 @@ fn minify_js(source: &str) -> String {
             last_was_space = false;
         }
     }
-    
+
     // Remove unnecessary spaces
     result = result
         .replace(" ;", ";")
@@ -296,7 +295,7 @@ fn minify_js(source: &str) -> String {
         .replace("= ", "=")
         .replace(" ,", ",")
         .replace(", ", ",");
-    
+
     result
 }
 
@@ -311,13 +310,13 @@ fn find_export_offset(code: &str, export_name: &str) -> Option<usize> {
         format!("var {}=", export_name),
         format!("class {}", export_name),
     ];
-    
+
     for pattern in &patterns {
         if let Some(offset) = code.find(pattern.as_str()) {
             return Some(offset);
         }
     }
-    
+
     None
 }
 
@@ -325,7 +324,7 @@ fn find_export_offset(code: &str, export_name: &str) -> Option<usize> {
 fn extract_main_from_package_json(json: &str) -> Option<String> {
     // Look for "main": "..." or "module": "..." or "exports": {...}
     // Simplified parser - real impl would use serde_json
-    
+
     // Try "module" first (ESM)
     if let Some(idx) = json.find("\"module\"") {
         if let Some(start) = json[idx..].find(':') {
@@ -339,7 +338,7 @@ fn extract_main_from_package_json(json: &str) -> Option<String> {
             }
         }
     }
-    
+
     // Fall back to "main"
     if let Some(idx) = json.find("\"main\"") {
         if let Some(start) = json[idx..].find(':') {
@@ -353,14 +352,14 @@ fn extract_main_from_package_json(json: &str) -> Option<String> {
             }
         }
     }
-    
+
     None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_extract_exports() {
         let source = r#"
@@ -369,7 +368,7 @@ mod tests {
             export { memo, useCallback };
             export default function App() {}
         "#;
-        
+
         let exports = extract_exports(source);
         assert!(exports.contains(&"useState".to_string()));
         assert!(exports.contains(&"useEffect".to_string()));
@@ -377,7 +376,7 @@ mod tests {
         assert!(exports.contains(&"useCallback".to_string()));
         assert!(exports.contains(&"default".to_string()));
     }
-    
+
     #[test]
     fn test_extract_imports() {
         let source = r#"
@@ -385,12 +384,12 @@ mod tests {
             import { useState } from 'react';
             const fs = require('fs');
         "#;
-        
+
         let imports = extract_imports(source);
         assert!(imports.contains(&"react".to_string()));
         assert!(imports.contains(&"fs".to_string()));
     }
-    
+
     #[test]
     fn test_atomize() {
         let source = r#"
@@ -399,10 +398,10 @@ mod tests {
                 return [state, (v) => { state = v; }];
             };
         "#;
-        
+
         let config = AtomizerConfig::default();
         let result = atomize(source, &config);
-        
+
         assert_eq!(result.exports.len(), 1);
         assert_eq!(result.exports[0], "useState");
         assert!(result.atomized_size < result.original_size);

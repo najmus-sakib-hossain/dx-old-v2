@@ -1871,11 +1871,15 @@ name = "dx-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "console",
  "dirs",
+ "dx-font",
  "dx-forge",
+ "dx-icon",
  "dx-markdown",
+ "dx-media",
  "dx-serializer",
  "dx-style",
  "dx-www-compiler",

@@ -80,21 +80,22 @@ impl PackageStorage {
     /// Parse dependencies from a DXP file
     fn parse_dependencies_from_dxp(&self, path: &Path) -> Result<Vec<(String, String)>> {
         let file_data = fs::read(path)?;
-        
+
         // Check magic number
         if file_data.len() < 128 || &file_data[0..4] != b"DXP\0" {
             return Ok(Vec::new());
         }
 
         // Read header to get metadata offset and size
-        let metadata_offset = u64::from_le_bytes(
-            file_data[48..56].try_into().unwrap_or([0; 8])
-        ) as usize;
-        let metadata_size = u32::from_le_bytes(
-            file_data[40..44].try_into().unwrap_or([0; 4])
-        ) as usize;
+        let metadata_offset =
+            u64::from_le_bytes(file_data[48..56].try_into().unwrap_or([0; 8])) as usize;
+        let metadata_size =
+            u32::from_le_bytes(file_data[40..44].try_into().unwrap_or([0; 4])) as usize;
 
-        if metadata_offset == 0 || metadata_size == 0 || metadata_offset + metadata_size > file_data.len() {
+        if metadata_offset == 0
+            || metadata_size == 0
+            || metadata_offset + metadata_size > file_data.len()
+        {
             return Ok(Vec::new());
         }
 
@@ -103,7 +104,8 @@ impl PackageStorage {
         let metadata: serde_json::Value = serde_json::from_slice(metadata_bytes)?;
 
         // Extract dependencies
-        let deps = metadata.get("dependencies")
+        let deps = metadata
+            .get("dependencies")
             .and_then(|d| d.as_array())
             .map(|arr| {
                 arr.iter()
@@ -139,9 +141,5 @@ impl PackageStorage {
 /// Hash package name using blake3
 pub fn hash_package_name(name: &str) -> u64 {
     let hash = blake3::hash(name.as_bytes());
-    u64::from_le_bytes(
-        hash.as_bytes()[0..8]
-            .try_into()
-            .unwrap_or([0u8; 8]),
-    )
+    u64::from_le_bytes(hash.as_bytes()[0..8].try_into().unwrap_or([0u8; 8]))
 }

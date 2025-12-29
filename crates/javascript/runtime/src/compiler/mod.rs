@@ -15,7 +15,7 @@ pub mod statements;
 pub mod type_solver;
 pub mod typescript;
 
-pub use json_import::{JsonLoader, value_to_json};
+pub use json_import::{value_to_json, JsonLoader};
 
 use crate::error::DxResult;
 

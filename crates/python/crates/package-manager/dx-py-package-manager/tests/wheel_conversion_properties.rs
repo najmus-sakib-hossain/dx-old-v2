@@ -7,21 +7,19 @@
 #![allow(dead_code)]
 
 use dx_py_core::DPP_MAGIC;
-use dx_py_package_manager::converter::{DppBuilder, inspect_dpp};
+use dx_py_package_manager::converter::{inspect_dpp, DppBuilder};
 use proptest::prelude::*;
 
 /// Generate a valid package name (lowercase, alphanumeric with hyphens)
 fn arb_package_name() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9-]{0,30}[a-z0-9]".prop_filter("valid package name", |s| {
-        !s.contains("--") && s.len() >= 2
-    })
+    "[a-z][a-z0-9-]{0,30}[a-z0-9]"
+        .prop_filter("valid package name", |s| !s.contains("--") && s.len() >= 2)
 }
 
 /// Generate a valid version string
 fn arb_version() -> impl Strategy<Value = String> {
-    (1u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (1u32..100, 0u32..100, 0u32..100)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 /// Generate a valid Python requires string
@@ -61,9 +59,7 @@ fn arb_python_content() -> impl Strategy<Value = Vec<u8>> {
 
 /// Generate a dependency string
 fn arb_dependency() -> impl Strategy<Value = String> {
-    (arb_package_name(), arb_version()).prop_map(|(name, ver)| {
-        format!("{}>={}", name, ver)
-    })
+    (arb_package_name(), arb_version()).prop_map(|(name, ver)| format!("{}>={}", name, ver))
 }
 
 proptest! {

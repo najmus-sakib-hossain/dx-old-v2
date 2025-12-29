@@ -107,71 +107,73 @@ impl CoverageConfig {
     /// Create config from command line arguments
     pub fn from_args(args: &CoverageArgs) -> Self {
         let mut config = Self::default();
-        
+
         if !args.cov.is_empty() {
             config.source = args.cov.iter().map(PathBuf::from).collect();
         }
-        
+
         if !args.cov_report.is_empty() {
-            config.report_formats = args.cov_report
+            config.report_formats = args
+                .cov_report
                 .iter()
                 .filter_map(|s| CoverageReportFormat::from_str(s))
                 .collect();
         }
-        
+
         if let Some(fail_under) = args.cov_fail_under {
             config.fail_under = Some(fail_under);
         }
-        
+
         config.branch = args.cov_branch;
-        
+
         config
     }
 
     /// Generate coverage.py configuration
     pub fn to_coverage_rc(&self) -> String {
         let mut rc = String::from("[run]\n");
-        
+
         if !self.source.is_empty() {
             rc.push_str(&format!(
                 "source = {}\n",
-                self.source.iter()
+                self.source
+                    .iter()
                     .map(|p| p.to_string_lossy().to_string())
                     .collect::<Vec<_>>()
                     .join(",")
             ));
         }
-        
+
         if !self.omit.is_empty() {
             rc.push_str(&format!("omit = {}\n", self.omit.join(",")));
         }
-        
+
         if self.branch {
             rc.push_str("branch = True\n");
         }
-        
+
         if let Some(ref context) = self.context {
             rc.push_str(&format!("context = {}\n", context));
         }
-        
+
         rc.push_str("\n[report]\n");
-        
+
         if self.show_missing {
             rc.push_str("show_missing = True\n");
         }
-        
+
         if self.skip_covered {
             rc.push_str("skip_covered = True\n");
         }
-        
+
         if self.skip_empty {
             rc.push_str("skip_empty = True\n");
         }
-        
+
         if let Some(fail_under) = self.fail_under {
             rc.push_str(&format!("fail_under = {}\n", fail_under));
         }
-        
+
         rc
     }
 }
@@ -198,10 +200,10 @@ impl CoverageArgs {
     pub fn parse(args: &[String]) -> Self {
         let mut result = Self::default();
         let mut i = 0;
-        
+
         while i < args.len() {
             let arg = &args[i];
-            
+
             if arg == "--cov" && i + 1 < args.len() {
                 i += 1;
                 result.cov.push(args[i].clone());
@@ -227,10 +229,10 @@ impl CoverageArgs {
             } else if arg.starts_with("--cov-config=") {
                 result.cov_config = Some(arg[13..].to_string());
             }
-            
+
             i += 1;
         }
-        
+
         result
     }
 
@@ -307,20 +309,20 @@ impl CoverageData {
         self.lines_total = 0;
         self.branches_covered = 0;
         self.branches_total = 0;
-        
+
         for file in self.files.values() {
             self.lines_covered += file.executed_lines.len();
             self.lines_total += file.executed_lines.len() + file.missing_lines.len();
             self.branches_covered += file.branches_taken.len();
             self.branches_total += file.branches_taken.len() + file.branches_missing.len();
         }
-        
+
         self.total_line_rate = if self.lines_total == 0 {
             100.0
         } else {
             (self.lines_covered as f64 / self.lines_total as f64) * 100.0
         };
-        
+
         self.total_branch_rate = if self.branches_total == 0 {
             None
         } else {
@@ -333,7 +335,6 @@ impl CoverageData {
         self.total_line_rate >= fail_under
     }
 }
-
 
 /// Coverage collector for test execution
 pub struct CoverageCollector {
@@ -358,45 +359,49 @@ impl CoverageCollector {
     /// Start coverage collection
     pub fn start(&mut self) -> String {
         self.active = true;
-        
+
         // Generate Python code to start coverage
         let mut code = String::from("import coverage\n");
         code.push_str("_cov = coverage.Coverage(\n");
-        
+
         if !self.config.source.is_empty() {
             code.push_str(&format!(
                 "    source=[{}],\n",
-                self.config.source.iter()
+                self.config
+                    .source
+                    .iter()
                     .map(|p| format!("'{}'", p.to_string_lossy()))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
         }
-        
+
         if !self.config.omit.is_empty() {
             code.push_str(&format!(
                 "    omit=[{}],\n",
-                self.config.omit.iter()
+                self.config
+                    .omit
+                    .iter()
                     .map(|p| format!("'{}'", p))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
         }
-        
+
         if self.config.branch {
             code.push_str("    branch=True,\n");
         }
-        
+
         code.push_str(")\n");
         code.push_str("_cov.start()\n");
-        
+
         code
     }
 
     /// Stop coverage collection and get data
     pub fn stop(&mut self) -> String {
         self.active = false;
-        
+
         // Generate Python code to stop coverage and get data
         let code = r#"
 _cov.stop()
@@ -430,7 +435,7 @@ print(json.dumps(_result))
     pub fn parse_coverage_json(&mut self, json_str: &str) -> Result<(), String> {
         let value: serde_json::Value = serde_json::from_str(json_str)
             .map_err(|e| format!("Failed to parse coverage JSON: {}", e))?;
-        
+
         if let Some(files) = value.get("files").and_then(|f| f.as_object()) {
             for (path, file_data) in files {
                 let executed_lines: Vec<u32> = file_data
@@ -438,13 +443,13 @@ print(json.dumps(_result))
                     .and_then(|l| l.as_array())
                     .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|n| n as u32)).collect())
                     .unwrap_or_default();
-                
+
                 let missing_lines: Vec<u32> = file_data
                     .get("missing_lines")
                     .and_then(|l| l.as_array())
                     .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|n| n as u32)).collect())
                     .unwrap_or_default();
-                
+
                 let mut file_cov = FileCoverage {
                     path: PathBuf::from(path),
                     executed_lines,
@@ -454,14 +459,14 @@ print(json.dumps(_result))
                     line_rate: 0.0,
                     branch_rate: None,
                 };
-                
+
                 file_cov.line_rate = file_cov.calculate_line_rate();
                 file_cov.branch_rate = file_cov.calculate_branch_rate();
-                
+
                 self.data.files.insert(PathBuf::from(path), file_cov);
             }
         }
-        
+
         self.data.calculate_totals();
         Ok(())
     }
@@ -474,30 +479,31 @@ print(json.dumps(_result))
     /// Generate terminal report
     pub fn generate_term_report(&self) -> String {
         let mut report = String::new();
-        
+
         report.push_str("Name                                      Stmts   Miss  Cover\n");
         report.push_str("-------------------------------------------------------------\n");
-        
+
         let mut files: Vec<_> = self.data.files.iter().collect();
         files.sort_by_key(|(path, _)| path.to_string_lossy().to_string());
-        
+
         for (path, file_cov) in files {
-            let name = path.file_name()
+            let name = path
+                .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| path.to_string_lossy().to_string());
-            
+
             let stmts = file_cov.executed_lines.len() + file_cov.missing_lines.len();
             let miss = file_cov.missing_lines.len();
             let cover = file_cov.line_rate;
-            
+
             if self.config.skip_covered && miss == 0 {
                 continue;
             }
-            
+
             if self.config.skip_empty && stmts == 0 {
                 continue;
             }
-            
+
             report.push_str(&format!(
                 "{:<40} {:>6} {:>6}  {:>5.0}%\n",
                 truncate_name(&name, 40),
@@ -506,7 +512,7 @@ print(json.dumps(_result))
                 cover
             ));
         }
-        
+
         report.push_str("-------------------------------------------------------------\n");
         report.push_str(&format!(
             "{:<40} {:>6} {:>6}  {:>5.1}%\n",
@@ -515,39 +521,42 @@ print(json.dumps(_result))
             self.data.lines_total - self.data.lines_covered,
             self.data.total_line_rate
         ));
-        
+
         report
     }
 
     /// Generate terminal report with missing lines
     pub fn generate_term_missing_report(&self) -> String {
         let mut report = String::new();
-        
-        report.push_str("Name                                      Stmts   Miss  Cover   Missing\n");
-        report.push_str("-----------------------------------------------------------------------\n");
-        
+
+        report
+            .push_str("Name                                      Stmts   Miss  Cover   Missing\n");
+        report
+            .push_str("-----------------------------------------------------------------------\n");
+
         let mut files: Vec<_> = self.data.files.iter().collect();
         files.sort_by_key(|(path, _)| path.to_string_lossy().to_string());
-        
+
         for (path, file_cov) in files {
-            let name = path.file_name()
+            let name = path
+                .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| path.to_string_lossy().to_string());
-            
+
             let stmts = file_cov.executed_lines.len() + file_cov.missing_lines.len();
             let miss = file_cov.missing_lines.len();
             let cover = file_cov.line_rate;
-            
+
             if self.config.skip_covered && miss == 0 {
                 continue;
             }
-            
+
             if self.config.skip_empty && stmts == 0 {
                 continue;
             }
-            
+
             let missing = format_line_ranges(&file_cov.missing_lines);
-            
+
             report.push_str(&format!(
                 "{:<40} {:>6} {:>6}  {:>5.0}%   {}\n",
                 truncate_name(&name, 40),
@@ -557,8 +566,9 @@ print(json.dumps(_result))
                 missing
             ));
         }
-        
-        report.push_str("-----------------------------------------------------------------------\n");
+
+        report
+            .push_str("-----------------------------------------------------------------------\n");
         report.push_str(&format!(
             "{:<40} {:>6} {:>6}  {:>5.1}%\n",
             "TOTAL",
@@ -566,7 +576,7 @@ print(json.dumps(_result))
             self.data.lines_total - self.data.lines_covered,
             self.data.total_line_rate
         ));
-        
+
         report
     }
 
@@ -577,13 +587,15 @@ print(json.dumps(_result))
 
     /// Generate XML report (Cobertura format)
     pub fn generate_xml_report(&self) -> String {
-        let mut xml = String::from(r#"<?xml version="1.0" ?>
+        let mut xml = String::from(
+            r#"<?xml version="1.0" ?>
 <coverage version="1.0" timestamp="" lines-valid="" lines-covered="" line-rate="" branches-valid="" branches-covered="" branch-rate="" complexity="">
     <packages>
         <package name="" line-rate="" branch-rate="" complexity="">
             <classes>
-"#);
-        
+"#,
+        );
+
         for (path, file_cov) in &self.data.files {
             let filename = path.to_string_lossy();
             xml.push_str(&format!(
@@ -594,7 +606,7 @@ print(json.dumps(_result))
                 filename,
                 file_cov.line_rate / 100.0
             ));
-            
+
             for line in &file_cov.executed_lines {
                 xml.push_str(&format!(
                     r#"                        <line number="{}" hits="1"/>
@@ -602,7 +614,7 @@ print(json.dumps(_result))
                     line
                 ));
             }
-            
+
             for line in &file_cov.missing_lines {
                 xml.push_str(&format!(
                     r#"                        <line number="{}" hits="0"/>
@@ -610,18 +622,22 @@ print(json.dumps(_result))
                     line
                 ));
             }
-            
-            xml.push_str(r#"                    </lines>
+
+            xml.push_str(
+                r#"                    </lines>
                 </class>
-"#);
+"#,
+            );
         }
-        
-        xml.push_str(r#"            </classes>
+
+        xml.push_str(
+            r#"            </classes>
         </package>
     </packages>
 </coverage>
-"#);
-        
+"#,
+        );
+
         xml
     }
 
@@ -639,7 +655,8 @@ print(json.dumps(_result))
 
     /// Generate HTML report (simplified)
     pub fn generate_html_report(&self) -> String {
-        let mut html = String::from(r#"<!DOCTYPE html>
+        let mut html = String::from(
+            r#"<!DOCTYPE html>
 <html>
 <head>
     <title>Coverage Report</title>
@@ -662,12 +679,13 @@ print(json.dumps(_result))
             <th>Missing</th>
             <th>Coverage</th>
         </tr>
-"#);
-        
+"#,
+        );
+
         for (path, file_cov) in &self.data.files {
             let stmts = file_cov.executed_lines.len() + file_cov.missing_lines.len();
             let miss = file_cov.missing_lines.len();
-            
+
             html.push_str(&format!(
                 r#"        <tr>
             <td>{}</td>
@@ -682,7 +700,7 @@ print(json.dumps(_result))
                 file_cov.line_rate
             ));
         }
-        
+
         html.push_str(&format!(
             r#"        <tr style="font-weight: bold;">
             <td>TOTAL</td>
@@ -698,31 +716,31 @@ print(json.dumps(_result))
             self.data.lines_total - self.data.lines_covered,
             self.data.total_line_rate
         ));
-        
+
         html
     }
 
     /// Generate LCOV report
     pub fn generate_lcov_report(&self) -> String {
         let mut lcov = String::new();
-        
+
         for (path, file_cov) in &self.data.files {
             lcov.push_str(&format!("SF:{}\n", path.to_string_lossy()));
-            
+
             for line in &file_cov.executed_lines {
                 lcov.push_str(&format!("DA:{},1\n", line));
             }
-            
+
             for line in &file_cov.missing_lines {
                 lcov.push_str(&format!("DA:{},0\n", line));
             }
-            
+
             let total = file_cov.executed_lines.len() + file_cov.missing_lines.len();
             lcov.push_str(&format!("LF:{}\n", total));
             lcov.push_str(&format!("LH:{}\n", file_cov.executed_lines.len()));
             lcov.push_str("end_of_record\n");
         }
-        
+
         lcov
     }
 
@@ -732,8 +750,7 @@ print(json.dumps(_result))
             if !self.data.meets_threshold(fail_under) {
                 return Err(format!(
                     "Coverage {:.1}% is below the required {:.1}%",
-                    self.data.total_line_rate,
-                    fail_under
+                    self.data.total_line_rate, fail_under
                 ));
             }
         }
@@ -760,14 +777,14 @@ fn format_line_ranges(lines: &[u32]) -> String {
     if lines.is_empty() {
         return String::new();
     }
-    
+
     let mut sorted: Vec<u32> = lines.to_vec();
     sorted.sort();
-    
+
     let mut ranges = Vec::new();
     let mut start = sorted[0];
     let mut end = sorted[0];
-    
+
     for &line in sorted.iter().skip(1) {
         if line == end + 1 {
             end = line;
@@ -781,13 +798,13 @@ fn format_line_ranges(lines: &[u32]) -> String {
             end = line;
         }
     }
-    
+
     // Add the last range
     if start == end {
         ranges.push(format!("{}", start));
     } else {
         ranges.push(format!("{}-{}", start, end));
     }
-    
+
     ranges.join(", ")
 }

@@ -2,10 +2,10 @@
 //!
 //! Parses uv.toml and [tool.uv] sections from pyproject.toml.
 
-use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
-use crate::runtime::PythonVersion;
 use crate::config::ConfigError;
+use crate::runtime::PythonVersion;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// Python selection preference
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -29,35 +29,35 @@ pub struct UvConfig {
     /// Primary package index URL
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index_url: Option<String>,
-    
+
     /// Additional index URLs
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_index_url: Vec<String>,
-    
+
     /// Local package directories
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub find_links: Vec<PathBuf>,
-    
+
     /// Packages to never install as binary
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub no_binary: Vec<String>,
-    
+
     /// Packages to only install as binary
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub only_binary: Vec<String>,
-    
+
     /// Target Python version
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python_version: Option<String>,
-    
+
     /// Python selection preference
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python_preference: Option<PythonPreference>,
-    
+
     /// Cache directory
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_dir: Option<PathBuf>,
-    
+
     /// Whether to compile Python files to bytecode
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compile_bytecode: Option<bool>,
@@ -121,7 +121,7 @@ impl UvConfigLoader {
     pub fn load_pyproject_uv(path: &Path) -> Result<Option<UvConfig>, ConfigError> {
         let content = std::fs::read_to_string(path)?;
         let pyproject: PyProjectToml = toml::from_str(&content)?;
-        
+
         Ok(pyproject.tool.and_then(|t| t.uv))
     }
 
@@ -192,23 +192,27 @@ impl UvConfigLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn test_parse_uv_toml() {
         let dir = TempDir::new().unwrap();
         let uv_toml = dir.path().join("uv.toml");
-        
-        fs::write(&uv_toml, r#"
+
+        fs::write(
+            &uv_toml,
+            r#"
 index-url = "https://pypi.org/simple"
 extra-index-url = ["https://test.pypi.org/simple"]
 python-version = "3.12"
 python-preference = "system"
-"#).unwrap();
+"#,
+        )
+        .unwrap();
 
         let config = UvConfigLoader::load_uv_toml(&uv_toml).unwrap();
-        
+
         assert_eq!(config.index_url, Some("https://pypi.org/simple".to_string()));
         assert_eq!(config.extra_index_url, vec!["https://test.pypi.org/simple"]);
         assert_eq!(config.python_version, Some("3.12".to_string()));
@@ -219,18 +223,22 @@ python-preference = "system"
     fn test_parse_pyproject_uv() {
         let dir = TempDir::new().unwrap();
         let pyproject = dir.path().join("pyproject.toml");
-        
-        fs::write(&pyproject, r#"
+
+        fs::write(
+            &pyproject,
+            r#"
 [project]
 name = "test"
 
 [tool.uv]
 index-url = "https://pypi.org/simple"
 python-version = "3.11"
-"#).unwrap();
+"#,
+        )
+        .unwrap();
 
         let config = UvConfigLoader::load_pyproject_uv(&pyproject).unwrap().unwrap();
-        
+
         assert_eq!(config.index_url, Some("https://pypi.org/simple".to_string()));
         assert_eq!(config.python_version, Some("3.11".to_string()));
     }
@@ -250,7 +258,7 @@ python-version = "3.11"
         };
 
         let merged = UvConfigLoader::merge_with_dxpy(uv, &dxpy);
-        
+
         assert_eq!(merged.config.index_url, Some("https://dxpy.pypi.org".to_string()));
         assert_eq!(merged.config.python_version, Some("3.12.0".to_string()));
         assert_eq!(merged.warnings.len(), 2); // Both settings were overridden

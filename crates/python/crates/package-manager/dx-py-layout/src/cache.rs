@@ -94,9 +94,10 @@ impl LayoutCache {
         project_hash: &[u8; 32],
         target: &Path,
     ) -> LayoutResult<InstallResult> {
-        let entry = self.index.get(project_hash).ok_or_else(|| {
-            LayoutError::LayoutNotFound(hex::encode(project_hash))
-        })?;
+        let entry = self
+            .index
+            .get(project_hash)
+            .ok_or_else(|| LayoutError::LayoutNotFound(hex::encode(project_hash)))?;
 
         let layout_path = self.root.join(entry.layout_name_str());
         let site_packages = layout_path.join("site-packages");
@@ -147,12 +148,8 @@ impl LayoutCache {
         }
 
         // Add to index
-        let entry = LayoutEntry::new(
-            *project_hash,
-            &layout_name,
-            packages.len() as u32,
-            total_size,
-        );
+        let entry =
+            LayoutEntry::new(*project_hash, &layout_name, packages.len() as u32, total_size);
         self.index.add(entry)?;
 
         Ok(layout_path)
@@ -221,12 +218,7 @@ impl LayoutCache {
 #[cfg(unix)]
 fn create_layout_link(source: &Path, target: &Path) -> LayoutResult<()> {
     std::os::unix::fs::symlink(source, target).map_err(|e| {
-        LayoutError::LinkFailed(format!(
-            "{} -> {}: {}",
-            source.display(),
-            target.display(),
-            e
-        ))
+        LayoutError::LinkFailed(format!("{} -> {}: {}", source.display(), target.display(), e))
     })
 }
 
@@ -234,12 +226,7 @@ fn create_layout_link(source: &Path, target: &Path) -> LayoutResult<()> {
 fn create_layout_link(source: &Path, target: &Path) -> LayoutResult<()> {
     // Use junction for directories (no admin required)
     junction::create(source, target).map_err(|e| {
-        LayoutError::LinkFailed(format!(
-            "{} -> {}: {}",
-            source.display(),
-            target.display(),
-            e
-        ))
+        LayoutError::LinkFailed(format!("{} -> {}: {}", source.display(), target.display(), e))
     })
 }
 

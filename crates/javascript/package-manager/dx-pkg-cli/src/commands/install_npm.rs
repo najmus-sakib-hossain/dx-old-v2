@@ -23,10 +23,10 @@ use tokio::fs;
 use tokio::sync::mpsc;
 
 // Internal crates
-use crate::background::{ConversionJob, Priority, init_background_converter, queue_conversions};
-use dx_pkg_converter::{PackageConverter, format::DxpFile};
-use dx_pkg_install::instant::{CacheStatus, InstantInstaller, format_speedup};
-use dx_pkg_layout::{LayoutCache, ResolvedPackage, compute_packages_hash};
+use crate::background::{init_background_converter, queue_conversions, ConversionJob, Priority};
+use dx_pkg_converter::{format::DxpFile, PackageConverter};
+use dx_pkg_install::instant::{format_speedup, CacheStatus, InstantInstaller};
+use dx_pkg_layout::{compute_packages_hash, LayoutCache, ResolvedPackage};
 use dx_pkg_npm::NpmClient;
 use dx_pkg_resolve::LocalResolver;
 
@@ -591,7 +591,7 @@ async fn install_from_binary(binary_path: &PathBuf, target_dir: &PathBuf) -> Res
 /// - Hardlink support
 fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()> {
     use std::fs;
-    
+
     fs::create_dir_all(target_dir)?;
 
     let file = File::open(tgz_path)?;
@@ -622,7 +622,7 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
         if entry_type.is_file() {
             // Extract regular file
             entry.unpack(&target_path)?;
-            
+
             // Preserve permissions on Unix
             #[cfg(unix)]
             {
@@ -640,36 +640,38 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
                 if target_path.exists() || target_path.symlink_metadata().is_ok() {
                     fs::remove_file(&target_path).ok();
                 }
-                
+
                 #[cfg(unix)]
                 {
                     std::os::unix::fs::symlink(&link_name, &target_path)?;
                 }
-                
+
                 #[cfg(windows)]
                 {
                     // On Windows, try file symlink first, then directory symlink
                     // Note: May require admin privileges or developer mode
                     if link_name.is_dir() {
-                        std::os::windows::fs::symlink_dir(&link_name, &target_path)
-                            .or_else(|_| {
+                        std::os::windows::fs::symlink_dir(&link_name, &target_path).or_else(
+                            |_| {
                                 // Fallback: copy the target if symlink fails
                                 if link_name.exists() {
                                     fs::copy(&link_name, &target_path).map(|_| ())
                                 } else {
                                     Ok(())
                                 }
-                            })?;
+                            },
+                        )?;
                     } else {
-                        std::os::windows::fs::symlink_file(&link_name, &target_path)
-                            .or_else(|_| {
+                        std::os::windows::fs::symlink_file(&link_name, &target_path).or_else(
+                            |_| {
                                 // Fallback: copy the target if symlink fails
                                 if link_name.exists() {
                                     fs::copy(&link_name, &target_path).map(|_| ())
                                 } else {
                                     Ok(())
                                 }
-                            })?;
+                            },
+                        )?;
                     }
                 }
             }
@@ -677,9 +679,10 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
             // Handle hardlinks
             if let Some(link_name) = entry.link_name()? {
                 let link_target = target_dir.join(
-                    link_name.to_string_lossy()
+                    link_name
+                        .to_string_lossy()
                         .strip_prefix("package/")
-                        .unwrap_or(&link_name.to_string_lossy())
+                        .unwrap_or(&link_name.to_string_lossy()),
                 );
                 if link_target.exists() {
                     fs::hard_link(&link_target, &target_path)?;

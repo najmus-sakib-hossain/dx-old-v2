@@ -33,8 +33,11 @@ pub struct GeneratedMethod {
 /// Decorator inliner
 pub struct DecoratorInliner {
     /// Registry of custom decorator handlers
-    custom_decorators: HashMap<String, Box<dyn Fn(&[u8]) -> InlineResult + Send + Sync>>,
+    custom_decorators: HashMap<String, CustomDecoratorHandler>,
 }
+
+/// Type alias for custom decorator handler
+type CustomDecoratorHandler = Box<dyn Fn(&[u8]) -> InlineResult + Send + Sync>;
 
 impl DecoratorInliner {
     /// Create a new decorator inliner

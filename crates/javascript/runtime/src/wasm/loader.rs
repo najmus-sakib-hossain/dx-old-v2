@@ -62,10 +62,7 @@ impl WasmLoader {
 
         let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
         if version != 1 {
-            return Err(DxError::RuntimeError(format!(
-                "Unsupported WASM version: {}",
-                version
-            )));
+            return Err(DxError::RuntimeError(format!("Unsupported WASM version: {}", version)));
         }
 
         let mut module = WasmModule::new(name.to_string());
@@ -133,9 +130,10 @@ impl WasmLoader {
                         let (name_len, bytes_read) = read_leb128_u32(&bytes[exp_offset..])?;
                         exp_offset += bytes_read;
 
-                        let export_name =
-                            String::from_utf8_lossy(&bytes[exp_offset..exp_offset + name_len as usize])
-                                .to_string();
+                        let export_name = String::from_utf8_lossy(
+                            &bytes[exp_offset..exp_offset + name_len as usize],
+                        )
+                        .to_string();
                         exp_offset += name_len as usize;
 
                         let kind = bytes[exp_offset];

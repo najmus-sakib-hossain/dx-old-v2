@@ -3,9 +3,9 @@
 //! Provides mock functions that track calls and arguments.
 
 use std::collections::HashMap;
+use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::marker::PhantomData;
 
 /// A mock function that tracks calls
 #[derive(Debug)]
@@ -228,14 +228,14 @@ impl TimerMock {
     pub fn set_timeout(&self, callback_id: usize, delay: usize) -> usize {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let fire_at = self.now() + delay;
-        
+
         self.timers.lock().unwrap().push(PendingTimer {
             id,
             fire_at,
             interval: None,
             callback_id,
         });
-        
+
         id
     }
 
@@ -243,14 +243,14 @@ impl TimerMock {
     pub fn set_interval(&self, callback_id: usize, interval: usize) -> usize {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let fire_at = self.now() + interval;
-        
+
         self.timers.lock().unwrap().push(PendingTimer {
             id,
             fire_at,
             interval: Some(interval),
             callback_id,
         });
-        
+
         id
     }
 
@@ -263,19 +263,15 @@ impl TimerMock {
     fn fire_timers(&self, up_to: usize) -> Vec<usize> {
         let mut fired = Vec::new();
         let mut timers = self.timers.lock().unwrap();
-        
+
         // Find timers to fire
-        let mut to_fire: Vec<_> = timers
-            .iter()
-            .filter(|t| t.fire_at <= up_to)
-            .cloned()
-            .collect();
-        
+        let mut to_fire: Vec<_> = timers.iter().filter(|t| t.fire_at <= up_to).cloned().collect();
+
         to_fire.sort_by_key(|t| t.fire_at);
-        
+
         for timer in to_fire {
             fired.push(timer.callback_id);
-            
+
             if let Some(interval) = timer.interval {
                 // Reschedule interval
                 if let Some(t) = timers.iter_mut().find(|t| t.id == timer.id) {
@@ -286,7 +282,7 @@ impl TimerMock {
                 timers.retain(|t| t.id != timer.id);
             }
         }
-        
+
         fired
     }
 
@@ -349,7 +345,9 @@ pub struct MockMatchers<'a, Args, Ret> {
     mock: &'a MockFn<Args, Ret>,
 }
 
-impl<'a, Args: Clone + Default + PartialEq + std::fmt::Debug, Ret: Clone + Default> MockMatchers<'a, Args, Ret> {
+impl<'a, Args: Clone + Default + PartialEq + std::fmt::Debug, Ret: Clone + Default>
+    MockMatchers<'a, Args, Ret>
+{
     pub fn new(mock: &'a MockFn<Args, Ret>) -> Self {
         Self { mock }
     }
@@ -411,16 +409,16 @@ mod tests {
     #[test]
     fn test_timer_mock() {
         let timer = TimerMock::new();
-        
+
         let cb1 = timer.set_timeout(1, 100);
         let cb2 = timer.set_timeout(2, 200);
-        
+
         assert_eq!(timer.pending_count(), 2);
-        
+
         let fired = timer.advance(150);
         assert_eq!(fired, vec![1]);
         assert_eq!(timer.pending_count(), 1);
-        
+
         let fired = timer.advance(100);
         assert_eq!(fired, vec![2]);
         assert_eq!(timer.pending_count(), 0);
@@ -429,9 +427,9 @@ mod tests {
     #[test]
     fn test_timer_interval() {
         let timer = TimerMock::new();
-        
+
         timer.set_interval(1, 100);
-        
+
         let fired = timer.advance(250);
         assert_eq!(fired, vec![1, 1]); // Fired twice
     }

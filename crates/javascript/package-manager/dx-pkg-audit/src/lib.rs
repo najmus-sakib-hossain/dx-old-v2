@@ -88,9 +88,10 @@ impl AuditReport {
 
     /// Check if the audit passed (no critical/high vulnerabilities)
     pub fn passed(&self) -> bool {
-        !self.vulnerabilities.iter().any(|v| {
-            matches!(v.severity, Severity::Critical | Severity::High)
-        })
+        !self
+            .vulnerabilities
+            .iter()
+            .any(|v| matches!(v.severity, Severity::Critical | Severity::High))
     }
 
     /// Count vulnerabilities by severity
@@ -152,7 +153,9 @@ impl PackageAuditor {
     /// Check if a package is deprecated
     pub fn check_deprecation(&self, name: &str, version: &str) -> Option<DeprecationWarning> {
         let key = format!("{}@{}", name, version);
-        self.deprecation_db.get(&key).cloned()
+        self.deprecation_db
+            .get(&key)
+            .cloned()
             .or_else(|| self.deprecation_db.get(name).cloned())
     }
 
@@ -189,8 +192,9 @@ impl PackageAuditor {
 
         for (name, version) in deps {
             // Strip version prefix (^, ~, etc.)
-            let clean_version = version.trim_start_matches(|c| c == '^' || c == '~' || c == '>' || c == '<' || c == '=');
-            
+            let clean_version = version
+                .trim_start_matches(|c| c == '^' || c == '~' || c == '>' || c == '<' || c == '=');
+
             let vulns = self.audit_package(name, clean_version);
             report.vulnerabilities.extend(vulns);
 
@@ -208,13 +212,13 @@ impl PackageAuditor {
         if affected == "*" {
             return true;
         }
-        
+
         // Handle ranges like "<1.2.3" or ">=1.0.0 <2.0.0"
         if affected.starts_with('<') {
             let target = affected.trim_start_matches('<').trim_start_matches('=').trim();
             return Self::compare_versions(version, target) < 0;
         }
-        
+
         if affected.starts_with('>') {
             let target = affected.trim_start_matches('>').trim_start_matches('=').trim();
             return Self::compare_versions(version, target) > 0;
@@ -226,11 +230,7 @@ impl PackageAuditor {
 
     /// Simple version comparison
     fn compare_versions(a: &str, b: &str) -> i32 {
-        let parse = |s: &str| -> Vec<u32> {
-            s.split('.')
-                .filter_map(|p| p.parse().ok())
-                .collect()
-        };
+        let parse = |s: &str| -> Vec<u32> { s.split('.').filter_map(|p| p.parse().ok()).collect() };
 
         let va = parse(a);
         let vb = parse(b);
@@ -270,7 +270,7 @@ impl PackageAuditor {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            
+
             if let Some((name, version)) = line.split_once('=') {
                 packages.push((name.trim().to_string(), version.trim().to_string()));
             } else if let Some((name, version)) = line.split_once('@') {
@@ -377,7 +377,8 @@ impl PackageAuditor {
             DeprecationWarning {
                 package_name: "mkdirp".to_string(),
                 version: "0.x".to_string(),
-                message: "mkdirp@0 is deprecated, use fs.mkdir with recursive option or mkdirp@1+".to_string(),
+                message: "mkdirp@0 is deprecated, use fs.mkdir with recursive option or mkdirp@1+"
+                    .to_string(),
                 replacement: Some("mkdirp@3 or fs.mkdir({ recursive: true })".to_string()),
             },
         );
@@ -570,7 +571,7 @@ pub fn print_audit_report(report: &AuditReport) {
     println!("📊 Summary");
     println!("   {}", report.summary());
     println!("   Packages scanned: {}", report.packages_scanned);
-    
+
     if report.passed() {
         println!("\n✅ Audit passed (no critical or high severity vulnerabilities)");
     } else {
@@ -592,11 +593,11 @@ mod tests {
     #[test]
     fn test_audit_package() {
         let auditor = PackageAuditor::new();
-        
+
         // Should find vulnerabilities in old lodash
         let vulns = auditor.audit_package("lodash", "4.17.10");
         assert!(!vulns.is_empty());
-        
+
         // Should not find vulnerabilities in new lodash
         let vulns = auditor.audit_package("lodash", "4.17.21");
         assert!(vulns.is_empty());
@@ -631,15 +632,14 @@ mod tests {
     #[test]
     fn test_check_deprecation() {
         let auditor = PackageAuditor::new();
-        
+
         let dep = auditor.check_deprecation("request", "2.88.0");
         assert!(dep.is_some());
-        
+
         let dep = auditor.check_deprecation("express", "4.18.0");
         assert!(dep.is_none());
     }
 }
-
 
 /// JSON-serializable audit report for CI/CD integration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -678,19 +678,23 @@ impl AuditReport {
     /// Convert to JSON-serializable format
     pub fn to_json(&self) -> AuditReportJson {
         let counts = self.count_by_severity();
-        
+
         AuditReportJson {
-            vulnerabilities: self.vulnerabilities.iter().map(|v| VulnerabilityJson {
-                id: v.id.clone(),
-                severity: v.severity.to_string(),
-                title: v.title.clone(),
-                description: v.description.clone(),
-                package_name: v.package_name.clone(),
-                affected_versions: v.affected_versions.clone(),
-                patched_versions: v.patched_versions.clone(),
-                recommendation: v.recommendation.clone(),
-                url: v.url.clone(),
-            }).collect(),
+            vulnerabilities: self
+                .vulnerabilities
+                .iter()
+                .map(|v| VulnerabilityJson {
+                    id: v.id.clone(),
+                    severity: v.severity.to_string(),
+                    title: v.title.clone(),
+                    description: v.description.clone(),
+                    package_name: v.package_name.clone(),
+                    affected_versions: v.affected_versions.clone(),
+                    patched_versions: v.patched_versions.clone(),
+                    recommendation: v.recommendation.clone(),
+                    url: v.url.clone(),
+                })
+                .collect(),
             deprecations: self.deprecations.clone(),
             metadata: AuditMetadata {
                 packages_scanned: self.packages_scanned,
@@ -712,67 +716,75 @@ impl AuditReport {
 
     /// Export report as SARIF format (for GitHub Security tab)
     pub fn to_sarif(&self) -> serde_json::Value {
-        let results: Vec<serde_json::Value> = self.vulnerabilities.iter().map(|v| {
-            serde_json::json!({
-                "ruleId": v.id,
-                "level": match v.severity {
-                    Severity::Critical => "error",
-                    Severity::High => "error",
-                    Severity::Moderate => "warning",
-                    Severity::Low => "note",
-                },
-                "message": {
-                    "text": format!("{}: {}", v.title, v.description)
-                },
-                "locations": [{
-                    "physicalLocation": {
-                        "artifactLocation": {
-                            "uri": format!("node_modules/{}/package.json", v.package_name)
-                        }
-                    }
-                }],
-                "fixes": v.patched_versions.as_ref().map(|p| vec![
-                    serde_json::json!({
-                        "description": {
-                            "text": v.recommendation.clone()
-                        },
-                        "artifactChanges": [{
-                            "artifactLocation": {
-                                "uri": "package.json"
-                            },
-                            "replacements": [{
-                                "deletedRegion": {},
-                                "insertedContent": {
-                                    "text": format!("\"{}\"", p)
-                                }
-                            }]
-                        }]
-                    })
-                ])
-            })
-        }).collect();
-
-        let rules: Vec<serde_json::Value> = self.vulnerabilities.iter().map(|v| {
-            serde_json::json!({
-                "id": v.id,
-                "name": v.title,
-                "shortDescription": {
-                    "text": v.title
-                },
-                "fullDescription": {
-                    "text": v.description
-                },
-                "helpUri": v.url,
-                "defaultConfiguration": {
+        let results: Vec<serde_json::Value> = self
+            .vulnerabilities
+            .iter()
+            .map(|v| {
+                serde_json::json!({
+                    "ruleId": v.id,
                     "level": match v.severity {
                         Severity::Critical => "error",
                         Severity::High => "error",
                         Severity::Moderate => "warning",
                         Severity::Low => "note",
-                    }
-                }
+                    },
+                    "message": {
+                        "text": format!("{}: {}", v.title, v.description)
+                    },
+                    "locations": [{
+                        "physicalLocation": {
+                            "artifactLocation": {
+                                "uri": format!("node_modules/{}/package.json", v.package_name)
+                            }
+                        }
+                    }],
+                    "fixes": v.patched_versions.as_ref().map(|p| vec![
+                        serde_json::json!({
+                            "description": {
+                                "text": v.recommendation.clone()
+                            },
+                            "artifactChanges": [{
+                                "artifactLocation": {
+                                    "uri": "package.json"
+                                },
+                                "replacements": [{
+                                    "deletedRegion": {},
+                                    "insertedContent": {
+                                        "text": format!("\"{}\"", p)
+                                    }
+                                }]
+                            }]
+                        })
+                    ])
+                })
             })
-        }).collect();
+            .collect();
+
+        let rules: Vec<serde_json::Value> = self
+            .vulnerabilities
+            .iter()
+            .map(|v| {
+                serde_json::json!({
+                    "id": v.id,
+                    "name": v.title,
+                    "shortDescription": {
+                        "text": v.title
+                    },
+                    "fullDescription": {
+                        "text": v.description
+                    },
+                    "helpUri": v.url,
+                    "defaultConfiguration": {
+                        "level": match v.severity {
+                            Severity::Critical => "error",
+                            Severity::High => "error",
+                            Severity::Moderate => "warning",
+                            Severity::Low => "note",
+                        }
+                    }
+                })
+            })
+            .collect();
 
         serde_json::json!({
             "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",

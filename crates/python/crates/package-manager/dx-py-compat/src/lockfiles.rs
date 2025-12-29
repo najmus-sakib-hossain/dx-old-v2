@@ -99,9 +99,9 @@ impl LockFile {
     /// Get a package by name
     pub fn get_package(&self, name: &str) -> Option<&LockedPackage> {
         let normalized = name.replace('-', "_").to_lowercase();
-        self.packages.iter().find(|p| {
-            p.name.replace('-', "_").to_lowercase() == normalized
-        })
+        self.packages
+            .iter()
+            .find(|p| p.name.replace('-', "_").to_lowercase() == normalized)
     }
 
     /// Check if a package is locked
@@ -120,10 +120,10 @@ impl Default for LockFile {
 pub trait LockFileFormat {
     /// Parse a lock file from string content
     fn parse(content: &str) -> Result<LockFile>;
-    
+
     /// Serialize a lock file to string
     fn serialize(lock: &LockFile) -> Result<String>;
-    
+
     /// Get the file extension for this format
     fn extension() -> &'static str;
 }
@@ -192,7 +192,10 @@ impl LockFileFormat for UvLockFormat {
                     }
                     PackageSource::Git { url, rev } => {
                         if let Some(ref r) = rev {
-                            output.push_str(&format!("source = {{ git = \"{}\", rev = \"{}\" }}\n", url, r));
+                            output.push_str(&format!(
+                                "source = {{ git = \"{}\", rev = \"{}\" }}\n",
+                                url, r
+                            ));
                         } else {
                             output.push_str(&format!("source = {{ git = \"{}\" }}\n", url));
                         }
@@ -211,7 +214,10 @@ impl LockFileFormat for UvLockFormat {
                 output.push_str("dependencies = [\n");
                 for dep in &pkg.dependencies {
                     if let Some(ref markers) = dep.markers {
-                        output.push_str(&format!("    {{ name = \"{}\", marker = \"{}\" }},\n", dep.name, markers));
+                        output.push_str(&format!(
+                            "    {{ name = \"{}\", marker = \"{}\" }},\n",
+                            dep.name, markers
+                        ));
                     } else {
                         output.push_str(&format!("    {{ name = \"{}\" }},\n", dep.name));
                     }
@@ -236,42 +242,64 @@ fn parse_uv_package(value: &toml::Value) -> Option<LockedPackage> {
 
     let source = value.get("source").and_then(|s| {
         if let Some(registry) = s.get("registry").and_then(|r| r.as_str()) {
-            Some(PackageSource::Registry { url: registry.to_string() })
+            Some(PackageSource::Registry {
+                url: registry.to_string(),
+            })
         } else if let Some(git) = s.get("git").and_then(|g| g.as_str()) {
             let rev = s.get("rev").and_then(|r| r.as_str()).map(|r| r.to_string());
-            Some(PackageSource::Git { url: git.to_string(), rev })
+            Some(PackageSource::Git {
+                url: git.to_string(),
+                rev,
+            })
         } else if let Some(path) = s.get("path").and_then(|p| p.as_str()) {
-            Some(PackageSource::Path { path: path.to_string() })
+            Some(PackageSource::Path {
+                path: path.to_string(),
+            })
         } else if let Some(url) = s.get("url").and_then(|u| u.as_str()) {
-            Some(PackageSource::Url { url: url.to_string() })
+            Some(PackageSource::Url {
+                url: url.to_string(),
+            })
         } else {
             None
         }
     });
 
-    let dependencies = value.get("dependencies")
+    let dependencies = value
+        .get("dependencies")
         .and_then(|d| d.as_array())
         .map(|arr| {
-            arr.iter().filter_map(|d| {
-                let name = d.get("name")?.as_str()?.to_string();
-                let markers = d.get("marker").and_then(|m| m.as_str()).map(|m| m.to_string());
-                let extras = d.get("extras")
-                    .and_then(|e| e.as_array())
-                    .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
-                    .unwrap_or_default();
-                Some(LockedDependency { name, version: None, markers, extras })
-            }).collect()
+            arr.iter()
+                .filter_map(|d| {
+                    let name = d.get("name")?.as_str()?.to_string();
+                    let markers = d.get("marker").and_then(|m| m.as_str()).map(|m| m.to_string());
+                    let extras = d
+                        .get("extras")
+                        .and_then(|e| e.as_array())
+                        .map(|arr| {
+                            arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect()
+                        })
+                        .unwrap_or_default();
+                    Some(LockedDependency {
+                        name,
+                        version: None,
+                        markers,
+                        extras,
+                    })
+                })
+                .collect()
         })
         .unwrap_or_default();
 
-    let extras = value.get("extras")
+    let extras = value
+        .get("extras")
         .and_then(|e| e.as_array())
         .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
         .unwrap_or_default();
 
     let markers = value.get("marker").and_then(|m| m.as_str()).map(|m| m.to_string());
 
-    let hashes = value.get("hashes")
+    let hashes = value
+        .get("hashes")
         .and_then(|h| h.as_array())
         .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
         .unwrap_or_default();
@@ -286,7 +314,6 @@ fn parse_uv_package(value: &toml::Value) -> Option<LockedPackage> {
         hashes,
     })
 }
-
 
 // ============================================================================
 // poetry.lock Format (TOML)
@@ -397,33 +424,52 @@ fn parse_poetry_package(value: &toml::Value) -> Option<LockedPackage> {
     });
 
     // Parse dependencies
-    let dependencies = value.get("dependencies")
+    let dependencies = value
+        .get("dependencies")
         .and_then(|d| d.as_table())
         .map(|table| {
-            table.iter().map(|(name, spec)| {
-                let version = match spec {
-                    toml::Value::String(s) => Some(s.clone()),
-                    toml::Value::Table(t) => t.get("version").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                    _ => None,
-                };
-                let markers = match spec {
-                    toml::Value::Table(t) => t.get("markers").and_then(|m| m.as_str()).map(|s| s.to_string()),
-                    _ => None,
-                };
-                let extras = match spec {
-                    toml::Value::Table(t) => t.get("extras")
-                        .and_then(|e| e.as_array())
-                        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
-                        .unwrap_or_default(),
-                    _ => Vec::new(),
-                };
-                LockedDependency { name: name.clone(), version, markers, extras }
-            }).collect()
+            table
+                .iter()
+                .map(|(name, spec)| {
+                    let version = match spec {
+                        toml::Value::String(s) => Some(s.clone()),
+                        toml::Value::Table(t) => {
+                            t.get("version").and_then(|v| v.as_str()).map(|s| s.to_string())
+                        }
+                        _ => None,
+                    };
+                    let markers = match spec {
+                        toml::Value::Table(t) => {
+                            t.get("markers").and_then(|m| m.as_str()).map(|s| s.to_string())
+                        }
+                        _ => None,
+                    };
+                    let extras = match spec {
+                        toml::Value::Table(t) => t
+                            .get("extras")
+                            .and_then(|e| e.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        _ => Vec::new(),
+                    };
+                    LockedDependency {
+                        name: name.clone(),
+                        version,
+                        markers,
+                        extras,
+                    }
+                })
+                .collect()
         })
         .unwrap_or_default();
 
     // Parse extras
-    let extras = value.get("extras")
+    let extras = value
+        .get("extras")
         .and_then(|e| e.as_table())
         .map(|table| table.keys().cloned().collect())
         .unwrap_or_default();
@@ -459,10 +505,16 @@ impl LockFileFormat for PipfileLockFormat {
 
         // Parse _meta section
         if let Some(meta) = json.get("_meta") {
-            if let Some(hash) = meta.get("hash").and_then(|h| h.get("sha256")).and_then(|s| s.as_str()) {
+            if let Some(hash) =
+                meta.get("hash").and_then(|h| h.get("sha256")).and_then(|s| s.as_str())
+            {
                 metadata.content_hash = Some(hash.to_string());
             }
-            if let Some(requires) = meta.get("requires").and_then(|r| r.get("python_version")).and_then(|p| p.as_str()) {
+            if let Some(requires) = meta
+                .get("requires")
+                .and_then(|r| r.get("python_version"))
+                .and_then(|p| p.as_str())
+            {
                 metadata.requires_python = Some(format!(">={}", requires));
             }
         }
@@ -495,23 +547,30 @@ impl LockFileFormat for PipfileLockFormat {
         // Write _meta
         let mut meta = serde_json::Map::new();
         let mut hash_obj = serde_json::Map::new();
-        hash_obj.insert("sha256".to_string(), serde_json::Value::String(
-            lock.metadata.content_hash.clone().unwrap_or_default()
-        ));
+        hash_obj.insert(
+            "sha256".to_string(),
+            serde_json::Value::String(lock.metadata.content_hash.clone().unwrap_or_default()),
+        );
         meta.insert("hash".to_string(), serde_json::Value::Object(hash_obj));
 
         let mut requires = serde_json::Map::new();
         if let Some(ref python) = lock.metadata.requires_python {
             // Extract version from constraint like ">=3.8"
             let version = python.trim_start_matches(|c: char| !c.is_ascii_digit());
-            requires.insert("python_version".to_string(), serde_json::Value::String(version.to_string()));
+            requires.insert(
+                "python_version".to_string(),
+                serde_json::Value::String(version.to_string()),
+            );
         }
         meta.insert("requires".to_string(), serde_json::Value::Object(requires));
 
         let mut sources = Vec::new();
         let mut source = serde_json::Map::new();
         source.insert("name".to_string(), serde_json::Value::String("pypi".to_string()));
-        source.insert("url".to_string(), serde_json::Value::String("https://pypi.org/simple".to_string()));
+        source.insert(
+            "url".to_string(),
+            serde_json::Value::String("https://pypi.org/simple".to_string()),
+        );
         source.insert("verify_ssl".to_string(), serde_json::Value::Bool(true));
         sources.push(serde_json::Value::Object(source));
         meta.insert("sources".to_string(), serde_json::Value::Array(sources));
@@ -523,13 +582,18 @@ impl LockFileFormat for PipfileLockFormat {
         for pkg in &lock.packages {
             if !pkg.extras.contains(&"dev".to_string()) {
                 let mut pkg_obj = serde_json::Map::new();
-                pkg_obj.insert("version".to_string(), serde_json::Value::String(format!("=={}", pkg.version)));
+                pkg_obj.insert(
+                    "version".to_string(),
+                    serde_json::Value::String(format!("=={}", pkg.version)),
+                );
                 if !pkg.hashes.is_empty() {
-                    let hashes: Vec<_> = pkg.hashes.iter().map(|h| serde_json::Value::String(h.clone())).collect();
+                    let hashes: Vec<_> =
+                        pkg.hashes.iter().map(|h| serde_json::Value::String(h.clone())).collect();
                     pkg_obj.insert("hashes".to_string(), serde_json::Value::Array(hashes));
                 }
                 if let Some(ref markers) = pkg.markers {
-                    pkg_obj.insert("markers".to_string(), serde_json::Value::String(markers.clone()));
+                    pkg_obj
+                        .insert("markers".to_string(), serde_json::Value::String(markers.clone()));
                 }
                 default.insert(pkg.name.clone(), serde_json::Value::Object(pkg_obj));
             }
@@ -541,7 +605,10 @@ impl LockFileFormat for PipfileLockFormat {
         for pkg in &lock.packages {
             if pkg.extras.contains(&"dev".to_string()) {
                 let mut pkg_obj = serde_json::Map::new();
-                pkg_obj.insert("version".to_string(), serde_json::Value::String(format!("=={}", pkg.version)));
+                pkg_obj.insert(
+                    "version".to_string(),
+                    serde_json::Value::String(format!("=={}", pkg.version)),
+                );
                 develop.insert(pkg.name.clone(), serde_json::Value::Object(pkg_obj));
             }
         }
@@ -557,22 +624,31 @@ impl LockFileFormat for PipfileLockFormat {
 }
 
 fn parse_pipfile_package(name: &str, spec: &serde_json::Value) -> Option<LockedPackage> {
-    let version = spec.get("version")
+    let version = spec
+        .get("version")
         .and_then(|v| v.as_str())
         .map(|v| v.trim_start_matches("==").to_string())?;
 
-    let source = spec.get("git").and_then(|g| g.as_str()).map(|url| {
-        let rev = spec.get("ref").and_then(|r| r.as_str()).map(|r| r.to_string());
-        PackageSource::Git { url: url.to_string(), rev }
-    }).or_else(|| {
-        spec.get("path").and_then(|p| p.as_str()).map(|path| {
-            PackageSource::Path { path: path.to_string() }
+    let source = spec
+        .get("git")
+        .and_then(|g| g.as_str())
+        .map(|url| {
+            let rev = spec.get("ref").and_then(|r| r.as_str()).map(|r| r.to_string());
+            PackageSource::Git {
+                url: url.to_string(),
+                rev,
+            }
         })
-    });
+        .or_else(|| {
+            spec.get("path").and_then(|p| p.as_str()).map(|path| PackageSource::Path {
+                path: path.to_string(),
+            })
+        });
 
     let markers = spec.get("markers").and_then(|m| m.as_str()).map(|m| m.to_string());
 
-    let hashes = spec.get("hashes")
+    let hashes = spec
+        .get("hashes")
         .and_then(|h| h.as_array())
         .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
         .unwrap_or_default();
@@ -588,7 +664,6 @@ fn parse_pipfile_package(name: &str, spec: &serde_json::Value) -> Option<LockedP
     })
 }
 
-
 // ============================================================================
 // requirements.txt Format (Plain Text)
 // ============================================================================
@@ -602,7 +677,7 @@ impl LockFileFormat for RequirementsTxtFormat {
 
         for line in content.lines() {
             let line = line.trim();
-            
+
             // Skip empty lines and comments
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -691,7 +766,8 @@ fn parse_requirement_spec(spec: &str) -> Option<(String, String, Vec<String>)> {
         (name, (rest, extras))
     } else {
         // Find version specifier
-        let version_start = spec.find(|c| c == '=' || c == '>' || c == '<' || c == '~' || c == '!')?;
+        let version_start =
+            spec.find(|c| c == '=' || c == '>' || c == '<' || c == '~' || c == '!')?;
         let name = spec[..version_start].to_string();
         let rest = &spec[version_start..];
         (name, (rest, Vec::new()))
@@ -750,7 +826,11 @@ pub fn load_lock_file(dir: &Path) -> Result<Option<LockFile>> {
 }
 
 /// Save a lock file to a directory in the specified format
-pub fn save_lock_file<F: LockFileFormat>(lock: &LockFile, dir: &Path, filename: &str) -> Result<()> {
+pub fn save_lock_file<F: LockFileFormat>(
+    lock: &LockFile,
+    dir: &Path,
+    filename: &str,
+) -> Result<()> {
     let content = F::serialize(lock)?;
     let path = dir.join(filename);
     std::fs::write(&path, content)?;
@@ -798,24 +878,22 @@ version = "2023.7.22"
     #[test]
     fn test_uv_lock_roundtrip() {
         let lock = LockFile {
-            packages: vec![
-                LockedPackage {
-                    name: "test-pkg".to_string(),
-                    version: "1.0.0".to_string(),
-                    source: Some(PackageSource::Registry { url: "https://pypi.org/simple".to_string() }),
-                    dependencies: vec![
-                        LockedDependency {
-                            name: "dep-a".to_string(),
-                            version: None,
-                            markers: None,
-                            extras: Vec::new(),
-                        },
-                    ],
-                    extras: Vec::new(),
+            packages: vec![LockedPackage {
+                name: "test-pkg".to_string(),
+                version: "1.0.0".to_string(),
+                source: Some(PackageSource::Registry {
+                    url: "https://pypi.org/simple".to_string(),
+                }),
+                dependencies: vec![LockedDependency {
+                    name: "dep-a".to_string(),
+                    version: None,
                     markers: None,
-                    hashes: Vec::new(),
-                },
-            ],
+                    extras: Vec::new(),
+                }],
+                extras: Vec::new(),
+                markers: None,
+                hashes: Vec::new(),
+            }],
             metadata: LockMetadata {
                 version: Some(1),
                 requires_python: Some(">=3.8".to_string()),
@@ -923,17 +1001,15 @@ flask[async]==2.3.0
     #[test]
     fn test_requirements_txt_roundtrip() {
         let lock = LockFile {
-            packages: vec![
-                LockedPackage {
-                    name: "requests".to_string(),
-                    version: "2.31.0".to_string(),
-                    source: None,
-                    dependencies: Vec::new(),
-                    extras: Vec::new(),
-                    markers: Some("python_version >= \"3.8\"".to_string()),
-                    hashes: vec!["sha256:abc123".to_string()],
-                },
-            ],
+            packages: vec![LockedPackage {
+                name: "requests".to_string(),
+                version: "2.31.0".to_string(),
+                source: None,
+                dependencies: Vec::new(),
+                extras: Vec::new(),
+                markers: Some("python_version >= \"3.8\"".to_string()),
+                hashes: vec!["sha256:abc123".to_string()],
+            }],
             metadata: LockMetadata::default(),
         };
 
@@ -946,17 +1022,15 @@ flask[async]==2.3.0
     #[test]
     fn test_lock_file_contains() {
         let lock = LockFile {
-            packages: vec![
-                LockedPackage {
-                    name: "test-pkg".to_string(),
-                    version: "1.0.0".to_string(),
-                    source: None,
-                    dependencies: Vec::new(),
-                    extras: Vec::new(),
-                    markers: None,
-                    hashes: Vec::new(),
-                },
-            ],
+            packages: vec![LockedPackage {
+                name: "test-pkg".to_string(),
+                version: "1.0.0".to_string(),
+                source: None,
+                dependencies: Vec::new(),
+                extras: Vec::new(),
+                markers: None,
+                hashes: Vec::new(),
+            }],
             metadata: LockMetadata::default(),
         };
 

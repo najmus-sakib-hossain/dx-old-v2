@@ -20,13 +20,13 @@ mod if_else_tests {
         fn if_else_executes_correct_branch(condition: bool) {
             let mut then_executed = false;
             let mut else_executed = false;
-            
+
             if condition {
                 then_executed = true;
             } else {
                 else_executed = true;
             }
-            
+
             // Exactly one branch should execute
             prop_assert!(then_executed != else_executed);
             prop_assert_eq!(then_executed, condition);
@@ -37,12 +37,12 @@ mod if_else_tests {
         #[test]
         fn if_without_else_executes_when_truthy(value in any::<i32>()) {
             let mut executed = false;
-            
+
             // In JS, 0 is falsy, non-zero is truthy
             if value != 0 {
                 executed = true;
             }
-            
+
             prop_assert_eq!(executed, value != 0);
         }
 
@@ -50,7 +50,7 @@ mod if_else_tests {
         #[test]
         fn nested_if_else_executes_correctly(a: bool, b: bool) {
             let mut result = 0;
-            
+
             if a {
                 if b {
                     result = 1;
@@ -64,14 +64,14 @@ mod if_else_tests {
                     result = 4;
                 }
             }
-            
+
             let expected = match (a, b) {
                 (true, true) => 1,
                 (true, false) => 2,
                 (false, true) => 3,
                 (false, false) => 4,
             };
-            
+
             prop_assert_eq!(result, expected);
         }
 
@@ -79,7 +79,7 @@ mod if_else_tests {
         #[test]
         fn else_if_chain_executes_first_match(value in 0i32..10) {
             let mut result = -1;
-            
+
             if value < 3 {
                 result = 0;
             } else if value < 6 {
@@ -89,7 +89,7 @@ mod if_else_tests {
             } else {
                 result = 3;
             }
-            
+
             let expected = if value < 3 {
                 0
             } else if value < 6 {
@@ -99,7 +99,7 @@ mod if_else_tests {
             } else {
                 3
             };
-            
+
             prop_assert_eq!(result, expected);
         }
     }
@@ -123,7 +123,7 @@ mod switch_tests {
                 4 => "four",
                 _ => "default",
             };
-            
+
             let expected = match value {
                 0 => "zero",
                 1 => "one",
@@ -132,7 +132,7 @@ mod switch_tests {
                 4 => "four",
                 _ => "default",
             };
-            
+
             prop_assert_eq!(result, expected);
         }
 
@@ -144,7 +144,7 @@ mod switch_tests {
                 1 => "one",
                 _ => "default",
             };
-            
+
             prop_assert_eq!(result, "default");
         }
 
@@ -157,7 +157,7 @@ mod switch_tests {
                 3 | 4 => "medium",
                 _ => "large",
             };
-            
+
             let expected = if value <= 2 {
                 "small"
             } else if value <= 4 {
@@ -165,7 +165,7 @@ mod switch_tests {
             } else {
                 "large"
             };
-            
+
             prop_assert_eq!(result, expected);
         }
     }
@@ -183,12 +183,12 @@ mod while_loop_tests {
         fn while_loop_executes_while_true(limit in 0usize..100) {
             let mut count = 0;
             let mut i = 0;
-            
+
             while i < limit {
                 count += 1;
                 i += 1;
             }
-            
+
             prop_assert_eq!(count, limit);
         }
 
@@ -197,12 +197,12 @@ mod while_loop_tests {
         fn while_loop_skips_when_initially_false(start in 10i32..100, end in 0i32..10) {
             let mut executed = false;
             let mut i = start;
-            
+
             while i < end {
                 executed = true;
                 i += 1;
             }
-            
+
             // start >= end, so loop should never execute
             prop_assert!(!executed);
         }
@@ -212,7 +212,7 @@ mod while_loop_tests {
         fn while_loop_break_exits(limit in 1usize..100, break_at in 0usize..100) {
             let mut count = 0;
             let mut i = 0;
-            
+
             while i < limit {
                 if i == break_at {
                     break;
@@ -220,7 +220,7 @@ mod while_loop_tests {
                 count += 1;
                 i += 1;
             }
-            
+
             let expected = break_at.min(limit);
             prop_assert_eq!(count, expected);
         }
@@ -239,7 +239,7 @@ mod do_while_tests {
         fn do_while_executes_at_least_once(_dummy in Just(())) {
             let mut count = 0;
             let condition = false;
-            
+
             // Simulating do-while: execute body, then check condition
             loop {
                 count += 1;
@@ -247,7 +247,7 @@ mod do_while_tests {
                     break;
                 }
             }
-            
+
             prop_assert!(count >= 1);
         }
 
@@ -256,7 +256,7 @@ mod do_while_tests {
         fn do_while_executes_correct_iterations(limit in 1usize..100) {
             let mut count = 0;
             let mut i = 0;
-            
+
             // Simulating do-while
             loop {
                 count += 1;
@@ -265,7 +265,7 @@ mod do_while_tests {
                     break;
                 }
             }
-            
+
             prop_assert_eq!(count, limit);
         }
     }
@@ -283,12 +283,12 @@ mod for_loop_control_flow_tests {
         fn for_loop_respects_all_parts(start in 0i32..10, end in 0i32..20, step in 1i32..5) {
             let mut values = Vec::new();
             let mut i = start;
-            
+
             while i < end {
                 values.push(i);
                 i += step;
             }
-            
+
             // Verify values are correct
             let mut expected = Vec::new();
             let mut j = start;
@@ -296,7 +296,7 @@ mod for_loop_control_flow_tests {
                 expected.push(j);
                 j += step;
             }
-            
+
             prop_assert_eq!(values, expected);
         }
 
@@ -314,14 +314,14 @@ mod for_loop_control_flow_tests {
         #[test]
         fn for_loop_continue_skips_correctly(iterations in 1usize..50, skip_value in 0usize..50) {
             let mut collected = Vec::new();
-            
+
             for i in 0..iterations {
                 if i == skip_value {
                     continue;
                 }
                 collected.push(i);
             }
-            
+
             // skip_value should not be in collected
             if skip_value < iterations {
                 prop_assert!(!collected.contains(&skip_value));
@@ -344,12 +344,12 @@ mod complex_condition_tests {
         #[test]
         fn short_circuit_and(left: bool, right: bool) {
             let mut right_evaluated = false;
-            
+
             let result = left && {
                 right_evaluated = true;
                 right
             };
-            
+
             if !left {
                 prop_assert!(!right_evaluated);
                 prop_assert!(!result);
@@ -363,12 +363,12 @@ mod complex_condition_tests {
         #[test]
         fn short_circuit_or(left: bool, right: bool) {
             let mut right_evaluated = false;
-            
+
             let result = left || {
                 right_evaluated = true;
                 right
             };
-            
+
             if left {
                 prop_assert!(!right_evaluated);
                 prop_assert!(result);
@@ -382,7 +382,7 @@ mod complex_condition_tests {
         #[test]
         fn ternary_evaluates_correct_branch(condition: bool, then_val in any::<i32>(), else_val in any::<i32>()) {
             let result = if condition { then_val } else { else_val };
-            
+
             let expected = if condition { then_val } else { else_val };
             prop_assert_eq!(result, expected);
         }

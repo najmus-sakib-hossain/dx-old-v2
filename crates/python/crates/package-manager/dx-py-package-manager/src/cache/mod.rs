@@ -45,10 +45,7 @@ impl GlobalCache {
     /// cache_root/{hash[0:2]}/{hash[2:4]}/{hash}
     pub fn get_path(&self, hash: &[u8; 32]) -> PathBuf {
         let hex = hex::encode(hash);
-        self.root
-            .join(&hex[0..2])
-            .join(&hex[2..4])
-            .join(&hex)
+        self.root.join(&hex[0..2]).join(&hex[2..4]).join(&hex)
     }
 
     /// Check if a package with the given hash exists in the cache
@@ -104,10 +101,7 @@ impl GlobalCache {
     pub fn get(&self, hash: &[u8; 32]) -> Result<Vec<u8>> {
         let path = self.get_path(hash);
         if !path.exists() {
-            return Err(Error::Cache(format!(
-                "Package not found in cache: {}",
-                hex::encode(hash)
-            )));
+            return Err(Error::Cache(format!("Package not found in cache: {}", hex::encode(hash))));
         }
 
         // Update access time for GC tracking

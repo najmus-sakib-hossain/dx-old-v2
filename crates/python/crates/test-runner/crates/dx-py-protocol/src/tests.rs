@@ -52,7 +52,7 @@ proptest! {
         line in 1u32..10000u32,
     ) {
         let test = TestCase::new(&name, "test_file.py", line);
-        
+
         let serialized = BinaryProtocol::serialize_test(&test).unwrap();
         let deserialized = BinaryProtocol::deserialize_test(&serialized).unwrap();
 
@@ -166,14 +166,14 @@ fn test_result_header_roundtrip() {
 #[test]
 fn test_ring_buffer_basic() {
     let mut buffer = RingBuffer::new(1024);
-    
+
     assert!(buffer.is_empty());
     assert_eq!(buffer.available(), 0);
-    
+
     buffer.write(b"hello").unwrap();
     assert!(!buffer.is_empty());
     assert_eq!(buffer.available(), 5);
-    
+
     let data = buffer.read(5).unwrap();
     assert_eq!(&data, b"hello");
     assert!(buffer.is_empty());
@@ -182,11 +182,11 @@ fn test_ring_buffer_basic() {
 #[test]
 fn test_ring_buffer_wraparound() {
     let mut buffer = RingBuffer::new(16);
-    
+
     // Fill most of the buffer
     buffer.write(b"12345678901").unwrap();
     buffer.read(11).unwrap();
-    
+
     // Write data that wraps around
     buffer.write(b"abcdefgh").unwrap();
     let data = buffer.read(8).unwrap();
@@ -196,7 +196,7 @@ fn test_ring_buffer_wraparound() {
 #[test]
 fn test_ring_buffer_full() {
     let mut buffer = RingBuffer::new(8);
-    
+
     // Try to write more than capacity
     let result = buffer.write(b"123456789");
     assert!(result.is_err());

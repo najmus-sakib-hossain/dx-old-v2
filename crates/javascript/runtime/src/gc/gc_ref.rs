@@ -18,11 +18,11 @@ use super::header::{GcHeader, ObjectType};
 pub trait GcObject: Sized {
     /// Get the object type tag
     fn object_type() -> ObjectType;
-    
+
     /// Trace all references to other GC objects
     /// Called during the mark phase of garbage collection
     fn trace(&self, tracer: &mut dyn FnMut(GcRef<()>));
-    
+
     /// Get the size of this object in bytes (including header)
     fn size(&self) -> usize {
         std::mem::size_of::<GcHeader>() + std::mem::size_of::<Self>()
@@ -76,8 +76,7 @@ impl<T> GcRef<T> {
     /// The pointer must point to valid object data that is preceded by a GcHeader.
     #[inline]
     pub unsafe fn from_data_ptr(ptr: NonNull<T>) -> Self {
-        let header_ptr = (ptr.as_ptr() as *mut u8)
-            .sub(GcHeader::header_size()) as *mut GcHeader;
+        let header_ptr = (ptr.as_ptr() as *mut u8).sub(GcHeader::header_size()) as *mut GcHeader;
         Self {
             ptr: NonNull::new_unchecked(header_ptr),
             _marker: PhantomData,
@@ -95,10 +94,7 @@ impl<T> GcRef<T> {
     #[inline]
     pub fn as_ptr(&self) -> *const T {
         // SAFETY: Object data follows immediately after the header
-        unsafe {
-            (self.ptr.as_ptr() as *const u8)
-                .add(GcHeader::header_size()) as *const T
-        }
+        unsafe { (self.ptr.as_ptr() as *const u8).add(GcHeader::header_size()) as *const T }
     }
 
     /// Get a mutable raw pointer to the object data
@@ -106,10 +102,7 @@ impl<T> GcRef<T> {
     pub fn as_mut_ptr(&self) -> *mut T {
         // SAFETY: Object data follows immediately after the header at a fixed offset.
         // The caller is responsible for ensuring exclusive access when dereferencing.
-        unsafe {
-            (self.ptr.as_ptr() as *mut u8)
-                .add(GcHeader::header_size()) as *mut T
-        }
+        unsafe { (self.ptr.as_ptr() as *mut u8).add(GcHeader::header_size()) as *mut T }
     }
 
     /// Get a raw pointer to the header
@@ -331,8 +324,8 @@ impl GcArray {
     /// Calculate the total size needed for an array of given capacity
     #[inline]
     pub fn total_size(capacity: usize) -> usize {
-        GcHeader::header_size() 
-            + std::mem::size_of::<GcArray>() 
+        GcHeader::header_size()
+            + std::mem::size_of::<GcArray>()
             + capacity * std::mem::size_of::<TaggedValue>()
     }
 }
@@ -348,8 +341,8 @@ impl GcObject for GcArray {
             if let Some(ptr) = elem.as_non_null() {
                 unsafe {
                     // Calculate header pointer from data pointer
-                    let header_ptr = (ptr.as_ptr() as *mut u8)
-                        .sub(GcHeader::header_size()) as *mut GcHeader;
+                    let header_ptr =
+                        (ptr.as_ptr() as *mut u8).sub(GcHeader::header_size()) as *mut GcHeader;
                     if let Some(header_nn) = NonNull::new(header_ptr) {
                         let gc_ref = GcRef::<()>::from_header_ptr(header_nn);
                         tracer(gc_ref);

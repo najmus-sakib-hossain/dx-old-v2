@@ -56,7 +56,7 @@ proptest! {
 
         // Changing file_0 should affect all files that depend on it
         let dependents = graph.get_dependents(&files[0]);
-        
+
         // All files except file_0 should be dependents
         prop_assert_eq!(
             dependents.len(),
@@ -167,7 +167,7 @@ from ...utils import helper
 #[test]
 fn test_graph_add_file() {
     let mut graph = ImportGraph::new();
-    
+
     let path1 = PathBuf::from("test_a.py");
     let path2 = PathBuf::from("test_b.py");
 
@@ -180,7 +180,7 @@ fn test_graph_add_file() {
 #[test]
 fn test_graph_add_import() {
     let mut graph = ImportGraph::new();
-    
+
     let importer = PathBuf::from("test_main.py");
     let imported = PathBuf::from("utils.py");
 
@@ -193,14 +193,14 @@ fn test_graph_add_import() {
 #[test]
 fn test_graph_dependents() {
     let mut graph = ImportGraph::new();
-    
+
     // Create: a.py <- b.py <- c.py
     let a = PathBuf::from("a.py");
     let b = PathBuf::from("b.py");
     let c = PathBuf::from("c.py");
 
-    graph.add_import(&b, &a);  // b imports a
-    graph.add_import(&c, &b);  // c imports b
+    graph.add_import(&b, &a); // b imports a
+    graph.add_import(&c, &b); // c imports b
 
     // Changing a.py affects b.py and c.py
     let dependents = graph.get_dependents(&a);
@@ -221,7 +221,7 @@ fn test_graph_dependents() {
 #[test]
 fn test_graph_affected_tests() {
     let mut graph = ImportGraph::new();
-    
+
     let utils = PathBuf::from("utils.py");
     let test_file = PathBuf::from("test_main.py");
 
@@ -242,7 +242,7 @@ fn test_graph_save_load() {
     let mut graph = ImportGraph::new();
     let a = PathBuf::from("a.py");
     let b = PathBuf::from("b.py");
-    
+
     graph.add_import(&b, &a);
     graph.set_file_hash(&a, [1u8; 32]);
     graph.set_file_tests(&a, vec![TestId(42)]);
@@ -264,7 +264,7 @@ fn test_import_resolve_relative() {
 
     let current = PathBuf::from("/project/package/module.py");
     let resolved = import.resolve(&current).unwrap();
-    
+
     assert!(resolved.to_string_lossy().contains("sibling.py"));
 }
 
@@ -272,7 +272,7 @@ fn test_import_resolve_relative() {
 fn test_needs_rescan() {
     let mut graph = ImportGraph::new();
     let path = PathBuf::from("test.py");
-    
+
     let hash1 = [1u8; 32];
     let hash2 = [2u8; 32];
 

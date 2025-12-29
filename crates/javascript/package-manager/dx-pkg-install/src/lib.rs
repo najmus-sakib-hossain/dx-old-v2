@@ -5,12 +5,12 @@
 //! - Lifecycle script execution (preinstall, install, postinstall, prepare)
 
 use dx_pkg_cache::IntelligentCache;
-use dx_pkg_core::{Result, hash::ContentHash, version::Version};
+use dx_pkg_core::{hash::ContentHash, version::Version, Result};
 use dx_pkg_fetch::{DownloadRequest, ParallelFetcher, Priority};
 use dx_pkg_link::{LinkStats, PackageLinker};
 use dx_pkg_lock::{DxlBuilder, DxlLock};
 use dx_pkg_registry::DxrpClient;
-use dx_pkg_resolve::{Dependency, PackageId, LocalResolver, ResolvedGraph, ResolvedPackage};
+use dx_pkg_resolve::{Dependency, LocalResolver, PackageId, ResolvedGraph, ResolvedPackage};
 use dx_pkg_store::DxpStore;
 use dx_pkg_verify::PackageVerifier;
 use std::collections::HashMap;
@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 pub mod instant;
 pub mod scripts;
 
-pub use scripts::{LifecycleScript, ScriptConfig, ScriptExecutor, ScriptResult, ScriptStats, parse_scripts};
+pub use scripts::{
+    parse_scripts, LifecycleScript, ScriptConfig, ScriptExecutor, ScriptResult, ScriptStats,
+};
 
 /// Installation report
 #[derive(Debug, Clone)]
@@ -54,7 +56,7 @@ impl Installer {
     ) -> Result<Self> {
         // Try to create LocalResolver, but don't fail if network is unavailable
         let resolver = LocalResolver::new().ok();
-        
+
         Ok(Self {
             cache,
             fetcher: ParallelFetcher::new(client),
@@ -65,7 +67,7 @@ impl Installer {
             script_executor: scripts::ScriptExecutor::new(),
         })
     }
-    
+
     /// Create installer with custom script configuration
     pub fn with_script_config(
         cache: IntelligentCache,
@@ -74,7 +76,7 @@ impl Installer {
         script_config: scripts::ScriptConfig,
     ) -> Result<Self> {
         let resolver = LocalResolver::new().ok();
-        
+
         Ok(Self {
             cache,
             fetcher: ParallelFetcher::new(client),
@@ -85,7 +87,7 @@ impl Installer {
             script_executor: scripts::ScriptExecutor::with_config(script_config),
         })
     }
-    
+
     /// Full installation pipeline
     pub async fn install(&mut self, deps: Vec<Dependency>) -> Result<InstallReport> {
         let start = Instant::now();
@@ -95,7 +97,9 @@ impl Installer {
         let package_count = resolved.packages.len();
 
         // Phase 2: Check cache (instant for hits)
-        let hashes: Vec<ContentHash> = resolved.packages.iter()
+        let hashes: Vec<ContentHash> = resolved
+            .packages
+            .iter()
             .map(|pkg| self.compute_hash_from_resolved(pkg))
             .collect();
 
@@ -111,7 +115,8 @@ impl Installer {
                     !cached_hashes.contains(&hash)
                 }))
                 .map(|(&hash, pkg)| {
-                    let version = Version::parse(&pkg.version).unwrap_or_else(|_| Version::new(0, 0, 0));
+                    let version =
+                        Version::parse(&pkg.version).unwrap_or_else(|_| Version::new(0, 0, 0));
                     DownloadRequest {
                         name: pkg.name.clone(),
                         version,
@@ -163,7 +168,7 @@ impl Installer {
             bytes_saved: link_stats.bytes_saved,
         })
     }
-    
+
     /// Run lifecycle scripts for all resolved packages
     async fn run_lifecycle_scripts(
         &self,
@@ -173,15 +178,15 @@ impl Installer {
         let mut all_results = Vec::new();
         let node_modules_path = Path::new(node_modules);
         let bin_path = node_modules_path.join(".bin");
-        
+
         // Set up script executor with node_modules/.bin in PATH
         let mut executor = self.script_executor.clone();
         executor.set_node_modules_bin(&bin_path);
-        
+
         for pkg in &resolved.packages {
             let pkg_dir = node_modules_path.join(&pkg.name);
             let pkg_json_path = pkg_dir.join("package.json");
-            
+
             // Read package.json to get scripts
             let scripts_map = if pkg_json_path.exists() {
                 match std::fs::read_to_string(&pkg_json_path) {
@@ -191,7 +196,7 @@ impl Installer {
             } else {
                 HashMap::new()
             };
-            
+
             // Execute install lifecycle scripts
             match executor.execute_install_scripts(&pkg.name, &pkg_dir, &scripts_map) {
                 Ok(results) => {
@@ -212,10 +217,10 @@ impl Installer {
                 }
             }
         }
-        
+
         all_results
     }
-    
+
     /// Resolve dependencies using LocalResolver
     async fn resolve_dependencies(&mut self, deps: &[Dependency]) -> Result<ResolvedGraph> {
         // Convert Dependency vec to HashMap for LocalResolver
@@ -232,7 +237,7 @@ impl Installer {
             };
             dep_map.insert(dep.name.clone(), constraint);
         }
-        
+
         // Use LocalResolver if available
         if let Some(ref mut resolver) = self.resolver {
             match resolver.resolve(&dep_map).await {
@@ -242,7 +247,7 @@ impl Installer {
                 }
             }
         }
-        
+
         // Fallback to empty graph if resolver unavailable
         Ok(ResolvedGraph::new())
     }
@@ -270,7 +275,7 @@ impl Installer {
         // Mock: In production, query registry for real hash
         dx_pkg_core::hash::xxhash64(pkg.name.as_bytes()) as u128
     }
-    
+
     fn compute_hash_from_resolved(&self, pkg: &ResolvedPackage) -> ContentHash {
         // Use tarball URL for more unique hash
         let key = format!("{}@{}", pkg.name, pkg.version);
@@ -289,28 +294,29 @@ impl Installer {
         // In production, iterate through stored packages and link
         Ok(stats)
     }
-    
-    async fn link_resolved_packages(&self, resolved: &ResolvedGraph, target: &str) -> Result<LinkStats> {
+
+    async fn link_resolved_packages(
+        &self,
+        resolved: &ResolvedGraph,
+        target: &str,
+    ) -> Result<LinkStats> {
         let target_path = Path::new(target);
 
         // Create node_modules directory
         std::fs::create_dir_all(target_path)?;
 
         let mut stats = LinkStats::default();
-        
+
         // Link each resolved package
         for pkg in &resolved.packages {
             let pkg_dir = target_path.join(&pkg.name);
             std::fs::create_dir_all(&pkg_dir)?;
-            
+
             // Create package.json stub for now
-            let pkg_json = format!(
-                r#"{{"name":"{}","version":"{}"}}"#,
-                pkg.name, pkg.version
-            );
+            let pkg_json = format!(r#"{{"name":"{}","version":"{}"}}"#, pkg.name, pkg.version);
             let pkg_json_path = pkg_dir.join("package.json");
             std::fs::write(&pkg_json_path, pkg_json)?;
-            
+
             stats.copies += 1;
         }
 
@@ -334,25 +340,21 @@ impl Installer {
         builder.write(path)?;
         Ok(())
     }
-    
+
     async fn write_lock_from_resolved(&self, resolved: &ResolvedGraph, path: &str) -> Result<()> {
         let mut builder = DxlBuilder::new();
 
         for pkg in &resolved.packages {
             let hash = self.compute_hash_from_resolved(pkg);
-            let deps: Vec<(String, Version)> = pkg.dependencies.iter()
+            let deps: Vec<(String, Version)> = pkg
+                .dependencies
+                .iter()
                 .filter_map(|(name, ver_str)| {
                     Version::parse(ver_str).ok().map(|v| (name.clone(), v))
                 })
                 .collect();
             let version = Version::parse(&pkg.version).unwrap_or_else(|_| Version::new(0, 0, 0));
-            builder.add_package(
-                pkg.name.clone(),
-                version,
-                hash,
-                deps,
-                pkg.tarball_url.clone(),
-            )?;
+            builder.add_package(pkg.name.clone(), version, hash, deps, pkg.tarball_url.clone())?;
         }
 
         builder.write(path)?;

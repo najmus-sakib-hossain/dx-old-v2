@@ -101,20 +101,14 @@ impl DxError {
     /// Create a TypeError for accessing property on null/undefined
     pub fn cannot_read_property(property: &str, value_type: &str) -> Self {
         DxError::TypeError {
-            message: format!(
-                "Cannot read property '{}' of {}",
-                property, value_type
-            ),
+            message: format!("Cannot read property '{}' of {}", property, value_type),
         }
     }
 
     /// Create a TypeError for Object methods receiving non-objects
     pub fn object_method_non_object(method: &str, value_type: &str) -> Self {
         DxError::TypeError {
-            message: format!(
-                "Object.{} called on non-object (received {})",
-                method, value_type
-            ),
+            message: format!("Object.{} called on non-object (received {})", method, value_type),
         }
     }
 
@@ -128,16 +122,9 @@ impl DxError {
     }
 
     /// Create a module not found error with search details
-    pub fn module_not_found_detailed(
-        specifier: &str,
-        importer: &str,
-        searched: &[String],
-    ) -> Self {
-        let searched_paths = searched
-            .iter()
-            .map(|p| format!("    - {}", p))
-            .collect::<Vec<_>>()
-            .join("\n");
+    pub fn module_not_found_detailed(specifier: &str, importer: &str, searched: &[String]) -> Self {
+        let searched_paths =
+            searched.iter().map(|p| format!("    - {}", p)).collect::<Vec<_>>().join("\n");
 
         DxError::ModuleNotFoundDetailed {
             specifier: specifier.to_string(),
@@ -184,13 +171,21 @@ impl DxError {
                     name
                 )
             }
-            DxError::SyntaxError { message, line, column } => {
+            DxError::SyntaxError {
+                message,
+                line,
+                column,
+            } => {
                 format!(
                     "SyntaxError at line {}, column {}: {}\n\nCheck your JSON syntax. Common issues:\n  - Missing quotes around strings\n  - Trailing commas\n  - Unescaped special characters",
                     line, column, message
                 )
             }
-            DxError::ModuleNotFoundDetailed { specifier, importer, searched_paths } => {
+            DxError::ModuleNotFoundDetailed {
+                specifier,
+                importer,
+                searched_paths,
+            } => {
                 format!(
                     "Cannot find module '{}'\n\nImported from: {}\n\nSearched paths:\n{}\n\nSuggestions:\n  - Check if the package is installed: dx add {}\n  - Verify the import path is correct\n  - Check for typos in the module name",
                     specifier, importer, searched_paths, specifier
@@ -241,7 +236,10 @@ mod tests {
         let err = DxError::module_not_found_detailed(
             "lodash",
             "./src/index.js",
-            &["./node_modules/lodash".to_string(), "../node_modules/lodash".to_string()],
+            &[
+                "./node_modules/lodash".to_string(),
+                "../node_modules/lodash".to_string(),
+            ],
         );
         let msg = err.to_string();
         assert!(msg.contains("lodash"));

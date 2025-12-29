@@ -10,21 +10,18 @@ pub enum ConfigError {
     /// Failed to read config file
     #[error("Failed to read config file: {0}")]
     IoError(#[from] std::io::Error),
-    
+
     /// Failed to parse TOML
     #[error("Failed to parse TOML: {0}")]
     TomlParseError(#[from] toml::de::Error),
-    
+
     /// Failed to serialize TOML
     #[error("Failed to serialize TOML: {0}")]
     TomlSerializeError(#[from] toml::ser::Error),
-    
+
     /// Invalid configuration value
     #[error("Invalid configuration value: {field} - {message}")]
-    ValidationError {
-        field: String,
-        message: String,
-    },
+    ValidationError { field: String, message: String },
 }
 
 impl ConfigError {
@@ -42,33 +39,27 @@ pub fn validate_index_url(url: &str) -> Result<(), ConfigError> {
     if url.is_empty() {
         return Err(ConfigError::validation("index_url", "URL cannot be empty"));
     }
-    
+
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return Err(ConfigError::validation(
             "index_url",
             "URL must start with http:// or https://",
         ));
     }
-    
+
     Ok(())
 }
 
 /// Validate max concurrent downloads
 pub fn validate_max_concurrent_downloads(max: u32) -> Result<(), ConfigError> {
     if max == 0 {
-        return Err(ConfigError::validation(
-            "max_concurrent_downloads",
-            "Must be at least 1",
-        ));
+        return Err(ConfigError::validation("max_concurrent_downloads", "Must be at least 1"));
     }
-    
+
     if max > 100 {
-        return Err(ConfigError::validation(
-            "max_concurrent_downloads",
-            "Must be at most 100",
-        ));
+        return Err(ConfigError::validation("max_concurrent_downloads", "Must be at most 100"));
     }
-    
+
     Ok(())
 }
 
@@ -78,7 +69,7 @@ pub fn validate_config(config: &DxPyConfig) -> Result<(), ConfigError> {
     if let Some(ref url) = config.index_url {
         validate_index_url(url)?;
     }
-    
+
     // Validate extra_index_urls
     for (i, url) in config.extra_index_urls.iter().enumerate() {
         if url.is_empty() {
@@ -94,12 +85,12 @@ pub fn validate_config(config: &DxPyConfig) -> Result<(), ConfigError> {
             ));
         }
     }
-    
+
     // Validate max_concurrent_downloads if present
     if let Some(max) = config.max_concurrent_downloads {
         validate_max_concurrent_downloads(max)?;
     }
-    
+
     // Validate Python version if present
     if let Some(ref version) = config.python_version {
         if !version.is_supported() {
@@ -109,7 +100,7 @@ pub fn validate_config(config: &DxPyConfig) -> Result<(), ConfigError> {
             ));
         }
     }
-    
+
     Ok(())
 }
 

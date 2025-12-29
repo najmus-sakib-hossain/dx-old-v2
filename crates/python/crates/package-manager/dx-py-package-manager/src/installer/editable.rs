@@ -61,9 +61,9 @@ impl EditableInstaller {
 
         let pyproject = PyProjectToml::load(&pyproject_path)?;
 
-        let name = pyproject.name().ok_or_else(|| {
-            Error::Cache("Package name not found in pyproject.toml".to_string())
-        })?;
+        let name = pyproject
+            .name()
+            .ok_or_else(|| Error::Cache("Package name not found in pyproject.toml".to_string()))?;
         let version = pyproject.version().unwrap_or("0.0.0");
 
         // Normalize package name for filesystem
@@ -165,14 +165,16 @@ impl EditableInstaller {
         Ok(dist_info_path)
     }
 
-
     /// Generate entry point scripts from pyproject.toml
-    fn generate_scripts(&self, pyproject: &PyProjectToml, project_dir: &Path) -> Result<Vec<PathBuf>> {
+    fn generate_scripts(
+        &self,
+        pyproject: &PyProjectToml,
+        project_dir: &Path,
+    ) -> Result<Vec<PathBuf>> {
         let mut scripts = Vec::new();
 
         // Get scripts from [project.scripts]
-        let project_scripts = pyproject.project.as_ref()
-            .and_then(|p| p.scripts.as_ref());
+        let project_scripts = pyproject.project.as_ref().and_then(|p| p.scripts.as_ref());
 
         if let Some(script_map) = project_scripts {
             for (name, entry_point) in script_map {
@@ -183,8 +185,7 @@ impl EditableInstaller {
         }
 
         // Get gui-scripts from [project.gui-scripts]
-        let gui_scripts = pyproject.project.as_ref()
-            .and_then(|p| p.gui_scripts.as_ref());
+        let gui_scripts = pyproject.project.as_ref().and_then(|p| p.gui_scripts.as_ref());
 
         if let Some(script_map) = gui_scripts {
             for (name, entry_point) in script_map {
@@ -214,8 +215,16 @@ impl EditableInstaller {
         let function = parts[1].trim();
 
         // Get scripts directory
-        let scripts_dir = self.site_packages.parent()
-            .map(|p| if cfg!(windows) { p.join("Scripts") } else { p.join("bin") })
+        let scripts_dir = self
+            .site_packages
+            .parent()
+            .map(|p| {
+                if cfg!(windows) {
+                    p.join("Scripts")
+                } else {
+                    p.join("bin")
+                }
+            })
             .unwrap_or_else(|| self.site_packages.join("Scripts"));
         fs::create_dir_all(&scripts_dir)?;
 
@@ -252,10 +261,8 @@ if __name__ == '__main__':
 
             // Create .cmd wrapper
             let cmd_path = scripts_dir.join(format!("{}.cmd", name));
-            let cmd_content = format!(
-                "@echo off\r\npython \"{}\" %*\r\n",
-                py_path.to_string_lossy()
-            );
+            let cmd_content =
+                format!("@echo off\r\npython \"{}\" %*\r\n", py_path.to_string_lossy());
             fs::write(&cmd_path, cmd_content)?;
 
             Ok(Some(cmd_path))
@@ -298,11 +305,10 @@ if __name__ == '__main__':
             let name = entry.file_name();
             let name_str = name.to_string_lossy().to_lowercase();
 
-            if name_str.starts_with(&format!("{}-", normalized))
-                && name_str.ends_with(".dist-info")
+            if name_str.starts_with(&format!("{}-", normalized)) && name_str.ends_with(".dist-info")
             {
                 let dist_info_path = entry.path();
-                
+
                 // Check if this is an editable install
                 let direct_url_path = dist_info_path.join("direct_url.json");
                 if direct_url_path.exists() {
@@ -316,8 +322,16 @@ if __name__ == '__main__':
         }
 
         // Remove entry point scripts
-        let scripts_dir = self.site_packages.parent()
-            .map(|p| if cfg!(windows) { p.join("Scripts") } else { p.join("bin") })
+        let scripts_dir = self
+            .site_packages
+            .parent()
+            .map(|p| {
+                if cfg!(windows) {
+                    p.join("Scripts")
+                } else {
+                    p.join("bin")
+                }
+            })
             .unwrap_or_else(|| self.site_packages.join("Scripts"));
 
         if scripts_dir.exists() {
@@ -346,8 +360,7 @@ if __name__ == '__main__':
             let name = entry.file_name();
             let name_str = name.to_string_lossy().to_lowercase();
 
-            if name_str.starts_with(&format!("{}-", normalized))
-                && name_str.ends_with(".dist-info")
+            if name_str.starts_with(&format!("{}-", normalized)) && name_str.ends_with(".dist-info")
             {
                 let direct_url_path = entry.path().join("direct_url.json");
                 if direct_url_path.exists() {
@@ -385,8 +398,7 @@ if __name__ == '__main__':
             let name = entry.file_name();
             let name_str = name.to_string_lossy().to_lowercase();
 
-            if name_str.starts_with(&format!("{}-", normalized))
-                && name_str.ends_with(".dist-info")
+            if name_str.starts_with(&format!("{}-", normalized)) && name_str.ends_with(".dist-info")
             {
                 dist_info = Some(entry.path());
                 // Extract version from directory name
@@ -400,9 +412,8 @@ if __name__ == '__main__':
             }
         }
 
-        let dist_info = dist_info.ok_or_else(|| {
-            Error::Cache(format!("No .dist-info found for {}", package_name))
-        })?;
+        let dist_info = dist_info
+            .ok_or_else(|| Error::Cache(format!("No .dist-info found for {}", package_name)))?;
 
         Ok(Some(EditableInstall {
             name: package_name.to_string(),
@@ -440,9 +451,8 @@ if __name__ == '__main__':
 
             if name_str.starts_with("_editable_") && name_str.ends_with(".pth") {
                 // Extract package name from .pth filename
-                if let Some(pkg_name) = name_str
-                    .strip_prefix("_editable_")
-                    .and_then(|s| s.strip_suffix(".pth"))
+                if let Some(pkg_name) =
+                    name_str.strip_prefix("_editable_").and_then(|s| s.strip_suffix(".pth"))
                 {
                     if let Ok(Some(info)) = self.get_info(pkg_name) {
                         installs.push(info);
@@ -470,7 +480,10 @@ version = "{}"
 [project.scripts]
 {}-cli = "{}:main"
 "#,
-            name, version, name, name.replace('-', "_")
+            name,
+            version,
+            name,
+            name.replace('-', "_")
         );
         fs::write(dir.join("pyproject.toml"), pyproject).unwrap();
 

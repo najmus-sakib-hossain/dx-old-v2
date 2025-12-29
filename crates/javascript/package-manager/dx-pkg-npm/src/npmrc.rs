@@ -11,8 +11,8 @@
 //! 3. Global: /etc/npmrc (Unix) or %APPDATA%/npm/etc/npmrc (Windows)
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use crate::{Error, Result};
 
@@ -102,7 +102,7 @@ impl NpmrcConfig {
     pub fn merge_from_file(&mut self, path: &Path) -> Result<()> {
         let content = fs::read_to_string(path)
             .map_err(|e| Error::IoError(format!("Failed to read {}: {}", path.display(), e)))?;
-        
+
         self.merge_from_string(&content)
     }
 
@@ -110,7 +110,7 @@ impl NpmrcConfig {
     pub fn merge_from_string(&mut self, content: &str) -> Result<()> {
         for (line_num, line) in content.lines().enumerate() {
             let line = line.trim();
-            
+
             // Skip empty lines and comments
             if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
                 continue;
@@ -147,10 +147,18 @@ impl NpmrcConfig {
 
             // Proxy settings
             "proxy" => {
-                self.proxy = if value.is_empty() { None } else { Some(value.to_string()) };
+                self.proxy = if value.is_empty() {
+                    None
+                } else {
+                    Some(value.to_string())
+                };
             }
             "https-proxy" | "https_proxy" => {
-                self.https_proxy = if value.is_empty() { None } else { Some(value.to_string()) };
+                self.https_proxy = if value.is_empty() {
+                    None
+                } else {
+                    Some(value.to_string())
+                };
             }
 
             // SSL settings
@@ -158,7 +166,11 @@ impl NpmrcConfig {
                 self.strict_ssl = value.to_lowercase() != "false";
             }
             "cafile" => {
-                self.cafile = if value.is_empty() { None } else { Some(PathBuf::from(value)) };
+                self.cafile = if value.is_empty() {
+                    None
+                } else {
+                    Some(PathBuf::from(value))
+                };
             }
 
             // Scoped registry: @scope:registry=url
@@ -205,11 +217,15 @@ impl NpmrcConfig {
         Ok(())
     }
 
-
     /// Update credentials for a registry
-    fn update_credentials(&mut self, registry_url: &str, username: Option<&str>, password: Option<&str>) {
+    fn update_credentials(
+        &mut self,
+        registry_url: &str,
+        username: Option<&str>,
+        password: Option<&str>,
+    ) {
         let existing = self.auth_tokens.get(registry_url);
-        
+
         let (existing_user, existing_pass) = match existing {
             Some(AuthToken::Credentials { username, password }) => {
                 (Some(username.clone()), Some(password.clone()))
@@ -223,7 +239,10 @@ impl NpmrcConfig {
         if let (Some(u), Some(p)) = (new_user, new_pass) {
             self.auth_tokens.insert(
                 registry_url.to_string(),
-                AuthToken::Credentials { username: u, password: p },
+                AuthToken::Credentials {
+                    username: u,
+                    password: p,
+                },
             );
         }
     }
@@ -232,7 +251,7 @@ impl NpmrcConfig {
     fn extract_registry_from_auth_key(key: &str) -> String {
         // Remove leading // and trailing :_authToken, :_auth, :username, :_password, :always-auth
         let key = key.trim_start_matches("//");
-        
+
         // Find the position of /: which separates the host from the auth key
         if let Some(pos) = key.find("/:") {
             let host = &key[..pos];
@@ -260,7 +279,8 @@ impl NpmrcConfig {
     /// Decode base64 string
     fn decode_base64(encoded: &str) -> Result<String> {
         use base64::{Engine as _, engine::general_purpose::STANDARD};
-        let bytes = STANDARD.decode(encoded)
+        let bytes = STANDARD
+            .decode(encoded)
             .map_err(|e| Error::ParseError(format!("Invalid base64: {}", e)))?;
         String::from_utf8(bytes)
             .map_err(|e| Error::ParseError(format!("Invalid UTF-8 in base64: {}", e)))
@@ -357,7 +377,9 @@ mod tests {
     #[test]
     fn test_parse_scoped_registry() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string("@mycompany:registry=https://npm.mycompany.com").unwrap();
+        config
+            .merge_from_string("@mycompany:registry=https://npm.mycompany.com")
+            .unwrap();
         assert_eq!(
             config.scoped_registries.get("@mycompany"),
             Some(&"https://npm.mycompany.com".to_string())
@@ -367,8 +389,10 @@ mod tests {
     #[test]
     fn test_parse_auth_token() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string("//npm.mycompany.com/:_authToken=secret-token-123").unwrap();
-        
+        config
+            .merge_from_string("//npm.mycompany.com/:_authToken=secret-token-123")
+            .unwrap();
+
         let auth = config.get_auth_for_registry("https://npm.mycompany.com");
         assert!(auth.is_some());
         match auth.unwrap() {
@@ -381,7 +405,7 @@ mod tests {
     fn test_parse_basic_auth() {
         let mut config = NpmrcConfig::new();
         config.merge_from_string("//npm.mycompany.com/:_auth=dXNlcjpwYXNz").unwrap();
-        
+
         let auth = config.get_auth_for_registry("https://npm.mycompany.com");
         assert!(auth.is_some());
         match auth.unwrap() {
@@ -393,26 +417,27 @@ mod tests {
     #[test]
     fn test_get_registry_for_scoped_package() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string(r#"
+        config
+            .merge_from_string(
+                r#"
             registry=https://registry.npmjs.org
             @mycompany:registry=https://npm.mycompany.com
-        "#).unwrap();
+        "#,
+            )
+            .unwrap();
 
         assert_eq!(
             config.get_registry_for_package("@mycompany/my-package"),
             "https://npm.mycompany.com"
         );
-        assert_eq!(
-            config.get_registry_for_package("lodash"),
-            "https://registry.npmjs.org"
-        );
+        assert_eq!(config.get_registry_for_package("lodash"), "https://registry.npmjs.org");
     }
 
     #[test]
     fn test_get_auth_header_bearer() {
         let mut config = NpmrcConfig::new();
         config.merge_from_string("//npm.mycompany.com/:_authToken=my-token").unwrap();
-        
+
         let header = config.get_auth_header("https://npm.mycompany.com");
         assert_eq!(header, Some("Bearer my-token".to_string()));
     }
@@ -420,26 +445,34 @@ mod tests {
     #[test]
     fn test_parse_comments_and_empty_lines() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string(r#"
+        config
+            .merge_from_string(
+                r#"
             # This is a comment
             ; This is also a comment
             
             registry=https://custom.registry.com
             
             # Another comment
-        "#).unwrap();
-        
+        "#,
+            )
+            .unwrap();
+
         assert_eq!(config.registry, "https://custom.registry.com");
     }
 
     #[test]
     fn test_parse_proxy_settings() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string(r#"
+        config
+            .merge_from_string(
+                r#"
             proxy=http://proxy.example.com:8080
             https-proxy=http://proxy.example.com:8080
-        "#).unwrap();
-        
+        "#,
+            )
+            .unwrap();
+
         assert_eq!(config.proxy, Some("http://proxy.example.com:8080".to_string()));
         assert_eq!(config.https_proxy, Some("http://proxy.example.com:8080".to_string()));
     }
@@ -470,11 +503,15 @@ mod tests {
     #[test]
     fn test_always_auth() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string(r#"
+        config
+            .merge_from_string(
+                r#"
             //npm.mycompany.com/:always-auth=true
             always-auth=false
-        "#).unwrap();
-        
+        "#,
+            )
+            .unwrap();
+
         assert!(config.requires_auth("https://npm.mycompany.com"));
         assert!(!config.requires_auth("https://registry.npmjs.org"));
     }
@@ -482,22 +519,20 @@ mod tests {
     #[test]
     fn test_multiple_scoped_registries() {
         let mut config = NpmrcConfig::new();
-        config.merge_from_string(r#"
+        config
+            .merge_from_string(
+                r#"
             @company-a:registry=https://npm.company-a.com
             @company-b:registry=https://npm.company-b.com
             //npm.company-a.com/:_authToken=token-a
             //npm.company-b.com/:_authToken=token-b
-        "#).unwrap();
-        
-        assert_eq!(
-            config.get_registry_for_package("@company-a/pkg"),
-            "https://npm.company-a.com"
-        );
-        assert_eq!(
-            config.get_registry_for_package("@company-b/pkg"),
-            "https://npm.company-b.com"
-        );
-        
+        "#,
+            )
+            .unwrap();
+
+        assert_eq!(config.get_registry_for_package("@company-a/pkg"), "https://npm.company-a.com");
+        assert_eq!(config.get_registry_for_package("@company-b/pkg"), "https://npm.company-b.com");
+
         assert_eq!(
             config.get_auth_header("https://npm.company-a.com"),
             Some("Bearer token-a".to_string())

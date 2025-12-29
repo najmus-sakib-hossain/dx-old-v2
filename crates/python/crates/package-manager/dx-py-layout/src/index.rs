@@ -36,9 +36,8 @@ impl LayoutIndex {
     /// Load existing index
     fn load(path: &Path) -> LayoutResult<Self> {
         let file = File::open(path)?;
-        let mmap = unsafe {
-            Mmap::map(&file).map_err(|e| LayoutError::IndexCorrupted(e.to_string()))?
-        };
+        let mmap =
+            unsafe { Mmap::map(&file).map_err(|e| LayoutError::IndexCorrupted(e.to_string()))? };
 
         // Verify minimum size
         let header_size = std::mem::size_of::<LayoutIndexHeader>();
@@ -155,7 +154,7 @@ impl LayoutIndex {
     pub fn add(&mut self, entry: LayoutEntry) -> LayoutResult<()> {
         // Load all existing entries
         let mut entries = self.all_entries();
-        
+
         // Check if already exists (update if so)
         if let Some(pos) = entries.iter().position(|e| e.project_hash == entry.project_hash) {
             entries[pos] = entry;
@@ -194,8 +193,7 @@ impl LayoutIndex {
         for i in 0..self.header.layout_count as usize {
             let offset = entries_offset + i * entry_size;
             if offset + entry_size <= mmap.len() {
-                let entry: LayoutEntry =
-                    *bytemuck::from_bytes(&mmap[offset..offset + entry_size]);
+                let entry: LayoutEntry = *bytemuck::from_bytes(&mmap[offset..offset + entry_size]);
                 entries.push(entry);
             }
         }

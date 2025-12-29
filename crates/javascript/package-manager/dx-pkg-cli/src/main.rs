@@ -39,7 +39,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Install dependencies from package.json
-    /// 
+    ///
     /// Installs all dependencies listed in package.json. On first run, builds
     /// a cache that makes subsequent installs nearly instant (O(1) via symlink).
     Install {
@@ -63,7 +63,7 @@ enum Commands {
         v3: bool,
     },
     /// Add a package to dependencies
-    /// 
+    ///
     /// Resolves the package version, adds it to package.json, and installs it.
     Add {
         /// Package names with optional version (e.g., react, lodash@^4.17.0)
@@ -78,14 +78,14 @@ enum Commands {
         global: bool,
     },
     /// Remove a package from dependencies
-    /// 
+    ///
     /// Removes the package from package.json and node_modules.
     Remove {
         /// Package name to remove
         package: String,
     },
     /// Update packages to latest compatible versions
-    /// 
+    ///
     /// Checks for newer versions that satisfy the version constraints
     /// in package.json and updates them.
     Update {
@@ -93,7 +93,7 @@ enum Commands {
         package: Option<String>,
     },
     /// List installed packages
-    /// 
+    ///
     /// Shows all installed packages with their versions.
     List {
         /// Depth of dependency tree to show (0 = direct deps only)
@@ -105,15 +105,15 @@ enum Commands {
         global: bool,
     },
     /// Show packages with newer versions available
-    /// 
+    ///
     /// Compares installed versions against the latest available versions.
     Outdated,
     /// Check for security vulnerabilities
-    /// 
+    ///
     /// Scans dependencies against known vulnerability databases.
     Audit,
     /// Run a script from package.json
-    /// 
+    ///
     /// Executes the specified script with pre/post hooks.
     Run {
         /// Script name to run
@@ -128,7 +128,7 @@ enum Commands {
         filter: Option<String>,
     },
     /// Execute a command with node_modules/.bin in PATH
-    /// 
+    ///
     /// Runs a command with local binaries available.
     Exec {
         /// Command to execute
@@ -139,7 +139,7 @@ enum Commands {
         args: Vec<String>,
     },
     /// Download and execute a package without installing
-    /// 
+    ///
     /// Similar to npx - downloads and runs a package temporarily.
     Dlx {
         /// Package to run (e.g., typescript, create-react-app@latest)
@@ -194,7 +194,11 @@ async fn main() -> Result<()> {
                 println!("   Use: dx benchmark --v3 --runs 3");
             }
         }
-        Commands::Add { packages, dev, global } => {
+        Commands::Add {
+            packages,
+            dev,
+            global,
+        } => {
             if global {
                 println!("⚠️  Global installation not yet implemented");
                 println!("   Use: npm install -g {} for now", packages.join(" "));
@@ -224,7 +228,11 @@ async fn main() -> Result<()> {
         Commands::Audit => {
             commands::audit::run(cli.verbose).await?;
         }
-        Commands::Run { script, args, filter } => {
+        Commands::Run {
+            script,
+            args,
+            filter,
+        } => {
             commands::run::run(&script, &args, filter.as_deref(), cli.verbose).await?;
         }
         Commands::Exec { command, args } => {

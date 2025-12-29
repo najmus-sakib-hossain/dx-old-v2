@@ -166,13 +166,13 @@ impl ServerBuilder {
     /// Start listening on the given address.
     pub async fn listen(self, addr: impl Into<String>) -> NodeResult<Server> {
         let addr_str = addr.into();
-        let addr: SocketAddr = addr_str.parse().map_err(|e| {
-            NodeError::new(ErrorCode::EINVAL, format!("Invalid address: {}", e))
-        })?;
+        let addr: SocketAddr = addr_str
+            .parse()
+            .map_err(|e| NodeError::new(ErrorCode::EINVAL, format!("Invalid address: {}", e)))?;
 
-        let listener = TcpListener::bind(addr).await.map_err(|e| {
-            NodeError::new(ErrorCode::EADDRINUSE, format!("Failed to bind: {}", e))
-        })?;
+        let listener = TcpListener::bind(addr)
+            .await
+            .map_err(|e| NodeError::new(ErrorCode::EADDRINUSE, format!("Failed to bind: {}", e)))?;
 
         let actual_addr = listener.local_addr().map_err(|e| {
             NodeError::new(ErrorCode::UNKNOWN, format!("Failed to get address: {}", e))
@@ -281,9 +281,9 @@ pub async fn request(
     use hyper_util::rt::TokioExecutor;
 
     let url_str = url.into();
-    let uri: hyper::Uri = url_str.parse().map_err(|e| {
-        NodeError::new(ErrorCode::EINVAL, format!("Invalid URL: {}", e))
-    })?;
+    let uri: hyper::Uri = url_str
+        .parse()
+        .map_err(|e| NodeError::new(ErrorCode::EINVAL, format!("Invalid URL: {}", e)))?;
 
     let method = options.method.unwrap_or(Method::GET);
 
@@ -298,12 +298,12 @@ pub async fn request(
         NodeError::new(ErrorCode::UNKNOWN, format!("Failed to build request: {}", e))
     })?;
 
-    let client: Client<_, Full<Bytes>> =
-        Client::builder(TokioExecutor::new()).build_http();
+    let client: Client<_, Full<Bytes>> = Client::builder(TokioExecutor::new()).build_http();
 
-    let response = client.request(req).await.map_err(|e| {
-        NodeError::new(ErrorCode::UNKNOWN, format!("Request failed: {}", e))
-    })?;
+    let response = client
+        .request(req)
+        .await
+        .map_err(|e| NodeError::new(ErrorCode::UNKNOWN, format!("Request failed: {}", e)))?;
 
     let status = response.status();
     let headers: HashMap<String, String> = response
@@ -312,11 +312,10 @@ pub async fn request(
         .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
 
-    let body = response
-        .collect()
-        .await
-        .map(|b| b.to_bytes())
-        .map_err(|e| NodeError::new(ErrorCode::UNKNOWN, format!("Failed to read body: {}", e)))?;
+    let body =
+        response.collect().await.map(|b| b.to_bytes()).map_err(|e| {
+            NodeError::new(ErrorCode::UNKNOWN, format!("Failed to read body: {}", e))
+        })?;
 
     Ok(ClientResponse {
         status,
@@ -349,16 +348,14 @@ pub struct ClientResponse {
 impl ClientResponse {
     /// Get response body as string.
     pub fn text(&self) -> NodeResult<String> {
-        String::from_utf8(self.body.to_vec()).map_err(|e| {
-            NodeError::new(ErrorCode::UNKNOWN, format!("Invalid UTF-8: {}", e))
-        })
+        String::from_utf8(self.body.to_vec())
+            .map_err(|e| NodeError::new(ErrorCode::UNKNOWN, format!("Invalid UTF-8: {}", e)))
     }
 
     /// Get response body as JSON.
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> NodeResult<T> {
-        serde_json::from_slice(&self.body).map_err(|e| {
-            NodeError::new(ErrorCode::UNKNOWN, format!("JSON parse error: {}", e))
-        })
+        serde_json::from_slice(&self.body)
+            .map_err(|e| NodeError::new(ErrorCode::UNKNOWN, format!("JSON parse error: {}", e)))
     }
 }
 

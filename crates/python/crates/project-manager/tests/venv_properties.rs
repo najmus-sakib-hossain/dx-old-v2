@@ -22,9 +22,8 @@ fn venv_path_strategy() -> impl Strategy<Value = String> {
 
 /// Generate valid Python version strings
 fn python_version_strategy() -> impl Strategy<Value = String> {
-    (3u32..=3, 8u32..=13, 0u32..=10).prop_map(|(major, minor, patch)| {
-        format!("{}.{}.{}", major, minor, patch)
-    })
+    (3u32..=3, 8u32..=13, 0u32..=10)
+        .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
 }
 
 proptest! {
@@ -37,7 +36,7 @@ proptest! {
     ) {
         let temp_dir = TempDir::new().unwrap();
         let venv_path = temp_dir.path().join(&venv_name);
-        
+
         // Create minimal venv structure
         #[cfg(unix)]
         {
@@ -49,64 +48,64 @@ proptest! {
             std::fs::create_dir_all(venv_path.join("Scripts")).unwrap();
             std::fs::create_dir_all(venv_path.join("Lib/site-packages")).unwrap();
         }
-        
+
         // Write pyvenv.cfg
         std::fs::write(venv_path.join("pyvenv.cfg"), "version = 3.12.0").unwrap();
-        
+
         // Create a mock VenvManager (used for potential future activation script generation)
         let _manager = dx_py_workspace::VenvManager::new();
-        
+
         // The VenvManager should have created activation scripts
         // We'll verify the scripts contain required elements
-        
+
         #[cfg(unix)]
         {
             // Check bash/zsh activation script
             let activate_path = venv_path.join("bin/activate");
             if activate_path.exists() {
                 let content = std::fs::read_to_string(&activate_path).unwrap();
-                
+
                 // Must contain VIRTUAL_ENV variable
-                prop_assert!(content.contains("VIRTUAL_ENV"), 
+                prop_assert!(content.contains("VIRTUAL_ENV"),
                     "bash activate script must set VIRTUAL_ENV");
-                
+
                 // Must contain deactivate function
-                prop_assert!(content.contains("deactivate"), 
+                prop_assert!(content.contains("deactivate"),
                     "bash activate script must define deactivate function");
-                
+
                 // Must modify PATH
-                prop_assert!(content.contains("PATH"), 
+                prop_assert!(content.contains("PATH"),
                     "bash activate script must modify PATH");
             }
-            
+
             // Check fish activation script
             let activate_fish_path = venv_path.join("bin/activate.fish");
             if activate_fish_path.exists() {
                 let content = std::fs::read_to_string(&activate_fish_path).unwrap();
-                
+
                 // Must contain VIRTUAL_ENV variable
-                prop_assert!(content.contains("VIRTUAL_ENV"), 
+                prop_assert!(content.contains("VIRTUAL_ENV"),
                     "fish activate script must set VIRTUAL_ENV");
-                
+
                 // Must contain deactivate function
-                prop_assert!(content.contains("deactivate"), 
+                prop_assert!(content.contains("deactivate"),
                     "fish activate script must define deactivate function");
             }
         }
-        
+
         #[cfg(windows)]
         {
             // Check PowerShell activation script
             let activate_ps1_path = venv_path.join("Scripts/Activate.ps1");
             if activate_ps1_path.exists() {
                 let content = std::fs::read_to_string(&activate_ps1_path).unwrap();
-                
+
                 // Must contain VIRTUAL_ENV variable
-                prop_assert!(content.contains("VIRTUAL_ENV"), 
+                prop_assert!(content.contains("VIRTUAL_ENV"),
                     "PowerShell activate script must set VIRTUAL_ENV");
-                
+
                 // Must modify PATH
-                prop_assert!(content.contains("PATH"), 
+                prop_assert!(content.contains("PATH"),
                     "PowerShell activate script must modify PATH");
             }
         }
@@ -119,26 +118,26 @@ proptest! {
     ) {
         let temp_dir = TempDir::new().unwrap();
         let venv_path = temp_dir.path().join(&venv_name);
-        
+
         // Create minimal venv structure
         #[cfg(unix)]
         std::fs::create_dir_all(venv_path.join("bin")).unwrap();
         #[cfg(windows)]
         std::fs::create_dir_all(venv_path.join("Scripts")).unwrap();
-        
+
         std::fs::write(venv_path.join("pyvenv.cfg"), "version = 3.12.0").unwrap();
-        
+
         #[cfg(unix)]
         {
             let activate_path = venv_path.join("bin/activate");
             if activate_path.exists() {
                 let content = std::fs::read_to_string(&activate_path).unwrap();
                 // Unix scripts should use forward slashes
-                prop_assert!(!content.contains("\\Scripts\\"), 
+                prop_assert!(!content.contains("\\Scripts\\"),
                     "Unix activate script should not contain Windows paths");
             }
         }
-        
+
         #[cfg(windows)]
         {
             let activate_ps1_path = venv_path.join("Scripts/Activate.ps1");
@@ -146,7 +145,7 @@ proptest! {
                 let content = std::fs::read_to_string(&activate_ps1_path).unwrap();
                 // Windows PowerShell scripts should use backslashes in paths
                 // (though PowerShell is flexible about this)
-                prop_assert!(content.contains("Scripts"), 
+                prop_assert!(content.contains("Scripts"),
                     "Windows activate script should reference Scripts directory");
             }
         }
@@ -163,12 +162,12 @@ proptest! {
             PathBuf::from(format!("/tmp/{}", venv_name)),
             python_version.clone()
         );
-        
+
         // Verify site-packages path follows standard structure
         let site_packages = venv.site_packages();
         prop_assert!(site_packages.to_string_lossy().contains("site-packages"),
             "site-packages path must contain 'site-packages'");
-        
+
         // Verify bin directory follows platform conventions
         let bin_dir = venv.bin_dir();
         #[cfg(unix)]
@@ -188,12 +187,12 @@ proptest! {
         let temp_dir = TempDir::new().unwrap();
         let venv_path = temp_dir.path().join(&venv_name);
         let venv_path_str = venv_path.to_string_lossy().to_string();
-        
+
         // Create venv structure with activation scripts
         #[cfg(unix)]
         {
             std::fs::create_dir_all(venv_path.join("bin")).unwrap();
-            
+
             // Write a bash activation script that sets VIRTUAL_ENV
             let activate_content = format!(
                 r#"VIRTUAL_ENV="{}"
@@ -202,24 +201,24 @@ PATH="$VIRTUAL_ENV/bin:$PATH"
 export PATH
 "#, venv_path_str);
             std::fs::write(venv_path.join("bin/activate"), &activate_content).unwrap();
-            
+
             // Verify the script contains the correct path
             let content = std::fs::read_to_string(venv_path.join("bin/activate")).unwrap();
             prop_assert!(content.contains(&venv_path_str),
                 "Activation script must contain the venv path");
         }
-        
+
         #[cfg(windows)]
         {
             std::fs::create_dir_all(venv_path.join("Scripts")).unwrap();
-            
+
             // Write a PowerShell activation script
             let activate_content = format!(
                 r#"$env:VIRTUAL_ENV = "{}"
 $env:PATH = "$env:VIRTUAL_ENV\Scripts;$env:PATH"
 "#, venv_path_str);
             std::fs::write(venv_path.join("Scripts/Activate.ps1"), &activate_content).unwrap();
-            
+
             // Verify the script contains the correct path
             let content = std::fs::read_to_string(venv_path.join("Scripts/Activate.ps1")).unwrap();
             prop_assert!(content.contains(&venv_path_str),
@@ -235,11 +234,11 @@ $env:PATH = "$env:VIRTUAL_ENV\Scripts;$env:PATH"
     ) {
         let temp_dir = TempDir::new().unwrap();
         let venv_path = temp_dir.path().join(&venv_name);
-        
+
         #[cfg(unix)]
         {
             std::fs::create_dir_all(venv_path.join("bin")).unwrap();
-            
+
             // Write activation script with proper deactivate
             let activate_content = r#"
 deactivate () {
@@ -258,20 +257,20 @@ PATH="$VIRTUAL_ENV/bin:$PATH"
 export PATH
 "#;
             std::fs::write(venv_path.join("bin/activate"), activate_content).unwrap();
-            
+
             let content = std::fs::read_to_string(venv_path.join("bin/activate")).unwrap();
-            
+
             // Verify deactivate saves and restores PATH
             prop_assert!(content.contains("_OLD_VIRTUAL_PATH"),
                 "Activation script must save original PATH");
             prop_assert!(content.contains("unset VIRTUAL_ENV"),
                 "Deactivate must unset VIRTUAL_ENV");
         }
-        
+
         #[cfg(windows)]
         {
             std::fs::create_dir_all(venv_path.join("Scripts")).unwrap();
-            
+
             // Write PowerShell activation script with deactivate
             let activate_content = r#"
 function global:deactivate {
@@ -287,9 +286,9 @@ $env:VIRTUAL_ENV = "C:\test\venv"
 $env:PATH = "$env:VIRTUAL_ENV\Scripts;$env:PATH"
 "#;
             std::fs::write(venv_path.join("Scripts/Activate.ps1"), activate_content).unwrap();
-            
+
             let content = std::fs::read_to_string(venv_path.join("Scripts/Activate.ps1")).unwrap();
-            
+
             // Verify deactivate function exists and restores PATH
             prop_assert!(content.contains("deactivate"),
                 "PowerShell script must have deactivate function");
@@ -301,32 +300,26 @@ $env:PATH = "$env:VIRTUAL_ENV\Scripts;$env:PATH"
 
 #[test]
 fn test_venv_site_packages_path() {
-    let venv = dx_py_workspace::Venv::new(
-        PathBuf::from("/tmp/test-venv"),
-        "3.12.0".to_string()
-    );
-    
+    let venv = dx_py_workspace::Venv::new(PathBuf::from("/tmp/test-venv"), "3.12.0".to_string());
+
     let site_packages = venv.site_packages();
-    
+
     #[cfg(unix)]
     assert!(site_packages.to_string_lossy().contains("site-packages"));
-    
+
     #[cfg(windows)]
     assert!(site_packages.to_string_lossy().contains("site-packages"));
 }
 
 #[test]
 fn test_venv_bin_dir_path() {
-    let venv = dx_py_workspace::Venv::new(
-        PathBuf::from("/tmp/test-venv"),
-        "3.12.0".to_string()
-    );
-    
+    let venv = dx_py_workspace::Venv::new(PathBuf::from("/tmp/test-venv"), "3.12.0".to_string());
+
     let bin_dir = venv.bin_dir();
-    
+
     #[cfg(unix)]
     assert!(bin_dir.to_string_lossy().contains("bin"));
-    
+
     #[cfg(windows)]
     assert!(bin_dir.to_string_lossy().contains("Scripts"));
 }

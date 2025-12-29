@@ -34,12 +34,12 @@ impl SourceSpan {
     pub fn new(start: u32, end: u32) -> Self {
         Self { start, end }
     }
-    
+
     #[inline(always)]
     pub fn len(&self) -> u32 {
         self.end - self.start
     }
-    
+
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.start == self.end
@@ -55,13 +55,13 @@ pub enum TokenKind {
     Export = 1,
     ExportDefault = 2,
     ExportNamed = 3,
-    
+
     // JSX
     JsxOpen = 10,
     JsxClose = 11,
     JsxSelfClose = 12,
     JsxFragment = 13,
-    
+
     // TypeScript (to strip)
     Interface = 20,
     TypeAlias = 21,
@@ -69,7 +69,7 @@ pub enum TokenKind {
     AsExpression = 23,
     GenericParams = 24,
     EnumDecl = 25,
-    
+
     // ES6+ features
     ArrowFunction = 30,
     ConstDecl = 31,
@@ -78,19 +78,19 @@ pub enum TokenKind {
     Destructuring = 34,
     SpreadOperator = 35,
     AsyncAwait = 36,
-    
+
     // Literals
     StringLiteral = 40,
     NumericLiteral = 41,
     RegexLiteral = 42,
-    
+
     // Comments (to strip in minify)
     LineComment = 50,
     BlockComment = 51,
-    
+
     // Identifiers
     Identifier = 60,
-    
+
     // Other
     Code = 255,
 }
@@ -117,12 +117,12 @@ impl Token {
             end,
         }
     }
-    
+
     #[inline(always)]
     pub fn span(&self) -> SourceSpan {
         SourceSpan::new(self.start, self.end)
     }
-    
+
     #[inline(always)]
     pub fn len(&self) -> u32 {
         self.end - self.start
@@ -184,7 +184,7 @@ pub struct ModuleHeader {
 
 impl ModuleHeader {
     pub const MAGIC: [u8; 4] = *b"DXMD";
-    
+
     pub fn is_valid(&self) -> bool {
         self.magic == Self::MAGIC
     }
@@ -265,19 +265,19 @@ impl ImportMap {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     /// Resolve path to module ID
     pub fn resolve(&self, path: &[u8]) -> ModuleId {
         let hash = xxhash_rust::xxh64::xxh64(path, 0);
         *self.map.entry(hash).or_insert(hash)
     }
-    
+
     /// Register a module
     pub fn register(&self, path: &[u8], id: ModuleId) {
         let hash = xxhash_rust::xxh64::xxh64(path, 0);
         self.map.insert(hash, id);
     }
-    
+
     /// Get module ID if registered
     pub fn get(&self, path: &[u8]) -> Option<ModuleId> {
         let hash = xxhash_rust::xxh64::xxh64(path, 0);
@@ -303,29 +303,29 @@ impl StringTable {
             index: dashmap::DashMap::new(),
         }
     }
-    
+
     /// Intern a string, returning its index
     pub fn intern(&mut self, s: &[u8]) -> StringIdx {
         let hash = xxhash_rust::xxh64::xxh64(s, 0);
-        
+
         if let Some(idx) = self.index.get(&hash) {
             return *idx;
         }
-        
+
         let offset = self.data.len() as u32;
         self.data.extend_from_slice(s);
         let idx = self.entries.len() as StringIdx;
         self.entries.push((offset, s.len() as u32));
         self.index.insert(hash, idx);
-        
+
         idx
     }
-    
+
     /// Get string by index
     pub fn get(&self, idx: StringIdx) -> Option<&[u8]> {
-        self.entries.get(idx as usize).map(|&(offset, len)| {
-            &self.data[offset as usize..(offset + len) as usize]
-        })
+        self.entries
+            .get(idx as usize)
+            .map(|&(offset, len)| &self.data[offset as usize..(offset + len) as usize])
     }
 }
 

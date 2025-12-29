@@ -82,16 +82,21 @@ impl CodeSplitter {
     }
 
     /// Add a module to the code splitter
-    pub fn add_module(&mut self, path: &Path, source: &str, is_entry: bool) -> BundleResult<ModuleId> {
+    pub fn add_module(
+        &mut self,
+        path: &Path,
+        source: &str,
+        is_entry: bool,
+    ) -> BundleResult<ModuleId> {
         let filename = path.to_string_lossy();
         let parse_result = parse_module(source, &filename)?;
-        
+
         let id = self.compute_module_id(path);
-        
+
         // Separate static and dynamic imports
         let mut static_imports = Vec::new();
         let mut dynamic_imports = Vec::new();
-        
+
         for import in parse_result.imports {
             if import.is_dynamic {
                 dynamic_imports.push(DynamicImportInfo {
@@ -103,7 +108,7 @@ impl CodeSplitter {
                 static_imports.push(import.specifier);
             }
         }
-        
+
         let module_info = SplitModuleInfo {
             id,
             path: path.to_path_buf(),
@@ -111,14 +116,14 @@ impl CodeSplitter {
             dynamic_imports,
             source: source.to_string(),
         };
-        
+
         self.modules.insert(id, module_info);
         self.path_to_id.insert(path.to_path_buf(), id);
-        
+
         if is_entry {
             self.entry_modules.insert(id);
         }
-        
+
         Ok(id)
     }
 
@@ -134,15 +139,14 @@ impl CodeSplitter {
         for &entry_id in &self.entry_modules.clone() {
             self.create_chunk_from_entry(entry_id, true);
         }
-        
+
         // Find all dynamic imports and create chunks for them
-        let dynamic_import_targets: Vec<(ModuleId, String)> = self.modules
+        let dynamic_import_targets: Vec<(ModuleId, String)> = self
+            .modules
             .values()
-            .flat_map(|m| {
-                m.dynamic_imports.iter().map(|di| (m.id, di.specifier.clone()))
-            })
+            .flat_map(|m| m.dynamic_imports.iter().map(|di| (m.id, di.specifier.clone())))
             .collect();
-        
+
         for (_from_module, specifier) in dynamic_import_targets {
             // Try to resolve the dynamic import to a module
             if let Some(&target_id) = self.resolve_specifier(&specifier) {
@@ -158,26 +162,26 @@ impl CodeSplitter {
     fn create_chunk_from_entry(&mut self, entry_id: ModuleId, is_main_entry: bool) {
         let chunk_id = self.next_chunk_id;
         self.next_chunk_id += 1;
-        
+
         // Collect all modules reachable via static imports
         let mut chunk_modules = Vec::new();
         let mut visited = HashSet::new();
         let mut stack = vec![entry_id];
-        
+
         while let Some(module_id) = stack.pop() {
             if visited.contains(&module_id) {
                 continue;
             }
             visited.insert(module_id);
-            
+
             // Skip if already in another chunk (shared dependency)
             if self.module_to_chunk.contains_key(&module_id) {
                 continue;
             }
-            
+
             chunk_modules.push(module_id);
             self.module_to_chunk.insert(module_id, chunk_id);
-            
+
             // Add static imports to the stack
             if let Some(module) = self.modules.get(&module_id) {
                 for import_specifier in &module.static_imports {
@@ -187,14 +191,14 @@ impl CodeSplitter {
                 }
             }
         }
-        
+
         // Generate filename for the chunk
         let filename = if is_main_entry {
             "main.js".to_string()
         } else {
             format!("chunk-{}.js", chunk_id)
         };
-        
+
         let chunk = ChunkInfo {
             id: chunk_id,
             modules: chunk_modules,
@@ -203,7 +207,7 @@ impl CodeSplitter {
             dependencies: HashSet::new(),
             filename,
         };
-        
+
         self.chunks.push(chunk);
     }
 
@@ -216,7 +220,7 @@ impl CodeSplitter {
             if path_str.contains(specifier) || specifier.contains(&*path_str) {
                 return Some(id);
             }
-            
+
             // Check filename match
             if let Some(filename) = path.file_stem() {
                 if specifier.contains(&*filename.to_string_lossy()) {
@@ -239,10 +243,7 @@ impl CodeSplitter {
 
     /// Get all dynamic imports in the module graph
     pub fn get_dynamic_imports(&self) -> Vec<&DynamicImportInfo> {
-        self.modules
-            .values()
-            .flat_map(|m| m.dynamic_imports.iter())
-            .collect()
+        self.modules.values().flat_map(|m| m.dynamic_imports.iter()).collect()
     }
 
     /// Get code splitting statistics
@@ -250,12 +251,9 @@ impl CodeSplitter {
         let total_modules = self.modules.len();
         let total_chunks = self.chunks.len();
         let dynamic_imports = self.get_dynamic_imports().len();
-        
-        let modules_per_chunk: Vec<usize> = self.chunks
-            .iter()
-            .map(|c| c.modules.len())
-            .collect();
-        
+
+        let modules_per_chunk: Vec<usize> = self.chunks.iter().map(|c| c.modules.len()).collect();
+
         CodeSplitStats {
             total_modules,
             total_chunks,
@@ -267,11 +265,11 @@ impl CodeSplitter {
     /// Generate chunk loading runtime code
     pub fn generate_chunk_loader(&self) -> String {
         let mut code = String::new();
-        
+
         code.push_str("// Chunk loading runtime\n");
         code.push_str("const __dx_chunks = {};\n");
         code.push_str("const __dx_chunk_cache = {};\n\n");
-        
+
         code.push_str("function __dx_load_chunk(chunkId) {\n");
         code.push_str("  if (__dx_chunk_cache[chunkId]) {\n");
         code.push_str("    return Promise.resolve(__dx_chunk_cache[chunkId]);\n");
@@ -284,18 +282,15 @@ impl CodeSplitter {
         code.push_str("    document.head.appendChild(script);\n");
         code.push_str("  });\n");
         code.push_str("}\n\n");
-        
+
         // Register chunk URLs
         code.push_str("// Chunk URL mapping\n");
         for chunk in &self.chunks {
             if !chunk.is_entry {
-                code.push_str(&format!(
-                    "__dx_chunks[{}] = '{}';\n",
-                    chunk.id, chunk.filename
-                ));
+                code.push_str(&format!("__dx_chunks[{}] = '{}';\n", chunk.id, chunk.filename));
             }
         }
-        
+
         code
     }
 }
@@ -328,22 +323,22 @@ mod tests {
     #[test]
     fn test_code_splitter_basic() {
         let mut splitter = CodeSplitter::new();
-        
+
         let source = r#"
             import { foo } from './lib';
             console.log(foo());
         "#;
-        
+
         let temp_dir = TempDir::new().unwrap();
         let path = temp_dir.path().join("entry.js");
         fs::write(&path, source).unwrap();
-        
+
         let id = splitter.add_module(&path, source, true).unwrap();
         splitter.analyze();
-        
+
         // Should have at least one chunk (the entry)
         assert!(!splitter.get_chunks().is_empty());
-        
+
         // Entry module should be in a chunk
         assert!(splitter.get_module_chunk(id).is_some());
     }
@@ -351,35 +346,35 @@ mod tests {
     #[test]
     fn test_dynamic_import_detection() {
         let mut splitter = CodeSplitter::new();
-        
+
         // Entry with dynamic import
         let entry_source = r#"
             const loadModule = () => import('./lazy');
             loadModule().then(m => console.log(m));
         "#;
-        
+
         // Lazy loaded module
         let lazy_source = r#"
             export const value = 42;
         "#;
-        
+
         let temp_dir = TempDir::new().unwrap();
         let entry_path = temp_dir.path().join("entry.js");
         let lazy_path = temp_dir.path().join("lazy.js");
-        
+
         fs::write(&entry_path, entry_source).unwrap();
         fs::write(&lazy_path, lazy_source).unwrap();
-        
+
         splitter.add_module(&entry_path, entry_source, true).unwrap();
         splitter.add_module(&lazy_path, lazy_source, false).unwrap();
-        
+
         splitter.analyze();
-        
+
         // Should detect the dynamic import
         let _dynamic_imports = splitter.get_dynamic_imports();
         // Note: The current parser may not detect all dynamic imports
         // This test verifies the structure is in place
-        
+
         let stats = splitter.get_stats();
         assert_eq!(stats.total_modules, 2);
     }
@@ -387,18 +382,18 @@ mod tests {
     #[test]
     fn test_chunk_loader_generation() {
         let mut splitter = CodeSplitter::new();
-        
+
         let source = r#"export const x = 1;"#;
-        
+
         let temp_dir = TempDir::new().unwrap();
         let path = temp_dir.path().join("entry.js");
         fs::write(&path, source).unwrap();
-        
+
         splitter.add_module(&path, source, true).unwrap();
         splitter.analyze();
-        
+
         let loader = splitter.generate_chunk_loader();
-        
+
         // Should contain chunk loading runtime
         assert!(loader.contains("__dx_load_chunk"));
         assert!(loader.contains("__dx_chunks"));
@@ -407,22 +402,22 @@ mod tests {
     #[test]
     fn test_stats() {
         let mut splitter = CodeSplitter::new();
-        
+
         let source1 = r#"export const a = 1;"#;
         let source2 = r#"export const b = 2;"#;
-        
+
         let temp_dir = TempDir::new().unwrap();
         let path1 = temp_dir.path().join("module1.js");
         let path2 = temp_dir.path().join("module2.js");
-        
+
         fs::write(&path1, source1).unwrap();
         fs::write(&path2, source2).unwrap();
-        
+
         splitter.add_module(&path1, source1, true).unwrap();
         splitter.add_module(&path2, source2, true).unwrap();
-        
+
         splitter.analyze();
-        
+
         let stats = splitter.get_stats();
         assert_eq!(stats.total_modules, 2);
         assert!(stats.total_chunks >= 2); // At least one chunk per entry

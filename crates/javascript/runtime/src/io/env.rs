@@ -34,7 +34,7 @@ impl EnvLoader {
     }
 
     /// Load environment variables from the standard .env files
-    /// 
+    ///
     /// Loading order (later files override earlier):
     /// 1. .env
     /// 2. .env.local

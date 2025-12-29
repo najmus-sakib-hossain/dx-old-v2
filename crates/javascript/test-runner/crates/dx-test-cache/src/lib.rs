@@ -25,16 +25,16 @@ impl TestLayoutCache {
     pub fn new() -> io::Result<Self> {
         let root = std::env::temp_dir().join("dx-test-cache");
         let layouts_dir = root.join("layouts");
-        
+
         fs::create_dir_all(&layouts_dir)?;
-        
+
         Ok(Self { root, layouts_dir })
     }
 
     /// Compute layout hash from test sources
     pub fn compute_hash(project_root: &Path) -> u128 {
         let mut hasher = Hasher::new();
-        
+
         // Walk test files
         for entry in WalkDir::new(project_root)
             .into_iter()
@@ -43,13 +43,13 @@ impl TestLayoutCache {
         {
             // Hash file path
             hasher.update(entry.path().to_string_lossy().as_bytes());
-            
+
             // Hash file content
             if let Ok(content) = fs::read(entry.path()) {
                 hasher.update(&content);
             }
         }
-        
+
         // Also hash config files
         for config in &["package.json", "tsconfig.json", "dx.toml"] {
             let config_path = project_root.join(config);
@@ -57,7 +57,7 @@ impl TestLayoutCache {
                 hasher.update(&content);
             }
         }
-        
+
         let hash = hasher.finalize();
         u128::from_le_bytes(hash.as_bytes()[..16].try_into().unwrap())
     }
@@ -65,20 +65,20 @@ impl TestLayoutCache {
     /// Check if we have a valid cached layout
     pub fn get_cached_layout(&self, hash: u128) -> Option<CachedLayout> {
         let layout_path = self.layouts_dir.join(format!("{:032x}.dxtl", hash));
-        
+
         if !layout_path.exists() {
             return None;
         }
-        
+
         // Memory-map the layout
         let file = File::open(&layout_path).ok()?;
         let mmap = unsafe { Mmap::map(&file).ok()? };
-        
+
         // Validate magic
         if mmap.len() < 4 || &mmap[0..4] != b"DXTL" {
             return None;
         }
-        
+
         Some(CachedLayout {
             mmap: Arc::new(mmap),
             hash,
@@ -88,14 +88,14 @@ impl TestLayoutCache {
     /// Build and cache a new layout
     pub fn build_layout(&self, project_root: &Path) -> io::Result<CachedLayout> {
         let hash = Self::compute_hash(project_root);
-        
+
         // Check if already exists
         if let Some(cached) = self.get_cached_layout(hash) {
             return Ok(cached);
         }
-        
+
         let mut builder = LayoutBuilder::new();
-        
+
         // Find all test files
         let mut test_files = Vec::new();
         for entry in WalkDir::new(project_root)
@@ -105,24 +105,24 @@ impl TestLayoutCache {
         {
             test_files.push(entry.path().to_path_buf());
         }
-        
+
         // Process each test file
         for (idx, path) in test_files.iter().enumerate() {
             let source = fs::read_to_string(path)?;
             builder.add_file(idx as u32, path, &source)?;
         }
-        
+
         // Build the layout binary
         let layout_data = builder.build(hash)?;
-        
+
         // Write to cache
         let layout_path = self.layouts_dir.join(format!("{:032x}.dxtl", hash));
         fs::write(&layout_path, &layout_data)?;
-        
+
         // Memory-map and return
         let file = File::open(&layout_path)?;
         let mmap = unsafe { Mmap::map(&file)? };
-        
+
         Ok(CachedLayout {
             mmap: Arc::new(mmap),
             hash,
@@ -202,18 +202,18 @@ impl LayoutBuilder {
     fn add_file(&mut self, file_idx: u32, path: &Path, source: &str) -> io::Result<()> {
         // Parse test file (simplified - just find describe/it blocks)
         let tests = self.parse_tests(source);
-        
+
         let first_test = self.tests.len() as u32;
-        
+
         for (name, bytecode) in tests {
             // Add bytecode to pool
             let bytecode_offset = self.bytecode_pool.len() as u64;
             self.bytecode_pool.extend_from_slice(&bytecode);
-            
+
             // Add name to pool
             let name_offset = self.names_pool.len() as u32;
             self.names_pool.extend_from_slice(name.as_bytes());
-            
+
             // Create test entry
             let entry = FlatTestEntry {
                 name_hash: Self::hash_str(&name),
@@ -227,10 +227,10 @@ impl LayoutBuilder {
                 assertion_count: 0,
                 deps_bitmap: 0,
             };
-            
+
             self.tests.push(entry);
         }
-        
+
         // Add file entry
         let file_entry = TestFileEntry {
             path_hash: Self::hash_str(&path.to_string_lossy()),
@@ -240,15 +240,15 @@ impl LayoutBuilder {
             test_count: (self.tests.len() as u32 - first_test),
             first_test,
         };
-        
+
         self.files.push(file_entry);
-        
+
         Ok(())
     }
 
     fn parse_tests(&self, source: &str) -> Vec<(String, Vec<u8>)> {
         let mut tests = Vec::new();
-        
+
         // Simple regex-based parsing (for MVP)
         // In production, use swc_ecma_parser
         for line in source.lines() {
@@ -259,7 +259,7 @@ impl LayoutBuilder {
                 tests.push((test_name, bytecode));
             }
         }
-        
+
         tests
     }
 
@@ -291,43 +291,39 @@ impl LayoutBuilder {
 
     fn build(&mut self, source_hash: u128) -> io::Result<Vec<u8>> {
         let mut output = Vec::new();
-        
+
         // Create header
-        let mut header = TestLayoutHeader::new(
-            source_hash,
-            self.files.len() as u32,
-            self.tests.len() as u32,
-            0,
-        );
-        
+        let mut header =
+            TestLayoutHeader::new(source_hash, self.files.len() as u32, self.tests.len() as u32, 0);
+
         // Calculate offsets
         let header_size = std::mem::size_of::<TestLayoutHeader>();
         let files_size = self.files.len() * std::mem::size_of::<TestFileEntry>();
         let tests_size = self.tests.len() * std::mem::size_of::<FlatTestEntry>();
-        
+
         header.files_offset = header_size as u64;
         header.tests_offset = (header_size + files_size) as u64;
         header.suites_offset = (header_size + files_size + tests_size) as u64;
-        
+
         // Write header
         output.write_all(bytemuck::bytes_of(&header))?;
-        
+
         // Write file entries
         for file in &self.files {
             output.write_all(bytemuck::bytes_of(file))?;
         }
-        
+
         // Write test entries
         for test in &self.tests {
             output.write_all(bytemuck::bytes_of(test))?;
         }
-        
+
         // Write names pool
         output.write_all(&self.names_pool)?;
-        
+
         // Write bytecode pool
         output.write_all(&self.bytecode_pool)?;
-        
+
         Ok(output)
     }
 

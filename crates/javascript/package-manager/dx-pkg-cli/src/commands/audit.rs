@@ -1,14 +1,14 @@
 //! dx audit command - Security vulnerability auditing
 
 use anyhow::Result;
-use dx_pkg_audit::{PackageAuditor, print_audit_report};
+use dx_pkg_audit::{print_audit_report, PackageAuditor};
 use std::collections::HashMap;
 use std::path::Path;
 
 /// Run the audit command
 pub async fn run(verbose: bool) -> Result<()> {
     let cwd = std::env::current_dir()?;
-    
+
     if verbose {
         println!("🔍 Auditing packages for security vulnerabilities...\n");
     }
@@ -28,13 +28,13 @@ pub async fn run(verbose: bool) -> Result<()> {
         if verbose {
             println!("📄 Using package.json: {}", package_json_path.display());
         }
-        
+
         // Read package.json and extract dependencies
         let content = std::fs::read_to_string(&package_json_path)?;
         let pkg: serde_json::Value = serde_json::from_str(&content)?;
-        
+
         let mut all_deps = HashMap::new();
-        
+
         // Collect dependencies
         if let Some(deps) = pkg.get("dependencies").and_then(|d| d.as_object()) {
             for (name, version) in deps {
@@ -43,7 +43,7 @@ pub async fn run(verbose: bool) -> Result<()> {
                 }
             }
         }
-        
+
         // Collect devDependencies
         if let Some(deps) = pkg.get("devDependencies").and_then(|d| d.as_object()) {
             for (name, version) in deps {

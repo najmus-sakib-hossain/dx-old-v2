@@ -637,7 +637,8 @@ impl<'a> Parser<'a> {
         }
 
         // "in"
-        if remaining.starts_with("in") && !remaining[2..].starts_with(|c: char| c.is_alphanumeric()) {
+        if remaining.starts_with("in") && !remaining[2..].starts_with(|c: char| c.is_alphanumeric())
+        {
             self.pos += 2;
             return Ok(CompareOp::In);
         }
@@ -652,9 +653,7 @@ impl<'a> Parser<'a> {
             }
         }
 
-        Err(MarkerParseError::InvalidOperator(
-            remaining.chars().take(5).collect(),
-        ))
+        Err(MarkerParseError::InvalidOperator(remaining.chars().take(5).collect()))
     }
 
     fn skip_whitespace(&mut self) {
@@ -709,7 +708,8 @@ mod tests {
 
     #[test]
     fn test_parse_and_expression() {
-        let expr = MarkerEvaluator::parse("python_version >= '3.8' and sys_platform == 'linux'").unwrap();
+        let expr =
+            MarkerEvaluator::parse("python_version >= '3.8' and sys_platform == 'linux'").unwrap();
         match expr {
             MarkerExpr::And(_, _) => {}
             _ => panic!("Expected And"),
@@ -718,7 +718,8 @@ mod tests {
 
     #[test]
     fn test_parse_or_expression() {
-        let expr = MarkerEvaluator::parse("sys_platform == 'win32' or sys_platform == 'linux'").unwrap();
+        let expr =
+            MarkerEvaluator::parse("sys_platform == 'win32' or sys_platform == 'linux'").unwrap();
         match expr {
             MarkerExpr::Or(_, _) => {}
             _ => panic!("Expected Or"),

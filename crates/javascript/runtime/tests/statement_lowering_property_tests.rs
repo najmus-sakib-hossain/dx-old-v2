@@ -35,7 +35,7 @@ mod for_loop_tests {
                 executed = true;
                 i += 1;
             }
-            
+
             if start >= end {
                 prop_assert!(!executed);
             }
@@ -48,7 +48,7 @@ mod for_loop_tests {
             for i in 0..iterations {
                 values.push(i);
             }
-            
+
             // Values should be 0, 1, 2, ..., iterations-1
             for (idx, &val) in values.iter().enumerate() {
                 prop_assert_eq!(val, idx);
@@ -65,7 +65,7 @@ mod for_loop_tests {
                 }
                 count += 1;
             }
-            
+
             let expected = break_at.min(iterations);
             prop_assert_eq!(count, expected);
         }
@@ -80,7 +80,7 @@ mod for_loop_tests {
                 }
                 values.push(i);
             }
-            
+
             // skip value should not be in the list
             if skip < iterations {
                 prop_assert!(!values.contains(&skip));
@@ -111,7 +111,7 @@ mod for_loop_tests {
                 sum = sum.saturating_add(i);
                 i += 1;
             }
-            
+
             // Sum should be at most 1000 or sum of 1..=limit
             let expected_sum: i32 = (1..=limit).sum();
             prop_assert!(sum <= expected_sum.max(1000));
@@ -136,12 +136,12 @@ mod for_in_tests {
             for (i, key) in keys.iter().enumerate() {
                 map.insert(key.clone(), i as i32);
             }
-            
+
             let mut enumerated: HashSet<String> = HashSet::new();
             for key in map.keys() {
                 enumerated.insert(key.clone());
             }
-            
+
             prop_assert_eq!(enumerated.len(), keys.len());
             for key in &keys {
                 prop_assert!(enumerated.contains(key));
@@ -157,12 +157,12 @@ mod for_in_tests {
             for (i, key) in keys.iter().enumerate() {
                 map.insert(key.clone(), i as i32);
             }
-            
+
             let mut counts: HashMap<String, usize> = HashMap::new();
             for key in map.keys() {
                 *counts.entry(key.clone()).or_insert(0) += 1;
             }
-            
+
             for (key, count) in &counts {
                 prop_assert_eq!(*count, 1, "Key {} enumerated {} times", key, count);
             }
@@ -177,10 +177,10 @@ mod for_in_tests {
             for (i, key) in keys.iter().enumerate() {
                 map.insert(key.clone(), i as i32);
             }
-            
+
             let order1: Vec<String> = map.keys().cloned().collect();
             let order2: Vec<String> = map.keys().cloned().collect();
-            
+
             // Same iteration should produce same order
             prop_assert_eq!(order1, order2);
         }
@@ -195,7 +195,7 @@ mod for_in_tests {
             for (i, key) in keys.iter().enumerate() {
                 map.insert(key.clone(), i as i32);
             }
-            
+
             let mut count = 0;
             for _ in map.keys() {
                 count += 1;
@@ -203,7 +203,7 @@ mod for_in_tests {
                     break;
                 }
             }
-            
+
             let expected = stop_after.min(keys.len());
             prop_assert_eq!(count, expected);
         }
@@ -228,7 +228,7 @@ mod for_in_tests {
             for (_, value) in &entries {
                 sum = sum.wrapping_add(*value);
             }
-            
+
             let expected: i32 = entries.values().fold(0i32, |acc, v| acc.wrapping_add(*v));
             prop_assert_eq!(sum, expected);
         }
@@ -252,7 +252,7 @@ mod labeled_statement_tests {
             // break label should exit the labeled loop
             let mut outer_count = 0;
             let mut inner_count = 0;
-            
+
             'outer: for i in 0..outer_iterations {
                 outer_count += 1;
                 for j in 0..inner_iterations {
@@ -262,7 +262,7 @@ mod labeled_statement_tests {
                     }
                 }
             }
-            
+
             // Verify we exited at the right point
             if break_outer_at < outer_iterations && break_inner_at < inner_iterations {
                 prop_assert_eq!(outer_count, break_outer_at + 1);
@@ -277,7 +277,7 @@ mod labeled_statement_tests {
         ) {
             // continue label should continue the labeled loop
             let mut inner_counts = Vec::new();
-            
+
             'outer: for i in 0..outer_iterations {
                 let mut count = 0;
                 for j in 0..inner_iterations {
@@ -288,7 +288,7 @@ mod labeled_statement_tests {
                 }
                 inner_counts.push(count);
             }
-            
+
             // The iteration at continue_at should have been skipped
             if continue_at < outer_iterations {
                 prop_assert_eq!(inner_counts.len(), outer_iterations - 1);

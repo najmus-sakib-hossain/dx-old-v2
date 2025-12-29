@@ -24,7 +24,7 @@ impl TestFilter {
     pub fn new(pattern: &str) -> Self {
         // If pattern starts with ^, treat as regex
         let is_regex = pattern.starts_with('^');
-        
+
         let (glob, regex) = if is_regex {
             (None, Regex::new(pattern).ok())
         } else {

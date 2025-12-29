@@ -321,18 +321,9 @@ impl DplEntry {
 fn parse_version_components(version: &str) -> (u16, u16, u16) {
     let mut parts = version.split(|c: char| c == '.' || c == '-' || c == '+');
 
-    let major = parts
-        .next()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    let minor = parts
-        .next()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    let patch = parts
-        .next()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+    let major = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let minor = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let patch = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
 
     (major, minor, patch)
 }

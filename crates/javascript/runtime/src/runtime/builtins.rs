@@ -1,7 +1,7 @@
 //! Built-in functions (console, JSON, etc.)
 
-use crate::value::Value;
 use crate::value::object::Object;
+use crate::value::Value;
 
 /// JavaScript error types
 #[derive(Debug, Clone)]
@@ -31,7 +31,11 @@ impl JsError {
         }
     }
 
-    pub fn syntax_error(message: impl Into<String>, line: Option<u32>, column: Option<u32>) -> Self {
+    pub fn syntax_error(
+        message: impl Into<String>,
+        line: Option<u32>,
+        column: Option<u32>,
+    ) -> Self {
         Self {
             error_type: JsErrorType::SyntaxError,
             message: message.into(),
@@ -67,7 +71,7 @@ impl std::fmt::Display for JsError {
             JsErrorType::ReferenceError => "ReferenceError",
             JsErrorType::RangeError => "RangeError",
         };
-        
+
         if let (Some(line), Some(col)) = (self.line, self.column) {
             write!(f, "{}: {} at line {}, column {}", type_name, self.message, line, col)
         } else {
@@ -92,11 +96,7 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
     let s = s.trim();
 
     if s.is_empty() {
-        return Err(JsError::syntax_error(
-            "Unexpected end of JSON input",
-            Some(1),
-            Some(1),
-        ));
+        return Err(JsError::syntax_error("Unexpected end of JSON input", Some(1), Some(1)));
     }
 
     if s == "null" {
@@ -108,12 +108,12 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
     if s == "false" {
         return Ok(Value::Boolean(false));
     }
-    
+
     // Try parsing as number
     if let Ok(n) = s.parse::<f64>() {
         return Ok(Value::Number(n));
     }
-    
+
     // Try parsing as string
     if s.starts_with('"') && s.ends_with('"') && s.len() >= 2 {
         let inner = &s[1..s.len() - 1];
@@ -121,7 +121,7 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
         let mut chars = inner.chars().peekable();
         let mut result = String::new();
         let mut col = 2u32; // Start after opening quote
-        
+
         while let Some(c) = chars.next() {
             col += 1;
             if c == '\\' {
@@ -188,47 +188,45 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
                 result.push(c);
             }
         }
-        
+
         return Ok(Value::String(result));
     }
-    
+
     // Try parsing as array
     if s.starts_with('[') && s.ends_with(']') {
         // Simplified array parsing
-        let inner = s[1..s.len()-1].trim();
+        let inner = s[1..s.len() - 1].trim();
         if inner.is_empty() {
             return Ok(Value::Array(vec![]));
         }
-        
+
         // Split by comma (simplified - doesn't handle nested structures)
-        let elements: Result<Vec<Value>, JsError> = inner
-            .split(',')
-            .map(|elem| json_parse(elem.trim()))
-            .collect();
-        
+        let elements: Result<Vec<Value>, JsError> =
+            inner.split(',').map(|elem| json_parse(elem.trim())).collect();
+
         return Ok(Value::Array(elements?));
     }
-    
+
     // Try parsing as object
     if s.starts_with('{') && s.ends_with('}') {
-        let inner = s[1..s.len()-1].trim();
+        let inner = s[1..s.len() - 1].trim();
         if inner.is_empty() {
             return Ok(Value::Object(Object::new()));
         }
-        
+
         // Simplified object parsing
         let mut obj = Object::new();
-        
+
         // Very basic key-value parsing
         for pair in inner.split(',') {
             let pair = pair.trim();
             if let Some(colon_pos) = pair.find(':') {
                 let key = pair[..colon_pos].trim();
                 let value = pair[colon_pos + 1..].trim();
-                
+
                 // Key must be a string
                 if key.starts_with('"') && key.ends_with('"') && key.len() >= 2 {
-                    let key_str = key[1..key.len()-1].to_string();
+                    let key_str = key[1..key.len() - 1].to_string();
                     let parsed_value = json_parse(value)?;
                     obj.set(key_str, parsed_value);
                 } else {
@@ -246,7 +244,7 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
                 ));
             }
         }
-        
+
         return Ok(Value::Object(obj));
     }
 
@@ -308,15 +306,12 @@ pub fn object_keys(value: &Value) -> Result<Vec<String>, JsError> {
     match value {
         Value::Object(obj) => Ok(obj.keys_owned()),
         Value::Array(arr) => Ok((0..arr.len()).map(|i| i.to_string()).collect()),
-        Value::Null => Err(JsError::type_error(
-            "Cannot convert null to object"
-        )),
-        Value::Undefined => Err(JsError::type_error(
-            "Cannot convert undefined to object"
-        )),
-        other => Err(JsError::type_error(
-            format!("Object.keys called on non-object (received {})", other.type_name())
-        )),
+        Value::Null => Err(JsError::type_error("Cannot convert null to object")),
+        Value::Undefined => Err(JsError::type_error("Cannot convert undefined to object")),
+        other => Err(JsError::type_error(format!(
+            "Object.keys called on non-object (received {})",
+            other.type_name()
+        ))),
     }
 }
 
@@ -325,15 +320,12 @@ pub fn object_values(value: &Value) -> Result<Vec<Value>, JsError> {
     match value {
         Value::Object(obj) => Ok(obj.values_cloned()),
         Value::Array(arr) => Ok(arr.clone()),
-        Value::Null => Err(JsError::type_error(
-            "Cannot convert null to object"
-        )),
-        Value::Undefined => Err(JsError::type_error(
-            "Cannot convert undefined to object"
-        )),
-        other => Err(JsError::type_error(
-            format!("Object.values called on non-object (received {})", other.type_name())
-        )),
+        Value::Null => Err(JsError::type_error("Cannot convert null to object")),
+        Value::Undefined => Err(JsError::type_error("Cannot convert undefined to object")),
+        other => Err(JsError::type_error(format!(
+            "Object.values called on non-object (received {})",
+            other.type_name()
+        ))),
     }
 }
 
@@ -341,16 +333,15 @@ pub fn object_values(value: &Value) -> Result<Vec<Value>, JsError> {
 pub fn object_entries(value: &Value) -> Result<Vec<(String, Value)>, JsError> {
     match value {
         Value::Object(obj) => Ok(obj.entries_cloned()),
-        Value::Array(arr) => Ok(arr.iter().enumerate().map(|(i, v)| (i.to_string(), v.clone())).collect()),
-        Value::Null => Err(JsError::type_error(
-            "Cannot convert null to object"
-        )),
-        Value::Undefined => Err(JsError::type_error(
-            "Cannot convert undefined to object"
-        )),
-        other => Err(JsError::type_error(
-            format!("Object.entries called on non-object (received {})", other.type_name())
-        )),
+        Value::Array(arr) => {
+            Ok(arr.iter().enumerate().map(|(i, v)| (i.to_string(), v.clone())).collect())
+        }
+        Value::Null => Err(JsError::type_error("Cannot convert null to object")),
+        Value::Undefined => Err(JsError::type_error("Cannot convert undefined to object")),
+        other => Err(JsError::type_error(format!(
+            "Object.entries called on non-object (received {})",
+            other.type_name()
+        ))),
     }
 }
 

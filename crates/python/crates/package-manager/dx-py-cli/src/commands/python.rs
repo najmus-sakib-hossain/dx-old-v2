@@ -29,7 +29,7 @@ pub fn install(version: &str) -> Result<()> {
         Ok(installation) => {
             println!("\n✓ Python {} installed successfully!", version);
             println!("  Location: {}", installation.path.display());
-            
+
             // Verify installation
             if installation.path.exists() {
                 println!("\nTo use this Python version:");
@@ -39,7 +39,9 @@ pub fn install(version: &str) -> Result<()> {
         Err(e) => {
             eprintln!("\n✗ Failed to install Python {}: {}", version, e);
             eprintln!("\nYou can also install Python manually:");
-            eprintln!("  1. Download from https://github.com/indygreg/python-build-standalone/releases");
+            eprintln!(
+                "  1. Download from https://github.com/indygreg/python-build-standalone/releases"
+            );
             eprintln!("  2. Extract to {}", install_path.display());
             return Err(e);
         }
@@ -76,7 +78,7 @@ pub fn list() -> Result<()> {
 
     // Show available versions if we can fetch them
     if let Ok(available) = real_manager.list_available() {
-        let installed_versions: std::collections::HashSet<_> = 
+        let installed_versions: std::collections::HashSet<_> =
             installations.iter().map(|i| &i.version).collect();
 
         let not_installed: Vec<_> = available
@@ -107,7 +109,7 @@ pub fn pin(version: &str) -> Result<()> {
     let project_dir = Path::new(".");
 
     let manager = PythonManager::new();
-    
+
     // Check if version is installed
     if !manager.is_installed(version) {
         println!("Warning: Python {} is not installed.", version);
@@ -134,7 +136,7 @@ pub fn which() -> Result<()> {
         manager.discover();
         if let Some(install) = manager.find(&pinned) {
             println!("Python path: {}", install.path.display());
-            
+
             // Verify it exists
             if install.path.exists() {
                 println!("Status: ✓ Available");

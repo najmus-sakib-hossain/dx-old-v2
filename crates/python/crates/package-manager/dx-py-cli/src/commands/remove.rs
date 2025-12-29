@@ -10,9 +10,7 @@ pub fn run(packages: &[String], dev: bool) -> Result<()> {
     let pyproject_path = Path::new("pyproject.toml");
 
     if !pyproject_path.exists() {
-        return Err(dx_py_core::Error::Cache(
-            "No pyproject.toml found.".to_string(),
-        ));
+        return Err(dx_py_core::Error::Cache("No pyproject.toml found.".to_string()));
     }
 
     let mut pyproject = PyProjectToml::load(pyproject_path)?;
@@ -30,11 +28,8 @@ pub fn run(packages: &[String], dev: bool) -> Result<()> {
                 if let Some(dev_deps) = optional_deps.get_mut("dev") {
                     let before_len = dev_deps.len();
                     dev_deps.retain(|d| {
-                        let dep_name = d
-                            .split(['>', '<', '=', '!', '~'])
-                            .next()
-                            .unwrap_or(d)
-                            .to_lowercase();
+                        let dep_name =
+                            d.split(['>', '<', '=', '!', '~']).next().unwrap_or(d).to_lowercase();
                         dep_name != pkg_name
                     });
 
@@ -50,11 +45,8 @@ pub fn run(packages: &[String], dev: bool) -> Result<()> {
             if let Some(ref mut deps) = project.dependencies {
                 let before_len = deps.len();
                 deps.retain(|d| {
-                    let dep_name = d
-                        .split(['>', '<', '=', '!', '~'])
-                        .next()
-                        .unwrap_or(d)
-                        .to_lowercase();
+                    let dep_name =
+                        d.split(['>', '<', '=', '!', '~']).next().unwrap_or(d).to_lowercase();
                     dep_name != pkg_name
                 });
 

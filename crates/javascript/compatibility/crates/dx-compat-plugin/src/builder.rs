@@ -174,7 +174,12 @@ impl PluginBuilder {
     ///
     /// The filter is a regex pattern that matches against import paths.
     /// The namespace is optional and filters by namespace.
-    pub fn on_resolve<F>(&self, filter: &str, namespace: Option<&str>, handler: F) -> PluginResult<()>
+    pub fn on_resolve<F>(
+        &self,
+        filter: &str,
+        namespace: Option<&str>,
+        handler: F,
+    ) -> PluginResult<()>
     where
         F: Fn(&OnResolveArgs) -> Option<OnResolveResult> + Send + Sync + 'static,
     {

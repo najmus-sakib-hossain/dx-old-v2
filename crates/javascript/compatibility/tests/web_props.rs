@@ -48,11 +48,11 @@ mod tests {
         ) {
             let mut headers = fetch::Headers::new();
             headers.set(&name, &value);
-            
+
             prop_assert!(headers.has(&name));
-            
+
             headers.delete(&name);
-            
+
             prop_assert!(!headers.has(&name), "Header should be removed after delete");
         }
 
@@ -94,7 +94,7 @@ mod tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 use bytes::Bytes;
-                
+
                 let chunk_bytes: Vec<Bytes> = chunks.iter()
                     .map(|c| Bytes::from(c.clone()))
                     .collect();
@@ -128,7 +128,7 @@ mod tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 use bytes::Bytes;
-                
+
                 let total_bytes: usize = chunks.iter().map(|c| c.len()).sum();
                 let chunk_bytes: Vec<Bytes> = chunks.iter()
                     .map(|c| Bytes::from(c.clone()))
@@ -159,7 +159,7 @@ mod tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 use bytes::Bytes;
-                
+
                 let chunk_bytes: Vec<Bytes> = chunks.iter()
                     .map(|c| Bytes::from(c.clone()))
                     .collect();

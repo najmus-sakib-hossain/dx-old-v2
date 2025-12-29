@@ -192,34 +192,32 @@ impl VersionConstraint {
     /// ```
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
-        
+
         // Handle OR syntax (||)
         if s.contains("||") {
             let parts: Vec<&str> = s.split("||").collect();
-            let constraints: Result<Vec<VersionConstraint>> = parts
-                .iter()
-                .map(|p| VersionConstraint::parse(p.trim()))
-                .collect();
+            let constraints: Result<Vec<VersionConstraint>> =
+                parts.iter().map(|p| VersionConstraint::parse(p.trim())).collect();
             return Ok(VersionConstraint::Or(constraints?));
         }
-        
+
         // Handle special cases
         if s == "*" || s == "latest" || s.is_empty() {
             return Ok(VersionConstraint::Any);
         }
-        
+
         // Handle caret (^)
         if let Some(rest) = s.strip_prefix('^') {
             let version = Version::parse(rest)?;
             return Ok(VersionConstraint::Caret(version));
         }
-        
+
         // Handle tilde (~)
         if let Some(rest) = s.strip_prefix('~') {
             let version = Version::parse(rest)?;
             return Ok(VersionConstraint::Tilde(version));
         }
-        
+
         // Handle hyphen range (x.y.z - a.b.c)
         if s.contains(" - ") {
             let parts: Vec<&str> = s.split(" - ").collect();
@@ -229,7 +227,7 @@ impl VersionConstraint {
                 return Ok(VersionConstraint::Range { min, max });
             }
         }
-        
+
         // Handle compound range constraints like ">= 2.1.2 < 3" or ">=1.0.0 <2.0.0"
         // Split on spaces and look for multiple comparison operators
         let parts: Vec<&str> = s.split_whitespace().collect();
@@ -238,11 +236,11 @@ impl VersionConstraint {
             let mut max = Version::new(u32::MAX, u32::MAX, u32::MAX);
             let mut has_min = false;
             let mut has_max = false;
-            
+
             let mut i = 0;
             while i < parts.len() {
                 let part = parts[i];
-                
+
                 if let Some(rest) = part.strip_prefix(">=") {
                     let version_str = if rest.is_empty() && i + 1 < parts.len() {
                         i += 1;
@@ -292,37 +290,37 @@ impl VersionConstraint {
                 }
                 i += 1;
             }
-            
+
             if has_min || has_max {
                 return Ok(VersionConstraint::Range { min, max });
             }
         }
-        
+
         // Handle single comparison operators
         if let Some(rest) = s.strip_prefix(">=") {
             let version = Version::parse(rest.trim())?;
-            return Ok(VersionConstraint::Range { 
-                min: version, 
-                max: Version::new(u32::MAX, u32::MAX, u32::MAX) 
+            return Ok(VersionConstraint::Range {
+                min: version,
+                max: Version::new(u32::MAX, u32::MAX, u32::MAX),
             });
         }
-        
+
         if let Some(rest) = s.strip_prefix("<=") {
             let version = Version::parse(rest.trim())?;
-            return Ok(VersionConstraint::Range { 
-                min: Version::new(0, 0, 0), 
-                max: version 
+            return Ok(VersionConstraint::Range {
+                min: Version::new(0, 0, 0),
+                max: version,
             });
         }
-        
+
         if let Some(rest) = s.strip_prefix('>') {
             let version = Version::parse(rest.trim())?;
-            return Ok(VersionConstraint::Range { 
-                min: Version::new(version.major, version.minor, version.patch + 1), 
-                max: Version::new(u32::MAX, u32::MAX, u32::MAX) 
+            return Ok(VersionConstraint::Range {
+                min: Version::new(version.major, version.minor, version.patch + 1),
+                max: Version::new(u32::MAX, u32::MAX, u32::MAX),
             });
         }
-        
+
         if let Some(rest) = s.strip_prefix('<') {
             let version = Version::parse(rest.trim())?;
             let max = if version.patch > 0 {
@@ -334,18 +332,18 @@ impl VersionConstraint {
             } else {
                 return Err(Error::invalid_version(s));
             };
-            return Ok(VersionConstraint::Range { 
-                min: Version::new(0, 0, 0), 
-                max 
+            return Ok(VersionConstraint::Range {
+                min: Version::new(0, 0, 0),
+                max,
             });
         }
-        
+
         // Handle exact version (with optional = prefix)
         let version_str = s.strip_prefix('=').unwrap_or(s);
         let version = Version::parse(version_str)?;
         Ok(VersionConstraint::Exact(version))
     }
-    
+
     /// Check if a version satisfies this constraint.
     ///
     /// # Examples
@@ -380,9 +378,7 @@ impl VersionConstraint {
                 // ~1.2.3 = >=1.2.3 <1.3.0
                 version >= v && version.major == v.major && version.minor == v.minor
             }
-            VersionConstraint::Or(constraints) => {
-                constraints.iter().any(|c| c.matches(version))
-            }
+            VersionConstraint::Or(constraints) => constraints.iter().any(|c| c.matches(version)),
             VersionConstraint::Any => true,
         }
     }
@@ -552,7 +548,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod proptest_tests {
     use super::*;
@@ -588,12 +583,12 @@ mod proptest_tests {
         ) {
             // Create OR constraint
             let or_constraint = VersionConstraint::Or(vec![c1.clone(), c2.clone()]);
-            
+
             // A version matches the OR constraint iff it matches at least one sub-constraint
             let matches_or = or_constraint.matches(&v);
             let matches_c1 = c1.matches(&v);
             let matches_c2 = c2.matches(&v);
-            
+
             prop_assert_eq!(matches_or, matches_c1 || matches_c2,
                 "OR constraint should match iff at least one sub-constraint matches");
         }
@@ -603,13 +598,13 @@ mod proptest_tests {
         fn prop_constraint_display_parse_roundtrip(c in arb_constraint()) {
             let displayed = c.to_string();
             let parsed = VersionConstraint::parse(&displayed);
-            
+
             // Should parse successfully
             prop_assert!(parsed.is_ok(), "Failed to parse: {}", displayed);
-            
+
             // Should produce equivalent constraint
             let reparsed = parsed.unwrap();
-            
+
             // Test with some sample versions
             for major in 0..5 {
                 for minor in 0..5 {
@@ -628,12 +623,12 @@ mod proptest_tests {
         fn prop_caret_semantics(base in arb_version(), test in arb_version()) {
             let caret = VersionConstraint::Caret(base);
             let matches = caret.matches(&test);
-            
+
             // Caret should not match versions below base
             if test < base {
                 prop_assert!(!matches, "Caret ^{} should not match {} (below base)", base, test);
             }
-            
+
             // For major > 0: should match same major only
             if base.major > 0 && test >= base {
                 prop_assert_eq!(matches, test.major == base.major,
@@ -646,12 +641,12 @@ mod proptest_tests {
         fn prop_tilde_semantics(base in arb_version(), test in arb_version()) {
             let tilde = VersionConstraint::Tilde(base);
             let matches = tilde.matches(&test);
-            
+
             // Tilde should not match versions below base
             if test < base {
                 prop_assert!(!matches, "Tilde ~{} should not match {} (below base)", base, test);
             }
-            
+
             // Should match same major.minor only
             if test >= base {
                 prop_assert_eq!(matches, test.major == base.major && test.minor == base.minor,

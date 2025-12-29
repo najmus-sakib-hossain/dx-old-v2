@@ -62,7 +62,7 @@ impl ImportGraph {
     pub fn add_import(&mut self, importer: &Path, imported: &Path) {
         let from_idx = self.add_file(importer);
         let to_idx = self.add_file(imported);
-        
+
         // Check if edge already exists
         if !self.graph.contains_edge(from_idx, to_idx) {
             self.graph.add_edge(from_idx, to_idx, ());
@@ -159,7 +159,9 @@ impl ImportGraph {
         // Serialize graph data
         let data = GraphData {
             nodes: self.graph.node_weights().cloned().collect(),
-            edges: self.graph.edge_indices()
+            edges: self
+                .graph
+                .edge_indices()
                 .filter_map(|e| {
                     let (a, b) = self.graph.edge_endpoints(e)?;
                     Some((a.index(), b.index()))
@@ -193,10 +195,7 @@ impl ImportGraph {
         reader.read_exact(&mut version_bytes)?;
         let version = u16::from_le_bytes(version_bytes);
         if version != GRAPH_VERSION {
-            return Err(GraphError::CacheCorrupted(format!(
-                "Unsupported version: {}",
-                version
-            )));
+            return Err(GraphError::CacheCorrupted(format!("Unsupported version: {}", version)));
         }
 
         // Deserialize graph data
@@ -262,7 +261,8 @@ impl ImportExtractor {
 
     /// Extract imports from Python source code
     pub fn extract_imports(&mut self, source: &str) -> Result<Vec<ImportInfo>, GraphError> {
-        let tree = self.parser
+        let tree = self
+            .parser
             .parse(source, None)
             .ok_or_else(|| GraphError::ParseError("Failed to parse source".into()))?;
 
@@ -439,4 +439,3 @@ impl ImportGraphBuilder {
 
 #[cfg(test)]
 mod tests;
-

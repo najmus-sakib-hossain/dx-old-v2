@@ -57,22 +57,19 @@ impl SystemInfo {
         match os {
             "windows" => {
                 // Try to get Windows version
-                if let Ok(output) = Command::new("cmd")
-                    .args(["/C", "ver"])
-                    .output()
-                {
+                if let Ok(output) = Command::new("cmd").args(["/C", "ver"]).output() {
                     let version = String::from_utf8_lossy(&output.stdout);
                     if version.contains("10") || version.contains("11") {
-                        return format!("Windows {}", if version.contains("11") { "11" } else { "10" });
+                        return format!(
+                            "Windows {}",
+                            if version.contains("11") { "11" } else { "10" }
+                        );
                     }
                 }
                 "Windows".to_string()
             }
             "macos" => {
-                if let Ok(output) = Command::new("sw_vers")
-                    .args(["-productVersion"])
-                    .output()
-                {
+                if let Ok(output) = Command::new("sw_vers").args(["-productVersion"]).output() {
                     let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
                     return format!("macOS {}", version);
                 }
@@ -97,10 +94,7 @@ impl SystemInfo {
     fn detect_cpu() -> String {
         #[cfg(target_os = "windows")]
         {
-            if let Ok(output) = Command::new("wmic")
-                .args(["cpu", "get", "name"])
-                .output()
-            {
+            if let Ok(output) = Command::new("wmic").args(["cpu", "get", "name"]).output() {
                 let output_str = String::from_utf8_lossy(&output.stdout);
                 for line in output_str.lines().skip(1) {
                     let trimmed = line.trim();
@@ -113,9 +107,8 @@ impl SystemInfo {
 
         #[cfg(target_os = "macos")]
         {
-            if let Ok(output) = Command::new("sysctl")
-                .args(["-n", "machdep.cpu.brand_string"])
-                .output()
+            if let Ok(output) =
+                Command::new("sysctl").args(["-n", "machdep.cpu.brand_string"]).output()
             {
                 return String::from_utf8_lossy(&output.stdout).trim().to_string();
             }
@@ -155,10 +148,7 @@ impl SystemInfo {
 
         #[cfg(target_os = "macos")]
         {
-            if let Ok(output) = Command::new("sysctl")
-                .args(["-n", "hw.memsize"])
-                .output()
-            {
+            if let Ok(output) = Command::new("sysctl").args(["-n", "hw.memsize"]).output() {
                 if let Ok(bytes) = String::from_utf8_lossy(&output.stdout).trim().parse::<u64>() {
                     return bytes as f64 / (1024.0 * 1024.0 * 1024.0);
                 }
@@ -186,11 +176,8 @@ impl SystemInfo {
 
     fn detect_uv_version() -> Option<String> {
         let uv_cmd = if cfg!(windows) { "uv.exe" } else { "uv" };
-        
-        if let Ok(output) = Command::new(uv_cmd)
-            .args(["--version"])
-            .output()
-        {
+
+        if let Ok(output) = Command::new(uv_cmd).args(["--version"]).output() {
             if output.status.success() {
                 let version = String::from_utf8_lossy(&output.stdout);
                 // Parse "uv 0.1.0" format
@@ -203,9 +190,7 @@ impl SystemInfo {
 
 /// Get number of CPU cores
 fn num_cpus() -> usize {
-    std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(1)
+    std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1)
 }
 
 // ============================================================================
@@ -224,7 +209,7 @@ impl CacheManager {
     pub fn new() -> Self {
         let dx_py_cache = Self::get_dx_py_cache_path();
         let uv_cache = Self::get_uv_cache_path();
-        
+
         CacheManager {
             dx_py_cache,
             uv_cache,
@@ -233,9 +218,7 @@ impl CacheManager {
 
     fn get_dx_py_cache_path() -> PathBuf {
         if cfg!(windows) {
-            dirs::cache_dir()
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join("dx-py")
+            dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("dx-py")
         } else {
             dirs::home_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
@@ -246,14 +229,9 @@ impl CacheManager {
 
     fn get_uv_cache_path() -> PathBuf {
         if cfg!(windows) {
-            dirs::cache_dir()
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join("uv")
+            dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")).join("uv")
         } else {
-            dirs::home_dir()
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join(".cache")
-                .join("uv")
+            dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".cache").join("uv")
         }
     }
 
@@ -287,7 +265,6 @@ impl Default for CacheManager {
     }
 }
 
-
 // ============================================================================
 // Test Project Definitions
 // ============================================================================
@@ -295,9 +272,9 @@ impl Default for CacheManager {
 /// Project complexity category
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProjectCategory {
-    Simple,   // 5-10 deps
-    Medium,   // 20-50 deps
-    Complex,  // 100+ deps
+    Simple,  // 5-10 deps
+    Medium,  // 20-50 deps
+    Complex, // 100+ deps
 }
 
 impl std::fmt::Display for ProjectCategory {
@@ -475,10 +452,9 @@ impl TestProject {
 
     /// Generate pyproject.toml content for this project
     pub fn to_pyproject_toml(&self) -> String {
-        let deps: Vec<String> = self.dependencies.iter()
-            .map(|d| format!("    \"{}\"", d))
-            .collect();
-        
+        let deps: Vec<String> =
+            self.dependencies.iter().map(|d| format!("    \"{}\"", d)).collect();
+
         format!(
             r#"[project]
 name = "{}"
@@ -493,7 +469,6 @@ dependencies = [
         )
     }
 }
-
 
 // ============================================================================
 // Benchmark Results
@@ -615,7 +590,7 @@ impl BenchmarkResults {
         let mut output = String::new();
         output.push_str("## Performance Comparison: dx-py vs uv\n\n");
         output.push_str(&format!("*Benchmarked on: {}*\n\n", self.timestamp));
-        
+
         // System info
         output.push_str("### System Information\n\n");
         output.push_str(&format!("- **OS**: {}\n", self.system_info.os));
@@ -637,7 +612,7 @@ impl BenchmarkResults {
         // Group results by operation and scenario
         type ResultPair<'a> = (Option<&'a BenchmarkResult>, Option<&'a BenchmarkResult>);
         let mut grouped: HashMap<(Operation, String), ResultPair> = HashMap::new();
-        
+
         for result in &self.results {
             let key = (result.operation, result.scenario.clone());
             let entry = grouped.entry(key).or_insert((None, None));
@@ -652,15 +627,21 @@ impl BenchmarkResults {
             let uv_cold = uv.map(|r| r.mean_cold_ms).unwrap_or(0.0);
             let dx_warm = dx_py.map(|r| r.mean_warm_ms).unwrap_or(0.0);
             let uv_warm = uv.map(|r| r.mean_warm_ms).unwrap_or(0.0);
-            
-            let cold_speedup = if dx_cold > 0.0 { uv_cold / dx_cold } else { 0.0 };
-            let warm_speedup = if dx_warm > 0.0 { uv_warm / dx_warm } else { 0.0 };
+
+            let cold_speedup = if dx_cold > 0.0 {
+                uv_cold / dx_cold
+            } else {
+                0.0
+            };
+            let warm_speedup = if dx_warm > 0.0 {
+                uv_warm / dx_warm
+            } else {
+                0.0
+            };
 
             output.push_str(&format!(
                 "| {} | {} | {:.0}ms | {:.0}ms | {:.1}x | {:.0}ms | {:.0}ms | {:.1}x |\n",
-                operation, scenario,
-                dx_cold, uv_cold, cold_speedup,
-                dx_warm, uv_warm, warm_speedup
+                operation, scenario, dx_cold, uv_cold, cold_speedup, dx_warm, uv_warm, warm_speedup
             ));
         }
 
@@ -680,7 +661,7 @@ impl BenchmarkResults {
                 Operation::VenvCreation => &mut venv_times,
                 Operation::Download => continue,
             };
-            
+
             match result.tool {
                 Tool::DxPy => times.0.push(result.mean_cold_ms),
                 Tool::Uv => times.1.push(result.mean_cold_ms),
@@ -690,7 +671,7 @@ impl BenchmarkResults {
         let resolution_speedup = calc_speedup(&resolution_times.0, &resolution_times.1);
         let installation_speedup = calc_speedup(&installation_times.0, &installation_times.1);
         let venv_speedup = calc_speedup(&venv_times.0, &venv_times.1);
-        
+
         let overall_speedup = (resolution_speedup + installation_speedup + venv_speedup) / 3.0;
 
         ComparisonSummary {
@@ -735,14 +716,11 @@ fn calc_speedup(dx_py_times: &[f64], uv_times: &[f64]) -> f64 {
 fn chrono_now() -> String {
     // Simple timestamp without chrono dependency
     use std::time::{SystemTime, UNIX_EPOCH};
-    let duration = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
+    let duration = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let secs = duration.as_secs();
     // Convert to ISO-like format (approximate)
     format!("{}", secs)
 }
-
 
 // ============================================================================
 // Benchmark Runner
@@ -800,7 +778,7 @@ impl BenchmarkRunner {
     /// Find dx-py executable
     fn find_dx_py() -> Result<PathBuf, String> {
         let exe_name = if cfg!(windows) { "dx-py.exe" } else { "dx-py" };
-        
+
         // Check current directory
         let local_path = PathBuf::from(exe_name);
         if local_path.exists() {
@@ -820,10 +798,7 @@ impl BenchmarkRunner {
         }
 
         // Check PATH
-        if let Ok(output) = Command::new("where")
-            .arg(exe_name)
-            .output()
-        {
+        if let Ok(output) = Command::new("where").arg(exe_name).output() {
             if output.status.success() {
                 let path = String::from_utf8_lossy(&output.stdout);
                 if let Some(first_line) = path.lines().next() {
@@ -838,7 +813,7 @@ impl BenchmarkRunner {
     /// Detect uv installation in PATH
     pub fn detect_uv() -> Option<PathBuf> {
         let exe_name = if cfg!(windows) { "uv.exe" } else { "uv" };
-        
+
         // Check playground directory first
         let playground_path = PathBuf::from("playground").join(exe_name);
         if playground_path.exists() {
@@ -848,10 +823,7 @@ impl BenchmarkRunner {
         // Check PATH using 'where' on Windows or 'which' on Unix
         #[cfg(windows)]
         {
-            if let Ok(output) = Command::new("where")
-                .arg(exe_name)
-                .output()
-            {
+            if let Ok(output) = Command::new("where").arg(exe_name).output() {
                 if output.status.success() {
                     let path = String::from_utf8_lossy(&output.stdout);
                     if let Some(first_line) = path.lines().next() {
@@ -863,10 +835,7 @@ impl BenchmarkRunner {
 
         #[cfg(not(windows))]
         {
-            if let Ok(output) = Command::new("which")
-                .arg(exe_name)
-                .output()
-            {
+            if let Ok(output) = Command::new("which").arg(exe_name).output() {
                 if output.status.success() {
                     let path = String::from_utf8_lossy(&output.stdout);
                     return Some(PathBuf::from(path.trim()));
@@ -918,7 +887,7 @@ impl BenchmarkRunner {
 
         for project in projects {
             println!("  Benchmarking resolution: {}", project.category);
-            
+
             // dx-py resolution
             if let Some(result) = self.benchmark_resolution(Tool::DxPy, &project) {
                 results.push(result);
@@ -938,13 +907,11 @@ impl BenchmarkRunner {
     /// Run installation benchmarks
     pub fn run_installation_benchmarks(&self) -> Vec<BenchmarkResult> {
         let mut results = Vec::new();
-        let projects = vec![
-            TestProject::simple(),
-        ];
+        let projects = vec![TestProject::simple()];
 
         for project in projects {
             println!("  Benchmarking installation: {}", project.category);
-            
+
             // dx-py installation
             if let Some(result) = self.benchmark_installation(Tool::DxPy, &project) {
                 results.push(result);
@@ -966,7 +933,7 @@ impl BenchmarkRunner {
         let mut results = Vec::new();
 
         println!("  Benchmarking venv creation");
-        
+
         // dx-py venv
         if let Some(result) = self.benchmark_venv(Tool::DxPy) {
             results.push(result);
@@ -985,7 +952,7 @@ impl BenchmarkRunner {
     fn benchmark_resolution(&self, tool: Tool, project: &TestProject) -> Option<BenchmarkResult> {
         let temp_dir = tempfile::tempdir().ok()?;
         let project_dir = temp_dir.path();
-        
+
         // Write pyproject.toml
         let pyproject_path = project_dir.join("pyproject.toml");
         fs::write(&pyproject_path, project.to_pyproject_toml()).ok()?;
@@ -1000,7 +967,7 @@ impl BenchmarkRunner {
                 // Remove lock file
                 let _ = fs::remove_file(project_dir.join("uv.lock"));
                 let _ = fs::remove_file(project_dir.join("dx-py.lock"));
-                
+
                 if let Some(duration) = self.run_lock_command(tool, project_dir) {
                     cold_times.push(duration.as_millis() as f64);
                 }
@@ -1032,7 +999,7 @@ impl BenchmarkRunner {
     fn benchmark_installation(&self, tool: Tool, project: &TestProject) -> Option<BenchmarkResult> {
         let temp_dir = tempfile::tempdir().ok()?;
         let project_dir = temp_dir.path();
-        
+
         // Write pyproject.toml
         let pyproject_path = project_dir.join("pyproject.toml");
         fs::write(&pyproject_path, project.to_pyproject_toml()).ok()?;
@@ -1049,7 +1016,7 @@ impl BenchmarkRunner {
                 let _ = self.cache_manager.clear_all();
                 // Remove venv
                 let _ = fs::remove_dir_all(project_dir.join(".venv"));
-                
+
                 if let Some(duration) = self.run_sync_command(tool, project_dir) {
                     cold_times.push(duration.as_millis() as f64);
                 }
@@ -1061,7 +1028,7 @@ impl BenchmarkRunner {
             for _ in 0..self.config.iterations {
                 // Remove venv but keep cache
                 let _ = fs::remove_dir_all(project_dir.join(".venv"));
-                
+
                 if let Some(duration) = self.run_sync_command(tool, project_dir) {
                     warm_times.push(duration.as_millis() as f64);
                 }
@@ -1088,7 +1055,7 @@ impl BenchmarkRunner {
         for _ in 0..self.config.iterations {
             let temp_dir = tempfile::tempdir().ok()?;
             let venv_path = temp_dir.path().join(".venv");
-            
+
             if let Some(duration) = self.run_venv_command(tool, &venv_path) {
                 cold_times.push(duration.as_millis() as f64);
             }
@@ -1112,16 +1079,14 @@ impl BenchmarkRunner {
 
     fn run_lock_command(&self, tool: Tool, project_dir: &std::path::Path) -> Option<Duration> {
         let start = Instant::now();
-        
+
         let status = match tool {
-            Tool::DxPy => {
-                Command::new(&self.dx_py_path)
-                    .args(["lock"])
-                    .current_dir(project_dir)
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            }
+            Tool::DxPy => Command::new(&self.dx_py_path)
+                .args(["lock"])
+                .current_dir(project_dir)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status(),
             Tool::Uv => {
                 let uv_path = self.uv_path.as_ref()?;
                 Command::new(uv_path)
@@ -1141,16 +1106,14 @@ impl BenchmarkRunner {
 
     fn run_sync_command(&self, tool: Tool, project_dir: &std::path::Path) -> Option<Duration> {
         let start = Instant::now();
-        
+
         let status = match tool {
-            Tool::DxPy => {
-                Command::new(&self.dx_py_path)
-                    .args(["sync"])
-                    .current_dir(project_dir)
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            }
+            Tool::DxPy => Command::new(&self.dx_py_path)
+                .args(["sync"])
+                .current_dir(project_dir)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status(),
             Tool::Uv => {
                 let uv_path = self.uv_path.as_ref()?;
                 Command::new(uv_path)
@@ -1170,15 +1133,13 @@ impl BenchmarkRunner {
 
     fn run_venv_command(&self, tool: Tool, venv_path: &std::path::Path) -> Option<Duration> {
         let start = Instant::now();
-        
+
         let status = match tool {
-            Tool::DxPy => {
-                Command::new(&self.dx_py_path)
-                    .args(["venv", venv_path.to_str()?])
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            }
+            Tool::DxPy => Command::new(&self.dx_py_path)
+                .args(["venv", venv_path.to_str()?])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status(),
             Tool::Uv => {
                 let uv_path = self.uv_path.as_ref()?;
                 Command::new(uv_path)
@@ -1223,7 +1184,6 @@ pub fn run_comparison_benchmarks() -> BenchmarkResults {
     }
 }
 
-
 // ============================================================================
 // Benchmark Main
 // ============================================================================
@@ -1233,7 +1193,7 @@ fn main() {
     println!("==================================\n");
 
     let results = run_comparison_benchmarks();
-    
+
     // Output JSON
     let json_output = results.to_json();
     let json_path = "benchmark_results.json";

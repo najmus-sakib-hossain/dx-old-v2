@@ -10,12 +10,12 @@
 
 #![allow(unsafe_code)]
 
-mod scanner;
-pub mod patterns;
 mod fallback;
+pub mod patterns;
+mod scanner;
 
-pub use scanner::SimdScanner;
 pub use patterns::*;
+pub use scanner::SimdScanner;
 
 use dx_bundle_core::ScanResult;
 

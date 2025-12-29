@@ -75,13 +75,17 @@ pub fn compile_module(
 ) -> BundleResult<CompiledModule> {
     // Parse the module to extract imports/exports
     let parse_result = parse_module(source, filename)?;
-    
+
     // Determine if we need transformations
     let needs_ts_strip = options.strip_typescript && parse_result.has_typescript;
     let needs_jsx_transform = options.transform_jsx && parse_result.has_jsx;
-    
+
     // If no transformations needed, return source as-is
-    if !needs_ts_strip && !needs_jsx_transform && options.format == ModuleFormat::ESM && !options.minify {
+    if !needs_ts_strip
+        && !needs_jsx_transform
+        && options.format == ModuleFormat::ESM
+        && !options.minify
+    {
         return Ok(CompiledModule {
             code: source.to_string(),
             source_map: None,
@@ -90,30 +94,30 @@ pub fn compile_module(
             is_esm: true,
         });
     }
-    
+
     // Apply transformations
     let mut code = source.to_string();
-    
+
     // Strip TypeScript types
     if needs_ts_strip {
         code = strip_typescript_ast(&code, filename)?;
     }
-    
+
     // Transform JSX
     if needs_jsx_transform {
         code = transform_jsx_ast(&code, filename, &options.jsx_factory, &options.jsx_fragment)?;
     }
-    
+
     // Convert to target format
     if options.format == ModuleFormat::CJS {
         code = convert_to_cjs(&code, &parse_result)?;
     }
-    
+
     // Minify if requested
     if options.minify {
         code = minify_ast(&code)?;
     }
-    
+
     Ok(CompiledModule {
         code,
         source_map: None, // TODO: Implement source map generation
@@ -127,41 +131,36 @@ pub fn compile_module(
 fn strip_typescript_ast(source: &str, filename: &str) -> BundleResult<String> {
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(filename).unwrap_or_default();
-    
+
     let parser_result = Parser::new(&allocator, source, source_type).parse();
-    
+
     if !parser_result.errors.is_empty() {
-        let error_messages: Vec<String> = parser_result
-            .errors
-            .iter()
-            .map(|e| e.to_string())
-            .collect();
+        let error_messages: Vec<String> =
+            parser_result.errors.iter().map(|e| e.to_string()).collect();
         return Err(BundleError::parse_error(error_messages.join("\n")));
     }
-    
+
     // For now, use string-based stripping as a fallback
     // A full implementation would walk the AST and emit JavaScript
     let mut result = source.to_string();
-    
+
     // Remove interface declarations
     result = remove_pattern(&result, "interface ", |s| find_block_end(s));
-    
+
     // Remove type aliases
-    result = remove_pattern(&result, "type ", |s| {
-        s.find([';', '\n']).map(|i| i + 1)
-    });
-    
+    result = remove_pattern(&result, "type ", |s| s.find([';', '\n']).map(|i| i + 1));
+
     // Remove type annotations
     result = remove_type_annotations(&result);
-    
+
     // Remove access modifiers
     for modifier in &["private ", "public ", "protected ", "readonly "] {
         result = result.replace(modifier, "");
     }
-    
+
     // Remove 'as' type assertions
     result = remove_as_assertions(&result);
-    
+
     Ok(result)
 }
 
@@ -174,65 +173,65 @@ fn transform_jsx_ast(
 ) -> BundleResult<String> {
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(filename).unwrap_or_default();
-    
+
     let parser_result = Parser::new(&allocator, source, source_type).parse();
-    
+
     if !parser_result.errors.is_empty() {
-        let error_messages: Vec<String> = parser_result
-            .errors
-            .iter()
-            .map(|e| e.to_string())
-            .collect();
+        let error_messages: Vec<String> =
+            parser_result.errors.iter().map(|e| e.to_string()).collect();
         return Err(BundleError::parse_error(error_messages.join("\n")));
     }
-    
+
     // For now, use regex-based transformation as a fallback
     // A full implementation would walk the AST and transform JSX nodes
     let mut result = source.to_string();
-    
+
     // Transform self-closing tags: <Component /> -> factory("Component", null)
     let self_closing_re = regex_lite::Regex::new(r"<([A-Z][a-zA-Z0-9]*)\s*/>").unwrap();
-    result = self_closing_re.replace_all(&result, |caps: &regex_lite::Captures| {
-        format!("{}(\"{}\", null)", factory, &caps[1])
-    }).to_string();
-    
+    result = self_closing_re
+        .replace_all(&result, |caps: &regex_lite::Captures| {
+            format!("{}(\"{}\", null)", factory, &caps[1])
+        })
+        .to_string();
+
     // Transform fragments: <></> -> factory(fragment, null)
     result = result.replace("<></>", &format!("{}({}, null)", factory, fragment));
-    
+
     Ok(result)
 }
 
 /// Convert ESM to CommonJS
 fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResult<String> {
     let mut result = source.to_string();
-    
+
     // Convert imports to require
     for import in &parse_result.imports {
         let import_stmt = &source[import.start as usize..import.end as usize];
-        
+
         if import.imported_names.is_empty() {
             // Side-effect import: import 'module' -> require('module')
             let require_stmt = format!("require('{}');", import.specifier);
             result = result.replace(import_stmt, &require_stmt);
-        } else if import.imported_names.len() == 1 && import.imported_names[0].imported == "default" {
+        } else if import.imported_names.len() == 1 && import.imported_names[0].imported == "default"
+        {
             // Default import: import foo from 'bar' -> const foo = require('bar')
             let require_stmt = format!(
                 "const {} = require('{}');",
-                import.imported_names[0].local,
-                import.specifier
+                import.imported_names[0].local, import.specifier
             );
             result = result.replace(import_stmt, &require_stmt);
         } else if import.imported_names.len() == 1 && import.imported_names[0].imported == "*" {
             // Namespace import: import * as foo from 'bar' -> const foo = require('bar')
             let require_stmt = format!(
                 "const {} = require('{}');",
-                import.imported_names[0].local,
-                import.specifier
+                import.imported_names[0].local, import.specifier
             );
             result = result.replace(import_stmt, &require_stmt);
         } else {
             // Named imports: import { a, b } from 'bar' -> const { a, b } = require('bar')
-            let names: Vec<String> = import.imported_names.iter()
+            let names: Vec<String> = import
+                .imported_names
+                .iter()
                 .map(|n| {
                     if n.local == n.imported {
                         n.local.clone()
@@ -241,15 +240,12 @@ fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResul
                     }
                 })
                 .collect();
-            let require_stmt = format!(
-                "const {{ {} }} = require('{}');",
-                names.join(", "),
-                import.specifier
-            );
+            let require_stmt =
+                format!("const {{ {} }} = require('{}');", names.join(", "), import.specifier);
             result = result.replace(import_stmt, &require_stmt);
         }
     }
-    
+
     // Convert exports
     for export in &parse_result.exports {
         if export.is_default {
@@ -266,7 +262,7 @@ fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResul
                 // Add exports assignment at end
                 result.push_str(&format!("\nexports.{} = {};", export.name, export.name));
             }
-            
+
             let pattern = format!("export function {}", export.name);
             if let Some(_pos) = result.find(&pattern) {
                 result = result.replacen("export function ", "function ", 1);
@@ -274,7 +270,7 @@ fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResul
             }
         }
     }
-    
+
     Ok(result)
 }
 
@@ -288,14 +284,14 @@ fn minify_ast(source: &str) -> BundleResult<String> {
     let mut in_block_comment = false;
     let mut prev_char = ' ';
     let mut last_was_space = false;
-    
+
     let chars: Vec<char> = source.chars().collect();
     let mut i = 0;
-    
+
     while i < chars.len() {
         let ch = chars[i];
         let next = chars.get(i + 1).copied().unwrap_or(' ');
-        
+
         if in_line_comment {
             if ch == '\n' {
                 in_line_comment = false;
@@ -307,7 +303,7 @@ fn minify_ast(source: &str) -> BundleResult<String> {
             i += 1;
             continue;
         }
-        
+
         if in_block_comment {
             if ch == '*' && next == '/' {
                 in_block_comment = false;
@@ -317,7 +313,7 @@ fn minify_ast(source: &str) -> BundleResult<String> {
             i += 1;
             continue;
         }
-        
+
         if in_string {
             result.push(ch);
             if ch == '\\' && i + 1 < chars.len() {
@@ -331,7 +327,7 @@ fn minify_ast(source: &str) -> BundleResult<String> {
             i += 1;
             continue;
         }
-        
+
         // Check for string start
         if ch == '"' || ch == '\'' || ch == '`' {
             in_string = true;
@@ -341,20 +337,20 @@ fn minify_ast(source: &str) -> BundleResult<String> {
             i += 1;
             continue;
         }
-        
+
         // Check for comments
         if ch == '/' && next == '/' {
             in_line_comment = true;
             i += 2;
             continue;
         }
-        
+
         if ch == '/' && next == '*' {
             in_block_comment = true;
             i += 2;
             continue;
         }
-        
+
         // Handle whitespace
         if ch.is_whitespace() {
             if !last_was_space && needs_space_before(prev_char) && needs_space_after(next) {
@@ -364,13 +360,13 @@ fn minify_ast(source: &str) -> BundleResult<String> {
             i += 1;
             continue;
         }
-        
+
         result.push(ch);
         prev_char = ch;
         last_was_space = false;
         i += 1;
     }
-    
+
     Ok(result)
 }
 
@@ -386,7 +382,7 @@ fn needs_space_after(ch: char) -> bool {
 fn detect_side_effects(source: &str) -> bool {
     // Simple heuristic: check for top-level function calls
     // A more accurate implementation would analyze the AST
-    source.contains("console.") 
+    source.contains("console.")
         || source.contains("window.")
         || source.contains("document.")
         || source.contains("fetch(")
@@ -401,10 +397,10 @@ where
 {
     let mut result = source.to_string();
     let mut iteration = 0;
-    
+
     while iteration < 100 {
         iteration += 1;
-        
+
         if let Some(start) = result.find(pattern) {
             if let Some(end) = find_end(&result[start..]) {
                 result.replace_range(start..start + end, "");
@@ -413,14 +409,14 @@ where
         }
         break;
     }
-    
+
     result
 }
 
 fn find_block_end(source: &str) -> Option<usize> {
     let mut depth = 0;
     let mut in_block = false;
-    
+
     for (i, ch) in source.char_indices() {
         match ch {
             '{' => {
@@ -441,20 +437,25 @@ fn find_block_end(source: &str) -> Option<usize> {
 
 fn remove_type_annotations(source: &str) -> String {
     let mut result = source.to_string();
-    
+
     // Remove parameter type annotations: (x: Type) -> (x)
     // Use a simpler pattern without look-around
-    let param_re = regex_lite::Regex::new(r"(\w+)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*([,)\]])").unwrap();
+    let param_re =
+        regex_lite::Regex::new(r"(\w+)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*([,)\]])").unwrap();
     result = param_re.replace_all(&result, "$1$2").to_string();
-    
+
     // Remove return type annotations: ): Type { -> ) {
-    let return_re = regex_lite::Regex::new(r"\)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*\s*\{").unwrap();
+    let return_re =
+        regex_lite::Regex::new(r"\)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*\s*\{").unwrap();
     result = return_re.replace_all(&result, ") {").to_string();
-    
+
     // Remove variable type annotations: const x: Type = -> const x =
-    let var_re = regex_lite::Regex::new(r"(const|let|var)\s+(\w+)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*\s*=").unwrap();
+    let var_re = regex_lite::Regex::new(
+        r"(const|let|var)\s+(\w+)\s*:\s*[A-Za-z_][A-Za-z0-9_<>,\s\[\]|&]*\s*=",
+    )
+    .unwrap();
     result = var_re.replace_all(&result, "$1 $2 =").to_string();
-    
+
     result
 }
 
@@ -467,39 +468,39 @@ fn remove_as_assertions(source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_compile_simple_module() {
         let source = r#"
             import { foo } from 'bar';
             export const baz = foo + 1;
         "#;
-        
+
         let result = compile_module(source, "test.js", &CompileOptions::default()).unwrap();
         assert!(!result.imports.is_empty());
     }
-    
+
     #[test]
     fn test_strip_typescript() {
         let source = r#"
             interface Foo { x: number; }
             const x: number = 42;
         "#;
-        
+
         let result = strip_typescript_ast(source, "test.ts").unwrap();
         assert!(!result.contains("interface"));
         assert!(!result.contains(": number"));
     }
-    
+
     #[test]
     fn test_convert_to_cjs() {
         let source = r#"import foo from 'bar';"#;
         let parse_result = parse_module(source, "test.js").unwrap();
-        
+
         let result = convert_to_cjs(source, &parse_result).unwrap();
         assert!(result.contains("require"));
     }
-    
+
     #[test]
     fn test_minify() {
         let source = r#"
@@ -507,7 +508,7 @@ mod tests {
             // comment
             const y = 2;
         "#;
-        
+
         let result = minify_ast(source).unwrap();
         assert!(!result.contains("//"));
         assert!(!result.contains("   "));

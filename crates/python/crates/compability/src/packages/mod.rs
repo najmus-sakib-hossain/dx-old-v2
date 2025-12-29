@@ -3,10 +3,10 @@
 //! This module provides functionality to verify that popular Python packages
 //! work correctly with DX-Py runtime.
 
-mod verifier;
-mod import_checker;
 mod compatibility_report;
+mod import_checker;
+mod verifier;
 
+pub use compatibility_report::{CompatibilityLevel, CompatibilityReport, PackageCompatibility};
+pub use import_checker::{ImportChecker, ImportError, ImportResult};
 pub use verifier::{PackageVerifier, VerificationResult, VerificationStatus};
-pub use import_checker::{ImportChecker, ImportResult, ImportError};
-pub use compatibility_report::{CompatibilityReport, PackageCompatibility, CompatibilityLevel};

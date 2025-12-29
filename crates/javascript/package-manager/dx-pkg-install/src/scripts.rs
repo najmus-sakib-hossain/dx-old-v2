@@ -44,11 +44,7 @@ impl LifecycleScript {
 
     /// Get the execution order for install lifecycle
     pub fn install_order() -> &'static [LifecycleScript] {
-        &[
-            Self::Preinstall,
-            Self::Install,
-            Self::Postinstall,
-        ]
+        &[Self::Preinstall, Self::Install, Self::Postinstall]
     }
 
     /// Get the execution order for git dependencies
@@ -155,7 +151,7 @@ impl ScriptExecutor {
         scripts: &HashMap<String, String>,
     ) -> Result<ScriptResult> {
         let script_name = script.as_str();
-        
+
         // Check if script is defined
         let script_cmd = match scripts.get(script_name) {
             Some(cmd) => cmd,
@@ -246,20 +242,12 @@ impl ScriptExecutor {
     }
 
     /// Run a shell command in the package directory
-    fn run_command(
-        &self,
-        cmd: &str,
-        package_name: &str,
-        package_dir: &Path,
-    ) -> Result<Output> {
+    fn run_command(&self, cmd: &str, package_name: &str, package_dir: &Path) -> Result<Output> {
         let shell = self.get_shell();
         let shell_args = self.get_shell_args();
 
         let mut command = Command::new(&shell);
-        command
-            .args(&shell_args)
-            .arg(cmd)
-            .current_dir(package_dir);
+        command.args(&shell_args).arg(cmd).current_dir(package_dir);
 
         // Set up environment
         self.setup_environment(&mut command, package_name, package_dir);
@@ -270,11 +258,9 @@ impl ScriptExecutor {
             command.stderr(Stdio::piped());
         }
 
-        let output = command.output().map_err(|e| {
-            dx_pkg_core::Error::Io {
-                message: format!("Failed to execute script: {}", e),
-                path: Some(package_dir.to_path_buf()),
-            }
+        let output = command.output().map_err(|e| dx_pkg_core::Error::Io {
+            message: format!("Failed to execute script: {}", e),
+            path: Some(package_dir.to_path_buf()),
         })?;
 
         Ok(output)
@@ -319,10 +305,10 @@ impl ScriptExecutor {
         command.env("npm_package_name", package_name);
         command.env("npm_lifecycle_event", "install");
         command.env("npm_node_execpath", self.get_node_path());
-        
+
         // Set npm_config_* variables
         command.env("npm_config_user_agent", "dx-pkg/0.1.0");
-        
+
         // Add package directory to npm_package_json
         let package_json = package_dir.join("package.json");
         if package_json.exists() {
@@ -346,9 +332,13 @@ impl ScriptExecutor {
     fn get_node_path(&self) -> String {
         std::env::var("NODE").unwrap_or_else(|_| {
             #[cfg(windows)]
-            { "node.exe".to_string() }
+            {
+                "node.exe".to_string()
+            }
             #[cfg(not(windows))]
-            { "node".to_string() }
+            {
+                "node".to_string()
+            }
         })
     }
 }
@@ -362,21 +352,24 @@ impl Default for ScriptExecutor {
 /// Get the PATH separator for the current platform
 fn path_separator() -> &'static str {
     #[cfg(windows)]
-    { ";" }
+    {
+        ";"
+    }
     #[cfg(not(windows))]
-    { ":" }
+    {
+        ":"
+    }
 }
 
 /// Parse scripts from package.json content
 pub fn parse_scripts(package_json: &str) -> Result<HashMap<String, String>> {
-    let json: serde_json::Value = serde_json::from_str(package_json).map_err(|e| {
-        dx_pkg_core::Error::Parse {
+    let json: serde_json::Value =
+        serde_json::from_str(package_json).map_err(|e| dx_pkg_core::Error::Parse {
             message: format!("Failed to parse package.json: {}", e),
             file: None,
             line: None,
             column: None,
-        }
-    })?;
+        })?;
 
     let mut scripts = HashMap::new();
 
@@ -410,11 +403,11 @@ impl ScriptStats {
     /// Create stats from a list of results
     pub fn from_results(results: &[ScriptResult]) -> Self {
         let mut stats = Self::default();
-        
+
         for result in results {
             stats.total += 1;
             stats.total_duration += result.duration;
-            
+
             if result.skipped {
                 stats.skipped += 1;
             } else if result.success() {
@@ -423,11 +416,10 @@ impl ScriptStats {
                 stats.failed += 1;
             }
         }
-        
+
         stats
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -506,10 +498,10 @@ mod tests {
             ..Default::default()
         };
         let executor = ScriptExecutor::with_config(config);
-        
+
         let mut scripts = HashMap::new();
         scripts.insert("preinstall".to_string(), "echo hello".to_string());
-        
+
         let temp_dir = TempDir::new().unwrap();
         let result = executor
             .execute_script(LifecycleScript::Preinstall, "test-pkg", temp_dir.path(), &scripts)
@@ -570,7 +562,7 @@ mod tests {
     fn test_execute_simple_script() {
         let executor = ScriptExecutor::new();
         let temp_dir = TempDir::new().unwrap();
-        
+
         // Create a simple script
         let mut scripts = HashMap::new();
         #[cfg(windows)]
@@ -591,7 +583,7 @@ mod tests {
     fn test_execute_failing_script() {
         let executor = ScriptExecutor::new();
         let temp_dir = TempDir::new().unwrap();
-        
+
         let mut scripts = HashMap::new();
         #[cfg(windows)]
         scripts.insert("preinstall".to_string(), "exit 1".to_string());
@@ -649,7 +641,7 @@ mod property_tests {
             package_name in arb_package_name()
         ) {
             let order = LifecycleScript::install_order();
-            
+
             // Verify order is preinstall -> install -> postinstall
             prop_assert_eq!(order[0], LifecycleScript::Preinstall);
             prop_assert_eq!(order[1], LifecycleScript::Install);
@@ -672,7 +664,7 @@ mod property_tests {
                 let result = executor
                     .execute_script(script, &package_name, temp_dir.path(), &scripts)
                     .unwrap();
-                
+
                 prop_assert!(result.skipped, "Undefined script should be skipped");
                 prop_assert!(result.success(), "Skipped script should succeed");
             }
@@ -698,7 +690,7 @@ mod property_tests {
                 let result = executor
                     .execute_script(script, &package_name, temp_dir.path(), &scripts)
                     .unwrap();
-                
+
                 prop_assert!(result.skipped, "Script should be skipped when ignore_scripts=true");
             }
         }
@@ -714,7 +706,7 @@ mod property_tests {
             num_skipped in 0usize..10
         ) {
             let mut results = Vec::new();
-            
+
             // Add succeeded results
             for _ in 0..num_succeeded {
                 results.push(ScriptResult {
@@ -727,7 +719,7 @@ mod property_tests {
                     skipped: false,
                 });
             }
-            
+
             // Add failed results
             for _ in 0..num_failed {
                 results.push(ScriptResult {
@@ -740,7 +732,7 @@ mod property_tests {
                     skipped: false,
                 });
             }
-            
+
             // Add skipped results
             for _ in 0..num_skipped {
                 results.push(ScriptResult {
@@ -753,9 +745,9 @@ mod property_tests {
                     skipped: true,
                 });
             }
-            
+
             let stats = ScriptStats::from_results(&results);
-            
+
             prop_assert_eq!(
                 stats.total,
                 stats.succeeded + stats.failed + stats.skipped,
@@ -778,14 +770,14 @@ mod property_tests {
             let scripts_json: serde_json::Value = scripts.iter()
                 .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
                 .collect();
-            
+
             let package_json = serde_json::json!({
                 "name": "test-package",
                 "scripts": scripts_json
             });
-            
+
             let parsed = parse_scripts(&package_json.to_string()).unwrap();
-            
+
             // All scripts should be present
             for (name, cmd) in &scripts {
                 prop_assert_eq!(

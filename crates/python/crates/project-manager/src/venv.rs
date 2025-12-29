@@ -39,7 +39,11 @@ impl Venv {
         {
             self.path
                 .join("lib")
-                .join(format!("python{}", &self.python_version[..self.python_version.rfind('.').unwrap_or(self.python_version.len())]))
+                .join(format!(
+                    "python{}",
+                    &self.python_version
+                        [..self.python_version.rfind('.').unwrap_or(self.python_version.len())]
+                ))
                 .join("site-packages")
         }
         #[cfg(windows)]
@@ -134,7 +138,10 @@ impl VenvManager {
             std::fs::create_dir_all(path.join("bin"))?;
             let lib_dir = path
                 .join("lib")
-                .join(format!("python{}", &python_version[..python_version.rfind('.').unwrap_or(python_version.len())]))
+                .join(format!(
+                    "python{}",
+                    &python_version[..python_version.rfind('.').unwrap_or(python_version.len())]
+                ))
                 .join("site-packages");
             std::fs::create_dir_all(&lib_dir)?;
         }
@@ -388,8 +395,9 @@ version = {}
                 #[cfg(unix)]
                 {
                     let target = std::fs::read_link(&src_path)?;
-                    std::os::unix::fs::symlink(&target, &dest_path)
-                        .map_err(|e| Error::VenvError(format!("Failed to create symlink: {}", e)))?;
+                    std::os::unix::fs::symlink(&target, &dest_path).map_err(|e| {
+                        Error::VenvError(format!("Failed to create symlink: {}", e))
+                    })?;
                 }
                 #[cfg(windows)]
                 {
@@ -441,7 +449,6 @@ impl Default for VenvManager {
     }
 }
 
-
 /// Real virtual environment manager with pip bootstrap support
 pub struct RealVenvManager {
     /// Base venv manager
@@ -471,10 +478,10 @@ impl RealVenvManager {
     /// Create a virtual environment with pip and setuptools
     pub fn create_with_packages(&mut self, path: &Path, python: &Path) -> Result<Venv> {
         let venv = self.manager.create(path, python)?;
-        
+
         // Bootstrap pip using ensurepip
         self.bootstrap_pip(&venv)?;
-        
+
         Ok(venv)
     }
 
@@ -518,7 +525,7 @@ impl RealVenvManager {
     /// Run a command in the virtual environment
     pub fn run(&self, venv: &Venv, cmd: &str, args: &[&str]) -> Result<std::process::ExitStatus> {
         let bin_dir = venv.bin_dir();
-        
+
         // Look for the command in the venv's bin directory first
         #[cfg(windows)]
         let cmd_path = bin_dir.join(format!("{}.exe", cmd));
@@ -534,11 +541,15 @@ impl RealVenvManager {
         let status = std::process::Command::new(&actual_cmd)
             .args(args)
             .env("VIRTUAL_ENV", &venv.path)
-            .env("PATH", format!("{}{}{}",
-                bin_dir.display(),
-                std::path::MAIN_SEPARATOR,
-                std::env::var("PATH").unwrap_or_default()
-            ))
+            .env(
+                "PATH",
+                format!(
+                    "{}{}{}",
+                    bin_dir.display(),
+                    std::path::MAIN_SEPARATOR,
+                    std::env::var("PATH").unwrap_or_default()
+                ),
+            )
             .status()
             .map_err(|e| Error::VenvError(format!("Failed to run command: {}", e)))?;
 

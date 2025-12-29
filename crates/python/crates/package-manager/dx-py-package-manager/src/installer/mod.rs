@@ -14,8 +14,7 @@ use crate::cache::GlobalCache;
 use crate::Result;
 
 /// Installation strategy
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InstallStrategy {
     /// Hard links from cache - fast, deduplication
     #[default]
@@ -23,7 +22,6 @@ pub enum InstallStrategy {
     /// Copy files - fallback, always works
     Copy,
 }
-
 
 /// File entry for installation
 #[derive(Debug, Clone)]
@@ -99,9 +97,7 @@ impl Installer {
 
         // Install based on strategy
         match self.strategy {
-            InstallStrategy::HardLink => {
-                self.install_hardlink(package, &cache_path, site_packages)
-            }
+            InstallStrategy::HardLink => self.install_hardlink(package, &cache_path, site_packages),
             InstallStrategy::Copy => self.install_copy(package, site_packages),
         }
     }
@@ -202,7 +198,11 @@ impl Installer {
     }
 
     /// Install by copying files
-    fn install_copy(&self, package: &InstallPackage, site_packages: &Path) -> Result<InstallResult> {
+    fn install_copy(
+        &self,
+        package: &InstallPackage,
+        site_packages: &Path,
+    ) -> Result<InstallResult> {
         let mut result = InstallResult::default();
 
         for file in &package.files {
@@ -260,8 +260,7 @@ impl Installer {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
 
-            if name_str.starts_with(&format!("{}-", normalized))
-                && name_str.ends_with(".dist-info")
+            if name_str.starts_with(&format!("{}-", normalized)) && name_str.ends_with(".dist-info")
             {
                 removed += self.count_files(&entry.path())?;
                 fs::remove_dir_all(entry.path())?;
@@ -410,10 +409,9 @@ mod tests {
     }
 }
 
-
+use crate::Error;
 use std::io::{BufRead, BufReader, Read};
 use zip::ZipArchive;
-use crate::Error;
 
 /// Installed package information
 #[derive(Debug, Clone)]
@@ -477,7 +475,11 @@ impl WheelInstaller {
     }
 
     /// Create a wheel installer with a specific strategy
-    pub fn with_strategy(cache: GlobalCache, site_packages: PathBuf, strategy: InstallStrategy) -> Self {
+    pub fn with_strategy(
+        cache: GlobalCache,
+        site_packages: PathBuf,
+        strategy: InstallStrategy,
+    ) -> Self {
         Self {
             cache,
             site_packages,
@@ -493,7 +495,7 @@ impl WheelInstaller {
     /// Install a wheel file from bytes
     pub fn install_wheel(&self, wheel_data: &[u8]) -> Result<InstalledPackage> {
         use std::io::Cursor;
-        
+
         let cursor = Cursor::new(wheel_data);
         let mut archive = ZipArchive::new(cursor)
             .map_err(|e| Error::Cache(format!("Failed to open wheel: {}", e)))?;
@@ -506,11 +508,12 @@ impl WheelInstaller {
 
         // Extract all files
         for i in 0..archive.len() {
-            let mut file = archive.by_index(i)
+            let mut file = archive
+                .by_index(i)
                 .map_err(|e| Error::Cache(format!("Failed to read wheel entry: {}", e)))?;
 
             let file_path = file.name().to_string();
-            
+
             // Skip directories
             if file_path.ends_with('/') {
                 continue;
@@ -558,7 +561,10 @@ impl WheelInstaller {
     }
 
     /// Find the .dist-info directory name in the wheel
-    fn find_dist_info<R: Read + std::io::Seek>(&self, archive: &mut ZipArchive<R>) -> Result<String> {
+    fn find_dist_info<R: Read + std::io::Seek>(
+        &self,
+        archive: &mut ZipArchive<R>,
+    ) -> Result<String> {
         for i in 0..archive.len() {
             if let Ok(file) = archive.by_index(i) {
                 let name = file.name().to_string();
@@ -577,7 +583,8 @@ impl WheelInstaller {
     /// Parse package name and version from dist-info directory name
     fn parse_dist_info_name(&self, dist_info: &str) -> Result<(String, String)> {
         // Format: {name}-{version}.dist-info
-        let without_suffix = dist_info.strip_suffix(".dist-info")
+        let without_suffix = dist_info
+            .strip_suffix(".dist-info")
             .ok_or_else(|| Error::Cache("Invalid dist-info name".to_string()))?;
 
         // Find the last hyphen that separates name from version
@@ -596,7 +603,7 @@ impl WheelInstaller {
     fn handle_data_file(&self, file_path: &str, _package_name: &str) -> Result<PathBuf> {
         // .data directory structure: {name}-{version}.data/{category}/{path}
         // Categories: scripts, headers, data, purelib, platlib
-        
+
         let parts: Vec<&str> = file_path.split('/').collect();
         if parts.len() < 3 {
             return Ok(self.site_packages.join(file_path));
@@ -608,22 +615,25 @@ impl WheelInstaller {
         match category {
             "scripts" => {
                 // Scripts go to bin directory (parent of site-packages)
-                let bin_dir = self.site_packages.parent()
+                let bin_dir = self
+                    .site_packages
+                    .parent()
                     .map(|p| p.join("Scripts"))
                     .unwrap_or_else(|| self.site_packages.join("Scripts"));
                 Ok(bin_dir.join(rest))
             }
             "headers" => {
                 // Headers go to include directory
-                let include_dir = self.site_packages.parent()
+                let include_dir = self
+                    .site_packages
+                    .parent()
                     .map(|p| p.join("include"))
                     .unwrap_or_else(|| self.site_packages.join("include"));
                 Ok(include_dir.join(rest))
             }
             "data" => {
                 // Data files go to the root of the environment
-                let data_dir = self.site_packages.parent()
-                    .unwrap_or(&self.site_packages);
+                let data_dir = self.site_packages.parent().unwrap_or(&self.site_packages);
                 Ok(data_dir.join(rest))
             }
             "purelib" | "platlib" => {
@@ -672,11 +682,10 @@ impl WheelInstaller {
         // Remove all files listed in RECORD
         for entry in &records {
             let file_path = self.site_packages.join(&entry.path);
-            if file_path.exists()
-                && file_path.is_file() {
-                    fs::remove_file(&file_path)?;
-                    removed += 1;
-                }
+            if file_path.exists() && file_path.is_file() {
+                fs::remove_file(&file_path)?;
+                removed += 1;
+            }
         }
 
         // Remove the .dist-info directory
@@ -790,7 +799,9 @@ impl WheelInstaller {
         let function = target_parts[1].trim();
 
         // Get scripts directory
-        let scripts_dir = self.site_packages.parent()
+        let scripts_dir = self
+            .site_packages
+            .parent()
             .map(|p| p.join("Scripts"))
             .unwrap_or_else(|| self.site_packages.join("Scripts"));
         fs::create_dir_all(&scripts_dir)?;

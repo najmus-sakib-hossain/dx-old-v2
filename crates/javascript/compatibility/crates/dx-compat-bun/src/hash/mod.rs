@@ -164,7 +164,6 @@ impl HashAlgorithm {
     }
 }
 
-
 /// Streaming crypto hasher.
 ///
 /// Allows incremental hashing of data.

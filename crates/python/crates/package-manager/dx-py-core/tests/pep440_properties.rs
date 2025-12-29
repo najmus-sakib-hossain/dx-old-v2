@@ -233,7 +233,7 @@ fn test_pep440_invalid_versions() {
         "",
         "   ",
         "not-a-version",
-        "1.0.0+",  // empty local
+        "1.0.0+", // empty local
         "!1.0.0", // invalid epoch
     ];
 

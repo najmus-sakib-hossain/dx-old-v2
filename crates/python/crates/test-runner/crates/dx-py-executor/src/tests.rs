@@ -100,9 +100,10 @@ fn test_execution_summary_success() {
 
 #[test]
 fn test_execution_summary_with_panics() {
-    let results = vec![
-        TestResult::pass(TestId::new(1, 1, 1), Duration::from_millis(100)),
-    ];
+    let results = vec![TestResult::pass(
+        TestId::new(1, 1, 1),
+        Duration::from_millis(100),
+    )];
 
     let summary = ExecutionSummary::from_results(&results, 1);
 

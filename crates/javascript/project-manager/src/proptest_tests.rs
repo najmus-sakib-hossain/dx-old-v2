@@ -87,10 +87,8 @@ pub fn proptest_config() -> ProptestConfig {
 /// }
 /// ```
 pub fn proptest_critical_config() -> ProptestConfig {
-    let env_iterations = std::env::var("PROPTEST_CASES")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+    let env_iterations =
+        std::env::var("PROPTEST_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
 
     // Use at least PROPTEST_CRITICAL_ITERATIONS for critical tests
     let iterations = env_iterations.max(PROPTEST_CRITICAL_ITERATIONS);
@@ -377,7 +375,7 @@ proptest! {
     #![proptest_config(proptest_config())]
 
     /// Property 12: XOR patches for similar content are smaller than full content
-    /// 
+    ///
     /// For truly similar content (only a few bytes changed), the XOR patch should be
     /// more efficient than storing the full target. The patch overhead is ~72 bytes
     /// for headers, so we need a sufficiently large base to see efficiency gains.
@@ -389,7 +387,7 @@ proptest! {
         // Create target with small changes (only change a few bytes at specific positions)
         let mut target = base.clone();
         let target_len = target.len();
-        
+
         // Apply changes at the specified positions (modulo target length)
         for pos in &change_positions {
             let idx = pos % target_len;
@@ -402,7 +400,7 @@ proptest! {
         // The overhead is ~72 bytes for headers + 8 bytes per block + changed bytes
         // For a 500+ byte file with only a few changes, this should be efficient
         let efficiency = patch.efficiency(target.len());
-        
+
         // With 500+ bytes base and only 1-4 changes, efficiency should be well under 1.0
         // Each change creates at most one block with ~9 bytes overhead (8 + 1 data byte)
         // Total overhead: 72 + (change_count * 9) = ~108 bytes max for 4 changes
@@ -514,7 +512,7 @@ proptest! {
     #![proptest_config(proptest_config())]
 
     /// Property 18: If A affects B and B affects C, then A affects C
-    /// 
+    ///
     /// In our dependency model:
     /// - Edge (from, to) means "from depends on to"
     /// - When package X changes, all packages that depend on X are affected
@@ -526,7 +524,7 @@ proptest! {
         // Create a chain where each package depends on the next:
         // 0 depends on 1, 1 depends on 2, ..., n-2 depends on n-1
         // Edge (from, to) means "from depends on to"
-        // 
+        //
         // Dependency chain: 0 -> 1 -> 2 -> ... -> n-1
         // (arrows show "depends on" direction)
         //
@@ -547,7 +545,7 @@ proptest! {
 
         for i in 0..chain_length - 1 {
             prop_assert!(affected.contains(&(i as u32)),
-                "Package {} should be affected when package {} changes (chain: 0->1->...->{})", 
+                "Package {} should be affected when package {} changes (chain: 0->1->...->{})",
                 i, last_pkg, last_pkg);
         }
 
@@ -561,15 +559,15 @@ proptest! {
         if chain_length >= 3 {
             let affected_by_2 = graph.transitive_dependents(2);
             let affected_by_1 = graph.transitive_dependents(1);
-            
+
             // 1 depends on 2, so changing 2 affects 1
             prop_assert!(affected_by_2.contains(&1),
                 "Package 1 should be affected when package 2 changes");
-            
+
             // 0 depends on 1, so changing 1 affects 0
             prop_assert!(affected_by_1.contains(&0),
                 "Package 0 should be affected when package 1 changes");
-            
+
             // Transitively: 0 depends on 1 depends on 2, so changing 2 affects 0
             prop_assert!(affected_by_2.contains(&0),
                 "Package 0 should be transitively affected when package 2 changes");
@@ -1802,7 +1800,6 @@ proptest! {
             "Version should remain consistent after regeneration");
     }
 }
-
 
 // ============================================================================
 // Property 1: Task Dependency Ordering

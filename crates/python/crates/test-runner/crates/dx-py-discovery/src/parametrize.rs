@@ -84,26 +84,24 @@ impl ExpandedTest {
         // Update the name to include parameter suffix
         tc.name = format!("{}[{}]", tc.name, self.id_suffix);
         // Recalculate ID based on new name
-        let file_hash = blake3::hash(tc.file_path.to_string_lossy().as_bytes())
-            .as_bytes()[0..8]
+        let file_hash = blake3::hash(tc.file_path.to_string_lossy().as_bytes()).as_bytes()[0..8]
             .iter()
             .fold(0u64, |acc, &b| (acc << 8) | b as u64);
-        let name_hash = blake3::hash(tc.name.as_bytes())
-            .as_bytes()[0..8]
+        let name_hash = blake3::hash(tc.name.as_bytes()).as_bytes()[0..8]
             .iter()
             .fold(0u64, |acc, &b| (acc << 8) | b as u64);
         tc.id = TestId::new(file_hash, tc.line_number, name_hash);
-        
+
         // Add xfail marker if expected to fail
         if self.expected_failure {
             tc = tc.with_marker(Marker::new("xfail"));
         }
-        
+
         // Add skip marker if has skip reason
         if let Some(reason) = &self.skip_reason {
             tc = tc.with_marker(Marker::with_args("skip", vec![reason.clone()]));
         }
-        
+
         tc
     }
 }
@@ -126,7 +124,7 @@ impl ParametrizeExpander {
     /// product of all parameter sets.
     pub fn expand(&self, test: &TestCase) -> Vec<ExpandedTest> {
         let param_sets = self.extract_parameter_sets(test);
-        
+
         if param_sets.is_empty() {
             // No parametrization - return original test
             return vec![ExpandedTest {
@@ -199,15 +197,15 @@ impl ParametrizeExpander {
 
         // Simple parsing - handle common cases
         let trimmed = values_str.trim();
-        
+
         // Check if it's a list
         if trimmed.starts_with('[') && trimmed.ends_with(']') {
             let inner = &trimmed[1..trimmed.len() - 1];
             let items = self.split_list_items(inner);
-            
+
             for item in items.iter() {
                 let item = item.trim();
-                
+
                 // Check for pytest.param wrapper
                 if item.starts_with("pytest.param(") || item.starts_with("param(") {
                     let (vals, id, item_marks) = self.parse_pytest_param(item, num_args);
@@ -303,11 +301,11 @@ impl ParametrizeExpander {
         let content = &s[start..end];
 
         let parts = self.split_list_items(content);
-        
+
         // First parts are the values
         for (idx, part) in parts.iter().enumerate() {
             let part = part.trim();
-            
+
             if part.starts_with("id=") {
                 // Custom ID
                 let id_val = part[3..].trim_matches(|c| c == '"' || c == '\'');
@@ -368,7 +366,7 @@ impl ParametrizeExpander {
     /// Parse a tuple like (1, 2) or (1, "hello")
     fn parse_tuple(&self, s: &str) -> Vec<String> {
         let trimmed = s.trim();
-        
+
         // Handle tuple with or without parentheses
         let inner = if trimmed.starts_with('(') && trimmed.ends_with(')') {
             &trimmed[1..trimmed.len() - 1]
@@ -390,63 +388,79 @@ impl ParametrizeExpander {
         }
 
         // Start with first parameter set
-        let mut expanded: Vec<(HashMap<String, String>, Vec<String>, bool, Option<String>)> = 
-            param_sets[0].values.iter().enumerate().map(|(idx, vals)| {
-                let mut params = HashMap::new();
-                for (name, val) in param_sets[0].argnames.iter().zip(vals.iter()) {
-                    params.insert(name.clone(), val.clone());
-                }
-                let id_parts = vec![param_sets[0].ids[idx].clone().unwrap_or_else(|| idx.to_string())];
-                let is_xfail = param_sets[0].marks.get(idx)
-                    .map(|m| m.iter().any(|mark| mark == "xfail"))
-                    .unwrap_or(false);
-                let skip_reason = param_sets[0].marks.get(idx)
-                    .and_then(|m| m.iter().find(|mark| mark.starts_with("skip")))
-                    .map(|_| "marked to skip".to_string());
-                (params, id_parts, is_xfail, skip_reason)
-            }).collect();
+        let mut expanded: Vec<(HashMap<String, String>, Vec<String>, bool, Option<String>)> =
+            param_sets[0]
+                .values
+                .iter()
+                .enumerate()
+                .map(|(idx, vals)| {
+                    let mut params = HashMap::new();
+                    for (name, val) in param_sets[0].argnames.iter().zip(vals.iter()) {
+                        params.insert(name.clone(), val.clone());
+                    }
+                    let id_parts =
+                        vec![param_sets[0].ids[idx].clone().unwrap_or_else(|| idx.to_string())];
+                    let is_xfail = param_sets[0]
+                        .marks
+                        .get(idx)
+                        .map(|m| m.iter().any(|mark| mark == "xfail"))
+                        .unwrap_or(false);
+                    let skip_reason = param_sets[0]
+                        .marks
+                        .get(idx)
+                        .and_then(|m| m.iter().find(|mark| mark.starts_with("skip")))
+                        .map(|_| "marked to skip".to_string());
+                    (params, id_parts, is_xfail, skip_reason)
+                })
+                .collect();
 
         // Multiply with remaining parameter sets
         for param_set in param_sets.iter().skip(1) {
             let mut new_expanded = Vec::new();
-            
+
             for (existing_params, existing_ids, existing_xfail, existing_skip) in &expanded {
                 for (idx, vals) in param_set.values.iter().enumerate() {
                     let mut params = existing_params.clone();
                     for (name, val) in param_set.argnames.iter().zip(vals.iter()) {
                         params.insert(name.clone(), val.clone());
                     }
-                    
+
                     let mut id_parts = existing_ids.clone();
                     id_parts.push(param_set.ids[idx].clone().unwrap_or_else(|| idx.to_string()));
-                    
-                    let is_xfail = *existing_xfail || param_set.marks.get(idx)
-                        .map(|m| m.iter().any(|mark| mark == "xfail"))
-                        .unwrap_or(false);
-                    
+
+                    let is_xfail = *existing_xfail
+                        || param_set
+                            .marks
+                            .get(idx)
+                            .map(|m| m.iter().any(|mark| mark == "xfail"))
+                            .unwrap_or(false);
+
                     let skip_reason = existing_skip.clone().or_else(|| {
-                        param_set.marks.get(idx)
+                        param_set
+                            .marks
+                            .get(idx)
                             .and_then(|m| m.iter().find(|mark| mark.starts_with("skip")))
                             .map(|_| "marked to skip".to_string())
                     });
-                    
+
                     new_expanded.push((params, id_parts, is_xfail, skip_reason));
                 }
             }
-            
+
             expanded = new_expanded;
         }
 
         // Convert to ExpandedTest
-        expanded.into_iter().map(|(params, id_parts, is_xfail, skip_reason)| {
-            ExpandedTest {
+        expanded
+            .into_iter()
+            .map(|(params, id_parts, is_xfail, skip_reason)| ExpandedTest {
                 base: test.clone(),
                 param_values: params,
                 id_suffix: id_parts.join("-"),
                 expected_failure: is_xfail,
                 skip_reason,
-            }
-        }).collect()
+            })
+            .collect()
     }
 
     /// Expand multiple tests

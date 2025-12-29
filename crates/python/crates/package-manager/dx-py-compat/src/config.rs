@@ -147,7 +147,6 @@ impl Default for Config {
     }
 }
 
-
 impl Config {
     /// Create a new Config with default values
     pub fn new() -> Self {
@@ -374,7 +373,6 @@ struct ToolConfig {
     dx_py: Option<ConfigFile>,
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -465,7 +463,7 @@ mod tests {
     fn test_config_file_serialization() {
         let config = Config::default();
         let config_file = ConfigFile::from(&config);
-        
+
         let toml_str = toml::to_string_pretty(&config_file).unwrap();
         assert!(toml_str.contains("index_url"));
         assert!(toml_str.contains("pypi.org"));
@@ -488,7 +486,13 @@ verbose = true
         let dx_py_config = pyproject.tool.unwrap().dx_py.unwrap();
 
         assert_eq!(dx_py_config.index_url, Some("https://private.pypi.org/simple/".to_string()));
-        assert_eq!(dx_py_config.extra_index_urls, Some(vec!["https://extra1.org".to_string(), "https://extra2.org".to_string()]));
+        assert_eq!(
+            dx_py_config.extra_index_urls,
+            Some(vec![
+                "https://extra1.org".to_string(),
+                "https://extra2.org".to_string()
+            ])
+        );
         assert_eq!(dx_py_config.max_concurrent_downloads, Some(4));
         assert_eq!(dx_py_config.verbose, Some(true));
     }

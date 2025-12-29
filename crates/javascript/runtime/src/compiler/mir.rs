@@ -108,16 +108,10 @@ pub enum TypedInstruction {
     },
 
     /// Get captured variable from closure environment
-    GetCaptured {
-        dest: LocalId,
-        env_index: u32,
-    },
+    GetCaptured { dest: LocalId, env_index: u32 },
 
     /// Set captured variable in closure environment
-    SetCaptured {
-        env_index: u32,
-        value: LocalId,
-    },
+    SetCaptured { env_index: u32, value: LocalId },
 
     /// Get property by name (dynamic)
     GetPropertyDynamic {
@@ -160,9 +154,7 @@ pub enum TypedInstruction {
     },
 
     /// Throw an exception
-    Throw {
-        value: LocalId,
-    },
+    Throw { value: LocalId },
 
     /// Set up exception handler (try block entry)
     SetupExceptionHandler {
@@ -174,32 +166,19 @@ pub enum TypedInstruction {
     ClearExceptionHandler,
 
     /// Get the caught exception value
-    GetException {
-        dest: LocalId,
-    },
+    GetException { dest: LocalId },
 
     /// Get the current `this` binding
-    GetThis {
-        dest: LocalId,
-    },
+    GetThis { dest: LocalId },
 
     /// TypeOf operator - get the type string of a value
-    TypeOf {
-        dest: LocalId,
-        operand: LocalId,
-    },
+    TypeOf { dest: LocalId, operand: LocalId },
 
     /// Spread array elements into another array
-    ArraySpread {
-        dest: LocalId,
-        source: LocalId,
-    },
+    ArraySpread { dest: LocalId, source: LocalId },
 
     /// Push a value onto an array
-    ArrayPush {
-        array: LocalId,
-        value: LocalId,
-    },
+    ArrayPush { array: LocalId, value: LocalId },
 
     /// Call with spread arguments
     CallWithSpread {
@@ -216,9 +195,7 @@ pub enum TypedInstruction {
     },
 
     /// Generator return - complete the generator
-    GeneratorReturn {
-        value: Option<LocalId>,
-    },
+    GeneratorReturn { value: Option<LocalId> },
 
     /// Create a generator object from a generator function
     CreateGenerator {
@@ -235,21 +212,13 @@ pub enum TypedInstruction {
     },
 
     /// Create a Promise
-    CreatePromise {
-        dest: LocalId,
-    },
+    CreatePromise { dest: LocalId },
 
     /// Resolve a Promise with a value
-    PromiseResolve {
-        promise: LocalId,
-        value: LocalId,
-    },
+    PromiseResolve { promise: LocalId, value: LocalId },
 
     /// Reject a Promise with a reason
-    PromiseReject {
-        promise: LocalId,
-        reason: LocalId,
-    },
+    PromiseReject { promise: LocalId, reason: LocalId },
 
     /// Await a Promise - suspend until resolved
     Await {
@@ -267,22 +236,13 @@ pub enum TypedInstruction {
     },
 
     /// Convert a value to boolean (for short-circuit evaluation)
-    ToBool {
-        dest: LocalId,
-        src: LocalId,
-    },
+    ToBool { dest: LocalId, src: LocalId },
 
     /// Check if a value is nullish (null or undefined)
-    IsNullish {
-        dest: LocalId,
-        src: LocalId,
-    },
+    IsNullish { dest: LocalId, src: LocalId },
 
     /// Bitwise NOT operator (~)
-    BitwiseNot {
-        dest: LocalId,
-        operand: LocalId,
-    },
+    BitwiseNot { dest: LocalId, operand: LocalId },
 
     /// Bitwise AND operator (&)
     BitwiseAnd {
@@ -398,16 +358,10 @@ pub enum TypedInstruction {
     },
 
     /// Get the prototype of a class/constructor
-    GetPrototype {
-        dest: LocalId,
-        constructor: LocalId,
-    },
+    GetPrototype { dest: LocalId, constructor: LocalId },
 
     /// Set the prototype of an object
-    SetPrototype {
-        object: LocalId,
-        prototype: LocalId,
-    },
+    SetPrototype { object: LocalId, prototype: LocalId },
 
     /// Call super constructor
     CallSuper {

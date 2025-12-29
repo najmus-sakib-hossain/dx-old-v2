@@ -75,21 +75,21 @@ impl Promise {
         F: FnOnce(Box<dyn Fn(Value) + Send + Sync>, Box<dyn Fn(Value) + Send + Sync>),
     {
         let promise = Arc::new(Mutex::new(Promise::new()));
-        
+
         let resolve_promise = promise.clone();
         let resolve = Box::new(move |value: Value| {
             let mut p = resolve_promise.lock().unwrap();
             p.resolve(value);
         });
-        
+
         let reject_promise = promise.clone();
         let reject = Box::new(move |reason: Value| {
             let mut p = reject_promise.lock().unwrap();
             p.reject(reason);
         });
-        
+
         executor(resolve, reject);
-        
+
         // Extract the promise from the Arc<Mutex<>>
         match Arc::try_unwrap(promise) {
             Ok(mutex) => mutex.into_inner().unwrap(),
@@ -120,7 +120,7 @@ impl Promise {
             } else {
                 handler.on_rejected.as_ref()
             };
-            
+
             if let Some(cb) = callback {
                 match cb(value.clone()) {
                     PromiseResult::Value(v) => {
@@ -164,13 +164,13 @@ impl Promise {
         G: Fn(Value) -> PromiseResult + Send + Sync + 'static,
     {
         let result_promise = Arc::new(Mutex::new(Promise::new()));
-        
+
         let handler = PromiseHandler {
             on_fulfilled: on_fulfilled.map(|f| Arc::new(f) as PromiseCallback),
             on_rejected: on_rejected.map(|f| Arc::new(f) as PromiseCallback),
             result_promise: result_promise.clone(),
         };
-        
+
         match &self.state {
             PromiseState::Pending => {
                 self.handlers.lock().unwrap().push(handler);
@@ -181,17 +181,15 @@ impl Promise {
                         PromiseResult::Value(v) => {
                             result_promise.lock().unwrap().resolve(v);
                         }
-                        PromiseResult::Promise(p) => {
-                            match p.state {
-                                PromiseState::Fulfilled(v) => {
-                                    result_promise.lock().unwrap().resolve(v);
-                                }
-                                PromiseState::Rejected(r) => {
-                                    result_promise.lock().unwrap().reject(r);
-                                }
-                                PromiseState::Pending => {}
+                        PromiseResult::Promise(p) => match p.state {
+                            PromiseState::Fulfilled(v) => {
+                                result_promise.lock().unwrap().resolve(v);
                             }
-                        }
+                            PromiseState::Rejected(r) => {
+                                result_promise.lock().unwrap().reject(r);
+                            }
+                            PromiseState::Pending => {}
+                        },
                         PromiseResult::Throw(e) => {
                             result_promise.lock().unwrap().reject(e);
                         }
@@ -206,17 +204,15 @@ impl Promise {
                         PromiseResult::Value(v) => {
                             result_promise.lock().unwrap().resolve(v);
                         }
-                        PromiseResult::Promise(p) => {
-                            match p.state {
-                                PromiseState::Fulfilled(v) => {
-                                    result_promise.lock().unwrap().resolve(v);
-                                }
-                                PromiseState::Rejected(r) => {
-                                    result_promise.lock().unwrap().reject(r);
-                                }
-                                PromiseState::Pending => {}
+                        PromiseResult::Promise(p) => match p.state {
+                            PromiseState::Fulfilled(v) => {
+                                result_promise.lock().unwrap().resolve(v);
                             }
-                        }
+                            PromiseState::Rejected(r) => {
+                                result_promise.lock().unwrap().reject(r);
+                            }
+                            PromiseState::Pending => {}
+                        },
                         PromiseResult::Throw(e) => {
                             result_promise.lock().unwrap().reject(e);
                         }
@@ -226,7 +222,7 @@ impl Promise {
                 }
             }
         }
-        
+
         // Extract the promise from the Arc<Mutex<>>
         match Arc::try_unwrap(result_promise) {
             Ok(mutex) => mutex.into_inner().unwrap(),
@@ -239,10 +235,7 @@ impl Promise {
     where
         F: Fn(Value) -> PromiseResult + Send + Sync + 'static,
     {
-        self.then(
-            None::<fn(Value) -> PromiseResult>,
-            Some(on_rejected),
-        )
+        self.then(None::<fn(Value) -> PromiseResult>, Some(on_rejected))
     }
 
     /// Attach a finally handler - runs regardless of outcome
@@ -252,7 +245,7 @@ impl Promise {
     {
         let on_finally_fulfilled = on_finally.clone();
         let on_finally_rejected = on_finally;
-        
+
         self.then(
             Some(move |value: Value| {
                 on_finally_fulfilled();
@@ -473,23 +466,23 @@ impl PromiseAPI {
     /// Returns a promise along with its resolve and reject functions
     pub fn with_resolvers() -> PromiseWithResolvers {
         let promise = Arc::new(Mutex::new(Promise::new()));
-        
+
         let resolve_promise = promise.clone();
         let resolve = Box::new(move |value: Value| {
             resolve_promise.lock().unwrap().resolve(value);
         });
-        
+
         let reject_promise = promise.clone();
         let reject = Box::new(move |reason: Value| {
             reject_promise.lock().unwrap().reject(reason);
         });
-        
+
         // Extract the promise from the Arc<Mutex<>>
         let result_promise = match Arc::try_unwrap(promise) {
             Ok(mutex) => mutex.into_inner().unwrap(),
             Err(arc) => arc.lock().unwrap().clone(),
         };
-        
+
         PromiseWithResolvers {
             promise: result_promise,
             resolve,
@@ -498,7 +491,7 @@ impl PromiseAPI {
     }
 
     /// Promise.all(promises) - Resolve when all resolve, reject on first rejection
-    /// 
+    ///
     /// Returns a promise that:
     /// - Resolves with an array of all values when all input promises resolve
     /// - Rejects with the first rejection reason if any promise rejects
@@ -692,7 +685,6 @@ impl TimerAPI {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -752,12 +744,12 @@ mod tests {
         use std::sync::atomic::{AtomicBool, Ordering};
         let finally_called = Arc::new(AtomicBool::new(false));
         let finally_called_clone = finally_called.clone();
-        
+
         let promise = PromiseAPI::resolve(Value::Number(42.0));
         let result = promise.finally(move || {
             finally_called_clone.store(true, Ordering::SeqCst);
         });
-        
+
         assert!(finally_called.load(Ordering::SeqCst));
         assert!(result.is_fulfilled());
         assert_eq!(result.get_value(), Some(&Value::Number(42.0)));
@@ -768,12 +760,12 @@ mod tests {
         use std::sync::atomic::{AtomicBool, Ordering};
         let finally_called = Arc::new(AtomicBool::new(false));
         let finally_called_clone = finally_called.clone();
-        
+
         let promise = PromiseAPI::reject(Value::String("error".to_string()));
         let result = promise.finally(move || {
             finally_called_clone.store(true, Ordering::SeqCst);
         });
-        
+
         assert!(finally_called.load(Ordering::SeqCst));
         assert!(result.is_rejected());
         assert_eq!(result.get_reason(), Some(&Value::String("error".to_string())));
@@ -783,7 +775,7 @@ mod tests {
     fn test_promise_with_resolvers() {
         let resolvers = PromiseAPI::with_resolvers();
         assert!(!resolvers.promise.is_settled());
-        
+
         (resolvers.resolve)(Value::Number(42.0));
         // Note: Due to Arc cloning, we need to check the original promise state
         // In a real implementation, the promise would be updated
@@ -831,7 +823,7 @@ mod tests {
                 }),
                 None::<fn(Value) -> PromiseResult>,
             );
-        
+
         assert!(result.is_fulfilled());
         assert_eq!(result.get_value(), Some(&Value::Number(4.0))); // (1 + 1) * 2 = 4
     }

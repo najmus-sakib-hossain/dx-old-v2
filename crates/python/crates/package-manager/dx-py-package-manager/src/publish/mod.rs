@@ -62,10 +62,7 @@ impl PublishClient {
     /// * `token` - API token for authentication (use "__token__" as username)
     pub fn upload(&self, file_path: &Path, token: &str) -> Result<UploadResult> {
         if !file_path.exists() {
-            return Err(Error::Cache(format!(
-                "File not found: {}",
-                file_path.display()
-            )));
+            return Err(Error::Cache(format!("File not found: {}", file_path.display())));
         }
 
         let filename = file_path
@@ -90,10 +87,7 @@ impl PublishClient {
         } else if filename.ends_with(".tar.gz") {
             "sdist"
         } else {
-            return Err(Error::Cache(format!(
-                "Unsupported file type: {}",
-                filename
-            )));
+            return Err(Error::Cache(format!("Unsupported file type: {}", filename)));
         };
 
         // Parse package info from filename
@@ -126,9 +120,7 @@ impl PublishClient {
             .map_err(|e| Error::Cache(format!("Upload failed: {}", e)))?;
 
         let status = response.status();
-        let body = response
-            .text()
-            .unwrap_or_else(|_| "No response body".to_string());
+        let body = response.text().unwrap_or_else(|_| "No response body".to_string());
 
         if status.is_success() {
             Ok(UploadResult {
@@ -139,10 +131,7 @@ impl PublishClient {
                 repository: self.repository_url.clone(),
             })
         } else {
-            Err(Error::Cache(format!(
-                "Upload failed with status {}: {}",
-                status, body
-            )))
+            Err(Error::Cache(format!("Upload failed with status {}: {}", status, body)))
         }
     }
 

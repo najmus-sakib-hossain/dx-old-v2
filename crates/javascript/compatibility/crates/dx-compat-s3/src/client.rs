@@ -198,7 +198,6 @@ impl S3Client {
     }
 }
 
-
 /// Helper to convert region string to Region enum.
 trait RegionExt {
     fn from_str(s: &str) -> Region;

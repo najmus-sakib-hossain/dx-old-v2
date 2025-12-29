@@ -7,11 +7,11 @@
 //! - Snapshot updating with --updateSnapshot flag
 //! - Diff display for mismatches
 
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
 
 /// Snapshot file format version
 pub const SNAPSHOT_VERSION: u32 = 1;
@@ -76,14 +76,9 @@ pub enum SnapshotResult {
         diff: String,
     },
     /// No snapshot exists yet (new test)
-    New {
-        actual: String,
-    },
+    New { actual: String },
     /// Snapshot was updated
-    Updated {
-        old: String,
-        new: String,
-    },
+    Updated { old: String, new: String },
 }
 
 impl SnapshotResult {
@@ -97,7 +92,6 @@ impl SnapshotResult {
         matches!(self, SnapshotResult::Mismatch { .. } | SnapshotResult::New { .. })
     }
 }
-
 
 /// Snapshot serializer for converting values to snapshot format
 pub struct SnapshotSerializer {
@@ -162,7 +156,9 @@ impl SnapshotSerializer {
             SnapshotValue::String(s) => format!("\"{}\"", self.escape_string(s)),
             SnapshotValue::Array(arr) => self.serialize_array(arr, depth),
             SnapshotValue::Object(obj) => self.serialize_object(obj, depth),
-            SnapshotValue::Function(name) => format!("[Function: {}]", name.as_deref().unwrap_or("anonymous")),
+            SnapshotValue::Function(name) => {
+                format!("[Function: {}]", name.as_deref().unwrap_or("anonymous"))
+            }
             SnapshotValue::Symbol(desc) => format!("Symbol({})", desc.as_deref().unwrap_or("")),
             SnapshotValue::BigInt(s) => format!("{}n", s),
             SnapshotValue::Date(ts) => format!("Date({})", ts),
@@ -275,12 +271,12 @@ impl SnapshotSerializer {
         if key.is_empty() {
             return true;
         }
-        
+
         let first = key.chars().next().unwrap();
         if !first.is_alphabetic() && first != '_' && first != '$' {
             return true;
         }
-        
+
         key.chars().any(|c| !c.is_alphanumeric() && c != '_' && c != '$')
     }
 }
@@ -310,7 +306,7 @@ impl SnapshotValue {
     pub fn from_json(json: &str) -> Result<Self, String> {
         // Simple JSON parser for common cases
         let trimmed = json.trim();
-        
+
         if trimmed == "null" {
             return Ok(SnapshotValue::Null);
         }
@@ -323,23 +319,22 @@ impl SnapshotValue {
         if trimmed == "false" {
             return Ok(SnapshotValue::Boolean(false));
         }
-        
+
         // Try parsing as number
         if let Ok(n) = trimmed.parse::<f64>() {
             return Ok(SnapshotValue::Number(n));
         }
-        
+
         // String
         if trimmed.starts_with('"') && trimmed.ends_with('"') {
-            let inner = &trimmed[1..trimmed.len()-1];
+            let inner = &trimmed[1..trimmed.len() - 1];
             return Ok(SnapshotValue::String(inner.to_string()));
         }
-        
+
         // For complex types, just store as string for now
         Ok(SnapshotValue::String(trimmed.to_string()))
     }
 }
-
 
 /// Snapshot manager for a test file
 pub struct SnapshotManager {
@@ -381,10 +376,7 @@ impl SnapshotManager {
     pub fn snapshot_path_for(test_file: &Path) -> PathBuf {
         let parent = test_file.parent().unwrap_or(Path::new("."));
         let snapshots_dir = parent.join("__snapshots__");
-        let file_name = test_file
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("test");
+        let file_name = test_file.file_name().and_then(|s| s.to_str()).unwrap_or("test");
         snapshots_dir.join(format!("{}.snap", file_name))
     }
 
@@ -475,7 +467,7 @@ impl SnapshotManager {
         let file = File::create(&self.snapshot_path)?;
         let writer = BufWriter::new(file);
         serde_json::to_writer_pretty(writer, &self.snapshots)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            .map_err(std::io::Error::other)?;
 
         Ok(())
     }
@@ -502,7 +494,9 @@ impl SnapshotManager {
 
     /// Remove obsolete snapshots (not verified during test run)
     pub fn remove_obsolete(&mut self) -> Vec<String> {
-        let obsolete: Vec<String> = self.snapshots.snapshots
+        let obsolete: Vec<String> = self
+            .snapshots
+            .snapshots
             .iter()
             .filter(|(_, s)| s.verified_count == 0)
             .map(|(k, _)| k.clone())
@@ -519,16 +513,16 @@ impl SnapshotManager {
 /// Generate a diff between expected and actual strings
 pub fn generate_diff(expected: &str, actual: &str) -> String {
     let mut diff = String::new();
-    
+
     let expected_lines: Vec<&str> = expected.lines().collect();
     let actual_lines: Vec<&str> = actual.lines().collect();
-    
+
     let max_lines = expected_lines.len().max(actual_lines.len());
-    
+
     for i in 0..max_lines {
         let exp = expected_lines.get(i).copied().unwrap_or("");
         let act = actual_lines.get(i).copied().unwrap_or("");
-        
+
         if exp == act {
             diff.push_str(&format!("  {}\n", exp));
         } else {
@@ -540,7 +534,7 @@ pub fn generate_diff(expected: &str, actual: &str) -> String {
             }
         }
     }
-    
+
     diff
 }
 
@@ -571,15 +565,11 @@ impl InlineSnapshot {
     /// Generate source code update for inline snapshot
     pub fn generate_update(&self) -> String {
         // Escape the actual value for embedding in source
-        let escaped = self.actual
-            .replace('\\', "\\\\")
-            .replace('`', "\\`")
-            .replace("${", "\\${");
-        
+        let escaped = self.actual.replace('\\', "\\\\").replace('`', "\\`").replace("${", "\\${");
+
         format!("`{}`", escaped)
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -588,7 +578,7 @@ mod tests {
     #[test]
     fn test_snapshot_serializer_primitives() {
         let serializer = SnapshotSerializer::new();
-        
+
         assert_eq!(serializer.serialize(&SnapshotValue::Null), "null");
         assert_eq!(serializer.serialize(&SnapshotValue::Undefined), "undefined");
         assert_eq!(serializer.serialize(&SnapshotValue::Boolean(true)), "true");
@@ -601,13 +591,13 @@ mod tests {
     #[test]
     fn test_snapshot_serializer_array() {
         let serializer = SnapshotSerializer::new();
-        
+
         let arr = SnapshotValue::Array(vec![
             SnapshotValue::Number(1.0),
             SnapshotValue::Number(2.0),
             SnapshotValue::Number(3.0),
         ]);
-        
+
         let result = serializer.serialize(&arr);
         assert!(result.contains("1"));
         assert!(result.contains("2"));
@@ -617,12 +607,12 @@ mod tests {
     #[test]
     fn test_snapshot_serializer_object() {
         let serializer = SnapshotSerializer::new();
-        
+
         let obj = SnapshotValue::Object(vec![
             ("name".to_string(), SnapshotValue::String("test".to_string())),
             ("value".to_string(), SnapshotValue::Number(42.0)),
         ]);
-        
+
         let result = serializer.serialize(&obj);
         assert!(result.contains("name"));
         assert!(result.contains("test"));
@@ -633,18 +623,18 @@ mod tests {
     #[test]
     fn test_snapshot_serializer_deterministic() {
         let serializer = SnapshotSerializer::new();
-        
+
         // Object with keys in different order should produce same output
         let obj1 = SnapshotValue::Object(vec![
             ("b".to_string(), SnapshotValue::Number(2.0)),
             ("a".to_string(), SnapshotValue::Number(1.0)),
         ]);
-        
+
         let obj2 = SnapshotValue::Object(vec![
             ("a".to_string(), SnapshotValue::Number(1.0)),
             ("b".to_string(), SnapshotValue::Number(2.0)),
         ]);
-        
+
         assert_eq!(serializer.serialize(&obj1), serializer.serialize(&obj2));
     }
 
@@ -652,12 +642,12 @@ mod tests {
     fn test_snapshot_manager_new_snapshot() {
         let temp_dir = std::env::temp_dir().join("dx-test-snapshots-test");
         let test_file = temp_dir.join("test.ts");
-        
+
         let mut manager = SnapshotManager::new(&test_file, false);
-        
+
         let value = SnapshotValue::String("hello world".to_string());
         let result = manager.match_snapshot("test1", &value);
-        
+
         // Should be New since no snapshot exists
         assert!(matches!(result, SnapshotResult::New { .. }));
     }
@@ -666,29 +656,29 @@ mod tests {
     fn test_snapshot_manager_update_mode() {
         let temp_dir = std::env::temp_dir().join("dx-test-snapshots-update");
         let test_file = temp_dir.join("test.ts");
-        
+
         // Clean up any existing snapshot
         let snapshot_path = SnapshotManager::snapshot_path_for(&test_file);
         let _ = fs::remove_file(&snapshot_path);
-        
+
         // Create with update mode
         let mut manager = SnapshotManager::new(&test_file, true);
-        
+
         let value = SnapshotValue::String("hello world".to_string());
         let result = manager.match_snapshot("test1", &value);
-        
+
         // Should be Updated in update mode
         assert!(matches!(result, SnapshotResult::Updated { .. }));
-        
+
         // Save and reload
         manager.save().unwrap();
-        
+
         let mut manager2 = SnapshotManager::new(&test_file, false);
         let result2 = manager2.match_snapshot("test1", &value);
-        
+
         // Should match now
         assert!(matches!(result2, SnapshotResult::Match));
-        
+
         // Cleanup
         let _ = fs::remove_dir_all(temp_dir);
     }
@@ -697,25 +687,25 @@ mod tests {
     fn test_snapshot_manager_mismatch() {
         let temp_dir = std::env::temp_dir().join("dx-test-snapshots-mismatch");
         let test_file = temp_dir.join("test.ts");
-        
+
         // Clean up
         let snapshot_path = SnapshotManager::snapshot_path_for(&test_file);
         let _ = fs::remove_file(&snapshot_path);
-        
+
         // Create snapshot
         let mut manager = SnapshotManager::new(&test_file, true);
         let value1 = SnapshotValue::String("original".to_string());
         manager.match_snapshot("test1", &value1);
         manager.save().unwrap();
-        
+
         // Try to match with different value
         let mut manager2 = SnapshotManager::new(&test_file, false);
         let value2 = SnapshotValue::String("modified".to_string());
         let result = manager2.match_snapshot("test1", &value2);
-        
+
         // Should be Mismatch
         assert!(matches!(result, SnapshotResult::Mismatch { .. }));
-        
+
         // Cleanup
         let _ = fs::remove_dir_all(temp_dir);
     }
@@ -724,9 +714,9 @@ mod tests {
     fn test_diff_generation() {
         let expected = "line1\nline2\nline3";
         let actual = "line1\nmodified\nline3";
-        
+
         let diff = generate_diff(expected, actual);
-        
+
         assert!(diff.contains("- line2"));
         assert!(diff.contains("+ modified"));
         assert!(diff.contains("  line1"));
@@ -737,17 +727,17 @@ mod tests {
     fn test_snapshot_key_generation() {
         let temp_dir = std::env::temp_dir().join("dx-test-snapshots-keys");
         let test_file = temp_dir.join("test.ts");
-        
+
         let mut manager = SnapshotManager::new(&test_file, false);
-        
+
         // First snapshot for a test
         let key1 = manager.snapshot_key("my test", None);
         assert_eq!(key1, "my test");
-        
+
         // Second snapshot for same test
         let key2 = manager.snapshot_key("my test", None);
         assert_eq!(key2, "my test 2");
-        
+
         // With hint
         let key3 = manager.snapshot_key("my test", Some("custom hint"));
         assert_eq!(key3, "my test custom hint");
@@ -765,7 +755,9 @@ mod property_tests {
             Just(SnapshotValue::Null),
             Just(SnapshotValue::Undefined),
             any::<bool>().prop_map(SnapshotValue::Boolean),
-            any::<f64>().prop_filter("finite", |n| n.is_finite()).prop_map(SnapshotValue::Number),
+            any::<f64>()
+                .prop_filter("finite", |n| n.is_finite())
+                .prop_map(SnapshotValue::Number),
             "[a-zA-Z0-9 ]{0,50}".prop_map(SnapshotValue::String),
         ]
     }
@@ -773,16 +765,14 @@ mod property_tests {
     /// Generate arbitrary nested SnapshotValue (limited depth)
     fn arb_nested_snapshot_value() -> impl Strategy<Value = SnapshotValue> {
         arb_snapshot_value().prop_recursive(
-            3, // depth
+            3,  // depth
             64, // size
             10, // items per collection
             |inner| {
                 prop_oneof![
                     prop::collection::vec(inner.clone(), 0..5).prop_map(SnapshotValue::Array),
-                    prop::collection::vec(
-                        ("[a-zA-Z_][a-zA-Z0-9_]{0,10}", inner),
-                        0..5
-                    ).prop_map(SnapshotValue::Object),
+                    prop::collection::vec(("[a-zA-Z_][a-zA-Z0-9_]{0,10}", inner), 0..5)
+                        .prop_map(SnapshotValue::Object),
                 ]
             },
         )
@@ -796,10 +786,10 @@ mod property_tests {
         #[test]
         fn prop_snapshot_determinism(value in arb_nested_snapshot_value()) {
             let serializer = SnapshotSerializer::new();
-            
+
             let result1 = serializer.serialize(&value);
             let result2 = serializer.serialize(&value);
-            
+
             prop_assert_eq!(result1, result2, "Serialization should be deterministic");
         }
 
@@ -814,24 +804,24 @@ mod property_tests {
             if keys.len() > values.len() {
                 return Ok(());
             }
-            
+
             let serializer = SnapshotSerializer::new();
-            
+
             // Create object with keys in original order
             let pairs1: Vec<_> = keys.iter().cloned()
                 .zip(values.iter().take(keys.len()).cloned())
                 .collect();
             let obj1 = SnapshotValue::Object(pairs1);
-            
+
             // Create object with keys in reverse order
             let pairs2: Vec<_> = keys.iter().rev().cloned()
                 .zip(values.iter().take(keys.len()).rev().cloned())
                 .collect();
             let obj2 = SnapshotValue::Object(pairs2);
-            
+
             let result1 = serializer.serialize(&obj1);
             let result2 = serializer.serialize(&obj2);
-            
+
             prop_assert_eq!(result1, result2, "Object serialization should be key-order independent");
         }
 
@@ -842,22 +832,22 @@ mod property_tests {
             use std::sync::atomic::{AtomicU32, Ordering};
             static COUNTER: AtomicU32 = AtomicU32::new(0);
             let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-            
+
             let temp_dir = std::env::temp_dir().join(format!("dx-test-prop-{}", id));
             let test_file = temp_dir.join("test.ts");
-            
+
             // Create snapshot in update mode
             let mut manager = SnapshotManager::new(&test_file, true);
             let result1 = manager.match_snapshot("test", &value);
             prop_assert!(result1.is_success(), "First match should succeed in update mode");
-            
+
             let _ = manager.save();
-            
+
             // Match same value
             let mut manager2 = SnapshotManager::new(&test_file, false);
             let result2 = manager2.match_snapshot("test", &value);
             prop_assert!(matches!(result2, SnapshotResult::Match), "Same value should match");
-            
+
             // Cleanup
             let _ = fs::remove_dir_all(temp_dir);
         }
@@ -870,10 +860,10 @@ mod property_tests {
             value2 in arb_snapshot_value()
         ) {
             let serializer = SnapshotSerializer::new();
-            
+
             let result1 = serializer.serialize(&value1);
             let result2 = serializer.serialize(&value2);
-            
+
             // If values are equal, serializations should be equal
             // If values are different, serializations should (usually) be different
             if value1 == value2 {
@@ -892,17 +882,17 @@ mod property_tests {
             use std::sync::atomic::{AtomicU32, Ordering};
             static COUNTER2: AtomicU32 = AtomicU32::new(0);
             let id = COUNTER2.fetch_add(1, Ordering::SeqCst);
-            
+
             let temp_dir = std::env::temp_dir().join(format!("dx-test-keys-{}", id));
             let test_file = temp_dir.join("test.ts");
-            
+
             let mut manager = SnapshotManager::new(&test_file, false);
             let mut keys = Vec::new();
-            
+
             for _ in 0..count {
                 keys.push(manager.snapshot_key(&test_name, None));
             }
-            
+
             // All keys should be unique
             let unique_count = keys.iter().collect::<std::collections::HashSet<_>>().len();
             prop_assert_eq!(unique_count, count, "All snapshot keys should be unique");

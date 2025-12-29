@@ -125,7 +125,7 @@ impl CacheManager {
             created_at: SystemTime::now(),
             ttl: self.default_ttl,
         };
-        
+
         self.lru_order.push_back(lru_entry);
         self.lru_index.insert(*task_hash, self.lru_order.len() - 1);
 
@@ -270,9 +270,10 @@ impl CacheManager {
     pub fn cleanup_expired(&mut self) -> usize {
         let mut removed = 0;
         let now = SystemTime::now();
-        
+
         // Collect expired hashes
-        let expired: Vec<[u8; 32]> = self.lru_order
+        let expired: Vec<[u8; 32]> = self
+            .lru_order
             .iter()
             .filter(|e| {
                 if let Some(ttl) = e.ttl {
@@ -350,7 +351,7 @@ impl CacheManager {
         if let Some(entry) = self.lru_order.pop_front() {
             self.lru_index.remove(&entry.hash);
             self.current_size = self.current_size.saturating_sub(entry.size);
-            
+
             if self.zero_disk {
                 self.memory_cache.remove(&entry.hash);
             } else {
@@ -359,7 +360,7 @@ impl CacheManager {
                     let _ = std::fs::remove_file(&path);
                 }
             }
-            
+
             // Rebuild index after removal
             self.rebuild_lru_index();
         }
@@ -579,7 +580,7 @@ mod tests {
 
         // Cache size should be limited
         assert!(cache.size() <= 100);
-        
+
         // First entries should have been evicted (LRU)
         // Later entries should still be present
     }
@@ -666,7 +667,7 @@ mod tests {
     #[test]
     fn test_cache_with_ttl() {
         use std::thread::sleep;
-        
+
         let temp = TempDir::new().unwrap();
         let mut cache = CacheManager::with_ttl(
             temp.path().to_path_buf(),
@@ -693,7 +694,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -705,7 +705,7 @@ mod property_tests {
 
         /// Feature: production-readiness, Property 24: LRU Cache Eviction
         /// Validates: Requirements 24.1
-        /// For any cache with size limit L and entries exceeding L, 
+        /// For any cache with size limit L and entries exceeding L,
         /// the least recently used entries SHALL be evicted to maintain size <= L
         #[test]
         fn prop_lru_cache_size_limit(
@@ -726,7 +726,7 @@ mod property_tests {
             }
 
             // Cache size should never exceed max_size
-            prop_assert!(cache.size() <= max_size, 
+            prop_assert!(cache.size() <= max_size,
                 "Cache size {} exceeded max_size {}", cache.size(), max_size);
         }
 
@@ -786,7 +786,7 @@ mod property_tests {
             // Verify all entries removed
             prop_assert_eq!(cache.size(), 0);
             prop_assert!(cache.is_empty());
-            
+
             for hash in &hashes {
                 prop_assert!(!cache.has(hash), "Entry should be removed after clear");
             }

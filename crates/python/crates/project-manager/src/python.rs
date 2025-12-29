@@ -68,7 +68,8 @@ impl PythonManager {
 
         Self {
             install_dir,
-            builds_url: "https://github.com/indygreg/python-build-standalone/releases/download".to_string(),
+            builds_url: "https://github.com/indygreg/python-build-standalone/releases/download"
+                .to_string(),
             discovered: HashMap::new(),
         }
     }
@@ -77,7 +78,8 @@ impl PythonManager {
     pub fn with_install_dir(install_dir: PathBuf) -> Self {
         Self {
             install_dir,
-            builds_url: "https://github.com/indygreg/python-build-standalone/releases/download".to_string(),
+            builds_url: "https://github.com/indygreg/python-build-standalone/releases/download"
+                .to_string(),
             discovered: HashMap::new(),
         }
     }
@@ -183,7 +185,8 @@ impl PythonManager {
                     if python_path.exists() {
                         if let Ok(version) = self.get_version(&python_path) {
                             if !self.discovered.contains_key(&version) {
-                                let install = PythonInstall::new(python_path, version.clone()).managed();
+                                let install =
+                                    PythonInstall::new(python_path, version.clone()).managed();
                                 self.discovered.insert(version, install.clone());
                                 found.push(install);
                             }
@@ -273,8 +276,7 @@ impl PythonManager {
     /// Pin a Python version for a project
     pub fn pin(&self, project_dir: &Path, version: &str) -> Result<()> {
         let pin_file = project_dir.join(".python-version");
-        std::fs::write(&pin_file, format!("{}\n", version))
-            .map_err(Error::Io)?;
+        std::fs::write(&pin_file, format!("{}\n", version)).map_err(Error::Io)?;
         Ok(())
     }
 
@@ -285,8 +287,7 @@ impl PythonManager {
             return Ok(None);
         }
 
-        let content = std::fs::read_to_string(&pin_file)
-            .map_err(Error::Io)?;
+        let content = std::fs::read_to_string(&pin_file).map_err(Error::Io)?;
         Ok(Some(content.trim().to_string()))
     }
 
@@ -348,7 +349,6 @@ mod tests {
     }
 }
 
-
 use serde::Deserialize;
 
 /// Python release information from python-build-standalone
@@ -407,22 +407,22 @@ impl RealPythonManager {
     /// List available Python versions from python-build-standalone
     pub fn list_available(&self) -> Result<Vec<PythonRelease>> {
         // Get releases from GitHub API
-        let url = "https://api.github.com/repos/indygreg/python-build-standalone/releases?per_page=10";
-        
-        let response = self.client
+        let url =
+            "https://api.github.com/repos/indygreg/python-build-standalone/releases?per_page=10";
+
+        let response = self
+            .client
             .get(url)
             .header("Accept", "application/vnd.github.v3+json")
             .send()
             .map_err(|e| Error::PythonNotFound(format!("Failed to fetch releases: {}", e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::PythonNotFound(format!(
-                "GitHub API error: {}",
-                response.status()
-            )));
+            return Err(Error::PythonNotFound(format!("GitHub API error: {}", response.status())));
         }
 
-        let releases: Vec<GitHubRelease> = response.json()
+        let releases: Vec<GitHubRelease> = response
+            .json()
             .map_err(|e| Error::PythonNotFound(format!("Failed to parse releases: {}", e)))?;
 
         let mut python_releases = Vec::new();
@@ -461,9 +461,14 @@ impl RealPythonManager {
     }
 
     /// Parse a GitHub asset into a PythonRelease
-    fn parse_asset(&self, asset: &GitHubAsset, platform: &str, arch: &str) -> Option<PythonRelease> {
+    fn parse_asset(
+        &self,
+        asset: &GitHubAsset,
+        platform: &str,
+        arch: &str,
+    ) -> Option<PythonRelease> {
         let name = &asset.name;
-        
+
         // Filter for install_only builds for our platform
         if !name.contains("install_only") {
             return None;
@@ -477,11 +482,7 @@ impl RealPythonManager {
 
         // Extract version from filename
         // Format: cpython-3.12.0+20231002-x86_64-unknown-linux-gnu-install_only.tar.gz
-        let version = name
-            .strip_prefix("cpython-")?
-            .split('+')
-            .next()?
-            .to_string();
+        let version = name.strip_prefix("cpython-")?.split('+').next()?.to_string();
 
         Some(PythonRelease {
             version,
@@ -525,19 +526,18 @@ impl RealPythonManager {
 
     /// Download a file
     fn download(&self, url: &str) -> Result<Vec<u8>> {
-        let response = self.client
+        let response = self
+            .client
             .get(url)
             .send()
             .map_err(|e| Error::PythonNotFound(format!("Download failed: {}", e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::PythonNotFound(format!(
-                "Download failed: {}",
-                response.status()
-            )));
+            return Err(Error::PythonNotFound(format!("Download failed: {}", response.status())));
         }
 
-        let data = response.bytes()
+        let data = response
+            .bytes()
             .map_err(|e| Error::PythonNotFound(format!("Failed to read response: {}", e)))?
             .to_vec();
 
@@ -570,10 +570,7 @@ impl RealPythonManager {
         } else if url.ends_with(".zip") {
             self.extract_zip(data, dest)?;
         } else {
-            return Err(Error::PythonNotFound(format!(
-                "Unknown archive format: {}",
-                url
-            )));
+            return Err(Error::PythonNotFound(format!("Unknown archive format: {}", url)));
         }
 
         Ok(())
@@ -588,10 +585,16 @@ impl RealPythonManager {
         let mut archive = Archive::new(decoder);
 
         // Extract, stripping the first component (usually "python")
-        for entry in archive.entries().map_err(|e| Error::PythonNotFound(format!("Failed to read archive: {}", e)))? {
-            let mut entry = entry.map_err(|e| Error::PythonNotFound(format!("Failed to read entry: {}", e)))?;
-            let path = entry.path().map_err(|e| Error::PythonNotFound(format!("Invalid path: {}", e)))?;
-            
+        for entry in archive
+            .entries()
+            .map_err(|e| Error::PythonNotFound(format!("Failed to read archive: {}", e)))?
+        {
+            let mut entry =
+                entry.map_err(|e| Error::PythonNotFound(format!("Failed to read entry: {}", e)))?;
+            let path = entry
+                .path()
+                .map_err(|e| Error::PythonNotFound(format!("Invalid path: {}", e)))?;
+
             // Strip first component
             let stripped: PathBuf = path.components().skip(1).collect();
             if stripped.as_os_str().is_empty() {
@@ -599,14 +602,16 @@ impl RealPythonManager {
             }
 
             let dest_path = dest.join(&stripped);
-            
+
             if entry.header().entry_type().is_dir() {
                 std::fs::create_dir_all(&dest_path)?;
             } else {
                 if let Some(parent) = dest_path.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                entry.unpack(&dest_path).map_err(|e| Error::PythonNotFound(format!("Failed to extract: {}", e)))?;
+                entry
+                    .unpack(&dest_path)
+                    .map_err(|e| Error::PythonNotFound(format!("Failed to extract: {}", e)))?;
             }
         }
 
@@ -623,11 +628,12 @@ impl RealPythonManager {
             .map_err(|e| Error::PythonNotFound(format!("Failed to open zip: {}", e)))?;
 
         for i in 0..archive.len() {
-            let mut file = archive.by_index(i)
+            let mut file = archive
+                .by_index(i)
                 .map_err(|e| Error::PythonNotFound(format!("Failed to read entry: {}", e)))?;
 
             let path = file.name().to_string();
-            
+
             // Strip first component
             let stripped: PathBuf = PathBuf::from(&path).components().skip(1).collect();
             if stripped.as_os_str().is_empty() {

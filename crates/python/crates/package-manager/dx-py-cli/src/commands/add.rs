@@ -41,9 +41,7 @@ pub fn run(packages: &[String], dev: bool, optional: Option<&str>) -> Result<()>
 
         for package in packages {
             // Check if package already exists (by name, ignoring version)
-            let pkg_name = package.split(['>', '<', '=', '!', '~'])
-                .next()
-                .unwrap_or(package);
+            let pkg_name = package.split(['>', '<', '=', '!', '~']).next().unwrap_or(package);
 
             let existing_idx = deps.iter().position(|d| {
                 d.split(['>', '<', '=', '!', '~'])

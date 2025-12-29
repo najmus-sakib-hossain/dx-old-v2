@@ -96,10 +96,8 @@ impl PersistentCache {
             let data_size =
                 u32::from_le_bytes(index_mmap[offset + 32..offset + 36].try_into().unwrap());
 
-            self.index.insert(
-                module_id,
-                (ContentHash::from_bytes(hash_bytes), data_offset, data_size),
-            );
+            self.index
+                .insert(module_id, (ContentHash::from_bytes(hash_bytes), data_offset, data_size));
             offset += ENTRY_HEADER_SIZE;
         }
 
@@ -164,10 +162,8 @@ impl PersistentCache {
         }
 
         // Append to data file
-        let mut data_file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.data_file)?;
+        let mut data_file =
+            std::fs::OpenOptions::new().create(true).append(true).open(&self.data_file)?;
 
         let mut current_offset = data_file.metadata()?.len();
 
@@ -254,11 +250,7 @@ impl PersistentCache {
     /// Get cache statistics
     pub fn stats(&self) -> CacheStats {
         let entry_count = self.index.len() + self.pending.len();
-        let data_size = self
-            .data_mmap
-            .as_ref()
-            .map(|m| m.len())
-            .unwrap_or(0)
+        let data_size = self.data_mmap.as_ref().map(|m| m.len()).unwrap_or(0)
             + self.pending.values().map(|(_, d)| d.len()).sum::<usize>();
 
         CacheStats {

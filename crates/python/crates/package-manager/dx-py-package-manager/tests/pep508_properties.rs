@@ -47,13 +47,8 @@ fn arb_markers() -> impl Strategy<Value = Option<String>> {
 
 /// Generate a complete dependency spec string
 fn arb_dependency_spec_string() -> impl Strategy<Value = String> {
-    (
-        arb_package_name(),
-        arb_extras(),
-        arb_version_constraint(),
-        arb_markers(),
-    )
-        .prop_map(|(name, extras, version, markers)| {
+    (arb_package_name(), arb_extras(), arb_version_constraint(), arb_markers()).prop_map(
+        |(name, extras, version, markers)| {
             let mut spec = name;
 
             if !extras.is_empty() {
@@ -69,7 +64,8 @@ fn arb_dependency_spec_string() -> impl Strategy<Value = String> {
             }
 
             spec
-        })
+        },
+    )
 }
 
 /// Generate URL dependency strings
@@ -206,7 +202,8 @@ fn test_pep508_real_world() {
 
         // Verify roundtrip
         let formatted = spec.to_string();
-        let reparsed = DependencySpec::parse(&formatted).unwrap_or_else(|_| panic!("should reparse: {}", formatted));
+        let reparsed = DependencySpec::parse(&formatted)
+            .unwrap_or_else(|_| panic!("should reparse: {}", formatted));
         assert_eq!(spec.name, reparsed.name, "name mismatch for: {}", case);
     }
 }
@@ -215,7 +212,8 @@ fn test_pep508_real_world() {
 #[test]
 fn test_pep508_url_path_dependencies() {
     // URL dependency
-    let spec = DependencySpec::parse("mypackage @ https://example.com/mypackage-1.0.0.whl").unwrap();
+    let spec =
+        DependencySpec::parse("mypackage @ https://example.com/mypackage-1.0.0.whl").unwrap();
     assert!(spec.is_url_dependency());
     assert_eq!(spec.url, Some("https://example.com/mypackage-1.0.0.whl".to_string()));
 
@@ -230,7 +228,9 @@ fn test_pep508_url_path_dependencies() {
     assert_eq!(spec.extras, vec!["dev"]);
 
     // URL with markers
-    let spec = DependencySpec::parse("mypackage @ https://example.com/pkg.whl; python_version >= '3.8'").unwrap();
+    let spec =
+        DependencySpec::parse("mypackage @ https://example.com/pkg.whl; python_version >= '3.8'")
+            .unwrap();
     assert!(spec.is_url_dependency());
     assert!(spec.markers.is_some());
 }

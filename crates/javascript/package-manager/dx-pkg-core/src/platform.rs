@@ -5,10 +5,10 @@
 //! - Symlink creation
 //! - File permission management
 
-use std::path::{Path, PathBuf};
-use std::fs;
-use crate::Result;
 use crate::error::Error;
+use crate::Result;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 /// Normalize path separators for the current platform
 pub fn normalize_path(path: &str) -> PathBuf {
@@ -35,12 +35,12 @@ pub fn join_paths(base: &Path, relative: &str) -> PathBuf {
 /// Check if a path is safe (no traversal attacks)
 pub fn is_safe_path(path: &Path) -> bool {
     let path_str = path.to_string_lossy();
-    
+
     // Check for path traversal patterns
     if path_str.contains("..") {
         return false;
     }
-    
+
     // Check for absolute paths on Windows
     #[cfg(windows)]
     {
@@ -48,7 +48,7 @@ pub fn is_safe_path(path: &Path) -> bool {
             return false;
         }
     }
-    
+
     // Check for absolute paths on Unix
     #[cfg(unix)]
     {
@@ -56,7 +56,7 @@ pub fn is_safe_path(path: &Path) -> bool {
             return false;
         }
     }
-    
+
     true
 }
 
@@ -97,11 +97,9 @@ pub fn create_junction(target: &Path, link: &Path) -> Result<()> {
     {
         // Use junction crate for Windows junction points
         // Junction points work without admin privileges
-        junction::create(target, link)
-            .map_err(|e| Error::io_with_path(
-                std::io::Error::new(std::io::ErrorKind::Other, e.to_string()),
-                link
-            ))?;
+        junction::create(target, link).map_err(|e| {
+            Error::io_with_path(std::io::Error::new(std::io::ErrorKind::Other, e.to_string()), link)
+        })?;
     }
 
     #[cfg(not(windows))]
@@ -115,9 +113,7 @@ pub fn create_junction(target: &Path, link: &Path) -> Result<()> {
 
 /// Check if a path is a symlink
 pub fn is_symlink(path: &Path) -> bool {
-    path.symlink_metadata()
-        .map(|m| m.file_type().is_symlink())
-        .unwrap_or(false)
+    path.symlink_metadata().map(|m| m.file_type().is_symlink()).unwrap_or(false)
 }
 
 /// Read symlink target
@@ -195,7 +191,7 @@ pub fn set_permissions(path: &Path, perms: FilePermissions) -> Result<()> {
 /// Get file permissions (cross-platform)
 pub fn get_permissions(path: &Path) -> Result<FilePermissions> {
     let metadata = fs::metadata(path)?;
-    
+
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -209,7 +205,8 @@ pub fn get_permissions(path: &Path) -> Result<FilePermissions> {
         Ok(FilePermissions {
             readable: true,
             writable: !readonly,
-            executable: path.extension()
+            executable: path
+                .extension()
                 .map(|ext| ext == "exe" || ext == "bat" || ext == "cmd")
                 .unwrap_or(false),
         })
@@ -322,7 +319,7 @@ mod tests {
 
         // Create symlink
         let result = create_symlink(&target, &link);
-        
+
         // On some systems (Windows without admin), this might fail
         if result.is_ok() {
             assert!(is_symlink(&link));
@@ -348,18 +345,18 @@ mod tests {
     #[test]
     fn test_normalize_forward_slashes() {
         let path = normalize_path("node_modules/lodash/index.js");
-        
+
         // Should work on all platforms
         assert!(path.to_string_lossy().contains("node_modules"));
         assert!(path.to_string_lossy().contains("lodash"));
         assert!(path.to_string_lossy().contains("index.js"));
-        
+
         // On Windows, should convert to backslashes
         #[cfg(windows)]
         {
             assert!(path.to_string_lossy().contains("\\"));
         }
-        
+
         // On Unix, should keep forward slashes
         #[cfg(not(windows))]
         {
@@ -371,12 +368,12 @@ mod tests {
     #[test]
     fn test_normalize_backslashes() {
         let path = normalize_path("node_modules\\lodash\\index.js");
-        
+
         // Should work on all platforms
         assert!(path.to_string_lossy().contains("node_modules"));
         assert!(path.to_string_lossy().contains("lodash"));
         assert!(path.to_string_lossy().contains("index.js"));
-        
+
         // On Unix, should convert to forward slashes
         #[cfg(not(windows))]
         {
@@ -389,13 +386,13 @@ mod tests {
     fn test_join_paths_mixed_separators() {
         let temp = TempDir::new().unwrap();
         let base = temp.path();
-        
+
         // Join with forward slashes
         let path1 = join_paths(base, "foo/bar/baz.txt");
         assert!(path1.to_string_lossy().contains("foo"));
         assert!(path1.to_string_lossy().contains("bar"));
         assert!(path1.to_string_lossy().contains("baz.txt"));
-        
+
         // Join with backslashes
         let path2 = join_paths(base, "foo\\bar\\baz.txt");
         assert!(path2.to_string_lossy().contains("foo"));
@@ -407,15 +404,15 @@ mod tests {
     #[test]
     fn test_file_operations_with_normalized_paths() {
         let temp = TempDir::new().unwrap();
-        
+
         // Create directory structure using forward slashes
         let dir_path = join_paths(temp.path(), "a/b/c");
         fs::create_dir_all(&dir_path).unwrap();
-        
+
         // Create file using forward slashes
         let file_path = join_paths(temp.path(), "a/b/c/test.txt");
         fs::write(&file_path, "hello").unwrap();
-        
+
         // Read file using backslashes (should still work after normalization)
         let read_path = join_paths(temp.path(), "a\\b\\c\\test.txt");
         let content = fs::read_to_string(&read_path).unwrap();
@@ -428,7 +425,7 @@ mod tests {
         let original = "node_modules/lodash/index.js";
         let path = normalize_path(original);
         let unix = to_unix_path(&path);
-        
+
         // Should get back the original Unix-style path
         assert_eq!(unix, original);
     }
@@ -440,7 +437,7 @@ mod tests {
         assert!(!is_safe_path(Path::new("../../../etc/passwd")));
         assert!(!is_safe_path(Path::new("foo/../../bar")));
         assert!(!is_safe_path(Path::new("..\\..\\windows\\system32")));
-        
+
         // Safe paths
         assert!(is_safe_path(Path::new("node_modules/lodash")));
         assert!(is_safe_path(Path::new("./src/index.js")));
@@ -452,11 +449,11 @@ mod tests {
     fn test_platform_detection() {
         // At least one of these should be true
         let is_known_platform = is_windows() || is_macos() || is_linux();
-        
+
         // On CI, we should be on a known platform
         // This test just verifies the functions don't panic
         let _ = is_known_platform;
-        
+
         // Verify path separator matches platform
         let sep = path_separator();
         #[cfg(windows)]
@@ -469,10 +466,10 @@ mod tests {
     #[test]
     fn test_executable_extension() {
         let ext = executable_extension();
-        
+
         #[cfg(windows)]
         assert_eq!(ext, ".exe");
-        
+
         #[cfg(not(windows))]
         assert_eq!(ext, "");
     }
@@ -505,10 +502,10 @@ mod property_tests {
         fn prop_normalize_then_unix_produces_forward_slashes(path in valid_relative_path()) {
             let normalized = normalize_path(&path);
             let unix = to_unix_path(&normalized);
-            
+
             // Should not contain backslashes
             prop_assert!(!unix.contains('\\'), "Unix path should not contain backslashes: {}", unix);
-            
+
             // Should contain forward slashes if multi-component
             if path.contains('/') {
                 prop_assert!(unix.contains('/'), "Multi-component path should contain forward slashes: {}", unix);
@@ -522,7 +519,7 @@ mod property_tests {
             let components: Vec<&str> = path.split('/').collect();
             let normalized = normalize_path(&path);
             let normalized_str = normalized.to_string_lossy();
-            
+
             for component in components {
                 prop_assert!(
                     normalized_str.contains(component),
@@ -540,7 +537,7 @@ mod property_tests {
             let normalized = normalize_path(&path);
             let unix1 = to_unix_path(&normalized);
             let unix2 = to_unix_path(&PathBuf::from(&unix1));
-            
+
             prop_assert_eq!(unix1, unix2, "to_unix_path should be idempotent");
         }
 
@@ -555,7 +552,7 @@ mod property_tests {
             let base = PathBuf::from(&base_component);
             let joined = join_paths(&base, &relative);
             let joined_str = joined.to_string_lossy();
-            
+
             // Should contain base
             prop_assert!(
                 joined_str.contains(&base_component),
@@ -563,7 +560,7 @@ mod property_tests {
                 base_component,
                 joined_str
             );
-            
+
             // Should contain all relative components
             for component in relative.split('/') {
                 prop_assert!(
@@ -585,7 +582,7 @@ mod property_tests {
             // Create a path with traversal
             let traversal_path = format!("{}/../{}", prefix, suffix);
             let path = Path::new(&traversal_path);
-            
+
             prop_assert!(
                 !is_safe_path(path),
                 "Path with traversal should be unsafe: {}",
@@ -598,14 +595,14 @@ mod property_tests {
         #[test]
         fn prop_safe_paths_stay_safe(path in valid_relative_path()) {
             let original_path = Path::new(&path);
-            
+
             // Our generated paths should be safe
             prop_assert!(
                 is_safe_path(original_path),
                 "Generated path should be safe: {}",
                 path
             );
-            
+
             // After normalization, should still be safe
             let normalized = normalize_path(&path);
             prop_assert!(

@@ -1,5 +1,5 @@
-use thiserror::Error;
 use std::path::PathBuf;
+use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum Error {
@@ -14,7 +14,7 @@ pub enum Error {
 
     #[error("Package '{name}' not found{}\n\n  💡 Suggestions:\n     - Check the package name spelling\n     - Verify the package exists on npmjs.com\n     - For scoped packages, use @scope/package format", 
         registry_url.as_ref().map(|u| format!(" at registry: {}", u)).unwrap_or_default())]
-    PackageNotFound { 
+    PackageNotFound {
         name: String,
         registry_url: Option<String>,
     },
@@ -33,7 +33,7 @@ pub enum Error {
 
     #[error("IO error: {message}\n  Path: {}\n\n  💡 Suggestions:\n     - Check file/directory permissions\n     - Ensure sufficient disk space\n     - Verify the path exists",
         path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "<unknown>".to_string()))]
-    Io { 
+    Io {
         message: String,
         path: Option<PathBuf>,
     },
@@ -44,7 +44,7 @@ pub enum Error {
     #[error("Network error: {message}\n  URL: {}\n  Status: {}\n\n  💡 Suggestions:\n     - Check your internet connection\n     - Verify the registry is accessible\n     - Check if you're behind a proxy",
         url.as_deref().unwrap_or("<unknown>"),
         status.map(|s| s.to_string()).unwrap_or_else(|| "N/A".to_string()))]
-    Network { 
+    Network {
         message: String,
         url: Option<String>,
         status: Option<u16>,
@@ -54,7 +54,7 @@ pub enum Error {
         file.as_ref().map(|f| f.display().to_string()).unwrap_or_else(|| "<unknown>".to_string()),
         line.unwrap_or(0),
         column.unwrap_or(0))]
-    Parse { 
+    Parse {
         message: String,
         file: Option<PathBuf>,
         line: Option<usize>,
@@ -62,16 +62,10 @@ pub enum Error {
     },
 
     #[error("Integrity check failed for '{package}': {reason}\n\n  ⚠️  The package integrity verification failed.\n     This could indicate a corrupted download or a security issue.\n\n  💡 Suggestions:\n     - Clear the cache: `dx cache clean`\n     - Try downloading again\n     - Report this issue if it persists")]
-    Integrity { 
-        package: String,
-        reason: String,
-    },
+    Integrity { package: String, reason: String },
 
     #[error("Permission denied: {operation} on {path}\n\n  💡 Suggestions:\n     - Check file/directory permissions\n     - Run with appropriate privileges\n     - Verify the path is not read-only")]
-    PermissionDenied {
-        operation: String,
-        path: PathBuf,
-    },
+    PermissionDenied { operation: String, path: PathBuf },
 }
 
 impl From<std::io::Error> for Error {
@@ -107,7 +101,9 @@ impl Error {
 
     /// Create an invalid version error
     pub fn invalid_version(version: impl Into<String>) -> Self {
-        Error::InvalidVersion { version: version.into() }
+        Error::InvalidVersion {
+            version: version.into(),
+        }
     }
 
     /// Create an IO error with path context
@@ -128,7 +124,11 @@ impl Error {
     }
 
     /// Create a network error with full context
-    pub fn network_with_context(message: impl Into<String>, url: impl Into<String>, status: Option<u16>) -> Self {
+    pub fn network_with_context(
+        message: impl Into<String>,
+        url: impl Into<String>,
+        status: Option<u16>,
+    ) -> Self {
         Error::Network {
             message: message.into(),
             url: Some(url.into()),
@@ -180,7 +180,6 @@ impl Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,7 +217,11 @@ mod tests {
 
     #[test]
     fn test_network_error_contains_url() {
-        let err = Error::network_with_context("Connection refused", "https://registry.npmjs.org/lodash", Some(503));
+        let err = Error::network_with_context(
+            "Connection refused",
+            "https://registry.npmjs.org/lodash",
+            Some(503),
+        );
         let msg = err.to_string();
         assert!(msg.contains("Connection refused"), "Error should contain message");
         assert!(msg.contains("registry.npmjs.org"), "Error should contain URL");
@@ -285,7 +288,7 @@ mod proptest_tests {
         fn prop_package_error_contains_name(name in arb_package_name()) {
             let err = Error::package_not_found(&name);
             let msg = err.to_string();
-            prop_assert!(msg.contains(&name), 
+            prop_assert!(msg.contains(&name),
                 "Package error should contain package name '{}' but got: {}", name, msg);
         }
 
@@ -299,7 +302,7 @@ mod proptest_tests {
             let msg = err.to_string();
             // URL might be truncated in display, check for domain at least
             let domain = url.split('/').nth(2).unwrap_or(&url);
-            prop_assert!(msg.contains(domain) || msg.contains(&url), 
+            prop_assert!(msg.contains(domain) || msg.contains(&url),
                 "Network error should contain URL '{}' but got: {}", url, msg);
         }
 
@@ -312,7 +315,7 @@ mod proptest_tests {
             let err = Error::file_not_found(&path);
             let msg = err.to_string();
             let path_str = path.display().to_string();
-            prop_assert!(msg.contains(&path_str), 
+            prop_assert!(msg.contains(&path_str),
                 "File error should contain path '{}' but got: {}", path_str, msg);
         }
 
@@ -329,9 +332,9 @@ mod proptest_tests {
         ) {
             let err = Error::parse_with_location(&message, &path, line, column);
             let msg = err.to_string();
-            prop_assert!(msg.contains(&line.to_string()), 
+            prop_assert!(msg.contains(&line.to_string()),
                 "Parse error should contain line {} but got: {}", line, msg);
-            prop_assert!(msg.contains(&column.to_string()), 
+            prop_assert!(msg.contains(&column.to_string()),
                 "Parse error should contain column {} but got: {}", column, msg);
         }
 
@@ -344,7 +347,7 @@ mod proptest_tests {
             // Package not found should have suggestions
             let err = Error::package_not_found(&name);
             let msg = err.to_string();
-            prop_assert!(msg.contains("💡") || msg.contains("Suggestion"), 
+            prop_assert!(msg.contains("💡") || msg.contains("Suggestion"),
                 "Error should contain suggestions but got: {}", msg);
         }
     }

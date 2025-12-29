@@ -1,6 +1,6 @@
 //! Binary message definitions for test protocol
 
-use dx_py_core::{ProtocolError, TestCase, TestId, TestResult, TestStatus, AssertionStats};
+use dx_py_core::{AssertionStats, ProtocolError, TestCase, TestId, TestResult, TestStatus};
 use std::time::Duration;
 
 /// Magic bytes for protocol messages
@@ -59,13 +59,13 @@ impl MessageFlags {
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct TestMessageHeader {
-    pub magic: u32,           // 0xDEADBEEF (4 bytes)
-    pub msg_type: u8,         // RUN=1, RESULT=2, SKIP=3, ERROR=4 (1 byte)
-    pub flags: u8,            // ASYNC=1, PARAMETERIZED=2, FIXTURE=4 (1 byte)
-    pub test_id: u16,         // (2 bytes)
-    pub file_hash: u64,       // (8 bytes)
-    pub payload_len: u32,     // (4 bytes)
-    pub reserved: [u8; 12],   // (12 bytes) - total = 32 bytes
+    pub magic: u32,         // 0xDEADBEEF (4 bytes)
+    pub msg_type: u8,       // RUN=1, RESULT=2, SKIP=3, ERROR=4 (1 byte)
+    pub flags: u8,          // ASYNC=1, PARAMETERIZED=2, FIXTURE=4 (1 byte)
+    pub test_id: u16,       // (2 bytes)
+    pub file_hash: u64,     // (8 bytes)
+    pub payload_len: u32,   // (4 bytes)
+    pub reserved: [u8; 12], // (12 bytes) - total = 32 bytes
 }
 
 impl TestMessageHeader {
@@ -123,8 +123,7 @@ impl TestMessageHeader {
         let flags = bytes[5];
         let test_id = u16::from_le_bytes([bytes[6], bytes[7]]);
         let file_hash = u64::from_le_bytes([
-            bytes[8], bytes[9], bytes[10], bytes[11],
-            bytes[12], bytes[13], bytes[14], bytes[15],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
         ]);
         let payload_len = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
         let mut reserved = [0u8; 12];
@@ -190,8 +189,7 @@ impl TestResultHeader {
             status: bytes[2],
             _padding: bytes[3],
             duration_ns: u64::from_le_bytes([
-                bytes[4], bytes[5], bytes[6], bytes[7],
-                bytes[8], bytes[9], bytes[10], bytes[11],
+                bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
             ]),
             assertions_passed: u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]),
             assertions_failed: u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]),
@@ -199,8 +197,8 @@ impl TestResultHeader {
             stderr_len: u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]),
             traceback_len: u32::from_le_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]),
             _reserved: [
-                bytes[32], bytes[33], bytes[34], bytes[35],
-                bytes[36], bytes[37], bytes[38], bytes[39],
+                bytes[32], bytes[33], bytes[34], bytes[35], bytes[36], bytes[37], bytes[38],
+                bytes[39],
             ],
         })
     }
@@ -250,13 +248,17 @@ impl BinaryProtocol {
         let status = match header.status {
             0 => TestStatus::Pass,
             1 => TestStatus::Fail,
-            2 => TestStatus::Skip { reason: String::new() },
-            3 => TestStatus::Error { message: String::new() },
+            2 => TestStatus::Skip {
+                reason: String::new(),
+            },
+            3 => TestStatus::Error {
+                message: String::new(),
+            },
             _ => return Err(ProtocolError::InvalidMessageType(header.status)),
         };
 
         let mut offset = TestResultHeader::SIZE;
-        
+
         let stdout = if header.stdout_len > 0 {
             let end = offset + header.stdout_len as usize;
             if end > data.len() {

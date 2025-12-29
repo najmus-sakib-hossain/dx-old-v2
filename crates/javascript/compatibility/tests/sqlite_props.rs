@@ -222,11 +222,8 @@ mod tests {
             .expect("Failed to create table");
 
         for i in 0..10 {
-            db.run(
-                "INSERT INTO test (value) VALUES (?)",
-                &[Value::Text(format!("value_{}", i))],
-            )
-            .unwrap();
+            db.run("INSERT INTO test (value) VALUES (?)", &[Value::Text(format!("value_{}", i))])
+                .unwrap();
         }
 
         // Multiple queries should work

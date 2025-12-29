@@ -2,16 +2,16 @@
 //!
 //! Provides functionality for detecting Python installations across the system.
 
+mod capabilities;
 mod detector;
 mod version;
-mod capabilities;
 
-pub use detector::{RuntimeDetector, DetectionError};
-pub use version::{PythonVersion, PreRelease, VersionParseError};
 pub use capabilities::RuntimeCapabilities;
+pub use detector::{DetectionError, RuntimeDetector};
+pub use version::{PreRelease, PythonVersion, VersionParseError};
 
-use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// Installation source for Python
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

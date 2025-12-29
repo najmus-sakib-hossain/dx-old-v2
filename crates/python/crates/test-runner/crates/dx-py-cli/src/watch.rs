@@ -161,8 +161,8 @@ pub fn run_watch_mode(root: &Path, _filter: &TestFilter) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
     use std::fs::File;
+    use tempfile::TempDir;
 
     #[test]
     fn test_watch_config_default() {
@@ -174,10 +174,7 @@ mod tests {
     #[test]
     fn test_filter_changed_files_match_all() {
         let filter = TestFilter::new("*");
-        let changed = vec![
-            PathBuf::from("test_foo.py"),
-            PathBuf::from("test_bar.py"),
-        ];
+        let changed = vec![PathBuf::from("test_foo.py"), PathBuf::from("test_bar.py")];
 
         let filtered = filter_changed_files(&changed, &filter);
         assert_eq!(filtered.len(), 2);

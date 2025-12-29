@@ -8,7 +8,7 @@ use std::time::Instant;
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use dx_py_discovery::TestScanner;
-use dx_py_executor::{WorkStealingExecutor, ExecutorConfig, ExecutionSummary};
+use dx_py_executor::{ExecutionSummary, ExecutorConfig, WorkStealingExecutor};
 
 mod filter;
 mod junit;
@@ -156,7 +156,7 @@ fn run_tests(
     };
 
     let mut all_tests = Vec::new();
-    
+
     // Scan for Python test files
     if let Ok(entries) = walkdir(root) {
         for entry in entries {
@@ -171,13 +171,15 @@ fn run_tests(
             }
         }
     }
-    
+
     let discovery_time = discovery_start.elapsed();
 
     if verbose {
-        println!("Discovery: {:.2}ms ({} tests found)", 
-            discovery_time.as_secs_f64() * 1000.0, 
-            all_tests.len());
+        println!(
+            "Discovery: {:.2}ms ({} tests found)",
+            discovery_time.as_secs_f64() * 1000.0,
+            all_tests.len()
+        );
     }
 
     if watch {
@@ -188,15 +190,14 @@ fn run_tests(
 
     // Execute tests using work-stealing executor
     let execution_start = Instant::now();
-    let config = ExecutorConfig::default()
-        .with_workers(workers.unwrap_or(num_cpus::get()));
+    let config = ExecutorConfig::default().with_workers(workers.unwrap_or(num_cpus::get()));
     let executor = WorkStealingExecutor::new(config);
-    
+
     if let Err(e) = executor.submit_all(all_tests.clone()) {
         eprintln!("{}: {}", "Execution error".red(), e);
         return;
     }
-    
+
     let results = executor.execute();
     let execution_time = execution_start.elapsed();
     let total_time = start.elapsed();
@@ -205,41 +206,39 @@ fn run_tests(
     for result in &results {
         let test = all_tests.iter().find(|t| t.id == result.test_id);
         let name = test.map(|t| t.full_name()).unwrap_or_else(|| "unknown".to_string());
-        
+
         match &result.status {
             dx_py_core::TestStatus::Pass => {
-                println!("  {} {} ({:.2}ms)", 
-                    "✓".green(), 
-                    name, 
-                    result.duration.as_secs_f64() * 1000.0);
+                println!(
+                    "  {} {} ({:.2}ms)",
+                    "✓".green(),
+                    name,
+                    result.duration.as_secs_f64() * 1000.0
+                );
             }
             dx_py_core::TestStatus::Fail => {
-                println!("  {} {} ({:.2}ms)", 
-                    "✗".red(), 
-                    name, 
-                    result.duration.as_secs_f64() * 1000.0);
+                println!(
+                    "  {} {} ({:.2}ms)",
+                    "✗".red(),
+                    name,
+                    result.duration.as_secs_f64() * 1000.0
+                );
                 if let Some(tb) = &result.traceback {
                     println!("    {}", tb.red());
                 }
             }
             dx_py_core::TestStatus::Skip { reason } => {
-                println!("  {} {} (skipped: {})", 
-                    "○".yellow(), 
-                    name, 
-                    reason);
+                println!("  {} {} (skipped: {})", "○".yellow(), name, reason);
             }
             dx_py_core::TestStatus::Error { message } => {
-                println!("  {} {} (error: {})", 
-                    "!".red().bold(), 
-                    name, 
-                    message);
+                println!("  {} {} (error: {})", "!".red().bold(), name, message);
             }
         }
     }
 
     // Calculate summary
     let summary = ExecutionSummary::from_results(&results, executor.panics());
-    
+
     println!();
     if verbose {
         println!("Discovery: {:.2}ms", discovery_time.as_secs_f64() * 1000.0);
@@ -316,7 +315,7 @@ fn discover_tests(root: &PathBuf, pattern: &str) {
     };
 
     let mut all_tests = Vec::new();
-    
+
     // Scan for Python test files
     if let Ok(entries) = walkdir(root) {
         for entry in entries {
@@ -329,7 +328,7 @@ fn discover_tests(root: &PathBuf, pattern: &str) {
             }
         }
     }
-    
+
     let discovery_time = start.elapsed();
 
     // Print discovered tests
@@ -359,10 +358,7 @@ fn show_graph(root: &PathBuf, file: &PathBuf) {
     println!();
 
     // Graph visualization requires dx-py-graph integration
-    println!(
-        "{}",
-        "Graph visualization requires dx-py-graph crate".yellow()
-    );
+    println!("{}", "Graph visualization requires dx-py-graph crate".yellow());
 }
 
 fn print_summary(passed: usize, failed: usize, skipped: usize, duration: std::time::Duration) {

@@ -2,7 +2,7 @@
 //!
 //! Generates compatible wheel tags for package selection.
 
-use super::{Architecture, Os, Platform, Libc};
+use super::{Architecture, Libc, Os, Platform};
 use crate::runtime::PythonRuntime;
 
 /// Wheel tag (python-abi-platform)
@@ -20,7 +20,12 @@ pub struct WheelTag {
 
 impl WheelTag {
     /// Create a new wheel tag
-    pub fn new(python: impl Into<String>, abi: impl Into<String>, platform: impl Into<String>, priority: u32) -> Self {
+    pub fn new(
+        python: impl Into<String>,
+        abi: impl Into<String>,
+        platform: impl Into<String>,
+        priority: u32,
+    ) -> Self {
         Self {
             python: python.into(),
             abi: abi.into(),
@@ -156,13 +161,13 @@ impl WheelTagGenerator {
                     Architecture::Aarch64 => "arm64",
                     _ => arch,
                 };
-                
+
                 // Specific version tags (10.9 through 14.0)
                 for major in (9..=14).rev() {
                     tags.push(format!("macosx_10_{}_universal2", major));
                     tags.push(format!("macosx_10_{}_{}", major, mac_arch));
                 }
-                
+
                 // macOS 11+ for ARM
                 if matches!(self.platform.arch, Architecture::Aarch64) {
                     for major in (0..=4).rev() {
@@ -188,14 +193,14 @@ impl WheelTagGenerator {
                         tags.push(format!("manylinux1_{}", arch));
                     }
                 }
-                
+
                 // musllinux tags
                 if let Some(Libc::Musl { major, minor }) = &self.platform.libc {
                     for m in (0..=*minor).rev() {
                         tags.push(format!("musllinux_{}_{}", major, m));
                     }
                 }
-                
+
                 // Generic linux tag
                 tags.push(format!("linux_{}", arch));
             }
@@ -206,32 +211,40 @@ impl WheelTagGenerator {
 
         // Add architecture suffix to manylinux/musllinux tags
         let arch_suffix = format!("_{}", arch);
-        tags = tags.iter().map(|t| {
-            if (t.starts_with("manylinux") || t.starts_with("musllinux")) && !t.ends_with(&arch_suffix) {
-                format!("{}{}", t, arch_suffix)
-            } else {
-                t.clone()
-            }
-        }).collect();
+        tags = tags
+            .iter()
+            .map(|t| {
+                if (t.starts_with("manylinux") || t.starts_with("musllinux"))
+                    && !t.ends_with(&arch_suffix)
+                {
+                    format!("{}{}", t, arch_suffix)
+                } else {
+                    t.clone()
+                }
+            })
+            .collect();
 
         tags
     }
 
     /// Check if a wheel tag is compatible
     pub fn is_compatible(&self, tag: &WheelTag) -> bool {
-        self.generate_tags().iter().any(|t| {
-            t.python == tag.python && t.abi == tag.abi && t.platform == tag.platform
-        })
+        self.generate_tags()
+            .iter()
+            .any(|t| t.python == tag.python && t.abi == tag.abi && t.platform == tag.platform)
     }
 
     /// Select best wheel from candidates
     pub fn select_best<'a>(&self, tags: &'a [WheelTag]) -> Option<&'a WheelTag> {
         let compatible_tags = self.generate_tags();
-        
+
         tags.iter()
             .filter_map(|tag| {
-                compatible_tags.iter()
-                    .find(|t| t.python == tag.python && t.abi == tag.abi && t.platform == tag.platform)
+                compatible_tags
+                    .iter()
+                    .find(|t| {
+                        t.python == tag.python && t.abi == tag.abi && t.platform == tag.platform
+                    })
                     .map(|t| (tag, t.priority))
             })
             .min_by_key(|(_, priority)| *priority)

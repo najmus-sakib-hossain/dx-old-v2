@@ -1,22 +1,22 @@
 #[repr(C, packed)]
 #[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct DxpHeader {
-    pub magic: [u8; 4],        // 4 bytes
-    pub version: u16,          // 2 bytes
-    pub flags: u16,            // 2 bytes
-    pub name_hash: u64,        // 8 bytes
-    pub version_num: u64,      // 8 bytes
-    pub total_size: u64,       // 8 bytes
-    pub index_offset: u64,     // 8 bytes
-    pub file_count: u32,       // 4 bytes
-    pub metadata_size: u32,    // 4 bytes
-    pub metadata_offset: u64,  // 8 bytes
-    pub deps_offset: u64,      // 8 bytes
-    pub deps_count: u16,       // 2 bytes
-    pub _pad: [u8; 6],         // 6 bytes
-    pub content_hash: u128,    // 16 bytes
-    pub timestamp: u64,        // 8 bytes
-    pub reserved: [u8; 32],    // 32 bytes (was 16, now 32 to reach 128 total)
+    pub magic: [u8; 4],       // 4 bytes
+    pub version: u16,         // 2 bytes
+    pub flags: u16,           // 2 bytes
+    pub name_hash: u64,       // 8 bytes
+    pub version_num: u64,     // 8 bytes
+    pub total_size: u64,      // 8 bytes
+    pub index_offset: u64,    // 8 bytes
+    pub file_count: u32,      // 4 bytes
+    pub metadata_size: u32,   // 4 bytes
+    pub metadata_offset: u64, // 8 bytes
+    pub deps_offset: u64,     // 8 bytes
+    pub deps_count: u16,      // 2 bytes
+    pub _pad: [u8; 6],        // 6 bytes
+    pub content_hash: u128,   // 16 bytes
+    pub timestamp: u64,       // 8 bytes
+    pub reserved: [u8; 32],   // 32 bytes (was 16, now 32 to reach 128 total)
 }
 
 #[repr(C, packed)]

@@ -2,11 +2,11 @@
 //!
 //! 90%+ time savings on incremental builds!
 
-pub mod manifest;
 pub mod dep_graph;
+pub mod manifest;
 
-use dx_bundle_core::{ChunkId, ContentHash, ModuleId};
 use dx_bundle_core::error::{BundleError, BundleResult};
+use dx_bundle_core::{ChunkId, ContentHash, ModuleId};
 use std::collections::{HashMap, HashSet};
 
 /// Delta bundle result
@@ -57,11 +57,11 @@ impl BundleManifest {
             module_hashes: HashMap::new(),
         }
     }
-    
+
     /// Compute changed modules
     pub fn compute_changes(&self, other: &BundleManifest) -> HashSet<ModuleId> {
         let mut changed = HashSet::new();
-        
+
         for (module_id, hash) in &self.module_hashes {
             if let Some(other_hash) = other.module_hashes.get(module_id) {
                 if hash != other_hash {
@@ -72,38 +72,38 @@ impl BundleManifest {
                 changed.insert(*module_id);
             }
         }
-        
+
         changed
     }
-    
+
     /// Get chunk containing module
     pub fn get_chunk_for_module(&self, module_id: ModuleId) -> Option<&ChunkManifest> {
         self.chunks.iter().find(|chunk| chunk.modules.contains(&module_id))
     }
-    
+
     /// Serialize to bytes (simple binary format)
     pub fn to_bytes(&self) -> BundleResult<Vec<u8>> {
         // Simple binary format
         let mut bytes = Vec::new();
-        
+
         // Bundle hash (16 bytes)
         bytes.extend_from_slice(self.bundle_hash.as_bytes());
-        
+
         // Chunk count (4 bytes)
         bytes.extend_from_slice(&(self.chunks.len() as u32).to_le_bytes());
-        
+
         // Module hashes count (4 bytes)
         bytes.extend_from_slice(&(self.module_hashes.len() as u32).to_le_bytes());
-        
+
         Ok(bytes)
     }
-    
+
     /// Deserialize from bytes (simple binary format)
     pub fn from_bytes(bytes: &[u8]) -> BundleResult<Self> {
         if bytes.len() < 16 {
             return Err(BundleError::transform_error("Invalid manifest data".to_string()));
         }
-        
+
         // Just return a new manifest for now - full deserialization can be added later
         Ok(Self::new())
     }
@@ -131,12 +131,12 @@ impl DeltaBundler {
             _dep_graph: dep_graph::DependencyGraph::new(),
         }
     }
-    
+
     /// Load previous manifest
     pub fn load_manifest(&mut self, manifest: BundleManifest) {
         self.prev_manifest = Some(manifest);
     }
-    
+
     /// Build delta bundle
     pub fn build_delta(
         &self,
@@ -147,16 +147,15 @@ impl DeltaBundler {
             Some(m) => m,
             None => return Ok(None), // No previous build, do full build
         };
-        
+
         // Compute affected chunks
         let mut changed_chunks = Vec::new();
         let mut unchanged_hashes = Vec::new();
         let mut content = Vec::new();
-        
+
         for chunk in new_chunks {
-            let chunk_changed = chunk.modules.iter()
-                .any(|m| changed_modules.contains(m));
-            
+            let chunk_changed = chunk.modules.iter().any(|m| changed_modules.contains(m));
+
             if chunk_changed {
                 changed_chunks.push(chunk.id);
                 content.extend_from_slice(&chunk.content);
@@ -164,52 +163,56 @@ impl DeltaBundler {
                 unchanged_hashes.push(chunk.hash);
             }
         }
-        
+
         Ok(Some(DeltaBundle {
             changed_chunks,
             unchanged_hashes,
             content,
         }))
     }
-    
+
     /// Apply delta to cached bundle
     pub fn apply_delta(
         &self,
         cached_bundle: &mut Vec<u8>,
         delta: &DeltaBundle,
     ) -> BundleResult<()> {
-        let manifest = self.prev_manifest.as_ref()
+        let manifest = self
+            .prev_manifest
+            .as_ref()
             .ok_or_else(|| BundleError::transform_error("No previous manifest"))?;
-        
+
         let mut delta_offset = 0;
-        
+
         for chunk_id in &delta.changed_chunks {
             // Find chunk in manifest
-            let chunk = manifest.chunks.iter()
+            let chunk = manifest
+                .chunks
+                .iter()
                 .find(|c| c.id == *chunk_id)
                 .ok_or_else(|| BundleError::transform_error("Chunk not found in manifest"))?;
-            
+
             let chunk_start = chunk.offset as usize;
             let chunk_end = chunk_start + chunk.size as usize;
-            
+
             // Calculate new chunk size from delta
             let new_chunk_size = self.estimate_chunk_size(&delta, delta_offset);
-            
+
             // Replace chunk content
             let new_content = &delta.content[delta_offset..delta_offset + new_chunk_size];
             cached_bundle.splice(chunk_start..chunk_end, new_content.iter().cloned());
-            
+
             delta_offset += new_chunk_size;
         }
-        
+
         Ok(())
     }
-    
+
     fn estimate_chunk_size(&self, delta: &DeltaBundle, offset: usize) -> usize {
         // Simple estimation - in real implementation, would use chunk headers
         let remaining = delta.content.len() - offset;
         let chunks_remaining = delta.changed_chunks.len();
-        
+
         if chunks_remaining > 0 {
             remaining / chunks_remaining
         } else {
@@ -227,21 +230,21 @@ impl Default for DeltaBundler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_manifest() {
         let mut manifest = BundleManifest::new();
         manifest.module_hashes.insert(1, ContentHash::xxh3(b"test"));
-        
+
         let bytes = manifest.to_bytes().unwrap();
         // Note: from_bytes is a stub that returns empty manifest
         // Full deserialization to be implemented later
         let decoded = BundleManifest::from_bytes(&bytes).unwrap();
-        
+
         // Verify serialization produces valid bytes
         assert!(bytes.len() >= 16); // At least bundle hash
     }
-    
+
     #[test]
     fn test_delta_bundler() {
         let bundler = DeltaBundler::new();

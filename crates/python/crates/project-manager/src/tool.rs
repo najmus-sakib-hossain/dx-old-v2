@@ -24,9 +24,8 @@ pub struct ToolManager {
 impl ToolManager {
     /// Create a new tool manager with default directories
     pub fn new() -> Result<Self> {
-        let base_dir = dirs::data_local_dir()
-            .unwrap_or_else(|| PathBuf::from(".local"))
-            .join("dx-py");
+        let base_dir =
+            dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".local")).join("dx-py");
 
         Self::with_dirs(base_dir.join("tools"), base_dir.join("bin"))
     }
@@ -134,10 +133,7 @@ impl ToolManager {
         if !status.success() {
             // Clean up on failure
             let _ = std::fs::remove_dir_all(&tool_dir);
-            return Err(Error::Cache(format!(
-                "Failed to install package '{}'",
-                name
-            )));
+            return Err(Error::Cache(format!("Failed to install package '{}'", name)));
         }
 
         // Create wrapper scripts

@@ -210,10 +210,7 @@ impl RegistryIndex {
         let current_timestamp = current.header().timestamp;
 
         // Request delta from registry
-        let delta_url = format!(
-            "https://registry.dx.dev/index/delta?from={}",
-            current_timestamp
-        );
+        let delta_url = format!("https://registry.dx.dev/index/delta?from={}", current_timestamp);
 
         let response = client.get(&delta_url).send().await;
 
@@ -267,7 +264,8 @@ impl RegistryIndex {
             if offset + 2 > delta_bytes.len() {
                 break;
             }
-            let name_len = u16::from_le_bytes(delta_bytes[offset..offset + 2].try_into().unwrap()) as usize;
+            let name_len =
+                u16::from_le_bytes(delta_bytes[offset..offset + 2].try_into().unwrap()) as usize;
             offset += 2;
 
             if offset + name_len > delta_bytes.len() {
@@ -537,11 +535,7 @@ pub struct Dependency {
 
 impl Dependency {
     fn from_entry(entry: &DependencyEntry, mmap: &[u8]) -> Self {
-        let name = Self::read_string(
-            mmap,
-            entry.name_offset as usize,
-            entry.name_len as usize,
-        );
+        let name = Self::read_string(mmap, entry.name_offset as usize, entry.name_len as usize);
         let constraint = Self::read_string(
             mmap,
             entry.constraint_offset as usize,
@@ -641,14 +635,23 @@ impl CpriBuilder {
             let (name_offset, name_len) = self.intern_string(&pkg.name);
             let (latest_offset, latest_len) = self.intern_string(&pkg.latest);
             let version_count = pkg.versions.len() as u16;
-            package_data.push((name_offset, name_len, latest_offset, latest_len, name_hash, version_count));
+            package_data.push((
+                name_offset,
+                name_len,
+                latest_offset,
+                latest_len,
+                name_hash,
+                version_count,
+            ));
         }
 
         // Build package entries and populate hash table
         let entries_offset = result.len();
         let mut hash_table: Vec<u64> = vec![0; hash_table_size];
 
-        for (name_offset, name_len, latest_offset, latest_len, name_hash, version_count) in package_data {
+        for (name_offset, name_len, latest_offset, latest_len, name_hash, version_count) in
+            package_data
+        {
             let entry_offset = result.len() as u64;
             let bucket_idx = (name_hash as usize) & (hash_table_size - 1);
 

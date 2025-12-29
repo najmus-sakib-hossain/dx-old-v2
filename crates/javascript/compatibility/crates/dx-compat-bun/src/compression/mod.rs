@@ -128,7 +128,6 @@ pub async fn inflate(data: Vec<u8>) -> BunResult<Vec<u8>> {
         .map_err(|e| BunError::Compression(format!("Task join error: {}", e)))?
 }
 
-
 // ============================================================================
 // Brotli
 // ============================================================================
@@ -275,9 +274,9 @@ pub fn decompress_auto(data: &[u8]) -> BunResult<Vec<u8>> {
         CompressionFormat::Deflate => inflate_sync(data),
         CompressionFormat::Zstd => zstd_decompress_sync(data),
         CompressionFormat::Brotli => brotli_decompress_sync(data),
-        CompressionFormat::Unknown => Err(BunError::Compression(
-            "Unknown compression format".to_string(),
-        )),
+        CompressionFormat::Unknown => {
+            Err(BunError::Compression("Unknown compression format".to_string()))
+        }
     }
 }
 

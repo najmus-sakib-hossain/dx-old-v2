@@ -134,7 +134,7 @@ mod tests {
     fn test_platform_detection() {
         // At least one should be true on known platforms
         let _ = is_windows() || is_macos() || is_linux();
-        
+
         // Platform name should not be empty
         assert!(!platform_name().is_empty());
         assert!(!arch_name().is_empty());

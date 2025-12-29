@@ -103,24 +103,27 @@ impl CoverageCollector {
     /// Merge coverage from another collector
     pub fn merge(&mut self, other: CoverageCollector) {
         for (path, coverage) in other.files {
-            let entry = self.files.entry(path).or_insert_with(|| FileCoverage::new(coverage.path.clone()));
-            
+            let entry = self
+                .files
+                .entry(path)
+                .or_insert_with(|| FileCoverage::new(coverage.path.clone()));
+
             // Merge line hits
             for (line, count) in coverage.lines_hit {
                 *entry.lines_hit.entry(line).or_insert(0) += count;
             }
-            
+
             // Merge executable lines
             entry.executable_lines.extend(coverage.executable_lines);
-            
+
             // Merge function hits
             for (func, count) in coverage.functions_hit {
                 *entry.functions_hit.entry(func).or_insert(0) += count;
             }
-            
+
             // Merge functions
             entry.functions.extend(coverage.functions);
-            
+
             // Merge branches
             for (branch_id, (taken, not_taken)) in coverage.branches {
                 let e = entry.branches.entry(branch_id).or_insert((0, 0));
@@ -134,7 +137,7 @@ impl CoverageCollector {
     pub fn total_line_coverage(&self) -> f64 {
         let total_executable: usize = self.files.values().map(|f| f.executable_lines.len()).sum();
         let total_covered: usize = self.files.values().map(|f| f.lines_hit.len()).sum();
-        
+
         if total_executable == 0 {
             return 100.0;
         }

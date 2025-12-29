@@ -97,11 +97,13 @@ impl<'a> AstLowering<'a> {
         if let Some(result) = last_result {
             // Check if we already have a return terminator with a value
             let current_block = builder.current_block;
-            let has_return_with_value = builder.blocks.iter()
+            let has_return_with_value = builder
+                .blocks
+                .iter()
                 .find(|b| b.id == current_block)
                 .map(|b| matches!(b.terminator, Terminator::Return(Some(_))))
                 .unwrap_or(false);
-            
+
             if !has_return_with_value {
                 builder.set_terminator(Terminator::Return(Some(result)));
             }

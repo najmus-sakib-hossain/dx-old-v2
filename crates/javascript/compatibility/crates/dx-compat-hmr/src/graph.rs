@@ -115,10 +115,7 @@ impl DependencyGraph {
         };
 
         let graph = self.graph.read();
-        graph
-            .neighbors(idx)
-            .map(|neighbor_idx| graph[neighbor_idx].clone())
-            .collect()
+        graph.neighbors(idx).map(|neighbor_idx| graph[neighbor_idx].clone()).collect()
     }
 
     /// Check if a module exists in the graph.

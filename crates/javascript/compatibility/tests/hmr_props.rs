@@ -5,10 +5,10 @@
 //! - Property 20: HMR Handler Ordering
 
 use dx_compat_hmr::{DependencyGraph, HotModule};
+use parking_lot::RwLock;
 use proptest::prelude::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use parking_lot::RwLock;
 
 /// Generate valid module names.
 fn arb_module_name() -> impl Strategy<Value = String> {
@@ -160,11 +160,11 @@ proptest! {
         num_accept in 1usize..5,
     ) {
         let hot = HotModule::new();
-        
+
         // Track the order of handler execution
         let execution_order = Arc::new(RwLock::new(Vec::new()));
         let counter = Arc::new(AtomicUsize::new(0));
-        
+
         // Register dispose handlers
         for i in 0..num_dispose {
             let order = Arc::clone(&execution_order);
@@ -174,7 +174,7 @@ proptest! {
                 order.write().push(format!("dispose_{}", i));
             });
         }
-        
+
         // Register accept handlers
         for i in 0..num_accept {
             let order = Arc::clone(&execution_order);
@@ -184,14 +184,14 @@ proptest! {
                 order.write().push(format!("accept_{}", i));
             });
         }
-        
+
         // Apply update
         let handled = hot.apply_update(&["test.js".to_string()]);
         prop_assert!(handled, "Update should be handled");
-        
+
         // Verify ordering
         let order = execution_order.read();
-        
+
         // All dispose handlers should come before all accept handlers
         let mut seen_accept = false;
         for entry in order.iter() {
@@ -204,7 +204,7 @@ proptest! {
                 );
             }
         }
-        
+
         // All handlers should have been called
         prop_assert_eq!(
             order.len(),
@@ -220,22 +220,22 @@ proptest! {
         value in "[a-z0-9]{1,20}",
     ) {
         let hot = HotModule::new();
-        
+
         // Dispose handler stores data
         let key_clone = key.clone();
         let value_clone = value.clone();
         hot.dispose(move |data| {
             data.insert(key_clone.clone(), value_clone.clone());
         });
-        
+
         // Accept handler reads data (in real HMR, the new module would read from hot.data)
         hot.accept(move |_| {
             // For this test, we verify the data was stored
         });
-        
+
         // Apply update
         hot.apply_update(&["test.js".to_string()]);
-        
+
         // Verify data was stored
         let data = hot.data.read();
         prop_assert_eq!(

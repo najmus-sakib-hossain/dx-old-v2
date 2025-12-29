@@ -84,11 +84,11 @@ impl DirectExtractor {
 
             // Handle different entry types
             let entry_type = entry.header().entry_type();
-            
+
             if entry_type.is_file() {
                 // Extract regular file
                 entry.unpack(&target_path)?;
-                
+
                 // Preserve permissions on Unix
                 #[cfg(unix)]
                 {
@@ -109,9 +109,10 @@ impl DirectExtractor {
                 // Create hardlink
                 if let Some(link_name) = entry.link_name()? {
                     let link_target = target_dir.join(
-                        link_name.to_string_lossy()
+                        link_name
+                            .to_string_lossy()
                             .strip_prefix("package/")
-                            .unwrap_or(&link_name.to_string_lossy())
+                            .unwrap_or(&link_name.to_string_lossy()),
                     );
                     fs::hard_link(&link_target, &target_path)?;
                 }
@@ -145,10 +146,10 @@ impl DirectExtractor {
             }
 
             let entry_type = entry.header().entry_type();
-            
+
             if entry_type.is_file() {
                 entry.unpack(&target_path)?;
-                
+
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::PermissionsExt;
@@ -205,13 +206,15 @@ impl DirectExtractor {
         // Walk cache directory and create hardlinks
         for entry in walkdir::WalkDir::new(cache_path) {
             let entry = entry.map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
-            let relative = entry.path().strip_prefix(cache_path)
+            let relative = entry
+                .path()
+                .strip_prefix(cache_path)
                 .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
-            
+
             if relative.as_os_str().is_empty() {
                 continue;
             }
-            
+
             let dest_path = dest.join(relative);
 
             if entry.file_type().is_dir() {
@@ -240,9 +243,14 @@ impl DirectExtractor {
 
         // Use cp -c for CoW copy on macOS (APFS)
         let status = Command::new("cp")
-            .args(["-cR", 
-                   cache_path.to_str().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid path"))?,
-                   dest.to_str().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid path"))?])
+            .args([
+                "-cR",
+                cache_path
+                    .to_str()
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid path"))?,
+                dest.to_str()
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid path"))?,
+            ])
             .status()?;
 
         if !status.success() {

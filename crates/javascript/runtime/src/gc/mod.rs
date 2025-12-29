@@ -20,9 +20,9 @@
 //! ```
 
 mod gc_ref;
-mod heap;
 mod header;
+mod heap;
 
-pub use gc_ref::{GcRef, GcObject};
-pub use heap::{GcHeap, GcConfig};
+pub use gc_ref::{GcObject, GcRef};
 pub use header::GcHeader;
+pub use heap::{GcConfig, GcHeap};

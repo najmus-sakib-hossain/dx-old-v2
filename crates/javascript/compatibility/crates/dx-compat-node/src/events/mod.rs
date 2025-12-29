@@ -31,7 +31,7 @@ impl EventEmitter {
     pub fn on(&self, event: &str, listener: Listener) {
         let mut listeners = self.listeners.write();
         let entries = listeners.entry(event.to_string()).or_default();
-        
+
         if entries.len() >= self.max_listeners {
             eprintln!(
                 "Warning: Possible EventEmitter memory leak detected. {} listeners added for event '{}'",
@@ -39,7 +39,7 @@ impl EventEmitter {
                 event
             );
         }
-        
+
         entries.push(ListenerEntry {
             listener,
             once: false,
@@ -59,22 +59,22 @@ impl EventEmitter {
     /// Emit an event to all listeners.
     pub fn emit(&self, event: &str, args: &[String]) -> bool {
         let mut listeners = self.listeners.write();
-        
+
         if let Some(entries) = listeners.get_mut(event) {
             let mut to_remove = Vec::new();
-            
+
             for (i, entry) in entries.iter().enumerate() {
                 (entry.listener)(args);
                 if entry.once {
                     to_remove.push(i);
                 }
             }
-            
+
             // Remove once listeners in reverse order
             for i in to_remove.into_iter().rev() {
                 entries.remove(i);
             }
-            
+
             true
         } else {
             false
@@ -84,7 +84,7 @@ impl EventEmitter {
     /// Remove all listeners for an event.
     pub fn remove_all_listeners(&self, event: Option<&str>) {
         let mut listeners = self.listeners.write();
-        
+
         if let Some(event) = event {
             listeners.remove(event);
         } else {
@@ -141,9 +141,12 @@ mod tests {
         let counter = Arc::new(AtomicUsize::new(0));
         let counter_clone = Arc::clone(&counter);
 
-        emitter.on("test", Box::new(move |_| {
-            counter_clone.fetch_add(1, Ordering::SeqCst);
-        }));
+        emitter.on(
+            "test",
+            Box::new(move |_| {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
 
         emitter.emit("test", &[]);
         emitter.emit("test", &[]);
@@ -157,9 +160,12 @@ mod tests {
         let counter = Arc::new(AtomicUsize::new(0));
         let counter_clone = Arc::clone(&counter);
 
-        emitter.once("test", Box::new(move |_| {
-            counter_clone.fetch_add(1, Ordering::SeqCst);
-        }));
+        emitter.once(
+            "test",
+            Box::new(move |_| {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
 
         emitter.emit("test", &[]);
         emitter.emit("test", &[]);
@@ -170,14 +176,14 @@ mod tests {
     #[test]
     fn test_remove_all_listeners() {
         let emitter = EventEmitter::new();
-        
+
         emitter.on("test", Box::new(|_| {}));
         emitter.on("test", Box::new(|_| {}));
-        
+
         assert_eq!(emitter.listener_count("test"), 2);
-        
+
         emitter.remove_all_listeners(Some("test"));
-        
+
         assert_eq!(emitter.listener_count("test"), 0);
     }
 }

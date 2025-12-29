@@ -18,12 +18,7 @@ pub fn run(path: &str, name: Option<&str>, python_version: Option<&str>) -> Resu
     // Determine project name
     let project_name = name
         .map(|s| s.to_string())
-        .or_else(|| {
-            project_dir
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(|s| s.to_string())
-        })
+        .or_else(|| project_dir.file_name().and_then(|n| n.to_str()).map(|s| s.to_string()))
         .unwrap_or_else(|| "my-project".to_string());
 
     // Check if pyproject.toml already exists

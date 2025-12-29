@@ -6,9 +6,9 @@
 //! - Function coverage
 //! - Coverage report generation (HTML, JSON, LCOV)
 
-use std::collections::{HashMap, BTreeMap};
-use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 
 /// Coverage data for a single source file
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -52,9 +52,10 @@ pub struct BranchCoverage {
 }
 
 /// Types of branches we track
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum BranchType {
     /// if/else statement
+    #[default]
     IfElse,
     /// Ternary operator (? :)
     Ternary,
@@ -66,12 +67,6 @@ pub enum BranchType {
     NullishCoalescing,
     /// Switch case
     SwitchCase,
-}
-
-impl Default for BranchType {
-    fn default() -> Self {
-        BranchType::IfElse
-    }
 }
 
 /// Coverage data for a function
@@ -124,14 +119,12 @@ impl FileCoverage {
 
     /// Calculate statement coverage percentage
     pub fn statement_coverage_percent(&self) -> f64 {
-        let executable: Vec<_> = self.statements.values()
-            .filter(|s| s.is_executable)
-            .collect();
-        
+        let executable: Vec<_> = self.statements.values().filter(|s| s.is_executable).collect();
+
         if executable.is_empty() {
             return 100.0;
         }
-        
+
         let covered = executable.iter().filter(|s| s.hit_count > 0).count();
         (covered as f64 / executable.len() as f64) * 100.0
     }
@@ -141,12 +134,11 @@ impl FileCoverage {
         if self.branches.is_empty() {
             return 100.0;
         }
-        
+
         // A branch is fully covered if both true and false paths were taken
-        let fully_covered = self.branches.values()
-            .filter(|b| b.true_count > 0 && b.false_count > 0)
-            .count();
-        
+        let fully_covered =
+            self.branches.values().filter(|b| b.true_count > 0 && b.false_count > 0).count();
+
         (fully_covered as f64 / self.branches.len() as f64) * 100.0
     }
 
@@ -155,17 +147,16 @@ impl FileCoverage {
         if self.functions.is_empty() {
             return 100.0;
         }
-        
-        let covered = self.functions.values()
-            .filter(|f| f.hit_count > 0)
-            .count();
-        
+
+        let covered = self.functions.values().filter(|f| f.hit_count > 0).count();
+
         (covered as f64 / self.functions.len() as f64) * 100.0
     }
 
     /// Get uncovered lines
     pub fn uncovered_lines(&self) -> Vec<u32> {
-        self.statements.iter()
+        self.statements
+            .iter()
             .filter(|(_, s)| s.is_executable && s.hit_count == 0)
             .map(|(line, _)| *line)
             .collect()
@@ -173,12 +164,12 @@ impl FileCoverage {
 
     /// Get partially covered branches
     pub fn partial_branches(&self) -> Vec<&BranchCoverage> {
-        self.branches.values()
+        self.branches
+            .values()
             .filter(|b| (b.true_count > 0) != (b.false_count > 0))
             .collect()
     }
 }
-
 
 /// Code instrumenter that inserts coverage tracking into JavaScript code
 #[derive(Debug, Clone)]
@@ -208,25 +199,28 @@ impl CodeInstrumenter {
     pub fn instrument(&mut self, source: &str, file_path: &Path) -> (String, FileCoverage) {
         let mut coverage = FileCoverage::new(file_path.to_path_buf());
         let mut output = String::new();
-        
+
         // Add coverage initialization header
         output.push_str(&self.generate_header(file_path));
-        
+
         // Process source line by line
         let lines: Vec<&str> = source.lines().collect();
-        
+
         for (line_num, line) in lines.iter().enumerate() {
             let line_number = (line_num + 1) as u32;
-            
+
             // Detect executable statements
             if self.is_executable_line(line) {
-                coverage.statements.insert(line_number, StatementCoverage {
-                    line: line_number,
-                    column: 0,
-                    hit_count: 0,
-                    is_executable: true,
-                });
-                
+                coverage.statements.insert(
+                    line_number,
+                    StatementCoverage {
+                        line: line_number,
+                        column: 0,
+                        hit_count: 0,
+                        is_executable: true,
+                    },
+                );
+
                 // Insert statement counter
                 let instrumented = self.instrument_statement(line, line_number);
                 output.push_str(&instrumented);
@@ -234,18 +228,18 @@ impl CodeInstrumenter {
                 output.push_str(line);
             }
             output.push('\n');
-            
+
             // Detect branches
             if let Some(branch) = self.detect_branch(line, line_number) {
                 coverage.branches.insert(branch.id, branch);
             }
-            
+
             // Detect functions
             if let Some(func) = self.detect_function(line, line_number) {
                 coverage.functions.insert(func.name.clone(), func);
             }
         }
-        
+
         (output, coverage)
     }
 
@@ -277,9 +271,9 @@ const __cov__ = globalThis.{}['{}'];
     /// Check if a line contains executable code
     fn is_executable_line(&self, line: &str) -> bool {
         let trimmed = line.trim();
-        
+
         // Skip empty lines, comments, and structural-only lines
-        if trimmed.is_empty() 
+        if trimmed.is_empty()
             || trimmed.starts_with("//")
             || trimmed.starts_with("/*")
             || trimmed.starts_with("*")
@@ -294,7 +288,7 @@ const __cov__ = globalThis.{}['{}'];
         {
             return false;
         }
-        
+
         true
     }
 
@@ -302,7 +296,7 @@ const __cov__ = globalThis.{}['{}'];
     fn instrument_statement(&self, line: &str, line_number: u32) -> String {
         let trimmed = line.trim();
         let indent = &line[..line.len() - trimmed.len()];
-        
+
         // Insert statement counter before the statement
         format!(
             "{}__cov__.statements[{}] = (__cov__.statements[{}] || 0) + 1; {}",
@@ -313,7 +307,7 @@ const __cov__ = globalThis.{}['{}'];
     /// Detect branch points in a line
     fn detect_branch(&mut self, line: &str, line_number: u32) -> Option<BranchCoverage> {
         let trimmed = line.trim();
-        
+
         let branch_type = if trimmed.starts_with("if ") || trimmed.starts_with("if(") {
             Some(BranchType::IfElse)
         } else if trimmed.contains(" ? ") && trimmed.contains(" : ") {
@@ -329,7 +323,7 @@ const __cov__ = globalThis.{}['{}'];
         } else {
             None
         };
-        
+
         branch_type.map(|bt| {
             let id = self.next_branch_id;
             self.next_branch_id += 1;
@@ -346,11 +340,10 @@ const __cov__ = globalThis.{}['{}'];
     /// Detect function declarations
     fn detect_function(&self, line: &str, line_number: u32) -> Option<FunctionCoverage> {
         let trimmed = line.trim();
-        
+
         // Match function declarations
-        if trimmed.starts_with("function ") {
+        if let Some(after_function) = trimmed.strip_prefix("function ") {
             // Extract function name
-            let after_function = &trimmed[9..];
             if let Some(paren_pos) = after_function.find('(') {
                 let name = after_function[..paren_pos].trim().to_string();
                 if !name.is_empty() {
@@ -363,10 +356,12 @@ const __cov__ = globalThis.{}['{}'];
                 }
             }
         }
-        
+
         // Match arrow functions assigned to variables
-        if (trimmed.starts_with("const ") || trimmed.starts_with("let ") || trimmed.starts_with("var "))
-            && trimmed.contains(" = ") 
+        if (trimmed.starts_with("const ")
+            || trimmed.starts_with("let ")
+            || trimmed.starts_with("var "))
+            && trimmed.contains(" = ")
             && (trimmed.contains("=>") || trimmed.contains("function"))
         {
             let parts: Vec<&str> = trimmed.splitn(2, ' ').collect();
@@ -383,17 +378,19 @@ const __cov__ = globalThis.{}['{}'];
                 }
             }
         }
-        
+
         // Match method definitions
-        if trimmed.contains("(") && trimmed.contains(")") && trimmed.contains("{") 
-            && !trimmed.starts_with("if") && !trimmed.starts_with("while") 
-            && !trimmed.starts_with("for") && !trimmed.starts_with("switch")
+        if trimmed.contains("(")
+            && trimmed.contains(")")
+            && trimmed.contains("{")
+            && !trimmed.starts_with("if")
+            && !trimmed.starts_with("while")
+            && !trimmed.starts_with("for")
+            && !trimmed.starts_with("switch")
         {
             if let Some(paren_pos) = trimmed.find('(') {
                 let before_paren = &trimmed[..paren_pos];
-                let name = before_paren.split_whitespace().last()
-                    .unwrap_or("")
-                    .to_string();
+                let name = before_paren.split_whitespace().last().unwrap_or("").to_string();
                 if !name.is_empty() && name != "function" {
                     return Some(FunctionCoverage {
                         name,
@@ -404,7 +401,7 @@ const __cov__ = globalThis.{}['{}'];
                 }
             }
         }
-        
+
         None
     }
 }
@@ -414,7 +411,6 @@ impl Default for CodeInstrumenter {
         Self::new()
     }
 }
-
 
 /// Runtime coverage collector that aggregates coverage data during test execution
 #[derive(Debug, Default)]
@@ -490,7 +486,7 @@ impl CoverageCollector {
                         coverage.statements.insert(line, stmt);
                     }
                 }
-                
+
                 // Merge branch hits
                 for (id, branch) in other_coverage.branches {
                     if let Some(existing) = coverage.branches.get_mut(&id) {
@@ -500,7 +496,7 @@ impl CoverageCollector {
                         coverage.branches.insert(id, branch);
                     }
                 }
-                
+
                 // Merge function hits
                 for (name, func) in other_coverage.functions {
                     if let Some(existing) = coverage.functions.get_mut(&name) {
@@ -524,7 +520,7 @@ impl CoverageCollector {
     pub fn total_statement_coverage(&self) -> f64 {
         let mut total_executable = 0;
         let mut total_covered = 0;
-        
+
         for coverage in self.files.values() {
             for stmt in coverage.statements.values() {
                 if stmt.is_executable {
@@ -535,7 +531,7 @@ impl CoverageCollector {
                 }
             }
         }
-        
+
         if total_executable == 0 {
             return 100.0;
         }
@@ -546,7 +542,7 @@ impl CoverageCollector {
     pub fn total_branch_coverage(&self) -> f64 {
         let mut total_branches = 0;
         let mut fully_covered = 0;
-        
+
         for coverage in self.files.values() {
             for branch in coverage.branches.values() {
                 total_branches += 1;
@@ -555,7 +551,7 @@ impl CoverageCollector {
                 }
             }
         }
-        
+
         if total_branches == 0 {
             return 100.0;
         }
@@ -566,7 +562,7 @@ impl CoverageCollector {
     pub fn total_function_coverage(&self) -> f64 {
         let mut total_functions = 0;
         let mut covered = 0;
-        
+
         for coverage in self.files.values() {
             for func in coverage.functions.values() {
                 total_functions += 1;
@@ -575,7 +571,7 @@ impl CoverageCollector {
                 }
             }
         }
-        
+
         if total_functions == 0 {
             return 100.0;
         }
@@ -616,7 +612,9 @@ pub struct FileCoverageSummary {
 impl CoverageCollector {
     /// Generate a coverage summary
     pub fn summary(&self) -> CoverageSummary {
-        let files: Vec<FileCoverageSummary> = self.files.values()
+        let files: Vec<FileCoverageSummary> = self
+            .files
+            .values()
             .map(|f| FileCoverageSummary {
                 path: f.path.display().to_string(),
                 statements: f.statement_coverage_percent(),
@@ -625,7 +623,7 @@ impl CoverageCollector {
                 uncovered_lines: f.uncovered_lines(),
             })
             .collect();
-        
+
         CoverageSummary {
             statements: self.total_statement_coverage(),
             branches: self.total_branch_coverage(),
@@ -635,7 +633,6 @@ impl CoverageCollector {
         }
     }
 }
-
 
 /// Coverage report generator
 pub struct CoverageReporter {
@@ -650,11 +647,11 @@ impl CoverageReporter {
     /// Generate LCOV format report
     pub fn generate_lcov(&self) -> String {
         let mut output = String::new();
-        
+
         for coverage in self.collector.files.values() {
             // Source file
             output.push_str(&format!("SF:{}\n", coverage.path.display()));
-            
+
             // Functions
             for (name, func) in &coverage.functions {
                 output.push_str(&format!("FN:{},{}\n", func.start_line, name));
@@ -663,18 +660,22 @@ impl CoverageReporter {
             output.push_str(&format!("FNF:{}\n", coverage.functions.len()));
             let fnh = coverage.functions.values().filter(|f| f.hit_count > 0).count();
             output.push_str(&format!("FNH:{}\n", fnh));
-            
+
             // Branches
             for (id, branch) in &coverage.branches {
                 output.push_str(&format!("BRDA:{},{},0,{}\n", branch.line, id, branch.true_count));
                 output.push_str(&format!("BRDA:{},{},1,{}\n", branch.line, id, branch.false_count));
             }
             output.push_str(&format!("BRF:{}\n", coverage.branches.len() * 2));
-            let brh = coverage.branches.values()
-                .map(|b| (if b.true_count > 0 { 1 } else { 0 }) + (if b.false_count > 0 { 1 } else { 0 }))
+            let brh = coverage
+                .branches
+                .values()
+                .map(|b| {
+                    (if b.true_count > 0 { 1 } else { 0 }) + (if b.false_count > 0 { 1 } else { 0 })
+                })
                 .sum::<usize>();
             output.push_str(&format!("BRH:{}\n", brh));
-            
+
             // Lines
             for (line, stmt) in &coverage.statements {
                 if stmt.is_executable {
@@ -682,13 +683,17 @@ impl CoverageReporter {
                 }
             }
             let lf = coverage.statements.values().filter(|s| s.is_executable).count();
-            let lh = coverage.statements.values().filter(|s| s.is_executable && s.hit_count > 0).count();
+            let lh = coverage
+                .statements
+                .values()
+                .filter(|s| s.is_executable && s.hit_count > 0)
+                .count();
             output.push_str(&format!("LF:{}\n", lf));
             output.push_str(&format!("LH:{}\n", lh));
-            
+
             output.push_str("end_of_record\n");
         }
-        
+
         output
     }
 
@@ -701,7 +706,7 @@ impl CoverageReporter {
     /// Generate HTML format report
     pub fn generate_html(&self) -> String {
         let summary = self.collector.summary();
-        
+
         let mut html = String::new();
         html.push_str("<!DOCTYPE html>\n<html>\n<head>\n");
         html.push_str("<title>Coverage Report</title>\n");
@@ -720,48 +725,55 @@ impl CoverageReporter {
         html.push_str("th { background: #333; color: white; padding: 12px; text-align: left; }\n");
         html.push_str("td { padding: 12px; border-bottom: 1px solid #eee; }\n");
         html.push_str("tr:hover { background: #f9f9f9; }\n");
-        html.push_str(".bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }\n");
+        html.push_str(
+            ".bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }\n",
+        );
         html.push_str(".bar-fill { height: 100%; transition: width 0.3s; }\n");
         html.push_str("</style>\n</head>\n<body>\n");
         html.push_str("<div class=\"container\">\n");
         html.push_str("<h1>📊 Coverage Report</h1>\n");
-        
+
         // Summary metrics
         html.push_str("<div class=\"summary\">\n");
         html.push_str(&format_metric("Statements", summary.statements));
         html.push_str(&format_metric("Branches", summary.branches));
         html.push_str(&format_metric("Functions", summary.functions));
         html.push_str("</div>\n");
-        
+
         // File table
         html.push_str("<table>\n");
         html.push_str("<tr><th>File</th><th>Statements</th><th>Branches</th><th>Functions</th><th>Uncovered Lines</th></tr>\n");
-        
+
         for file in &summary.files {
             let stmt_class = coverage_class(file.statements);
             let branch_class = coverage_class(file.branches);
             let func_class = coverage_class(file.functions);
-            
+
             let uncovered = if file.uncovered_lines.is_empty() {
                 "—".to_string()
             } else {
-                file.uncovered_lines.iter()
+                file.uncovered_lines
+                    .iter()
                     .take(10)
                     .map(|l| l.to_string())
                     .collect::<Vec<_>>()
                     .join(", ")
-                    + if file.uncovered_lines.len() > 10 { "..." } else { "" }
+                    + if file.uncovered_lines.len() > 10 {
+                        "..."
+                    } else {
+                        ""
+                    }
             };
-            
+
             html.push_str(&format!(
                 "<tr><td>{}</td><td class=\"{}\">{:.1}%</td><td class=\"{}\">{:.1}%</td><td class=\"{}\">{:.1}%</td><td>{}</td></tr>\n",
                 file.path, stmt_class, file.statements, branch_class, file.branches, func_class, file.functions, uncovered
             ));
         }
-        
+
         html.push_str("</table>\n");
         html.push_str("</div>\n</body>\n</html>");
-        
+
         html
     }
 }
@@ -809,7 +821,7 @@ impl CoverageThresholds {
     /// Check if coverage meets thresholds
     pub fn check(&self, summary: &CoverageSummary) -> ThresholdResult {
         let mut failures = Vec::new();
-        
+
         if summary.statements < self.statements {
             failures.push(ThresholdFailure {
                 metric: "statements".to_string(),
@@ -817,7 +829,7 @@ impl CoverageThresholds {
                 actual: summary.statements,
             });
         }
-        
+
         if summary.branches < self.branches {
             failures.push(ThresholdFailure {
                 metric: "branches".to_string(),
@@ -825,7 +837,7 @@ impl CoverageThresholds {
                 actual: summary.branches,
             });
         }
-        
+
         if summary.functions < self.functions {
             failures.push(ThresholdFailure {
                 metric: "functions".to_string(),
@@ -833,7 +845,7 @@ impl CoverageThresholds {
                 actual: summary.functions,
             });
         }
-        
+
         ThresholdResult { failures }
     }
 }
@@ -868,7 +880,6 @@ impl std::fmt::Display for ThresholdFailure {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -876,28 +887,34 @@ mod tests {
     #[test]
     fn test_file_coverage_basic() {
         let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-        
+
         // Add some statements
-        coverage.statements.insert(1, StatementCoverage {
-            line: 1,
-            column: 0,
-            hit_count: 0,
-            is_executable: true,
-        });
-        coverage.statements.insert(2, StatementCoverage {
-            line: 2,
-            column: 0,
-            hit_count: 0,
-            is_executable: true,
-        });
-        
+        coverage.statements.insert(
+            1,
+            StatementCoverage {
+                line: 1,
+                column: 0,
+                hit_count: 0,
+                is_executable: true,
+            },
+        );
+        coverage.statements.insert(
+            2,
+            StatementCoverage {
+                line: 2,
+                column: 0,
+                hit_count: 0,
+                is_executable: true,
+            },
+        );
+
         // Initially 0% coverage
         assert_eq!(coverage.statement_coverage_percent(), 0.0);
-        
+
         // Hit one statement
         coverage.hit_statement(1);
         assert_eq!(coverage.statement_coverage_percent(), 50.0);
-        
+
         // Hit both
         coverage.hit_statement(2);
         assert_eq!(coverage.statement_coverage_percent(), 100.0);
@@ -906,22 +923,25 @@ mod tests {
     #[test]
     fn test_branch_coverage() {
         let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-        
-        coverage.branches.insert(0, BranchCoverage {
-            id: 0,
-            line: 5,
-            branch_type: BranchType::IfElse,
-            true_count: 0,
-            false_count: 0,
-        });
-        
+
+        coverage.branches.insert(
+            0,
+            BranchCoverage {
+                id: 0,
+                line: 5,
+                branch_type: BranchType::IfElse,
+                true_count: 0,
+                false_count: 0,
+            },
+        );
+
         // Initially 0% (neither branch taken)
         assert_eq!(coverage.branch_coverage_percent(), 0.0);
-        
+
         // Take true branch only - still 0% (need both)
         coverage.hit_branch(0, true);
         assert_eq!(coverage.branch_coverage_percent(), 0.0);
-        
+
         // Take false branch too - now 100%
         coverage.hit_branch(0, false);
         assert_eq!(coverage.branch_coverage_percent(), 100.0);
@@ -930,25 +950,31 @@ mod tests {
     #[test]
     fn test_function_coverage() {
         let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-        
-        coverage.functions.insert("foo".to_string(), FunctionCoverage {
-            name: "foo".to_string(),
-            start_line: 1,
-            end_line: 5,
-            hit_count: 0,
-        });
-        coverage.functions.insert("bar".to_string(), FunctionCoverage {
-            name: "bar".to_string(),
-            start_line: 7,
-            end_line: 10,
-            hit_count: 0,
-        });
-        
+
+        coverage.functions.insert(
+            "foo".to_string(),
+            FunctionCoverage {
+                name: "foo".to_string(),
+                start_line: 1,
+                end_line: 5,
+                hit_count: 0,
+            },
+        );
+        coverage.functions.insert(
+            "bar".to_string(),
+            FunctionCoverage {
+                name: "bar".to_string(),
+                start_line: 7,
+                end_line: 10,
+                hit_count: 0,
+            },
+        );
+
         assert_eq!(coverage.function_coverage_percent(), 0.0);
-        
+
         coverage.hit_function("foo");
         assert_eq!(coverage.function_coverage_percent(), 50.0);
-        
+
         coverage.hit_function("bar");
         assert_eq!(coverage.function_coverage_percent(), 100.0);
     }
@@ -956,7 +982,7 @@ mod tests {
     #[test]
     fn test_code_instrumenter() {
         let mut instrumenter = CodeInstrumenter::new();
-        
+
         let source = r#"function add(a, b) {
     return a + b;
 }
@@ -964,15 +990,15 @@ mod tests {
 const result = add(1, 2);
 console.log(result);
 "#;
-        
+
         let (instrumented, coverage) = instrumenter.instrument(source, Path::new("test.js"));
-        
+
         // Should have detected the function
         assert!(coverage.functions.contains_key("add"));
-        
+
         // Should have executable statements
         assert!(!coverage.statements.is_empty());
-        
+
         // Instrumented code should contain coverage tracking
         assert!(instrumented.contains("__cov__"));
     }
@@ -981,27 +1007,33 @@ console.log(result);
     fn test_coverage_collector_merge() {
         let mut collector1 = CoverageCollector::new();
         let mut collector2 = CoverageCollector::new();
-        
+
         let mut cov1 = FileCoverage::new(PathBuf::from("test.js"));
-        cov1.statements.insert(1, StatementCoverage {
-            line: 1,
-            column: 0,
-            hit_count: 5,
-            is_executable: true,
-        });
+        cov1.statements.insert(
+            1,
+            StatementCoverage {
+                line: 1,
+                column: 0,
+                hit_count: 5,
+                is_executable: true,
+            },
+        );
         collector1.register_file(cov1);
-        
+
         let mut cov2 = FileCoverage::new(PathBuf::from("test.js"));
-        cov2.statements.insert(1, StatementCoverage {
-            line: 1,
-            column: 0,
-            hit_count: 3,
-            is_executable: true,
-        });
+        cov2.statements.insert(
+            1,
+            StatementCoverage {
+                line: 1,
+                column: 0,
+                hit_count: 3,
+                is_executable: true,
+            },
+        );
         collector2.register_file(cov2);
-        
+
         collector1.merge(collector2);
-        
+
         // Hit counts should be merged
         let merged = collector1.files.get(&PathBuf::from("test.js")).unwrap();
         assert_eq!(merged.statements.get(&1).unwrap().hit_count, 8);
@@ -1014,7 +1046,7 @@ console.log(result);
             branches: 70.0,
             functions: 90.0,
         };
-        
+
         let summary = CoverageSummary {
             statements: 85.0,
             branches: 65.0, // Below threshold
@@ -1022,7 +1054,7 @@ console.log(result);
             file_count: 1,
             files: vec![],
         };
-        
+
         let result = thresholds.check(&summary);
         assert!(!result.passed());
         assert_eq!(result.failures.len(), 1);
@@ -1032,25 +1064,31 @@ console.log(result);
     #[test]
     fn test_lcov_generation() {
         let mut collector = CoverageCollector::new();
-        
+
         let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-        coverage.statements.insert(1, StatementCoverage {
-            line: 1,
-            column: 0,
-            hit_count: 1,
-            is_executable: true,
-        });
-        coverage.functions.insert("test".to_string(), FunctionCoverage {
-            name: "test".to_string(),
-            start_line: 1,
-            end_line: 5,
-            hit_count: 1,
-        });
+        coverage.statements.insert(
+            1,
+            StatementCoverage {
+                line: 1,
+                column: 0,
+                hit_count: 1,
+                is_executable: true,
+            },
+        );
+        coverage.functions.insert(
+            "test".to_string(),
+            FunctionCoverage {
+                name: "test".to_string(),
+                start_line: 1,
+                end_line: 5,
+                hit_count: 1,
+            },
+        );
         collector.register_file(coverage);
-        
+
         let reporter = CoverageReporter::new(collector);
         let lcov = reporter.generate_lcov();
-        
+
         assert!(lcov.contains("SF:test.js"));
         assert!(lcov.contains("FN:1,test"));
         assert!(lcov.contains("DA:1,1"));
@@ -1065,36 +1103,39 @@ mod property_tests {
 
     /// Generate arbitrary statement coverage
     fn arb_statement_coverage() -> impl Strategy<Value = StatementCoverage> {
-        (1u32..1000, 0u32..100, 0u32..1000, any::<bool>())
-            .prop_map(|(line, column, hit_count, is_executable)| StatementCoverage {
+        (1u32..1000, 0u32..100, 0u32..1000, any::<bool>()).prop_map(
+            |(line, column, hit_count, is_executable)| StatementCoverage {
                 line,
                 column,
                 hit_count,
                 is_executable,
-            })
+            },
+        )
     }
 
     /// Generate arbitrary branch coverage
     fn arb_branch_coverage() -> impl Strategy<Value = BranchCoverage> {
-        (0u32..100, 1u32..1000, 0u32..1000, 0u32..1000)
-            .prop_map(|(id, line, true_count, false_count)| BranchCoverage {
+        (0u32..100, 1u32..1000, 0u32..1000, 0u32..1000).prop_map(
+            |(id, line, true_count, false_count)| BranchCoverage {
                 id,
                 line,
                 branch_type: BranchType::IfElse,
                 true_count,
                 false_count,
-            })
+            },
+        )
     }
 
     /// Generate arbitrary function coverage
     fn arb_function_coverage() -> impl Strategy<Value = FunctionCoverage> {
-        ("[a-zA-Z_][a-zA-Z0-9_]{0,20}", 1u32..500, 0u32..1000)
-            .prop_map(|(name, start_line, hit_count)| FunctionCoverage {
+        ("[a-zA-Z_][a-zA-Z0-9_]{0,20}", 1u32..500, 0u32..1000).prop_map(
+            |(name, start_line, hit_count)| FunctionCoverage {
                 name,
                 start_line,
                 end_line: start_line + 10,
                 hit_count,
-            })
+            },
+        )
     }
 
     proptest! {
@@ -1106,22 +1147,22 @@ mod property_tests {
             statements in prop::collection::vec(arb_statement_coverage(), 1..50)
         ) {
             let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-            
+
             for (i, stmt) in statements.iter().enumerate() {
                 coverage.statements.insert(i as u32, stmt.clone());
             }
-            
+
             let executable_count = statements.iter().filter(|s| s.is_executable).count();
             let covered_count = statements.iter().filter(|s| s.is_executable && s.hit_count > 0).count();
-            
+
             let expected = if executable_count == 0 {
                 100.0
             } else {
                 (covered_count as f64 / executable_count as f64) * 100.0
             };
-            
+
             let actual = coverage.statement_coverage_percent();
-            
+
             prop_assert!((actual - expected).abs() < 0.001,
                 "Expected {:.3}%, got {:.3}%", expected, actual);
         }
@@ -1133,25 +1174,25 @@ mod property_tests {
             branches in prop::collection::vec(arb_branch_coverage(), 1..20)
         ) {
             let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-            
+
             // Use unique IDs to avoid collisions
             for (i, mut branch) in branches.into_iter().enumerate() {
                 branch.id = i as u32;
                 coverage.branches.insert(branch.id, branch);
             }
-            
+
             let fully_covered = coverage.branches.values()
                 .filter(|b| b.true_count > 0 && b.false_count > 0)
                 .count();
-            
+
             let expected = if coverage.branches.is_empty() {
                 100.0
             } else {
                 (fully_covered as f64 / coverage.branches.len() as f64) * 100.0
             };
-            
+
             let actual = coverage.branch_coverage_percent();
-            
+
             prop_assert!((actual - expected).abs() < 0.001,
                 "Expected {:.3}%, got {:.3}%", expected, actual);
         }
@@ -1162,21 +1203,21 @@ mod property_tests {
             functions in prop::collection::vec(arb_function_coverage(), 1..20)
         ) {
             let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-            
+
             for func in &functions {
                 coverage.functions.insert(func.name.clone(), func.clone());
             }
-            
+
             let covered = functions.iter().filter(|f| f.hit_count > 0).count();
-            
+
             let expected = if functions.is_empty() {
                 100.0
             } else {
                 (covered as f64 / functions.len() as f64) * 100.0
             };
-            
+
             let actual = coverage.function_coverage_percent();
-            
+
             prop_assert!((actual - expected).abs() < 0.001,
                 "Expected {:.3}%, got {:.3}%", expected, actual);
         }
@@ -1190,7 +1231,7 @@ mod property_tests {
         ) {
             let mut collector1 = CoverageCollector::new();
             let mut collector2 = CoverageCollector::new();
-            
+
             let mut cov1 = FileCoverage::new(PathBuf::from("test.js"));
             cov1.statements.insert(1, StatementCoverage {
                 line: 1,
@@ -1199,7 +1240,7 @@ mod property_tests {
                 is_executable: true,
             });
             collector1.register_file(cov1);
-            
+
             let mut cov2 = FileCoverage::new(PathBuf::from("test.js"));
             cov2.statements.insert(1, StatementCoverage {
                 line: 1,
@@ -1208,12 +1249,12 @@ mod property_tests {
                 is_executable: true,
             });
             collector2.register_file(cov2);
-            
+
             collector1.merge(collector2);
-            
+
             let merged = collector1.files.get(&PathBuf::from("test.js")).unwrap();
             let merged_hits = merged.statements.get(&1).unwrap().hit_count;
-            
+
             prop_assert_eq!(merged_hits, hits1 + hits2);
         }
 
@@ -1229,7 +1270,7 @@ mod property_tests {
                 branches: 0.0,
                 functions: 0.0,
             };
-            
+
             let summary = CoverageSummary {
                 statements: actual,
                 branches: 100.0,
@@ -1237,11 +1278,11 @@ mod property_tests {
                 file_count: 1,
                 files: vec![],
             };
-            
+
             let result = thresholds.check(&summary);
-            
+
             if actual >= threshold {
-                prop_assert!(result.passed(), 
+                prop_assert!(result.passed(),
                     "Should pass: actual {:.1}% >= threshold {:.1}%", actual, threshold);
             } else {
                 prop_assert!(!result.passed(),
@@ -1256,20 +1297,20 @@ mod property_tests {
             statements in prop::collection::vec(arb_statement_coverage(), 1..50)
         ) {
             let mut coverage = FileCoverage::new(PathBuf::from("test.js"));
-            
+
             for (i, stmt) in statements.iter().enumerate() {
                 coverage.statements.insert(i as u32, stmt.clone());
             }
-            
+
             let uncovered = coverage.uncovered_lines();
-            
+
             // All uncovered lines should have hit_count == 0 and be executable
             for line in &uncovered {
                 let stmt = coverage.statements.get(line).unwrap();
                 prop_assert!(stmt.is_executable && stmt.hit_count == 0,
                     "Line {} should be uncovered", line);
             }
-            
+
             // All executable lines with hit_count == 0 should be in uncovered
             for (line, stmt) in &coverage.statements {
                 if stmt.is_executable && stmt.hit_count == 0 {

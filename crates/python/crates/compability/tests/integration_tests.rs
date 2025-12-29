@@ -3,18 +3,29 @@
 //! These tests verify the full integration of all modules working together.
 
 use dx_py_compability::{
-    // Runtime
-    RuntimeDetector, PythonRuntime, PythonVersion, InstallationSource, RuntimeCapabilities,
-    // Platform
-    Platform, PlatformDetector, Architecture, WheelTagGenerator,
-    // Markers
-    MarkerEnvironment, MarkerEvaluator,
-    // Venv
-    VenvBuilder, VenvOptions,
+    validate_config,
+    Architecture,
     // Config
-    DxPyConfig, validate_config,
+    DxPyConfig,
+    InstallationSource,
+    // Markers
+    MarkerEnvironment,
+    MarkerEvaluator,
+    // Platform
+    Platform,
+    PlatformDetector,
+    PythonRuntime,
+    PythonVersion,
+    RuntimeCapabilities,
+    // Runtime
+    RuntimeDetector,
     // Uv
-    UvConfig, UvConfigLoader,
+    UvConfig,
+    UvConfigLoader,
+    // Venv
+    VenvBuilder,
+    VenvOptions,
+    WheelTagGenerator,
 };
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -37,7 +48,7 @@ fn test_python_version_supported_range() {
         let version = PythonVersion::new(3, minor, 0);
         assert!(version.is_supported(), "Python 3.{} should be supported", minor);
     }
-    
+
     // Test unsupported versions
     assert!(!PythonVersion::new(2, 7, 0).is_supported());
     assert!(!PythonVersion::new(3, 7, 0).is_supported());
@@ -50,7 +61,7 @@ fn test_python_version_parsing() {
     assert_eq!(v.major, 3);
     assert_eq!(v.minor, 12);
     assert_eq!(v.patch, 0);
-    
+
     let v2 = PythonVersion::parse("3.13.0a1").unwrap();
     assert_eq!(v2.major, 3);
     assert_eq!(v2.minor, 13);
@@ -64,23 +75,23 @@ fn test_python_version_parsing() {
 #[test]
 fn test_platform_detection() {
     let platform = PlatformDetector::detect();
-    
+
     // Platform should have valid OS
     match platform.os {
-        dx_py_compability::Os::Linux | 
-        dx_py_compability::Os::Windows | 
-        dx_py_compability::Os::MacOs |
-        dx_py_compability::Os::FreeBsd |
-        dx_py_compability::Os::Other(_) => {}
+        dx_py_compability::Os::Linux
+        | dx_py_compability::Os::Windows
+        | dx_py_compability::Os::MacOs
+        | dx_py_compability::Os::FreeBsd
+        | dx_py_compability::Os::Other(_) => {}
     }
-    
+
     // Architecture should be detected
     match platform.arch {
-        Architecture::X86_64 |
-        Architecture::X86 |
-        Architecture::Aarch64 |
-        Architecture::Arm |
-        Architecture::Other(_) => {}
+        Architecture::X86_64
+        | Architecture::X86
+        | Architecture::Aarch64
+        | Architecture::Arm
+        | Architecture::Other(_) => {}
     }
 }
 
@@ -89,14 +100,13 @@ fn test_wheel_tag_generation() {
     let platform = Platform::default();
     let generator = WheelTagGenerator::with_version(platform, 3, 12);
     let tags = generator.generate_tags();
-    
+
     // Should generate at least some tags
     assert!(!tags.is_empty(), "Should generate wheel tags");
-    
+
     // Tags should be in priority order
     for window in tags.windows(2) {
-        assert!(window[0].priority <= window[1].priority,
-            "Tags should be in priority order");
+        assert!(window[0].priority <= window[1].priority, "Tags should be in priority order");
     }
 }
 
@@ -107,7 +117,7 @@ fn test_wheel_tag_generation() {
 #[test]
 fn test_marker_environment_creation() {
     let env = MarkerEnvironment::default();
-    
+
     // Should have valid values
     assert!(!env.python_version.is_empty());
     assert!(!env.sys_platform.is_empty());
@@ -120,9 +130,9 @@ fn test_marker_evaluation_basic() {
         sys_platform: "linux".to_string(),
         ..Default::default()
     };
-    
+
     let mut evaluator = MarkerEvaluator::new(env);
-    
+
     // Test basic comparisons
     assert!(evaluator.evaluate("python_version >= '3.8'").unwrap());
     assert!(evaluator.evaluate("sys_platform == 'linux'").unwrap());
@@ -136,15 +146,21 @@ fn test_marker_evaluation_complex() {
         sys_platform: "linux".to_string(),
         ..Default::default()
     };
-    
+
     let mut evaluator = MarkerEvaluator::new(env);
-    
+
     // Test AND
-    assert!(evaluator.evaluate("python_version >= '3.8' and sys_platform == 'linux'").unwrap());
-    assert!(!evaluator.evaluate("python_version >= '3.8' and sys_platform == 'win32'").unwrap());
-    
+    assert!(evaluator
+        .evaluate("python_version >= '3.8' and sys_platform == 'linux'")
+        .unwrap());
+    assert!(!evaluator
+        .evaluate("python_version >= '3.8' and sys_platform == 'win32'")
+        .unwrap());
+
     // Test OR
-    assert!(evaluator.evaluate("sys_platform == 'linux' or sys_platform == 'win32'").unwrap());
+    assert!(evaluator
+        .evaluate("sys_platform == 'linux' or sys_platform == 'win32'")
+        .unwrap());
 }
 
 // =============================================================================
@@ -158,7 +174,7 @@ fn test_venv_options_builder() {
         .copies(true)
         .clear(true)
         .with_pip(false);
-    
+
     assert!(options.system_site_packages);
     assert!(options.copies);
     assert!(options.clear);
@@ -169,7 +185,7 @@ fn test_venv_options_builder() {
 fn test_venv_creation_with_mock_python() {
     let temp_dir = TempDir::new().unwrap();
     let python_path = temp_dir.path().join("python");
-    
+
     // Create a mock Python executable
     #[cfg(unix)]
     {
@@ -181,7 +197,7 @@ fn test_venv_creation_with_mock_python() {
     {
         std::fs::write(&python_path, "").unwrap();
     }
-    
+
     let python = PythonRuntime {
         executable: python_path,
         version: PythonVersion::new(3, 12, 0),
@@ -189,18 +205,15 @@ fn test_venv_creation_with_mock_python() {
         source: InstallationSource::System,
         capabilities: RuntimeCapabilities::default(),
     };
-    
-    let options = VenvOptions::new()
-        .system_site_packages(false)
-        .copies(true)
-        .clear(true);
-    
+
+    let options = VenvOptions::new().system_site_packages(false).copies(true).clear(true);
+
     let venv_path = temp_dir.path().join("test_venv");
     let builder = VenvBuilder::new(python).with_options(options);
     let result = builder.build(&venv_path);
-    
+
     assert!(result.is_ok(), "Venv creation should succeed");
-    
+
     let venv = result.unwrap();
     assert!(venv.path.exists());
     assert!(venv.path.join("pyvenv.cfg").exists());
@@ -216,7 +229,7 @@ fn test_config_creation_and_validation() {
         .with_python_version(PythonVersion::new(3, 12, 0))
         .with_index_url("https://pypi.org/simple")
         .with_max_concurrent_downloads(10);
-    
+
     assert!(validate_config(&config).is_ok());
 }
 
@@ -230,10 +243,10 @@ fn test_config_round_trip() {
         max_concurrent_downloads: Some(10),
         uv_compat: None,
     };
-    
+
     let toml = config.to_toml().unwrap();
     let parsed = DxPyConfig::from_toml(&toml).unwrap();
-    
+
     assert_eq!(config, parsed);
 }
 
@@ -245,14 +258,14 @@ fn test_config_validation_errors() {
         ..Default::default()
     };
     assert!(validate_config(&config).is_err());
-    
+
     // Invalid max downloads
     let config = DxPyConfig {
         max_concurrent_downloads: Some(0),
         ..Default::default()
     };
     assert!(validate_config(&config).is_err());
-    
+
     // Unsupported Python version
     let config = DxPyConfig {
         python_version: Some(PythonVersion::new(2, 7, 0)),
@@ -278,7 +291,7 @@ fn test_uv_config_creation() {
         cache_dir: None,
         compile_bytecode: None,
     };
-    
+
     assert!(!config.is_empty());
 }
 
@@ -288,14 +301,14 @@ fn test_uv_config_merge_precedence() {
         index_url: Some("https://uv.pypi.org/simple".to_string()),
         ..Default::default()
     };
-    
+
     let dxpy_config = DxPyConfig {
         index_url: Some("https://dxpy.pypi.org/simple".to_string()),
         ..Default::default()
     };
-    
+
     let merged = UvConfigLoader::merge_with_dxpy(uv_config, &dxpy_config);
-    
+
     // dx-py should take precedence
     assert_eq!(merged.config.index_url, Some("https://dxpy.pypi.org/simple".to_string()));
     // Should have a warning about the override
@@ -313,27 +326,27 @@ fn test_full_integration_flow() {
         .with_python_version(PythonVersion::new(3, 12, 0))
         .with_index_url("https://pypi.org/simple")
         .with_max_concurrent_downloads(10);
-    
+
     // 2. Validate the configuration
     assert!(validate_config(&config).is_ok());
-    
+
     // 3. Serialize and deserialize
     let toml = config.to_toml().unwrap();
     let parsed = DxPyConfig::from_toml(&toml).unwrap();
     assert_eq!(config, parsed);
-    
+
     // 4. Detect platform
     let platform = PlatformDetector::detect();
-    
+
     // 5. Generate wheel tags
     let generator = WheelTagGenerator::with_version(platform, 3, 12);
     let tags = generator.generate_tags();
     assert!(!tags.is_empty());
-    
+
     // 6. Create marker environment
     let env = MarkerEnvironment::default();
     let mut evaluator = MarkerEvaluator::new(env);
-    
+
     // 7. Evaluate markers
     let result = evaluator.evaluate("python_version >= '3.8'");
     assert!(result.is_ok());

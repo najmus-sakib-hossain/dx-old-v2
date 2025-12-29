@@ -79,8 +79,7 @@ impl WheelFile {
             }
 
             let mut content = Vec::new();
-            file.read_to_end(&mut content)
-                .map_err(|e| Error::Cache(e.to_string()))?;
+            file.read_to_end(&mut content).map_err(|e| Error::Cache(e.to_string()))?;
 
             let is_python = name.ends_with(".py");
 

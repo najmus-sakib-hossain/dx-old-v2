@@ -18,7 +18,7 @@ pub mod error;
 pub mod npmrc;
 
 pub use error::{Error, Result};
-pub use npmrc::{NpmrcConfig, AuthToken};
+pub use npmrc::{AuthToken, NpmrcConfig};
 
 /// npm registry client
 #[derive(Clone)]
@@ -168,16 +168,13 @@ impl NpmClient {
         let url = format!("{}/{}", registry, name);
 
         let mut request = self.client.get(&url);
-        
+
         // Add authentication if available
         if let Some(auth_header) = self.config.get_auth_header(registry) {
             request = request.header("Authorization", auth_header);
         }
 
-        let response = request
-            .send()
-            .await
-            .map_err(|e| Error::NetworkError(e.to_string()))?;
+        let response = request.send().await.map_err(|e| Error::NetworkError(e.to_string()))?;
 
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(Error::AuthenticationRequired);
@@ -210,19 +207,15 @@ impl NpmClient {
         let registry = self.config.get_registry_for_package(name);
         let url = format!("{}/{}", registry, name);
 
-        let mut request = self.client
-            .get(&url)
-            .header("Accept", "application/vnd.npm.install-v1+json");
-        
+        let mut request =
+            self.client.get(&url).header("Accept", "application/vnd.npm.install-v1+json");
+
         // Add authentication if available
         if let Some(auth_header) = self.config.get_auth_header(registry) {
             request = request.header("Authorization", auth_header);
         }
 
-        let response = request
-            .send()
-            .await
-            .map_err(|e| Error::NetworkError(e.to_string()))?;
+        let response = request.send().await.map_err(|e| Error::NetworkError(e.to_string()))?;
 
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(Error::AuthenticationRequired);
@@ -282,7 +275,7 @@ impl NpmClient {
     /// Download tarball from npm CDN
     pub async fn download_tarball(&self, url: &str) -> Result<Vec<u8>> {
         let mut request = self.client.get(url);
-        
+
         // Add authentication if the URL matches a configured registry
         // Extract host from URL to check for auth
         if let Ok(parsed_url) = url::Url::parse(url) {
@@ -294,10 +287,7 @@ impl NpmClient {
             }
         }
 
-        let response = request
-            .send()
-            .await
-            .map_err(|e| Error::NetworkError(e.to_string()))?;
+        let response = request.send().await.map_err(|e| Error::NetworkError(e.to_string()))?;
 
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(Error::AuthenticationRequired);

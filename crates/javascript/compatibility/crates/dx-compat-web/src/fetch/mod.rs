@@ -18,24 +18,17 @@ impl Headers {
 
     /// Get header value.
     pub fn get(&self, name: &str) -> Option<&str> {
-        self.inner
-            .get(&name.to_lowercase())
-            .and_then(|v| v.first())
-            .map(|s| s.as_str())
+        self.inner.get(&name.to_lowercase()).and_then(|v| v.first()).map(|s| s.as_str())
     }
 
     /// Set header value.
     pub fn set(&mut self, name: &str, value: &str) {
-        self.inner
-            .insert(name.to_lowercase(), vec![value.to_string()]);
+        self.inner.insert(name.to_lowercase(), vec![value.to_string()]);
     }
 
     /// Append header value.
     pub fn append(&mut self, name: &str, value: &str) {
-        self.inner
-            .entry(name.to_lowercase())
-            .or_default()
-            .push(value.to_string());
+        self.inner.entry(name.to_lowercase()).or_default().push(value.to_string());
     }
 
     /// Delete header.
@@ -102,14 +95,12 @@ pub struct Response {
 impl Response {
     /// Get body as text.
     pub async fn text(&self) -> WebResult<String> {
-        String::from_utf8(self.body.clone())
-            .map_err(|e| WebError::Fetch(e.to_string()))
+        String::from_utf8(self.body.clone()).map_err(|e| WebError::Fetch(e.to_string()))
     }
 
     /// Parse body as JSON.
     pub async fn json<T: serde::de::DeserializeOwned>(&self) -> WebResult<T> {
-        serde_json::from_slice(&self.body)
-            .map_err(|e| WebError::Fetch(e.to_string()))
+        serde_json::from_slice(&self.body).map_err(|e| WebError::Fetch(e.to_string()))
     }
 
     /// Get body as bytes.
@@ -126,11 +117,7 @@ impl Response {
 /// Global fetch function.
 pub async fn fetch(url: &str, _init: Option<RequestInit>) -> WebResult<Response> {
     let client = reqwest::Client::new();
-    let response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| WebError::Network(e.to_string()))?;
+    let response = client.get(url).send().await.map_err(|e| WebError::Network(e.to_string()))?;
 
     let status = response.status();
     let mut headers = Headers::new();
@@ -140,11 +127,7 @@ pub async fn fetch(url: &str, _init: Option<RequestInit>) -> WebResult<Response>
         }
     }
 
-    let body = response
-        .bytes()
-        .await
-        .map_err(|e| WebError::Network(e.to_string()))?
-        .to_vec();
+    let body = response.bytes().await.map_err(|e| WebError::Network(e.to_string()))?.to_vec();
 
     Ok(Response {
         status: StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::OK),

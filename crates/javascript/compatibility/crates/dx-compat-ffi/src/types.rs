@@ -249,7 +249,8 @@ impl StructLayoutBuilder {
     /// Build the struct layout.
     pub fn build(self) -> StructLayout {
         // Add trailing padding for alignment
-        let padding = (self.max_alignment - (self.current_offset % self.max_alignment)) % self.max_alignment;
+        let padding =
+            (self.max_alignment - (self.current_offset % self.max_alignment)) % self.max_alignment;
         let size = self.current_offset + padding;
 
         StructLayout {

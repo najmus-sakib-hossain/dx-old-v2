@@ -7,7 +7,7 @@
 //! - Delta updates
 
 use bytemuck::{Pod, Zeroable};
-use dx_pkg_core::{Result, error::Error, hash::ContentHash, version::Version};
+use dx_pkg_core::{error::Error, hash::ContentHash, version::Version, Result};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
@@ -174,9 +174,8 @@ impl DxrpClient {
 
         let delta_type = payload[0];
         let _reserved = &payload[1..8];
-        let original_size = u64::from_le_bytes(
-            payload[8..16].try_into().map_err(|_| Error::CorruptedData)?
-        );
+        let original_size =
+            u64::from_le_bytes(payload[8..16].try_into().map_err(|_| Error::CorruptedData)?);
 
         let delta_data = payload[16..].to_vec();
 
@@ -219,7 +218,6 @@ impl DeltaType {
 }
 
 impl DxrpClient {
-
     async fn send_request(&self, request: &DxrpRequest) -> Result<DxrpResponse> {
         let addr = format!("{}:{}", self.host, self.port);
         let mut stream = TcpStream::connect_timeout(
@@ -271,26 +269,16 @@ impl DxrpClient {
         }
 
         let version = dx_pkg_core::version::decode_version(u64::from_le_bytes(
-            payload[0..8]
-                .try_into()
-                .map_err(|_| Error::CorruptedData)?,
+            payload[0..8].try_into().map_err(|_| Error::CorruptedData)?,
         ));
 
-        let content_hash = u128::from_le_bytes(
-            payload[8..24]
-                .try_into()
-                .map_err(|_| Error::CorruptedData)?,
-        );
-        let size = u64::from_le_bytes(
-            payload[24..32]
-                .try_into()
-                .map_err(|_| Error::CorruptedData)?,
-        );
-        let url_len = u16::from_le_bytes(
-            payload[32..34]
-                .try_into()
-                .map_err(|_| Error::CorruptedData)?,
-        ) as usize;
+        let content_hash =
+            u128::from_le_bytes(payload[8..24].try_into().map_err(|_| Error::CorruptedData)?);
+        let size =
+            u64::from_le_bytes(payload[24..32].try_into().map_err(|_| Error::CorruptedData)?);
+        let url_len =
+            u16::from_le_bytes(payload[32..34].try_into().map_err(|_| Error::CorruptedData)?)
+                as usize;
 
         if payload.len() < 34 + url_len {
             return Err(Error::CorruptedData);

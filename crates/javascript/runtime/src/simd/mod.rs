@@ -6,7 +6,7 @@
 
 pub mod console;
 
-pub use console::{BatchConsole, console_flush, console_log_number};
+pub use console::{console_flush, console_log_number, BatchConsole};
 
 use crate::error::{DxError, DxResult};
 
@@ -100,8 +100,7 @@ impl SimdF32x8 {
     pub fn load(slice: &[f32]) -> Self {
         debug_assert!(slice.len() >= 8);
         Self([
-            slice[0], slice[1], slice[2], slice[3],
-            slice[4], slice[5], slice[6], slice[7],
+            slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
         ])
     }
 
@@ -112,19 +111,27 @@ impl SimdF32x8 {
 
     pub fn add(&self, other: &Self) -> Self {
         Self([
-            self.0[0] + other.0[0], self.0[1] + other.0[1],
-            self.0[2] + other.0[2], self.0[3] + other.0[3],
-            self.0[4] + other.0[4], self.0[5] + other.0[5],
-            self.0[6] + other.0[6], self.0[7] + other.0[7],
+            self.0[0] + other.0[0],
+            self.0[1] + other.0[1],
+            self.0[2] + other.0[2],
+            self.0[3] + other.0[3],
+            self.0[4] + other.0[4],
+            self.0[5] + other.0[5],
+            self.0[6] + other.0[6],
+            self.0[7] + other.0[7],
         ])
     }
 
     pub fn mul(&self, other: &Self) -> Self {
         Self([
-            self.0[0] * other.0[0], self.0[1] * other.0[1],
-            self.0[2] * other.0[2], self.0[3] * other.0[3],
-            self.0[4] * other.0[4], self.0[5] * other.0[5],
-            self.0[6] * other.0[6], self.0[7] * other.0[7],
+            self.0[0] * other.0[0],
+            self.0[1] * other.0[1],
+            self.0[2] * other.0[2],
+            self.0[3] * other.0[3],
+            self.0[4] * other.0[4],
+            self.0[5] * other.0[5],
+            self.0[6] * other.0[6],
+            self.0[7] * other.0[7],
         ])
     }
 
@@ -174,15 +181,19 @@ impl SimdF64x4 {
 
     pub fn add(&self, other: &Self) -> Self {
         Self([
-            self.0[0] + other.0[0], self.0[1] + other.0[1],
-            self.0[2] + other.0[2], self.0[3] + other.0[3],
+            self.0[0] + other.0[0],
+            self.0[1] + other.0[1],
+            self.0[2] + other.0[2],
+            self.0[3] + other.0[3],
         ])
     }
 
     pub fn mul(&self, other: &Self) -> Self {
         Self([
-            self.0[0] * other.0[0], self.0[1] * other.0[1],
-            self.0[2] * other.0[2], self.0[3] * other.0[3],
+            self.0[0] * other.0[0],
+            self.0[1] * other.0[1],
+            self.0[2] * other.0[2],
+            self.0[3] * other.0[3],
         ])
     }
 
@@ -227,8 +238,7 @@ impl SimdI32x8 {
     pub fn load(slice: &[i32]) -> Self {
         debug_assert!(slice.len() >= 8);
         Self([
-            slice[0], slice[1], slice[2], slice[3],
-            slice[4], slice[5], slice[6], slice[7],
+            slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
         ])
     }
 
@@ -239,10 +249,14 @@ impl SimdI32x8 {
 
     pub fn add(&self, other: &Self) -> Self {
         Self([
-            self.0[0].wrapping_add(other.0[0]), self.0[1].wrapping_add(other.0[1]),
-            self.0[2].wrapping_add(other.0[2]), self.0[3].wrapping_add(other.0[3]),
-            self.0[4].wrapping_add(other.0[4]), self.0[5].wrapping_add(other.0[5]),
-            self.0[6].wrapping_add(other.0[6]), self.0[7].wrapping_add(other.0[7]),
+            self.0[0].wrapping_add(other.0[0]),
+            self.0[1].wrapping_add(other.0[1]),
+            self.0[2].wrapping_add(other.0[2]),
+            self.0[3].wrapping_add(other.0[3]),
+            self.0[4].wrapping_add(other.0[4]),
+            self.0[5].wrapping_add(other.0[5]),
+            self.0[6].wrapping_add(other.0[6]),
+            self.0[7].wrapping_add(other.0[7]),
         ])
     }
 }

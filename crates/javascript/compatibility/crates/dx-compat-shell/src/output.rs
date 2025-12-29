@@ -23,17 +23,12 @@ impl ShellOutput {
 
     /// Parse stdout as JSON.
     pub fn json<T: DeserializeOwned>(&self) -> ShellResult<T> {
-        serde_json::from_slice(&self.stdout)
-            .map_err(|e| ShellError::ExecutionFailed(e.to_string()))
+        serde_json::from_slice(&self.stdout).map_err(|e| ShellError::ExecutionFailed(e.to_string()))
     }
 
     /// Get stdout as lines.
     pub fn lines(&self) -> Vec<String> {
-        self.text()
-            .unwrap_or_default()
-            .lines()
-            .map(String::from)
-            .collect()
+        self.text().unwrap_or_default().lines().map(String::from).collect()
     }
 
     /// Get stdout as bytes.

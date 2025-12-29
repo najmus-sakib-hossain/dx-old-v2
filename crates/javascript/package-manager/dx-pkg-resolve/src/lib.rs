@@ -159,7 +159,7 @@ impl LocalResolver {
 
         // Normalize npm-style constraints to semver format
         let normalized = Self::normalize_constraint(constraint);
-        
+
         // Parse semver constraint
         let req = semver::VersionReq::parse(&normalized)
             .with_context(|| format!("Invalid version constraint: {}", constraint))?;
@@ -179,14 +179,14 @@ impl LocalResolver {
             anyhow::anyhow!("No matching version found for constraint: {}", constraint)
         })
     }
-    
+
     /// Normalize npm-style version constraints to semver format
-    /// 
+    ///
     /// npm uses formats like ">= 2.1.2 < 3" which semver crate doesn't support.
     /// This converts them to semver-compatible format like ">=2.1.2, <3.0.0"
     fn normalize_constraint(constraint: &str) -> String {
         let constraint = constraint.trim();
-        
+
         // Handle OR syntax - semver uses || too, so this is fine
         if constraint.contains("||") {
             return constraint
@@ -195,27 +195,32 @@ impl LocalResolver {
                 .collect::<Vec<_>>()
                 .join(" || ");
         }
-        
+
         // Handle space-separated compound constraints like ">= 2.1.2 < 3"
         // Convert to comma-separated format: ">=2.1.2, <3.0.0"
         let parts: Vec<&str> = constraint.split_whitespace().collect();
         if parts.len() >= 2 {
             let mut normalized_parts = Vec::new();
             let mut i = 0;
-            
+
             while i < parts.len() {
                 let part = parts[i];
-                
+
                 // Check if this is an operator that might be separated from its version
-                if (part == ">=" || part == "<=" || part == ">" || part == "<") && i + 1 < parts.len() {
+                if (part == ">=" || part == "<=" || part == ">" || part == "<")
+                    && i + 1 < parts.len()
+                {
                     // Combine operator with next part (the version)
                     let version = parts[i + 1];
                     // Ensure version has all three parts for semver
                     let normalized_version = Self::normalize_version(version);
                     normalized_parts.push(format!("{}{}", part, normalized_version));
                     i += 2;
-                } else if part.starts_with(">=") || part.starts_with("<=") || 
-                          part.starts_with('>') || part.starts_with('<') {
+                } else if part.starts_with(">=")
+                    || part.starts_with("<=")
+                    || part.starts_with('>')
+                    || part.starts_with('<')
+                {
                     // Operator is attached to version
                     let (op, version) = if part.starts_with(">=") {
                         (">=", &part[2..])
@@ -239,18 +244,18 @@ impl LocalResolver {
                     i += 1;
                 }
             }
-            
+
             if normalized_parts.len() > 1 {
                 return normalized_parts.join(", ");
             } else if normalized_parts.len() == 1 {
                 return normalized_parts[0].clone();
             }
         }
-        
+
         // Single constraint - just return as-is
         constraint.to_string()
     }
-    
+
     /// Normalize a version string to have all three parts (major.minor.patch)
     fn normalize_version(version: &str) -> String {
         let parts: Vec<&str> = version.split('.').collect();
@@ -430,11 +435,16 @@ impl LocalResolver {
 
     /// Resolve a single package
     async fn resolve_single(&mut self, name: &str, constraint: &str) -> Result<ResolvedPackage> {
-        let metadata = self.npm.get_abbreviated(name).await
+        let metadata = self
+            .npm
+            .get_abbreviated(name)
+            .await
             .with_context(|| format!("Failed to fetch metadata for {}", name))?;
 
         let version = Self::find_best_version(&metadata, constraint)?;
-        let version_info = metadata.versions.get(&version)
+        let version_info = metadata
+            .versions
+            .get(&version)
             .ok_or_else(|| anyhow::anyhow!("Version {} not found for {}", version, name))?;
 
         Ok(ResolvedPackage {

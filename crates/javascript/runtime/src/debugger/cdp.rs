@@ -4,9 +4,9 @@
 //! allowing connection from Chrome DevTools, VS Code, and other CDP clients.
 
 use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
-use std::io::{Read, Write, BufRead, BufReader};
 use std::thread;
 
 use super::{Debugger, StackFrame};
@@ -61,7 +61,7 @@ impl CdpServer {
     /// Start the CDP server
     pub fn start(&self) -> std::io::Result<()> {
         let listener = TcpListener::bind(format!("127.0.0.1:{}", self.port))?;
-        
+
         println!("Debugger listening on ws://127.0.0.1:{}", self.port);
         println!("To debug, open Chrome and navigate to:");
         println!("  chrome://inspect");
@@ -83,7 +83,7 @@ impl CdpServer {
                     Ok(stream) => {
                         let debugger = Arc::clone(&debugger);
                         let clients = Arc::clone(&clients);
-                        
+
                         thread::spawn(move || {
                             if let Err(e) = handle_client(stream, debugger, clients) {
                                 eprintln!("Client error: {}", e);
@@ -152,7 +152,6 @@ impl CdpServer {
     }
 }
 
-
 /// Handle a connected CDP client
 fn handle_client(
     mut stream: TcpStream,
@@ -162,7 +161,7 @@ fn handle_client(
     // Perform WebSocket handshake
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request = String::new();
-    
+
     // Read HTTP request headers
     loop {
         let mut line = String::new();
@@ -175,7 +174,7 @@ fn handle_client(
 
     // Extract WebSocket key
     let ws_key = extract_websocket_key(&request);
-    
+
     if let Some(key) = ws_key {
         // Send WebSocket handshake response
         let accept_key = compute_websocket_accept(&key);
@@ -253,10 +252,10 @@ fn handle_cdp_request(
             let line = params.get("lineNumber").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             let column = params.get("columnNumber").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             let url = params.get("url").and_then(|v| v.as_str()).unwrap_or("");
-            
+
             let mut dbg = debugger.lock().unwrap();
             dbg.set_breakpoint(url.to_string(), line, column);
-            
+
             serde_json::json!({
                 "breakpointId": format!("{}:{}:{}", url, line, column),
                 "locations": [{
@@ -329,19 +328,22 @@ fn handle_cdp_request(
         "Runtime.getProperties" => {
             let dbg = debugger.lock().unwrap();
             let vars = dbg.get_variables();
-            let properties: Vec<serde_json::Value> = vars.iter().map(|(name, value)| {
-                serde_json::json!({
-                    "name": name,
-                    "value": {
-                        "type": "string",
-                        "value": value
-                    },
-                    "writable": true,
-                    "configurable": true,
-                    "enumerable": true
+            let properties: Vec<serde_json::Value> = vars
+                .iter()
+                .map(|(name, value)| {
+                    serde_json::json!({
+                        "name": name,
+                        "value": {
+                            "type": "string",
+                            "value": value
+                        },
+                        "writable": true,
+                        "configurable": true,
+                        "enumerable": true
+                    })
                 })
-            }).collect();
-            
+                .collect();
+
             serde_json::json!({
                 "result": properties
             })
@@ -380,9 +382,9 @@ fn extract_websocket_key(request: &str) -> Option<String> {
 
 /// Compute WebSocket accept key
 fn compute_websocket_accept(key: &str) -> String {
-    use sha1::{Sha1, Digest};
-    use base64::{Engine as _, engine::general_purpose::STANDARD};
-    
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use sha1::{Digest, Sha1};
+
     let magic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     let combined = format!("{}{}", key, magic);
     let hash = Sha1::digest(combined.as_bytes());
@@ -458,10 +460,10 @@ fn read_websocket_frame(stream: &mut TcpStream) -> std::io::Result<Option<String
 fn send_websocket_frame(stream: &TcpStream, opcode: u8, payload: &[u8]) -> std::io::Result<()> {
     let mut stream = stream.try_clone()?;
     let mut frame = Vec::new();
-    
+
     // FIN + opcode
     frame.push(0x80 | opcode);
-    
+
     // Payload length
     if payload.len() < 126 {
         frame.push(payload.len() as u8);
@@ -472,7 +474,7 @@ fn send_websocket_frame(stream: &TcpStream, opcode: u8, payload: &[u8]) -> std::
         frame.push(127);
         frame.extend_from_slice(&(payload.len() as u64).to_be_bytes());
     }
-    
+
     frame.extend_from_slice(payload);
     stream.write_all(&frame)?;
     stream.flush()

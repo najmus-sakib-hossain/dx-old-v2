@@ -24,24 +24,24 @@ fn test_version_always_available() {
 #[test]
 fn test_enabled_features_reports_correctly() {
     let features = enabled_features();
-    
+
     // With default features, we should have node-core, web-core, bun-core
     #[cfg(feature = "node-core")]
     assert!(features.contains(&"node-core"));
-    
+
     #[cfg(feature = "web-core")]
     assert!(features.contains(&"web-core"));
-    
+
     #[cfg(feature = "bun-core")]
     assert!(features.contains(&"bun-core"));
-    
+
     // Features not enabled should not be in the list
     #[cfg(not(feature = "bun-sqlite"))]
     assert!(!features.contains(&"bun-sqlite"));
-    
+
     #[cfg(not(feature = "bun-s3"))]
     assert!(!features.contains(&"bun-s3"));
-    
+
     #[cfg(not(feature = "bun-ffi"))]
     assert!(!features.contains(&"bun-ffi"));
 }
@@ -52,7 +52,7 @@ fn test_enabled_features_reports_correctly() {
 fn test_node_core_available() {
     // This compiles only if node-core feature is enabled
     use dx_js_compatibility::node;
-    
+
     // Verify we can access node modules
     let _ = node::path::SEP;
 }
@@ -63,7 +63,7 @@ fn test_node_core_available() {
 fn test_web_core_available() {
     // This compiles only if web-core feature is enabled
     use dx_js_compatibility::web;
-    
+
     // Verify we can access web modules
     let _ = web::fetch::Headers::new();
 }
@@ -74,7 +74,7 @@ fn test_web_core_available() {
 fn test_bun_core_available() {
     // This compiles only if bun-core feature is enabled
     use dx_js_compatibility::bun;
-    
+
     // Verify we can access bun modules
     let _ = bun::hash::hash(b"test");
 }
@@ -84,7 +84,7 @@ fn test_bun_core_available() {
 #[test]
 fn test_sqlite_available() {
     use dx_js_compatibility::sqlite;
-    
+
     // Verify we can access sqlite module
     let _ = sqlite::Database::memory();
 }
@@ -94,7 +94,7 @@ fn test_sqlite_available() {
 #[test]
 fn test_s3_available() {
     use dx_js_compatibility::s3;
-    
+
     // Verify we can access s3 types
     let _ = s3::S3Config {
         access_key_id: String::new(),
@@ -110,7 +110,7 @@ fn test_s3_available() {
 #[test]
 fn test_ffi_available() {
     use dx_js_compatibility::ffi;
-    
+
     // Verify we can access ffi types
     let _ = ffi::FfiType::Void;
 }
@@ -120,7 +120,7 @@ fn test_ffi_available() {
 #[test]
 fn test_shell_available() {
     use dx_js_compatibility::shell;
-    
+
     // Verify we can access shell types
     let _ = shell::ShellCommand::new("echo");
 }
@@ -130,7 +130,7 @@ fn test_shell_available() {
 #[test]
 fn test_compile_available() {
     use dx_js_compatibility::compile;
-    
+
     // Verify we can access compile types
     let _ = compile::Target::LinuxX64;
 }
@@ -140,7 +140,7 @@ fn test_compile_available() {
 #[test]
 fn test_hmr_available() {
     use dx_js_compatibility::hmr;
-    
+
     // Verify we can access hmr types
     let _ = hmr::UpdateType::Js;
 }
@@ -150,7 +150,7 @@ fn test_hmr_available() {
 #[test]
 fn test_plugins_available() {
     use dx_js_compatibility::plugin;
-    
+
     // Verify we can access plugin types
     let _ = plugin::Loader::Js;
 }
@@ -160,7 +160,7 @@ fn test_plugins_available() {
 #[test]
 fn test_macros_available() {
     use dx_js_compatibility::macros;
-    
+
     // Verify we can access macro types
     let _ = macros::MacroContext::new();
 }
@@ -170,7 +170,7 @@ fn test_macros_available() {
 #[test]
 fn test_html_rewriter_available() {
     use dx_js_compatibility::html;
-    
+
     // Verify we can access html types
     let _ = html::HTMLRewriter::new();
 }
@@ -178,7 +178,7 @@ fn test_html_rewriter_available() {
 // ============================================================================
 // Compile-time verification tests
 // ============================================================================
-// 
+//
 // The following tests verify that feature flags work correctly at compile time.
 // If a feature is disabled, the corresponding module should not be accessible.
 // This is enforced by Rust's type system and cannot be tested at runtime.

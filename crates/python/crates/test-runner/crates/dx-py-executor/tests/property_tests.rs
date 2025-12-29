@@ -6,8 +6,8 @@
 //! For any test function, the Test_Runner SHALL execute the actual Python code
 //! and report the correct pass/fail status.
 
-use dx_py_core::{TestCase, TestResult, TestStatus, TestId, AssertionStats};
-use dx_py_executor::{ExecutorConfig, WorkStealingExecutor, ExecutionSummary};
+use dx_py_core::{AssertionStats, TestCase, TestId, TestResult, TestStatus};
+use dx_py_executor::{ExecutionSummary, ExecutorConfig, WorkStealingExecutor};
 use proptest::prelude::*;
 use std::time::Duration;
 
@@ -34,9 +34,7 @@ fn arb_line_number() -> impl Strategy<Value = u32> {
 #[allow(dead_code)]
 fn arb_test_case() -> impl Strategy<Value = TestCase> {
     (arb_test_name(), arb_file_path(), arb_line_number())
-        .prop_map(|(name, path, line)| {
-            TestCase::new(name, path, line)
-        })
+        .prop_map(|(name, path, line)| TestCase::new(name, path, line))
 }
 
 /// Generate arbitrary test results
@@ -51,16 +49,14 @@ fn arb_test_result() -> impl Strategy<Value = TestResult> {
         ],
         0u64..10_000_000_000u64, // duration in nanos
     )
-        .prop_map(|(id, status, duration_ns)| {
-            TestResult {
-                test_id: TestId(id),
-                status,
-                duration: Duration::from_nanos(duration_ns),
-                stdout: String::new(),
-                stderr: String::new(),
-                traceback: None,
-                assertions: AssertionStats::default(),
-            }
+        .prop_map(|(id, status, duration_ns)| TestResult {
+            test_id: TestId(id),
+            status,
+            duration: Duration::from_nanos(duration_ns),
+            stdout: String::new(),
+            stderr: String::new(),
+            traceback: None,
+            assertions: AssertionStats::default(),
         })
 }
 

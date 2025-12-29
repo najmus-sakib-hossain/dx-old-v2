@@ -86,9 +86,19 @@ pub enum DecoratorArgument {
 #[derive(Debug, Clone)]
 pub enum DecoratorTarget {
     Class(String),
-    Method { class: String, method: String },
-    Property { class: String, property: String },
-    Parameter { class: String, method: String, index: usize },
+    Method {
+        class: String,
+        method: String,
+    },
+    Property {
+        class: String,
+        property: String,
+    },
+    Parameter {
+        class: String,
+        method: String,
+        index: usize,
+    },
 }
 
 /// Applied decorator
@@ -250,9 +260,11 @@ impl TypeScriptAnalyzer {
                 oxc_ast::ast::TSSignature::TSIndexSignature(idx) => {
                     // Handle index signature: [key: string]: ValueType
                     if let Some(param) = idx.parameters.first() {
-                        let key_type = self.convert_ts_type(&param.type_annotation.type_annotation)?;
+                        let key_type =
+                            self.convert_ts_type(&param.type_annotation.type_annotation)?;
 
-                        let value_type = self.convert_ts_type(&idx.type_annotation.type_annotation)?;
+                        let value_type =
+                            self.convert_ts_type(&idx.type_annotation.type_annotation)?;
 
                         index_signature = Some(IndexSignature {
                             key_type,
@@ -265,11 +277,14 @@ impl TypeScriptAnalyzer {
         }
 
         // Store the object type definition
-        self.object_types.insert(type_id, ObjectTypeDefinition {
-            id: type_id,
-            properties,
-            index_signature,
-        });
+        self.object_types.insert(
+            type_id,
+            ObjectTypeDefinition {
+                id: type_id,
+                properties,
+                index_signature,
+            },
+        );
 
         Ok(Type::Object(type_id))
     }
@@ -325,7 +340,7 @@ impl TypeScriptAnalyzer {
             };
 
             forward_mapping.insert(member_name.clone(), actual_value.clone());
-            
+
             // Reverse mapping only for numeric enums
             if let EnumValue::Number(n) = &actual_value {
                 reverse_mapping.insert(*n, member_name.clone());
@@ -341,14 +356,20 @@ impl TypeScriptAnalyzer {
 
     /// Apply decorators to a class or method
     /// Decorators are applied in reverse order (bottom-up)
-    pub fn apply_decorators(&self, decorators: &[DecoratorInfo], target: DecoratorTarget) -> Vec<DecoratorApplication> {
-        decorators.iter().rev().map(|dec| {
-            DecoratorApplication {
+    pub fn apply_decorators(
+        &self,
+        decorators: &[DecoratorInfo],
+        target: DecoratorTarget,
+    ) -> Vec<DecoratorApplication> {
+        decorators
+            .iter()
+            .rev()
+            .map(|dec| DecoratorApplication {
                 decorator_name: dec.name.clone(),
                 arguments: dec.arguments.clone(),
                 target: target.clone(),
-            }
-        }).collect()
+            })
+            .collect()
     }
 
     /// Register type alias

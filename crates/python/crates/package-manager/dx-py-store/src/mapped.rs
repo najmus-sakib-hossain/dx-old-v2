@@ -49,10 +49,7 @@ impl MappedPackage {
     }
 
     /// Get file data by entry (zero-copy slice)
-    pub fn get_file_by_entry(
-        &self,
-        entry: &crate::index::PackageFileEntry,
-    ) -> Option<&[u8]> {
+    pub fn get_file_by_entry(&self, entry: &crate::index::PackageFileEntry) -> Option<&[u8]> {
         let start = self.data_offset as usize + entry.offset as usize;
         let end = start + entry.size as usize;
 

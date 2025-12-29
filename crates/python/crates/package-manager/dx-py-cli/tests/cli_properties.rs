@@ -27,7 +27,7 @@ fn run_dx_py_pip(args: &[&str]) -> Result<(String, String, i32), String> {
 /// Helper to run pip command and capture output
 fn run_pip(args: &[&str]) -> Result<(String, String, i32), String> {
     let pip_cmd = if cfg!(windows) { "pip" } else { "pip3" };
-    
+
     let output = Command::new(pip_cmd)
         .args(args)
         .output()
@@ -98,10 +98,10 @@ fn arb_requirement() -> impl Strategy<Value = String> {
 #[test]
 fn test_pip_version_format() {
     let (stdout, _, code) = run_dx_py_pip(&["--version"]).expect("Failed to run dx-py pip");
-    
+
     // dx-py pip should return success
     assert_eq!(code, 0, "dx-py pip --version should succeed");
-    
+
     // Output should contain version information
     assert!(
         stdout.contains("dx-py") || stdout.contains("pip"),
@@ -114,9 +114,9 @@ fn test_pip_version_format() {
 #[test]
 fn test_pip_help_structure() {
     let (stdout, _, code) = run_dx_py_pip(&["--help"]).expect("Failed to run dx-py pip");
-    
+
     assert_eq!(code, 0, "dx-py pip --help should succeed");
-    
+
     // Help should mention key commands
     let help_lower = stdout.to_lowercase();
     assert!(help_lower.contains("install"), "Help should mention install");
@@ -132,7 +132,7 @@ fn test_pip_freeze_format() {
     // This test requires a venv to be set up
     // For now, we just verify the command doesn't crash
     let result = run_dx_py_pip(&["freeze"]);
-    
+
     // Command should either succeed or fail gracefully with a message
     match result {
         Ok((stdout, stderr, code)) => {
@@ -169,7 +169,7 @@ fn test_pip_freeze_format() {
 #[test]
 fn test_pip_list_format() {
     let result = run_dx_py_pip(&["list"]);
-    
+
     match result {
         Ok((stdout, _, code)) => {
             if code == 0 {
@@ -195,14 +195,16 @@ fn test_pip_list_format() {
 #[test]
 fn test_pip_check_output() {
     let result = run_dx_py_pip(&["check"]);
-    
+
     match result {
         Ok((stdout, _, code)) => {
             // Check should either succeed with "No broken requirements"
             // or fail with specific issues
             if code == 0 {
                 assert!(
-                    stdout.contains("No broken") || stdout.contains("compatible") || stdout.is_empty(),
+                    stdout.contains("No broken")
+                        || stdout.contains("compatible")
+                        || stdout.is_empty(),
                     "Successful check should indicate no issues"
                 );
             }
@@ -229,7 +231,7 @@ proptest! {
         // We don't actually install, just verify the command parses correctly
         // by checking help for the install subcommand
         let result = run_dx_py_pip(&["install", "--help"]);
-        
+
         match result {
             Ok((stdout, stderr, code)) => {
                 // Help should succeed or fail gracefully
@@ -253,7 +255,7 @@ proptest! {
     #[test]
     fn prop_show_command_graceful(package in arb_package_name()) {
         let result = run_dx_py_pip(&["show", &package]);
-        
+
         match result {
             Ok((stdout, stderr, code)) => {
                 if code == 0 {
@@ -267,7 +269,7 @@ proptest! {
                     // If failed, should indicate package not found or no venv
                     let combined = format!("{}{}", stdout, stderr).to_lowercase();
                     prop_assert!(
-                        combined.contains("not found") || combined.contains("warning") || 
+                        combined.contains("not found") || combined.contains("warning") ||
                         combined.contains("error") || combined.contains("no virtual"),
                         "Failed show should indicate package not found or no venv"
                     );
@@ -288,7 +290,7 @@ proptest! {
         // Verify that requirement strings are valid by checking they don't crash
         // We use --help to avoid actually installing
         let result = run_dx_py_pip(&["install", "--help"]);
-        
+
         match result {
             Ok((stdout, stderr, code)) => {
                 // Help should succeed or provide usage info
@@ -333,16 +335,8 @@ fn test_help_equivalence() {
             // Check for common commands
             let commands = ["install", "uninstall", "freeze", "list", "show"];
             for cmd in commands {
-                assert!(
-                    dx_lower.contains(cmd),
-                    "dx-py pip help should mention {}",
-                    cmd
-                );
-                assert!(
-                    pip_lower.contains(cmd),
-                    "pip help should mention {}",
-                    cmd
-                );
+                assert!(dx_lower.contains(cmd), "dx-py pip help should mention {}", cmd);
+                assert!(pip_lower.contains(cmd), "pip help should mention {}", cmd);
             }
         }
         _ => {
@@ -371,10 +365,7 @@ fn test_list_format_equivalence() {
 
             // If pip has a header, dx-py should too
             if pip_has_header {
-                assert!(
-                    dx_has_header,
-                    "dx-py pip list should have Package header like pip"
-                );
+                assert!(dx_has_header, "dx-py pip list should have Package header like pip");
             }
         }
         _ => {

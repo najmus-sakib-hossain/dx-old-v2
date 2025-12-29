@@ -81,10 +81,7 @@ impl WorkspaceMember {
         }
 
         if !pyproject_path.exists() {
-            return Err(Error::Cache(format!(
-                "No pyproject.toml found in {}",
-                path.display()
-            )));
+            return Err(Error::Cache(format!("No pyproject.toml found in {}", path.display())));
         }
 
         let content = std::fs::read_to_string(&pyproject_path)?;
@@ -101,17 +98,12 @@ impl WorkspaceMember {
             .ok_or_else(|| Error::Cache("Missing project.name".to_string()))?
             .to_string();
 
-        let version = project
-            .get("version")
-            .and_then(|v| v.as_str())
-            .unwrap_or("0.0.0")
-            .to_string();
+        let version =
+            project.get("version").and_then(|v| v.as_str()).unwrap_or("0.0.0").to_string();
 
         let dependencies = Self::parse_dependencies(project.get("dependencies"));
-        let dev_dependencies = Self::parse_optional_dependencies(
-            project.get("optional-dependencies"),
-            "dev",
-        );
+        let dev_dependencies =
+            Self::parse_optional_dependencies(project.get("optional-dependencies"), "dev");
 
         // Parse path dependencies from tool.dx-py.dependencies or project.dependencies
         let path_dependencies = Self::parse_path_dependencies(&toml, path);
@@ -129,7 +121,7 @@ impl WorkspaceMember {
     /// Load a workspace member from a directory with workspace root context
     pub fn load_with_root(path: &Path, workspace_root: &Path) -> Result<Self> {
         let mut member = Self::load(path)?;
-        
+
         // Resolve path dependencies relative to workspace root
         for path_dep in &mut member.path_dependencies {
             if path_dep.path.is_relative() {
@@ -146,7 +138,7 @@ impl WorkspaceMember {
                 }
             }
         }
-        
+
         Ok(member)
     }
 
@@ -160,7 +152,9 @@ impl WorkspaceMember {
                 if let Some(deps) = dx_py.get("dependencies") {
                     if let Some(table) = deps.as_table() {
                         for (name, value) in table {
-                            if let Some(path_dep) = Self::parse_path_dep_entry(name, value, member_path) {
+                            if let Some(path_dep) =
+                                Self::parse_path_dep_entry(name, value, member_path)
+                            {
                                 path_deps.push(path_dep);
                             }
                         }
@@ -177,7 +171,9 @@ impl WorkspaceMember {
                         if let Some(dep_str) = dep.as_str() {
                             // Check for @ file:// syntax
                             if dep_str.contains(" @ file://") {
-                                if let Some(path_dep) = Self::parse_pep508_path_dep(dep_str, member_path) {
+                                if let Some(path_dep) =
+                                    Self::parse_pep508_path_dep(dep_str, member_path)
+                                {
                                     path_deps.push(path_dep);
                                 }
                             }
@@ -191,17 +187,18 @@ impl WorkspaceMember {
     }
 
     /// Parse a path dependency entry from tool.dx-py.dependencies
-    fn parse_path_dep_entry(name: &str, value: &toml::Value, member_path: &Path) -> Option<PathDependency> {
+    fn parse_path_dep_entry(
+        name: &str,
+        value: &toml::Value,
+        member_path: &Path,
+    ) -> Option<PathDependency> {
         if let Some(table) = value.as_table() {
             if let Some(path_value) = table.get("path") {
                 if let Some(path_str) = path_value.as_str() {
                     let path = PathBuf::from(path_str);
-                    let editable = table.get("editable")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    let version = table.get("version")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string());
+                    let editable = table.get("editable").and_then(|v| v.as_bool()).unwrap_or(true);
+                    let version =
+                        table.get("version").and_then(|v| v.as_str()).map(|s| s.to_string());
 
                     return Some(PathDependency {
                         name: name.to_string(),
@@ -338,10 +335,8 @@ impl WorkspaceManager {
             .map_err(|e| Error::Cache(format!("Failed to parse pyproject.toml: {}", e)))?;
 
         // Check for [tool.dx-py.workspace] section
-        let workspace_config = toml
-            .get("tool")
-            .and_then(|t| t.get("dx-py"))
-            .and_then(|d| d.get("workspace"));
+        let workspace_config =
+            toml.get("tool").and_then(|t| t.get("dx-py")).and_then(|d| d.get("workspace"));
 
         if let Some(ws) = workspace_config {
             let config: WorkspaceConfig = ws
@@ -373,7 +368,7 @@ impl WorkspaceManager {
     }
 
     /// Enumerate workspace members based on glob patterns
-    /// 
+    ///
     /// This method parses the workspace.members glob patterns and returns
     /// all directories that match the patterns and contain a pyproject.toml.
     pub fn enumerate_members(&self) -> Result<Vec<PathBuf>> {
@@ -424,7 +419,11 @@ impl WorkspaceManager {
                 Ok(member) => members.push(member),
                 Err(e) => {
                     // Log warning but continue with other members
-                    eprintln!("Warning: Failed to load workspace member at {}: {}", path.display(), e);
+                    eprintln!(
+                        "Warning: Failed to load workspace member at {}: {}",
+                        path.display(),
+                        e
+                    );
                 }
             }
         }
@@ -489,9 +488,12 @@ impl WorkspaceManager {
     }
 
     /// Resolve a path dependency to a workspace member
-    pub fn resolve_path_dependency(&mut self, dep: &PathDependency) -> Result<Option<&WorkspaceMember>> {
+    pub fn resolve_path_dependency(
+        &mut self,
+        dep: &PathDependency,
+    ) -> Result<Option<&WorkspaceMember>> {
         let members = self.members()?;
-        
+
         // First try to find by path
         for member in members {
             if member.path == dep.path {
@@ -512,25 +514,22 @@ impl WorkspaceManager {
     /// Get inter-workspace dependencies (dependencies between workspace members)
     pub fn inter_workspace_dependencies(&mut self) -> Result<HashMap<String, Vec<String>>> {
         let mut deps_map: HashMap<String, Vec<String>> = HashMap::new();
-        
+
         // Get all member names
-        let member_names: std::collections::HashSet<String> = self
-            .members()?
-            .iter()
-            .map(|m| m.name.clone())
-            .collect();
+        let member_names: std::collections::HashSet<String> =
+            self.members()?.iter().map(|m| m.name.clone()).collect();
 
         // For each member, find dependencies that are other workspace members
         for member in self.members()? {
             let mut inter_deps = Vec::new();
-            
+
             // Check path dependencies
             for path_dep in &member.path_dependencies {
                 if member_names.contains(&path_dep.name) {
                     inter_deps.push(path_dep.name.clone());
                 }
             }
-            
+
             // Check regular dependencies that might reference workspace members
             for dep_name in member.dependencies.keys() {
                 let normalized = dep_name.replace('-', "_").to_lowercase();
@@ -541,7 +540,7 @@ impl WorkspaceManager {
                     }
                 }
             }
-            
+
             if !inter_deps.is_empty() {
                 deps_map.insert(member.name.clone(), inter_deps);
             }
@@ -571,19 +570,19 @@ impl WorkspaceManager {
     pub fn sorted_members(&mut self) -> Result<Vec<&WorkspaceMember>> {
         let inter_deps = self.inter_workspace_dependencies()?;
         let members = self.members()?;
-        
+
         // Build dependency graph
         // in_degree[X] = number of packages that X depends on (that haven't been processed yet)
         // graph[X] = list of packages that depend on X (X's dependents)
         let mut in_degree: HashMap<&str, usize> = HashMap::new();
         let mut dependents: HashMap<&str, Vec<&str>> = HashMap::new();
-        
+
         // Initialize all members with in_degree 0
         for member in members {
             in_degree.insert(&member.name, 0);
             dependents.entry(&member.name).or_default();
         }
-        
+
         // Build the graph: for each member, record its dependencies
         // inter_deps maps member_name -> list of dependencies
         for (member_name, deps) in &inter_deps {
@@ -597,25 +596,22 @@ impl WorkspaceManager {
                 dependents.entry(dep.as_str()).or_default().push(member_name.as_str());
             }
         }
-        
+
         // Kahn's algorithm for topological sort
         // Start with nodes that have no dependencies (in_degree == 0)
-        let mut queue: std::collections::VecDeque<&str> = in_degree
-            .iter()
-            .filter(|(_, &d)| d == 0)
-            .map(|(&n, _)| n)
-            .collect();
-        
+        let mut queue: std::collections::VecDeque<&str> =
+            in_degree.iter().filter(|(_, &d)| d == 0).map(|(&n, _)| n).collect();
+
         // Sort the initial queue for deterministic ordering
         let mut queue_vec: Vec<&str> = queue.drain(..).collect();
         queue_vec.sort();
         queue = queue_vec.into_iter().collect();
-        
+
         let mut sorted_names = Vec::new();
-        
+
         while let Some(name) = queue.pop_front() {
             sorted_names.push(name);
-            
+
             // For each package that depends on 'name', decrease its in_degree
             if let Some(deps_of_name) = dependents.get(name) {
                 let mut new_ready: Vec<&str> = Vec::new();
@@ -634,7 +630,7 @@ impl WorkspaceManager {
                 }
             }
         }
-        
+
         // Map names back to members
         let mut sorted_members = Vec::new();
         for name in sorted_names {
@@ -642,7 +638,7 @@ impl WorkspaceManager {
                 sorted_members.push(member);
             }
         }
-        
+
         Ok(sorted_members)
     }
 
@@ -767,11 +763,14 @@ exclude = ["packages/deprecated"]
         for name in &["pkg-a", "pkg-b", "deprecated"] {
             let pkg_dir = temp_dir.path().join("packages").join(name);
             std::fs::create_dir_all(&pkg_dir).unwrap();
-            let pkg_pyproject = format!(r#"
+            let pkg_pyproject = format!(
+                r#"
 [project]
 name = "{}"
 version = "0.1.0"
-"#, name);
+"#,
+                name
+            );
             std::fs::write(pkg_dir.join("pyproject.toml"), pkg_pyproject).unwrap();
         }
 
@@ -790,12 +789,12 @@ version = "0.1.0"
 
         // Should have pkg-a, pkg-b, lib-a (deprecated is excluded)
         assert_eq!(member_paths.len(), 3);
-        
+
         let path_names: Vec<String> = member_paths
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
             .collect();
-        
+
         assert!(path_names.contains(&"pkg-a".to_string()));
         assert!(path_names.contains(&"pkg-b".to_string()));
         assert!(path_names.contains(&"lib-a".to_string()));
@@ -842,7 +841,7 @@ version = "0.1.0"
         let members = manager.members().unwrap();
 
         assert_eq!(members.len(), 2);
-        
+
         // Find pkg-a and check its path dependencies
         let pkg_a = members.iter().find(|m| m.name == "pkg-a").unwrap();
         assert_eq!(pkg_a.path_dependencies.len(), 1);

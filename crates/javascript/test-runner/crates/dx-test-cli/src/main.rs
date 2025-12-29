@@ -10,10 +10,10 @@ use dx_test_executor::TestExecutor;
 use std::path::Path;
 use std::time::Instant;
 
-mod watch;
 mod coverage;
-mod snapshot;
 mod mock;
+mod snapshot;
+mod watch;
 
 #[derive(Parser)]
 #[command(name = "dx-test")]
@@ -138,11 +138,7 @@ fn run_tests(
     );
 
     if pattern.is_some() {
-        println!(
-            "  {} Filter: {} tests matched",
-            "⚡".yellow(),
-            tests.len()
-        );
+        println!("  {} Filter: {} tests matched", "⚡".yellow(), tests.len());
     }
 
     // Phase 3: Execute tests
@@ -202,42 +198,19 @@ fn run_tests(
 
     println!("{}", "━".repeat(50).dimmed());
     println!("\n{}", "Test Summary:".bold());
-    println!(
-        "  {} {} passed",
-        "✓".green().bold(),
-        passed.to_string().green().bold()
-    );
+    println!("  {} {} passed", "✓".green().bold(), passed.to_string().green().bold());
     if failed > 0 {
-        println!(
-            "  {} {} failed",
-            "✗".red().bold(),
-            failed.to_string().red().bold()
-        );
+        println!("  {} {} failed", "✗".red().bold(), failed.to_string().red().bold());
     }
     if skipped > 0 {
-        println!(
-            "  {} {} skipped",
-            "○".yellow(),
-            skipped.to_string().dimmed()
-        );
+        println!("  {} {} skipped", "○".yellow(), skipped.to_string().dimmed());
     }
-    println!(
-        "  {} {} total",
-        "Σ".bold(),
-        tests.len().to_string().bold()
-    );
+    println!("  {} {} total", "Σ".bold(), tests.len().to_string().bold());
 
     println!("\n{}", "Performance:".bold());
-    println!(
-        "  Discovery:  {:.2}ms",
-        discovery_time.as_secs_f64() * 1000.0
-    );
+    println!("  Discovery:  {:.2}ms", discovery_time.as_secs_f64() * 1000.0);
     println!("  Execution:  {:.2}ms", exec_time.as_secs_f64() * 1000.0);
-    println!(
-        "  {} {:.2}ms",
-        "Total:".bold(),
-        total_time.as_secs_f64() * 1000.0
-    );
+    println!("  {} {:.2}ms", "Total:".bold(), total_time.as_secs_f64() * 1000.0);
 
     // Performance comparison
     let bun_estimated = tests.len() as f64 * 0.84; // Bun: ~0.84ms per test
@@ -275,15 +248,13 @@ fn show_cache_stats() -> Result<(), Box<dyn std::error::Error>> {
         let test_count = header.test_count;
         let file_count = header.file_count;
         let created_at = header.created_at;
-        
+
         println!("  {} Cache HIT", "✓".green().bold());
         println!("  Tests: {}", test_count);
         println!("  Files: {}", file_count);
         println!(
             "  Created: {} seconds ago",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)?
-                .as_secs()
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs()
                 - created_at
         );
     } else {

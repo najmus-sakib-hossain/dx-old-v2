@@ -400,9 +400,9 @@ mod tests {
         assert!(matches!(result, PyValue::Int(42)));
 
         // Float
-        let result = vm.eval_expr("3.14").unwrap();
+        let result = vm.eval_expr("3.125").unwrap();
         if let PyValue::Float(f) = result {
-            assert!((f - 3.14).abs() < 0.001);
+            assert!((f - 3.125).abs() < 0.001);
         }
 
         // String

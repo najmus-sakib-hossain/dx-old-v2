@@ -598,12 +598,14 @@ async fn process_media(
     println!("{} Processing with tool: {}", style("⚙").cyan(), tool);
 
     // Check for required dependencies
-    let dep_check = dx_media::check_tool_dependency(tool);
-    if !dep_check.available {
+    // First, find the dependency info for this tool to get the install hint
+    let dep_info = dx_media::find_dependency_for_tool(tool);
+    if let Err(_) = dx_media::check_tool_dependency(tool) {
+        let hint = dep_info.map(|d| d.install_hint.to_string());
         let error = ErrorResponse {
             error: format!("Missing dependency for tool '{}'", tool),
             code: "MISSING_DEP".to_string(),
-            hint: dep_check.install_hint,
+            hint,
         };
         println!("{}", serde_json::to_string_pretty(&error)?);
         std::process::exit(5);

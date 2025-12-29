@@ -65,10 +65,8 @@ fn test_concurrent_cache_reads() {
         let mut hash = [0u8; 32];
         hash[0] = i;
         let files = vec![(format!("pkg{}/__init__.py", i), b"# init".to_vec())];
-        let file_refs: Vec<(&str, &[u8])> = files
-            .iter()
-            .map(|(p, d)| (p.as_str(), d.as_slice()))
-            .collect();
+        let file_refs: Vec<(&str, &[u8])> =
+            files.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
         store.store_package(&hash, &file_refs).unwrap();
     }
 
@@ -105,11 +103,7 @@ fn test_concurrent_cache_reads() {
                         hash,
                     }];
                     let project_hash = LayoutCache::compute_project_hash(&packages);
-                    assert!(
-                        cache.contains(&project_hash),
-                        "Layout for pkg{} should exist",
-                        i
-                    );
+                    assert!(cache.contains(&project_hash), "Layout for pkg{} should exist", i);
                 }
             })
         })

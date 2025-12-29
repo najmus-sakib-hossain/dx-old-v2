@@ -25,26 +25,26 @@ proptest! {
         // Create an object with the given keys and values
         let mut obj = Object::new();
         let len = keys.len().min(values.len());
-        
+
         for i in 0..len {
             obj.set(keys[i].clone(), Value::Number(values[i] as f64));
         }
-        
+
         // Get keys, values, and entries
         let obj_keys = obj.keys_owned();
         let obj_values = obj.values_cloned();
         let obj_entries = obj.entries_cloned();
-        
+
         // Property: entries length equals keys length equals values length
         prop_assert_eq!(obj_entries.len(), obj_keys.len());
         prop_assert_eq!(obj_entries.len(), obj_values.len());
-        
+
         // Property: for each entry, entry[0] is in keys and entry[1] is in values
         for (key, value) in &obj_entries {
             prop_assert!(obj_keys.contains(key), "Entry key not found in keys");
             prop_assert!(obj_values.contains(value), "Entry value not found in values");
         }
-        
+
         // Property: all keys appear in entries
         for key in &obj_keys {
             prop_assert!(
@@ -68,14 +68,14 @@ proptest! {
     ) {
         let mut source = Object::new();
         let len = source_keys.len().min(source_values.len());
-        
+
         for i in 0..len {
             source.set(source_keys[i].clone(), Value::Number(source_values[i] as f64));
         }
-        
+
         let mut target = Object::new();
         target.assign_from(&source);
-        
+
         // Property: all source properties are in target
         for (key, value) in source.entries() {
             let target_value = target.get(key);
@@ -100,18 +100,18 @@ proptest! {
     ) {
         let mut obj = Object::new();
         obj.set(initial_key.clone(), Value::Number(initial_value as f64));
-        
+
         // Freeze the object
         obj.freeze();
-        
+
         // Property: frozen object rejects new properties
         let set_result = obj.set(new_key.clone(), Value::Number(new_value as f64));
         prop_assert!(!set_result, "Frozen object should reject set");
-        
+
         // Property: frozen object rejects modifications to existing properties
         let modify_result = obj.set(initial_key.clone(), Value::Number((initial_value + 1) as f64));
         prop_assert!(!modify_result, "Frozen object should reject modification");
-        
+
         // Property: original value is preserved
         if let Some(Value::Number(n)) = obj.get(&initial_key) {
             prop_assert_eq!(*n as i32, initial_value);
@@ -131,19 +131,19 @@ proptest! {
     ) {
         let registry = BuiltinRegistry::new();
         let is_array = registry.get("Array.isArray").unwrap();
-        
+
         // Property: Array.isArray returns true for arrays
         let arr: Vec<Value> = elements.iter().map(|&n| Value::Number(n as f64)).collect();
         let result = is_array(&[Value::Array(arr)]);
         prop_assert_eq!(result, Value::Boolean(true));
-        
+
         // Property: Array.isArray returns false for non-arrays
         let result = is_array(&[Value::Number(42.0)]);
         prop_assert_eq!(result, Value::Boolean(false));
-        
+
         let result = is_array(&[Value::String("test".to_string())]);
         prop_assert_eq!(result, Value::Boolean(false));
-        
+
         let result = is_array(&[Value::Object(Object::new())]);
         prop_assert_eq!(result, Value::Boolean(false));
     }
@@ -161,17 +161,17 @@ proptest! {
     ) {
         let registry = BuiltinRegistry::new();
         let array_from = registry.get("Array.from").unwrap();
-        
+
         // Create source array
         let source: Vec<Value> = elements.iter().map(|&n| Value::Number(n as f64)).collect();
         let source_len = source.len();
-        
+
         // Property: Array.from(array) preserves all elements
         let result = array_from(&[Value::Array(source.clone())]);
-        
+
         if let Value::Array(result_arr) = result {
             prop_assert_eq!(result_arr.len(), source_len);
-            
+
             for (i, (src, dst)) in source.iter().zip(result_arr.iter()).enumerate() {
                 prop_assert_eq!(src, dst, "Element {} differs", i);
             }
@@ -193,16 +193,16 @@ proptest! {
     ) {
         let registry = BuiltinRegistry::new();
         let array_of = registry.get("Array.of").unwrap();
-        
+
         // Create arguments
         let args: Vec<Value> = elements.iter().map(|&n| Value::Number(n as f64)).collect();
-        
+
         // Property: Array.of returns array with all arguments as elements
         let result = array_of(&args);
-        
+
         if let Value::Array(result_arr) = result {
             prop_assert_eq!(result_arr.len(), args.len());
-            
+
             for (i, (arg, elem)) in args.iter().zip(result_arr.iter()).enumerate() {
                 prop_assert_eq!(arg, elem, "Element {} differs", i);
             }
@@ -224,15 +224,15 @@ proptest! {
         let registry = BuiltinRegistry::new();
         let stringify = registry.get("JSON.stringify").unwrap();
         let parse = registry.get("JSON.parse").unwrap();
-        
+
         let value = Value::Number(n as f64);
-        
+
         // Stringify then parse
         let json_str = stringify(&[value.clone()]);
-        
+
         if let Value::String(s) = json_str {
             let parsed = parse(&[Value::String(s)]);
-            
+
             if let Value::Number(parsed_n) = parsed {
                 // Property: round-trip preserves numeric value
                 prop_assert_eq!(parsed_n as i32, n);
@@ -245,15 +245,15 @@ proptest! {
         let registry = BuiltinRegistry::new();
         let stringify = registry.get("JSON.stringify").unwrap();
         let parse = registry.get("JSON.parse").unwrap();
-        
+
         let value = Value::String(s.clone());
-        
+
         // Stringify then parse
         let json_str = stringify(&[value]);
-        
+
         if let Value::String(json) = json_str {
             let parsed = parse(&[Value::String(json)]);
-            
+
             if let Value::String(parsed_s) = parsed {
                 // Property: round-trip preserves string value
                 prop_assert_eq!(parsed_s, s);
@@ -266,15 +266,15 @@ proptest! {
         let registry = BuiltinRegistry::new();
         let stringify = registry.get("JSON.stringify").unwrap();
         let parse = registry.get("JSON.parse").unwrap();
-        
+
         let value = Value::Boolean(b);
-        
+
         // Stringify then parse
         let json_str = stringify(&[value]);
-        
+
         if let Value::String(s) = json_str {
             let parsed = parse(&[Value::String(s)]);
-            
+
             if let Value::Boolean(parsed_b) = parsed {
                 // Property: round-trip preserves boolean value
                 prop_assert_eq!(parsed_b, b);
@@ -288,12 +288,12 @@ fn test_json_roundtrip_null() {
     let registry = BuiltinRegistry::new();
     let stringify = registry.get("JSON.stringify").unwrap();
     let parse = registry.get("JSON.parse").unwrap();
-    
+
     let value = Value::Null;
-    
+
     // Stringify then parse
     let json_str = stringify(&[value]);
-    
+
     if let Value::String(s) = json_str {
         let parsed = parse(&[Value::String(s)]);
         // Property: round-trip preserves null
@@ -310,19 +310,19 @@ fn test_json_roundtrip_null() {
 fn test_json_stringify_nan_infinity() {
     let registry = BuiltinRegistry::new();
     let stringify = registry.get("JSON.stringify").unwrap();
-    
+
     // Property: NaN becomes null
     let nan_result = stringify(&[Value::Number(f64::NAN)]);
     if let Value::String(s) = nan_result {
         assert_eq!(s, "null");
     }
-    
+
     // Property: Infinity becomes null
     let inf_result = stringify(&[Value::Number(f64::INFINITY)]);
     if let Value::String(s) = inf_result {
         assert_eq!(s, "null");
     }
-    
+
     // Property: -Infinity becomes null
     let neg_inf_result = stringify(&[Value::Number(f64::NEG_INFINITY)]);
     if let Value::String(s) = neg_inf_result {
@@ -340,13 +340,13 @@ proptest! {
     fn prop_array_from_string_splits_chars(s in "[a-z]{0,20}") {
         let registry = BuiltinRegistry::new();
         let array_from = registry.get("Array.from").unwrap();
-        
+
         let result = array_from(&[Value::String(s.clone())]);
-        
+
         if let Value::Array(arr) = result {
             // Property: length equals string length
             prop_assert_eq!(arr.len(), s.chars().count());
-            
+
             // Property: each element is a single character
             for (i, (c, elem)) in s.chars().zip(arr.iter()).enumerate() {
                 if let Value::String(elem_s) = elem {
@@ -362,7 +362,6 @@ proptest! {
     }
 }
 
-
 // ============================================================================
 // Property 10: Closure Variable Capture (MIR Generation)
 // For any arrow function or function expression that references variables
@@ -373,13 +372,13 @@ proptest! {
 #[test]
 fn test_closure_captures_outer_variables() {
     use dx_js_runtime::compiler::mir::{FunctionBuilder, FunctionId, Type};
-    
+
     // Create a function builder
     let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
-    
+
     // Add some outer scope variables
     let outer_var = builder.add_local("outer".to_string(), Type::Any);
-    
+
     // The closure should capture the outer variable
     // This test validates that the infrastructure for capturing is in place
     assert_eq!(outer_var.0, 0); // First local should have ID 0
@@ -389,8 +388,8 @@ fn test_closure_captures_outer_variables() {
 fn test_arrow_function_preserves_lexical_this() {
     // Arrow functions should preserve lexical `this` binding
     // This is indicated by the `is_arrow: true` flag in CreateFunction
-    use dx_js_runtime::compiler::mir::{TypedInstruction, FunctionId, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{FunctionId, LocalId, TypedInstruction};
+
     // Create a CreateFunction instruction for an arrow function
     let arrow_inst = TypedInstruction::CreateFunction {
         dest: LocalId(0),
@@ -398,7 +397,7 @@ fn test_arrow_function_preserves_lexical_this() {
         captured_vars: vec![],
         is_arrow: true,
     };
-    
+
     // Verify the instruction is properly formed
     if let TypedInstruction::CreateFunction { is_arrow, .. } = arrow_inst {
         assert!(is_arrow, "Arrow functions should have is_arrow = true");
@@ -409,8 +408,8 @@ fn test_arrow_function_preserves_lexical_this() {
 fn test_function_expression_has_own_this() {
     // Regular function expressions should have their own `this` binding
     // This is indicated by the `is_arrow: false` flag in CreateFunction
-    use dx_js_runtime::compiler::mir::{TypedInstruction, FunctionId, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{FunctionId, LocalId, TypedInstruction};
+
     // Create a CreateFunction instruction for a regular function
     let func_inst = TypedInstruction::CreateFunction {
         dest: LocalId(0),
@@ -418,7 +417,7 @@ fn test_function_expression_has_own_this() {
         captured_vars: vec![],
         is_arrow: false,
     };
-    
+
     // Verify the instruction is properly formed
     if let TypedInstruction::CreateFunction { is_arrow, .. } = func_inst {
         assert!(!is_arrow, "Regular functions should have is_arrow = false");
@@ -431,10 +430,10 @@ proptest! {
         var_count in 1..10usize
     ) {
         use dx_js_runtime::compiler::mir::{FunctionBuilder, FunctionId, Type};
-        
+
         // Create a function builder with multiple outer variables
         let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
-        
+
         // Add outer scope variables
         let mut outer_vars = Vec::new();
         for i in 0..var_count {
@@ -442,16 +441,15 @@ proptest! {
             let local_id = builder.add_local(var_name, Type::Any);
             outer_vars.push(local_id);
         }
-        
+
         // Property: All outer variables should be capturable
         prop_assert_eq!(outer_vars.len(), var_count);
-        
+
         // Property: Each captured variable should have a unique LocalId
         let unique_ids: std::collections::HashSet<_> = outer_vars.iter().map(|id| id.0).collect();
         prop_assert_eq!(unique_ids.len(), var_count);
     }
 }
-
 
 // ============================================================================
 // Property 11: Object Literal Allocation
@@ -470,20 +468,20 @@ proptest! {
         // Create an object with the given keys and values
         let mut obj = Object::new();
         let len = keys.len().min(values.len());
-        
+
         // Track the last value for each key (JavaScript semantics: last wins)
         let mut expected_values: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
-        
+
         for i in 0..len {
             obj.set(keys[i].clone(), Value::Number(values[i] as f64));
             expected_values.insert(keys[i].clone(), values[i]);
         }
-        
+
         // Property: All key-value pairs should be accessible with last-wins semantics
         for (key, expected_value) in &expected_values {
             let retrieved = obj.get(key);
             prop_assert!(retrieved.is_some(), "Key {} should exist", key);
-            
+
             if let Some(Value::Number(n)) = retrieved {
                 prop_assert_eq!(*n as i32, *expected_value, "Value for key {} should match", key);
             }
@@ -498,10 +496,10 @@ proptest! {
     ) {
         // Create an array with the given elements
         let arr: Vec<Value> = elements.iter().map(|&n| Value::Number(n as f64)).collect();
-        
+
         // Property: Array length should match element count
         prop_assert_eq!(arr.len(), elements.len());
-        
+
         // Property: All elements should be accessible at their indices
         for (i, &expected) in elements.iter().enumerate() {
             if let Value::Number(n) = &arr[i] {
@@ -513,8 +511,8 @@ proptest! {
 
 #[test]
 fn test_create_object_instruction() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{LocalId, TypedInstruction};
+
     // Test that CreateObject instruction can be created with properties
     let inst = TypedInstruction::CreateObject {
         dest: LocalId(0),
@@ -523,7 +521,7 @@ fn test_create_object_instruction() {
             ("age".to_string(), LocalId(2)),
         ],
     };
-    
+
     if let TypedInstruction::CreateObject { dest, properties } = inst {
         assert_eq!(dest.0, 0);
         assert_eq!(properties.len(), 2);
@@ -534,20 +532,19 @@ fn test_create_object_instruction() {
 
 #[test]
 fn test_create_array_instruction() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{LocalId, TypedInstruction};
+
     // Test that CreateArray instruction can be created with elements
     let inst = TypedInstruction::CreateArray {
         dest: LocalId(0),
         elements: vec![LocalId(1), LocalId(2), LocalId(3)],
     };
-    
+
     if let TypedInstruction::CreateArray { dest, elements } = inst {
         assert_eq!(dest.0, 0);
         assert_eq!(elements.len(), 3);
     }
 }
-
 
 // ============================================================================
 // Property 12: For-In Iteration Completeness
@@ -565,26 +562,26 @@ proptest! {
         // Create an object with enumerable properties
         let mut obj = Object::new();
         let len = keys.len().min(values.len());
-        
+
         // Track unique keys (last value wins for duplicates)
         let mut unique_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
-        
+
         for i in 0..len {
             obj.set(keys[i].clone(), Value::Number(values[i] as f64));
             unique_keys.insert(keys[i].clone());
         }
-        
+
         // Get all enumerable keys
         let enumerable_keys = obj.keys_owned();
-        
+
         // Property: All unique keys should be enumerable
         prop_assert_eq!(enumerable_keys.len(), unique_keys.len());
-        
+
         // Property: Each enumerable key should be in our unique keys set
         for key in &enumerable_keys {
             prop_assert!(unique_keys.contains(key), "Key {} should be in unique keys", key);
         }
-        
+
         // Property: Each unique key should appear exactly once in enumerable keys
         let enumerable_set: std::collections::HashSet<_> = enumerable_keys.iter().cloned().collect();
         prop_assert_eq!(enumerable_set.len(), enumerable_keys.len(), "No duplicate keys in enumeration");
@@ -593,33 +590,38 @@ proptest! {
 
 #[test]
 fn test_for_in_mir_generation() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, LocalId, Constant};
-    
+    use dx_js_runtime::compiler::mir::{Constant, LocalId, TypedInstruction};
+
     // Test that for-in loop generates proper MIR instructions
     // The loop should:
     // 1. Get enumerable keys from object
     // 2. Initialize index to 0
     // 3. Loop through keys with index increment
-    
+
     // Test GetPropertyDynamic for getting keys
     let get_keys = TypedInstruction::GetPropertyDynamic {
         dest: LocalId(0),
         object: LocalId(1),
         property: "__keys__".to_string(),
     };
-    
-    if let TypedInstruction::GetPropertyDynamic { dest, object, property } = get_keys {
+
+    if let TypedInstruction::GetPropertyDynamic {
+        dest,
+        object,
+        property,
+    } = get_keys
+    {
         assert_eq!(dest.0, 0);
         assert_eq!(object.0, 1);
         assert_eq!(property, "__keys__");
     }
-    
+
     // Test index initialization
     let init_index = TypedInstruction::Const {
         dest: LocalId(2),
         value: Constant::I32(0),
     };
-    
+
     if let TypedInstruction::Const { dest, .. } = init_index {
         assert_eq!(dest.0, 2);
         // Constant doesn't implement PartialEq, so we just verify the structure
@@ -641,15 +643,15 @@ proptest! {
     ) {
         // Property: Strict equality means type and value must match
         // For numbers, this is straightforward
-        
+
         let has_match = case_values.contains(&discriminant);
-        
+
         // Property: If discriminant matches a case value, that case should be selected
         if has_match {
             let match_index = case_values.iter().position(|&v| v == discriminant);
             prop_assert!(match_index.is_some(), "Should find matching case");
         }
-        
+
         // Property: If no case matches, default should be selected
         // (This is implicit - if has_match is false, default is used)
     }
@@ -659,13 +661,13 @@ proptest! {
 fn test_switch_strict_equality_types() {
     // Test that switch uses strict equality (===) not loose equality (==)
     // In JavaScript: 1 === "1" is false, but 1 == "1" is true
-    
+
     let num_value = Value::Number(1.0);
     let str_value = Value::String("1".to_string());
-    
+
     // Property: Different types should not match with strict equality
     assert_ne!(num_value, str_value, "Number and String should not be strictly equal");
-    
+
     // Property: Same type and value should match
     let num_value2 = Value::Number(1.0);
     assert_eq!(num_value, num_value2, "Same numbers should be strictly equal");
@@ -675,12 +677,12 @@ fn test_switch_strict_equality_types() {
 fn test_switch_fall_through() {
     // Test that switch cases fall through without break
     // This is a semantic property - cases without break continue to next case
-    
+
     // In MIR, this is represented by Goto to next case block
-    use dx_js_runtime::compiler::mir::{Terminator, BlockId};
-    
+    use dx_js_runtime::compiler::mir::{BlockId, Terminator};
+
     let fall_through = Terminator::Goto(BlockId(1));
-    
+
     if let Terminator::Goto(target) = fall_through {
         assert_eq!(target.0, 1, "Fall-through should go to next block");
     }
@@ -702,23 +704,23 @@ proptest! {
         // Simulate a while loop: while (i < limit) { i++ }
         let mut i = initial_value;
         let mut iterations = 0;
-        
+
         while i < limit {
             i += 1;
             iterations += 1;
-            
+
             // Safety: prevent infinite loops in test
             if iterations > 1000 {
                 break;
             }
         }
-        
+
         // Property: Loop should terminate
         prop_assert!(iterations <= 1000, "Loop should terminate");
-        
+
         // Property: After loop, condition should be false (i >= limit)
         prop_assert!(i >= limit, "After while loop, condition should be false");
-        
+
         // Property: Number of iterations should be correct
         let expected_iterations = if initial_value < limit {
             (limit - initial_value) as usize
@@ -734,16 +736,16 @@ fn test_do_while_executes_at_least_once() {
     // Simulate a do-while loop: do { executed = true } while (false)
     let mut executed = false;
     let mut iterations = 0;
-    
+
     // do-while always executes at least once
     loop {
         executed = true;
         iterations += 1;
-        
+
         // Condition: always false (simulating do { } while (false))
         break;
     }
-    
+
     // Property: Body should execute at least once
     assert!(executed, "do-while should execute at least once");
     assert_eq!(iterations, 1, "do-while(false) should execute exactly once");
@@ -751,20 +753,25 @@ fn test_do_while_executes_at_least_once() {
 
 #[test]
 fn test_while_loop_mir_branch() {
-    use dx_js_runtime::compiler::mir::{Terminator, BlockId, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{BlockId, LocalId, Terminator};
+
     // Test that while loop generates proper Branch terminator
     let condition = LocalId(0);
     let body_block = BlockId(1);
     let exit_block = BlockId(2);
-    
+
     let branch = Terminator::Branch {
         condition,
         then_block: body_block,
         else_block: exit_block,
     };
-    
-    if let Terminator::Branch { condition: c, then_block, else_block } = branch {
+
+    if let Terminator::Branch {
+        condition: c,
+        then_block,
+        else_block,
+    } = branch
+    {
         assert_eq!(c.0, 0, "Condition should be LocalId(0)");
         assert_eq!(then_block.0, 1, "Then block should be body");
         assert_eq!(else_block.0, 2, "Else block should be exit");
@@ -773,35 +780,40 @@ fn test_while_loop_mir_branch() {
 
 #[test]
 fn test_do_while_loop_mir_structure() {
-    use dx_js_runtime::compiler::mir::{Terminator, BlockId, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{BlockId, LocalId, Terminator};
+
     // Test that do-while loop structure:
     // 1. Entry -> Body (unconditional)
     // 2. Body -> Test
     // 3. Test -> Body (if true) or Exit (if false)
-    
+
     let body_block = BlockId(0);
     let test_block = BlockId(1);
     let exit_block = BlockId(2);
-    
+
     // Entry to body (unconditional - execute at least once)
     let entry_to_body = Terminator::Goto(body_block);
-    
+
     // Body to test
     let _body_to_test = Terminator::Goto(test_block);
-    
+
     // Test branches back to body or exits
     let test_branch = Terminator::Branch {
         condition: LocalId(0),
         then_block: body_block,
         else_block: exit_block,
     };
-    
+
     if let Terminator::Goto(target) = entry_to_body {
         assert_eq!(target.0, 0, "Entry should go to body first");
     }
-    
-    if let Terminator::Branch { then_block, else_block, .. } = test_branch {
+
+    if let Terminator::Branch {
+        then_block,
+        else_block,
+        ..
+    } = test_branch
+    {
         assert_eq!(then_block.0, 0, "True condition loops back to body");
         assert_eq!(else_block.0, 2, "False condition exits loop");
     }
@@ -817,20 +829,20 @@ proptest! {
         // Simulate: for (let i = start; i < end; i += step)
         let mut i = start;
         let mut iterations = 0;
-        
+
         while i < end {
             iterations += 1;
             i += step;
-            
+
             // Safety: prevent infinite loops
             if iterations > 1000 {
                 break;
             }
         }
-        
+
         // Property: Loop should terminate
         prop_assert!(iterations <= 1000, "Loop should terminate");
-        
+
         // Property: Iteration count should be correct
         let expected = if start < end {
             ((end - start + step - 1) / step) as usize
@@ -841,7 +853,6 @@ proptest! {
     }
 }
 
-
 // ============================================================================
 // Property 15: Exception Propagation
 // For any throw statement, the exception SHALL propagate to the nearest
@@ -851,13 +862,11 @@ proptest! {
 
 #[test]
 fn test_throw_instruction_exists() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{LocalId, TypedInstruction};
+
     // Test that Throw instruction can be created
-    let throw_inst = TypedInstruction::Throw {
-        value: LocalId(0),
-    };
-    
+    let throw_inst = TypedInstruction::Throw { value: LocalId(0) };
+
     if let TypedInstruction::Throw { value } = throw_inst {
         assert_eq!(value.0, 0, "Throw should capture the exception value");
     }
@@ -865,15 +874,19 @@ fn test_throw_instruction_exists() {
 
 #[test]
 fn test_setup_exception_handler_instruction() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, BlockId};
-    
+    use dx_js_runtime::compiler::mir::{BlockId, TypedInstruction};
+
     // Test that SetupExceptionHandler instruction can be created
     let setup_inst = TypedInstruction::SetupExceptionHandler {
         catch_block: BlockId(1),
         finally_block: Some(BlockId(2)),
     };
-    
-    if let TypedInstruction::SetupExceptionHandler { catch_block, finally_block } = setup_inst {
+
+    if let TypedInstruction::SetupExceptionHandler {
+        catch_block,
+        finally_block,
+    } = setup_inst
+    {
         assert_eq!(catch_block.0, 1, "Catch block should be set");
         assert_eq!(finally_block, Some(BlockId(2)), "Finally block should be set");
     }
@@ -881,13 +894,11 @@ fn test_setup_exception_handler_instruction() {
 
 #[test]
 fn test_get_exception_instruction() {
-    use dx_js_runtime::compiler::mir::{TypedInstruction, LocalId};
-    
+    use dx_js_runtime::compiler::mir::{LocalId, TypedInstruction};
+
     // Test that GetException instruction can be created
-    let get_exc_inst = TypedInstruction::GetException {
-        dest: LocalId(0),
-    };
-    
+    let get_exc_inst = TypedInstruction::GetException { dest: LocalId(0) };
+
     if let TypedInstruction::GetException { dest } = get_exc_inst {
         assert_eq!(dest.0, 0, "GetException should store to destination");
     }
@@ -896,10 +907,10 @@ fn test_get_exception_instruction() {
 #[test]
 fn test_clear_exception_handler_instruction() {
     use dx_js_runtime::compiler::mir::TypedInstruction;
-    
+
     // Test that ClearExceptionHandler instruction exists
     let clear_inst = TypedInstruction::ClearExceptionHandler;
-    
+
     // Just verify it can be created (it's a unit variant)
     match clear_inst {
         TypedInstruction::ClearExceptionHandler => {
@@ -917,15 +928,15 @@ proptest! {
         has_finally in any::<bool>()
     ) {
         use dx_js_runtime::compiler::mir::{FunctionBuilder, FunctionId, BlockId};
-        
+
         // Create a function with nested try blocks
         let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
-        
+
         // Create blocks for each try level
         let mut try_blocks = Vec::new();
         let mut catch_blocks = Vec::new();
         let mut finally_blocks = Vec::new();
-        
+
         for _ in 0..try_depth {
             try_blocks.push(builder.new_block());
             if has_catch {
@@ -935,7 +946,7 @@ proptest! {
                 finally_blocks.push(builder.new_block());
             }
         }
-        
+
         // Property: Each try block should have corresponding catch/finally blocks
         if has_catch {
             prop_assert_eq!(catch_blocks.len(), try_depth);
@@ -943,7 +954,7 @@ proptest! {
         if has_finally {
             prop_assert_eq!(finally_blocks.len(), try_depth);
         }
-        
+
         // Property: Block IDs should be unique
         let all_blocks: Vec<BlockId> = try_blocks.iter()
             .chain(catch_blocks.iter())
@@ -964,31 +975,31 @@ proptest! {
 
 #[test]
 fn test_finally_block_structure() {
-    use dx_js_runtime::compiler::mir::{FunctionBuilder, FunctionId, Terminator, BlockId};
-    
+    use dx_js_runtime::compiler::mir::{BlockId, FunctionBuilder, FunctionId, Terminator};
+
     // Create a function with try-finally
     let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
-    
+
     let try_block = builder.new_block();
     let finally_block = builder.new_block();
     let exit_block = builder.new_block();
-    
+
     // Try block should go to finally
     builder.switch_to_block(try_block);
     builder.set_terminator(Terminator::Goto(finally_block));
-    
+
     // Finally block should go to exit
     builder.switch_to_block(finally_block);
     builder.set_terminator(Terminator::Goto(exit_block));
-    
+
     let func = builder.build();
-    
+
     // Property: Try block terminates with Goto to finally
     let try_term = &func.blocks.iter().find(|b| b.id == try_block).unwrap().terminator;
     if let Terminator::Goto(target) = try_term {
         assert_eq!(*target, finally_block, "Try should go to finally");
     }
-    
+
     // Property: Finally block terminates with Goto to exit
     let finally_term = &func.blocks.iter().find(|b| b.id == finally_block).unwrap().terminator;
     if let Terminator::Goto(target) = finally_term {
@@ -1004,11 +1015,11 @@ proptest! {
     ) {
         // Simulate try-catch-finally control flow
         // Property: Finally should be reachable in all scenarios
-        
+
         let mut finally_executed = false;
-        
+
         // Simulate: try { if (exception_thrown) throw; } catch { } finally { finally_executed = true; }
-        
+
         // Try block
         if exception_thrown {
             // Exception thrown
@@ -1018,10 +1029,10 @@ proptest! {
             // Fall through to finally
         }
         // Normal completion - fall through to finally
-        
+
         // Finally always executes
         finally_executed = true;
-        
+
         // Property: Finally should always execute
         prop_assert!(finally_executed, "Finally should always execute");
     }
@@ -1030,18 +1041,18 @@ proptest! {
 #[test]
 fn test_try_catch_finally_mir_flow() {
     use dx_js_runtime::compiler::mir::{
-        FunctionBuilder, FunctionId, TypedInstruction, Terminator, BlockId, Type,
+        BlockId, FunctionBuilder, FunctionId, Terminator, Type, TypedInstruction,
     };
-    
+
     // Create a complete try-catch-finally structure
     let mut builder = FunctionBuilder::new(FunctionId(0), "test".to_string());
-    
+
     let entry_block = BlockId(0); // Default entry block
     let try_block = builder.new_block();
     let catch_block = builder.new_block();
     let finally_block = builder.new_block();
     let exit_block = builder.new_block();
-    
+
     // Entry: setup exception handler and go to try
     builder.switch_to_block(entry_block);
     builder.emit(TypedInstruction::SetupExceptionHandler {
@@ -1049,44 +1060,43 @@ fn test_try_catch_finally_mir_flow() {
         finally_block: Some(finally_block),
     });
     builder.set_terminator(Terminator::Goto(try_block));
-    
+
     // Try block: clear handler and go to finally
     builder.switch_to_block(try_block);
     builder.emit(TypedInstruction::ClearExceptionHandler);
     builder.set_terminator(Terminator::Goto(finally_block));
-    
+
     // Catch block: get exception and go to finally
     builder.switch_to_block(catch_block);
     let exc_local = builder.add_local("e".to_string(), Type::Any);
     builder.emit(TypedInstruction::GetException { dest: exc_local });
     builder.set_terminator(Terminator::Goto(finally_block));
-    
+
     // Finally block: go to exit
     builder.switch_to_block(finally_block);
     builder.set_terminator(Terminator::Goto(exit_block));
-    
+
     // Exit block
     builder.switch_to_block(exit_block);
     builder.set_terminator(Terminator::Return(None));
-    
+
     let func = builder.build();
-    
+
     // Verify structure
     assert!(func.blocks.len() >= 5, "Should have at least 5 blocks");
-    
+
     // Property: All paths lead to finally
     // - Entry -> Try -> Finally
     // - Entry -> Catch -> Finally
-    
+
     // Check try block goes to finally
     let try_term = &func.blocks.iter().find(|b| b.id == try_block).unwrap().terminator;
     assert!(matches!(try_term, Terminator::Goto(b) if *b == finally_block));
-    
+
     // Check catch block goes to finally
     let catch_term = &func.blocks.iter().find(|b| b.id == catch_block).unwrap().terminator;
     assert!(matches!(catch_term, Terminator::Goto(b) if *b == finally_block));
 }
-
 
 // ============================================================================
 // Property 17: Promise.all Semantics
@@ -1101,10 +1111,10 @@ use dx_js_runtime::value::{PromiseState, PromiseValue};
 fn test_promise_resolve() {
     let registry = BuiltinRegistry::new();
     let resolve = registry.get("Promise.resolve").unwrap();
-    
+
     // Property: Promise.resolve creates a fulfilled promise
     let result = resolve(&[Value::Number(42.0)]);
-    
+
     if let Value::Promise(p) = result {
         if let PromiseState::Fulfilled(value) = &p.state {
             assert_eq!(**value, Value::Number(42.0));
@@ -1120,10 +1130,10 @@ fn test_promise_resolve() {
 fn test_promise_reject() {
     let registry = BuiltinRegistry::new();
     let reject = registry.get("Promise.reject").unwrap();
-    
+
     // Property: Promise.reject creates a rejected promise
     let result = reject(&[Value::String("error".to_string())]);
-    
+
     if let Value::Promise(p) = result {
         if let PromiseState::Rejected(reason) = &p.state {
             assert_eq!(**reason, Value::String("error".to_string()));
@@ -1143,14 +1153,14 @@ proptest! {
         let registry = BuiltinRegistry::new();
         let resolve = registry.get("Promise.resolve").unwrap();
         let all = registry.get("Promise.all").unwrap();
-        
+
         // Create array of resolved promises
         let promises: Vec<Value> = values.iter()
             .map(|&n| resolve(&[Value::Number(n as f64)]))
             .collect();
-        
+
         let result = all(&[Value::Array(promises)]);
-        
+
         // Property: Promise.all should resolve with array of values
         if let Value::Promise(p) = result {
             if let PromiseState::Fulfilled(value) = &p.state {
@@ -1175,16 +1185,16 @@ fn test_promise_all_rejects_when_any_rejects() {
     let resolve = registry.get("Promise.resolve").unwrap();
     let reject = registry.get("Promise.reject").unwrap();
     let all = registry.get("Promise.all").unwrap();
-    
+
     // Create array with one rejected promise
     let promises = vec![
         resolve(&[Value::Number(1.0)]),
         reject(&[Value::String("error".to_string())]),
         resolve(&[Value::Number(3.0)]),
     ];
-    
+
     let result = all(&[Value::Array(promises)]);
-    
+
     // Property: Promise.all should reject when any promise rejects
     if let Value::Promise(p) = result {
         if let PromiseState::Rejected(reason) = &p.state {
@@ -1206,16 +1216,16 @@ fn test_promise_race_resolves_with_first_resolved() {
     let registry = BuiltinRegistry::new();
     let resolve = registry.get("Promise.resolve").unwrap();
     let race = registry.get("Promise.race").unwrap();
-    
+
     // Create array of resolved promises
     let promises = vec![
         resolve(&[Value::Number(1.0)]),
         resolve(&[Value::Number(2.0)]),
         resolve(&[Value::Number(3.0)]),
     ];
-    
+
     let result = race(&[Value::Array(promises)]);
-    
+
     // Property: Promise.race should resolve with first resolved value
     if let Value::Promise(p) = result {
         if let PromiseState::Fulfilled(value) = &p.state {
@@ -1231,14 +1241,12 @@ fn test_promise_race_rejects_with_first_rejected() {
     let registry = BuiltinRegistry::new();
     let reject = registry.get("Promise.reject").unwrap();
     let race = registry.get("Promise.race").unwrap();
-    
+
     // Create array with first promise rejected
-    let promises = vec![
-        reject(&[Value::String("error".to_string())]),
-    ];
-    
+    let promises = vec![reject(&[Value::String("error".to_string())])];
+
     let result = race(&[Value::Array(promises)]);
-    
+
     // Property: Promise.race should reject with first rejected reason
     if let Value::Promise(p) = result {
         if let PromiseState::Rejected(reason) = &p.state {
@@ -1262,16 +1270,16 @@ fn test_promise_any_resolves_with_first_fulfilled() {
     let resolve = registry.get("Promise.resolve").unwrap();
     let reject = registry.get("Promise.reject").unwrap();
     let any = registry.get("Promise.any").unwrap();
-    
+
     // Create array with some rejected and some resolved
     let promises = vec![
         reject(&[Value::String("error1".to_string())]),
         resolve(&[Value::Number(42.0)]),
         reject(&[Value::String("error2".to_string())]),
     ];
-    
+
     let result = any(&[Value::Array(promises)]);
-    
+
     // Property: Promise.any should resolve with first fulfilled
     if let Value::Promise(p) = result {
         if let PromiseState::Fulfilled(value) = &p.state {
@@ -1287,15 +1295,15 @@ fn test_promise_any_rejects_when_all_reject() {
     let registry = BuiltinRegistry::new();
     let reject = registry.get("Promise.reject").unwrap();
     let any = registry.get("Promise.any").unwrap();
-    
+
     // Create array with all rejected
     let promises = vec![
         reject(&[Value::String("error1".to_string())]),
         reject(&[Value::String("error2".to_string())]),
     ];
-    
+
     let result = any(&[Value::Array(promises)]);
-    
+
     // Property: Promise.any should reject with AggregateError when all reject
     if let Value::Promise(p) = result {
         if let PromiseState::Rejected(reason) = &p.state {
@@ -1321,34 +1329,34 @@ fn test_promise_all_settled_returns_all_results() {
     let resolve = registry.get("Promise.resolve").unwrap();
     let reject = registry.get("Promise.reject").unwrap();
     let all_settled = registry.get("Promise.allSettled").unwrap();
-    
+
     // Create array with mixed results
     let promises = vec![
         resolve(&[Value::Number(1.0)]),
         reject(&[Value::String("error".to_string())]),
         resolve(&[Value::Number(3.0)]),
     ];
-    
+
     let result = all_settled(&[Value::Array(promises)]);
-    
+
     // Property: Promise.allSettled should resolve with all results
     if let Value::Promise(p) = result {
         if let PromiseState::Fulfilled(value) = &p.state {
             if let Value::Array(results) = &**value {
                 assert_eq!(results.len(), 3);
-                
+
                 // First result: fulfilled
                 if let Value::Object(obj) = &results[0] {
                     assert_eq!(obj.get("status"), Some(&Value::String("fulfilled".to_string())));
                     assert_eq!(obj.get("value"), Some(&Value::Number(1.0)));
                 }
-                
+
                 // Second result: rejected
                 if let Value::Object(obj) = &results[1] {
                     assert_eq!(obj.get("status"), Some(&Value::String("rejected".to_string())));
                     assert_eq!(obj.get("reason"), Some(&Value::String("error".to_string())));
                 }
-                
+
                 // Third result: fulfilled
                 if let Value::Object(obj) = &results[2] {
                     assert_eq!(obj.get("status"), Some(&Value::String("fulfilled".to_string())));
@@ -1371,7 +1379,7 @@ proptest! {
         let resolve = registry.get("Promise.resolve").unwrap();
         let reject = registry.get("Promise.reject").unwrap();
         let all_settled = registry.get("Promise.allSettled").unwrap();
-        
+
         // Create mixed array of promises
         let mut promises = Vec::new();
         for i in 0..fulfilled_count {
@@ -1380,14 +1388,14 @@ proptest! {
         for i in 0..rejected_count {
             promises.push(reject(&[Value::String(format!("error{}", i))]));
         }
-        
+
         let result = all_settled(&[Value::Array(promises)]);
-        
+
         // Property: Promise.allSettled should always resolve
         if let Value::Promise(p) = result {
-            prop_assert!(matches!(&p.state, PromiseState::Fulfilled(_)), 
+            prop_assert!(matches!(&p.state, PromiseState::Fulfilled(_)),
                 "Promise.allSettled should always resolve");
-            
+
             if let PromiseState::Fulfilled(value) = &p.state {
                 if let Value::Array(results) = &**value {
                     prop_assert_eq!(results.len(), fulfilled_count + rejected_count);
@@ -1406,8 +1414,8 @@ proptest! {
 
 mod cache_tests {
     use dx_js_runtime::compiler::mir::{
-        BlockId, Constant, FunctionId, PrimitiveType, Terminator, Type, TypedBlock, TypedFunction,
-        TypedInstruction, TypedMIR, LocalId,
+        BlockId, Constant, FunctionId, LocalId, PrimitiveType, Terminator, Type, TypedBlock,
+        TypedFunction, TypedInstruction, TypedMIR,
     };
     use dx_js_runtime::snapshot::immortal::ImmortalCache;
     use proptest::prelude::*;
@@ -1417,8 +1425,8 @@ mod cache_tests {
     /// Generate a random MIR function for testing
     fn arb_typed_function() -> impl Strategy<Value = TypedFunction> {
         (
-            0..100u32,                           // function id
-            "[a-z_][a-z0-9_]{0,20}",            // function name
+            0..100u32,                                 // function id
+            "[a-z_][a-z0-9_]{0,20}",                   // function name
             prop::collection::vec(any::<i32>(), 0..5), // constants to use
         )
             .prop_map(|(id, name, constants)| {
@@ -1685,57 +1693,55 @@ mod optimization_tests {
                 Just(BinOpKind::Mul),
             ],
         )
-            .prop_map(|(a, b, op)| {
-                TypedMIR {
-                    functions: vec![TypedFunction {
-                        id: FunctionId(0),
-                        name: "test".to_string(),
-                        params: vec![],
-                        return_type: Type::Primitive(PrimitiveType::F64),
-                        blocks: vec![TypedBlock {
-                            id: BlockId(0),
-                            instructions: vec![
-                                TypedInstruction::Const {
-                                    dest: LocalId(0),
-                                    value: Constant::F64(a as f64),
-                                },
-                                TypedInstruction::Const {
-                                    dest: LocalId(1),
-                                    value: Constant::F64(b as f64),
-                                },
-                                TypedInstruction::BinOp {
-                                    dest: LocalId(2),
-                                    op,
-                                    left: LocalId(0),
-                                    right: LocalId(1),
-                                    op_type: PrimitiveType::F64,
-                                },
-                            ],
-                            terminator: Terminator::Return(Some(LocalId(2))),
-                        }],
-                        locals: vec![
-                            TypedLocal {
-                                name: "a".to_string(),
-                                ty: Type::Primitive(PrimitiveType::F64),
-                                index: 0,
+            .prop_map(|(a, b, op)| TypedMIR {
+                functions: vec![TypedFunction {
+                    id: FunctionId(0),
+                    name: "test".to_string(),
+                    params: vec![],
+                    return_type: Type::Primitive(PrimitiveType::F64),
+                    blocks: vec![TypedBlock {
+                        id: BlockId(0),
+                        instructions: vec![
+                            TypedInstruction::Const {
+                                dest: LocalId(0),
+                                value: Constant::F64(a as f64),
                             },
-                            TypedLocal {
-                                name: "b".to_string(),
-                                ty: Type::Primitive(PrimitiveType::F64),
-                                index: 1,
+                            TypedInstruction::Const {
+                                dest: LocalId(1),
+                                value: Constant::F64(b as f64),
                             },
-                            TypedLocal {
-                                name: "result".to_string(),
-                                ty: Type::Primitive(PrimitiveType::F64),
-                                index: 2,
+                            TypedInstruction::BinOp {
+                                dest: LocalId(2),
+                                op,
+                                left: LocalId(0),
+                                right: LocalId(1),
+                                op_type: PrimitiveType::F64,
                             },
                         ],
-                        is_pure: true,
+                        terminator: Terminator::Return(Some(LocalId(2))),
                     }],
-                    globals: vec![],
-                    entry_point: Some(FunctionId(0)),
-                    type_layouts: HashMap::new(),
-                }
+                    locals: vec![
+                        TypedLocal {
+                            name: "a".to_string(),
+                            ty: Type::Primitive(PrimitiveType::F64),
+                            index: 0,
+                        },
+                        TypedLocal {
+                            name: "b".to_string(),
+                            ty: Type::Primitive(PrimitiveType::F64),
+                            index: 1,
+                        },
+                        TypedLocal {
+                            name: "result".to_string(),
+                            ty: Type::Primitive(PrimitiveType::F64),
+                            index: 2,
+                        },
+                    ],
+                    is_pure: true,
+                }],
+                globals: vec![],
+                entry_point: Some(FunctionId(0)),
+                type_layouts: HashMap::new(),
             })
     }
 
@@ -1754,7 +1760,13 @@ mod optimization_tests {
                             return Some(*v);
                         }
                     }
-                    TypedInstruction::BinOp { dest, op, left, right, .. } if dest == local_id => {
+                    TypedInstruction::BinOp {
+                        dest,
+                        op,
+                        left,
+                        right,
+                        ..
+                    } if dest == local_id => {
                         // Need to find the values of left and right
                         let mut left_val = None;
                         let mut right_val = None;
@@ -1995,9 +2007,21 @@ mod optimization_tests {
                     terminator: Terminator::Return(Some(LocalId(2))),
                 }],
                 locals: vec![
-                    TypedLocal { name: "a".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
-                    TypedLocal { name: "b".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
-                    TypedLocal { name: "c".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 2 },
+                    TypedLocal {
+                        name: "a".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 0,
+                    },
+                    TypedLocal {
+                        name: "b".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 1,
+                    },
+                    TypedLocal {
+                        name: "c".to_string(),
+                        ty: Type::Primitive(PrimitiveType::F64),
+                        index: 2,
+                    },
                 ],
                 is_pure: true,
             }],

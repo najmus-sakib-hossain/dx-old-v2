@@ -51,11 +51,7 @@ impl DistributedRuntime {
                     && n.capabilities.memory_gb >= required_caps.memory_gb
                     && (!required_caps.gpu_available || n.capabilities.gpu_available)
             })
-            .min_by(|a, b| {
-                a.load
-                    .partial_cmp(&b.load)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+            .min_by(|a, b| a.load.partial_cmp(&b.load).unwrap_or(std::cmp::Ordering::Equal))
     }
 }
 

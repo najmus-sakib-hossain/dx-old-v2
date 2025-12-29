@@ -97,16 +97,12 @@ impl HotModule {
     pub fn accept_deps(&self, deps: &[&str], callback: impl Fn(&[String]) + Send + Sync + 'static) {
         let mut state = self.state.write();
         let callback = Arc::new(callback);
-        
+
         for dep in deps {
-            state
-                .dep_accept_handlers
-                .entry(dep.to_string())
-                .or_default()
-                .push(Box::new({
-                    let callback = Arc::clone(&callback);
-                    move |modules| callback(modules)
-                }));
+            state.dep_accept_handlers.entry(dep.to_string()).or_default().push(Box::new({
+                let callback = Arc::clone(&callback);
+                move |modules| callback(modules)
+            }));
         }
     }
 
@@ -202,7 +198,7 @@ impl HotModule {
 
         // Run accept handlers
         let state = self.state.read();
-        
+
         // Try self-accept handlers
         if !state.self_accept_handlers.is_empty() {
             for handler in &state.self_accept_handlers {
@@ -232,7 +228,7 @@ impl HotModule {
     pub fn run_dispose_handlers(&self) {
         let state = self.state.read();
         let mut data = self.data.write();
-        
+
         for handler in &state.dispose_handlers {
             handler(&mut data);
         }
@@ -274,7 +270,7 @@ impl HmrRuntime {
     /// Get or create a hot module for the given path.
     pub fn get_or_create(&self, path: &str) -> Arc<HotModule> {
         let mut modules = self.modules.write();
-        
+
         if let Some(module) = modules.get(path) {
             Arc::clone(module)
         } else {
@@ -320,7 +316,11 @@ impl HmrRuntime {
     /// Check if any module in the update chain can accept the update.
     ///
     /// Walks up the dependency chain to find an accepting module.
-    pub fn can_accept_update(&self, path: &str, get_importers: impl Fn(&str) -> Vec<String>) -> bool {
+    pub fn can_accept_update(
+        &self,
+        path: &str,
+        get_importers: impl Fn(&str) -> Vec<String>,
+    ) -> bool {
         let modules = self.modules.read();
 
         // Check if the module itself accepts
@@ -378,14 +378,14 @@ mod tests {
     fn test_hot_module_accept() {
         let hot = HotModule::new();
         let called = Arc::new(AtomicUsize::new(0));
-        
+
         let called_clone = Arc::clone(&called);
         hot.accept(move |_| {
             called_clone.fetch_add(1, Ordering::SeqCst);
         });
 
         assert!(hot.is_self_accepting());
-        
+
         let handled = hot.apply_update(&["test.js".to_string()]);
         assert!(handled);
         assert_eq!(called.load(Ordering::SeqCst), 1);
@@ -395,7 +395,7 @@ mod tests {
     fn test_hot_module_dispose() {
         let hot = HotModule::new();
         let disposed = Arc::new(AtomicUsize::new(0));
-        
+
         let disposed_clone = Arc::clone(&disposed);
         hot.dispose(move |data| {
             disposed_clone.fetch_add(1, Ordering::SeqCst);
@@ -403,7 +403,7 @@ mod tests {
         });
 
         hot.run_dispose_handlers();
-        
+
         assert_eq!(disposed.load(Ordering::SeqCst), 1);
         assert_eq!(hot.data.read().get("key"), Some(&"value".to_string()));
     }
@@ -411,11 +411,11 @@ mod tests {
     #[test]
     fn test_hot_module_decline() {
         let hot = HotModule::new();
-        
+
         assert!(!hot.is_declined());
         hot.decline();
         assert!(hot.is_declined());
-        
+
         // Declined modules should not accept updates
         let handled = hot.apply_update(&["test.js".to_string()]);
         assert!(!handled);
@@ -424,11 +424,11 @@ mod tests {
     #[test]
     fn test_hot_module_invalidate() {
         let hot = HotModule::new();
-        
+
         assert!(!hot.is_invalidated());
         hot.invalidate();
         assert!(hot.is_invalidated());
-        
+
         hot.clear_invalidated();
         assert!(!hot.is_invalidated());
     }
@@ -437,7 +437,7 @@ mod tests {
     fn test_hot_module_accept_deps() {
         let hot = HotModule::new();
         let called = Arc::new(AtomicUsize::new(0));
-        
+
         let called_clone = Arc::clone(&called);
         hot.accept_deps(&["./dep.js"], move |_| {
             called_clone.fetch_add(1, Ordering::SeqCst);
@@ -450,14 +450,14 @@ mod tests {
     #[test]
     fn test_hmr_runtime() {
         let runtime = HmrRuntime::new();
-        
+
         let module = runtime.get_or_create("test.js");
         module.accept(|_| {});
-        
+
         // Same path should return same module
         let module2 = runtime.get_or_create("test.js");
         assert!(Arc::ptr_eq(&module, &module2));
-        
+
         // Different path should return different module
         let module3 = runtime.get_or_create("other.js");
         assert!(!Arc::ptr_eq(&module, &module3));
@@ -466,20 +466,20 @@ mod tests {
     #[test]
     fn test_hmr_runtime_apply_updates() {
         let runtime = HmrRuntime::new();
-        
+
         // Module that accepts updates
         let accepting = runtime.get_or_create("accepting.js");
         accepting.accept(|_| {});
-        
+
         // Module that doesn't accept
         let _non_accepting = runtime.get_or_create("non-accepting.js");
-        
+
         let needs_reload = runtime.apply_updates(&[
             "accepting.js".to_string(),
             "non-accepting.js".to_string(),
             "unknown.js".to_string(),
         ]);
-        
+
         // accepting.js should be handled, others need reload
         assert!(!needs_reload.contains(&"accepting.js".to_string()));
         assert!(needs_reload.contains(&"non-accepting.js".to_string()));
@@ -490,19 +490,19 @@ mod tests {
     fn test_dispose_before_accept() {
         let hot = HotModule::new();
         let order = Arc::new(RwLock::new(Vec::new()));
-        
+
         let order_clone = Arc::clone(&order);
         hot.dispose(move |_| {
             order_clone.write().push("dispose");
         });
-        
+
         let order_clone = Arc::clone(&order);
         hot.accept(move |_| {
             order_clone.write().push("accept");
         });
-        
+
         hot.apply_update(&["test.js".to_string()]);
-        
+
         let order = order.read();
         assert_eq!(order.as_slice(), &["dispose", "accept"]);
     }

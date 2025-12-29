@@ -26,7 +26,7 @@ mod tests {
                 let path = dir.path().join("test.txt");
 
                 file::write(&path, content.clone()).await.unwrap();
-                
+
                 let bun_file = file::BunFile::new(&path);
                 let read_content = bun_file.text().await.unwrap();
 
@@ -44,7 +44,7 @@ mod tests {
                 let path = dir.path().join("test.bin");
 
                 file::write(&path, data.clone()).await.unwrap();
-                
+
                 let bun_file = file::BunFile::new(&path);
                 let read_data = bun_file.array_buffer().await.unwrap();
 
@@ -62,7 +62,7 @@ mod tests {
                 let path = dir.path().join("test.bin");
 
                 let written = file::write(&path, data.clone()).await.unwrap();
-                
+
                 let bun_file = file::BunFile::new(&path);
                 let size = bun_file.size().await.unwrap();
 
@@ -85,7 +85,7 @@ mod tests {
                 let path = dir.path().join("test.bin");
 
                 file::write(&path, data.clone()).await.unwrap();
-                
+
                 let bun_file = file::BunFile::new(&path);
                 let end = (start + len).min(data.len());
                 let sliced = bun_file.slice(start as u64, Some(end as u64));
@@ -171,26 +171,25 @@ mod tests {
             )
         ) {
             use hash::{CryptoHasher, HashAlgorithm};
-            
+
             // Combine all chunks
             let combined: Vec<u8> = chunks.iter().flatten().copied().collect();
-            
+
             // One-shot hash
             let mut hasher1 = CryptoHasher::new(HashAlgorithm::Sha256);
             hasher1.update(&combined);
             let digest1 = hasher1.digest();
-            
+
             // Streaming hash
             let mut hasher2 = CryptoHasher::new(HashAlgorithm::Sha256);
             for chunk in &chunks {
                 hasher2.update(chunk);
             }
             let digest2 = hasher2.digest();
-            
+
             prop_assert_eq!(digest1, digest2, "Streaming hash should match one-shot hash");
         }
     }
-
 
     // =========================================================================
     // Property 6: Password Hash/Verify Round-Trip
@@ -210,7 +209,7 @@ mod tests {
                 // Use fast params for testing
                 let options = HashOptions::argon2().memory_cost(4096).time_cost(1);
                 let hashed = password::hash(&password, Some(options)).unwrap();
-                
+
                 let verified = password::verify(&password, &hashed).unwrap();
                 prop_assert!(verified, "Password should verify against its own hash");
             }
@@ -225,7 +224,7 @@ mod tests {
                 if password != wrong_password {
                     let options = HashOptions::argon2().memory_cost(4096).time_cost(1);
                     let hashed = password::hash(&password, Some(options)).unwrap();
-                    
+
                     let verified = password::verify(&wrong_password, &hashed).unwrap();
                     prop_assert!(!verified, "Wrong password should not verify");
                 }
@@ -237,7 +236,7 @@ mod tests {
                 // Use minimum cost for fast testing
                 let options = HashOptions::bcrypt().cost(4);
                 let hashed = password::hash(&password, Some(options)).unwrap();
-                
+
                 let verified = password::verify(&password, &hashed).unwrap();
                 prop_assert!(verified, "Password should verify against its bcrypt hash");
             }
@@ -248,16 +247,15 @@ mod tests {
                 let options = HashOptions::argon2().memory_cost(4096).time_cost(1);
                 let hash1 = password::hash(&password, Some(options.clone())).unwrap();
                 let hash2 = password::hash(&password, Some(options)).unwrap();
-                
+
                 prop_assert_ne!(hash1.clone(), hash2.clone(), "Same password should produce different hashes due to salt");
-                
+
                 // But both should verify
                 prop_assert!(password::verify(&password, &hash1).unwrap());
                 prop_assert!(password::verify(&password, &hash2).unwrap());
             }
         }
     }
-
 
     // =========================================================================
     // Property 5: Compression Round-Trip
@@ -310,15 +308,15 @@ mod tests {
                 repeats in 50usize..100
             ) {
                 let data: Vec<u8> = pattern.iter().cycle().take(pattern.len() * repeats).copied().collect();
-                
+
                 // Skip if data is too small (compression overhead may exceed savings)
                 if data.len() < 100 {
                     return Ok(());
                 }
-                
+
                 let gzip_compressed = compression::gzip_sync(&data, None).unwrap();
                 let zstd_compressed = compression::zstd_compress_sync(&data, None).unwrap();
-                
+
                 // Repetitive data should compress well
                 prop_assert!(
                     gzip_compressed.len() < data.len(),
@@ -351,7 +349,7 @@ mod tests {
                 let compressed = compression::gzip_sync(&data, None).unwrap();
                 let format = compression::detect_format(&compressed);
                 prop_assert_eq!(format, compression::CompressionFormat::Gzip);
-                
+
                 let decompressed = compression::decompress_auto(&compressed).unwrap();
                 prop_assert_eq!(data, decompressed);
             }
@@ -362,7 +360,7 @@ mod tests {
                 let compressed = compression::zstd_compress_sync(&data, None).unwrap();
                 let format = compression::detect_format(&compressed);
                 prop_assert_eq!(format, compression::CompressionFormat::Zstd);
-                
+
                 let decompressed = compression::decompress_auto(&compressed).unwrap();
                 prop_assert_eq!(data, decompressed);
             }

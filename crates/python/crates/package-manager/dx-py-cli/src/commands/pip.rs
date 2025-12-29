@@ -253,9 +253,7 @@ fn pip_freeze() -> Result<()> {
     let site_packages = venv_path.join("Lib").join("site-packages");
 
     if !site_packages.exists() {
-        return Err(dx_py_core::Error::Cache(
-            "Site-packages directory not found.".to_string(),
-        ));
+        return Err(dx_py_core::Error::Cache("Site-packages directory not found.".to_string()));
     }
 
     // Read installed packages from dist-info directories
@@ -268,10 +266,8 @@ fn pip_freeze() -> Result<()> {
                     let name_str = name.to_string_lossy();
                     if name_str.ends_with(".dist-info") {
                         // Parse package name and version from directory name
-                        let parts: Vec<&str> = name_str
-                            .trim_end_matches(".dist-info")
-                            .splitn(2, '-')
-                            .collect();
+                        let parts: Vec<&str> =
+                            name_str.trim_end_matches(".dist-info").splitn(2, '-').collect();
                         if parts.len() == 2 {
                             packages.push((parts[0].to_string(), parts[1].to_string()));
                         }
@@ -342,10 +338,8 @@ fn pip_list(args: &[String]) -> Result<()> {
                 if let Some(name) = path.file_name() {
                     let name_str = name.to_string_lossy();
                     if name_str.ends_with(".dist-info") {
-                        let parts: Vec<&str> = name_str
-                            .trim_end_matches(".dist-info")
-                            .splitn(2, '-')
-                            .collect();
+                        let parts: Vec<&str> =
+                            name_str.trim_end_matches(".dist-info").splitn(2, '-').collect();
                         if parts.len() == 2 {
                             packages.push((parts[0].to_string(), parts[1].to_string()));
                         }
@@ -361,10 +355,7 @@ fn pip_list(args: &[String]) -> Result<()> {
         println!("[");
         for (i, (name, version)) in packages.iter().enumerate() {
             let comma = if i < packages.len() - 1 { "," } else { "" };
-            println!(
-                "  {{\"name\": \"{}\", \"version\": \"{}\"}}{}",
-                name, version, comma
-            );
+            println!("  {{\"name\": \"{}\", \"version\": \"{}\"}}{}", name, version, comma);
         }
         println!("]");
     } else {

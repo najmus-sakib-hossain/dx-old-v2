@@ -14,15 +14,15 @@
 
 use bytemuck::{Pod, Zeroable};
 use dx_pkg_core::{
-    Result,
     error::Error,
-    hash::{ContentHash, xxhash64},
-    version::{Version, decode_version, encode_version},
+    hash::{xxhash64, ContentHash},
+    version::{decode_version, encode_version, Version},
+    Result,
 };
 use memmap2::{Mmap, MmapMut};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Lock file header (128 bytes)
 #[repr(C, packed)]
@@ -85,9 +85,11 @@ pub struct DxlLock {
 /// Lock file builder for writing
 pub struct DxlBuilder {
     packages: HashMap<u64, PackageData>,
+    #[allow(dead_code)]
     metadata: Vec<u8>,
 }
 
+#[allow(dead_code)]
 #[derive(Clone)]
 struct PackageData {
     name: String,
@@ -213,8 +215,7 @@ impl DxlLock {
             slot = (slot + 1) % self.header.hash_table_size as usize;
         }
 
-        let entry_offset =
-            entry_offset_found.ok_or_else(|| Error::package_not_found(name))?;
+        let entry_offset = entry_offset_found.ok_or_else(|| Error::package_not_found(name))?;
 
         let entry = self.read_entry(entry_offset)?;
 
@@ -293,7 +294,7 @@ impl DxlLock {
             + (self.mmap.len() - self.header.metadata_offset as usize);
         let data = &self.mmap[std::mem::size_of::<DxlHeader>()..data_end.min(self.mmap.len())];
         let computed = dx_pkg_core::hash::xxhash128(data);
-        
+
         // Copy packed field to avoid alignment issues
         let expected_checksum = self.header.checksum;
         if computed == expected_checksum {
@@ -309,7 +310,7 @@ impl DxlLock {
         let table_offset = self.header.hash_table_offset as usize;
         let table_size = self.header.hash_table_size as usize;
         let entry_size = std::mem::size_of::<HashEntry>();
-        
+
         if table_offset + table_size * entry_size <= self.mmap.len() {
             report.hash_table_valid = true;
         } else {
@@ -320,7 +321,7 @@ impl DxlLock {
         let entries_offset = self.header.entries_offset as usize;
         let entry_count = self.header.package_count as usize;
         let pkg_entry_size = std::mem::size_of::<PackageEntry>();
-        
+
         if entries_offset + entry_count * pkg_entry_size <= self.mmap.len() {
             report.entries_valid = true;
         } else {
@@ -336,11 +337,11 @@ impl DxlLock {
 
         for (name_hash, entry_offset) in &self.hash_table {
             let entry = self.read_entry(*entry_offset)?;
-            
+
             // Get package name from metadata (simplified - using hash for now)
             let pkg_name = format!("pkg_{:016x}", name_hash);
             let pkg_path = node_modules.join(&pkg_name);
-            
+
             if !pkg_path.exists() {
                 mismatches.push(LockfileMismatch {
                     package: pkg_name,
@@ -450,7 +451,8 @@ impl DxlLock {
         let integrity = if entry.integrity_offset > 0 {
             // Integrity is stored as a fixed-size field after the URL
             // Format: sha512-<base64>
-            let integrity_start = self.header.metadata_offset as usize + entry.integrity_offset as usize;
+            let integrity_start =
+                self.header.metadata_offset as usize + entry.integrity_offset as usize;
             // SHA-512 base64 is 88 chars + "sha512-" prefix = 95 chars max
             let integrity_len = 95;
             if integrity_start + integrity_len <= self.mmap.len() {
@@ -524,9 +526,9 @@ impl DxlBuilder {
 
     /// Calculate SHA-512 integrity hash for package data
     pub fn calculate_integrity(data: &[u8]) -> String {
-        use sha2::{Sha512, Digest};
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-        
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        use sha2::{Digest, Sha512};
+
         let mut hasher = Sha512::new();
         hasher.update(data);
         let hash = hasher.finalize();

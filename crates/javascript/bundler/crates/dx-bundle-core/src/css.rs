@@ -108,7 +108,7 @@ impl CssBundler {
     /// Detect CSS imports in JavaScript source
     pub fn detect_css_imports(source: &str, file_path: &Path) -> Vec<CssImport> {
         let mut imports = Vec::new();
-        
+
         // Pattern for import statements
         let import_patterns = [
             r#"import\s+['"]([^'"]+\.css)['"]\s*;"#,
@@ -117,23 +117,21 @@ impl CssBundler {
             r#"import\s+\{[^}]*\}\s+from\s+['"]([^'"]+\.css)['"]\s*;"#,
             r#"require\s*\(\s*['"]([^'"]+\.css)['"]\s*\)"#,
         ];
-        
+
         for pattern in &import_patterns {
             if let Ok(regex) = regex::Regex::new(pattern) {
                 for cap in regex.captures_iter(source) {
                     if let Some(specifier_match) = cap.get(1) {
                         let specifier = specifier_match.as_str().to_string();
                         let is_module = specifier.ends_with(".module.css");
-                        
+
                         // Resolve the path
                         let css_path = if specifier.starts_with('.') {
-                            file_path.parent()
-                                .unwrap_or(Path::new("."))
-                                .join(&specifier)
+                            file_path.parent().unwrap_or(Path::new(".")).join(&specifier)
                         } else {
                             PathBuf::from(&specifier)
                         };
-                        
+
                         imports.push(CssImport {
                             path: css_path,
                             specifier,
@@ -145,7 +143,7 @@ impl CssBundler {
                 }
             }
         }
-        
+
         imports
     }
 
@@ -155,19 +153,19 @@ impl CssBundler {
         let mut module_exports: HashMap<PathBuf, Vec<CssModuleExport>> = HashMap::new();
         let mut assets: Vec<AssetReference> = Vec::new();
         let mut seen_assets: HashSet<String> = HashSet::new();
-        
+
         for file in &self.css_files {
             let (processed_css, exports, file_assets) = self.process_css_file(file)?;
-            
+
             // Add comment for source tracking
             css_output.push_str(&format!("/* {} */\n", file.path.display()));
             css_output.push_str(&processed_css);
             css_output.push('\n');
-            
+
             if !exports.is_empty() {
                 module_exports.insert(file.path.clone(), exports);
             }
-            
+
             // Deduplicate assets
             for asset in file_assets {
                 if !seen_assets.contains(&asset.original_url) {
@@ -176,7 +174,7 @@ impl CssBundler {
                 }
             }
         }
-        
+
         Ok(CssBundleOutput {
             css: css_output,
             module_exports,
@@ -185,21 +183,24 @@ impl CssBundler {
     }
 
     /// Process a single CSS file
-    fn process_css_file(&self, file: &CssFileInfo) -> BundleResult<(String, Vec<CssModuleExport>, Vec<AssetReference>)> {
+    fn process_css_file(
+        &self,
+        file: &CssFileInfo,
+    ) -> BundleResult<(String, Vec<CssModuleExport>, Vec<AssetReference>)> {
         let mut css = file.content.clone();
         let mut exports = Vec::new();
-        
+
         // Process CSS modules (scope class names)
         if file.is_module && self.css_modules {
             let (scoped_css, class_exports) = self.scope_class_names(&css, &file.path);
             css = scoped_css;
             exports = class_exports;
         }
-        
+
         // Process asset URLs
         let (processed_css, assets) = self.process_asset_urls(&css, &file.path);
         css = processed_css;
-        
+
         Ok((css, exports, assets))
     }
 
@@ -207,20 +208,20 @@ impl CssBundler {
     fn scope_class_names(&self, css: &str, file_path: &Path) -> (String, Vec<CssModuleExport>) {
         let mut result = css.to_string();
         let mut exports = Vec::new();
-        
+
         // Generate a unique hash for this file
         let file_hash = generate_file_hash(file_path);
-        
+
         // Find and replace class selectors
         // Pattern: .className
         if let Ok(regex) = regex::Regex::new(r"\.([a-zA-Z_][a-zA-Z0-9_-]*)") {
             let mut replacements: Vec<(String, String)> = Vec::new();
-            
+
             for cap in regex.captures_iter(css) {
                 if let Some(class_match) = cap.get(1) {
                     let original = class_match.as_str().to_string();
                     let scoped = format!("{}_{}", original, file_hash);
-                    
+
                     // Check if we already have this class
                     if !replacements.iter().any(|(o, _)| o == &original) {
                         replacements.push((original.clone(), scoped.clone()));
@@ -228,16 +229,13 @@ impl CssBundler {
                     }
                 }
             }
-            
+
             // Apply replacements
             for (original, scoped) in replacements {
-                result = result.replace(
-                    &format!(".{}", original),
-                    &format!(".{}", scoped),
-                );
+                result = result.replace(&format!(".{}", original), &format!(".{}", scoped));
             }
         }
-        
+
         (result, exports)
     }
 
@@ -245,33 +243,33 @@ impl CssBundler {
     fn process_asset_urls(&self, css: &str, file_path: &Path) -> (String, Vec<AssetReference>) {
         let mut result = css.to_string();
         let mut assets = Vec::new();
-        
+
         // Pattern: url("path") or url('path') or url(path)
         if let Ok(regex) = regex::Regex::new(r#"url\s*\(\s*['"]?([^'")]+)['"]?\s*\)"#) {
             for cap in regex.captures_iter(css) {
                 if let Some(url_match) = cap.get(1) {
                     let original_url = url_match.as_str().to_string();
-                    
+
                     // Skip data URLs and absolute URLs
-                    if original_url.starts_with("data:") 
+                    if original_url.starts_with("data:")
                         || original_url.starts_with("http://")
                         || original_url.starts_with("https://")
                         || original_url.starts_with("//")
                     {
                         continue;
                     }
-                    
+
                     // Resolve the asset path
-                    let asset_path = file_path.parent()
-                        .unwrap_or(Path::new("."))
-                        .join(&original_url);
-                    
+                    let asset_path =
+                        file_path.parent().unwrap_or(Path::new(".")).join(&original_url);
+
                     // Generate output URL
-                    let file_name = asset_path.file_name()
+                    let file_name = asset_path
+                        .file_name()
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_else(|| "asset".to_string());
                     let output_url = format!("assets/{}", file_name);
-                    
+
                     // Replace in CSS
                     result = result.replace(
                         &format!("url({})", original_url),
@@ -285,7 +283,7 @@ impl CssBundler {
                         &format!("url('{}')", original_url),
                         &format!("url('{}')", output_url),
                     );
-                    
+
                     assets.push(AssetReference {
                         original_url,
                         file_path: asset_path,
@@ -294,21 +292,18 @@ impl CssBundler {
                 }
             }
         }
-        
+
         (result, assets)
     }
 
     /// Generate JavaScript code for CSS module exports
     pub fn generate_css_module_js(exports: &[CssModuleExport]) -> String {
         let mut js = String::from("export default {\n");
-        
+
         for export in exports {
-            js.push_str(&format!(
-                "  \"{}\": \"{}\",\n",
-                export.original, export.scoped
-            ));
+            js.push_str(&format!("  \"{}\": \"{}\",\n", export.original, export.scoped));
         }
-        
+
         js.push_str("};\n");
         js
     }
@@ -317,10 +312,7 @@ impl CssBundler {
 /// Generate a random scope hash
 fn generate_scope_hash() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
+    let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
     format!("{:x}", timestamp & 0xFFFFFF)
 }
 
@@ -343,9 +335,9 @@ mod tests {
             import styles from './component.module.css';
             const x = require('./other.css');
         "#;
-        
+
         let imports = CssBundler::detect_css_imports(source, Path::new("src/index.js"));
-        
+
         assert!(imports.len() >= 1);
         assert!(imports.iter().any(|i| i.specifier.contains("styles.css")));
     }
@@ -354,22 +346,14 @@ mod tests {
     fn test_css_bundling() {
         let temp_dir = TempDir::new().unwrap();
         let output_dir = temp_dir.path().join("dist");
-        
+
         let mut bundler = CssBundler::new(temp_dir.path().to_path_buf(), output_dir);
-        
-        bundler.add_css_file(
-            Path::new("src/a.css"),
-            ".button { color: red; }",
-            false,
-        );
-        bundler.add_css_file(
-            Path::new("src/b.css"),
-            ".link { color: blue; }",
-            false,
-        );
-        
+
+        bundler.add_css_file(Path::new("src/a.css"), ".button { color: red; }", false);
+        bundler.add_css_file(Path::new("src/b.css"), ".link { color: blue; }", false);
+
         let output = bundler.bundle().unwrap();
-        
+
         assert!(output.css.contains(".button"));
         assert!(output.css.contains(".link"));
     }
@@ -378,25 +362,25 @@ mod tests {
     fn test_css_modules() {
         let temp_dir = TempDir::new().unwrap();
         let output_dir = temp_dir.path().join("dist");
-        
+
         let mut bundler = CssBundler::new(temp_dir.path().to_path_buf(), output_dir);
-        
+
         bundler.add_css_file(
             Path::new("src/component.module.css"),
             ".container { display: flex; }\n.title { font-size: 24px; }",
             true,
         );
-        
+
         let output = bundler.bundle().unwrap();
-        
+
         // Class names should be scoped
         assert!(!output.css.contains(".container {"));
         assert!(output.css.contains("container_"));
-        
+
         // Should have exports
         let exports = output.module_exports.get(Path::new("src/component.module.css"));
         assert!(exports.is_some());
-        
+
         let exports = exports.unwrap();
         assert!(exports.iter().any(|e| e.original == "container"));
         assert!(exports.iter().any(|e| e.original == "title"));
@@ -406,9 +390,9 @@ mod tests {
     fn test_asset_url_processing() {
         let temp_dir = TempDir::new().unwrap();
         let output_dir = temp_dir.path().join("dist");
-        
+
         let mut bundler = CssBundler::new(temp_dir.path().to_path_buf(), output_dir);
-        
+
         bundler.add_css_file(
             Path::new("src/styles.css"),
             r#"
@@ -418,15 +402,15 @@ mod tests {
             "#,
             false,
         );
-        
+
         let output = bundler.bundle().unwrap();
-        
+
         // Should have asset references (excluding data URLs)
         assert!(output.assets.len() >= 2);
-        
+
         // URLs should be rewritten
         assert!(output.css.contains("assets/"));
-        
+
         // Data URLs should be preserved
         assert!(output.css.contains("data:image/png"));
     }
@@ -443,9 +427,9 @@ mod tests {
                 scoped: "title_abc123".to_string(),
             },
         ];
-        
+
         let js = CssBundler::generate_css_module_js(&exports);
-        
+
         assert!(js.contains("export default"));
         assert!(js.contains("\"container\": \"container_abc123\""));
         assert!(js.contains("\"title\": \"title_abc123\""));

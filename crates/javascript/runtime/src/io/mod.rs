@@ -5,11 +5,8 @@ pub mod platform;
 
 pub use env::{load_dotenv, load_dotenv_from, EnvLoader};
 pub use platform::{
-    normalize_path, to_unix_path, join_paths,
-    normalize_line_endings, to_native_line_endings,
-    path_separator, line_ending,
-    is_windows, is_macos, is_linux,
-    platform_name, arch_name,
+    arch_name, is_linux, is_macos, is_windows, join_paths, line_ending, normalize_line_endings,
+    normalize_path, path_separator, platform_name, to_native_line_endings, to_unix_path,
 };
 
 use crate::error::{DxError, DxResult};

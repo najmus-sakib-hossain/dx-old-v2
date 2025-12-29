@@ -247,10 +247,7 @@ impl SnapshotIndex {
 
     /// Get the stored hash for a test
     pub fn get_hash(&self, test_id: TestId) -> Option<Hash> {
-        self.data
-            .entries
-            .get(&test_id.0)
-            .map(|e| Hash::from_bytes(e.hash))
+        self.data.entries.get(&test_id.0).map(|e| Hash::from_bytes(e.hash))
     }
 
     /// Check if a snapshot exists for a test

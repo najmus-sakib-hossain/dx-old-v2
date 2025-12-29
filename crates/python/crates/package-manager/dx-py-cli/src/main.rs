@@ -8,7 +8,8 @@ use clap_complete::Shell;
 mod commands;
 
 use commands::{
-    add, build, cache, completions, init, install, lock, pip, publish, python, remove, run, sync, tool,
+    add, build, cache, completions, init, install, lock, pip, publish, python, remove, run, sync,
+    tool,
 };
 
 /// Ultra-fast Python package manager
@@ -297,7 +298,7 @@ fn run_script(script: &str, args: &[String]) -> dx_py_core::Result<()> {
 fn main() {
     // Handle special cases for -m and script execution
     let args: Vec<String> = std::env::args().collect();
-    
+
     // Check for -m flag (module execution)
     if args.len() > 2 && args[1] == "-m" {
         let module = &args[2];
@@ -309,7 +310,7 @@ fn main() {
         }
         return;
     }
-    
+
     // Check if first argument is a .py file (script execution)
     if args.len() > 1 && args[1].ends_with(".py") && !args[1].starts_with('-') {
         let script = &args[1];
@@ -325,12 +326,26 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
-        Some(Commands::Init { python, name, path }) => init::run(&path, name.as_deref(), python.as_deref()),
-        Some(Commands::Add { packages, dev, optional }) => add::run(&packages, dev, optional.as_deref()),
+        Some(Commands::Init { python, name, path }) => {
+            init::run(&path, name.as_deref(), python.as_deref())
+        }
+        Some(Commands::Add {
+            packages,
+            dev,
+            optional,
+        }) => add::run(&packages, dev, optional.as_deref()),
         Some(Commands::Remove { packages, dev }) => remove::run(&packages, dev),
         Some(Commands::Lock { upgrade }) => lock::run(upgrade),
-        Some(Commands::Sync { dev, extras, verbose }) => sync::run(dev, &extras, verbose),
-        Some(Commands::Install { dev, extras, verbose }) => install::run(dev, &extras, verbose),
+        Some(Commands::Sync {
+            dev,
+            extras,
+            verbose,
+        }) => sync::run(dev, &extras, verbose),
+        Some(Commands::Install {
+            dev,
+            extras,
+            verbose,
+        }) => install::run(dev, &extras, verbose),
         Some(Commands::Run { command }) => run::run(&command),
         Some(Commands::Python { command }) => match command {
             PythonCommands::Install { version } => python::install(&version),
@@ -344,13 +359,23 @@ fn main() {
             ToolCommands::List => tool::list(),
             ToolCommands::Uninstall { name } => tool::uninstall(&name),
         },
-        Some(Commands::Build { output, wheel, sdist }) => build::run(&output, wheel, sdist),
-        Some(Commands::Publish { repository, token, files }) => {
-            publish::run(repository.as_deref(), token.as_deref(), &files)
-        }
+        Some(Commands::Build {
+            output,
+            wheel,
+            sdist,
+        }) => build::run(&output, wheel, sdist),
+        Some(Commands::Publish {
+            repository,
+            token,
+            files,
+        }) => publish::run(repository.as_deref(), token.as_deref(), &files),
         Some(Commands::Completions { shell }) => completions::run(shell),
         Some(Commands::Cache { command }) => match command {
-            CacheCommands::Clean { layouts, store, all } => cache::clean(layouts, store, all),
+            CacheCommands::Clean {
+                layouts,
+                store,
+                all,
+            } => cache::clean(layouts, store, all),
             CacheCommands::Stats => cache::stats(),
         },
         Some(Commands::Pip { command }) => match command {

@@ -1,9 +1,9 @@
 //! Streaming data with backpressure support.
 
 use bytes::Bytes;
+use futures::Stream;
 use std::pin::Pin;
 use std::task::{Context, Poll};
-use futures::Stream;
 
 /// Stream error type.
 #[derive(Debug, thiserror::Error)]
@@ -132,7 +132,7 @@ where
     W: Writable,
 {
     use futures::StreamExt;
-    
+
     while let Some(result) = source.next().await {
         let chunk = result?;
         dest.write(chunk)?;

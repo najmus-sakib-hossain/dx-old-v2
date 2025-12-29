@@ -3,21 +3,23 @@
 //! This crate provides Rust-based AST scanning of Python files to discover
 //! test functions without importing them, achieving 100x faster discovery.
 
-mod parser;
-mod scanner;
-mod index;
-mod parametrize;
-mod plugin;
 mod asyncio_support;
 mod coverage;
+mod index;
+mod parametrize;
+mod parser;
+mod plugin;
+mod scanner;
 
-pub use parser::PythonParser;
-pub use scanner::{TestScanner, DiscoveredTest};
-pub use index::{TestIndex, TestIndexBuilder};
-pub use parametrize::{ParametrizeExpander, ParameterSet, ExpandedTest};
-pub use plugin::{PluginManager, ConftestFile, HookType, HookImplementation, KnownPlugin};
 pub use asyncio_support::{AsyncTestDetector, AsyncioConfig, AsyncioMode, EventLoopScope};
-pub use coverage::{CoverageConfig, CoverageArgs, CoverageData, FileCoverage, CoverageReportFormat};
+pub use coverage::{
+    CoverageArgs, CoverageConfig, CoverageData, CoverageReportFormat, FileCoverage,
+};
+pub use index::{TestIndex, TestIndexBuilder};
+pub use parametrize::{ExpandedTest, ParameterSet, ParametrizeExpander};
+pub use parser::PythonParser;
+pub use plugin::{ConftestFile, HookImplementation, HookType, KnownPlugin, PluginManager};
+pub use scanner::{DiscoveredTest, TestScanner};
 
 #[cfg(test)]
 mod tests;

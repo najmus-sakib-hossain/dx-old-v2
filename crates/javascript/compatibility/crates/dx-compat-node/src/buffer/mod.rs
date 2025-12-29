@@ -48,11 +48,10 @@ impl Buffer {
         let bytes = match encoding {
             Encoding::Utf8 => s.as_bytes().to_vec(),
             Encoding::Ascii => s.bytes().map(|b| b & 0x7f).collect(),
-            Encoding::Base64 => base64::Engine::decode(
-                &base64::engine::general_purpose::STANDARD,
-                s,
-            )
-            .unwrap_or_default(),
+            Encoding::Base64 => {
+                base64::Engine::decode(&base64::engine::general_purpose::STANDARD, s)
+                    .unwrap_or_default()
+            }
             Encoding::Hex => hex_decode(s).unwrap_or_default(),
             Encoding::Latin1 => s.bytes().collect(),
         };
@@ -80,10 +79,9 @@ impl Buffer {
         match encoding {
             Encoding::Utf8 => String::from_utf8_lossy(&self.inner).to_string(),
             Encoding::Ascii => self.inner.iter().map(|&b| (b & 0x7f) as char).collect(),
-            Encoding::Base64 => base64::Engine::encode(
-                &base64::engine::general_purpose::STANDARD,
-                &self.inner,
-            ),
+            Encoding::Base64 => {
+                base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &self.inner)
+            }
             Encoding::Hex => hex_encode(&self.inner),
             Encoding::Latin1 => self.inner.iter().map(|&b| b as char).collect(),
         }

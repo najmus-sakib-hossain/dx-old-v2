@@ -2,9 +2,9 @@
 //!
 //! Evaluates PEP 508 marker expressions against an environment.
 
-use serde::{Deserialize, Serialize};
-use super::{MarkerError, MarkerExpr, MarkerOp, MarkerValue, MarkerParser, MarkerCache};
+use super::{MarkerCache, MarkerError, MarkerExpr, MarkerOp, MarkerParser, MarkerValue};
 use crate::runtime::PythonRuntime;
+use serde::{Deserialize, Serialize};
 
 /// Environment for marker evaluation
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,7 +93,12 @@ impl MarkerEnvironment {
         return "darwin".to_string();
         #[cfg(target_os = "freebsd")]
         return "freebsd".to_string();
-        #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "freebsd")))]
+        #[cfg(not(any(
+            target_os = "linux",
+            target_os = "windows",
+            target_os = "macos",
+            target_os = "freebsd"
+        )))]
         return std::env::consts::OS.to_string();
     }
 
@@ -106,7 +111,12 @@ impl MarkerEnvironment {
         return "aarch64".to_string();
         #[cfg(target_arch = "arm")]
         return "armv7l".to_string();
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64", target_arch = "arm")))]
+        #[cfg(not(any(
+            target_arch = "x86_64",
+            target_arch = "x86",
+            target_arch = "aarch64",
+            target_arch = "arm"
+        )))]
         return std::env::consts::ARCH.to_string();
     }
 
@@ -124,7 +134,12 @@ impl MarkerEnvironment {
         return "Darwin".to_string();
         #[cfg(target_os = "freebsd")]
         return "FreeBSD".to_string();
-        #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "freebsd")))]
+        #[cfg(not(any(
+            target_os = "linux",
+            target_os = "windows",
+            target_os = "macos",
+            target_os = "freebsd"
+        )))]
         return std::env::consts::OS.to_string();
     }
 
@@ -134,7 +149,9 @@ impl MarkerEnvironment {
             "os_name" | "os.name" => Some(&self.os_name),
             "sys_platform" | "sys.platform" => Some(&self.sys_platform),
             "platform_machine" | "platform.machine" => Some(&self.platform_machine),
-            "platform_python_implementation" | "platform.python_implementation" => Some(&self.platform_python_implementation),
+            "platform_python_implementation" | "platform.python_implementation" => {
+                Some(&self.platform_python_implementation)
+            }
             "platform_release" | "platform.release" => Some(&self.platform_release),
             "platform_system" | "platform.system" => Some(&self.platform_system),
             "platform_version" | "platform.version" => Some(&self.platform_version),
@@ -202,11 +219,11 @@ impl MarkerEvaluator {
     fn resolve_value(&self, value: &MarkerValue) -> Result<String, MarkerError> {
         match value {
             MarkerValue::Literal(s) => Ok(s.clone()),
-            MarkerValue::Variable(name) => {
-                self.environment.get(name)
-                    .map(|s| s.to_string())
-                    .ok_or_else(|| MarkerError::UnknownVariable(name.clone()))
-            }
+            MarkerValue::Variable(name) => self
+                .environment
+                .get(name)
+                .map(|s| s.to_string())
+                .ok_or_else(|| MarkerError::UnknownVariable(name.clone())),
         }
     }
 
@@ -216,9 +233,15 @@ impl MarkerEvaluator {
             MarkerOp::Equal => Ok(left == right),
             MarkerOp::NotEqual => Ok(left != right),
             MarkerOp::LessThan => Ok(self.version_compare(left, right) == std::cmp::Ordering::Less),
-            MarkerOp::LessEqual => Ok(self.version_compare(left, right) != std::cmp::Ordering::Greater),
-            MarkerOp::GreaterThan => Ok(self.version_compare(left, right) == std::cmp::Ordering::Greater),
-            MarkerOp::GreaterEqual => Ok(self.version_compare(left, right) != std::cmp::Ordering::Less),
+            MarkerOp::LessEqual => {
+                Ok(self.version_compare(left, right) != std::cmp::Ordering::Greater)
+            }
+            MarkerOp::GreaterThan => {
+                Ok(self.version_compare(left, right) == std::cmp::Ordering::Greater)
+            }
+            MarkerOp::GreaterEqual => {
+                Ok(self.version_compare(left, right) != std::cmp::Ordering::Less)
+            }
             MarkerOp::Compatible => self.compatible_release(left, right),
             MarkerOp::In => Ok(right.contains(left)),
             MarkerOp::NotIn => Ok(!right.contains(left)),
@@ -284,7 +307,7 @@ mod tests {
             ..Default::default()
         };
         let mut evaluator = MarkerEvaluator::new(env);
-        
+
         assert!(evaluator.evaluate("python_version >= '3.8'").unwrap());
         assert!(!evaluator.evaluate("python_version < '3.8'").unwrap());
     }
@@ -293,13 +316,13 @@ mod tests {
     fn test_evaluate_platform() {
         let env = MarkerEnvironment::current();
         let mut evaluator = MarkerEvaluator::new(env);
-        
+
         #[cfg(target_os = "linux")]
         assert!(evaluator.evaluate("sys_platform == 'linux'").unwrap());
-        
+
         #[cfg(target_os = "windows")]
         assert!(evaluator.evaluate("sys_platform == 'win32'").unwrap());
-        
+
         #[cfg(target_os = "macos")]
         assert!(evaluator.evaluate("sys_platform == 'darwin'").unwrap());
     }
@@ -312,9 +335,13 @@ mod tests {
             ..Default::default()
         };
         let mut evaluator = MarkerEvaluator::new(env);
-        
-        assert!(evaluator.evaluate("python_version >= '3.8' and sys_platform == 'linux'").unwrap());
-        assert!(!evaluator.evaluate("python_version >= '3.8' and sys_platform == 'win32'").unwrap());
+
+        assert!(evaluator
+            .evaluate("python_version >= '3.8' and sys_platform == 'linux'")
+            .unwrap());
+        assert!(!evaluator
+            .evaluate("python_version >= '3.8' and sys_platform == 'win32'")
+            .unwrap());
     }
 
     #[test]
@@ -324,21 +351,25 @@ mod tests {
             ..Default::default()
         };
         let mut evaluator = MarkerEvaluator::new(env);
-        
-        assert!(evaluator.evaluate("sys_platform == 'linux' or sys_platform == 'darwin'").unwrap());
-        assert!(!evaluator.evaluate("sys_platform == 'win32' or sys_platform == 'darwin'").unwrap());
+
+        assert!(evaluator
+            .evaluate("sys_platform == 'linux' or sys_platform == 'darwin'")
+            .unwrap());
+        assert!(!evaluator
+            .evaluate("sys_platform == 'win32' or sys_platform == 'darwin'")
+            .unwrap());
     }
 
     #[test]
     fn test_caching() {
         let env = MarkerEnvironment::current();
         let mut evaluator = MarkerEvaluator::new(env);
-        
+
         // First evaluation
         let result1 = evaluator.evaluate("python_version >= '3.8'").unwrap();
         // Second evaluation (should use cache)
         let result2 = evaluator.evaluate("python_version >= '3.8'").unwrap();
-        
+
         assert_eq!(result1, result2);
     }
 }

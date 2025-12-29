@@ -91,10 +91,7 @@ impl SnapshotManager {
     fn snapshot_path_for(test_file: &Path) -> PathBuf {
         let parent = test_file.parent().unwrap_or(Path::new("."));
         let snapshots_dir = parent.join("__snapshots__");
-        let file_name = test_file
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("test");
+        let file_name = test_file.file_name().and_then(|s| s.to_str()).unwrap_or("test");
         snapshots_dir.join(format!("{}.snap", file_name))
     }
 
@@ -175,16 +172,16 @@ pub fn serialize_for_snapshot<T: Serialize>(value: &T) -> String {
 /// Generate a diff between expected and actual
 pub fn generate_diff(expected: &str, actual: &str) -> String {
     let mut diff = String::new();
-    
+
     let expected_lines: Vec<&str> = expected.lines().collect();
     let actual_lines: Vec<&str> = actual.lines().collect();
-    
+
     let max_lines = expected_lines.len().max(actual_lines.len());
-    
+
     for i in 0..max_lines {
         let exp = expected_lines.get(i).copied().unwrap_or("");
         let act = actual_lines.get(i).copied().unwrap_or("");
-        
+
         if exp == act {
             diff.push_str(&format!("  {}\n", exp));
         } else {
@@ -196,7 +193,7 @@ pub fn generate_diff(expected: &str, actual: &str) -> String {
             }
         }
     }
-    
+
     diff
 }
 
@@ -226,11 +223,8 @@ impl InlineSnapshot {
     /// Generate source code update for inline snapshot
     pub fn generate_update(&self) -> String {
         // Escape the actual value for embedding in source
-        let escaped = self.actual
-            .replace('\\', "\\\\")
-            .replace('`', "\\`")
-            .replace("${", "\\${");
-        
+        let escaped = self.actual.replace('\\', "\\\\").replace('`', "\\`").replace("${", "\\${");
+
         format!("`{}`", escaped)
     }
 }
@@ -243,26 +237,26 @@ mod tests {
     fn test_snapshot_comparison() {
         let temp_dir = std::env::temp_dir().join("dx-test-snapshots");
         let test_file = temp_dir.join("test.ts");
-        
+
         let mut manager = SnapshotManager::new(&test_file, true);
-        
+
         // First comparison creates new snapshot
         let result = manager.compare("test1", "hello world");
         assert!(matches!(result, SnapshotResult::Match));
-        
+
         // Save and reload
         manager.save().unwrap();
-        
+
         let mut manager2 = SnapshotManager::new(&test_file, false);
-        
+
         // Same value should match
         let result = manager2.compare("test1", "hello world");
         assert!(matches!(result, SnapshotResult::Match));
-        
+
         // Different value should mismatch
         let result = manager2.compare("test1", "goodbye world");
         assert!(matches!(result, SnapshotResult::Mismatch { .. }));
-        
+
         // Cleanup
         let _ = fs::remove_dir_all(temp_dir);
     }
@@ -271,7 +265,7 @@ mod tests {
     fn test_diff_generation() {
         let expected = "line1\nline2\nline3";
         let actual = "line1\nmodified\nline3";
-        
+
         let diff = generate_diff(expected, actual);
         assert!(diff.contains("- line2"));
         assert!(diff.contains("+ modified"));

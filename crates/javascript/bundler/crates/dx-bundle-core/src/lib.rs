@@ -49,26 +49,26 @@
 #![allow(unsafe_code)]
 
 pub mod arena;
-pub mod types;
-pub mod error;
+pub mod code_split;
 pub mod config;
+pub mod css;
+pub mod error;
 pub mod hash;
-pub mod watch;
 pub mod resolve;
 pub mod tree_shake;
-pub mod code_split;
-pub mod css;
+pub mod types;
+pub mod watch;
 
-pub use arena::{BundleArena, ArenaOutput, with_arena};
-pub use types::*;
-pub use error::BundleError;
+pub use arena::{with_arena, ArenaOutput, BundleArena};
+pub use code_split::{ChunkInfo, CodeSplitStats, CodeSplitter, DynamicImportInfo};
 pub use config::{BundleConfig, ModuleFormat, Target};
+pub use css::{AssetReference, CssBundleOutput, CssBundler, CssImport, CssModuleExport};
+pub use error::BundleError;
 pub use hash::ContentHash;
-pub use watch::{FileWatcher, WatchConfig, WatchError, HmrServer, HmrUpdate};
 pub use resolve::{
-    parse_module, ModuleParseResult, ParsedImport, ParsedExport, ImportedName,
-    ModuleResolver, ResolveConditions, PackageJson,
+    parse_module, ImportedName, ModuleParseResult, ModuleResolver, PackageJson, ParsedExport,
+    ParsedImport, ResolveConditions,
 };
-pub use tree_shake::{TreeShaker, TreeShakeStats, TreeShakenModule, ModuleInfo};
-pub use code_split::{CodeSplitter, CodeSplitStats, ChunkInfo, DynamicImportInfo};
-pub use css::{CssBundler, CssBundleOutput, CssImport, CssModuleExport, AssetReference};
+pub use tree_shake::{ModuleInfo, TreeShakeStats, TreeShakenModule, TreeShaker};
+pub use types::*;
+pub use watch::{FileWatcher, HmrServer, HmrUpdate, WatchConfig, WatchError};

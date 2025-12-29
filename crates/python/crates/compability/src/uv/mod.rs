@@ -4,4 +4,4 @@
 
 mod config;
 
-pub use config::{UvConfig, UvConfigLoader, PythonPreference, MergedConfig};
+pub use config::{MergedConfig, PythonPreference, UvConfig, UvConfigLoader};

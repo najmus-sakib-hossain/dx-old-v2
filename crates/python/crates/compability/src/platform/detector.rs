@@ -2,8 +2,8 @@
 //!
 //! Detects current platform properties.
 
-use serde::{Deserialize, Serialize};
 use super::Architecture;
+use serde::{Deserialize, Serialize};
 
 /// Operating system
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +30,12 @@ impl Default for Os {
         return Os::MacOs;
         #[cfg(target_os = "freebsd")]
         return Os::FreeBsd;
-        #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "freebsd")))]
+        #[cfg(not(any(
+            target_os = "linux",
+            target_os = "windows",
+            target_os = "macos",
+            target_os = "freebsd"
+        )))]
         return Os::Other(std::env::consts::OS.to_string());
     }
 }
@@ -106,11 +111,17 @@ impl PlatformDetector {
         {
             // Try to detect glibc version
             if let Some(version) = Self::detect_glibc_version() {
-                return Some(Libc::Glibc { major: version.0, minor: version.1 });
+                return Some(Libc::Glibc {
+                    major: version.0,
+                    minor: version.1,
+                });
             }
             // Try to detect musl version
             if let Some(version) = Self::detect_musl_version() {
-                return Some(Libc::Musl { major: version.0, minor: version.1 });
+                return Some(Libc::Musl {
+                    major: version.0,
+                    minor: version.1,
+                });
             }
         }
         None
@@ -119,13 +130,13 @@ impl PlatformDetector {
     #[cfg(target_os = "linux")]
     fn detect_glibc_version() -> Option<(u32, u32)> {
         use std::process::Command;
-        
+
         // Try ldd --version
         if let Ok(output) = Command::new("ldd").arg("--version").output() {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let stderr = String::from_utf8_lossy(&output.stderr);
             let combined = format!("{}{}", stdout, stderr);
-            
+
             // Parse version from output like "ldd (GNU libc) 2.31"
             for line in combined.lines() {
                 if line.contains("GLIBC") || line.contains("GNU libc") || line.contains("glibc") {
@@ -143,7 +154,7 @@ impl PlatformDetector {
     #[cfg(target_os = "linux")]
     fn detect_musl_version() -> Option<(u32, u32)> {
         use std::process::Command;
-        
+
         // Check if we're on Alpine/musl
         if let Ok(output) = Command::new("ldd").arg("--version").output() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -191,14 +202,12 @@ impl Platform {
     /// Get the platform tag for wheel filenames
     pub fn wheel_platform_tag(&self) -> String {
         match &self.os {
-            Os::Windows => {
-                match &self.arch {
-                    Architecture::X86_64 => "win_amd64".to_string(),
-                    Architecture::X86 => "win32".to_string(),
-                    Architecture::Aarch64 => "win_arm64".to_string(),
-                    _ => format!("win_{}", self.arch.wheel_platform()),
-                }
-            }
+            Os::Windows => match &self.arch {
+                Architecture::X86_64 => "win_amd64".to_string(),
+                Architecture::X86 => "win32".to_string(),
+                Architecture::Aarch64 => "win_arm64".to_string(),
+                _ => format!("win_{}", self.arch.wheel_platform()),
+            },
             Os::MacOs => {
                 let arch = match &self.arch {
                     Architecture::X86_64 => "x86_64",

@@ -277,10 +277,7 @@ fn builtin_math_pow(args: &[Value]) -> Value {
 
 fn builtin_math_random(_args: &[Value]) -> Value {
     use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let random = ((nanos % 1_000_000) as f64) / 1_000_000.0;
     Value::Number(random)
 }
@@ -292,10 +289,7 @@ fn builtin_math_random(_args: &[Value]) -> Value {
 fn builtin_object_keys(args: &[Value]) -> Value {
     match args.first() {
         Some(Value::Object(obj)) => {
-            let keys: Vec<Value> = obj.keys_owned()
-                .into_iter()
-                .map(Value::String)
-                .collect();
+            let keys: Vec<Value> = obj.keys_owned().into_iter().map(Value::String).collect();
             Value::Array(keys)
         }
         Some(_) => {
@@ -324,7 +318,8 @@ fn builtin_object_values(args: &[Value]) -> Value {
 fn builtin_object_entries(args: &[Value]) -> Value {
     match args.first() {
         Some(Value::Object(obj)) => {
-            let entries: Vec<Value> = obj.entries_cloned()
+            let entries: Vec<Value> = obj
+                .entries_cloned()
                 .into_iter()
                 .map(|(k, v)| Value::Array(vec![Value::String(k), v]))
                 .collect();
@@ -342,20 +337,20 @@ fn builtin_object_assign(args: &[Value]) -> Value {
     if args.is_empty() {
         return Value::Undefined;
     }
-    
+
     // Get target object
     let mut target = match &args[0] {
         Value::Object(obj) => obj.clone(),
         _ => return Value::Undefined, // TypeError
     };
-    
+
     // Copy properties from all source objects
     for source in args.iter().skip(1) {
         if let Value::Object(src_obj) = source {
             target.assign_from(src_obj);
         }
     }
-    
+
     Value::Object(target)
 }
 
@@ -481,7 +476,7 @@ fn builtin_json_parse(args: &[Value]) -> Value {
         Some(Value::String(s)) => s,
         _ => return Value::Undefined, // SyntaxError in strict mode
     };
-    
+
     // Parse using serde_json
     match serde_json::from_str::<serde_json::Value>(json_str) {
         Ok(json_value) => json_to_value(json_value),
@@ -492,13 +487,11 @@ fn builtin_json_parse(args: &[Value]) -> Value {
 /// Convert serde_json::Value to our Value type
 fn json_to_value(json: serde_json::Value) -> Value {
     use crate::value::object::Object;
-    
+
     match json {
         serde_json::Value::Null => Value::Null,
         serde_json::Value::Bool(b) => Value::Boolean(b),
-        serde_json::Value::Number(n) => {
-            Value::Number(n.as_f64().unwrap_or(f64::NAN))
-        }
+        serde_json::Value::Number(n) => Value::Number(n.as_f64().unwrap_or(f64::NAN)),
         serde_json::Value::String(s) => Value::String(s),
         serde_json::Value::Array(arr) => {
             let values: Vec<Value> = arr.into_iter().map(json_to_value).collect();
@@ -516,15 +509,15 @@ fn json_to_value(json: serde_json::Value) -> Value {
 
 fn builtin_json_stringify(args: &[Value]) -> Value {
     use std::collections::HashSet;
-    
+
     let val = match args.first() {
         Some(v) => v,
         None => return Value::Undefined,
     };
-    
+
     // Track visited objects for circular reference detection
     let mut visited = HashSet::new();
-    
+
     match value_to_json_string(val, &mut visited) {
         Some(s) => Value::String(s),
         None => Value::Undefined, // TypeError for circular references
@@ -551,13 +544,13 @@ fn value_to_json_string(val: &Value, visited: &mut HashSet<usize>) -> Option<Str
                 return None; // Circular reference detected
             }
             visited.insert(ptr);
-            
+
             let mut parts = Vec::new();
             for item in arr {
                 let json_item = value_to_json_string(item, visited).unwrap_or("null".to_string());
                 parts.push(json_item);
             }
-            
+
             visited.remove(&ptr);
             Some(format!("[{}]", parts.join(",")))
         }
@@ -567,19 +560,19 @@ fn value_to_json_string(val: &Value, visited: &mut HashSet<usize>) -> Option<Str
                 return None; // Circular reference detected
             }
             visited.insert(ptr);
-            
+
             let mut parts = Vec::new();
             for (key, value) in obj.entries() {
                 if let Some(json_value) = value_to_json_string(value, visited) {
                     parts.push(format!("\"{}\":{}", escape_json_string(key), json_value));
                 }
             }
-            
+
             visited.remove(&ptr);
             Some(format!("{{{}}}", parts.join(",")))
         }
         Value::Function(_) => None, // Functions are not serializable
-        Value::Promise(_) => None, // Promises are not serializable
+        Value::Promise(_) => None,  // Promises are not serializable
         Value::Integer(i) => Some(i.to_string()),
         Value::Symbol(_) => None, // Symbols are not serializable
         Value::BigInt(b) => Some(format!("\"{}\"", b)), // BigInt as string in JSON
@@ -645,7 +638,6 @@ fn builtin_is_finite(args: &[Value]) -> Value {
     }
 }
 
-
 // ============================================================================
 // Promise Methods
 // ============================================================================
@@ -655,12 +647,12 @@ use crate::value::{PromiseState, PromiseValue};
 /// Promise.resolve - creates a resolved promise
 fn builtin_promise_resolve(args: &[Value]) -> Value {
     let value = args.first().cloned().unwrap_or(Value::Undefined);
-    
+
     // If the value is already a promise, return it
     if let Value::Promise(_) = &value {
         return value;
     }
-    
+
     // Create a fulfilled promise
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Fulfilled(Box::new(value)),
@@ -670,7 +662,7 @@ fn builtin_promise_resolve(args: &[Value]) -> Value {
 /// Promise.reject - creates a rejected promise
 fn builtin_promise_reject(args: &[Value]) -> Value {
     let reason = args.first().cloned().unwrap_or(Value::Undefined);
-    
+
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Rejected(Box::new(reason)),
     }))
@@ -680,11 +672,15 @@ fn builtin_promise_reject(args: &[Value]) -> Value {
 fn builtin_promise_all(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => return builtin_promise_reject(&[Value::String("Promise.all requires an array".to_string())]),
+        _ => {
+            return builtin_promise_reject(&[Value::String(
+                "Promise.all requires an array".to_string(),
+            )])
+        }
     };
-    
+
     let mut results = Vec::with_capacity(promises.len());
-    
+
     for promise in promises {
         match promise {
             Value::Promise(p) => match &p.state {
@@ -711,7 +707,7 @@ fn builtin_promise_all(args: &[Value]) -> Value {
             }
         }
     }
-    
+
     // All promises resolved
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Fulfilled(Box::new(Value::Array(results))),
@@ -722,9 +718,13 @@ fn builtin_promise_all(args: &[Value]) -> Value {
 fn builtin_promise_race(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => return builtin_promise_reject(&[Value::String("Promise.race requires an array".to_string())]),
+        _ => {
+            return builtin_promise_reject(&[Value::String(
+                "Promise.race requires an array".to_string(),
+            )])
+        }
     };
-    
+
     // Find the first settled promise
     for promise in promises {
         match promise {
@@ -751,7 +751,7 @@ fn builtin_promise_race(args: &[Value]) -> Value {
             }
         }
     }
-    
+
     // All promises are pending
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Pending,
@@ -762,12 +762,16 @@ fn builtin_promise_race(args: &[Value]) -> Value {
 fn builtin_promise_any(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => return builtin_promise_reject(&[Value::String("Promise.any requires an array".to_string())]),
+        _ => {
+            return builtin_promise_reject(&[Value::String(
+                "Promise.any requires an array".to_string(),
+            )])
+        }
     };
-    
+
     let mut errors = Vec::new();
     let mut has_pending = false;
-    
+
     for promise in promises {
         match promise {
             Value::Promise(p) => match &p.state {
@@ -792,14 +796,14 @@ fn builtin_promise_any(args: &[Value]) -> Value {
             }
         }
     }
-    
+
     if has_pending {
         // Some promises are still pending
         return Value::Promise(Box::new(PromiseValue {
             state: PromiseState::Pending,
         }));
     }
-    
+
     // All promises rejected - create AggregateError
     // For simplicity, we use an array of errors
     Value::Promise(Box::new(PromiseValue {
@@ -810,15 +814,19 @@ fn builtin_promise_any(args: &[Value]) -> Value {
 /// Promise.allSettled - resolves with all settlement results
 fn builtin_promise_all_settled(args: &[Value]) -> Value {
     use crate::value::object::Object;
-    
+
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => return builtin_promise_reject(&[Value::String("Promise.allSettled requires an array".to_string())]),
+        _ => {
+            return builtin_promise_reject(&[Value::String(
+                "Promise.allSettled requires an array".to_string(),
+            )])
+        }
     };
-    
+
     let mut results = Vec::with_capacity(promises.len());
     let mut has_pending = false;
-    
+
     for promise in promises {
         match promise {
             Value::Promise(p) => match &p.state {
@@ -847,14 +855,14 @@ fn builtin_promise_all_settled(args: &[Value]) -> Value {
             }
         }
     }
-    
+
     if has_pending {
         // Some promises are still pending
         return Value::Promise(Box::new(PromiseValue {
             state: PromiseState::Pending,
         }));
     }
-    
+
     // All promises settled
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Fulfilled(Box::new(Value::Array(results))),

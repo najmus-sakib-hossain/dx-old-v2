@@ -69,11 +69,7 @@ pub use dx_compat_node as node;
 #[cfg(feature = "node-core")]
 pub mod node_prelude {
     //! Convenient re-exports for Node.js compatibility.
-    pub use dx_compat_node::{
-        buffer::Buffer,
-        events::EventEmitter,
-        fs, path,
-    };
+    pub use dx_compat_node::{buffer::Buffer, events::EventEmitter, fs, path};
 }
 
 // ============================================================================
@@ -103,9 +99,7 @@ pub use dx_compat_bun as bun;
 #[cfg(feature = "bun-core")]
 pub mod bun_prelude {
     //! Convenient re-exports for Bun-specific APIs.
-    pub use dx_compat_bun::{
-        compression, file, hash, serve, spawn,
-    };
+    pub use dx_compat_bun::{compression, file, hash, serve, spawn};
 }
 
 // ============================================================================
@@ -229,7 +223,6 @@ pub mod html_prelude {
     //! Convenient re-exports for HTML rewriter compatibility.
     pub use dx_compat_html::{ContentType, Element, HTMLRewriter};
 }
-
 
 // ============================================================================
 // Common Error Types

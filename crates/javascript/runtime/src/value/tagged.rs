@@ -26,7 +26,7 @@ const TAG_MASK: u64 = 0xFFFF_0000_0000_0000;
 const TAG_POINTER: u64 = 0xFFF8_0000_0000_0000;
 const TAG_STRING: u64 = 0xFFF8_0000_0000_0000; // Strings are pointers
 const TAG_OBJECT: u64 = 0xFFF8_0001_0000_0000; // Objects are pointers with subtype
-const TAG_ARRAY: u64 = 0xFFF8_0002_0000_0000;  // Arrays are pointers with subtype
+const TAG_ARRAY: u64 = 0xFFF8_0002_0000_0000; // Arrays are pointers with subtype
 const TAG_FUNCTION: u64 = 0xFFF8_0003_0000_0000; // Functions are pointers with subtype
 const TAG_INTEGER: u64 = 0xFFF9_0000_0000_0000;
 const TAG_BOOLEAN: u64 = 0xFFFA_0000_0000_0000;
@@ -309,7 +309,7 @@ impl TaggedValue {
     // ==================== Type Coercion (ECMAScript semantics) ====================
 
     /// Convert to boolean (ToBoolean)
-    /// 
+    ///
     /// Follows ECMAScript specification:
     /// - undefined, null -> false
     /// - boolean -> identity
@@ -455,17 +455,17 @@ impl TaggedValue {
         if self.is_number() && other.is_number() {
             let a = f64::from_bits(self.0);
             let b = f64::from_bits(other.0);
-            
+
             // NaN is same value as NaN
             if a.is_nan() && b.is_nan() {
                 return true;
             }
-            
+
             // +0 is not same value as -0
             if a == 0.0 && b == 0.0 {
                 return a.to_bits() == b.to_bits();
             }
-            
+
             return a == b;
         }
 
@@ -647,13 +647,13 @@ mod tests {
     fn test_bool_values() {
         let t = TaggedValue::from_bool(true);
         let f = TaggedValue::from_bool(false);
-        
+
         assert!(t.is_boolean());
         assert!(f.is_boolean());
         assert_eq!(t.as_bool(), Some(true));
         assert_eq!(f.as_bool(), Some(false));
         assert_eq!(t.type_of(), "boolean");
-        
+
         assert!(t.is_truthy());
         assert!(!f.is_truthy());
     }
@@ -662,18 +662,18 @@ mod tests {
     fn test_null_undefined() {
         let null = TaggedValue::null();
         let undef = TaggedValue::undefined();
-        
+
         assert!(null.is_null());
         assert!(!null.is_undefined());
         assert!(undef.is_undefined());
         assert!(!undef.is_null());
-        
+
         assert!(null.is_nullish());
         assert!(undef.is_nullish());
-        
+
         assert_eq!(null.type_of(), "object"); // typeof null === "object"
         assert_eq!(undef.type_of(), "undefined");
-        
+
         assert!(!null.is_truthy());
         assert!(!undef.is_truthy());
     }
@@ -688,7 +688,7 @@ mod tests {
         assert!(!TaggedValue::from_f64(-0.0).to_boolean());
         assert!(!TaggedValue::from_f64(f64::NAN).to_boolean());
         assert!(!TaggedValue::from_i32(0).to_boolean());
-        
+
         // Truthy values
         assert!(TaggedValue::from_bool(true).to_boolean());
         assert!(TaggedValue::from_f64(1.0).to_boolean());
@@ -714,14 +714,14 @@ mod tests {
         assert!(TaggedValue::from_f64(3.14).strict_equals(&TaggedValue::from_f64(3.14)));
         assert!(TaggedValue::null().strict_equals(&TaggedValue::null()));
         assert!(TaggedValue::undefined().strict_equals(&TaggedValue::undefined()));
-        
+
         // Different values
         assert!(!TaggedValue::from_i32(42).strict_equals(&TaggedValue::from_i32(43)));
         assert!(!TaggedValue::null().strict_equals(&TaggedValue::undefined()));
-        
+
         // NaN !== NaN
         assert!(!TaggedValue::from_f64(f64::NAN).strict_equals(&TaggedValue::from_f64(f64::NAN)));
-        
+
         // +0 === -0
         assert!(TaggedValue::from_f64(0.0).strict_equals(&TaggedValue::from_f64(-0.0)));
     }
@@ -730,10 +730,10 @@ mod tests {
     fn test_same_value() {
         // NaN is same value as NaN (Object.is semantics)
         assert!(TaggedValue::from_f64(f64::NAN).same_value(&TaggedValue::from_f64(f64::NAN)));
-        
+
         // +0 is NOT same value as -0
         assert!(!TaggedValue::from_f64(0.0).same_value(&TaggedValue::from_f64(-0.0)));
-        
+
         // Regular equality
         assert!(TaggedValue::from_i32(42).same_value(&TaggedValue::from_i32(42)));
     }
@@ -751,10 +751,10 @@ mod tests {
         // Integer-like floats should display without decimal
         assert_eq!(format!("{}", TaggedValue::from_f64(42.0)), "42");
         assert_eq!(format!("{}", TaggedValue::from_i32(42)), "42");
-        
+
         // Floats with decimals
         assert_eq!(format!("{}", TaggedValue::from_f64(3.14)), "3.14");
-        
+
         // Special values
         assert_eq!(format!("{}", TaggedValue::from_f64(f64::NAN)), "NaN");
         assert_eq!(format!("{}", TaggedValue::from_f64(f64::INFINITY)), "Infinity");
@@ -765,19 +765,19 @@ mod tests {
     fn test_from_conversions() {
         let v: TaggedValue = 42.0f64.into();
         assert!(v.is_number());
-        
+
         let v: TaggedValue = 42i32.into();
         assert!(v.is_integer());
-        
+
         let v: TaggedValue = true.into();
         assert!(v.is_boolean());
-        
+
         let v: TaggedValue = ().into();
         assert!(v.is_undefined());
-        
+
         let v: TaggedValue = None::<i32>.into();
         assert!(v.is_null());
-        
+
         let v: TaggedValue = Some(42i32).into();
         assert!(v.is_integer());
     }

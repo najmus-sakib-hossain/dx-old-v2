@@ -126,7 +126,6 @@ impl std::fmt::Display for Target {
     }
 }
 
-
 /// Embedded asset with metadata.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmbeddedAsset {
@@ -171,7 +170,11 @@ mod serde_bytes {
 
 impl EmbeddedAsset {
     /// Create a new embedded asset from file content.
-    pub fn new(path: impl Into<String>, data: &[u8], mime_type: impl Into<String>) -> CompileResult<Self> {
+    pub fn new(
+        path: impl Into<String>,
+        data: &[u8],
+        mime_type: impl Into<String>,
+    ) -> CompileResult<Self> {
         let path = path.into();
         let mime_type = mime_type.into();
         let original_size = data.len() as u64;
@@ -242,7 +245,12 @@ pub struct BundleMetadata {
 
 impl AssetBundle {
     /// Create a new empty asset bundle.
-    pub fn new(target: Target, entry_point: impl Into<String>, name: impl Into<String>, version: impl Into<String>) -> Self {
+    pub fn new(
+        target: Target,
+        entry_point: impl Into<String>,
+        name: impl Into<String>,
+        version: impl Into<String>,
+    ) -> Self {
         Self {
             version: 1,
             target,
@@ -293,7 +301,6 @@ impl AssetBundle {
     }
 }
 
-
 /// Compile options for building single executables.
 #[derive(Debug, Clone)]
 pub struct CompileOptions {
@@ -323,11 +330,7 @@ impl CompileOptions {
     /// Create new compile options with entry point.
     pub fn new(entry_point: impl AsRef<Path>) -> Self {
         let entry = entry_point.as_ref();
-        let name = entry
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("app")
-            .to_string();
+        let name = entry.file_stem().and_then(|s| s.to_str()).unwrap_or("app").to_string();
 
         Self {
             entry_point: entry.to_path_buf(),
@@ -477,10 +480,8 @@ impl Compiler {
             return Err(CompileError::AssetNotFound(dir.display().to_string()));
         }
 
-        for entry in walkdir::WalkDir::new(dir)
-            .follow_links(true)
-            .into_iter()
-            .filter_map(|e| e.ok())
+        for entry in
+            walkdir::WalkDir::new(dir).follow_links(true).into_iter().filter_map(|e| e.ok())
         {
             let path = entry.path();
             if path.is_file() {
@@ -565,7 +566,6 @@ pub struct CompileStats {
     pub compression_ratio: f64,
 }
 
-
 // ============================================================================
 // Compression utilities
 // ============================================================================
@@ -582,15 +582,13 @@ pub fn compress_data_with_level(data: &[u8], level: i32) -> CompileResult<Vec<u8
     encoder
         .write_all(data)
         .map_err(|e| CompileError::CompressionFailed(e.to_string()))?;
-    encoder
-        .finish()
-        .map_err(|e| CompileError::CompressionFailed(e.to_string()))
+    encoder.finish().map_err(|e| CompileError::CompressionFailed(e.to_string()))
 }
 
 /// Decompress zstd data.
 pub fn decompress_data(data: &[u8]) -> CompileResult<Vec<u8>> {
-    let mut decoder = zstd::Decoder::new(data)
-        .map_err(|e| CompileError::DecompressionFailed(e.to_string()))?;
+    let mut decoder =
+        zstd::Decoder::new(data).map_err(|e| CompileError::DecompressionFailed(e.to_string()))?;
     let mut decompressed = Vec::new();
     decoder
         .read_to_end(&mut decompressed)
@@ -604,11 +602,7 @@ pub fn decompress_data(data: &[u8]) -> CompileResult<Vec<u8>> {
 
 /// Guess MIME type from file extension.
 fn guess_mime_type(path: &Path) -> String {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
 
     match ext.as_str() {
         // JavaScript/TypeScript
@@ -778,7 +772,8 @@ mod tests {
     #[test]
     fn test_bundle_serialization() {
         let mut bundle = AssetBundle::new(Target::MacosArm64, "main.ts", "my-app", "2.0.0");
-        let asset = EmbeddedAsset::new("data.json", b"{\"key\": \"value\"}", "application/json").unwrap();
+        let asset =
+            EmbeddedAsset::new("data.json", b"{\"key\": \"value\"}", "application/json").unwrap();
         bundle.add_asset(asset);
 
         let bytes = bundle.to_bytes().unwrap();

@@ -1,7 +1,7 @@
 //! JavaScript value representation
 //!
 //! This module provides two value representations:
-//! 
+//!
 //! 1. `TaggedValue` - A NaN-boxed 64-bit representation for efficient storage
 //!    and fast type checking. Used in the JIT-compiled execution path.
 //!
@@ -15,15 +15,15 @@ pub mod tagged;
 use std::fmt;
 
 // Re-export TaggedValue for use throughout the runtime
-pub use tagged::{TaggedValue, HeapObjectType};
+pub use tagged::{HeapObjectType, TaggedValue};
 
 /// JavaScript value (enum representation)
-/// 
+///
 /// This is the high-level value representation used for:
 /// - Interpreter execution
 /// - FFI boundaries
 /// - Debugging and inspection
-/// 
+///
 /// For performance-critical paths, use `TaggedValue` instead.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -141,7 +141,13 @@ impl Value {
         match self {
             Value::Undefined => f64::NAN,
             Value::Null => 0.0,
-            Value::Boolean(b) => if *b { 1.0 } else { 0.0 },
+            Value::Boolean(b) => {
+                if *b {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
             Value::Number(n) => *n,
             Value::Integer(i) => *i as f64,
             Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),

@@ -25,7 +25,7 @@ pub struct BinaryIRHeader {
 
 impl BinaryIRHeader {
     pub const MAGIC: [u8; 4] = *b"DXIR";
-    
+
     pub fn new(node_count: u32, nodes_offset: u64, strings_offset: u64) -> Self {
         Self {
             magic: Self::MAGIC,
@@ -36,7 +36,7 @@ impl BinaryIRHeader {
             _pad: 0,
         }
     }
-    
+
     pub fn is_valid(&self) -> bool {
         self.magic == Self::MAGIC
     }
@@ -51,12 +51,12 @@ pub enum IRNodeKind {
     Import = 1,
     Export = 2,
     ExportDefault = 3,
-    
+
     // Declarations
     VarDecl = 10,
     FuncDecl = 11,
     ClassDecl = 12,
-    
+
     // Expressions
     CallExpr = 20,
     MemberExpr = 21,
@@ -64,18 +64,18 @@ pub enum IRNodeKind {
     UnaryExpr = 23,
     Literal = 24,
     Identifier = 25,
-    
+
     // JSX (pre-transformed to calls)
     JsxElement = 30,
     JsxFragment = 31,
-    
+
     // Statements
     ReturnStmt = 40,
     IfStmt = 41,
     ForStmt = 42,
     WhileStmt = 43,
     BlockStmt = 44,
-    
+
     // Special
     Deleted = 255,
 }
@@ -113,22 +113,22 @@ impl IRNode {
             data: [0; 16],
         }
     }
-    
+
     /// Check if node is deleted
     pub fn is_deleted(&self) -> bool {
         self.kind == IRNodeKind::Deleted as u8
     }
-    
+
     /// Mark node as deleted
     pub fn delete(&mut self) {
         self.kind = IRNodeKind::Deleted as u8;
     }
-    
+
     /// Get string index from data
     pub fn get_string_idx(&self) -> StringIdx {
         u32::from_le_bytes(self.data[0..4].try_into().unwrap())
     }
-    
+
     /// Set string index in data
     pub fn set_string_idx(&mut self, idx: StringIdx) {
         self.data[0..4].copy_from_slice(&idx.to_le_bytes());
@@ -157,14 +157,14 @@ impl<'a> IRTransformer<'a> {
     pub fn new(nodes: &'a mut [IRNode], strings: &'a [u8]) -> Self {
         Self { nodes, strings }
     }
-    
+
     /// Transform imports to requires (in-place!)
     pub fn transform_imports(&mut self) {
         for i in 0..self.nodes.len() {
             if self.nodes[i].kind == IRNodeKind::Import as u8 && !self.nodes[i].is_deleted() {
                 // Transform import to variable declaration + require call
                 self.nodes[i].kind = IRNodeKind::VarDecl as u8;
-                
+
                 // Create require call node (reuse child nodes)
                 let first_child = self.nodes[i].first_child as usize;
                 if first_child < self.nodes.len() && first_child > 0 {
@@ -174,7 +174,7 @@ impl<'a> IRTransformer<'a> {
             }
         }
     }
-    
+
     /// Strip TypeScript types (just mark nodes as deleted)
     pub fn strip_typescript(&mut self) {
         for node in self.nodes.iter_mut() {
@@ -185,7 +185,7 @@ impl<'a> IRTransformer<'a> {
             }
         }
     }
-    
+
     /// Transform JSX to createElement calls (in-place!)
     pub fn transform_jsx(&mut self) {
         for i in 0..self.nodes.len() {
@@ -196,25 +196,25 @@ impl<'a> IRTransformer<'a> {
             }
         }
     }
-    
+
     /// Emit JavaScript from IR
     pub fn emit(&self, output: &mut Vec<u8>) {
         if !self.nodes.is_empty() {
             self.emit_node(0, output);
         }
     }
-    
+
     fn emit_node(&self, idx: usize, output: &mut Vec<u8>) {
         if idx >= self.nodes.len() {
             return;
         }
-        
+
         let node = &self.nodes[idx];
-        
+
         if node.is_deleted() {
             return;
         }
-        
+
         match node.kind {
             k if k == IRNodeKind::VarDecl as u8 => {
                 output.extend_from_slice(b"var ");
@@ -227,7 +227,7 @@ impl<'a> IRTransformer<'a> {
                     output.extend_from_slice(callee);
                 }
                 output.push(b'(');
-                
+
                 // Emit arguments
                 let mut first = true;
                 let mut child_idx = node.first_child as usize;
@@ -239,7 +239,7 @@ impl<'a> IRTransformer<'a> {
                     self.emit_node(child_idx, output);
                     child_idx = self.nodes[child_idx].next_sibling as usize;
                 }
-                
+
                 output.push(b')');
             }
             k if k == IRNodeKind::Literal as u8 => {
@@ -260,19 +260,19 @@ impl<'a> IRTransformer<'a> {
             }
         }
     }
-    
+
     fn emit_children(&self, idx: usize, output: &mut Vec<u8>) {
         if idx >= self.nodes.len() {
             return;
         }
-        
+
         let mut child_idx = self.nodes[idx].first_child as usize;
         while child_idx != 0 && child_idx < self.nodes.len() {
             self.emit_node(child_idx, output);
             child_idx = self.nodes[child_idx].next_sibling as usize;
         }
     }
-    
+
     fn get_string(&self, idx: StringIdx) -> Option<&[u8]> {
         // Simple lookup - in real implementation would use string table structure
         if idx == 0 || idx as usize > self.strings.len() {
@@ -286,17 +286,17 @@ impl<'a> IRTransformer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_ir_node() {
         let mut node = IRNode::new(IRNodeKind::Import);
         assert_eq!(node.kind, IRNodeKind::Import as u8);
         assert!(!node.is_deleted());
-        
+
         node.delete();
         assert!(node.is_deleted());
     }
-    
+
     #[test]
     fn test_ir_header() {
         let header = BinaryIRHeader::new(100, 64, 1024);

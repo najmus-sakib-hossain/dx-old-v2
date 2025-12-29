@@ -273,8 +273,7 @@ impl ImmortalCache {
     }
 
     fn cache_path(&self, hash: &SourceHash) -> PathBuf {
-        self.cache_dir
-            .join(format!("{}.{}", hash.to_hex(), CACHE_FILE_EXTENSION))
+        self.cache_dir.join(format!("{}.{}", hash.to_hex(), CACHE_FILE_EXTENSION))
     }
 
     /// Invalidate cache entry for a source hash

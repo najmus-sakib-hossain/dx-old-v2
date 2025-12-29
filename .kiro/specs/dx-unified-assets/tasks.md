@@ -144,44 +144,44 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
     - Support --type, --depth, --limit flags
     - _Requirements: 3.8_
 
-- [-] 7. Checkpoint - Media commands complete
+- [x] 7. Checkpoint - Media commands complete
   - Ensure all media tests pass, ask the user if questions arise.
 
-- [ ] 8. Implement shared output formatting
-  - [ ] 8.1 Create shared OutputFormat handling in crates/cli/src/output.rs
+- [x] 8. Implement shared output formatting
+  - [x] 8.1 Create shared OutputFormat handling in crates/cli/src/output.rs
     - Implement table, json, simple formatters
     - Create consistent JSON response structures
     - _Requirements: 7.1-7.6_
-  - [ ] 8.2 Write property test for JSON output validity
+  - [x] 8.2 Write property test for JSON output validity
     - **Property 1: JSON Output Validity**
     - **Validates: Requirements 1.6, 2.7, 3.7, 7.2**
-  - [ ] 8.3 Write property test for format flag acceptance
+  - [x] 8.3 Write property test for format flag acceptance
     - **Property 16: Format Flag Acceptance**
     - **Validates: Requirements 7.1**
-  - [ ] 8.4 Write property test for consistent field names
+  - [x] 8.4 Write property test for consistent field names
     - **Property 17: Consistent Field Names**
     - **Validates: Requirements 7.5**
-  - [ ] 8.5 Write property test for error format consistency
+  - [x] 8.5 Write property test for error format consistency
     - **Property 18: Error Format Consistency**
     - **Validates: Requirements 7.6**
 
-- [ ] 9. Checkpoint - CLI implementation complete
+- [x] 9. Checkpoint - CLI implementation complete
   - Ensure all CLI tests pass, ask the user if questions arise.
 
-- [ ] 10. Create extension TypeScript interfaces
-  - [ ] 10.1 Create extension/src/assets/assetTypes.ts
+- [x] 10. Create extension TypeScript interfaces
+  - [x] 10.1 Create extension/src/assets/assetTypes.ts
     - Define IconAsset, FontAsset, MediaAsset interfaces
     - Define AssetSamples, MediaTool, AssetReference interfaces
     - _Requirements: 8.1_
-  - [ ] 10.2 Create extension/src/assets/assetBridge.ts
+  - [x] 10.2 Create extension/src/assets/assetBridge.ts
     - Implement AssetBridge class with CLI invocation
     - Add caching with configurable TTL
     - Add error handling with AssetBridgeError
     - _Requirements: 8.2, 8.5, 8.6_
-  - [ ] 10.3 Write property test for CLI availability check
+  - [x] 10.3 Write property test for CLI availability check
     - **Property 19: CLI Availability Check**
     - **Validates: Requirements 8.5**
-  - [ ] 10.4 Write property test for extension cache TTL
+  - [x] 10.4 Write property test for extension cache TTL
     - **Property 20: Extension Cache TTL**
     - **Validates: Requirements 8.6**
 

@@ -18,8 +18,20 @@ fn eval_arithmetic(left: f64, op: &str, right: f64) -> f64 {
         "+" => left + right,
         "-" => left - right,
         "*" => left * right,
-        "/" => if right == 0.0 { f64::INFINITY * left.signum() } else { left / right },
-        "%" => if right == 0.0 { f64::NAN } else { left % right },
+        "/" => {
+            if right == 0.0 {
+                f64::INFINITY * left.signum()
+            } else {
+                left / right
+            }
+        }
+        "%" => {
+            if right == 0.0 {
+                f64::NAN
+            } else {
+                left % right
+            }
+        }
         _ => f64::NAN,
     }
 }
@@ -387,7 +399,7 @@ proptest! {
         // a + b * c should be evaluated as a + (b * c)
         let bc = eval_arithmetic(b, "*", c);
         let expected = eval_arithmetic(a, "+", bc);
-        
+
         // Verify the precedence is correct
         prop_assert!((expected - (a + b * c)).abs() < 1e-10,
             "Multiplication should have higher precedence than addition: {} + {} * {} = {}",
@@ -404,7 +416,7 @@ proptest! {
     ) {
         let bc = eval_arithmetic(b, "/", c);
         let expected = eval_arithmetic(a, "-", bc);
-        
+
         prop_assert!((expected - (a - b / c)).abs() < 1e-5,
             "Division should have higher precedence than subtraction: {} - {} / {} = {}",
             a, b, c, expected);
@@ -421,7 +433,7 @@ proptest! {
         let ab = eval_arithmetic(a, "+", b);
         let expected = eval_comparison(ab, "<", c);
         let actual = (a + b) < c;
-        
+
         prop_assert_eq!(expected, actual,
             "Comparison should have lower precedence than arithmetic: {} + {} < {} = {}",
             a, b, c, expected);

@@ -1,7 +1,7 @@
 //! Tree-sitter Python parser wrapper
 
-use tree_sitter::{Parser, Tree};
 use dx_py_core::DiscoveryError;
+use tree_sitter::{Parser, Tree};
 
 /// Wrapper around tree-sitter Python parser
 pub struct PythonParser {

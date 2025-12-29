@@ -2,7 +2,7 @@
 //!
 //! Every GC-managed object has a header that stores metadata for garbage collection.
 
-use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 
 /// GC color for tricolor marking
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,10 +103,10 @@ pub struct GcHeader {
 }
 
 /// Flag bits
-pub const FLAG_PINNED: u8 = 0x01;      // Object cannot be moved
-pub const FLAG_FORWARDED: u8 = 0x02;   // Object has been forwarded (copying GC)
-pub const FLAG_WEAK: u8 = 0x04;        // Object is weakly referenced
-pub const FLAG_FINALIZED: u8 = 0x08;   // Finalizer has been run
+pub const FLAG_PINNED: u8 = 0x01; // Object cannot be moved
+pub const FLAG_FORWARDED: u8 = 0x02; // Object has been forwarded (copying GC)
+pub const FLAG_WEAK: u8 = 0x04; // Object is weakly referenced
+pub const FLAG_FINALIZED: u8 = 0x08; // Finalizer has been run
 
 impl GcHeader {
     /// Create a new GC header
@@ -213,10 +213,10 @@ mod tests {
     fn test_header_color() {
         let header = GcHeader::new(ObjectType::Object, 64);
         assert_eq!(header.color(), GcColor::White);
-        
+
         header.set_color(GcColor::Gray);
         assert_eq!(header.color(), GcColor::Gray);
-        
+
         header.set_color(GcColor::Black);
         assert_eq!(header.color(), GcColor::Black);
     }
@@ -226,7 +226,7 @@ mod tests {
         let header = GcHeader::new(ObjectType::Object, 64);
         assert!(header.is_young());
         assert_eq!(header.generation(), 0);
-        
+
         header.promote();
         assert!(!header.is_young());
         assert_eq!(header.generation(), 1);
@@ -236,7 +236,7 @@ mod tests {
     fn test_header_pinning() {
         let header = GcHeader::new(ObjectType::Object, 64);
         assert!(!header.is_pinned());
-        
+
         header.pin();
         assert!(header.is_pinned());
     }

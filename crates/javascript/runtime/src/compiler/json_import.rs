@@ -146,10 +146,10 @@ mod tests {
     #[test]
     fn test_parse_boolean() {
         let loader = JsonLoader::new();
-        
+
         let value = loader.load_string("true").unwrap();
         assert!(matches!(value, Value::Boolean(true)));
-        
+
         let value = loader.load_string("false").unwrap();
         assert!(matches!(value, Value::Boolean(false)));
     }
@@ -157,14 +157,14 @@ mod tests {
     #[test]
     fn test_parse_number() {
         let loader = JsonLoader::new();
-        
+
         let value = loader.load_string("42").unwrap();
         if let Value::Number(n) = value {
             assert_eq!(n, 42.0);
         } else {
             panic!("Expected number");
         }
-        
+
         let value = loader.load_string("3.14").unwrap();
         if let Value::Number(n) = value {
             assert!((n - 3.14).abs() < 0.001);
@@ -214,7 +214,7 @@ mod tests {
         let original = r#"{"name":"test","numbers":[1,2,3],"nested":{"a":true}}"#;
         let value = loader.load_string(original).unwrap();
         let json = value_to_json(&value);
-        
+
         // Verify structure is preserved
         assert!(json.is_object());
         assert_eq!(json["name"], "test");

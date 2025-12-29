@@ -3,8 +3,8 @@
 //! Commands for installing, running, and managing global Python tools
 //! in isolated virtual environments.
 
-use dx_py_workspace::ToolManager;
 use dx_py_core::Result;
+use dx_py_workspace::ToolManager;
 
 /// Install a tool globally
 pub fn install(name: &str, python: Option<&str>) -> Result<()> {
@@ -18,7 +18,7 @@ pub fn install(name: &str, python: Option<&str>) -> Result<()> {
     }
 
     println!("Installing tool '{}'...", name);
-    
+
     if let Some(py) = python {
         println!("  Using Python: {}", py);
     }
@@ -33,17 +33,17 @@ pub fn install(name: &str, python: Option<&str>) -> Result<()> {
                     println!("    - {}", script.file_name().unwrap_or_default().to_string_lossy());
                 }
             }
-            
+
             // Check if bin dir is in PATH
             let bin_dir = tool_manager.bin_dir();
             let path_var = std::env::var("PATH").unwrap_or_default();
             let bin_dir_str = bin_dir.to_string_lossy();
-            
+
             #[cfg(unix)]
             let in_path = path_var.split(':').any(|p| p == bin_dir_str);
             #[cfg(windows)]
             let in_path = path_var.split(';').any(|p| p.eq_ignore_ascii_case(&bin_dir_str));
-            
+
             if !in_path {
                 println!("\n⚠ Add {} to your PATH to use this tool directly", bin_dir.display());
             }

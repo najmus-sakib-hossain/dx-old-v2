@@ -44,7 +44,8 @@ impl BunFile {
     /// Parse as JSON.
     pub async fn json<T: serde::de::DeserializeOwned>(&self) -> BunResult<T> {
         let content = self.text().await?;
-        serde_json::from_str(&content).map_err(|e| BunError::File(format!("JSON parse error: {}", e)))
+        serde_json::from_str(&content)
+            .map_err(|e| BunError::File(format!("JSON parse error: {}", e)))
     }
 
     /// Read as bytes (ArrayBuffer equivalent).
@@ -190,7 +191,6 @@ impl BunFile {
         async_fs::metadata(&self.path).await.is_ok()
     }
 }
-
 
 /// File stream for reading file in chunks.
 pub struct FileStream {
@@ -371,9 +371,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("test.json");
 
-        write(&path, r#"{"name": "test", "value": 42}"#)
-            .await
-            .unwrap();
+        write(&path, r#"{"name": "test", "value": 42}"#).await.unwrap();
 
         let file = BunFile::new(&path);
         let value: serde_json::Value = file.json().await.unwrap();

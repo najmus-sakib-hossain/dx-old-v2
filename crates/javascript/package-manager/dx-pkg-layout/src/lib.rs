@@ -27,7 +27,7 @@
 //! Result: 50x faster than Bun! (7ms vs 345ms)
 
 use bytemuck::{Pod, Zeroable};
-use memmap2::{Mmap, MmapMut};
+use memmap2::Mmap;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -38,6 +38,7 @@ use xxhash_rust::xxh3::xxh3_128;
 /// Layout cache manager
 pub struct LayoutCache {
     /// Cache root directory
+    #[allow(dead_code)]
     root: PathBuf,
     /// Extracted packages directory
     extracted_dir: PathBuf,
@@ -83,6 +84,7 @@ pub struct LayoutEntry {
 }
 
 pub struct LayoutIndex {
+    #[allow(dead_code)]
     mmap: Option<Mmap>,
     path: PathBuf,
     entries: HashMap<u128, LayoutEntry>,
@@ -135,10 +137,7 @@ impl LayoutIndex {
     }
 
     pub fn add(&mut self, project_hash: u128, package_count: u32) -> io::Result<()> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
 
         let entry = LayoutEntry {
             project_hash,

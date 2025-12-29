@@ -229,7 +229,7 @@ mod tests {
         let content = ZeroCopyReader::read(file.path()).unwrap();
         match content {
             FileContent::Mapped(_) => {} // Expected for large files
-            FileContent::Owned(_) => {} // Also acceptable (fallback)
+            FileContent::Owned(_) => {}  // Also acceptable (fallback)
         }
     }
 

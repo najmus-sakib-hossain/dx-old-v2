@@ -6,8 +6,8 @@
 pub mod private;
 
 pub use private::{
-    CredentialProvider, EnvironmentCredentialProvider, NetrcCredentialProvider,
-    RegistryConfig, RegistryCredentials, RegistryManager, SslConfig,
+    CredentialProvider, EnvironmentCredentialProvider, NetrcCredentialProvider, RegistryConfig,
+    RegistryCredentials, RegistryManager, SslConfig,
 };
 
 use serde::{Deserialize, Serialize};
@@ -121,22 +121,14 @@ impl PyPiClient {
             .map_err(|e| Error::Cache(format!("Network error: {}", e)))?;
 
         if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Err(Error::InvalidPackageName(format!(
-                "Package not found: {}",
-                name
-            )));
+            return Err(Error::InvalidPackageName(format!("Package not found: {}", name)));
         }
 
         if !response.status().is_success() {
-            return Err(Error::Cache(format!(
-                "HTTP error: {}",
-                response.status()
-            )));
+            return Err(Error::Cache(format!("HTTP error: {}", response.status())));
         }
 
-        response
-            .json()
-            .map_err(|e| Error::Cache(format!("JSON parse error: {}", e)))
+        response.json().map_err(|e| Error::Cache(format!("JSON parse error: {}", e)))
     }
 
     /// Get package metadata for a specific version
@@ -157,15 +149,10 @@ impl PyPiClient {
         }
 
         if !response.status().is_success() {
-            return Err(Error::Cache(format!(
-                "HTTP error: {}",
-                response.status()
-            )));
+            return Err(Error::Cache(format!("HTTP error: {}", response.status())));
         }
 
-        response
-            .json()
-            .map_err(|e| Error::Cache(format!("JSON parse error: {}", e)))
+        response.json().map_err(|e| Error::Cache(format!("JSON parse error: {}", e)))
     }
 
     /// Get all available versions for a package
@@ -219,10 +206,7 @@ impl PyPiClient {
             .map_err(|e| Error::Cache(format!("Download error: {}", e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::Cache(format!(
-                "Download failed: {}",
-                response.status()
-            )));
+            return Err(Error::Cache(format!("Download failed: {}", response.status())));
         }
 
         let data = response
@@ -352,9 +336,9 @@ impl DependencySpec {
 
         // Check for version constraint (only if no URL/path)
         let (name, version_constraint) = if url.is_none() && path.is_none() {
-            if let Some(idx) = name_and_version.find(|c: char| {
-                c == '>' || c == '<' || c == '=' || c == '!' || c == '~'
-            }) {
+            if let Some(idx) = name_and_version
+                .find(|c: char| c == '>' || c == '<' || c == '=' || c == '!' || c == '~')
+            {
                 (
                     name_and_version[..idx].trim().to_string(),
                     Some(name_and_version[idx..].trim().to_string()),
@@ -367,9 +351,7 @@ impl DependencySpec {
         };
 
         if name.is_empty() {
-            return Err(Error::InvalidPackageName(
-                "Empty package name".to_string(),
-            ));
+            return Err(Error::InvalidPackageName("Empty package name".to_string()));
         }
 
         // Normalize package name (PEP 503)
@@ -405,7 +387,6 @@ impl DependencySpec {
         &self.name
     }
 }
-
 
 /// Async PyPI client for fetching package metadata and downloading packages
 pub struct AsyncPyPiClient {
@@ -478,10 +459,7 @@ impl AsyncPyPiClient {
         }
 
         if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "HTTP error: {}",
-                response.status()
-            )));
+            return Err(Error::Network(format!("HTTP error: {}", response.status())));
         }
 
         response
@@ -506,10 +484,7 @@ impl AsyncPyPiClient {
         }
 
         if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "HTTP error: {}",
-                response.status()
-            )));
+            return Err(Error::Network(format!("HTTP error: {}", response.status())));
         }
 
         response
@@ -530,10 +505,8 @@ impl AsyncPyPiClient {
     pub async fn get_dependencies(&self, name: &str, version: &str) -> Result<Vec<DependencySpec>> {
         let info = self.get_package_version(name, version).await?;
         let deps = info.info.requires_dist.unwrap_or_default();
-        
-        deps.iter()
-            .map(|s| DependencySpec::parse(s))
-            .collect()
+
+        deps.iter().map(|s| DependencySpec::parse(s)).collect()
     }
 
     /// Find the best wheel file for the given platform environment
@@ -602,10 +575,7 @@ impl AsyncPyPiClient {
             .map_err(|e| Error::Network(format!("Download error: {}", e)))?;
 
         if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "Download failed: {}",
-                response.status()
-            )));
+            return Err(Error::Network(format!("Download failed: {}", response.status())));
         }
 
         let data = response
@@ -663,8 +633,7 @@ mod tests {
 
     #[test]
     fn test_dependency_spec_parse_with_markers() {
-        let spec =
-            DependencySpec::parse("requests>=2.0; python_version >= '3.8'").unwrap();
+        let spec = DependencySpec::parse("requests>=2.0; python_version >= '3.8'").unwrap();
         assert_eq!(spec.name, "requests");
         assert_eq!(spec.version_constraint, Some(">=2.0".to_string()));
         assert_eq!(spec.markers, Some("python_version >= '3.8'".to_string()));
@@ -672,10 +641,9 @@ mod tests {
 
     #[test]
     fn test_dependency_spec_parse_complex() {
-        let spec = DependencySpec::parse(
-            "urllib3[brotli,socks]>=1.21.1,<3; python_version >= '3.7'",
-        )
-        .unwrap();
+        let spec =
+            DependencySpec::parse("urllib3[brotli,socks]>=1.21.1,<3; python_version >= '3.7'")
+                .unwrap();
         assert_eq!(spec.name, "urllib3");
         assert_eq!(spec.extras, vec!["brotli", "socks"]);
         assert_eq!(spec.version_constraint, Some(">=1.21.1,<3".to_string()));
@@ -684,7 +652,8 @@ mod tests {
 
     #[test]
     fn test_dependency_spec_parse_url() {
-        let spec = DependencySpec::parse("mypackage @ https://example.com/mypackage-1.0.0.whl").unwrap();
+        let spec =
+            DependencySpec::parse("mypackage @ https://example.com/mypackage-1.0.0.whl").unwrap();
         assert_eq!(spec.name, "mypackage");
         assert_eq!(spec.url, Some("https://example.com/mypackage-1.0.0.whl".to_string()));
         assert!(spec.version_constraint.is_none());
@@ -710,7 +679,10 @@ mod tests {
 
     #[test]
     fn test_dependency_spec_parse_url_with_markers() {
-        let spec = DependencySpec::parse("mypackage @ https://example.com/pkg.whl; python_version >= '3.8'").unwrap();
+        let spec = DependencySpec::parse(
+            "mypackage @ https://example.com/pkg.whl; python_version >= '3.8'",
+        )
+        .unwrap();
         assert_eq!(spec.name, "mypackage");
         assert_eq!(spec.url, Some("https://example.com/pkg.whl".to_string()));
         assert_eq!(spec.markers, Some("python_version >= '3.8'".to_string()));
@@ -746,7 +718,11 @@ mod tests {
             let reparsed = DependencySpec::parse(&formatted).unwrap();
             assert_eq!(spec.name, reparsed.name, "name mismatch for {}", case);
             assert_eq!(spec.extras, reparsed.extras, "extras mismatch for {}", case);
-            assert_eq!(spec.version_constraint, reparsed.version_constraint, "version mismatch for {}", case);
+            assert_eq!(
+                spec.version_constraint, reparsed.version_constraint,
+                "version mismatch for {}",
+                case
+            );
         }
     }
 }

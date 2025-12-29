@@ -5,7 +5,7 @@ use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Arena allocator with pre-allocated memory for zero-allocation transforms
-/// 
+///
 /// # Performance
 /// - Lock-free allocation using atomic compare-exchange
 /// - Thread-safe with separate thread-local arenas
@@ -28,10 +28,10 @@ unsafe impl Sync for BundleArena {}
 
 impl BundleArena {
     /// Create arena with specified capacity
-    /// 
+    ///
     /// # Arguments
     /// * `capacity` - Size in bytes (e.g., 64MB for large projects)
-    /// 
+    ///
     /// # Example
     /// ```
     /// use dx_bundle_core::BundleArena;
@@ -40,41 +40,42 @@ impl BundleArena {
     pub fn new(capacity: usize) -> Self {
         let mut buffer = Vec::with_capacity(capacity);
         // SAFETY: We're setting length to capacity, all memory is allocated
-        unsafe { buffer.set_len(capacity); }
-        
+        unsafe {
+            buffer.set_len(capacity);
+        }
+
         Self {
             buffer: UnsafeCell::new(buffer),
             offset: AtomicUsize::new(0),
             capacity,
         }
     }
-    
+
     /// Allocate bytes from arena (lock-free!)
-    /// 
+    ///
     /// # Arguments
     /// * `size` - Number of bytes to allocate
-    /// 
+    ///
     /// # Returns
     /// Mutable slice of allocated bytes, or None if arena exhausted
     #[inline(always)]
     pub fn alloc(&self, size: usize) -> Option<&mut [u8]> {
         // Align to 8 bytes for better memory access
         let aligned_size = (size + 7) & !7;
-        
+
         loop {
             let current = self.offset.load(Ordering::Relaxed);
             let new_offset = current + aligned_size;
-            
+
             if new_offset > self.capacity {
                 return None;
             }
-            
-            if self.offset.compare_exchange_weak(
-                current, 
-                new_offset, 
-                Ordering::SeqCst, 
-                Ordering::Relaxed
-            ).is_ok() {
+
+            if self
+                .offset
+                .compare_exchange_weak(current, new_offset, Ordering::SeqCst, Ordering::Relaxed)
+                .is_ok()
+            {
                 // SAFETY: We have exclusive access to this slice region
                 // because we successfully atomically reserved it
                 unsafe {
@@ -85,7 +86,7 @@ impl BundleArena {
             // CAS failed, retry
         }
     }
-    
+
     /// Allocate and copy bytes into arena
     #[inline(always)]
     pub fn alloc_copy(&self, data: &[u8]) -> Option<&[u8]> {
@@ -94,7 +95,7 @@ impl BundleArena {
         // SAFETY: We just copied valid data into this buffer
         Some(unsafe { &*(buf as *const [u8]) })
     }
-    
+
     /// Allocate string into arena
     #[inline(always)]
     pub fn alloc_str(&self, s: &str) -> Option<&str> {
@@ -103,7 +104,7 @@ impl BundleArena {
         // SAFETY: We copied valid UTF-8 string bytes
         Some(unsafe { std::str::from_utf8_unchecked(&*(buf as *const [u8])) })
     }
-    
+
     /// Allocate a typed value
     #[inline(always)]
     pub fn alloc_value<T: Copy>(&self, value: T) -> Option<&mut T> {
@@ -116,28 +117,28 @@ impl BundleArena {
             Some(&mut *ptr)
         }
     }
-    
+
     /// Reset arena for reuse (instant - just reset offset)
-    /// 
+    ///
     /// # Safety
     /// Caller must ensure no references to arena memory exist
     #[inline(always)]
     pub fn reset(&self) {
         self.offset.store(0, Ordering::Relaxed);
     }
-    
+
     /// Get total allocated bytes
     #[inline(always)]
     pub fn allocated(&self) -> usize {
         self.offset.load(Ordering::Relaxed)
     }
-    
+
     /// Get remaining capacity
     #[inline(always)]
     pub fn remaining(&self) -> usize {
         self.capacity - self.allocated()
     }
-    
+
     /// Get total capacity
     #[inline(always)]
     pub fn capacity(&self) -> usize {
@@ -146,7 +147,7 @@ impl BundleArena {
 }
 
 /// Arena-backed output buffer for zero-copy emission
-/// 
+///
 /// This buffer maintains contiguous memory by using unaligned allocation
 /// to ensure sequential writes produce a continuous byte sequence.
 pub struct ArenaOutput<'a> {
@@ -159,26 +160,30 @@ impl<'a> ArenaOutput<'a> {
     /// Create new output buffer backed by arena
     pub fn new(arena: &'a BundleArena) -> Self {
         let start = arena.offset.load(Ordering::Relaxed);
-        Self { arena, start, len: 0 }
+        Self {
+            arena,
+            start,
+            len: 0,
+        }
     }
-    
+
     /// Allocate bytes without alignment (for contiguous output)
     #[inline(always)]
     fn alloc_unaligned(&self, size: usize) -> Option<&mut [u8]> {
         loop {
             let current = self.arena.offset.load(Ordering::Relaxed);
             let new_offset = current + size;
-            
+
             if new_offset > self.arena.capacity {
                 return None;
             }
-            
-            if self.arena.offset.compare_exchange_weak(
-                current, 
-                new_offset, 
-                Ordering::SeqCst, 
-                Ordering::Relaxed
-            ).is_ok() {
+
+            if self
+                .arena
+                .offset
+                .compare_exchange_weak(current, new_offset, Ordering::SeqCst, Ordering::Relaxed)
+                .is_ok()
+            {
                 // SAFETY: We have exclusive access to this slice region
                 unsafe {
                     let ptr = (*self.arena.buffer.get()).as_mut_ptr().add(current);
@@ -187,7 +192,7 @@ impl<'a> ArenaOutput<'a> {
             }
         }
     }
-    
+
     /// Push single byte
     #[inline(always)]
     pub fn push(&mut self, byte: u8) {
@@ -196,7 +201,7 @@ impl<'a> ArenaOutput<'a> {
             self.len += 1;
         }
     }
-    
+
     /// Extend with bytes
     #[inline(always)]
     pub fn extend(&mut self, bytes: &[u8]) {
@@ -205,13 +210,13 @@ impl<'a> ArenaOutput<'a> {
             self.len += bytes.len();
         }
     }
-    
+
     /// Extend with string
     #[inline(always)]
     pub fn extend_str(&mut self, s: &str) {
         self.extend(s.as_bytes());
     }
-    
+
     /// Get output as slice
     pub fn as_slice(&self) -> &[u8] {
         // SAFETY: We track our own region within the arena
@@ -220,19 +225,19 @@ impl<'a> ArenaOutput<'a> {
             std::slice::from_raw_parts(ptr, self.len)
         }
     }
-    
+
     /// Get output length
     #[inline(always)]
     pub fn len(&self) -> usize {
         self.len
     }
-    
+
     /// Check if empty
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
-    
+
     /// Convert to owned Vec (for final output)
     pub fn to_vec(&self) -> Vec<u8> {
         self.as_slice().to_vec()
@@ -244,7 +249,7 @@ impl std::io::Write for ArenaOutput<'_> {
         self.extend(buf);
         Ok(buf.len())
     }
-    
+
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
@@ -259,13 +264,13 @@ thread_local! {
 }
 
 /// Execute function with thread-local arena
-/// 
+///
 /// Arena is automatically reset before use for clean state
-/// 
+///
 /// # Example
 /// ```
 /// use dx_bundle_core::with_arena;
-/// 
+///
 /// let result = with_arena(|arena| {
 ///     let buf = arena.alloc(100).unwrap();
 ///     buf.len()
@@ -291,45 +296,45 @@ pub fn thread_arena() -> &'static BundleArena {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_arena_alloc() {
         let arena = BundleArena::new(1024);
-        
+
         let buf1 = arena.alloc(100).unwrap();
         assert_eq!(buf1.len(), 100);
-        
+
         let buf2 = arena.alloc(200).unwrap();
         assert_eq!(buf2.len(), 200);
-        
+
         // Check they don't overlap
         let ptr1 = buf1.as_ptr() as usize;
         let ptr2 = buf2.as_ptr() as usize;
         assert!(ptr2 >= ptr1 + 100);
     }
-    
+
     #[test]
     fn test_arena_reset() {
         let arena = BundleArena::new(1024);
-        
+
         arena.alloc(500).unwrap();
         assert!(arena.allocated() >= 500);
-        
+
         arena.reset();
         assert_eq!(arena.allocated(), 0);
     }
-    
+
     #[test]
     fn test_arena_output() {
         let arena = BundleArena::new(1024);
         let mut output = ArenaOutput::new(&arena);
-        
+
         output.extend(b"Hello, ");
         output.extend(b"World!");
-        
+
         assert_eq!(output.as_slice(), b"Hello, World!");
     }
-    
+
     #[test]
     fn test_with_arena() {
         let result = with_arena(|arena| {

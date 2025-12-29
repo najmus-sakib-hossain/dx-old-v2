@@ -81,7 +81,7 @@ impl BundleConfig {
             ..Default::default()
         }
     }
-    
+
     /// Create config for development build
     pub fn development() -> Self {
         Self {
@@ -92,12 +92,12 @@ impl BundleConfig {
             ..Default::default()
         }
     }
-    
+
     /// Get arena size in bytes
     pub fn arena_size(&self) -> usize {
         self.arena_size_mb * 1024 * 1024
     }
-    
+
     /// Get thread count (auto = num CPUs)
     pub fn thread_count(&self) -> usize {
         if self.threads == 0 {
@@ -132,23 +132,43 @@ impl Target {
     pub fn supports_arrow_functions(&self) -> bool {
         !matches!(self, Target::ES5)
     }
-    
+
     /// Check if target supports const/let
     pub fn supports_const_let(&self) -> bool {
         !matches!(self, Target::ES5)
     }
-    
+
     /// Check if target supports async/await
     pub fn supports_async_await(&self) -> bool {
-        matches!(self, Target::ES2017 | Target::ES2018 | Target::ES2019 
-            | Target::ES2020 | Target::ES2021 | Target::ES2022 | Target::ES2023 
-            | Target::ESNext | Target::Node16 | Target::Node18 | Target::Node20)
+        matches!(
+            self,
+            Target::ES2017
+                | Target::ES2018
+                | Target::ES2019
+                | Target::ES2020
+                | Target::ES2021
+                | Target::ES2022
+                | Target::ES2023
+                | Target::ESNext
+                | Target::Node16
+                | Target::Node18
+                | Target::Node20
+        )
     }
-    
+
     /// Check if target supports optional chaining
     pub fn supports_optional_chaining(&self) -> bool {
-        matches!(self, Target::ES2020 | Target::ES2021 | Target::ES2022 
-            | Target::ES2023 | Target::ESNext | Target::Node16 | Target::Node18 | Target::Node20)
+        matches!(
+            self,
+            Target::ES2020
+                | Target::ES2021
+                | Target::ES2022
+                | Target::ES2023
+                | Target::ESNext
+                | Target::Node16
+                | Target::Node18
+                | Target::Node20
+        )
     }
 }
 
@@ -175,7 +195,7 @@ impl ModuleFormat {
             ModuleFormat::UMD => b"(function(global,factory){typeof exports===\"object\"&&typeof module!==\"undefined\"?factory(exports):typeof define===\"function\"&&define.amd?define([\"exports\"],factory):(global=typeof globalThis!==\"undefined\"?globalThis:global||self,factory(global.bundle={}));})(this,function(exports){\n\"use strict\";\n",
         }
     }
-    
+
     /// Get module wrapper suffix
     pub fn suffix(&self) -> &'static [u8] {
         match self {

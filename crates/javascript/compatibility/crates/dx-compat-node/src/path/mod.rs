@@ -51,18 +51,12 @@ pub fn resolve(paths: &[&str]) -> PathBuf {
 
 /// Get directory name.
 pub fn dirname(path: &str) -> &str {
-    Path::new(path)
-        .parent()
-        .and_then(|p| p.to_str())
-        .unwrap_or("")
+    Path::new(path).parent().and_then(|p| p.to_str()).unwrap_or("")
 }
 
 /// Get base name.
 pub fn basename(path: &str, ext: Option<&str>) -> String {
-    let name = Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("");
+    let name = Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or("");
 
     if let Some(ext) = ext {
         if name.ends_with(ext) {
@@ -128,11 +122,7 @@ pub fn parse(path: &str) -> ParsedPath {
         dir: dirname(path).to_string(),
         base: basename(path, None),
         ext: extname(path),
-        name: p
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_string(),
+        name: p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string(),
     }
 }
 

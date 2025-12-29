@@ -3,7 +3,7 @@
 //! This crate manages a pool of pre-warmed Python interpreters
 //! for fast test execution with real Python code execution.
 
-pub use dx_py_core::{DaemonError, TestCase, TestResult, TestId, TestStatus, AssertionStats};
+pub use dx_py_core::{AssertionStats, DaemonError, TestCase, TestId, TestResult, TestStatus};
 
 use crossbeam::channel::{bounded, Receiver, Sender};
 use std::collections::HashSet;
@@ -240,14 +240,24 @@ impl PythonWorker {
     }
 
     /// Execute a test in this worker
-    pub fn execute_test(&mut self, test: &TestCase, timeout: Duration) -> Result<TestResult, DaemonError> {
-        let process = self.process.as_mut()
+    pub fn execute_test(
+        &mut self,
+        test: &TestCase,
+        timeout: Duration,
+    ) -> Result<TestResult, DaemonError> {
+        let process = self
+            .process
+            .as_mut()
             .ok_or_else(|| DaemonError::WorkerCrash("Worker process not running".to_string()))?;
 
-        let stdin = process.stdin.as_mut()
+        let stdin = process
+            .stdin
+            .as_mut()
             .ok_or_else(|| DaemonError::WorkerCrash("Worker stdin not available".to_string()))?;
 
-        let stdout = process.stdout.as_mut()
+        let stdout = process
+            .stdout
+            .as_mut()
             .ok_or_else(|| DaemonError::WorkerCrash("Worker stdout not available".to_string()))?;
 
         // Send the test execution command
@@ -282,7 +292,10 @@ impl PythonWorker {
                     continue;
                 }
                 Err(e) => {
-                    return Err(DaemonError::WorkerCrash(format!("Failed to read from worker: {}", e)));
+                    return Err(DaemonError::WorkerCrash(format!(
+                        "Failed to read from worker: {}",
+                        e
+                    )));
                 }
             }
         }
@@ -416,7 +429,11 @@ impl DaemonPool {
     }
 
     /// Execute a test on a specific worker
-    pub fn execute_test(&self, worker_id: usize, test: &TestCase) -> Result<TestResult, DaemonError> {
+    pub fn execute_test(
+        &self,
+        worker_id: usize,
+        test: &TestCase,
+    ) -> Result<TestResult, DaemonError> {
         let mut workers = self.workers.lock().unwrap();
         if worker_id >= workers.len() {
             return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
@@ -445,9 +462,7 @@ impl DaemonPool {
             return Err(DaemonError::ShutdownError("Pool is shutting down".into()));
         }
 
-        self.test_queue
-            .send(test)
-            .map_err(|e| DaemonError::WorkerCrash(e.to_string()))
+        self.test_queue.send(test).map_err(|e| DaemonError::WorkerCrash(e.to_string()))
     }
 
     /// Get the next queued test

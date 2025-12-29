@@ -165,7 +165,8 @@ impl DplLockFile {
                 return None;
             }
 
-            let entry: DplEntry = *bytemuck::from_bytes(&self.mmap[entry_offset..entry_offset + entry_size]);
+            let entry: DplEntry =
+                *bytemuck::from_bytes(&self.mmap[entry_offset..entry_offset + entry_size]);
 
             // Check if this is the entry we're looking for
             if entry.name_hash == hash && entry.name_str() == package_name {
@@ -231,9 +232,8 @@ impl<'a> Iterator for DplIterator<'a> {
             return None;
         }
 
-        let entry: DplEntry = *bytemuck::from_bytes(
-            &self.lock_file.mmap[entry_offset..entry_offset + entry_size],
-        );
+        let entry: DplEntry =
+            *bytemuck::from_bytes(&self.lock_file.mmap[entry_offset..entry_offset + entry_size]);
 
         self.index += 1;
         Some(entry)
@@ -374,10 +374,8 @@ impl DplBuilder {
         let pl_len = self.platform.len().min(31);
         platform_bytes[..pl_len].copy_from_slice(&self.platform.as_bytes()[..pl_len]);
 
-        let resolved_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        let resolved_at =
+            SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
 
         let header = DplHeader {
             magic: *DPL_MAGIC,

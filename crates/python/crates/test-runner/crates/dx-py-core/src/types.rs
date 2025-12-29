@@ -63,19 +63,13 @@ pub struct TestCase {
 }
 
 impl TestCase {
-    pub fn new(
-        name: impl Into<String>,
-        file_path: impl Into<PathBuf>,
-        line_number: u32,
-    ) -> Self {
+    pub fn new(name: impl Into<String>, file_path: impl Into<PathBuf>, line_number: u32) -> Self {
         let name = name.into();
         let file_path = file_path.into();
-        let file_hash = blake3::hash(file_path.to_string_lossy().as_bytes())
-            .as_bytes()[0..8]
+        let file_hash = blake3::hash(file_path.to_string_lossy().as_bytes()).as_bytes()[0..8]
             .iter()
             .fold(0u64, |acc, &b| (acc << 8) | b as u64);
-        let name_hash = blake3::hash(name.as_bytes())
-            .as_bytes()[0..8]
+        let name_hash = blake3::hash(name.as_bytes()).as_bytes()[0..8]
             .iter()
             .fold(0u64, |acc, &b| (acc << 8) | b as u64);
 
@@ -190,7 +184,9 @@ impl TestResult {
     pub fn skip(test_id: TestId, reason: impl Into<String>) -> Self {
         Self {
             test_id,
-            status: TestStatus::Skip { reason: reason.into() },
+            status: TestStatus::Skip {
+                reason: reason.into(),
+            },
             duration: Duration::ZERO,
             stdout: String::new(),
             stderr: String::new(),
@@ -202,7 +198,9 @@ impl TestResult {
     pub fn error(test_id: TestId, message: impl Into<String>) -> Self {
         Self {
             test_id,
-            status: TestStatus::Error { message: message.into() },
+            status: TestStatus::Error {
+                message: message.into(),
+            },
             duration: Duration::ZERO,
             stdout: String::new(),
             stderr: String::new(),

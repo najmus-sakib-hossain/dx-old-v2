@@ -44,22 +44,33 @@ pub mod uv;
 pub mod venv;
 
 // Re-export main types from config
-pub use config::{DxPyConfig, ConfigError, validate_config, parse_and_validate};
+pub use config::{parse_and_validate, validate_config, ConfigError, DxPyConfig};
 
 // Re-export main types from markers
-pub use markers::{MarkerEnvironment, MarkerEvaluator, MarkerError, MarkerExpr, MarkerOp};
+pub use markers::{MarkerEnvironment, MarkerError, MarkerEvaluator, MarkerExpr, MarkerOp};
 
 // Re-export main types from platform
-pub use platform::{Platform, PlatformDetector, Os, Architecture, Libc, WheelTag, WheelTagGenerator, ManylinuxTag, MusllinuxTag};
+pub use platform::{
+    Architecture, Libc, ManylinuxTag, MusllinuxTag, Os, Platform, PlatformDetector, WheelTag,
+    WheelTagGenerator,
+};
 
 // Re-export main types from runtime
-pub use runtime::{PythonRuntime, PythonVersion, PreRelease, VersionParseError, RuntimeDetector, InstallationSource, RuntimeCapabilities, DetectionError};
+pub use runtime::{
+    DetectionError, InstallationSource, PreRelease, PythonRuntime, PythonVersion,
+    RuntimeCapabilities, RuntimeDetector, VersionParseError,
+};
 
 // Re-export main types from uv
-pub use uv::{UvConfig, UvConfigLoader, PythonPreference};
+pub use uv::{PythonPreference, UvConfig, UvConfigLoader};
 
 // Re-export main types from venv
-pub use venv::{VenvBuilder, VenvOptions, VirtualEnvironment, VenvError, PyvenvCfg, ActivationScripts};
+pub use venv::{
+    ActivationScripts, PyvenvCfg, VenvBuilder, VenvError, VenvOptions, VirtualEnvironment,
+};
 
 // Re-export main types from packages
-pub use packages::{PackageVerifier, VerificationResult, VerificationStatus, ImportChecker, ImportResult, ImportError, CompatibilityReport, PackageCompatibility, CompatibilityLevel};
+pub use packages::{
+    CompatibilityLevel, CompatibilityReport, ImportChecker, ImportError, ImportResult,
+    PackageCompatibility, PackageVerifier, VerificationResult, VerificationStatus,
+};

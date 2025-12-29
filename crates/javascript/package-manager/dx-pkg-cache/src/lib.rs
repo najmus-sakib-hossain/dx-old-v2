@@ -7,7 +7,7 @@
 //! - Bloom filter for instant negative lookups
 
 use bloomfilter::Bloom;
-use dx_pkg_core::{Result, hash::ContentHash};
+use dx_pkg_core::{hash::ContentHash, Result};
 use lru::LruCache;
 use std::collections::HashMap;
 use std::fs;

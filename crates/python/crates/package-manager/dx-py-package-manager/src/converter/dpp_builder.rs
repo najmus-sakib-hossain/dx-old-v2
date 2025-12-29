@@ -163,7 +163,8 @@ impl DppBuilder {
         // Calculate offsets
         let metadata_offset = header_size as u32;
         let files_offset = metadata_offset + metadata_total as u32;
-        let bytecode_offset = files_offset + files_section.len() as u32 + file_contents.len() as u32;
+        let bytecode_offset =
+            files_offset + files_section.len() as u32 + file_contents.len() as u32;
         let native_offset = bytecode_offset + bytecode_section.len() as u32;
         let deps_offset = native_offset + native_section.len() as u32;
         let total_size = deps_offset as u64 + deps_section.len() as u64;

@@ -2,7 +2,7 @@
 //!
 //! Feature: dx-js-production-complete
 //! Property 8: Type Coercion Consistency
-//! 
+//!
 //! These tests verify that type coercion in dx-js matches ECMAScript specification:
 //! - ToBoolean: undefined, null -> false; 0, NaN -> false; empty string -> false
 //! - ToNumber: undefined -> NaN; null -> 0; true -> 1; false -> 0
@@ -33,7 +33,7 @@ proptest! {
     fn prop_nonzero_numbers_are_truthy(n in any::<f64>().prop_filter("non-zero, non-NaN", |n| *n != 0.0 && !n.is_nan())) {
         let tagged = TaggedValue::from_f64(n);
         prop_assert!(tagged.to_boolean(), "Non-zero, non-NaN number {} should be truthy", n);
-        
+
         let value = Value::Number(n);
         prop_assert!(value.is_truthy(), "Non-zero, non-NaN number {} should be truthy (Value)", n);
     }
@@ -43,7 +43,7 @@ proptest! {
     fn prop_nonzero_integers_are_truthy(n in any::<i32>().prop_filter("non-zero", |n| *n != 0)) {
         let tagged = TaggedValue::from_i32(n);
         prop_assert!(tagged.to_boolean(), "Non-zero integer {} should be truthy", n);
-        
+
         let value = Value::Integer(n);
         prop_assert!(value.is_truthy(), "Non-zero integer {} should be truthy (Value)", n);
     }
@@ -55,15 +55,15 @@ fn test_zero_values_are_falsy() {
     // +0 is falsy
     assert!(!TaggedValue::from_f64(0.0).to_boolean(), "+0 should be falsy");
     assert!(!Value::Number(0.0).is_truthy(), "+0 should be falsy (Value)");
-    
+
     // -0 is falsy
     assert!(!TaggedValue::from_f64(-0.0).to_boolean(), "-0 should be falsy");
     assert!(!Value::Number(-0.0).is_truthy(), "-0 should be falsy (Value)");
-    
+
     // Integer 0 is falsy
     assert!(!TaggedValue::from_i32(0).to_boolean(), "Integer 0 should be falsy");
     assert!(!Value::Integer(0).is_truthy(), "Integer 0 should be falsy (Value)");
-    
+
     // NaN is falsy
     assert!(!TaggedValue::from_f64(f64::NAN).to_boolean(), "NaN should be falsy");
     assert!(!Value::Number(f64::NAN).is_truthy(), "NaN should be falsy (Value)");
@@ -74,7 +74,7 @@ fn test_zero_values_are_falsy() {
 fn test_nullish_values_are_falsy() {
     assert!(!TaggedValue::undefined().to_boolean(), "undefined should be falsy");
     assert!(!TaggedValue::null().to_boolean(), "null should be falsy");
-    
+
     assert!(!Value::Undefined.is_truthy(), "undefined should be falsy (Value)");
     assert!(!Value::Null.is_truthy(), "null should be falsy (Value)");
 }
@@ -84,7 +84,7 @@ fn test_nullish_values_are_falsy() {
 fn test_boolean_identity() {
     assert!(TaggedValue::from_bool(true).to_boolean(), "true should be truthy");
     assert!(!TaggedValue::from_bool(false).to_boolean(), "false should be falsy");
-    
+
     assert!(Value::Boolean(true).is_truthy(), "true should be truthy (Value)");
     assert!(!Value::Boolean(false).is_truthy(), "false should be falsy (Value)");
 }
@@ -108,7 +108,7 @@ proptest! {
         let tagged = TaggedValue::from_f64(n);
         let result = tagged.to_number();
         prop_assert_eq!(result, n, "ToNumber should preserve number value");
-        
+
         let value = Value::Number(n);
         let result = value.to_number();
         prop_assert_eq!(result, n, "ToNumber should preserve number value (Value)");
@@ -120,7 +120,7 @@ proptest! {
         let tagged = TaggedValue::from_i32(n);
         let result = tagged.to_number();
         prop_assert_eq!(result, n as f64, "ToNumber(i32) should equal i32 as f64");
-        
+
         let value = Value::Integer(n);
         let result = value.to_number();
         prop_assert_eq!(result, n as f64, "ToNumber(i32) should equal i32 as f64 (Value)");
@@ -131,17 +131,23 @@ proptest! {
 #[test]
 fn test_special_value_to_number() {
     // undefined -> NaN
-    assert!(TaggedValue::undefined().to_number().is_nan(), "ToNumber(undefined) should be NaN");
-    assert!(Value::Undefined.to_number().is_nan(), "ToNumber(undefined) should be NaN (Value)");
-    
+    assert!(
+        TaggedValue::undefined().to_number().is_nan(),
+        "ToNumber(undefined) should be NaN"
+    );
+    assert!(
+        Value::Undefined.to_number().is_nan(),
+        "ToNumber(undefined) should be NaN (Value)"
+    );
+
     // null -> 0
     assert_eq!(TaggedValue::null().to_number(), 0.0, "ToNumber(null) should be 0");
     assert_eq!(Value::Null.to_number(), 0.0, "ToNumber(null) should be 0 (Value)");
-    
+
     // true -> 1
     assert_eq!(TaggedValue::from_bool(true).to_number(), 1.0, "ToNumber(true) should be 1");
     assert_eq!(Value::Boolean(true).to_number(), 1.0, "ToNumber(true) should be 1 (Value)");
-    
+
     // false -> 0
     assert_eq!(TaggedValue::from_bool(false).to_number(), 0.0, "ToNumber(false) should be 0");
     assert_eq!(Value::Boolean(false).to_number(), 0.0, "ToNumber(false) should be 0 (Value)");
@@ -248,7 +254,7 @@ proptest! {
     ) {
         let a = TaggedValue::from_f64(n);
         let b = TaggedValue::from_f64(n);
-        
+
         // For normal values, same_value and strict_equals should agree
         prop_assert_eq!(
             a.same_value(&b),
@@ -306,7 +312,7 @@ proptest! {
     fn prop_value_tagged_boolean_consistency(n in any::<i32>()) {
         let tagged = TaggedValue::from_i32(n);
         let value = Value::Integer(n);
-        
+
         prop_assert_eq!(
             tagged.to_boolean(),
             value.is_truthy(),
@@ -319,7 +325,7 @@ proptest! {
     fn prop_value_tagged_number_consistency(n in any::<i32>()) {
         let tagged = TaggedValue::from_i32(n);
         let value = Value::Integer(n);
-        
+
         prop_assert_eq!(
             tagged.to_number(),
             value.to_number(),
@@ -345,18 +351,36 @@ fn test_null_loose_equals_undefined() {
 #[test]
 fn test_number_boolean_loose_equality() {
     // true == 1
-    assert!(Value::Boolean(true).loose_equals(&Value::Number(1.0)), "true == 1 should be true");
-    assert!(Value::Number(1.0).loose_equals(&Value::Boolean(true)), "1 == true should be true");
-    
+    assert!(
+        Value::Boolean(true).loose_equals(&Value::Number(1.0)),
+        "true == 1 should be true"
+    );
+    assert!(
+        Value::Number(1.0).loose_equals(&Value::Boolean(true)),
+        "1 == true should be true"
+    );
+
     // false == 0
-    assert!(Value::Boolean(false).loose_equals(&Value::Number(0.0)), "false == 0 should be true");
-    assert!(Value::Number(0.0).loose_equals(&Value::Boolean(false)), "0 == false should be true");
-    
+    assert!(
+        Value::Boolean(false).loose_equals(&Value::Number(0.0)),
+        "false == 0 should be true"
+    );
+    assert!(
+        Value::Number(0.0).loose_equals(&Value::Boolean(false)),
+        "0 == false should be true"
+    );
+
     // true != 0
-    assert!(!Value::Boolean(true).loose_equals(&Value::Number(0.0)), "true == 0 should be false");
-    
+    assert!(
+        !Value::Boolean(true).loose_equals(&Value::Number(0.0)),
+        "true == 0 should be false"
+    );
+
     // false != 1
-    assert!(!Value::Boolean(false).loose_equals(&Value::Number(1.0)), "false == 1 should be false");
+    assert!(
+        !Value::Boolean(false).loose_equals(&Value::Number(1.0)),
+        "false == 1 should be false"
+    );
 }
 
 proptest! {
@@ -367,7 +391,7 @@ proptest! {
     fn prop_same_type_loose_equals_strict(n in any::<i32>()) {
         let a = Value::Integer(n);
         let b = Value::Integer(n);
-        
+
         // For same types, loose equality should match strict equality
         prop_assert_eq!(
             a.loose_equals(&b),

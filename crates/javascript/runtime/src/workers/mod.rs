@@ -1,7 +1,7 @@
 //! Web Workers for parallel execution
 
 use crate::error::{DxError, DxResult};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
 pub struct Worker {

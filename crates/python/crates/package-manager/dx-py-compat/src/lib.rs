@@ -24,4 +24,6 @@ pub use markers::{
     CompareOp, MarkerEnvironment, MarkerEvaluator, MarkerExpr, MarkerParseError, MarkerValue,
     MarkerVar,
 };
-pub use pyproject::{convert_from_binary, convert_to_binary, BuildSystem, ProjectSection, PyProjectToml};
+pub use pyproject::{
+    convert_from_binary, convert_to_binary, BuildSystem, ProjectSection, PyProjectToml,
+};
