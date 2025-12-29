@@ -142,7 +142,7 @@ mod core_tests {
         assert_eq!(ErrorCode::from_io_error(&refused), Some(ErrorCode::ECONNREFUSED));
 
         // Unknown error kind should return None
-        let other = Error::new(ErrorKind::Other, "test");
+        let other = Error::other("test");
         assert_eq!(ErrorCode::from_io_error(&other), None);
     }
 

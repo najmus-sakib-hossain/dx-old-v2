@@ -27,6 +27,12 @@ pub struct ReadableStream {
     ended: bool,
 }
 
+impl Default for ReadableStream {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ReadableStream {
     pub fn new() -> Self {
         Self {
@@ -83,6 +89,12 @@ impl Readable for ReadableStream {
 
 pub struct WritableStream {
     buffer: Vec<u8>,
+}
+
+impl Default for WritableStream {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl WritableStream {

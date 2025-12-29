@@ -436,6 +436,6 @@ mod tests {
         // But since we're advancing in one step, we need to check the behavior
         let fired = timer.advance(250);
         // The interval fires at 100ms and 200ms, so we expect 2 firings
-        assert!(fired.len() >= 1); // At least one firing
+        assert!(!fired.is_empty()); // At least one firing
     }
 }

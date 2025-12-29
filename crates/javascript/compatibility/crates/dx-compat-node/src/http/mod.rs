@@ -263,7 +263,7 @@ async fn handle_connection(stream: TcpStream, handler: RequestHandler) {
 
             builder
                 .body(Full::new(Bytes::from(response_data.body)))
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
+                .map_err(std::io::Error::other)
         }
     });
 
@@ -293,7 +293,7 @@ pub async fn request(
         req_builder = req_builder.header(key.as_str(), value.as_str());
     }
 
-    let body = options.body.unwrap_or_else(Bytes::new);
+    let body = options.body.unwrap_or_default();
     let req = req_builder.body(Full::new(body)).map_err(|e| {
         NodeError::new(ErrorCode::UNKNOWN, format!("Failed to build request: {}", e))
     })?;

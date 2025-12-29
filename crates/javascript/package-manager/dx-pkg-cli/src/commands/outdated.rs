@@ -53,7 +53,7 @@ fn version_satisfies(version: &str, constraint: &str) -> bool {
 
     let parse_version = |v: &str| -> (u32, u32, u32) {
         let parts: Vec<&str> = v.split('.').collect();
-        let major = parts.get(0).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let major = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0);
         let minor = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
         let patch = parts.get(2).and_then(|s| s.split('-').next()?.parse().ok()).unwrap_or(0);
         (major, minor, patch)
@@ -87,7 +87,7 @@ fn find_wanted_version(versions: &[String], constraint: &str) -> Option<String> 
     compatible.sort_by(|a, b| {
         let parse = |v: &str| -> (u32, u32, u32) {
             let parts: Vec<&str> = v.split('.').collect();
-            let major = parts.get(0).and_then(|s| s.parse().ok()).unwrap_or(0);
+            let major = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0);
             let minor = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
             let patch = parts.get(2).and_then(|s| s.split('-').next()?.parse().ok()).unwrap_or(0);
             (major, minor, patch)

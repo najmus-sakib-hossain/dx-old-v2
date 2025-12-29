@@ -21,6 +21,12 @@ pub struct BuiltinRegistry {
 /// A built-in function pointer
 pub type BuiltinFunction = fn(&[Value]) -> Value;
 
+impl Default for BuiltinRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BuiltinRegistry {
     pub fn new() -> Self {
         let mut registry = Self {
@@ -113,7 +119,7 @@ fn builtin_console_log(args: &[Value]) -> Value {
         if i > 0 {
             print!(" ");
         }
-        print!("{}", arg.to_string());
+        print!("{arg}");
     }
     println!();
     Value::Undefined
@@ -125,7 +131,7 @@ fn builtin_console_warn(args: &[Value]) -> Value {
         if i > 0 {
             eprint!(" ");
         }
-        eprint!("{}", arg.to_string());
+        eprint!("{arg}");
     }
     eprintln!();
     Value::Undefined
@@ -137,7 +143,7 @@ fn builtin_console_error(args: &[Value]) -> Value {
         if i > 0 {
             eprint!(" ");
         }
-        eprint!("{}", arg.to_string());
+        eprint!("{arg}");
     }
     eprintln!();
     Value::Undefined

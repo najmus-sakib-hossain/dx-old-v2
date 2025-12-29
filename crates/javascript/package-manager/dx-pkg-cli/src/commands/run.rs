@@ -50,11 +50,11 @@ pub async fn run(script: &str, args: &[String], filter: Option<&str>, verbose: b
         if verbose {
             println!("  Running pre-hook: {}", pre_script);
         }
-        run_script_command(pre_cmd, &[], &pkg_json_path.parent().unwrap(), verbose)?;
+        run_script_command(pre_cmd, &[], pkg_json_path.parent().unwrap(), verbose)?;
     }
 
     // Run main script
-    run_script_command(script_cmd, args, &pkg_json_path.parent().unwrap(), verbose)?;
+    run_script_command(script_cmd, args, pkg_json_path.parent().unwrap(), verbose)?;
 
     // Run post-hook if exists
     let post_script = format!("post{}", script);
@@ -62,7 +62,7 @@ pub async fn run(script: &str, args: &[String], filter: Option<&str>, verbose: b
         if verbose {
             println!("  Running post-hook: {}", post_script);
         }
-        run_script_command(post_cmd, &[], &pkg_json_path.parent().unwrap(), verbose)?;
+        run_script_command(post_cmd, &[], pkg_json_path.parent().unwrap(), verbose)?;
     }
 
     Ok(())

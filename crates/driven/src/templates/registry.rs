@@ -111,7 +111,7 @@ impl TemplateRegistry {
     /// Load template from file
     pub fn load_file(&mut self, path: &Path) -> Result<()> {
         // For now, just check if it's a .drv file
-        if path.extension().map_or(false, |ext| ext == "drv") {
+        if path.extension().is_some_and(|ext| ext == "drv") {
             // TODO: Load binary template
             return Err(DrivenError::TemplateNotFound(format!(
                 "Binary template loading not yet implemented: {}",

@@ -38,7 +38,7 @@ impl DxpFile {
         file.write_all(&self.version.to_le_bytes())?;
 
         // Serialize entire structure with bincode
-        let encoded = bincode::encode_to_vec(&self, bincode::config::standard())?;
+        let encoded = bincode::encode_to_vec(self, bincode::config::standard())?;
 
         // Write length + data
         file.write_all(&(encoded.len() as u64).to_le_bytes())?;

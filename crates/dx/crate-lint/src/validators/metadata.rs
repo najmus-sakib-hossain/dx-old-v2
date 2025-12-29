@@ -211,8 +211,8 @@ impl MetadataValidator {
                 .with_file(&cargo_path)
                 .with_fix(Fix::new("Add description field", true)),
             );
-        } else if let Some(desc) = &package.description {
-            if desc.len() < 10 {
+        } else if let Some(desc) = &package.description
+            && desc.len() < 10 {
                 violations.push(
                     Violation::new(
                         "metadata-description-short",
@@ -224,7 +224,6 @@ impl MetadataValidator {
                     .with_file(&cargo_path),
                 );
             }
-        }
 
         // Check documentation
         if !package.documentation.is_set() {

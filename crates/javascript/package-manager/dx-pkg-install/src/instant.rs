@@ -217,7 +217,7 @@ impl InstantInstaller {
         #[cfg(windows)]
         {
             // Use junction on Windows (no admin rights needed)
-            junction::create(target, link).map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            junction::create(target, link).map_err(io::Error::other)?;
         }
 
         Ok(())

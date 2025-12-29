@@ -112,8 +112,8 @@ mod tests {
     fn test_hash_constants_consistency() {
         // HASH_HEX_LEN should be 2x HASH_FULL_LEN (hex encoding)
         assert_eq!(HASH_HEX_LEN, HASH_FULL_LEN * 2);
-        // HASH_PREFIX_LEN should be less than HASH_FULL_LEN
-        assert!(HASH_PREFIX_LEN < HASH_FULL_LEN);
+        // HASH_PREFIX_LEN should be less than HASH_FULL_LEN - verified at compile time
+        const _: () = assert!(HASH_PREFIX_LEN < HASH_FULL_LEN);
     }
 
     #[test]

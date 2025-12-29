@@ -174,9 +174,9 @@ async fn run_stop(agent_id: Option<String>, theme: &Theme) -> Result<()> {
     eprintln!();
 
     if let Some(id) = agent_id {
-        let spinner = Spinner::dots(&format!("Stopping {}...", id));
+        let spinner = Spinner::dots(format!("Stopping {}...", id));
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        spinner.success(&format!("Stopped {}", id));
+        spinner.success(format!("Stopped {}", id));
     } else {
         let spinner = Spinner::dots("Stopping all agents...");
         tokio::time::sleep(std::time::Duration::from_millis(80)).await;
@@ -278,7 +278,7 @@ async fn run_refactor(goal: Option<String>, dry_run: bool, theme: &Theme) -> Res
         let spinner = Spinner::dots(step);
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
         if dry_run {
-            spinner.success(&format!("Would apply: {}", step));
+            spinner.success(format!("Would apply: {}", step));
         } else {
             spinner.success(step);
         }
@@ -339,7 +339,7 @@ async fn run_docs(format: &str, theme: &Theme) -> Result<()> {
 
     let spinner = Spinner::dots("Generating documentation...");
     tokio::time::sleep(std::time::Duration::from_millis(120)).await;
-    spinner.success(&format!("Generated {} docs", format));
+    spinner.success(format!("Generated {} docs", format));
 
     eprintln!();
     theme.print_info("Output", "docs/api.md");
@@ -363,12 +363,12 @@ async fn run_audit(theme: &Theme) -> Result<()> {
     ];
 
     for (check, result) in checks {
-        let spinner = Spinner::dots(&format!("Checking {}...", check));
+        let spinner = Spinner::dots(format!("Checking {}...", check));
         tokio::time::sleep(std::time::Duration::from_millis(80)).await;
         if result.contains("critical") || result.contains("warning") {
-            spinner.warn(&format!("{}: {}", check, result));
+            spinner.warn(format!("{}: {}", check, result));
         } else {
-            spinner.success(&format!("{}: {}", check, result));
+            spinner.success(format!("{}: {}", check, result));
         }
     }
 

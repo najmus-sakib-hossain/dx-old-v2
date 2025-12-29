@@ -220,13 +220,12 @@ impl NetworkClient {
         }
 
         // Check if destination directory exists
-        if let Some(parent) = dest.parent() {
-            if !parent.exists() {
+        if let Some(parent) = dest.parent()
+            && !parent.exists() {
                 return Err(DxError::DirectoryNotFound {
                     path: parent.to_path_buf(),
                 });
             }
-        }
 
         // In a real implementation, this would:
         // 1. Check if partial file exists

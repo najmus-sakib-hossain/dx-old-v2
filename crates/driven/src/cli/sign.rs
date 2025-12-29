@@ -44,7 +44,7 @@ impl SignCommand {
                 .filter_map(|e| e.ok())
             {
                 let file_path = entry.path();
-                if file_path.extension().map_or(false, |ext| ext == "drv") {
+                if file_path.extension().is_some_and(|ext| ext == "drv") {
                     match Self::sign_file(&signer, file_path) {
                         Ok(()) => signed_count += 1,
                         Err(e) => {
@@ -85,7 +85,7 @@ impl SignCommand {
 
         // Write signature file (.drv.sig)
         let sig_path = path.with_extension("drv.sig");
-        std::fs::write(&sig_path, &signature.0)?;
+        std::fs::write(&sig_path, signature.0)?;
 
         println!("  {} {}", style("✓").green(), path.display());
         Ok(())
@@ -114,7 +114,7 @@ impl SignCommand {
             .filter_map(|e| e.ok())
         {
             let file_path = entry.path();
-            if file_path.extension().map_or(false, |ext| ext == "drv") {
+            if file_path.extension().is_some_and(|ext| ext == "drv") {
                 let sig_path = file_path.with_extension("drv.sig");
                 if sig_path.exists() {
                     let data = std::fs::read(file_path)?;
@@ -165,7 +165,7 @@ pub fn generate_keypair(output_dir: &Path) -> Result<()> {
     let public_path = output_dir.join("driven.pub");
 
     std::fs::create_dir_all(output_dir)?;
-    std::fs::write(&public_path, &public.0)?;
+    std::fs::write(&public_path, public.0)?;
 
     println!("  Public key: {}", public_path.display());
     println!();

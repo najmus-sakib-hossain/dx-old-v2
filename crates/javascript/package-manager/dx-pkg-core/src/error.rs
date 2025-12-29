@@ -266,7 +266,7 @@ mod proptest_tests {
 
     /// Generate arbitrary file paths
     fn arb_file_path() -> impl Strategy<Value = PathBuf> {
-        "[a-z/]{1,50}\\.[a-z]{1,4}".prop_map(|s| PathBuf::from(s))
+        "[a-z/]{1,50}\\.[a-z]{1,4}".prop_map(PathBuf::from)
     }
 
     /// Generate arbitrary URLs

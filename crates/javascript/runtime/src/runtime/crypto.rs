@@ -58,7 +58,7 @@ impl CryptoModule {
         // Simplified PBKDF2 - in production use pbkdf2 crate
         let mut key = Vec::with_capacity(key_len);
         for i in 0..key_len {
-            key.push((password[i % password.len()] ^ salt[i % salt.len()]) as u8);
+            key.push(password[i % password.len()] ^ salt[i % salt.len()]);
         }
         key
     }

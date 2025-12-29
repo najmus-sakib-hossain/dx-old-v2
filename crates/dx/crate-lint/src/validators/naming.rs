@@ -110,8 +110,8 @@ impl NamingValidator {
     pub fn validate_lib_name(&self, crate_info: &CrateInfo) -> Vec<Violation> {
         let mut violations = Vec::new();
 
-        if let Some(lib) = &crate_info.cargo_toml.lib {
-            if let Some(lib_name) = &lib.name {
+        if let Some(lib) = &crate_info.cargo_toml.lib
+            && let Some(lib_name) = &lib.name {
                 // Library names should use underscores, not hyphens
                 if lib_name.contains('-') {
                     let suggested = lib_name.replace('-', "_");
@@ -153,7 +153,6 @@ impl NamingValidator {
                     );
                 }
             }
-        }
 
         violations
     }
@@ -164,8 +163,8 @@ impl NamingValidator {
 
         for bin in &crate_info.cargo_toml.bins {
             // Binary names should match package name pattern
-            if crate_info.crate_type == CrateType::TopLevelTool {
-                if !self.tool_pattern.is_match(&bin.name) {
+            if crate_info.crate_type == CrateType::TopLevelTool
+                && !self.tool_pattern.is_match(&bin.name) {
                     violations.push(
                         Violation::new(
                             "naming-bin-pattern",
@@ -180,7 +179,6 @@ impl NamingValidator {
                         .with_file(crate_info.cargo_toml_path()),
                     );
                 }
-            }
         }
 
         violations

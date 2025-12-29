@@ -117,16 +117,14 @@ impl NpmClient {
             .pool_max_idle_per_host(32);
 
         // Configure proxy if set
-        if let Some(ref proxy_url) = config.proxy {
-            if let Ok(proxy) = reqwest::Proxy::http(proxy_url) {
+        if let Some(ref proxy_url) = config.proxy
+            && let Ok(proxy) = reqwest::Proxy::http(proxy_url) {
                 client_builder = client_builder.proxy(proxy);
             }
-        }
-        if let Some(ref proxy_url) = config.https_proxy {
-            if let Ok(proxy) = reqwest::Proxy::https(proxy_url) {
+        if let Some(ref proxy_url) = config.https_proxy
+            && let Ok(proxy) = reqwest::Proxy::https(proxy_url) {
                 client_builder = client_builder.proxy(proxy);
             }
-        }
 
         // Configure SSL verification
         if !config.strict_ssl {
@@ -278,14 +276,13 @@ impl NpmClient {
 
         // Add authentication if the URL matches a configured registry
         // Extract host from URL to check for auth
-        if let Ok(parsed_url) = url::Url::parse(url) {
-            if let Some(host) = parsed_url.host_str() {
+        if let Ok(parsed_url) = url::Url::parse(url)
+            && let Some(host) = parsed_url.host_str() {
                 let registry_url = format!("https://{}", host);
                 if let Some(auth_header) = self.config.get_auth_header(&registry_url) {
                     request = request.header("Authorization", auth_header);
                 }
             }
-        }
 
         let response = request.send().await.map_err(|e| Error::NetworkError(e.to_string()))?;
 
@@ -343,7 +340,7 @@ mod tests {
         let metadata = client.get_metadata("lodash").await.unwrap();
 
         assert_eq!(metadata.name, "lodash");
-        assert!(metadata.versions.len() > 0);
+        assert!(!metadata.versions.is_empty());
         assert!(metadata.dist_tags.contains_key("latest"));
     }
 
@@ -353,7 +350,7 @@ mod tests {
         let metadata = client.get_abbreviated("express").await.unwrap();
 
         assert_eq!(metadata.name, "express");
-        assert!(metadata.versions.len() > 0);
+        assert!(!metadata.versions.is_empty());
     }
 
     #[tokio::test]

@@ -33,7 +33,7 @@ pub async fn build(
 
     // Step 0: Linker Scan (The Omni-Linker)
     pb.set_message("Linking project symbols...");
-    let search_root = if entry.file_name().map_or(false, |n| n == "pages") {
+    let search_root = if entry.file_name().is_some_and(|n| n == "pages") {
         PathBuf::from(".")
     } else {
         entry.parent().map(|p| p.to_path_buf()).unwrap_or(PathBuf::from("."))

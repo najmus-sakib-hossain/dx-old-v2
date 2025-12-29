@@ -190,7 +190,7 @@ async fn batch_convert(
     let success_count = results.iter().filter(|r| r.is_ok()).count();
     let failed_count = results.len() - success_count;
 
-    println!("");
+    println!();
     println!("{}", format!("✅ Converted: {}", success_count).green().bold());
     if failed_count > 0 {
         println!("{}", format!("❌ Failed: {}", failed_count).red().bold());

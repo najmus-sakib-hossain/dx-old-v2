@@ -704,13 +704,6 @@ impl EscapeAnalyzer {
 
         // Find escaping allocations
         for block in &func.blocks {
-            for instr in &block.instructions {
-                match instr {
-                    // Returned values escape
-                    _ => {}
-                }
-            }
-
             // Check terminator for escaping returns
             if let Terminator::Return(Some(local)) = &block.terminator {
                 if allocations.contains(local) {

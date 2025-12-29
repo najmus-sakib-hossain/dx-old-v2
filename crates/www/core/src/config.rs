@@ -124,18 +124,16 @@ fn parse_config(source: &str, verbose: bool) -> Result<DxConfig> {
         }
 
         // Parse project name: project "name"
-        if line.starts_with("project") {
-            if let Some(name) = extract_quoted_value(line) {
+        if line.starts_with("project")
+            && let Some(name) = extract_quoted_value(line) {
                 config.name = name;
             }
-        }
 
         // Parse version: version "1.0.0"
-        if line.starts_with("version") {
-            if let Some(version) = extract_quoted_value(line) {
+        if line.starts_with("version")
+            && let Some(version) = extract_quoted_value(line) {
                 config.version = version;
             }
-        }
 
         // Parse net capability: net: ["domain1", "domain2"]
         if line.starts_with("net:") {
@@ -222,8 +220,8 @@ pub fn enforce_capabilities(
         // Check for fetch() calls
         if line.contains("fetch(") {
             // Extract the URL being fetched
-            if let Some(url) = extract_fetch_url(line) {
-                if !is_allowed_domain(&url, &config.capabilities.net) {
+            if let Some(url) = extract_fetch_url(line)
+                && !is_allowed_domain(&url, &config.capabilities.net) {
                     violations.push(CapabilityViolation {
                         capability: "net".to_string(),
                         attempted: url,
@@ -231,12 +229,11 @@ pub fn enforce_capabilities(
                         line: line_num + 1,
                     });
                 }
-            }
         }
 
         // Check for fs access (in server code)
-        if line.contains("fs.read") || line.contains("fs.write") || line.contains("Deno.read") {
-            if config.capabilities.fs == FsAccess::None {
+        if (line.contains("fs.read") || line.contains("fs.write") || line.contains("Deno.read"))
+            && config.capabilities.fs == FsAccess::None {
                 violations.push(CapabilityViolation {
                     capability: "fs".to_string(),
                     attempted: "file system access".to_string(),
@@ -244,7 +241,6 @@ pub fn enforce_capabilities(
                     line: line_num + 1,
                 });
             }
-        }
     }
 
     if verbose && !violations.is_empty() {

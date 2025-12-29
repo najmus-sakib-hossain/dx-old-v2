@@ -74,14 +74,13 @@ pub fn scan_project(root: &Path, verbose: bool) -> Result<SymbolTable> {
 fn scan_units(units_dir: &Path, table: &mut SymbolTable, verbose: bool) -> Result<()> {
     for entry in WalkDir::new(units_dir).follow_links(true).into_iter().filter_map(|e| e.ok()) {
         let path = entry.path();
-        if path.extension().map_or(false, |ext| ext == "dx" || ext == "tsx") {
-            if let Some(symbol) = derive_symbol_name(units_dir, path) {
+        if path.extension().is_some_and(|ext| ext == "dx" || ext == "tsx")
+            && let Some(symbol) = derive_symbol_name(units_dir, path) {
                 if verbose {
                     println!("     + {} -> {}", symbol, path.display());
                 }
                 table.components.insert(symbol, path.to_path_buf());
             }
-        }
     }
 
     Ok(())

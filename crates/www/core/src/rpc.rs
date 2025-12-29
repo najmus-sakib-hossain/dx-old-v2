@@ -241,9 +241,7 @@ pub fn generate_server_handlers(registry: &RpcRegistry, verbose: bool) -> Result
 
     for func in registry.functions.values() {
         code.push_str(&format!("    router.register(\"{}\", |args| {{\n", func.fqn));
-        code.push_str(&format!(
-            "        // TODO: Deserialize args and call actual implementation\n"
-        ));
+        code.push_str(&"        // TODO: Deserialize args and call actual implementation\n".to_string());
         code.push_str(&format!("        {}::{}(args)\n", func.module, func.name));
         code.push_str("    });\n");
     }

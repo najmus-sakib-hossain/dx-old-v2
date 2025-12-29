@@ -329,6 +329,13 @@ pub struct MockRegistry {
 }
 
 #[cfg(test)]
+impl Default for MockRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
 impl MockRegistry {
     pub fn new() -> Self {
         Self {

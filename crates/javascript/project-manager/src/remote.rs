@@ -205,7 +205,7 @@ impl DxrcRequest {
         }
 
         // Verify magic
-        if &data[0..4] != &DXRC_MAGIC {
+        if data[0..4] != DXRC_MAGIC {
             return Err(CacheError::IntegrityCheckFailed);
         }
 

@@ -22,9 +22,9 @@ impl DependencyGraph {
 
     /// Add dependency edge
     pub fn add_dependency(&mut self, from: ModuleId, to: ModuleId) {
-        self.dependencies.entry(from).or_insert_with(Vec::new).push(to);
+        self.dependencies.entry(from).or_default().push(to);
 
-        self.dependents.entry(to).or_insert_with(Vec::new).push(from);
+        self.dependents.entry(to).or_default().push(from);
     }
 
     /// Get all modules that depend on the given module (transitively)
@@ -109,11 +109,10 @@ impl DependencyGraph {
         }
 
         for module in all_modules {
-            if !visited.contains(&module) {
-                if !self.topo_visit(module, &mut visited, &mut temp, &mut result) {
+            if !visited.contains(&module)
+                && !self.topo_visit(module, &mut visited, &mut temp, &mut result) {
                     return None; // Cycle detected
                 }
-            }
         }
 
         // Result is already in dependency order (dependencies before dependents)

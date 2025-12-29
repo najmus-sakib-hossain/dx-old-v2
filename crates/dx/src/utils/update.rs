@@ -162,7 +162,7 @@ impl UpdateChecker {
 
         // Extract release notes summary
         let release_notes =
-            release.body.as_deref().map(|b| summarize_release_notes(b)).unwrap_or_default();
+            release.body.as_deref().map(summarize_release_notes).unwrap_or_default();
 
         Ok(Some(UpdateInfo {
             current_version: self.current_version.clone(),
@@ -373,7 +373,7 @@ pub fn verify_signature_hex(
 /// Decode hex string to bytes
 fn hex_decode(hex: &str) -> Result<Vec<u8>, DxError> {
     let hex = hex.trim();
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return Err(DxError::SignatureInvalid);
     }
 

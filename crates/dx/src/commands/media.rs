@@ -125,9 +125,9 @@ async fn run_optimize(format: &str, quality: u8, theme: &Theme) -> Result<()> {
     ];
 
     for (input, input_size, output, output_size, reduction) in images {
-        let spinner = Spinner::dots(&format!("Optimizing {}...", input));
+        let spinner = Spinner::dots(format!("Optimizing {}...", input));
         tokio::time::sleep(std::time::Duration::from_millis(80)).await;
-        spinner.success(&format!(
+        spinner.success(format!(
             "{} → {} ({} → {}, {}% smaller)",
             input, output, input_size, output_size, reduction
         ));
@@ -218,7 +218,7 @@ async fn run_preview(frames: u32, theme: &Theme) -> Result<()> {
 
     let spinner = Spinner::dots("Extracting keyframes...");
     tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-    spinner.success(&format!("Extracted {} frames", frames));
+    spinner.success(format!("Extracted {} frames", frames));
 
     let spinner = Spinner::dots("Generating preview strip...");
     tokio::time::sleep(std::time::Duration::from_millis(80)).await;

@@ -231,7 +231,7 @@ pub fn json_parse(s: &str) -> Result<Value, JsError> {
                     obj.set(key_str, parsed_value);
                 } else {
                     return Err(JsError::syntax_error(
-                        format!("Expected property name in JSON at position 1"),
+                        "Expected property name in JSON at position 1".to_string(),
                         Some(1),
                         Some(1),
                     ));
@@ -264,9 +264,7 @@ pub fn json_stringify(value: &Value) -> String {
         Value::Undefined => "undefined".to_string(),
         Value::Boolean(b) => b.to_string(),
         Value::Number(n) => {
-            if n.is_nan() {
-                "null".to_string()
-            } else if n.is_infinite() {
+            if n.is_nan() || n.is_infinite() {
                 "null".to_string()
             } else {
                 n.to_string()

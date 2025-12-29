@@ -25,7 +25,7 @@ impl ConvertCommand {
             spinner.finish_and_clear();
 
             super::print_success(&format!("Converted to {} format: {}", editor, output.display()));
-        } else if output.extension().map_or(false, |ext| ext == "drv") {
+        } else if output.extension().is_some_and(|ext| ext == "drv") {
             // Convert to binary
             let spinner = super::create_spinner("Converting to binary format...");
             rules.save_binary(output)?;

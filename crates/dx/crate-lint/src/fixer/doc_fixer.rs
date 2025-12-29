@@ -113,7 +113,7 @@ impl DocFixer {
         let has_target = crate_info.files.iter().any(|f| f.to_string_lossy().contains("target"));
 
         // Also check if it's a binary crate (likely to have build artifacts)
-        let is_binary = crate_info.cargo_toml.bins.len() > 0;
+        let is_binary = !crate_info.cargo_toml.bins.is_empty();
 
         if !has_target && !is_binary {
             return None;

@@ -12,6 +12,12 @@ pub struct HybridLogicalClock {
     value: AtomicU64,
 }
 
+impl Default for HybridLogicalClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl HybridLogicalClock {
     pub fn new() -> Self {
         let now = current_millis();

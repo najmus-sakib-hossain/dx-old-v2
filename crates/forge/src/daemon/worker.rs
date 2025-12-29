@@ -19,12 +19,14 @@ use tokio::sync::{Semaphore, mpsc};
 
 /// Task priority levels
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Default)]
 pub enum TaskPriority {
     /// Critical - run immediately
     Critical = 0,
     /// High - run soon
     High = 1,
     /// Normal - default priority
+    #[default]
     Normal = 2,
     /// Low - run when idle
     Low = 3,
@@ -32,11 +34,6 @@ pub enum TaskPriority {
     Background = 4,
 }
 
-impl Default for TaskPriority {
-    fn default() -> Self {
-        TaskPriority::Normal
-    }
-}
 
 // ============================================================================
 // WORKER TASKS

@@ -178,18 +178,16 @@ impl FormatDetector {
         }
 
         // Check for Markdown-style header (# followed by space or text)
-        if content.starts_with('#') {
-            let rest = &content[1..];
+        if let Some(rest) = content.strip_prefix('#') {
             // Make sure it's not an LLM semantic block
             if rest.starts_with(' ') || rest.starts_with('#') {
                 return true;
             }
             // Check if it's a Markdown header (not #!, #?, etc.)
-            if let Some(c) = rest.chars().next() {
-                if c.is_alphanumeric() {
+            if let Some(c) = rest.chars().next()
+                && c.is_alphanumeric() {
                     return true;
                 }
-            }
         }
 
         // Check for semantic block syntax (> [!TYPE])

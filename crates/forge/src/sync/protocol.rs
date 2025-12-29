@@ -11,6 +11,12 @@ pub struct SyncManager {
     tx: broadcast::Sender<Arc<Operation>>,
 }
 
+impl Default for SyncManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SyncManager {
     /// Create a new SyncManager with a reasonable buffer size.
     pub fn new() -> Self {

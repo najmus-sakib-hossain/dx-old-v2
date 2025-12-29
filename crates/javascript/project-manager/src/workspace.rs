@@ -370,7 +370,7 @@ impl WorkspaceManager {
 
     /// Compute Blake3 hash of a package.json file
     fn compute_package_json_hash(&self, path: &Path) -> Result<PackageJsonHash, WorkspaceError> {
-        let content = std::fs::read(path).map_err(|e| WorkspaceError::Io(e))?;
+        let content = std::fs::read(path).map_err(WorkspaceError::Io)?;
         let hash = blake3::hash(&content);
         Ok(*hash.as_bytes())
     }
@@ -378,7 +378,7 @@ impl WorkspaceManager {
     /// Parse a package.json file into PackageData
     #[cfg(feature = "config")]
     fn parse_package_json(&self, path: &Path) -> Result<PackageData, WorkspaceError> {
-        let content = std::fs::read_to_string(path).map_err(|e| WorkspaceError::Io(e))?;
+        let content = std::fs::read_to_string(path).map_err(WorkspaceError::Io)?;
 
         let json: serde_json::Value =
             serde_json::from_str(&content).map_err(|e| WorkspaceError::ManifestCorrupted {
@@ -477,7 +477,7 @@ impl WorkspaceManager {
     fn save_manifest(&self, path: &Path) -> Result<(), WorkspaceError> {
         if let Some(data) = &self.data {
             let bytes = BwmSerializer::serialize(data)?;
-            std::fs::write(path, bytes).map_err(|e| WorkspaceError::Io(e))?;
+            std::fs::write(path, bytes).map_err(WorkspaceError::Io)?;
         }
         Ok(())
     }

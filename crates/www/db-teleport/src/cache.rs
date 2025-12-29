@@ -84,7 +84,7 @@ impl QueryCache {
         for table in &query.table_dependencies {
             self.table_queries
                 .entry(table.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(query_id.clone());
         }
 

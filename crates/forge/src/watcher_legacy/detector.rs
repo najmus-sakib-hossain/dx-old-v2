@@ -23,14 +23,14 @@ use uuid::Uuid;
 
 // 🚀 PERFORMANCE OPTIMIZATION: Cache path->string conversions (Windows paths are slow to convert)
 // Inspired by dx-style's sub-100µs performance techniques
-static PATH_STRING_CACHE: Lazy<DashMap<PathBuf, String>> = Lazy::new(|| DashMap::new());
+static PATH_STRING_CACHE: Lazy<DashMap<PathBuf, String>> = Lazy::new(DashMap::new);
 
 // � ULTRA-FAST FILE HASH CACHE: ahash-based instant change detection (dx-style)
 // Maps path -> (file_hash, mtime, size) for O(1) "has file changed?" checks
-static FILE_HASH_CACHE: Lazy<DashMap<PathBuf, (u64, u64, u64)>> = Lazy::new(|| DashMap::new());
+static FILE_HASH_CACHE: Lazy<DashMap<PathBuf, (u64, u64, u64)>> = Lazy::new(DashMap::new);
 
 // Recent log throttle: avoid spamming logs for a file that changes rapidly
-static RECENT_LOGS: Lazy<DashMap<PathBuf, u128>> = Lazy::new(|| DashMap::new());
+static RECENT_LOGS: Lazy<DashMap<PathBuf, u128>> = Lazy::new(DashMap::new);
 const LOG_THROTTLE_MS: u128 = 5_000; // 5 seconds per-file throttle
 
 // �🚀 Get cached path string or convert and cache (avoids expensive Windows path conversions)
@@ -272,7 +272,7 @@ async fn process_events_loop(
                                 let new_path = event.paths.last().cloned();
                                 let mut old_path = take_rename_source();
                                 if old_path.is_none() && event.paths.len() >= 2 {
-                                    old_path = event.paths.get(0).cloned();
+                                    old_path = event.paths.first().cloned();
                                 }
                                 if let (Some(old), Some(new)) = (old_path, new_path) {
                                     handle_rename_transition(
@@ -380,10 +380,10 @@ struct DetectionReport {
     timings: DetectionTimings,
 }
 
-static PREV_STATE: Lazy<DashMap<PathBuf, FileSnapshot>> = Lazy::new(|| DashMap::new());
-static LAST_OPERATION: Lazy<DashMap<String, Uuid>> = Lazy::new(|| DashMap::new());
+static PREV_STATE: Lazy<DashMap<PathBuf, FileSnapshot>> = Lazy::new(DashMap::new);
+static LAST_OPERATION: Lazy<DashMap<String, Uuid>> = Lazy::new(DashMap::new);
 static TEMP_CONTENT_CACHE: Lazy<DashMap<PathBuf, (Arc<String>, Instant)>> =
-    Lazy::new(|| DashMap::new());
+    Lazy::new(DashMap::new);
 static LAST_RENAME_SOURCE: Lazy<StdMutex<Option<PathBuf>>> = Lazy::new(|| StdMutex::new(None));
 
 // � Ultra-fast deduplication now handled by FILE_HASH_CACHE (ahash-based, <1µs)
@@ -433,7 +433,7 @@ fn emit_operations(
             let total_us = start.elapsed().as_micros();
 
             // Only log meaningful operations (skip timing noise)
-            if total_us < RAPID_TARGET_US || total_us > 15_000 {
+            if !(RAPID_TARGET_US..=15_000).contains(&total_us) {
                 print_operation(&op, total_us, detect_us, 0);
             }
 
@@ -970,7 +970,7 @@ fn compute_change_range_fast(
 
         let chunk_size = 4096;
         let min_len = old_bytes.len().min(new_bytes.len());
-        let num_chunks = (min_len + chunk_size - 1) / chunk_size;
+        let num_chunks = min_len.div_ceil(chunk_size);
 
         (0..num_chunks)
             .into_par_iter()

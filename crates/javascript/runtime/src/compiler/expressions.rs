@@ -1445,19 +1445,14 @@ fn collect_referenced_variables_stmt(
             collect_referenced_variables_stmt(&while_stmt.body, referenced, local_vars);
         }
         Statement::ForStatement(for_stmt) => {
-            if let Some(init) = &for_stmt.init {
-                match init {
-                    oxc_ast::ast::ForStatementInit::VariableDeclaration(decl) => {
-                        for declarator in &decl.declarations {
-                            collect_binding_names(&declarator.id, local_vars);
-                            if let Some(init_expr) = &declarator.init {
-                                collect_referenced_variables_expr(
-                                    init_expr, referenced, local_vars,
-                                );
-                            }
-                        }
+            if let Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl)) = &for_stmt.init {
+                for declarator in &decl.declarations {
+                    collect_binding_names(&declarator.id, local_vars);
+                    if let Some(init_expr) = &declarator.init {
+                        collect_referenced_variables_expr(
+                            init_expr, referenced, local_vars,
+                        );
                     }
-                    _ => {}
                 }
             }
             if let Some(test) = &for_stmt.test {
@@ -1532,7 +1527,7 @@ fn collect_referenced_variables_stmt(
 fn collect_referenced_variables_expr(
     expr: &oxc_ast::ast::Expression,
     referenced: &mut std::collections::HashSet<String>,
-    local_vars: &mut std::collections::HashSet<String>,
+    _local_vars: &mut std::collections::HashSet<String>,
 ) {
     use oxc_ast::ast::Expression;
 
@@ -1542,67 +1537,64 @@ fn collect_referenced_variables_expr(
             referenced.insert(ident.name.to_string());
         }
         Expression::BinaryExpression(bin) => {
-            collect_referenced_variables_expr(&bin.left, referenced, local_vars);
-            collect_referenced_variables_expr(&bin.right, referenced, local_vars);
+            collect_referenced_variables_expr(&bin.left, referenced, _local_vars);
+            collect_referenced_variables_expr(&bin.right, referenced, _local_vars);
         }
         Expression::UnaryExpression(unary) => {
-            collect_referenced_variables_expr(&unary.argument, referenced, local_vars);
+            collect_referenced_variables_expr(&unary.argument, referenced, _local_vars);
         }
         Expression::LogicalExpression(logical) => {
-            collect_referenced_variables_expr(&logical.left, referenced, local_vars);
-            collect_referenced_variables_expr(&logical.right, referenced, local_vars);
+            collect_referenced_variables_expr(&logical.left, referenced, _local_vars);
+            collect_referenced_variables_expr(&logical.right, referenced, _local_vars);
         }
         Expression::ConditionalExpression(cond) => {
-            collect_referenced_variables_expr(&cond.test, referenced, local_vars);
-            collect_referenced_variables_expr(&cond.consequent, referenced, local_vars);
-            collect_referenced_variables_expr(&cond.alternate, referenced, local_vars);
+            collect_referenced_variables_expr(&cond.test, referenced, _local_vars);
+            collect_referenced_variables_expr(&cond.consequent, referenced, _local_vars);
+            collect_referenced_variables_expr(&cond.alternate, referenced, _local_vars);
         }
         Expression::CallExpression(call) => {
-            collect_referenced_variables_expr(&call.callee, referenced, local_vars);
+            collect_referenced_variables_expr(&call.callee, referenced, _local_vars);
             for arg in &call.arguments {
                 match arg {
                     oxc_ast::ast::Argument::SpreadElement(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
                     }
                     _ => {
                         if let Some(expr) = arg.as_expression() {
-                            collect_referenced_variables_expr(expr, referenced, local_vars);
+                            collect_referenced_variables_expr(expr, referenced, _local_vars);
                         }
                     }
                 }
             }
         }
         Expression::StaticMemberExpression(member) => {
-            collect_referenced_variables_expr(&member.object, referenced, local_vars);
+            collect_referenced_variables_expr(&member.object, referenced, _local_vars);
         }
         Expression::ComputedMemberExpression(member) => {
-            collect_referenced_variables_expr(&member.object, referenced, local_vars);
-            collect_referenced_variables_expr(&member.expression, referenced, local_vars);
+            collect_referenced_variables_expr(&member.object, referenced, _local_vars);
+            collect_referenced_variables_expr(&member.expression, referenced, _local_vars);
         }
         Expression::PrivateFieldExpression(member) => {
-            collect_referenced_variables_expr(&member.object, referenced, local_vars);
+            collect_referenced_variables_expr(&member.object, referenced, _local_vars);
         }
         Expression::AssignmentExpression(assign) => {
             // Right side is always referenced
-            collect_referenced_variables_expr(&assign.right, referenced, local_vars);
+            collect_referenced_variables_expr(&assign.right, referenced, _local_vars);
             // Left side depends on the target
-            match &assign.left {
-                oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(ident) => {
-                    referenced.insert(ident.name.to_string());
-                }
-                _ => {}
+            if let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(ident) = &assign.left {
+                referenced.insert(ident.name.to_string());
             }
         }
         Expression::ArrayExpression(arr) => {
             for elem in &arr.elements {
                 match elem {
                     oxc_ast::ast::ArrayExpressionElement::SpreadElement(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
                     }
                     oxc_ast::ast::ArrayExpressionElement::Elision(_) => {}
                     _ => {
                         if let Some(expr) = elem.as_expression() {
-                            collect_referenced_variables_expr(expr, referenced, local_vars);
+                            collect_referenced_variables_expr(expr, referenced, _local_vars);
                         }
                     }
                 }
@@ -1612,10 +1604,10 @@ fn collect_referenced_variables_expr(
             for prop in &obj.properties {
                 match prop {
                     oxc_ast::ast::ObjectPropertyKind::ObjectProperty(p) => {
-                        collect_referenced_variables_expr(&p.value, referenced, local_vars);
+                        collect_referenced_variables_expr(&p.value, referenced, _local_vars);
                     }
                     oxc_ast::ast::ObjectPropertyKind::SpreadProperty(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, local_vars);
+                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
                     }
                 }
             }
@@ -1633,55 +1625,55 @@ fn collect_referenced_variables_expr(
                     referenced.insert(ident.name.to_string());
                 }
                 oxc_ast::ast::SimpleAssignmentTarget::TSAsExpression(ts_as) => {
-                    collect_referenced_variables_expr(&ts_as.expression, referenced, local_vars);
+                    collect_referenced_variables_expr(&ts_as.expression, referenced, _local_vars);
                 }
                 oxc_ast::ast::SimpleAssignmentTarget::TSSatisfiesExpression(ts_sat) => {
-                    collect_referenced_variables_expr(&ts_sat.expression, referenced, local_vars);
+                    collect_referenced_variables_expr(&ts_sat.expression, referenced, _local_vars);
                 }
                 oxc_ast::ast::SimpleAssignmentTarget::TSNonNullExpression(ts_non_null) => {
                     collect_referenced_variables_expr(
                         &ts_non_null.expression,
                         referenced,
-                        local_vars,
+                        _local_vars,
                     );
                 }
                 oxc_ast::ast::SimpleAssignmentTarget::TSTypeAssertion(ts_type) => {
-                    collect_referenced_variables_expr(&ts_type.expression, referenced, local_vars);
+                    collect_referenced_variables_expr(&ts_type.expression, referenced, _local_vars);
                 }
                 oxc_ast::ast::SimpleAssignmentTarget::TSInstantiationExpression(ts_inst) => {
-                    collect_referenced_variables_expr(&ts_inst.expression, referenced, local_vars);
+                    collect_referenced_variables_expr(&ts_inst.expression, referenced, _local_vars);
                 }
                 _ => {}
             }
         }
         Expression::SequenceExpression(seq) => {
             for e in &seq.expressions {
-                collect_referenced_variables_expr(e, referenced, local_vars);
+                collect_referenced_variables_expr(e, referenced, _local_vars);
             }
         }
         Expression::NewExpression(new_expr) => {
-            collect_referenced_variables_expr(&new_expr.callee, referenced, local_vars);
+            collect_referenced_variables_expr(&new_expr.callee, referenced, _local_vars);
             for arg in &new_expr.arguments {
                 if let Some(expr) = arg.as_expression() {
-                    collect_referenced_variables_expr(expr, referenced, local_vars);
+                    collect_referenced_variables_expr(expr, referenced, _local_vars);
                 }
             }
         }
         Expression::AwaitExpression(await_expr) => {
-            collect_referenced_variables_expr(&await_expr.argument, referenced, local_vars);
+            collect_referenced_variables_expr(&await_expr.argument, referenced, _local_vars);
         }
         Expression::YieldExpression(yield_expr) => {
             if let Some(arg) = &yield_expr.argument {
-                collect_referenced_variables_expr(arg, referenced, local_vars);
+                collect_referenced_variables_expr(arg, referenced, _local_vars);
             }
         }
         Expression::TemplateLiteral(tmpl) => {
             for expr in &tmpl.expressions {
-                collect_referenced_variables_expr(expr, referenced, local_vars);
+                collect_referenced_variables_expr(expr, referenced, _local_vars);
             }
         }
         Expression::ParenthesizedExpression(paren) => {
-            collect_referenced_variables_expr(&paren.expression, referenced, local_vars);
+            collect_referenced_variables_expr(&paren.expression, referenced, _local_vars);
         }
         _ => {}
     }

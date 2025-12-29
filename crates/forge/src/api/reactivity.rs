@@ -9,19 +9,12 @@ use tokio::time::{Duration, sleep};
 /// Reactivity state management
 static REACTIVITY_STATE: OnceLock<Arc<RwLock<ReactivityState>>> = OnceLock::new();
 
+#[derive(Default)]
 struct ReactivityState {
     in_batch: bool,
     batch_start: Option<std::time::Instant>,
 }
 
-impl Default for ReactivityState {
-    fn default() -> Self {
-        Self {
-            in_batch: false,
-            batch_start: None,
-        }
-    }
-}
 
 fn get_reactivity_state() -> Arc<RwLock<ReactivityState>> {
     REACTIVITY_STATE

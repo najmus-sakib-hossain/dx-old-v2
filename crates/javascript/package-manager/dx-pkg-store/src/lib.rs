@@ -22,8 +22,6 @@ use std::sync::Arc;
 /// │   ├── ab/cd/abcd1234...dxp
 /// │   └── ef/gh/efgh5678...dxp
 /// └── cache/          # Hot package cache
-/// ```
-
 const INDEX_HEADER_SIZE: usize = 64;
 const INDEX_ENTRY_SIZE: usize = 40; // hash(16) + offset(8) + size(8) + flags(8)
 const INITIAL_INDEX_SIZE: usize = 1024; // Start with 1K entries
@@ -44,6 +42,7 @@ struct IndexHeader {
 /// Store index entry
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
+#[derive(Default)]
 struct IndexEntry {
     hash: u128,  // Content hash
     offset: u64, // Offset in packages directory (encoded path)
@@ -51,16 +50,6 @@ struct IndexEntry {
     flags: u64,  // Reserved for future use
 }
 
-impl Default for IndexEntry {
-    fn default() -> Self {
-        Self {
-            hash: 0,
-            offset: 0,
-            size: 0,
-            flags: 0,
-        }
-    }
-}
 
 /// Content-addressed package store
 pub struct DxpStore {

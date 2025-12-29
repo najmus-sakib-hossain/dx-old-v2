@@ -42,6 +42,12 @@ pub struct FunctionCompiler {
     async_states: HashMap<FunctionId, AsyncFunctionState>,
 }
 
+impl Default for FunctionCompiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl FunctionCompiler {
     pub fn new() -> Self {
         Self {

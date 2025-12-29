@@ -67,7 +67,7 @@ impl SyncEngine {
         // Load source of truth
         let source_path = project_root.join(&self.source_of_truth);
         let rules = if source_path.exists() {
-            if source_path.extension().map_or(false, |ext| ext == "drv") {
+            if source_path.extension().is_some_and(|ext| ext == "drv") {
                 RuleSet::load_binary(&source_path)?
             } else {
                 RuleSet::load(&source_path)?

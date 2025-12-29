@@ -335,7 +335,7 @@ mod tests {
         }];
 
         let result = emitter.emit(&modules).unwrap();
-        assert!(result.len() > 0);
+        assert!(!result.is_empty());
     }
 
     #[test]
@@ -383,7 +383,7 @@ mod tests {
         ];
 
         let result = emitter.emit_with_source_map(&modules).unwrap();
-        assert!(result.code.len() > 0);
+        assert!(!result.code.is_empty());
         assert!(result.source_map.is_some());
 
         // Verify source map is valid JSON
@@ -410,7 +410,7 @@ mod tests {
         }];
 
         let result = emitter.emit_with_source_map(&modules).unwrap();
-        assert!(result.code.len() > 0);
+        assert!(!result.code.is_empty());
         assert!(result.source_map.is_some());
 
         // Verify output contains module wrapper

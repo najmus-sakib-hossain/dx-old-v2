@@ -194,18 +194,18 @@ async fn run_component(
 
     let spinner = Spinner::dots("Generating component...");
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Created components/{}.tsx", name));
+    spinner.success(format!("Created components/{}.tsx", name));
 
     if with_style {
         let spinner = Spinner::dots("Generating styles...");
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("Created components/{}.css", name));
+        spinner.success(format!("Created components/{}.css", name));
     }
 
     if with_test {
         let spinner = Spinner::dots("Generating tests...");
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("Created components/{}.test.tsx", name));
+        spinner.success(format!("Created components/{}.test.tsx", name));
     }
 
     let spinner = Spinner::dots("Updating barrel exports...");
@@ -238,17 +238,17 @@ async fn run_api(name: &str, methods: &str, with_validation: bool, theme: &Theme
 
     let spinner = Spinner::dots("Generating route handler...");
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Created api/{}/route.ts", name));
+    spinner.success(format!("Created api/{}/route.ts", name));
 
     if with_validation {
         let spinner = Spinner::dots("Generating validation schema...");
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("Created api/{}/schema.ts", name));
+        spinner.success(format!("Created api/{}/schema.ts", name));
     }
 
     let spinner = Spinner::dots("Generating types...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("Created api/{}/types.ts", name));
+    spinner.success(format!("Created api/{}/types.ts", name));
 
     eprintln!();
     eprintln!("  {} Endpoints:", "│".bright_black());
@@ -278,16 +278,16 @@ async fn run_model(
 
     let spinner = Spinner::dots("Generating model...");
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Created models/{}.ts", name));
+    spinner.success(format!("Created models/{}.ts", name));
 
     let spinner = Spinner::dots("Generating types...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("Created models/{}.types.ts", name));
+    spinner.success(format!("Created models/{}.types.ts", name));
 
     if with_migration {
         let spinner = Spinner::dots("Generating migration...");
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-        spinner.success(&format!(
+        spinner.success(format!(
             "Created migrations/{}_create_{}.sql",
             "20251219",
             name.to_lowercase()
@@ -322,17 +322,17 @@ async fn run_form(name: &str, with_validation: bool, theme: &Theme) -> Result<()
 
     let spinner = Spinner::dots("Generating form component...");
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Created forms/{}.tsx", name));
+    spinner.success(format!("Created forms/{}.tsx", name));
 
     if with_validation {
         let spinner = Spinner::dots("Generating validation...");
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("Created forms/{}.schema.ts", name));
+        spinner.success(format!("Created forms/{}.schema.ts", name));
     }
 
     let spinner = Spinner::dots("Generating types...");
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    spinner.success(&format!("Created forms/{}.types.ts", name));
+    spinner.success(format!("Created forms/{}.types.ts", name));
 
     eprintln!();
     theme.print_info("Fields", "5");
@@ -427,9 +427,9 @@ async fn run_crud(name: &str, full: bool, theme: &Theme) -> Result<()> {
     };
 
     for op in &operations {
-        let spinner = Spinner::dots(&format!("Generating {}...", op));
+        let spinner = Spinner::dots(format!("Generating {}...", op));
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("{} handler", op));
+        spinner.success(format!("{} handler", op));
     }
 
     let spinner = Spinner::dots("Generating types...");
@@ -438,7 +438,7 @@ async fn run_crud(name: &str, full: bool, theme: &Theme) -> Result<()> {
 
     let spinner = Spinner::dots("Generating tests...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("{} tests", operations.len() * 2));
+    spinner.success(format!("{} tests", operations.len() * 2));
 
     eprintln!();
     eprintln!("  {} Generated files:", "│".bright_black());
@@ -461,7 +461,7 @@ async fn run_template(template: &str, name: Option<String>, theme: &Theme) -> Re
 
     let spinner = Spinner::dots("Loading template...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("Loaded {}", template));
+    spinner.success(format!("Loaded {}", template));
 
     let spinner = Spinner::dots("Processing variables...");
     tokio::time::sleep(std::time::Duration::from_millis(40)).await;

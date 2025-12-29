@@ -225,7 +225,7 @@ mod for_in_tests {
         ) {
             // Should be able to access values using enumerated keys
             let mut sum = 0i32;
-            for (_, value) in &entries {
+            for value in entries.values() {
                 sum = sum.wrapping_add(*value);
             }
 

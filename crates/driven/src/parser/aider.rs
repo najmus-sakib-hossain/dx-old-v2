@@ -21,7 +21,7 @@ impl RuleParser for AiderParser {
             .map_err(|e| DrivenError::Parse(format!("Failed to read {}: {}", path.display(), e)))?;
 
         // Check if it's YAML
-        if path.extension().map_or(false, |ext| ext == "yml" || ext == "yaml") {
+        if path.extension().is_some_and(|ext| ext == "yml" || ext == "yaml") {
             return self.parse_yaml(&content);
         }
 

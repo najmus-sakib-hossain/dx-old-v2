@@ -210,7 +210,7 @@ impl AutoUpdateManager {
             backup_path,
         };
 
-        self.backups.entry(tool_name.to_string()).or_insert_with(Vec::new).push(backup);
+        self.backups.entry(tool_name.to_string()).or_default().push(backup);
 
         Ok(())
     }

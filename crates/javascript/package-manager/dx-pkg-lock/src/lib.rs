@@ -247,7 +247,7 @@ impl DxlLock {
     pub fn list_all(&self) -> Result<Vec<String>> {
         let mut packages = Vec::new();
 
-        for (name_hash, _) in &self.hash_table {
+        for name_hash in self.hash_table.keys() {
             // In production, store actual names in metadata
             packages.push(format!("pkg_{:016x}", name_hash));
         }
@@ -532,7 +532,7 @@ impl DxlBuilder {
         let mut hasher = Sha512::new();
         hasher.update(data);
         let hash = hasher.finalize();
-        let encoded = STANDARD.encode(&hash);
+        let encoded = STANDARD.encode(hash);
         format!("sha512-{}", encoded)
     }
 
@@ -593,7 +593,7 @@ impl DxlBuilder {
         let mut current_entry_offset = entries_offset as u64;
         let mut slot_map: HashMap<usize, u64> = HashMap::new(); // Track occupied slots
 
-        for (_i, (name_hash, _)) in self.packages.iter().enumerate() {
+        for (name_hash, _) in self.packages.iter() {
             let mut slot = (*name_hash as usize) % hash_table_size;
 
             // Linear probing for collision resolution

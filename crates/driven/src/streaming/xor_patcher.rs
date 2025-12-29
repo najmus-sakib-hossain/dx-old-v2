@@ -144,7 +144,7 @@ impl XorPatcher {
     pub fn compute(&self, old: &[u8], new: &[u8]) -> XorPatch {
         let block_size = self.block_size as usize;
         let max_len = old.len().max(new.len());
-        let num_blocks = (max_len + block_size - 1) / block_size;
+        let num_blocks = max_len.div_ceil(block_size);
 
         let mut blocks = Vec::new();
 

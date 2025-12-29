@@ -92,11 +92,9 @@ impl FileSystemAPI {
         let entries = fs::read_dir(path).map_err(|e| DxError::IoError(e.to_string()))?;
 
         let mut result = Vec::new();
-        for entry in entries {
-            if let Ok(entry) = entry {
-                if let Some(name) = entry.file_name().to_str() {
-                    result.push(name.to_string());
-                }
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                result.push(name.to_string());
             }
         }
 

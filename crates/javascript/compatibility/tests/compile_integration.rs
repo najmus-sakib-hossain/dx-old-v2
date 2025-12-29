@@ -386,7 +386,7 @@ fn test_compiler_compile_with_temp_file() {
 
     assert_eq!(output.target, Target::LinuxX64);
     assert!(!output.bundle_data.is_empty());
-    assert!(output.bundle.assets.len() >= 1);
+    assert!(!output.bundle.assets.is_empty());
 }
 
 #[test]

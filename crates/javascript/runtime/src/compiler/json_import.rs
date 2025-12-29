@@ -74,11 +74,7 @@ fn json_to_value(json: &serde_json::Value) -> Value {
         serde_json::Value::Bool(b) => Value::Boolean(*b),
         serde_json::Value::Number(n) => {
             if let Some(i) = n.as_i64() {
-                if i >= i32::MIN as i64 && i <= i32::MAX as i64 {
-                    Value::Number(i as f64)
-                } else {
-                    Value::Number(i as f64)
-                }
+                Value::Number(i as f64)
             } else if let Some(f) = n.as_f64() {
                 Value::Number(f)
             } else {
@@ -107,9 +103,7 @@ pub fn value_to_json(value: &Value) -> serde_json::Value {
         Value::Null => serde_json::Value::Null,
         Value::Boolean(b) => serde_json::Value::Bool(*b),
         Value::Number(n) => {
-            if n.is_nan() {
-                serde_json::Value::Null
-            } else if n.is_infinite() {
+            if n.is_nan() || n.is_infinite() {
                 serde_json::Value::Null
             } else {
                 serde_json::json!(*n)
@@ -165,9 +159,9 @@ mod tests {
             panic!("Expected number");
         }
 
-        let value = loader.load_string("3.14").unwrap();
+        let value = loader.load_string("1.234").unwrap();
         if let Value::Number(n) = value {
-            assert!((n - 3.14).abs() < 0.001);
+            assert!((n - 1.234).abs() < 0.001);
         } else {
             panic!("Expected number");
         }

@@ -44,11 +44,11 @@ fn test_macro_value_integer() {
 
 #[test]
 fn test_macro_value_float() {
-    let value = MacroValue::Float(3.14159);
+    let value = MacroValue::Float(1.23456);
 
-    assert_eq!(value.as_f64(), Some(3.14159));
+    assert_eq!(value.as_f64(), Some(1.23456));
     assert!(value.as_i64().is_none()); // Float cannot be read as integer
-    assert!(value.to_js_literal().starts_with("3.14"));
+    assert!(value.to_js_literal().starts_with("1.23"));
 }
 
 #[test]
@@ -157,8 +157,8 @@ fn test_macro_value_from_i32() {
 
 #[test]
 fn test_macro_value_from_f64() {
-    let value: MacroValue = 2.718f64.into();
-    assert!((value.as_f64().unwrap() - 2.718).abs() < 0.001);
+    let value: MacroValue = 1.234f64.into();
+    assert!((value.as_f64().unwrap() - 1.234).abs() < 0.001);
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn test_macro_value_json_roundtrip_primitives() {
         MacroValue::Bool(true),
         MacroValue::Bool(false),
         MacroValue::Integer(42),
-        MacroValue::Float(3.14),
+        MacroValue::Float(1.23),
         MacroValue::String("hello".to_string()),
     ];
 
@@ -618,7 +618,7 @@ fn test_builtin_include_str() {
 fn test_builtin_include_bytes() {
     let temp_dir = TempDir::new().unwrap();
     let file_path = temp_dir.path().join("binary.bin");
-    std::fs::write(&file_path, &[0u8, 1, 2, 3]).unwrap();
+    std::fs::write(&file_path, [0u8, 1, 2, 3]).unwrap();
 
     let ctx = MacroContext::with_config(MacroConfig::new().cwd(temp_dir.path()).allow_fs(true));
 

@@ -338,7 +338,7 @@ mod tests {
 
         let imports = CssBundler::detect_css_imports(source, Path::new("src/index.js"));
 
-        assert!(imports.len() >= 1);
+        assert!(!imports.is_empty());
         assert!(imports.iter().any(|i| i.specifier.contains("styles.css")));
     }
 

@@ -7,6 +7,17 @@ use crate::error::{DxError, DxResult};
 use crate::value::Value;
 use std::collections::HashMap;
 
+/// Type alias for array map callback
+pub type ArrayMapCallback = Box<dyn Fn(Value, usize) -> Value>;
+/// Type alias for array filter callback
+pub type ArrayFilterCallback = Box<dyn Fn(&Value, usize) -> bool>;
+/// Type alias for array reduce callback
+pub type ArrayReduceCallback = Box<dyn Fn(Value, Value, usize) -> Value>;
+/// Type alias for array forEach callback
+pub type ArrayForEachCallback = Box<dyn Fn(&Value, usize)>;
+/// Type alias for array sort compare callback
+pub type ArraySortCompareCallback = Box<dyn Fn(&Value, &Value) -> i32>;
+
 /// Registry for all instance methods
 pub struct InstanceMethodRegistry {
     /// Array.prototype methods
@@ -44,7 +55,7 @@ impl ArrayPrototype {
     pub fn map(
         &self,
         array: Vec<Value>,
-        callback: Box<dyn Fn(Value, usize) -> Value>,
+        callback: ArrayMapCallback,
     ) -> Vec<Value> {
         array.into_iter().enumerate().map(|(i, val)| callback(val, i)).collect()
     }
@@ -53,7 +64,7 @@ impl ArrayPrototype {
     pub fn filter(
         &self,
         array: Vec<Value>,
-        callback: Box<dyn Fn(&Value, usize) -> bool>,
+        callback: ArrayFilterCallback,
     ) -> Vec<Value> {
         array
             .into_iter()
@@ -67,7 +78,7 @@ impl ArrayPrototype {
     pub fn reduce(
         &self,
         array: Vec<Value>,
-        callback: Box<dyn Fn(Value, Value, usize) -> Value>,
+        callback: ArrayReduceCallback,
         initial: Value,
     ) -> Value {
         array
@@ -77,7 +88,7 @@ impl ArrayPrototype {
     }
 
     /// Array.prototype.forEach(callback)
-    pub fn for_each(&self, array: &[Value], callback: Box<dyn Fn(&Value, usize)>) {
+    pub fn for_each(&self, array: &[Value], callback: ArrayForEachCallback) {
         array.iter().enumerate().for_each(|(i, val)| callback(val, i));
     }
 
@@ -85,7 +96,7 @@ impl ArrayPrototype {
     pub fn find(
         &self,
         array: &[Value],
-        callback: Box<dyn Fn(&Value, usize) -> bool>,
+        callback: ArrayFilterCallback,
     ) -> Option<Value> {
         array.iter().enumerate().find_map(|(i, val)| {
             if callback(val, i) {
@@ -97,7 +108,7 @@ impl ArrayPrototype {
     }
 
     /// Array.prototype.findIndex(callback)
-    pub fn find_index(&self, array: &[Value], callback: Box<dyn Fn(&Value, usize) -> bool>) -> i32 {
+    pub fn find_index(&self, array: &[Value], callback: ArrayFilterCallback) -> i32 {
         array
             .iter()
             .enumerate()
@@ -112,12 +123,12 @@ impl ArrayPrototype {
     }
 
     /// Array.prototype.every(callback)
-    pub fn every(&self, array: &[Value], callback: Box<dyn Fn(&Value, usize) -> bool>) -> bool {
+    pub fn every(&self, array: &[Value], callback: ArrayFilterCallback) -> bool {
         array.iter().enumerate().all(|(i, val)| callback(val, i))
     }
 
     /// Array.prototype.some(callback)
-    pub fn some(&self, array: &[Value], callback: Box<dyn Fn(&Value, usize) -> bool>) -> bool {
+    pub fn some(&self, array: &[Value], callback: ArrayFilterCallback) -> bool {
         array.iter().enumerate().any(|(i, val)| callback(val, i))
     }
 
@@ -170,7 +181,7 @@ impl ArrayPrototype {
     pub fn sort(
         &self,
         mut array: Vec<Value>,
-        compare: Option<Box<dyn Fn(&Value, &Value) -> i32>>,
+        compare: Option<ArraySortCompareCallback>,
     ) -> Vec<Value> {
         if let Some(cmp) = compare {
             array.sort_by(|a, b| match cmp(a, b) {
@@ -420,7 +431,7 @@ impl NumberPrototype {
     /// Number.prototype.toString(radix)
     pub fn to_string(&self, num: f64, radix: Option<u32>) -> DxResult<String> {
         let radix = radix.unwrap_or(10);
-        if radix < 2 || radix > 36 {
+        if !(2..=36).contains(&radix) {
             return Err(DxError::RuntimeError("Invalid radix".to_string()));
         }
 
@@ -477,6 +488,6 @@ mod tests {
     #[test]
     fn test_number_to_fixed() {
         let proto = NumberPrototype;
-        assert_eq!(proto.to_fixed(3.14159, 2), "3.14");
+        assert_eq!(proto.to_fixed(std::f64::consts::PI, 2), "3.14");
     }
 }

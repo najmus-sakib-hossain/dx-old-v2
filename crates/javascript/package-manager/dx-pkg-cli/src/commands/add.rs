@@ -56,9 +56,9 @@ impl PackageJson {
 /// Parse package spec like "lodash", "lodash@4.17.21", "lodash@^4.17.0"
 fn parse_package_spec(spec: &str) -> (String, String) {
     // Handle scoped packages like @types/node@1.0.0
-    if spec.starts_with('@') {
+    if let Some(rest) = spec.strip_prefix('@') {
         // Find the second @ (version separator)
-        if let Some(at_pos) = spec[1..].find('@') {
+        if let Some(at_pos) = rest.find('@') {
             let name = spec[..at_pos + 1].to_string();
             let version = spec[at_pos + 2..].to_string();
             return (name, version);

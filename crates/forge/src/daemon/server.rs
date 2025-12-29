@@ -415,6 +415,12 @@ struct PendingChange {
     tool: Option<String>,
 }
 
+impl Default for DaemonServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DaemonServer {
     /// Create a new daemon server
     pub fn new() -> Self {

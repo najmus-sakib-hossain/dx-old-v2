@@ -24,8 +24,7 @@ impl ResponseBuffer {
 
     /// Create a new response buffer with specified capacity.
     pub fn with_capacity(capacity: usize) -> Self {
-        let mut buffer = Vec::with_capacity(capacity);
-        buffer.resize(capacity, 0);
+        let mut buffer = vec![0; capacity];
         Self {
             buffer,
             position: 0,

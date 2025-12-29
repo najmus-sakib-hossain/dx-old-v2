@@ -422,7 +422,7 @@ impl<'a> BinaryReader<'a> {
         let heap_offset = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
 
         // Validate magic
-        if &data[4..8] != MAGIC {
+        if data[4..8] != MAGIC {
             return Err(BinaryError::InvalidFormat("Invalid magic number".to_string()));
         }
 

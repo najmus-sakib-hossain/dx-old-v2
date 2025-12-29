@@ -104,11 +104,10 @@ impl EditorConfig {
             return Err(crate::Error::validation("Tab size must be between 1 and 16"));
         }
 
-        if let Some(size) = self.font_size {
-            if size < 6 || size > 72 {
+        if let Some(size) = self.font_size
+            && (!(6..=72).contains(&size)) {
                 return Err(crate::Error::validation("Font size must be between 6 and 72"));
             }
-        }
 
         Ok(())
     }

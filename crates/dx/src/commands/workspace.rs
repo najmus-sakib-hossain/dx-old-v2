@@ -199,9 +199,9 @@ async fn run_setup(force: bool, theme: &Theme) -> Result<()> {
     ];
 
     for (tool, version) in checks {
-        let spinner = Spinner::dots(&format!("Checking {}...", tool));
+        let spinner = Spinner::dots(format!("Checking {}...", tool));
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-        spinner.success(&format!("{} ({})", tool, version.green()));
+        spinner.success(format!("{} ({})", tool, version.green()));
     }
 
     let spinner = Spinner::dots("Installing DX tools...");
@@ -228,7 +228,7 @@ async fn run_ide(editor: Option<String>, theme: &Theme) -> Result<()> {
 
     let spinner = Spinner::dots("Generating settings...");
     tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-    spinner.success(&format!("Created .{}/settings.json", editor_name));
+    spinner.success(format!("Created .{}/settings.json", editor_name));
 
     let spinner = Spinner::dots("Configuring extensions...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
@@ -281,9 +281,9 @@ async fn run_extensions(list: bool, theme: &Theme) -> Result<()> {
             if status == "optional" {
                 continue;
             }
-            let spinner = Spinner::dots(&format!("Installing {}...", name));
+            let spinner = Spinner::dots(format!("Installing {}...", name));
             tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-            spinner.success(&format!("Installed {}", id));
+            spinner.success(format!("Installed {}", id));
         }
     }
 
@@ -300,14 +300,14 @@ async fn run_env(environment: Option<String>, from: Option<String>, theme: &Them
     eprintln!();
 
     if let Some(source) = from {
-        let spinner = Spinner::dots(&format!("Copying from {}...", source));
+        let spinner = Spinner::dots(format!("Copying from {}...", source));
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-        spinner.success(&format!("Copied from {}", source));
+        spinner.success(format!("Copied from {}", source));
     }
 
     let spinner = Spinner::dots("Loading environment...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("Loaded .env.{}", env_name));
+    spinner.success(format!("Loaded .env.{}", env_name));
 
     eprintln!();
     eprintln!("  {} Environment variables:", "│".bright_black());
@@ -427,7 +427,7 @@ async fn run_check(theme: &Theme) -> Result<()> {
     ];
 
     for (check, passed) in checks {
-        let spinner = Spinner::dots(&format!("Checking {}...", check));
+        let spinner = Spinner::dots(format!("Checking {}...", check));
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
         if passed {
             spinner.success(check);
@@ -448,9 +448,9 @@ async fn run_open(editor: Option<String>, theme: &Theme) -> Result<()> {
     theme.print_section(&format!("dx workspace: Open in {}", editor_name));
     eprintln!();
 
-    let spinner = Spinner::dots(&format!("Opening {}...", editor_name));
+    let spinner = Spinner::dots(format!("Opening {}...", editor_name));
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Opened in {}", editor_name));
+    spinner.success(format!("Opened in {}", editor_name));
 
     eprintln!();
 
@@ -479,9 +479,9 @@ async fn run_template(list: bool, create: Option<String>, theme: &Theme) -> Resu
     }
 
     if let Some(name) = create {
-        let spinner = Spinner::dots(&format!("Creating template {}...", name));
+        let spinner = Spinner::dots(format!("Creating template {}...", name));
         tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-        spinner.success(&format!("Created template: {}", name));
+        spinner.success(format!("Created template: {}", name));
 
         theme.print_success(&format!("Template {} saved to .dx/templates/", name));
     }
@@ -506,12 +506,12 @@ async fn run_doctor(theme: &Theme) -> Result<()> {
     ];
 
     for (check, passed, issue) in diagnostics {
-        let spinner = Spinner::dots(&format!("Checking {}...", check));
+        let spinner = Spinner::dots(format!("Checking {}...", check));
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
         if passed {
             spinner.success(check);
         } else {
-            spinner.warn(&format!("{} - issue found", check));
+            spinner.warn(format!("{} - issue found", check));
             if let Some(msg) = issue {
                 eprintln!("      {} {}", "└".bright_black(), msg.yellow());
             }

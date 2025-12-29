@@ -81,7 +81,7 @@ impl ChannelManager {
     pub fn subscribe(&self, channel_id: ChannelId) -> Receiver<BinaryMessage> {
         let (tx, rx) = flume::unbounded();
 
-        self.channels.entry(channel_id).or_insert_with(Vec::new).push(tx);
+        self.channels.entry(channel_id).or_default().push(tx);
 
         rx
     }
@@ -100,7 +100,7 @@ impl ChannelManager {
         let channel_id = message.channel_id;
 
         // Store in history
-        let mut history = self.history.entry(channel_id).or_insert_with(Vec::new);
+        let mut history = self.history.entry(channel_id).or_default();
         history.push(message.clone());
 
         // Keep history size bounded

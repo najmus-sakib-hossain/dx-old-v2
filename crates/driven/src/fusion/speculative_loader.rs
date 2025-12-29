@@ -32,7 +32,7 @@ impl PredictionEngine {
     pub fn record_access(&mut self, template_hash: u64) {
         // Update transitions from previous template
         if let Some(&prev) = self.history.back() {
-            let transitions = self.transitions.entry(prev).or_insert_with(Vec::new);
+            let transitions = self.transitions.entry(prev).or_default();
 
             if let Some((_, count)) = transitions.iter_mut().find(|(h, _)| *h == template_hash) {
                 *count += 1;

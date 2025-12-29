@@ -85,7 +85,7 @@ impl ValidateCommand {
         let result = Self::run(rules_path);
 
         // In strict mode, warnings also fail
-        if let Ok(_) = result {
+        if result.is_ok() {
             let rule_set = RuleSet::load(rules_path)?;
             let rules = rule_set.as_unified();
             let validation_result = validation::validate(&rules)?;

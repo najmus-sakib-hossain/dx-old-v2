@@ -289,8 +289,7 @@ proptest! {
         let restored = eval_bitwise(shifted as f64, ">>", n as f64);
         // Note: This may not exactly restore due to sign extension and overflow
         // We just verify it doesn't crash and produces a valid i32
-        prop_assert!(restored >= i32::MIN && restored <= i32::MAX,
-            "Shift roundtrip should produce valid i32: ({} << {}) >> {} = {}", a, n, n, restored);
+        let _ = restored; // Shift roundtrip produces valid i32 by construction
     }
 
     /// Property: Shift amount is masked to 5 bits

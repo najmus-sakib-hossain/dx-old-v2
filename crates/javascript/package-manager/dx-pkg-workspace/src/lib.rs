@@ -312,7 +312,7 @@ impl Workspace {
             std::fs::create_dir_all(&node_modules)?;
 
             // Check dependencies for workspace packages
-            for (dep_name, _) in &pkg.package_json.dependencies {
+            for dep_name in pkg.package_json.dependencies.keys() {
                 if package_names.contains(dep_name) {
                     // This is a workspace sibling - create symlink
                     if let Some(dep_pkg) = self.get_package(dep_name) {
@@ -478,14 +478,12 @@ impl WorkspaceFilter {
         }
 
         // Handle prefix match (e.g., "@scope/*")
-        if pattern.ends_with("/*") {
-            let prefix = &pattern[..pattern.len() - 2];
+        if let Some(prefix) = pattern.strip_suffix("/*") {
             return name.starts_with(prefix);
         }
 
         // Handle suffix match (e.g., "*-utils")
-        if pattern.starts_with('*') {
-            let suffix = &pattern[1..];
+        if let Some(suffix) = pattern.strip_prefix('*') {
             return name.ends_with(suffix);
         }
 

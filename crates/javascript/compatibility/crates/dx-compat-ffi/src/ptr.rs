@@ -165,7 +165,7 @@ impl Drop for FfiBuffer {
 
 /// Check if a pointer is aligned for a given type.
 pub fn is_aligned<T>(ptr: *const T) -> bool {
-    (ptr as usize) % std::mem::align_of::<T>() == 0
+    (ptr as usize).is_multiple_of(std::mem::align_of::<T>())
 }
 
 /// Check if a pointer is null.

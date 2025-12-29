@@ -337,11 +337,10 @@ impl LayoutCache {
             let link_path = temp_path.join(&pkg.name);
 
             // Handle scoped packages (@org/name)
-            if let Some(parent) = link_path.parent() {
-                if parent != temp_path {
+            if let Some(parent) = link_path.parent()
+                && parent != temp_path {
                     std::fs::create_dir_all(parent)?;
                 }
-            }
 
             // Create symlink (platform-specific)
             #[cfg(unix)]
@@ -362,7 +361,7 @@ impl LayoutCache {
                 }
 
                 junction::create(&extracted, &link_path)
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
             }
         }
 

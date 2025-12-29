@@ -71,7 +71,7 @@ pub trait PromptInteraction {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
                 }
                 State::Error => {
-                    return Err(io::Error::new(io::ErrorKind::Other, "Error"));
+                    return Err(io::Error::other("Error"));
                 }
                 State::Active => continue,
             }

@@ -278,19 +278,67 @@ extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
     
     // Decode the string ID
     if !is_string_id(json_str_id) {
-        return f64::NAN; // Not a string, return undefined
+        // Create error message and throw
+        let error_msg = "SyntaxError: JSON.parse requires a string argument".to_string();
+        let error_id = heap.allocate_string(error_msg);
+        drop(heap); // Release lock before throwing
+        return throw_json_error(encode_string_id(error_id));
     }
     
     let string_id = decode_string_id(json_str_id);
     let json_str = match heap.get_string(string_id) {
         Some(s) => s.clone(),
-        None => return f64::NAN,
+        None => {
+            let error_msg = "SyntaxError: Invalid string reference".to_string();
+            let error_id = heap.allocate_string(error_msg);
+            drop(heap);
+            return throw_json_error(encode_string_id(error_id));
+        }
     };
     
     // Parse the JSON
     match serde_json::from_str::<serde_json::Value>(&json_str) {
         Ok(json_value) => json_to_runtime_value(json_value, &mut heap),
-        Err(_) => f64::NAN, // Parse error, return undefined
+        Err(e) => {
+            // Extract line and column from serde_json error
+            let line = e.line();
+            let column = e.column();
+            let error_msg = format!(
+                "SyntaxError: Unexpected token at line {}, column {}",
+                line,
+                column
+            );
+            let error_id = heap.allocate_string(error_msg);
+            drop(heap); // Release lock before throwing
+            throw_json_error(encode_string_id(error_id))
+        }
+    }
+}
+
+/// Helper to throw a JSON parse error using the exception mechanism
+fn throw_json_error(error_string_id: f64) -> f64 {
+    // Store the exception value (the error string ID)
+    CURRENT_EXCEPTION.with(|exc| {
+        *exc.borrow_mut() = error_string_id;
+    });
+    
+    // Check if there's a handler
+    let has_handler = EXCEPTION_HANDLERS.with(|handlers| !handlers.borrow().is_empty());
+    
+    if has_handler {
+        // Return the catch block ID to jump to
+        EXCEPTION_HANDLERS.with(|handlers| {
+            let handlers = handlers.borrow();
+            if let Some(handler) = handlers.last() {
+                handler.catch_block as f64
+            } else {
+                f64::NAN
+            }
+        })
+    } else {
+        // No handler - set error state and return NaN
+        // The error message is stored in CURRENT_EXCEPTION for retrieval
+        f64::NAN
     }
 }
 
@@ -1677,7 +1725,7 @@ impl CodeGenerator {
                     let arg_count = builder.ins().f64const(args.len() as f64);
 
                     // Get argument values (up to 8)
-                    let arg0 = args.get(0).map(|a| locals[a]).unwrap_or(nan);
+                    let arg0 = args.first().map(|a| locals[a]).unwrap_or(nan);
                     let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
                     let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
                     let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
@@ -2467,7 +2515,7 @@ impl CodeGenerator {
                     let nan = builder.ins().f64const(f64::NAN);
                     let arg_count = builder.ins().f64const(args.len() as f64);
 
-                    let arg0 = args.get(0).map(|a| locals[a]).unwrap_or(nan);
+                    let arg0 = args.first().map(|a| locals[a]).unwrap_or(nan);
                     let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
                     let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
                     let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);

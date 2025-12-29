@@ -204,8 +204,6 @@ proptest! {
     fn settimeout_zero_delay_still_async(_dummy in Just(())) {
         // setTimeout(fn, 0) should still be async (execute after current task)
 
-        let current_task_done;
-        let timeout_executed;
         let mut execution_order: Vec<&str> = Vec::new();
 
         // Simulate: queue setTimeout(fn, 0)
@@ -213,11 +211,11 @@ proptest! {
 
         // Current task continues
         execution_order.push("current_task");
-        current_task_done = true;
+        let current_task_done = true;
 
         // Then timeout executes
         execution_order.push("timeout");
-        timeout_executed = true;
+        let timeout_executed = true;
 
         prop_assert!(current_task_done);
         prop_assert!(timeout_executed);

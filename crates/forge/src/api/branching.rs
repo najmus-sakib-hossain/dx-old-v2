@@ -36,6 +36,7 @@ pub struct BranchingVote {
 /// Branching engine state
 static BRANCHING_STATE: OnceLock<Arc<RwLock<BranchingState>>> = OnceLock::new();
 
+#[derive(Default)]
 struct BranchingState {
     voters: Vec<String>,
     pending_changes: Vec<FileChange>,
@@ -43,16 +44,6 @@ struct BranchingState {
     last_application: Option<Vec<PathBuf>>,
 }
 
-impl Default for BranchingState {
-    fn default() -> Self {
-        Self {
-            voters: Vec::new(),
-            pending_changes: Vec::new(),
-            votes: HashMap::new(),
-            last_application: None,
-        }
-    }
-}
 
 fn get_branching_state() -> Arc<RwLock<BranchingState>> {
     BRANCHING_STATE
@@ -230,7 +221,7 @@ pub fn submit_branching_vote(file: &PathBuf, vote: BranchingVote) -> Result<()> 
     let state = get_branching_state();
     let mut state = state.write();
 
-    state.votes.entry(file.clone()).or_insert_with(Vec::new).push(vote);
+    state.votes.entry(file.clone()).or_default().push(vote);
 
     Ok(())
 }

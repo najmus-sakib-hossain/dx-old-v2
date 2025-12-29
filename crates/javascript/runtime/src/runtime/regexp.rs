@@ -51,16 +51,12 @@ impl RegExp {
             input.to_string()
         };
 
-        if let Some(pos) = text.find(&pattern) {
-            Some(RegExpMatch {
-                matched: input[pos..pos + pattern.len()].to_string(),
-                index: pos,
-                input: input.to_string(),
-                groups: vec![],
-            })
-        } else {
-            None
-        }
+        text.find(&pattern).map(|pos| RegExpMatch {
+            matched: input[pos..pos + pattern.len()].to_string(),
+            index: pos,
+            input: input.to_string(),
+            groups: vec![],
+        })
     }
 
     pub fn replace(&self, input: &str, replacement: &str) -> String {

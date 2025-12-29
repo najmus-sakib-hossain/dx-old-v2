@@ -470,7 +470,7 @@ async fn install_packages_threetier(
         } else {
             // First time: Extract to cache, then hardlink
             tokio::fs::create_dir_all(&extracted_cache).await?;
-            extract_tarball_direct(&tgz_path, &extracted_cache)?;
+            extract_tarball_direct(tgz_path, &extracted_cache)?;
             hardlink_directory(&extracted_cache, &target_dir).await?;
             extracted += 1;
 

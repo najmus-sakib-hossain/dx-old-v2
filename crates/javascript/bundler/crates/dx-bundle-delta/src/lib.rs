@@ -196,7 +196,7 @@ impl DeltaBundler {
             let chunk_end = chunk_start + chunk.size as usize;
 
             // Calculate new chunk size from delta
-            let new_chunk_size = self.estimate_chunk_size(&delta, delta_offset);
+            let new_chunk_size = self.estimate_chunk_size(delta, delta_offset);
 
             // Replace chunk content
             let new_content = &delta.content[delta_offset..delta_offset + new_chunk_size];

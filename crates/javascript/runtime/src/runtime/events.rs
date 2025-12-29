@@ -23,7 +23,7 @@ impl EventEmitter {
     {
         self.listeners
             .entry(event.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(Box::new(callback));
     }
 
@@ -33,7 +33,7 @@ impl EventEmitter {
     {
         self.once_listeners
             .entry(event.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(Box::new(callback));
     }
 

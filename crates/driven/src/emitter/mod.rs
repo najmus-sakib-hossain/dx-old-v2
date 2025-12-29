@@ -75,8 +75,7 @@ pub(crate) fn ensure_parent_dir(path: &Path) -> Result<()> {
     if let Some(parent) = path.parent() {
         if !parent.exists() {
             std::fs::create_dir_all(parent).map_err(|e| {
-                DrivenError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                DrivenError::Io(std::io::Error::other(
                     format!("Failed to create directory {}: {}", parent.display(), e),
                 ))
             })?;

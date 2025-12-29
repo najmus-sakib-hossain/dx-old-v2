@@ -105,17 +105,16 @@ impl LicenseValidator {
 
         // Check main LICENSE file
         let license_path = crate_info.path.join("LICENSE");
-        if crate_info.has_file("LICENSE") {
-            if let Ok(content) = std::fs::read_to_string(&license_path) {
+        if crate_info.has_file("LICENSE")
+            && let Ok(content) = std::fs::read_to_string(&license_path) {
                 violations.extend(self.check_license_content(crate_info, &content, "LICENSE"));
             }
-        }
 
         // Check LICENSE-MIT if exists
         let mit_path = crate_info.path.join("LICENSE-MIT");
-        if crate_info.has_file("LICENSE-MIT") {
-            if let Ok(content) = std::fs::read_to_string(&mit_path) {
-                if !self.is_mit_license(&content) {
+        if crate_info.has_file("LICENSE-MIT")
+            && let Ok(content) = std::fs::read_to_string(&mit_path)
+                && !self.is_mit_license(&content) {
                     violations.push(
                         Violation::new(
                             "license-mit-invalid",
@@ -127,14 +126,12 @@ impl LicenseValidator {
                         .with_file(&mit_path),
                     );
                 }
-            }
-        }
 
         // Check LICENSE-APACHE if exists
         let apache_path = crate_info.path.join("LICENSE-APACHE");
-        if crate_info.has_file("LICENSE-APACHE") {
-            if let Ok(content) = std::fs::read_to_string(&apache_path) {
-                if !self.is_apache_license(&content) {
+        if crate_info.has_file("LICENSE-APACHE")
+            && let Ok(content) = std::fs::read_to_string(&apache_path)
+                && !self.is_apache_license(&content) {
                     violations.push(
                         Violation::new(
                             "license-apache-invalid",
@@ -146,8 +143,6 @@ impl LicenseValidator {
                         .with_file(&apache_path),
                     );
                 }
-            }
-        }
 
         violations
     }

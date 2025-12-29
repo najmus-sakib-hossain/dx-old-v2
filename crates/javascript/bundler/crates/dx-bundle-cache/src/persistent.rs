@@ -288,7 +288,7 @@ mod tests {
         let data = b"transformed content".to_vec();
 
         // Store
-        cache.put(module_id, hash.clone(), data.clone());
+        cache.put(module_id, hash, data.clone());
 
         // Should be in pending
         assert!(cache.has(module_id, &hash));
@@ -318,7 +318,7 @@ mod tests {
 
         let module_id = 456u64;
         let hash = ContentHash::xxh3(b"test");
-        cache.put(module_id, hash.clone(), b"data".to_vec());
+        cache.put(module_id, hash, b"data".to_vec());
         cache.flush().unwrap();
 
         // Invalidate
@@ -354,7 +354,7 @@ mod property_tests {
             let hash = ContentHash::xxh3(&data);
 
             // Store
-            cache.put(module_id, hash.clone(), data.clone());
+            cache.put(module_id, hash, data.clone());
 
             // Retrieve from pending
             let retrieved = cache.get(module_id, &hash);
@@ -384,7 +384,7 @@ mod property_tests {
             let correct_hash = ContentHash::xxh3(&data);
             let wrong_hash = ContentHash::xxh3(b"wrong data");
 
-            cache.put(module_id, correct_hash.clone(), data);
+            cache.put(module_id, correct_hash, data);
             cache.flush().unwrap();
 
             // Should not find with wrong hash
@@ -406,7 +406,7 @@ mod property_tests {
             let hash = ContentHash::xxh3(&data);
 
             // Store and flush
-            cache.put(module_id, hash.clone(), data.clone());
+            cache.put(module_id, hash, data.clone());
             cache.flush().unwrap();
 
             // Verify it's there
@@ -436,7 +436,7 @@ mod property_tests {
             let mut stored: Vec<(u64, ContentHash, Vec<u8>)> = Vec::new();
             for (module_id, data) in entries {
                 let hash = ContentHash::xxh3(&data);
-                cache.put(module_id, hash.clone(), data.clone());
+                cache.put(module_id, hash, data.clone());
                 stored.push((module_id, hash, data));
             }
 

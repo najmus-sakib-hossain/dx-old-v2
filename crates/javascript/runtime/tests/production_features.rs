@@ -143,10 +143,10 @@ fn test_bundler() {
     use std::path::PathBuf;
 
     let config = DeploymentConfig::development(PathBuf::from("test_output"));
-    let _bundler = Bundler::new(config);
+    let bundler = Bundler::new(config);
 
-    // Bundler is ready to use
-    assert!(true);
+    // Bundler is ready to use - verify it was created successfully
+    let _ = &bundler;
 }
 
 #[test]

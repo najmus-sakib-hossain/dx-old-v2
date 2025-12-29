@@ -111,7 +111,7 @@ impl ChunkStreamer {
     /// Split data into chunks
     pub fn chunk(&mut self, data: &[u8]) -> Vec<StreamChunk> {
         let mut chunks = Vec::new();
-        let total_chunks = (data.len() + self.chunk_size - 1) / self.chunk_size;
+        let total_chunks = data.len().div_ceil(self.chunk_size);
 
         for (i, chunk_data) in data.chunks(self.chunk_size).enumerate() {
             let mut flags = ChunkFlags::new();

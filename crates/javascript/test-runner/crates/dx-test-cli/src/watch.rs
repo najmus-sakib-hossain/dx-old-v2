@@ -205,7 +205,7 @@ impl WatchRunner {
         let layout = warm.get_layout(&self.project_root)?;
 
         // Filter tests
-        let all_tests: Vec<_> = layout.tests().iter().copied().collect();
+        let all_tests: Vec<_> = layout.tests().to_vec();
         let mut tests = all_tests.clone();
 
         if let Some(ref pattern) = self.pattern {

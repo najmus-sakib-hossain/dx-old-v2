@@ -157,7 +157,7 @@ impl ParallelExtractor {
             let entry = Self::parse_header(header, offset + 512)?;
 
             // Skip to next entry (512-byte aligned)
-            let data_blocks = (entry.size + 511) / 512;
+            let data_blocks = entry.size.div_ceil(512);
             offset += 512 + data_blocks * 512;
 
             entries.push(entry);

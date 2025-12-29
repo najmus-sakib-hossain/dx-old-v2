@@ -418,8 +418,8 @@ pub fn vector_sum_f64(a: &[f64]) -> f64 {
             acc = acc.add(&va);
         }
         let mut sum = acc.sum();
-        for i in (chunks * 4)..a.len() {
-            sum += a[i];
+        for val in a.iter().skip(chunks * 4) {
+            sum += val;
         }
         sum
     } else if has_sse2() && a.len() >= 2 {
@@ -431,8 +431,8 @@ pub fn vector_sum_f64(a: &[f64]) -> f64 {
             acc = acc.add(&va);
         }
         let mut sum = acc.sum();
-        for i in (chunks * 2)..a.len() {
-            sum += a[i];
+        for val in a.iter().skip(chunks * 2) {
+            sum += val;
         }
         sum
     } else {

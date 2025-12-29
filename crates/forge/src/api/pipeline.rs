@@ -35,6 +35,7 @@ fn pipeline_test_guard() -> std::sync::MutexGuard<'static, ()> {
         .expect("pipeline test lock poisoned")
 }
 
+#[derive(Default)]
 struct PipelineState {
     active_pipeline: Option<String>,
     execution_order: Vec<String>,
@@ -42,16 +43,6 @@ struct PipelineState {
     override_order: Option<Vec<String>>,
 }
 
-impl Default for PipelineState {
-    fn default() -> Self {
-        Self {
-            active_pipeline: None,
-            execution_order: Vec::new(),
-            is_suspended: false,
-            override_order: None,
-        }
-    }
-}
 
 #[cfg(not(test))]
 fn get_pipeline_state() -> Arc<RwLock<PipelineState>> {

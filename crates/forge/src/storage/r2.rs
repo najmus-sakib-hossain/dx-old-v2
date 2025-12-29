@@ -325,7 +325,7 @@ impl R2Storage {
         for line in body.lines() {
             if line.contains("<Key>") {
                 let key = line.replace("<Key>", "").replace("</Key>", "").trim().to_string();
-                if let Some(name) = key.split('/').last() {
+                if let Some(name) = key.split('/').next_back() {
                     if let Some(component_name) = name.strip_suffix(".tsx") {
                         components.push(component_name.to_string());
                     }
@@ -467,7 +467,7 @@ impl R2Storage {
         // Check which blobs already exist in R2
         let mut to_upload = Vec::new();
         for blob in local_blobs {
-            match self.blob_exists(&blob.hash()).await {
+            match self.blob_exists(blob.hash()).await {
                 Ok(exists) => {
                     if exists {
                         skipped += 1;

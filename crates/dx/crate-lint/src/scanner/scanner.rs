@@ -121,11 +121,10 @@ impl CrateScanner {
         // Handle simple paths (no glob)
         let member_path = self.workspace_root.join(pattern);
 
-        if member_path.is_dir() {
-            if let Some(crate_info) = self.scan_crate_dir(&member_path)? {
+        if member_path.is_dir()
+            && let Some(crate_info) = self.scan_crate_dir(&member_path)? {
                 crates.push(crate_info);
             }
-        }
 
         Ok(crates)
     }
@@ -202,14 +201,13 @@ impl CrateScanner {
             files.push(PathBuf::from("src"));
 
             for entry in WalkDir::new(&src_dir).max_depth(2) {
-                if let Ok(entry) = entry {
-                    if entry.path().is_file() {
+                if let Ok(entry) = entry
+                    && entry.path().is_file() {
                         // Store relative path from crate directory
                         if let Ok(relative) = entry.path().strip_prefix(path) {
                             files.push(relative.to_path_buf());
                         }
                     }
-                }
             }
         }
 

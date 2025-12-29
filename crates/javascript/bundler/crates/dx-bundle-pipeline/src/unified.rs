@@ -158,12 +158,11 @@ impl<'a> UnifiedPipeline<'a> {
             // 4. Minify (if enabled)
             if self.options.minify {
                 // Skip unnecessary whitespace
-                if byte == b' ' || byte == b'\t' {
-                    if !self.needs_whitespace() {
+                if (byte == b' ' || byte == b'\t')
+                    && !self.needs_whitespace() {
                         self.pos += 1;
                         continue;
                     }
-                }
                 // Collapse newlines
                 if byte == b'\n' || byte == b'\r' {
                     self.skip_whitespace();
@@ -973,7 +972,7 @@ impl<'a> UnifiedPipeline<'a> {
 
     #[allow(dead_code)]
     fn needs_whitespace(&self) -> bool {
-        if self.pos == 0 || self.output.len() == 0 {
+        if self.pos == 0 || self.output.is_empty() {
             return false;
         }
 

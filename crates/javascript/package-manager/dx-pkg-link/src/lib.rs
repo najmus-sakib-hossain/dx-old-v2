@@ -36,8 +36,7 @@ pub fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
     if output.status.success() {
         Ok(())
     } else {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        Err(std::io::Error::other(
             format!("Failed to create junction: {}", String::from_utf8_lossy(&output.stderr)),
         ))
     }
@@ -121,11 +120,10 @@ impl PackageLinker {
         }
 
         // Try fallback strategies
-        if self.strategy != LinkStrategy::Hardlink {
-            match self.try_link(source, target, LinkStrategy::Hardlink) {
-                Ok(_) => return Ok(LinkStrategy::Hardlink),
-                Err(_) => {}
-            }
+        if self.strategy != LinkStrategy::Hardlink
+            && self.try_link(source, target, LinkStrategy::Hardlink).is_ok()
+        {
+            return Ok(LinkStrategy::Hardlink);
         }
 
         // Last resort: copy
@@ -277,7 +275,7 @@ impl PackageLinker {
         {
             // ReFS supports CoW on Windows Server 2016+
             // For simplicity, default to hardlink on Windows
-            return LinkStrategy::Hardlink;
+            LinkStrategy::Hardlink
         }
 
         #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]

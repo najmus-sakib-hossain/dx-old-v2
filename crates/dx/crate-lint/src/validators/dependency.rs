@@ -67,8 +67,8 @@ impl DependencyValidator {
 
         for (name, dep) in &crate_info.cargo_toml.dependencies {
             // Check if this is an internal crate
-            if self.internal_crates.contains(name) {
-                if !dep.is_workspace() {
+            if self.internal_crates.contains(name)
+                && !dep.is_workspace() {
                     let fix = Fix::new(format!("Change {} to use workspace = true", name), true);
 
                     violations.push(
@@ -86,7 +86,6 @@ impl DependencyValidator {
                         .with_fix(fix),
                     );
                 }
-            }
         }
 
         // Also check dev-dependencies
@@ -121,8 +120,8 @@ impl DependencyValidator {
             // If it's a path dependency but not using workspace
             if dep.is_path() && !dep.is_workspace() {
                 // Check if this path points to an internal crate
-                if let Some(path) = dep.path() {
-                    if path.contains("crates/") || path.contains("crates\\") {
+                if let Some(path) = dep.path()
+                    && (path.contains("crates/") || path.contains("crates\\")) {
                         violations.push(
                             Violation::new(
                                 "dep-path-should-use-workspace",
@@ -141,7 +140,6 @@ impl DependencyValidator {
                             )),
                         );
                     }
-                }
             }
         }
 

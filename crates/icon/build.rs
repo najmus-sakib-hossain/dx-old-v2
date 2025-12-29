@@ -265,23 +265,21 @@ fn parse_svg_attributes(content: &str) -> (Option<String>, Option<u32>, Option<u
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) if e.name().as_ref() == b"svg" => {
-                for attr in e.attributes() {
-                    if let Ok(attr) = attr {
-                        match attr.key.as_ref() {
-                            b"viewBox" => {
-                                viewbox =
-                                    Some(String::from_utf8_lossy(attr.value.as_ref()).to_string());
-                            }
-                            b"width" => {
-                                let w_str = String::from_utf8_lossy(attr.value.as_ref());
-                                width = w_str.trim_end_matches("px").parse::<u32>().ok();
-                            }
-                            b"height" => {
-                                let h_str = String::from_utf8_lossy(attr.value.as_ref());
-                                height = h_str.trim_end_matches("px").parse::<u32>().ok();
-                            }
-                            _ => {}
+                for attr in e.attributes().flatten() {
+                    match attr.key.as_ref() {
+                        b"viewBox" => {
+                            viewbox =
+                                Some(String::from_utf8_lossy(attr.value.as_ref()).to_string());
                         }
+                        b"width" => {
+                            let w_str = String::from_utf8_lossy(attr.value.as_ref());
+                            width = w_str.trim_end_matches("px").parse::<u32>().ok();
+                        }
+                        b"height" => {
+                            let h_str = String::from_utf8_lossy(attr.value.as_ref());
+                            height = h_str.trim_end_matches("px").parse::<u32>().ok();
+                        }
+                        _ => {}
                     }
                 }
                 break;

@@ -284,7 +284,7 @@ fn get_mtime(path: &Path) -> u64 {
         .and_then(|m| m.modified())
         .and_then(|t| {
             t.duration_since(std::time::UNIX_EPOCH)
-                .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "time error"))
+                .map_err(|_| std::io::Error::other("time error"))
         })
         .map(|d| d.as_secs())
         .unwrap_or(0)
@@ -311,7 +311,7 @@ mod tests {
         let bundler = SpeculativeBundler::new(config, None);
         let result = bundler.bundle(&[entry], &ParallelOptions::default()).unwrap();
 
-        assert!(result.modules.len() > 0);
+        assert!(!result.modules.is_empty());
 
         // Clean up
         std::fs::remove_dir_all(&temp_dir).ok();

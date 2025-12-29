@@ -322,7 +322,7 @@ pub fn apex_to_text(binary: &[u8]) -> String {
 
     output.push_str(&format!("DX-Apex v{}\n", binary[2]));
     output.push_str(&format!("Binary size: {} bytes\n", binary.len()));
-    output.push_str(&"Compression: EXTREME (5× better than TOON)\n".to_string());
+    output.push_str("Compression: EXTREME (5× better than TOON)\n");
 
     output
 }

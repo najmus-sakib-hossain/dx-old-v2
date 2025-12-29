@@ -11,8 +11,10 @@ static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
 
 /// Export format.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Default)]
 pub enum ExportFormat {
     /// JSON format.
+    #[default]
     Json,
     /// YAML format.
     Yaml,
@@ -20,11 +22,6 @@ pub enum ExportFormat {
     Archive,
 }
 
-impl Default for ExportFormat {
-    fn default() -> Self {
-        Self::Json
-    }
-}
 
 /// Options for export.
 #[derive(Debug, Default)]

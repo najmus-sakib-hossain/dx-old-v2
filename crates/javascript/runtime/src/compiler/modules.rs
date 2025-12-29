@@ -152,16 +152,14 @@ impl PackageJson {
 
                 // Try exact match first
                 if let Some(value) = map.get(&key) {
-                    return self.resolve_exports_value(value, is_esm);
+                    return Self::resolve_exports_value(self, value, is_esm);
                 }
 
                 // Try pattern matching (e.g., "./*")
                 for (pattern, value) in map {
-                    if pattern.ends_with('*') {
-                        let prefix = &pattern[..pattern.len() - 1];
-                        if key.starts_with(prefix) {
-                            if let Some(resolved) = self.resolve_exports_value(value, is_esm) {
-                                let suffix = &key[prefix.len()..];
+                    if let Some(prefix) = pattern.strip_suffix('*') {
+                        if let Some(suffix) = key.strip_prefix(prefix) {
+                            if let Some(resolved) = Self::resolve_exports_value(self, value, is_esm) {
                                 return Some(resolved.replace('*', suffix));
                             }
                         }
@@ -173,7 +171,7 @@ impl PackageJson {
             ExportsField::Array(arr) => {
                 // Try each in order
                 for value in arr {
-                    if let Some(resolved) = self.resolve_exports_value(value, is_esm) {
+                    if let Some(resolved) = Self::resolve_exports_value(self, value, is_esm) {
                         return Some(resolved);
                     }
                 }
@@ -183,7 +181,7 @@ impl PackageJson {
     }
 
     /// Resolve a single exports value
-    fn resolve_exports_value(&self, value: &ExportsValue, is_esm: bool) -> Option<String> {
+    fn resolve_exports_value(_self: &Self, value: &ExportsValue, is_esm: bool) -> Option<String> {
         match value {
             ExportsValue::String(s) => Some(s.clone()),
             ExportsValue::Conditional(conditions) => {
@@ -196,20 +194,20 @@ impl PackageJson {
 
                 for condition in condition_order {
                     if let Some(value) = conditions.get(*condition) {
-                        return self.resolve_exports_value(value, is_esm);
+                        return Self::resolve_exports_value(_self, value, is_esm);
                     }
                 }
 
                 // Try "node" condition as fallback
                 if let Some(value) = conditions.get("node") {
-                    return self.resolve_exports_value(value, is_esm);
+                    return Self::resolve_exports_value(_self, value, is_esm);
                 }
 
                 None
             }
             ExportsValue::Array(arr) => {
                 for v in arr {
-                    if let Some(resolved) = self.resolve_exports_value(v, is_esm) {
+                    if let Some(resolved) = Self::resolve_exports_value(_self, v, is_esm) {
                         return Some(resolved);
                     }
                 }
@@ -240,6 +238,12 @@ pub struct ModuleResolver {
     search_paths: Vec<PathBuf>,
     /// Package.json cache
     package_cache: HashMap<PathBuf, PackageJson>,
+}
+
+impl Default for ModuleResolver {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ModuleResolver {
@@ -275,8 +279,8 @@ impl ModuleResolver {
     /// Parse a package specifier into package name and subpath
     fn parse_package_specifier(&self, specifier: &str) -> (String, String) {
         // Handle scoped packages (@scope/package)
-        if specifier.starts_with('@') {
-            if let Some(slash_pos) = specifier[1..].find('/') {
+        if let Some(after_at) = specifier.strip_prefix('@') {
+            if let Some(slash_pos) = after_at.find('/') {
                 let scope_end = slash_pos + 1;
                 if let Some(next_slash) = specifier[scope_end + 1..].find('/') {
                     let package_end = scope_end + 1 + next_slash;
@@ -290,8 +294,8 @@ impl ModuleResolver {
         }
 
         // Regular packages
-        if let Some(slash_pos) = specifier.find('/') {
-            (specifier[..slash_pos].to_string(), format!("./{}", &specifier[slash_pos + 1..]))
+        if let Some((package, subpath)) = specifier.split_once('/') {
+            (package.to_string(), format!("./{subpath}"))
         } else {
             (specifier.to_string(), ".".to_string())
         }
@@ -447,19 +451,14 @@ impl ModuleResolver {
         let content = std::fs::read_to_string(path).map_err(|e| DxError::IoError(e.to_string()))?;
 
         // Detect module type
-        let module_type = if path.extension().and_then(|s| s.to_str()) == Some("json") {
+        let ext = path.extension().and_then(|s| s.to_str());
+        let module_type = if ext == Some("json") {
             ModuleType::JSON
-        } else if path.extension().and_then(|s| s.to_str()) == Some("mjs")
-            || path.extension().and_then(|s| s.to_str()) == Some("mts")
-        {
+        } else if ext == Some("mjs") || ext == Some("mts") {
             ModuleType::ESModule
-        } else if path.extension().and_then(|s| s.to_str()) == Some("cjs")
-            || path.extension().and_then(|s| s.to_str()) == Some("cts")
-        {
+        } else if ext == Some("cjs") || ext == Some("cts") {
             ModuleType::CommonJS
-        } else if content.contains("import ") || content.contains("export ") {
-            ModuleType::ESModule
-        } else if self.is_esm_context(path) {
+        } else if content.contains("import ") || content.contains("export ") || self.is_esm_context(path) {
             ModuleType::ESModule
         } else {
             ModuleType::CommonJS
@@ -767,7 +766,7 @@ impl CommonJSParser {
         for line in source.lines() {
             if let Some(pos) = line.find("require(") {
                 let after = &line[pos + 8..];
-                if let Some(quote_start) = after.find(|c| c == '"' || c == '\'') {
+                if let Some(quote_start) = after.find(['"', '\'']) {
                     if let Some(quote_char) = after.chars().nth(quote_start) {
                         let after_quote = &after[quote_start + 1..];
                         if let Some(quote_end) = after_quote.find(quote_char) {

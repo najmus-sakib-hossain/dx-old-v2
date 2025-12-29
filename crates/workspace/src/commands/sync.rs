@@ -9,20 +9,17 @@ static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
 
 /// Sync direction.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Default)]
 pub enum SyncDirection {
     /// Pull changes from IDE configs into dx-workspace.
     Pull,
     /// Push dx-workspace config to IDE configs.
+    #[default]
     Push,
     /// Bidirectional sync (detect changes and merge).
     Both,
 }
 
-impl Default for SyncDirection {
-    fn default() -> Self {
-        Self::Push
-    }
-}
 
 /// Options for synchronization.
 #[derive(Debug, Default)]

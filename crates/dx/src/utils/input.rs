@@ -230,10 +230,10 @@ impl InputValidator {
         }
 
         // Check for symlinks that escape the project
-        if path.exists() {
-            if let Ok(metadata) = std::fs::symlink_metadata(path) {
-                if metadata.file_type().is_symlink() {
-                    if let Ok(target) = std::fs::read_link(path) {
+        if path.exists()
+            && let Ok(metadata) = std::fs::symlink_metadata(path)
+                && metadata.file_type().is_symlink()
+                    && let Ok(target) = std::fs::read_link(path) {
                         let resolved_target = if target.is_absolute() {
                             target
                         } else {
@@ -254,9 +254,6 @@ impl InputValidator {
                             }
                         }
                     }
-                }
-            }
-        }
 
         Ok(normalized)
     }

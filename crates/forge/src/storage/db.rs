@@ -54,7 +54,7 @@ impl DatabasePool {
     }
 
     /// Get a connection from the pool using round-robin selection
-    pub fn get_connection(&self) -> PooledConnection {
+    pub fn get_connection(&self) -> PooledConnection<'_> {
         let idx = self.next_connection.fetch_add(1, Ordering::SeqCst) % self.max_connections;
         self.active_connections.fetch_add(1, Ordering::SeqCst);
         PooledConnection {

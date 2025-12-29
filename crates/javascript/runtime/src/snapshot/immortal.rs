@@ -25,7 +25,7 @@ pub struct SourceHash([u8; HASH_FULL_LEN]);
 
 impl SourceHash {
     pub fn to_hex(&self) -> String {
-        hex::encode(&self.0)
+        hex::encode(self.0)
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {

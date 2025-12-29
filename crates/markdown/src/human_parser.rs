@@ -874,11 +874,10 @@ impl<'a> HumanParser<'a> {
     fn read_until_any(&mut self, delimiters: &[char]) -> String {
         let start = self.pos;
         while !self.is_eof() {
-            if let Some(c) = self.peek() {
-                if delimiters.contains(&c) {
+            if let Some(c) = self.peek()
+                && delimiters.contains(&c) {
                     break;
                 }
-            }
             self.advance();
         }
         self.input[start..self.pos].to_string()

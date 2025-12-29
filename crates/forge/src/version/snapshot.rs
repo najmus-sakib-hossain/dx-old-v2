@@ -97,7 +97,7 @@ impl FileSnapshot {
         let metadata = std::fs::metadata(path)?;
         let modified = metadata
             .modified()
-            .map(|t| DateTime::<Utc>::from(t))
+            .map(DateTime::<Utc>::from)
             .unwrap_or_else(|_| Utc::now());
 
         Ok(Self {

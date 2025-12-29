@@ -185,9 +185,8 @@ impl BinaryRouter {
         let mut node = &mut self.root;
 
         for segment in segments {
-            if segment.starts_with(':') {
+            if let Some(param_name) = segment.strip_prefix(':') {
                 // Parameter segment
-                let param_name = &segment[1..];
                 if node.find_param_child().is_none() {
                     node.children.push(TrieNode::param(param_name));
                 }
@@ -227,12 +226,11 @@ impl BinaryRouter {
                 }
             }
 
-            if found {
-                if let Some(child) = current.find_child(b'/') {
+            if found
+                && let Some(child) = current.find_child(b'/') {
                     node = child;
                     continue;
                 }
-            }
 
             // Try parameter match
             if let Some(param_node) = node.find_param_child() {

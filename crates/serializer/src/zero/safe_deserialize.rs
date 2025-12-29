@@ -165,7 +165,7 @@ impl<'a> SafeDeserializer<'a> {
     #[inline]
     pub fn read_str(&mut self, len: usize) -> Result<&'a str, DeserializeError> {
         let bytes = self.read_bytes(len)?;
-        std::str::from_utf8(bytes).map_err(|e| DeserializeError::InvalidUtf8(e))
+        std::str::from_utf8(bytes).map_err(DeserializeError::InvalidUtf8)
     }
 
     /// Skip a number of bytes without reading.

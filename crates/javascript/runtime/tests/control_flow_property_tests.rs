@@ -57,12 +57,10 @@ mod if_else_tests {
                 } else {
                     result = 2;
                 }
+            } else if b {
+                result = 3;
             } else {
-                if b {
-                    result = 3;
-                } else {
-                    result = 4;
-                }
+                result = 4;
             }
 
             let expected = match (a, b) {
@@ -153,7 +151,7 @@ mod switch_tests {
         fn switch_fall_through_behavior(value in 0i32..5) {
             // Simulating fall-through: cases 0, 1, 2 all result in "small"
             let result = match value {
-                0 | 1 | 2 => "small",
+                0..=2 => "small",
                 3 | 4 => "medium",
                 _ => "large",
             };

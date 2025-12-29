@@ -4,6 +4,7 @@ use blake3::Hasher;
 
 /// Content hash (128-bit for collision resistance)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Default)]
 pub struct ContentHash([u8; 16]);
 
 impl ContentHash {
@@ -69,11 +70,6 @@ impl ContentHash {
     }
 }
 
-impl Default for ContentHash {
-    fn default() -> Self {
-        Self([0u8; 16])
-    }
-}
 
 impl std::fmt::Display for ContentHash {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

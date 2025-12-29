@@ -109,7 +109,7 @@ impl DesktopGenerator for SublimeGenerator {
         // Check for any .sublime-project file
         if let Ok(entries) = fs::read_dir(project_dir) {
             for entry in entries.flatten() {
-                if entry.path().extension().map_or(false, |ext| ext == "sublime-project") {
+                if entry.path().extension().is_some_and(|ext| ext == "sublime-project") {
                     return true;
                 }
             }
@@ -122,10 +122,10 @@ impl DesktopGenerator for SublimeGenerator {
         if let Ok(entries) = fs::read_dir(project_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().map_or(false, |ext| ext == "sublime-project") {
+                if path.extension().is_some_and(|ext| ext == "sublime-project") {
                     fs::remove_file(&path).map_err(|e| crate::Error::io(&path, e))?;
                 }
-                if path.extension().map_or(false, |ext| ext == "sublime-workspace") {
+                if path.extension().is_some_and(|ext| ext == "sublime-workspace") {
                     fs::remove_file(&path).map_err(|e| crate::Error::io(&path, e))?;
                 }
             }

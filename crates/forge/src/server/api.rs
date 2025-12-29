@@ -108,7 +108,7 @@ pub async fn serve(port: u16, path: PathBuf) -> Result<()> {
                 .get("actor_id")
                 .and_then(|s| s.as_str())
                 .map(|s| s.to_string())
-                .unwrap_or_else(|| whoami::username());
+                .unwrap_or_else(whoami::username);
             let repo = cfg
                 .get("repo_id")
                 .and_then(|s| s.as_str())

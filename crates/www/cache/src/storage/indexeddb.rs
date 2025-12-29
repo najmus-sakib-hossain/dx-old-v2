@@ -61,7 +61,7 @@ pub async fn open_database(db_name: &str, version: u32) -> Result<IdbDatabase, J
     });
 
     let result = JsFuture::from(promise).await?;
-    Ok(result.dyn_into()?)
+    result.dyn_into()
 }
 
 /// Store binary data in IndexedDB

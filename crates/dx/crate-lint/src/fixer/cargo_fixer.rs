@@ -46,13 +46,12 @@ impl CargoFixer {
         ];
 
         for (field, needs_fix) in fields_to_check {
-            if needs_fix {
-                if let Some(fix) =
+            if needs_fix
+                && let Some(fix) =
                     self.create_workspace_field_fix(&content, field, &cargo_path, &crate_info.name)
                 {
                     fixes.push(fix);
                 }
-            }
         }
 
         fixes
@@ -169,22 +168,20 @@ impl CargoFixer {
         }
 
         // Check for missing homepage
-        if !package.homepage.is_set() {
-            if let Some(fix) =
+        if !package.homepage.is_set()
+            && let Some(fix) =
                 self.create_add_field_fix(&content, "homepage.workspace", "true", &cargo_path)
             {
                 fixes.push(fix);
             }
-        }
 
         // Check for missing documentation
-        if !package.documentation.is_set() {
-            if let Some(fix) =
+        if !package.documentation.is_set()
+            && let Some(fix) =
                 self.create_add_field_fix(&content, "documentation.workspace", "true", &cargo_path)
             {
                 fixes.push(fix);
             }
-        }
 
         fixes
     }
@@ -356,9 +353,9 @@ impl CargoFixer {
         };
 
         // Check if there's a [lib] section with a name
-        if let Some(lib) = &crate_info.cargo_toml.lib {
-            if let Some(lib_name) = &lib.name {
-                if lib_name.contains('-') {
+        if let Some(lib) = &crate_info.cargo_toml.lib
+            && let Some(lib_name) = &lib.name
+                && lib_name.contains('-') {
                     let expected_lib_name = lib_name.replace('-', "_");
                     let old_pattern = format!("name = \"{}\"", lib_name);
                     let new_pattern = format!("name = \"{}\"", expected_lib_name);
@@ -386,8 +383,6 @@ impl CargoFixer {
                         }
                     }
                 }
-            }
-        }
 
         None
     }

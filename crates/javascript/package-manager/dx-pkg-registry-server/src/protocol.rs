@@ -65,6 +65,7 @@ impl DxrpRequest {
 
     /// Convert to bytes
     #[allow(dead_code)]
+    #[allow(clippy::wrong_self_convention)]
     pub fn to_bytes(&self) -> [u8; 32] {
         let mut bytes = [0u8; 32];
         bytes[0..4].copy_from_slice(&self.magic);

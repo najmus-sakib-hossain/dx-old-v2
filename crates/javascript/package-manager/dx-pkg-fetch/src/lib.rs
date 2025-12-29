@@ -165,7 +165,7 @@ impl ParallelFetcher {
 
                     return Ok(DownloadResult {
                         name: req.name.clone(),
-                        version: req.version.clone(),
+                        version: req.version,
                         data,
                         content_hash: req.content_hash,
                     });
@@ -283,7 +283,7 @@ impl SpeculativeFetcher {
                     // Use pre-fetched data
                     results.push(DownloadResult {
                         name: req.name.clone(),
-                        version: req.version.clone(),
+                        version: req.version,
                         data: data.clone(),
                         content_hash: req.content_hash,
                     });
@@ -394,8 +394,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_priority_ordering() {
-        let mut requests = vec![
-            DownloadRequest {
+        let mut requests = [DownloadRequest {
                 name: "low".into(),
                 version: Version::new(1, 0, 0),
                 content_hash: 1,
@@ -412,8 +411,7 @@ mod tests {
                 version: Version::new(1, 0, 0),
                 content_hash: 3,
                 priority: Priority::Normal,
-            },
-        ];
+            }];
 
         requests.sort_by_key(|r| r.priority);
 

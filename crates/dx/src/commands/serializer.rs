@@ -157,9 +157,9 @@ async fn run_decode(format: &str, theme: &Theme) -> Result<()> {
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     spinner.success("Read data.dxb (186 bytes)");
 
-    let spinner = Spinner::dots(&format!("Converting to {}...", format.to_uppercase()));
+    let spinner = Spinner::dots(format!("Converting to {}...", format.to_uppercase()));
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-    spinner.success(&format!("Output: data.{}", format));
+    spinner.success(format!("Output: data.{}", format));
 
     eprintln!();
     theme.print_info("Format", format);
@@ -243,7 +243,7 @@ async fn run_validate(theme: &Theme) -> Result<()> {
     ];
 
     for (check, passed) in checks {
-        let spinner = Spinner::dots(&format!("Checking {}...", check));
+        let spinner = Spinner::dots(format!("Checking {}...", check));
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
         if passed {
             spinner.success(check);

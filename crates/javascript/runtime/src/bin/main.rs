@@ -100,8 +100,8 @@ fn main() -> ExitCode {
         Some(f) => f,
         None => {
             // No file specified with --inspect, start REPL with debugger
-            if inspect_port.is_some() {
-                return run_repl_with_debugger(inspect_port.unwrap());
+            if let Some(port) = inspect_port {
+                return run_repl_with_debugger(port);
             }
             eprintln!("Error: No file specified");
             return ExitCode::from(1);

@@ -100,7 +100,7 @@ impl BwmSerializer {
         buffer.extend_from_slice(bytemuck::bytes_of(&header));
 
         // Write package entries
-        for (_i, pkg) in config.packages.iter().enumerate() {
+        for pkg in config.packages.iter() {
             let entry = PackageEntry::new(
                 string_indices[&pkg.name] as u32,
                 string_indices[&pkg.path] as u32,

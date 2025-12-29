@@ -43,13 +43,12 @@ impl PackageStorage {
 
             if path.extension().and_then(|s| s.to_str()) == Some("dxp") {
                 // Parse filename: <name>@<version>.dxp
-                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                    if let Some((name, version)) = stem.split_once('@') {
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+                    && let Some((name, version)) = stem.split_once('@') {
                         let hash = hash_package_name(name);
                         self.index
                             .insert(hash, (name.to_string(), version.to_string(), path.clone()));
                     }
-                }
             }
         }
 

@@ -108,9 +108,7 @@ impl ToolRegistry {
     /// Get tool info for all registered tools
     pub fn list(&self) -> Vec<ToolInfo> {
         self.tools
-            .read()
-            .iter()
-            .map(|(_, entry)| ToolInfo {
+            .read().values().map(|entry| ToolInfo {
                 id: format!("{:?}", entry.id),
                 name: entry.name.clone(),
                 version: "0.1.0".to_string(),

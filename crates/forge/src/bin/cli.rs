@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use colored::*;
 use dx_forge::{
     context,
-    daemon::{DaemonConfig, DaemonServer, ForgeDaemon},
+    daemon::DaemonServer,
     server, storage, watcher_legacy,
 };
 use std::path::PathBuf;

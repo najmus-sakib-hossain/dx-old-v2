@@ -177,13 +177,13 @@ pub mod validators {
     /// Validate minimum numeric value
     #[inline]
     pub fn min_value(value: &str, min: f64) -> bool {
-        value.parse::<f64>().map_or(false, |v| v >= min)
+        value.parse::<f64>().is_ok_and(|v| v >= min)
     }
 
     /// Validate maximum numeric value
     #[inline]
     pub fn max_value(value: &str, max: f64) -> bool {
-        value.parse::<f64>().map_or(false, |v| v <= max)
+        value.parse::<f64>().is_ok_and(|v| v <= max)
     }
 
     /// Validate custom pattern
@@ -264,37 +264,32 @@ impl FieldValidator {
         }
 
         // Length validations
-        if let Some(min) = self.min_length {
-            if !validators::min_length(value, min) {
+        if let Some(min) = self.min_length
+            && !validators::min_length(value, min) {
                 errors |= ValidationErrors::MIN_LENGTH;
             }
-        }
 
-        if let Some(max) = self.max_length {
-            if !validators::max_length(value, max) {
+        if let Some(max) = self.max_length
+            && !validators::max_length(value, max) {
                 errors |= ValidationErrors::MAX_LENGTH;
             }
-        }
 
         // Numeric value validations
-        if let Some(min) = self.min_value {
-            if !validators::min_value(value, min) {
+        if let Some(min) = self.min_value
+            && !validators::min_value(value, min) {
                 errors |= ValidationErrors::MIN_VALUE;
             }
-        }
 
-        if let Some(max) = self.max_value {
-            if !validators::max_value(value, max) {
+        if let Some(max) = self.max_value
+            && !validators::max_value(value, max) {
                 errors |= ValidationErrors::MAX_VALUE;
             }
-        }
 
         // Pattern validation
-        if let Some(ref regex) = self.pattern {
-            if !validators::pattern(value, regex) {
+        if let Some(ref regex) = self.pattern
+            && !validators::pattern(value, regex) {
                 errors |= ValidationErrors::PATTERN_MISMATCH;
             }
-        }
 
         if errors.is_empty() {
             ValidationResult::valid(self.field_id)

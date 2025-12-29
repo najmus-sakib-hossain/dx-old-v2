@@ -118,11 +118,11 @@ impl EdgeTTS {
         let mut current_bytes = 0;
 
         for word in text.split_whitespace() {
-            let word_bytes = word.as_bytes().len() + 1; // +1 for space
+            let word_bytes = word.len() + 1; // +1 for space
             if current_bytes + word_bytes > max_bytes && !current.is_empty() {
                 result.push(current.trim().to_string());
                 current = word.to_string();
-                current_bytes = word.as_bytes().len();
+                current_bytes = word.len();
             } else {
                 if !current.is_empty() {
                     current.push(' ');

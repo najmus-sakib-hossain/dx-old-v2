@@ -58,6 +58,12 @@ impl std::fmt::Debug for PromiseHandler {
     }
 }
 
+impl Default for Promise {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Promise {
     pub fn new() -> Self {
         Self {
@@ -319,6 +325,12 @@ pub struct EventLoop {
     running: bool,
 }
 
+impl Default for EventLoop {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl EventLoop {
     pub fn new() -> Self {
         Self {
@@ -382,9 +394,8 @@ impl EventLoop {
         while self.running && self.has_pending_work() {
             // Process all microtasks first
             while let Some(task) = self.microtasks.pop_front() {
-                match task {
-                    Task::Microtask(f) => f(),
-                    _ => {}
+                if let Task::Microtask(f) = task {
+                    f();
                 }
             }
 
@@ -412,11 +423,8 @@ impl EventLoop {
             }
 
             // Process one macrotask
-            if let Some(task) = self.macrotasks.pop_front() {
-                match task {
-                    Task::Macrotask(f) => f(),
-                    _ => {}
-                }
+            if let Some(Task::Macrotask(f)) = self.macrotasks.pop_front() {
+                f();
             }
 
             // Yield to OS if no work

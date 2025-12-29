@@ -69,10 +69,8 @@ impl RuleParser for ClaudeParser {
                         pattern: None,
                     });
                 }
-            } else {
-                if !body.trim().is_empty() {
-                    rules.push(UnifiedRule::raw(format!("# {}\n{}", heading, body)));
-                }
+            } else if !body.trim().is_empty() {
+                rules.push(UnifiedRule::raw(format!("# {}\n{}", heading, body)));
             }
         }
 

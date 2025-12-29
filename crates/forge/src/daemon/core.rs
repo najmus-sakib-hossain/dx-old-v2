@@ -138,6 +138,7 @@ pub enum DaemonEvent {
 
 /// Runtime statistics
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default)]
 pub struct DaemonStats {
     pub uptime_seconds: u64,
     pub files_changed: u64,
@@ -150,21 +151,6 @@ pub struct DaemonStats {
     pub fs_events: u64,
 }
 
-impl Default for DaemonStats {
-    fn default() -> Self {
-        Self {
-            uptime_seconds: 0,
-            files_changed: 0,
-            tools_executed: 0,
-            cache_hits: 0,
-            cache_misses: 0,
-            r2_syncs: 0,
-            errors: 0,
-            lsp_events: 0,
-            fs_events: 0,
-        }
-    }
-}
 
 // ============================================================================
 // FORGE DAEMON

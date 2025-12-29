@@ -177,8 +177,8 @@ impl RegistryIndex {
         let index_path = cache_dir.join("npm-registry.cpri");
 
         // Check if we have a valid index
-        if index_path.exists() {
-            if let Ok(index) = Self::open(&index_path) {
+        if index_path.exists()
+            && let Ok(index) = Self::open(&index_path) {
                 // Check if update needed (once per hour)
                 if index.is_fresh() {
                     return Ok(index);
@@ -198,7 +198,6 @@ impl RegistryIndex {
                     }
                 }
             }
-        }
 
         // Build index from popular packages (fast path)
         Self::build_from_popular(&index_path).await
@@ -616,17 +615,14 @@ impl CpriBuilder {
         let header_size = 64;
         let hash_table_bytes = hash_table_size * 8;
 
-        let mut result = Vec::new();
-
-        // Reserve space for header
-        result.resize(header_size, 0);
+        let mut result = vec![0; header_size];
 
         // Reserve space for hash table
         let hash_table_offset = result.len();
         result.resize(hash_table_offset + hash_table_bytes, 0);
 
         // Clone package data to avoid borrow issues
-        let packages: Vec<_> = self.packages.iter().cloned().collect();
+        let packages: Vec<_> = self.packages.to_vec();
 
         // First pass: intern all strings and collect metadata
         let mut package_data: Vec<(u32, u16, u32, u16, u64, u16)> = Vec::new();

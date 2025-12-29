@@ -39,7 +39,7 @@ impl Debugger {
     }
 
     pub fn set_breakpoint(&mut self, file: String, line: usize, column: usize) {
-        self.breakpoints.entry(file.clone()).or_insert_with(Vec::new).push(Breakpoint {
+        self.breakpoints.entry(file.clone()).or_default().push(Breakpoint {
             file,
             line,
             column,
@@ -56,7 +56,7 @@ impl Debugger {
     pub fn should_break(&self, file: &str, line: usize) -> bool {
         self.breakpoints
             .get(file)
-            .map_or(false, |bps| bps.iter().any(|bp| bp.enabled && bp.line == line))
+            .is_some_and(|bps| bps.iter().any(|bp| bp.enabled && bp.line == line))
     }
 
     pub fn pause(&mut self) {

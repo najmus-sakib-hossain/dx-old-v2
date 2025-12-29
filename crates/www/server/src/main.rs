@@ -4,7 +4,6 @@
 
 use dx_www_server::{ServerState, serve};
 use std::net::SocketAddr;
-use tracing_subscriber;
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;

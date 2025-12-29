@@ -25,6 +25,12 @@ struct NpmDist {
     tarball: String,
 }
 
+impl Default for NpmDownloader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NpmDownloader {
     pub fn new() -> Self {
         Self {

@@ -123,6 +123,21 @@ enum Commands {
     },
 }
 
+/// Bundle command options
+struct BundleOptions {
+    entries: Vec<PathBuf>,
+    output: PathBuf,
+    format: String,
+    target: String,
+    minify: bool,
+    sourcemap: bool,
+    watch: bool,
+    cache: bool,
+    cache_dir: PathBuf,
+    threads: usize,
+    no_simd: bool,
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -141,11 +156,20 @@ async fn main() -> anyhow::Result<()> {
             threads,
             no_simd,
         } => {
-            bundle_command(
-                entries, output, format, target, minify, sourcemap, watch, cache, cache_dir,
-                threads, no_simd,
-            )
-            .await?;
+            let opts = BundleOptions {
+                entries,
+                output,
+                format,
+                target,
+                minify,
+                sourcemap,
+                watch,
+                cache,
+                cache_dir,
+                threads,
+                no_simd,
+            };
+            bundle_command(opts).await?;
         }
 
         Commands::Cache { cache_dir, clear } => {
@@ -176,38 +200,26 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn bundle_command(
-    entries: Vec<PathBuf>,
-    output: PathBuf,
-    format: String,
-    target: String,
-    minify: bool,
-    sourcemap: bool,
-    watch: bool,
-    use_cache: bool,
-    cache_dir: PathBuf,
-    threads: usize,
-    no_simd: bool,
-) -> anyhow::Result<()> {
+async fn bundle_command(opts: BundleOptions) -> anyhow::Result<()> {
     println!("⚡ DX JS Bundler - 36x Faster Than Bun");
     println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 
     let total_start = Instant::now();
 
     // Parse format
-    let format = match format.as_str() {
+    let format = match opts.format.as_str() {
         "esm" => ModuleFormat::ESM,
         "cjs" => ModuleFormat::CJS,
         "iife" => ModuleFormat::IIFE,
         "umd" => ModuleFormat::UMD,
         _ => {
-            eprintln!("Invalid format: {}", format);
+            eprintln!("Invalid format: {}", opts.format);
             return Ok(());
         }
     };
 
     // Parse target
-    let target = match target.to_lowercase().as_str() {
+    let target = match opts.target.to_lowercase().as_str() {
         "es5" => Target::ES5,
         "es2015" => Target::ES2015,
         "es2020" => Target::ES2020,
@@ -220,21 +232,21 @@ async fn bundle_command(
 
     // Configure bundler
     let config = BundleConfig {
-        entries: entries.clone(),
-        out_file: Some(output.clone()),
+        entries: opts.entries.clone(),
+        out_file: Some(opts.output.clone()),
         format,
         target,
-        minify,
-        source_maps: sourcemap,
-        cache: use_cache,
-        cache_dir: cache_dir.clone(),
-        threads,
+        minify: opts.minify,
+        source_maps: opts.sourcemap,
+        cache: opts.cache,
+        cache_dir: opts.cache_dir.clone(),
+        threads: opts.threads,
         ..Default::default()
     };
 
     // Initialize cache
-    let cache = if use_cache {
-        match WarmCache::load(cache_dir.clone()) {
+    let cache = if opts.cache {
+        match WarmCache::load(opts.cache_dir.clone()) {
             Ok(c) => Some(c),
             Err(e) => {
                 eprintln!("⚠️  Cache load failed: {}", e);
@@ -246,12 +258,12 @@ async fn bundle_command(
     };
 
     // Phase 1: SIMD scan (if enabled)
-    if !no_simd && dx_bundle_scanner::simd_available() {
+    if !opts.no_simd && dx_bundle_scanner::simd_available() {
         let scan_start = Instant::now();
         let mut total_imports = 0;
         let mut total_exports = 0;
 
-        for entry in &entries {
+        for entry in &opts.entries {
             if let Ok(source) = std::fs::read(entry) {
                 let scan = scan_source(&source);
                 total_imports += scan.imports.len();
@@ -272,16 +284,16 @@ async fn bundle_command(
     let bundle_start = Instant::now();
     let bundler = SpeculativeBundler::new(config.clone(), cache.clone());
     let parallel_opts = ParallelOptions {
-        threads: if threads == 0 {
+        threads: if opts.threads == 0 {
             num_cpus::get()
         } else {
-            threads
+            opts.threads
         },
         speculative: true,
         max_parallel: 128,
     };
 
-    let result = bundler.bundle(&entries, &parallel_opts)?;
+    let result = bundler.bundle(&opts.entries, &parallel_opts)?;
     let bundle_time = bundle_start.elapsed();
 
     println!(
@@ -302,11 +314,11 @@ async fn bundle_command(
     let write_start = Instant::now();
 
     // Create output directory
-    if let Some(parent) = output.parent() {
+    if let Some(parent) = opts.output.parent() {
         std::fs::create_dir_all(parent)?;
     }
 
-    std::fs::write(&output, &output_content)?;
+    std::fs::write(&opts.output, &output_content)?;
     let write_time = write_start.elapsed();
 
     println!("💾 Write: {:.2}ms", write_time.as_secs_f64() * 1000.0);
@@ -320,7 +332,7 @@ async fn bundle_command(
 
     println!("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     println!("✅ Bundle complete!");
-    println!("   ├─ Output: {}", output.display());
+    println!("   ├─ Output: {}", opts.output.display());
     println!("   ├─ Size:   {} KB", output_content.len() / 1024);
     println!("   └─ Time:   {:.2}ms", total_time.as_secs_f64() * 1000.0);
     println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
@@ -336,9 +348,9 @@ async fn bundle_command(
     }
 
     // Watch mode
-    if watch {
+    if opts.watch {
         println!("\n👀 Watching for changes...\n");
-        watch_and_rebuild(entries, output, config).await?;
+        watch_and_rebuild(opts.entries, opts.output, config).await?;
     }
 
     Ok(())
@@ -418,10 +430,7 @@ async fn do_rebuild(
 ) -> anyhow::Result<()> {
     // Initialize cache
     let cache = if config.cache {
-        match WarmCache::load(config.cache_dir.clone()) {
-            Ok(c) => Some(c),
-            Err(_) => None,
-        }
+        WarmCache::load(config.cache_dir.clone()).ok()
     } else {
         None
     };

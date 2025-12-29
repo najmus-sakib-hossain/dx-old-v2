@@ -145,7 +145,7 @@ fn strip_typescript_ast(source: &str, filename: &str) -> BundleResult<String> {
     let mut result = source.to_string();
 
     // Remove interface declarations
-    result = remove_pattern(&result, "interface ", |s| find_block_end(s));
+    result = remove_pattern(&result, "interface ", find_block_end);
 
     // Remove type aliases
     result = remove_pattern(&result, "type ", |s| s.find([';', '\n']).map(|i| i + 1));
@@ -251,8 +251,8 @@ fn convert_to_cjs(source: &str, parse_result: &ModuleParseResult) -> BundleResul
         if export.is_default {
             // export default foo -> module.exports = foo
             let pattern = "export default ";
-            if let Some(_pos) = result.find(&pattern) {
-                result = result.replacen(&pattern, "module.exports = ", 1);
+            if let Some(_pos) = result.find(pattern) {
+                result = result.replacen(pattern, "module.exports = ", 1);
             }
         } else if !export.is_reexport {
             // export const foo = ... -> const foo = ...; exports.foo = foo;

@@ -9,9 +9,9 @@ pub struct ChildProcess;
 impl ChildProcess {
     pub fn exec(command: &str) -> DxResult<Output> {
         let output = if cfg!(target_os = "windows") {
-            Command::new("cmd").args(&["/C", command]).output()
+            Command::new("cmd").args(["/C", command]).output()
         } else {
-            Command::new("sh").args(&["-c", command]).output()
+            Command::new("sh").args(["-c", command]).output()
         };
 
         output.map_err(|e| DxError::RuntimeError(format!("exec failed: {}", e)))

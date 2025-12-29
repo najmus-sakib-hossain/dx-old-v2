@@ -41,6 +41,12 @@ pub struct FrameTimer {
     frame_start: f64,
 }
 
+impl Default for FrameTimer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl FrameTimer {
     pub fn new() -> Self {
         let window = window().expect("no window");
@@ -98,6 +104,12 @@ pub struct Task {
 pub struct TaskQueue {
     /// Tasks sorted by priority (Vec used as heap)
     tasks: Vec<Task>,
+}
+
+impl Default for TaskQueue {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TaskQueue {
@@ -159,6 +171,12 @@ pub struct Scheduler {
     task_queue: TaskQueue,
     frame_count: u64,
     is_running: bool,
+}
+
+impl Default for Scheduler {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Scheduler {

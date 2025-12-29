@@ -193,7 +193,7 @@ impl PackageAuditor {
         for (name, version) in deps {
             // Strip version prefix (^, ~, etc.)
             let clean_version = version
-                .trim_start_matches(|c| c == '^' || c == '~' || c == '>' || c == '<' || c == '=');
+                .trim_start_matches(['^', '~', '>', '<', '=']);
 
             let vulns = self.audit_package(name, clean_version);
             report.vulnerabilities.extend(vulns);

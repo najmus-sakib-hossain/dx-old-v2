@@ -113,9 +113,9 @@ async fn run_add(pack: &str, theme: &Theme) -> Result<()> {
         _ => (pack, "?", "custom"),
     };
 
-    let spinner = Spinner::dots(&format!("Downloading {}...", pack_info.0));
+    let spinner = Spinner::dots(format!("Downloading {}...", pack_info.0));
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    spinner.success(&format!("Downloaded {} icons", pack_info.1));
+    spinner.success(format!("Downloaded {} icons", pack_info.1));
 
     let spinner = Spinner::dots("Optimizing SVGs...");
     tokio::time::sleep(std::time::Duration::from_millis(80)).await;
@@ -150,9 +150,9 @@ async fn run_optimize(theme: &Theme) -> Result<()> {
     ];
 
     for (icon, before, after, reduction) in icons {
-        let spinner = Spinner::dots(&format!("Optimizing {}...", icon));
+        let spinner = Spinner::dots(format!("Optimizing {}...", icon));
         tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-        spinner.success(&format!("{} ({} → {}, {}% smaller)", icon, before, after, reduction));
+        spinner.success(format!("{} ({} → {}, {}% smaller)", icon, before, after, reduction));
     }
 
     eprintln!();
@@ -326,7 +326,7 @@ async fn run_types(output: &str, theme: &Theme) -> Result<()> {
 
     let spinner = Spinner::dots("Generating types...");
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Generated {}", output));
+    spinner.success(format!("Generated {}", output));
 
     eprintln!();
     eprintln!("  {} Generated types:", "│".bright_black());

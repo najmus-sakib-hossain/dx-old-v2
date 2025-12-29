@@ -414,6 +414,10 @@ impl TypeScriptAnalyzer {
 
     /// Type check: Verify that value_type is assignable to target_type
     pub fn is_assignable(&self, value_type: &Type, target_type: &Type) -> bool {
+        Self::is_assignable_impl(value_type, target_type)
+    }
+
+    fn is_assignable_impl(value_type: &Type, target_type: &Type) -> bool {
         match (value_type, target_type) {
             // Any is assignable to and from anything
             (Type::Any, _) | (_, Type::Any) => true,
@@ -422,7 +426,7 @@ impl TypeScriptAnalyzer {
             (Type::Primitive(a), Type::Primitive(b)) => a == b,
 
             // Array covariance
-            (Type::Array(a), Type::Array(b)) => self.is_assignable(a, b),
+            (Type::Array(a), Type::Array(b)) => Self::is_assignable_impl(a, b),
 
             // Union type handling - not yet supported in MIR
             // (removed for now)

@@ -62,7 +62,7 @@ impl EditorIntegration {
     pub fn detect_editor(&mut self) -> Option<EditorType> {
         // Check for VSCode via environment variables
         if std::env::var("VSCODE_PID").is_ok()
-            || std::env::var("TERM_PROGRAM").map_or(false, |t| t == "vscode")
+            || std::env::var("TERM_PROGRAM").is_ok_and(|t| t == "vscode")
         {
             self.vscode_extension_present = self.check_vscode_extension();
             return Some(EditorType::VSCode);

@@ -43,7 +43,7 @@ impl RegistryServer {
         println!("🚀 DXRP Registry Server listening on {}", self.addr);
         println!("📦 Package storage: {}", self.storage.path().display());
         println!("⚡ Ready to serve binary packages");
-        println!("");
+        println!();
 
         loop {
             let (socket, addr) = listener.accept().await?;

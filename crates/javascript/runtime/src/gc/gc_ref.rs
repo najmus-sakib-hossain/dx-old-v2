@@ -136,10 +136,7 @@ impl<T> GcRef<T> {
 impl<T> Clone for GcRef<T> {
     #[inline]
     fn clone(&self) -> Self {
-        Self {
-            ptr: self.ptr,
-            _marker: PhantomData,
-        }
+        *self
     }
 }
 
@@ -342,7 +339,7 @@ impl GcObject for GcArray {
                 unsafe {
                     // Calculate header pointer from data pointer
                     let header_ptr =
-                        (ptr.as_ptr() as *mut u8).sub(GcHeader::header_size()) as *mut GcHeader;
+                        ptr.as_ptr().sub(GcHeader::header_size()) as *mut GcHeader;
                     if let Some(header_nn) = NonNull::new(header_ptr) {
                         let gc_ref = GcRef::<()>::from_header_ptr(header_nn);
                         tracer(gc_ref);

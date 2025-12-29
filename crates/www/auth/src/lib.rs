@@ -99,7 +99,7 @@ impl BinaryToken {
 
     /// Encode to base64 for HTTP headers
     pub fn to_base64(&self) -> String {
-        BASE64.encode(&self.to_bytes())
+        BASE64.encode(self.to_bytes())
     }
 
     /// Decode from base64

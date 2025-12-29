@@ -137,7 +137,7 @@ pub fn best_available() -> &'static str {
 
     #[cfg(target_os = "windows")]
     {
-        return "iocp";
+        "iocp"
     }
 
     #[cfg(not(any(

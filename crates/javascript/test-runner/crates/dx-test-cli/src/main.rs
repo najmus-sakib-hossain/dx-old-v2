@@ -122,7 +122,7 @@ fn run_tests(
     let discovery_time = discovery_start.elapsed();
 
     // Phase 2: Filter tests
-    let all_tests: Vec<_> = layout.tests().iter().copied().collect();
+    let all_tests: Vec<_> = layout.tests().to_vec();
     let mut tests = all_tests.clone();
 
     if let Some(ref pattern) = pattern {

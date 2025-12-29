@@ -7,6 +7,12 @@ pub struct BatchConsole {
     pos: usize,
 }
 
+impl Default for BatchConsole {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BatchConsole {
     pub fn new() -> Self {
         Self {

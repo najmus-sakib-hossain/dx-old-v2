@@ -127,6 +127,11 @@ impl Token {
     pub fn len(&self) -> u32 {
         self.end - self.start
     }
+
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.start == self.end
+    }
 }
 
 /// Import statement data

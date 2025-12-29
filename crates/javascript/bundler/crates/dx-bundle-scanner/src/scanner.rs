@@ -176,11 +176,10 @@ impl<'a> SimdScanner<'a> {
                     let bit = m.trailing_zeros() as usize;
                     let pos = i + bit;
 
-                    if pos + 7 <= len && &self.source[pos..pos + 7] == b"export " {
-                        if !self.in_string_or_comment(pos) {
+                    if pos + 7 <= len && &self.source[pos..pos + 7] == b"export "
+                        && !self.in_string_or_comment(pos) {
                             positions.push(pos as u32);
                         }
-                    }
 
                     m &= m - 1;
                 }
@@ -235,11 +234,10 @@ impl<'a> SimdScanner<'a> {
                     if pos + 1 < len {
                         let next = self.source[pos + 1];
                         // JSX: < followed by letter (not < for comparison)
-                        if next.is_ascii_alphabetic() || next == b'/' || next == b'>' {
-                            if !self.in_string_or_comment(pos) {
+                        if (next.is_ascii_alphabetic() || next == b'/' || next == b'>')
+                            && !self.in_string_or_comment(pos) {
                                 positions.push(pos as u32);
                             }
-                        }
                     }
 
                     m &= m - 1;
@@ -253,11 +251,10 @@ impl<'a> SimdScanner<'a> {
         while i + 1 < len {
             if self.source[i] == b'<' {
                 let next = self.source[i + 1];
-                if next.is_ascii_alphabetic() || next == b'/' || next == b'>' {
-                    if !self.in_string_or_comment(i) {
+                if (next.is_ascii_alphabetic() || next == b'/' || next == b'>')
+                    && !self.in_string_or_comment(i) {
                         positions.push(i as u32);
                     }
-                }
             }
             i += 1;
         }
@@ -338,11 +335,10 @@ impl<'a> SimdScanner<'a> {
                     let bit = m.trailing_zeros() as usize;
                     let pos = i + bit;
 
-                    if pos + 10 <= len && &self.source[pos..pos + 10] == b"interface " {
-                        if !self.in_string_or_comment(pos) {
+                    if pos + 10 <= len && &self.source[pos..pos + 10] == b"interface "
+                        && !self.in_string_or_comment(pos) {
                             patterns.push((pos as u32, TypeScriptPattern::Interface));
                         }
-                    }
 
                     m &= m - 1;
                 }
@@ -360,11 +356,10 @@ impl<'a> SimdScanner<'a> {
 
                     if pos + 5 <= len && &self.source[pos..pos + 5] == b"type " {
                         // Check it's not "typeof"
-                        if pos == 0 || !self.source[pos - 1].is_ascii_alphanumeric() {
-                            if !self.in_string_or_comment(pos) {
+                        if (pos == 0 || !self.source[pos - 1].is_ascii_alphanumeric())
+                            && !self.in_string_or_comment(pos) {
                                 patterns.push((pos as u32, TypeScriptPattern::TypeAlias));
                             }
-                        }
                     }
 
                     m &= m - 1;
@@ -564,19 +559,17 @@ impl<'a> SimdScanner<'a> {
                 if slice[i] == string_char {
                     in_string = false;
                 }
-            } else {
-                if slice[i] == b'"' || slice[i] == b'\'' || slice[i] == b'`' {
-                    in_string = true;
-                    string_char = slice[i];
-                } else if i + 1 < slice.len() && slice[i] == b'/' {
-                    if slice[i + 1] == b'*' {
-                        in_comment = true;
-                        i += 2;
-                        continue;
-                    } else if slice[i + 1] == b'/' {
-                        // Line comment - if we're still scanning, this line ends before pos
-                        return false;
-                    }
+            } else if slice[i] == b'"' || slice[i] == b'\'' || slice[i] == b'`' {
+                in_string = true;
+                string_char = slice[i];
+            } else if i + 1 < slice.len() && slice[i] == b'/' {
+                if slice[i + 1] == b'*' {
+                    in_comment = true;
+                    i += 2;
+                    continue;
+                } else if slice[i + 1] == b'/' {
+                    // Line comment - if we're still scanning, this line ends before pos
+                    return false;
                 }
             }
             i += 1;

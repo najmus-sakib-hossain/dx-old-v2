@@ -250,7 +250,7 @@ fn lz4_decompress(input: &[u8], expected_size: usize) -> Result<Vec<u8>> {
             let byte = input[i + 1];
             i += 2;
 
-            output.extend(std::iter::repeat(byte).take(run_len));
+            output.extend(std::iter::repeat_n(byte, run_len));
         } else {
             // Literal sequence
             let lit_len = marker as usize;

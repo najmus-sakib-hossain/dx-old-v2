@@ -722,7 +722,7 @@ async fn run_run(args: RunArgs, theme: &Theme) -> Result<()> {
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     spinner.success("Loaded dx.toml");
 
-    let spinner = Spinner::dots(&format!("Running '{}'...", script));
+    let spinner = Spinner::dots(format!("Running '{}'...", script));
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     spinner.success("Script started");
 

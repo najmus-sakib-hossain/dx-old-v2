@@ -126,11 +126,10 @@ pub fn find_typescript_scalar(source: &[u8], patterns: &mut Vec<(u32, TypeScript
 
     // Find type declarations
     for i in 0..len.saturating_sub(4) {
-        if &source[i..i + 5] == b"type " {
-            if i == 0 || !source[i - 1].is_ascii_alphanumeric() {
+        if &source[i..i + 5] == b"type "
+            && (i == 0 || !source[i - 1].is_ascii_alphanumeric()) {
                 patterns.push((i as u32, TypeScriptPattern::TypeAlias));
             }
-        }
     }
 
     // Find type annotations

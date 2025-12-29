@@ -57,11 +57,14 @@ impl DateTime {
         )
     }
 
-    pub fn to_string(&self) -> String {
-        self.to_iso_string()
-    }
     pub fn value_of(&self) -> i64 {
         self.timestamp
+    }
+}
+
+impl std::fmt::Display for DateTime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.to_iso_string())
     }
 }
 

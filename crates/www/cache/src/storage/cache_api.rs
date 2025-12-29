@@ -14,7 +14,7 @@ pub async fn open_cache(cache_name: &str) -> Result<Cache, JsValue> {
     let promise = caches.open(cache_name);
     let result = JsFuture::from(promise).await?;
 
-    Ok(result.dyn_into()?)
+    result.dyn_into()
 }
 
 /// Store response in cache

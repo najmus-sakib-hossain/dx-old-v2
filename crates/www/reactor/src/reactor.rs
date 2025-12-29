@@ -7,21 +7,19 @@ use std::sync::Arc;
 
 /// Worker thread strategy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default)]
 pub enum WorkerStrategy {
     /// One worker thread per CPU core (default).
+    #[default]
     ThreadPerCore,
     /// Fixed number of worker threads.
     Fixed(usize),
 }
 
-impl Default for WorkerStrategy {
-    fn default() -> Self {
-        Self::ThreadPerCore
-    }
-}
 
 /// I/O backend selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default)]
 pub enum IoBackend {
     /// io_uring (Linux 5.1+).
     IoUring,
@@ -32,14 +30,10 @@ pub enum IoBackend {
     /// IOCP (Windows).
     Iocp,
     /// Automatically select the best backend.
+    #[default]
     Auto,
 }
 
-impl Default for IoBackend {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
 
 /// Builder for DxReactor.
 pub struct ReactorBuilder {

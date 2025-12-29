@@ -99,11 +99,11 @@ impl Reactor for TokioReactor {
                 },
                 Config::default(),
             )
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            .map_err(|e| io::Error::other(e))?;
 
             watcher
                 .watch(&path, RecursiveMode::Recursive)
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                .map_err(|e| io::Error::other(e))?;
 
             // Keep watcher alive by leaking it (in production, you'd manage this differently)
             std::mem::forget(watcher);

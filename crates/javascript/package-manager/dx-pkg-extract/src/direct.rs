@@ -205,11 +205,11 @@ impl DirectExtractor {
     pub fn extract_with_hardlinks(cache_path: &Path, dest: &Path) -> io::Result<()> {
         // Walk cache directory and create hardlinks
         for entry in walkdir::WalkDir::new(cache_path) {
-            let entry = entry.map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+            let entry = entry.map_err(io::Error::other)?;
             let relative = entry
                 .path()
                 .strip_prefix(cache_path)
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                .map_err(io::Error::other)?;
 
             if relative.as_os_str().is_empty() {
                 continue;

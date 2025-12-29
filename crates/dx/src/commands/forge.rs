@@ -362,9 +362,9 @@ async fn run_install(tool: &str, theme: &Theme) -> Result<()> {
     theme.print_section(&format!("dx-forge: Installing {}", tool));
     eprintln!();
 
-    let spinner = Spinner::dots(&format!("Resolving {}...", tool));
+    let spinner = Spinner::dots(format!("Resolving {}...", tool));
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    spinner.success(&format!("Found {} v0.1.0", tool));
+    spinner.success(format!("Found {} v0.1.0", tool));
 
     let spinner = Spinner::dots("Checking compatibility...");
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
@@ -392,14 +392,14 @@ async fn run_update(all: bool, tool: Option<String>, theme: &Theme) -> Result<()
         let tools = ["dx-core", "dx-style", "dx-client", "dx-server", "dx-binary"];
 
         for t in tools {
-            let spinner = Spinner::dots(&format!("Checking {}...", t));
+            let spinner = Spinner::dots(format!("Checking {}...", t));
             tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-            spinner.success(&format!("{} is up to date (v0.1.0)", t));
+            spinner.success(format!("{} is up to date (v0.1.0)", t));
         }
     } else if let Some(ref t) = tool {
-        let spinner = Spinner::dots(&format!("Updating {}...", t));
+        let spinner = Spinner::dots(format!("Updating {}...", t));
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        spinner.success(&format!("{} updated to v0.1.0", t));
+        spinner.success(format!("{} updated to v0.1.0", t));
     }
 
     theme.print_success("All tools are up to date");
@@ -425,13 +425,13 @@ async fn run_check(fix: bool, theme: &Theme) -> Result<()> {
     ];
 
     for (check, passed, issue) in checks {
-        let spinner = Spinner::dots(&format!("Checking {}...", check));
+        let spinner = Spinner::dots(format!("Checking {}...", check));
         tokio::time::sleep(std::time::Duration::from_millis(40)).await;
 
         if passed {
             spinner.success(check);
         } else {
-            spinner.warn(&format!("{} - warning", check));
+            spinner.warn(format!("{} - warning", check));
             if let Some(msg) = issue {
                 eprintln!("      {} {}", "└".bright_black(), msg.yellow());
             }
@@ -510,15 +510,15 @@ async fn run_build(
     ];
 
     for (tool, step, delay) in steps {
-        let spinner = Spinner::dots(&format!("[{}] {}", tool.cyan(), step));
+        let spinner = Spinner::dots(format!("[{}] {}", tool.cyan(), step));
         tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-        spinner.success(&format!("[{}] {}", tool, step));
+        spinner.success(format!("[{}] {}", tool, step));
     }
 
     if let Some(ref t) = target {
-        let spinner = Spinner::dots(&format!("Adapting for {}...", t));
+        let spinner = Spinner::dots(format!("Adapting for {}...", t));
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        spinner.success(&format!("Configured for {} deployment", t));
+        spinner.success(format!("Configured for {} deployment", t));
     }
 
     let duration = start.elapsed().as_millis();

@@ -96,7 +96,7 @@ pub fn create_block_patch(old: &[u8], new: &[u8]) -> Vec<u8> {
     // Header: New length (4 bytes)
     patch.extend_from_slice(&(new.len() as u32).to_le_bytes());
 
-    let block_count = (new.len() + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    let block_count = new.len().div_ceil(BLOCK_SIZE);
 
     for i in 0..block_count {
         let start = i * BLOCK_SIZE;
@@ -177,11 +177,10 @@ impl VersionStore {
         let hash = hash_binary(&data);
 
         // Evict oldest if at capacity (simple FIFO for now)
-        if self.versions.len() >= self.max_versions {
-            if let Some(oldest_key) = self.versions.keys().next().cloned() {
+        if self.versions.len() >= self.max_versions
+            && let Some(oldest_key) = self.versions.keys().next().cloned() {
                 self.versions.remove(&oldest_key);
             }
-        }
 
         self.versions.insert(hash.clone(), data);
         hash

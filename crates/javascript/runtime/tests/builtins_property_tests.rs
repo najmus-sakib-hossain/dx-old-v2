@@ -228,7 +228,7 @@ proptest! {
         let value = Value::Number(n as f64);
 
         // Stringify then parse
-        let json_str = stringify(&[value.clone()]);
+        let json_str = stringify(std::slice::from_ref(&value));
 
         if let Value::String(s) = json_str {
             let parsed = parse(&[Value::String(s)]);
@@ -734,17 +734,18 @@ proptest! {
 #[test]
 fn test_do_while_executes_at_least_once() {
     // Simulate a do-while loop: do { executed = true } while (false)
-    let executed;
+    let mut executed;
     let mut iterations = 0;
+    let mut condition = true; // Will be set to false after first iteration
 
     // do-while always executes at least once
-    loop {
+    while {
         executed = true;
         iterations += 1;
-
-        // Condition: always false (simulating do { } while (false))
-        break;
-    }
+        let should_continue = condition;
+        condition = false; // Simulating do { } while (false)
+        should_continue && iterations < 1
+    } {}
 
     // Property: Body should execute at least once
     assert!(executed, "do-while should execute at least once");
@@ -1016,8 +1017,6 @@ proptest! {
         // Simulate try-catch-finally control flow
         // Property: Finally should be reachable in all scenarios
 
-        let finally_executed;
-
         // Simulate: try { if (exception_thrown) throw; } catch { } finally { finally_executed = true; }
 
         // Try block
@@ -1031,7 +1030,7 @@ proptest! {
         // Normal completion - fall through to finally
 
         // Finally always executes
-        finally_executed = true;
+        let finally_executed = true;
 
         // Property: Finally should always execute
         prop_assert!(finally_executed, "Finally should always execute");
@@ -1755,10 +1754,8 @@ mod optimization_tests {
             // Find the instruction that defines this local
             for instr in &block.instructions {
                 match instr {
-                    TypedInstruction::Const { dest, value } if dest == local_id => {
-                        if let Constant::F64(v) = value {
-                            return Some(*v);
-                        }
+                    TypedInstruction::Const { dest, value: Constant::F64(v) } if dest == local_id => {
+                        return Some(*v);
                     }
                     TypedInstruction::BinOp {
                         dest,

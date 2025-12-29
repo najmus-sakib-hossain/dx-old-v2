@@ -34,6 +34,12 @@ pub struct ResolvedGraph {
     lookup: HashMap<String, ResolvedPackage>,
 }
 
+impl Default for ResolvedGraph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ResolvedGraph {
     pub fn new() -> Self {
         Self {
@@ -222,12 +228,12 @@ impl LocalResolver {
                     || part.starts_with('<')
                 {
                     // Operator is attached to version
-                    let (op, version) = if part.starts_with(">=") {
-                        (">=", &part[2..])
-                    } else if part.starts_with("<=") {
-                        ("<=", &part[2..])
-                    } else if part.starts_with('>') {
-                        (">", &part[1..])
+                    let (op, version) = if let Some(stripped) = part.strip_prefix(">=") {
+                        (">=", stripped)
+                    } else if let Some(stripped) = part.strip_prefix("<=") {
+                        ("<=", stripped)
+                    } else if let Some(stripped) = part.strip_prefix('>') {
+                        (">", stripped)
                     } else {
                         ("<", &part[1..])
                     };

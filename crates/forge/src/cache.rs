@@ -274,7 +274,7 @@ pub struct CombinedStats {
 
 /// Global cache manager instance
 static GLOBAL_CACHE: once_cell::sync::Lazy<CacheManager> =
-    once_cell::sync::Lazy::new(|| CacheManager::new());
+    once_cell::sync::Lazy::new(CacheManager::new);
 
 /// Get the global cache manager
 pub fn global_cache() -> &'static CacheManager {

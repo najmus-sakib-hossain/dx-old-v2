@@ -9,7 +9,6 @@
 //! - Performance profiling
 
 use serde::{Deserialize, Serialize};
-use serde_json;
 
 /// Debug message
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -151,9 +151,9 @@ async fn run_convert(theme: &Theme) -> Result<()> {
     ];
 
     for (input, output, input_size, output_size) in fonts {
-        let spinner = Spinner::dots(&format!("Converting {}...", input));
+        let spinner = Spinner::dots(format!("Converting {}...", input));
         tokio::time::sleep(std::time::Duration::from_millis(80)).await;
-        spinner.success(&format!("{} → {} ({} → {})", input, output, input_size, output_size));
+        spinner.success(format!("{} → {} ({} → {})", input, output, input_size, output_size));
     }
 
     eprintln!();
@@ -288,9 +288,9 @@ async fn run_optimize(theme: &Theme) -> Result<()> {
     ];
 
     for (font, reduction) in fonts {
-        let spinner = Spinner::dots(&format!("Optimizing {}...", font));
+        let spinner = Spinner::dots(format!("Optimizing {}...", font));
         tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-        spinner.success(&format!("{} - {} smaller", font, reduction));
+        spinner.success(format!("{} - {} smaller", font, reduction));
     }
 
     let spinner = Spinner::dots("Generating CSS...");

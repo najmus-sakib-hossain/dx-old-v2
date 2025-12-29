@@ -290,77 +290,77 @@ impl<'a> QuantumReader<'a> {
     /// # Safety
     /// Caller must ensure `OFFSET < data.len()`
     #[inline(always)]
-    pub unsafe fn read_u8_unchecked<const OFFSET: usize>(&self) -> u8 {
+    pub unsafe fn read_u8_unchecked<const OFFSET: usize>(&self) -> u8 { unsafe {
         *self.data.get_unchecked(OFFSET)
-    }
+    }}
 
     /// Read u16 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 1 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_u16_unchecked<const OFFSET: usize>(&self) -> u16 {
+    pub unsafe fn read_u16_unchecked<const OFFSET: usize>(&self) -> u16 { unsafe {
         let ptr = self.data.as_ptr().add(OFFSET) as *const u16;
         ptr.read_unaligned()
-    }
+    }}
 
     /// Read u32 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 3 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_u32_unchecked<const OFFSET: usize>(&self) -> u32 {
+    pub unsafe fn read_u32_unchecked<const OFFSET: usize>(&self) -> u32 { unsafe {
         let ptr = self.data.as_ptr().add(OFFSET) as *const u32;
         u32::from_le(ptr.read_unaligned())
-    }
+    }}
 
     /// Read u64 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_u64_unchecked<const OFFSET: usize>(&self) -> u64 {
+    pub unsafe fn read_u64_unchecked<const OFFSET: usize>(&self) -> u64 { unsafe {
         let ptr = self.data.as_ptr().add(OFFSET) as *const u64;
         u64::from_le(ptr.read_unaligned())
-    }
+    }}
 
     /// Read i64 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_i64_unchecked<const OFFSET: usize>(&self) -> i64 {
+    pub unsafe fn read_i64_unchecked<const OFFSET: usize>(&self) -> i64 { unsafe {
         self.read_u64_unchecked::<OFFSET>() as i64
-    }
+    }}
 
     /// Read f32 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 3 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_f32_unchecked<const OFFSET: usize>(&self) -> f32 {
+    pub unsafe fn read_f32_unchecked<const OFFSET: usize>(&self) -> f32 { unsafe {
         let bits = self.read_u32_unchecked::<OFFSET>();
         f32::from_bits(bits)
-    }
+    }}
 
     /// Read f64 at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET + 7 < data.len()`
     #[inline(always)]
-    pub unsafe fn read_f64_unchecked<const OFFSET: usize>(&self) -> f64 {
+    pub unsafe fn read_f64_unchecked<const OFFSET: usize>(&self) -> f64 { unsafe {
         let bits = self.read_u64_unchecked::<OFFSET>();
         f64::from_bits(bits)
-    }
+    }}
 
     /// Read bool at compile-time offset (no bounds check)
     ///
     /// # Safety
     /// Caller must ensure `OFFSET < data.len()`
     #[inline(always)]
-    pub unsafe fn read_bool_unchecked<const OFFSET: usize>(&self) -> bool {
+    pub unsafe fn read_bool_unchecked<const OFFSET: usize>(&self) -> bool { unsafe {
         *self.data.get_unchecked(OFFSET) != 0
-    }
+    }}
 }
 
 /// Zero-copy quantum writer with compile-time offsets

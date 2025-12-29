@@ -689,7 +689,7 @@ impl HumanSerializer {
                 output.push('┴');
             }
         }
-        output.push_str("┘");
+        output.push('┘');
 
         output
     }
@@ -705,7 +705,7 @@ impl HumanSerializer {
         output.push_str(" |\n");
 
         // Separator
-        output.push_str("|");
+        output.push('|');
         for _ in &table.schema {
             output.push_str("---|");
         }

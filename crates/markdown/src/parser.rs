@@ -204,8 +204,8 @@ impl<'a> DxmParser<'a> {
     /// Try to parse a header level marker (1| to 6|).
     fn try_parse_header_level(&mut self) -> Option<u8> {
         let start = self.pos;
-        if let Some(b) = self.peek() {
-            if b >= b'1' && b <= b'6' {
+        if let Some(b) = self.peek()
+            && (b'1'..=b'6').contains(&b) {
                 let level = b - b'0';
                 self.advance();
                 if self.peek() == Some(b'|') {
@@ -213,7 +213,6 @@ impl<'a> DxmParser<'a> {
                     return Some(level);
                 }
             }
-        }
         self.pos = start;
         None
     }
@@ -352,7 +351,7 @@ impl<'a> DxmParser<'a> {
         self.advance();
 
         // Read language (until newline or whitespace)
-        let language = self.read_until_any(&[b'\n', b' ', b'\t']);
+        let language = self.read_until_any(b"\n \t");
         let language = if language.is_empty() {
             None
         } else {
@@ -470,8 +469,8 @@ impl<'a> DxmParser<'a> {
 
         // Header check: N| where N is 1-6
         // But we need to distinguish from table rows which have multiple |
-        if b >= b'1' && b <= b'6' {
-            if self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
+        if (b'1'..=b'6').contains(&b)
+            && self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
                 // Look ahead to see if there's another | on this line (table row)
                 // or if it's just N|content (header)
                 let mut i = self.pos + 2;
@@ -485,7 +484,6 @@ impl<'a> DxmParser<'a> {
                 // No more | found, this is a header
                 return true;
             }
-        }
 
         // Other block markers
         matches!(b, b'#' | b'@' | b'-')
@@ -500,11 +498,10 @@ impl<'a> DxmParser<'a> {
         let b = self.peek().unwrap_or(0);
 
         // Header
-        if b >= b'1' && b <= b'6' {
-            if self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
+        if (b'1'..=b'6').contains(&b)
+            && self.pos + 1 < self.input.len() && self.input[self.pos + 1] == b'|' {
                 return true;
             }
-        }
 
         // Other block markers (including * for unordered lists)
         matches!(b, b'#' | b'@' | b'-' | b'*')
@@ -724,11 +721,10 @@ impl<'a> DxmParser<'a> {
     fn read_until_any(&mut self, delimiters: &[u8]) -> String {
         let start = self.pos;
         while !self.is_eof() {
-            if let Some(b) = self.peek() {
-                if delimiters.contains(&b) {
+            if let Some(b) = self.peek()
+                && delimiters.contains(&b) {
                     break;
                 }
-            }
             self.advance();
         }
         String::from_utf8_lossy(&self.input[start..self.pos]).to_string()

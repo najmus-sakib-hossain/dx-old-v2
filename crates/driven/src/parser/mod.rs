@@ -148,11 +148,7 @@ pub(crate) fn extract_bullet_points(content: &str) -> Vec<String> {
                 Some(rest.to_string())
             } else if let Some(rest) = trimmed.strip_prefix("* ") {
                 Some(rest.to_string())
-            } else if let Some(rest) = trimmed.strip_prefix("• ") {
-                Some(rest.to_string())
-            } else {
-                None
-            }
+            } else { trimmed.strip_prefix("• ").map(|rest| rest.to_string()) }
         })
         .collect()
 }

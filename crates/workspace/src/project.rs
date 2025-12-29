@@ -45,37 +45,29 @@ impl ProjectDetector {
     fn detect_name(&self) -> String {
         // Try Cargo.toml first
         let cargo_toml = self.root.join("Cargo.toml");
-        if cargo_toml.exists() {
-            if let Ok(content) = std::fs::read_to_string(&cargo_toml) {
-                if let Ok(parsed) = content.parse::<toml::Table>() {
-                    if let Some(package) = parsed.get("package").and_then(|p| p.as_table()) {
-                        if let Some(name) = package.get("name").and_then(|n| n.as_str()) {
+        if cargo_toml.exists()
+            && let Ok(content) = std::fs::read_to_string(&cargo_toml)
+                && let Ok(parsed) = content.parse::<toml::Table>() {
+                    if let Some(package) = parsed.get("package").and_then(|p| p.as_table())
+                        && let Some(name) = package.get("name").and_then(|n| n.as_str()) {
                             return name.to_string();
                         }
-                    }
                     // Check workspace name
-                    if let Some(workspace) = parsed.get("workspace").and_then(|w| w.as_table()) {
-                        if let Some(package) = workspace.get("package").and_then(|p| p.as_table()) {
-                            if let Some(name) = package.get("name").and_then(|n| n.as_str()) {
+                    if let Some(workspace) = parsed.get("workspace").and_then(|w| w.as_table())
+                        && let Some(package) = workspace.get("package").and_then(|p| p.as_table())
+                            && let Some(name) = package.get("name").and_then(|n| n.as_str()) {
                                 return name.to_string();
                             }
-                        }
-                    }
                 }
-            }
-        }
 
         // Try package.json
         let package_json = self.root.join("package.json");
-        if package_json.exists() {
-            if let Ok(content) = std::fs::read_to_string(&package_json) {
-                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&content) {
-                    if let Some(name) = parsed.get("name").and_then(|n| n.as_str()) {
+        if package_json.exists()
+            && let Ok(content) = std::fs::read_to_string(&package_json)
+                && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&content)
+                    && let Some(name) = parsed.get("name").and_then(|n| n.as_str()) {
                         return name.to_string();
                     }
-                }
-            }
-        }
 
         // Fall back to directory name
         self.root

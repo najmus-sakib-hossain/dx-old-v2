@@ -147,7 +147,7 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     }
                     let id = data[offset] as u32;
                     offset += 1;
-                    let len = read_u16(&data, offset) as usize;
+                    let len = read_u16(data, offset) as usize;
                     offset += 2;
 
                     if offset + len > data.len() {
@@ -164,9 +164,9 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     if offset + 4 >= data.len() {
                         break;
                     }
-                    let node_id = read_u16(&data, offset) as u32;
+                    let node_id = read_u16(data, offset) as u32;
                     offset += 2;
-                    let text_len = read_u16(&data, offset) as usize;
+                    let text_len = read_u16(data, offset) as usize;
                     offset += 2;
 
                     if offset + text_len > data.len() {
@@ -182,9 +182,9 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     if offset + 6 >= data.len() {
                         break;
                     }
-                    let node_id = read_u16(&data, offset) as u32;
+                    let node_id = read_u16(data, offset) as u32;
                     offset += 2;
-                    let key_len = read_u16(&data, offset) as usize;
+                    let key_len = read_u16(data, offset) as usize;
                     offset += 2;
 
                     if offset + key_len >= data.len() {
@@ -193,7 +193,7 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     let key = &data[offset..offset + key_len];
                     offset += key_len;
 
-                    let val_len = read_u16(&data, offset) as usize;
+                    let val_len = read_u16(data, offset) as usize;
                     offset += 2;
 
                     if offset + val_len > data.len() {
@@ -215,9 +215,9 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     if offset + 5 >= data.len() {
                         break;
                     }
-                    let node_id = read_u16(&data, offset) as u32;
+                    let node_id = read_u16(data, offset) as u32;
                     offset += 2;
-                    let class_len = read_u16(&data, offset) as usize;
+                    let class_len = read_u16(data, offset) as usize;
                     offset += 2;
 
                     if offset + class_len >= data.len() {
@@ -236,7 +236,7 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     if offset + 2 > data.len() {
                         break;
                     }
-                    let node_id = read_u16(&data, offset) as u32;
+                    let node_id = read_u16(data, offset) as u32;
                     offset += 2;
 
                     host_remove(node_id);
@@ -246,11 +246,11 @@ unsafe fn process_htip_stream(data: &[u8]) -> u32 {
                     if offset + 5 > data.len() {
                         break;
                     }
-                    let node_id = read_u16(&data, offset) as u32;
+                    let node_id = read_u16(data, offset) as u32;
                     offset += 2;
                     let event_type = data[offset] as u32;
                     offset += 1;
-                    let handler_id = read_u16(&data, offset) as u32;
+                    let handler_id = read_u16(data, offset) as u32;
                     offset += 2;
 
                     host_listen(node_id, event_type, handler_id);

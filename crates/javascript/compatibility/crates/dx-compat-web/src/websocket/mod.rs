@@ -84,10 +84,10 @@ impl From<tungstenite::Message> for Message {
 impl From<Message> for tungstenite::Message {
     fn from(msg: Message) -> Self {
         match msg {
-            Message::Text(s) => tungstenite::Message::Text(s.into()),
-            Message::Binary(b) => tungstenite::Message::Binary(b.into()),
-            Message::Ping(b) => tungstenite::Message::Ping(b.into()),
-            Message::Pong(b) => tungstenite::Message::Pong(b.into()),
+            Message::Text(s) => tungstenite::Message::Text(s),
+            Message::Binary(b) => tungstenite::Message::Binary(b),
+            Message::Ping(b) => tungstenite::Message::Ping(b),
+            Message::Pong(b) => tungstenite::Message::Pong(b),
             Message::Close(frame) => {
                 tungstenite::Message::Close(frame.map(|f| tungstenite::protocol::CloseFrame {
                     code: tungstenite::protocol::frame::coding::CloseCode::from(f.code),

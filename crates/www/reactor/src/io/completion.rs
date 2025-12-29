@@ -5,6 +5,7 @@
 /// This structure represents the result of an asynchronous I/O operation,
 /// providing a consistent interface regardless of the underlying platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default)]
 pub struct Completion {
     /// User-provided identifier for this operation.
     /// This is the same value passed when the operation was submitted.
@@ -63,12 +64,3 @@ impl Completion {
     }
 }
 
-impl Default for Completion {
-    fn default() -> Self {
-        Self {
-            user_data: 0,
-            result: 0,
-            flags: 0,
-        }
-    }
-}

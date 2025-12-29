@@ -23,6 +23,8 @@ use std::ptr::NonNull;
 /// Tag bits for different value types (stored in high 16 bits)
 /// We use the NEGATIVE NaN space (sign bit = 1) to avoid conflicts with regular NaN
 const TAG_MASK: u64 = 0xFFFF_0000_0000_0000;
+/// Mask for heap object subtypes (includes subtype bits in bits 48-63)
+const SUBTYPE_MASK: u64 = 0xFFFF_FFFF_0000_0000;
 const TAG_POINTER: u64 = 0xFFF8_0000_0000_0000;
 const TAG_STRING: u64 = 0xFFF8_0000_0000_0000; // Strings are pointers
 const TAG_OBJECT: u64 = 0xFFF8_0001_0000_0000; // Objects are pointers with subtype
@@ -174,25 +176,27 @@ impl TaggedValue {
     /// Check if this is a string
     #[inline]
     pub fn is_string(&self) -> bool {
-        (self.0 & TAG_MASK) == TAG_STRING
+        // Strings have TAG_POINTER (0xFFF8) in high 16 bits and zero subtype bits
+        // Use SUBTYPE_MASK to check both the tag and subtype are exactly TAG_STRING
+        (self.0 & SUBTYPE_MASK) == TAG_STRING
     }
 
     /// Check if this is an object (not array, not function)
     #[inline]
     pub fn is_object(&self) -> bool {
-        (self.0 & TAG_MASK) == TAG_OBJECT
+        (self.0 & SUBTYPE_MASK) == TAG_OBJECT
     }
 
     /// Check if this is an array
     #[inline]
     pub fn is_array(&self) -> bool {
-        (self.0 & TAG_MASK) == TAG_ARRAY
+        (self.0 & SUBTYPE_MASK) == TAG_ARRAY
     }
 
     /// Check if this is a function
     #[inline]
     pub fn is_function(&self) -> bool {
-        (self.0 & TAG_MASK) == TAG_FUNCTION
+        (self.0 & SUBTYPE_MASK) == TAG_FUNCTION
     }
 
     /// Check if this is a boolean
@@ -234,8 +238,9 @@ impl TaggedValue {
     /// Check if this is a pointer to a heap object
     #[inline]
     pub fn is_heap_object(&self) -> bool {
+        // Check if it's any of the heap object types (string, object, array, function, bigint)
         let tag = self.0 & TAG_MASK;
-        tag >= TAG_POINTER && tag <= TAG_FUNCTION
+        tag == TAG_POINTER || tag == TAG_BIGINT
     }
 
     /// Check if this is a primitive value (not a heap object)
@@ -294,7 +299,14 @@ impl TaggedValue {
     #[inline]
     pub fn as_ptr(&self) -> Option<*const u8> {
         if self.is_heap_object() {
-            Some((self.0 & PAYLOAD_MASK) as *const u8)
+            // For objects, arrays, and functions, the subtype bits occupy bits 32-47,
+            // so we only extract bits 0-31 as the pointer
+            if self.is_object() || self.is_array() || self.is_function() {
+                Some((self.0 & 0x0000_0000_FFFF_FFFF) as *const u8)
+            } else {
+                // For strings and other heap objects, use full 48-bit payload
+                Some((self.0 & PAYLOAD_MASK) as *const u8)
+            }
         } else {
             None
         }
@@ -329,7 +341,7 @@ impl TaggedValue {
         }
         if self.is_integer() {
             // Safety: is_integer() guarantees as_i32() returns Some
-            return self.as_i32().map_or(false, |i| i != 0);
+            return self.as_i32().is_some_and(|i| i != 0);
         }
         // Strings: would need to check length, but we don't have access here
         // For now, assume non-null pointer means truthy
@@ -622,10 +634,10 @@ mod tests {
 
     #[test]
     fn test_f64_values() {
-        let v = TaggedValue::from_f64(3.14);
+        let v = TaggedValue::from_f64(1.234);
         assert!(v.is_number());
         assert!(!v.is_integer());
-        assert_eq!(v.as_f64(), Some(3.14));
+        assert_eq!(v.as_f64(), Some(1.234));
         assert_eq!(v.type_of(), "number");
     }
 
@@ -711,7 +723,7 @@ mod tests {
     fn test_strict_equality() {
         // Same values
         assert!(TaggedValue::from_i32(42).strict_equals(&TaggedValue::from_i32(42)));
-        assert!(TaggedValue::from_f64(3.14).strict_equals(&TaggedValue::from_f64(3.14)));
+        assert!(TaggedValue::from_f64(1.234).strict_equals(&TaggedValue::from_f64(1.234)));
         assert!(TaggedValue::null().strict_equals(&TaggedValue::null()));
         assert!(TaggedValue::undefined().strict_equals(&TaggedValue::undefined()));
 
@@ -753,7 +765,7 @@ mod tests {
         assert_eq!(format!("{}", TaggedValue::from_i32(42)), "42");
 
         // Floats with decimals
-        assert_eq!(format!("{}", TaggedValue::from_f64(3.14)), "3.14");
+        assert_eq!(format!("{}", TaggedValue::from_f64(1.234)), "1.234");
 
         // Special values
         assert_eq!(format!("{}", TaggedValue::from_f64(f64::NAN)), "NaN");

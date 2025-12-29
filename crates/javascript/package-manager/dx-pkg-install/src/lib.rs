@@ -334,7 +334,7 @@ impl Installer {
             let hash = self.compute_hash(pkg);
             builder.add_package(
                 pkg.name.clone(),
-                pkg.version.clone(),
+                pkg.version,
                 hash,
                 vec![], // dependencies
                 format!("https://registry.dx.dev/{}", pkg.name),

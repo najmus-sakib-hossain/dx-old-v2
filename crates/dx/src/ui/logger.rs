@@ -235,14 +235,13 @@ impl StructuredLogger {
     ///
     /// Requirement 10.3: Error logging to file
     fn log_to_file(&self, level: LogLevel, message: &str, duration: Option<Duration>) {
-        if let Some(ref file_mutex) = self.file_output {
-            if let Ok(mut file) = file_mutex.lock() {
+        if let Some(ref file_mutex) = self.file_output
+            && let Ok(mut file) = file_mutex.lock() {
                 let timestamp = Utc::now().format("%Y-%m-%d %H:%M:%S%.3f");
                 let timing =
                     duration.map(|d| format!(" ({}ms)", d.as_millis())).unwrap_or_default();
                 let _ = writeln!(file, "[{}] [{}] {}{}", timestamp, level, message, timing);
             }
-        }
 
         // Check if rotation is needed
         self.rotate_if_needed();
@@ -252,13 +251,11 @@ impl StructuredLogger {
     ///
     /// Requirement 10.7: Log rotation
     fn rotate_if_needed(&self) {
-        if let Some(ref log_path) = self.log_path {
-            if let Ok(metadata) = std::fs::metadata(log_path) {
-                if metadata.len() > MAX_LOG_SIZE {
+        if let Some(ref log_path) = self.log_path
+            && let Ok(metadata) = std::fs::metadata(log_path)
+                && metadata.len() > MAX_LOG_SIZE {
                     self.rotate_logs(log_path);
                 }
-            }
-        }
     }
 
     /// Perform log rotation
@@ -281,13 +278,11 @@ impl StructuredLogger {
         let _ = std::fs::rename(log_path, &rotated);
 
         // Create new log file
-        if let Some(ref file_mutex) = self.file_output {
-            if let Ok(mut guard) = file_mutex.lock() {
-                if let Ok(new_file) = OpenOptions::new().create(true).append(true).open(log_path) {
+        if let Some(ref file_mutex) = self.file_output
+            && let Ok(mut guard) = file_mutex.lock()
+                && let Ok(new_file) = OpenOptions::new().create(true).append(true).open(log_path) {
                     *guard = new_file;
                 }
-            }
-        }
     }
 
     /// Check if verbose mode is enabled

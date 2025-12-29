@@ -85,7 +85,7 @@ impl GhostDetector {
     pub fn scan(&self) -> Result<GhostReport, ScanError> {
         let mut report = GhostReport::default();
 
-        for (&package_idx, _path) in &self.package_paths {
+        for &package_idx in self.package_paths.keys() {
             let ghosts = self.scan_package(package_idx)?;
             report.ghosts.extend(ghosts);
         }
