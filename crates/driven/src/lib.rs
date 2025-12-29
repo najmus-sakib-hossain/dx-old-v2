@@ -63,6 +63,7 @@ pub mod dcp;
 pub mod dx_integration;
 pub mod emitter;
 pub mod format;
+pub mod hooks;
 pub mod parser;
 pub mod sync;
 pub mod templates;
@@ -104,6 +105,13 @@ pub use dx_integration::{LegacyConverter, LegacyFormat, LegacySerializable};
 
 // Re-export DCP integration
 pub use dcp::{DcpClient, DcpConfig, ConnectionState, ToolDefinition};
+
+// Re-export hooks system
+pub use hooks::{
+    AgentHook, HookTrigger, HookAction, HookCondition, HookContext,
+    HookEngine, HookExecutionResult, GitOp, BuildEvent, TestFilter,
+    TestStatus, TestResult,
+};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

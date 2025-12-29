@@ -47,7 +47,7 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 2. Checkpoint - DX Integration Complete
   - Ensure all DX integration tests pass, ask the user if questions arise.
 
-- [-] 3. DCP Server Integration
+- [x] 3. DCP Server Integration
   - [x] 3.1 Add DCP dependency and create client module
     - Update Cargo.toml to add `dcp` dependency
     - Create `src/dcp/mod.rs` with DcpClient struct
@@ -76,86 +76,86 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - **Property 5: DCP MCP Compatibility**
     - **Validates: Requirements 2.4**
 
-  - [ ] 3.7 Implement capability manifest support
+  - [x] 3.7 Implement capability manifest support
     - Add CapabilityManifest parsing and enforcement
     - Support capability intersection for negotiation
     - _Requirements: 2.6_
 
-  - [ ] 3.8 Write property test for capability intersection
+  - [x] 3.8 Write property test for capability intersection
     - **Property 6: DCP Capability Manifest Intersection**
     - **Validates: Requirements 2.6**
 
-  - [ ] 3.9 Implement Ed25519 signing support
+  - [x] 3.9 Implement Ed25519 signing support
     - Add Ed25519Signer for tool definition signing
     - Support signature verification
     - _Requirements: 2.7_
 
-  - [ ] 3.10 Write property test for signature verification
+  - [x] 3.10 Write property test for signature verification
     - **Property 7: Ed25519 Signature Verification**
     - **Validates: Requirements 2.7**
 
-  - [ ] 3.11 Implement DCP preference logic
+  - [x] 3.11 Implement DCP preference logic
     - Add logic to prefer DCP over MCP when available
     - Implement automatic fallback
     - _Requirements: 2.5_
 
-- [-] 4. Checkpoint - DCP Integration Complete
+- [x] 4. Checkpoint - DCP Integration Complete
   - Ensure all DCP tests pass, ask the user if questions arise.
 
 - [ ] 5. Agent Hooks System
-  - [ ] 5.1 Create hooks module structure
+  - [x] 5.1 Create hooks module structure
     - Create `src/hooks/mod.rs` with AgentHook, HookTrigger, HookAction types
     - Define HookEngine struct
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
-  - [ ] 5.2 Implement file change trigger
+  - [x] 5.2 Implement file change trigger
     - Integrate with notify crate for file watching
     - Support glob patterns for file matching
     - _Requirements: 3.1_
 
-  - [ ] 5.3 Implement git operation trigger
+  - [x] 5.3 Implement git operation trigger
     - Detect git operations (commit, push, pull, merge, checkout, stash)
     - Use git hooks or file watching on .git directory
     - _Requirements: 3.2_
 
-  - [ ] 5.4 Implement build and test event triggers
+  - [x] 5.4 Implement build and test event triggers
     - Support build start/success/failure/warning events
     - Support test result filtering
     - _Requirements: 3.3, 3.4_
 
-  - [ ] 5.5 Implement manual and scheduled triggers
+  - [x] 5.5 Implement manual and scheduled triggers
     - Add CLI command for manual hook triggering
     - Implement cron-based scheduling
     - _Requirements: 3.5, 3.6_
 
-  - [ ] 5.6 Write property test for event-based triggering
+  - [x] 5.6 Write property test for event-based triggering
     - **Property 8: Event-Based Hook Triggering**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
 
-  - [ ] 5.7 Implement hook conditions
+  - [x] 5.7 Implement hook conditions
     - Add expression parser for conditions
     - Support file properties (ext, path, size, etc.)
     - _Requirements: 3.8_
 
-  - [ ] 5.8 Write property test for condition filtering
+  - [x] 5.8 Write property test for condition filtering
     - **Property 9: Hook Condition Filtering**
     - **Validates: Requirements 3.8**
 
-  - [ ] 5.9 Implement hook chaining
+  - [x] 5.9 Implement hook chaining
     - Support chain field for sequential hook execution
     - Ensure proper ordering and error handling
     - _Requirements: 3.9_
 
-  - [ ] 5.10 Write property test for hook chaining
+  - [x] 5.10 Write property test for hook chaining
     - **Property 10: Hook Chaining Execution Order**
     - **Validates: Requirements 3.9**
 
-  - [ ] 5.11 Implement hook persistence in DX LLM format
+  - [x] 5.11 Implement hook persistence in DX LLM format
     - Save hooks to `.driven/hooks/*.dx`
     - Load hooks on startup
     - _Requirements: 3.10_
 
-  - [ ] 5.12 Write property test for hook persistence
+  - [x] 5.12 Write property test for hook persistence
     - **Property 11: Hook Configuration Persistence**
     - **Validates: Requirements 3.10**
 

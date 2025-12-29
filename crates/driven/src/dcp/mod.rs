@@ -34,7 +34,7 @@ use crate::{DrivenError, Result};
 use std::collections::HashMap;
 
 // Re-export DCP types for convenience
-pub use dcp::binary::{BinaryMessageEnvelope, Flags, MessageType, ToolInvocation, ArgType, StreamChunk, ChunkFlags};
+pub use dcp::binary::{BinaryMessageEnvelope, Flags, MessageType, ToolInvocation, ArgType, StreamChunk, ChunkFlags, SignedToolDef, SignedInvocation};
 pub use dcp::capability::CapabilityManifest;
 pub use dcp::compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter};
 pub use dcp::compat::json_rpc::RequestId;
@@ -480,6 +480,52 @@ pub enum ConnectionState {
     Failed,
 }
 
+/// Protocol type
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    /// DCP binary protocol
+    Dcp,
+    /// MCP JSON-RPC protocol
+    Mcp,
+}
+
+/// Result of a tool invocation
+#[derive(Debug)]
+pub enum InvocationResult {
+    /// DCP binary response
+    Dcp(Vec<u8>),
+    /// MCP JSON-RPC response
+    Mcp(String),
+}
+
+impl InvocationResult {
+    /// Check if this is a DCP result
+    pub fn is_dcp(&self) -> bool {
+        matches!(self, InvocationResult::Dcp(_))
+    }
+
+    /// Check if this is an MCP result
+    pub fn is_mcp(&self) -> bool {
+        matches!(self, InvocationResult::Mcp(_))
+    }
+
+    /// Get the DCP bytes if this is a DCP result
+    pub fn as_dcp(&self) -> Option<&[u8]> {
+        match self {
+            InvocationResult::Dcp(bytes) => Some(bytes),
+            _ => None,
+        }
+    }
+
+    /// Get the MCP JSON string if this is an MCP result
+    pub fn as_mcp(&self) -> Option<&str> {
+        match self {
+            InvocationResult::Mcp(json) => Some(json),
+            _ => None,
+        }
+    }
+}
+
 /// DCP client for AI tool communication
 ///
 /// Provides high-performance binary protocol communication with DCP servers,
@@ -888,9 +934,91 @@ impl DcpClient {
         self.state == ConnectionState::ConnectedDcp
     }
 
+    /// Check if connected via MCP
+    pub fn is_mcp_connected(&self) -> bool {
+        self.state == ConnectionState::ConnectedMcp
+    }
+
     /// Check if DCP should be preferred over MCP
     pub fn prefer_dcp(&self) -> bool {
         self.config.prefer_dcp && self.config.enabled
+    }
+
+    /// Set DCP preference
+    pub fn set_prefer_dcp(&mut self, prefer: bool) {
+        self.config.prefer_dcp = prefer;
+    }
+
+    /// Enable DCP protocol
+    pub fn enable_dcp(&mut self) {
+        self.config.enabled = true;
+    }
+
+    /// Disable DCP protocol (will use MCP only)
+    pub fn disable_dcp(&mut self) {
+        self.config.enabled = false;
+    }
+
+    /// Check if DCP is enabled
+    pub fn is_dcp_enabled(&self) -> bool {
+        self.config.enabled
+    }
+
+    /// Get the current protocol in use
+    pub fn current_protocol(&self) -> Option<Protocol> {
+        match self.state {
+            ConnectionState::ConnectedDcp => Some(Protocol::Dcp),
+            ConnectionState::ConnectedMcp => Some(Protocol::Mcp),
+            _ => None,
+        }
+    }
+
+    /// Select the best protocol for a given operation
+    /// 
+    /// Returns DCP if connected via DCP and DCP is preferred,
+    /// otherwise returns MCP if available.
+    pub fn select_protocol(&self) -> Option<Protocol> {
+        if self.is_dcp_connected() && self.prefer_dcp() {
+            Some(Protocol::Dcp)
+        } else if self.is_mcp_connected() || self.has_mcp_fallback() {
+            Some(Protocol::Mcp)
+        } else if self.is_dcp_connected() {
+            Some(Protocol::Dcp)
+        } else {
+            None
+        }
+    }
+
+    /// Invoke a tool using the best available protocol
+    /// 
+    /// Automatically selects DCP or MCP based on connection state and preferences.
+    pub fn invoke_tool_auto(&self, tool_id: u32, args: &[u8]) -> Result<InvocationResult> {
+        match self.select_protocol() {
+            Some(Protocol::Dcp) => {
+                let encoded = self.invoke_tool(tool_id, args)?;
+                Ok(InvocationResult::Dcp(encoded))
+            }
+            Some(Protocol::Mcp) => {
+                // Convert to MCP format and invoke
+                let tool = self.tools.get(&tool_id)
+                    .ok_or_else(|| DrivenError::Config(format!("Tool {} not found", tool_id)))?;
+                
+                let request = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "method": "tools/call",
+                    "params": {
+                        "name": tool.name,
+                        "arguments": serde_json::from_slice::<serde_json::Value>(args)
+                            .unwrap_or(serde_json::Value::Null)
+                    },
+                    "id": 1
+                });
+                
+                let response = self.handle_mcp_request(&request.to_string())?;
+                Ok(InvocationResult::Mcp(response))
+            }
+            None => Err(DrivenError::Config("No protocol available".to_string())),
+        }
     }
 
     /// Get the capability manifest
@@ -1376,6 +1504,39 @@ impl DcpClient {
             .map_err(|e| DrivenError::Security(format!("Signature verification failed: {:?}", e)))
     }
 
+    /// Sign a tool invocation
+    /// 
+    /// Creates a signed invocation that can be verified by the server.
+    /// Requires signing to be enabled.
+    pub fn sign_invocation(&self, tool_id: u32, nonce: u64, timestamp: u64, args: &[u8]) -> Result<SignedInvocation> {
+        let signer = self.signer.as_ref()
+            .ok_or_else(|| DrivenError::Security("Signing not enabled".to_string()))?;
+
+        if !self.tools.contains_key(&tool_id) {
+            return Err(DrivenError::Config(format!("Tool {} not found", tool_id)));
+        }
+
+        Ok(signer.sign_invocation(tool_id, nonce, timestamp, args))
+    }
+
+    /// Verify a signed invocation
+    /// 
+    /// Verifies that the invocation was signed by the holder of the given public key.
+    pub fn verify_invocation(&self, inv: &SignedInvocation, public_key: &[u8; 32]) -> Result<()> {
+        Verifier::verify_invocation(inv, public_key)
+            .map_err(|e| DrivenError::Security(format!("Invocation verification failed: {:?}", e)))
+    }
+
+    /// Verify that the args hash in a signed invocation matches the provided arguments
+    pub fn verify_args_hash(&self, inv: &SignedInvocation, args: &[u8]) -> bool {
+        Verifier::verify_args_hash(inv, args)
+    }
+
+    /// Generate a random signer (for testing or ephemeral keys)
+    pub fn generate_signer() -> Signer {
+        Signer::generate()
+    }
+
     // ==================== Capability Manifest Support ====================
 
     /// Parse a capability manifest from bytes
@@ -1620,6 +1781,51 @@ mod tests {
     }
 
     #[test]
+    fn test_sign_invocation() {
+        let mut client = DcpClient::with_defaults();
+        client.enable_signing([42u8; 32]);
+
+        let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
+        let args = b"test arguments";
+
+        let signed_inv = client.sign_invocation(tool_id, 12345, 1234567890, args).unwrap();
+        
+        let public_key = client.public_key().unwrap();
+        assert!(client.verify_invocation(&signed_inv, &public_key).is_ok());
+        assert!(client.verify_args_hash(&signed_inv, args));
+        assert!(!client.verify_args_hash(&signed_inv, b"wrong args"));
+    }
+
+    #[test]
+    fn test_sign_invocation_without_signing_enabled() {
+        let mut client = DcpClient::with_defaults();
+        let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
+
+        // Should fail because signing is not enabled
+        let result = client.sign_invocation(tool_id, 12345, 1234567890, b"args");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_sign_invocation_unknown_tool() {
+        let mut client = DcpClient::with_defaults();
+        client.enable_signing([42u8; 32]);
+
+        // Should fail because tool doesn't exist
+        let result = client.sign_invocation(999, 12345, 1234567890, b"args");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_generate_signer() {
+        let signer1 = DcpClient::generate_signer();
+        let signer2 = DcpClient::generate_signer();
+
+        // Different signers should have different public keys
+        assert_ne!(signer1.public_key_bytes(), signer2.public_key_bytes());
+    }
+
+    #[test]
     fn test_capability_intersection() {
         let mut client = DcpClient::with_defaults();
         client.register_tool("tool1", "Tool 1", [0; 32], 0);
@@ -1658,6 +1864,106 @@ mod tests {
         let result = client.connect("tcp://localhost:9000");
         assert!(result.is_ok());
         assert_eq!(client.state(), ConnectionState::ConnectedMcp);
+    }
+
+    #[test]
+    fn test_protocol_preference() {
+        let mut client = DcpClient::with_defaults();
+        
+        // Default should prefer DCP
+        assert!(client.prefer_dcp());
+        assert!(client.is_dcp_enabled());
+        
+        // Disable DCP preference
+        client.set_prefer_dcp(false);
+        assert!(!client.prefer_dcp());
+        
+        // Re-enable
+        client.set_prefer_dcp(true);
+        assert!(client.prefer_dcp());
+    }
+
+    #[test]
+    fn test_enable_disable_dcp() {
+        let mut client = DcpClient::with_defaults();
+        
+        assert!(client.is_dcp_enabled());
+        
+        client.disable_dcp();
+        assert!(!client.is_dcp_enabled());
+        assert!(!client.prefer_dcp()); // prefer_dcp requires enabled
+        
+        client.enable_dcp();
+        assert!(client.is_dcp_enabled());
+    }
+
+    #[test]
+    fn test_current_protocol() {
+        let mut client = DcpClient::with_defaults();
+        
+        // Not connected yet
+        assert!(client.current_protocol().is_none());
+        
+        // Connect (falls back to MCP)
+        client.connect("tcp://localhost:9000").unwrap();
+        assert_eq!(client.current_protocol(), Some(Protocol::Mcp));
+    }
+
+    #[test]
+    fn test_select_protocol() {
+        let mut client = DcpClient::with_defaults();
+        
+        // Not connected - no protocol available
+        assert!(client.select_protocol().is_none());
+        
+        // Connect (falls back to MCP)
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        // Should select MCP since that's what we're connected with
+        assert_eq!(client.select_protocol(), Some(Protocol::Mcp));
+    }
+
+    #[test]
+    fn test_is_mcp_connected() {
+        let mut client = DcpClient::with_defaults();
+        
+        assert!(!client.is_mcp_connected());
+        
+        client.connect("tcp://localhost:9000").unwrap();
+        assert!(client.is_mcp_connected());
+        assert!(!client.is_dcp_connected());
+    }
+
+    #[test]
+    fn test_invoke_tool_auto() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
+        client.register_tool_mcp("test_tool", tool_id);
+        
+        let args = b"{}";
+        let result = client.invoke_tool_auto(tool_id, args);
+        
+        // Should succeed and return MCP result (since we're connected via MCP)
+        assert!(result.is_ok());
+        let result = result.unwrap();
+        assert!(result.is_mcp());
+    }
+
+    #[test]
+    fn test_invocation_result() {
+        let dcp_result = InvocationResult::Dcp(vec![1, 2, 3]);
+        assert!(dcp_result.is_dcp());
+        assert!(!dcp_result.is_mcp());
+        assert_eq!(dcp_result.as_dcp(), Some(&[1, 2, 3][..]));
+        assert!(dcp_result.as_mcp().is_none());
+        
+        let mcp_result = InvocationResult::Mcp("{}".to_string());
+        assert!(!mcp_result.is_dcp());
+        assert!(mcp_result.is_mcp());
+        assert!(mcp_result.as_dcp().is_none());
+        assert_eq!(mcp_result.as_mcp(), Some("{}"));
     }
 
     // BME Message Tests
@@ -2491,5 +2797,344 @@ mod tests {
                 prop_assert!(found, "Tool {} should be in response", name);
             }
         }
+
+        /// Property 6: DCP Capability Manifest Intersection
+        /// *For any* two capability manifests, their intersection SHALL contain only
+        /// capabilities present in both.
+        /// **Validates: Requirements 2.6**
+        #[test]
+        fn prop_capability_intersection(
+            tools1 in prop::collection::vec(0u16..1000, 0..20),
+            tools2 in prop::collection::vec(0u16..1000, 0..20),
+            resources1 in prop::collection::vec(0u16..500, 0..10),
+            resources2 in prop::collection::vec(0u16..500, 0..10),
+            prompts1 in prop::collection::vec(0u16..200, 0..5),
+            prompts2 in prop::collection::vec(0u16..200, 0..5),
+        ) {
+            let mut m1 = CapabilityManifest::new(1);
+            let mut m2 = CapabilityManifest::new(1);
+
+            // Set capabilities in m1
+            for &t in &tools1 { m1.set_tool(t); }
+            for &r in &resources1 { m1.set_resource(r); }
+            for &p in &prompts1 { m1.set_prompt(p); }
+
+            // Set capabilities in m2
+            for &t in &tools2 { m2.set_tool(t); }
+            for &r in &resources2 { m2.set_resource(r); }
+            for &p in &prompts2 { m2.set_prompt(p); }
+
+            // Compute intersection
+            let intersection = m1.intersect(&m2);
+
+            // Verify: intersection only contains capabilities in BOTH manifests
+            for t in 0u16..1000 {
+                let in_both = m1.has_tool(t) && m2.has_tool(t);
+                prop_assert_eq!(
+                    intersection.has_tool(t), in_both,
+                    "Tool {} should be in intersection iff in both manifests", t
+                );
+            }
+
+            for r in 0u16..500 {
+                let in_both = m1.has_resource(r) && m2.has_resource(r);
+                prop_assert_eq!(
+                    intersection.has_resource(r), in_both,
+                    "Resource {} should be in intersection iff in both manifests", r
+                );
+            }
+
+            for p in 0u16..200 {
+                let in_both = m1.has_prompt(p) && m2.has_prompt(p);
+                prop_assert_eq!(
+                    intersection.has_prompt(p), in_both,
+                    "Prompt {} should be in intersection iff in both manifests", p
+                );
+            }
+        }
+
+        /// Property 6b: Capability manifest round-trip through bytes
+        /// *For any* capability manifest, serializing and parsing SHALL produce
+        /// an equivalent manifest.
+        #[test]
+        fn prop_capability_manifest_roundtrip(
+            tools in prop::collection::vec(0u16..8000, 0..50),
+            resources in prop::collection::vec(0u16..1000, 0..20),
+            prompts in prop::collection::vec(0u16..500, 0..10),
+            extensions in 0u64..u64::MAX,
+        ) {
+            let mut manifest = CapabilityManifest::new(1);
+
+            for &t in &tools { manifest.set_tool(t); }
+            for &r in &resources { manifest.set_resource(r); }
+            for &p in &prompts { manifest.set_prompt(p); }
+            manifest.extensions = extensions;
+
+            // Serialize and parse
+            let bytes = manifest.as_bytes();
+            let parsed = CapabilityManifest::from_bytes(bytes).expect("Should parse");
+
+            // Verify all capabilities preserved
+            for &t in &tools {
+                prop_assert!(parsed.has_tool(t), "Tool {} should be preserved", t);
+            }
+            for &r in &resources {
+                prop_assert!(parsed.has_resource(r), "Resource {} should be preserved", r);
+            }
+            for &p in &prompts {
+                prop_assert!(parsed.has_prompt(p), "Prompt {} should be preserved", p);
+            }
+            prop_assert_eq!(parsed.extensions, extensions);
+        }
+
+        /// Property 7: Ed25519 Signature Verification
+        /// *For any* signed tool definition, verification with the correct public key
+        /// SHALL succeed, and verification with any other key SHALL fail.
+        /// **Validates: Requirements 2.7**
+        #[test]
+        fn prop_signature_verification_tool_def(
+            seed in prop::array::uniform32(any::<u8>()),
+            tool_id in 1u32..1000,
+            schema_hash in prop::array::uniform32(any::<u8>()),
+            capabilities in any::<u64>(),
+        ) {
+            let signer = Signer::from_seed(&seed);
+            let signed_def = signer.sign_tool_def(tool_id, schema_hash, capabilities);
+
+            // Verification with correct key should succeed
+            prop_assert!(Verifier::verify_tool_def(&signed_def).is_ok());
+
+            // Verification should fail if any field is tampered
+            let mut tampered = signed_def.clone();
+            tampered.tool_id = tool_id.wrapping_add(1);
+            prop_assert!(Verifier::verify_tool_def(&tampered).is_err());
+
+            let mut tampered = signed_def.clone();
+            tampered.schema_hash[0] ^= 0xFF;
+            prop_assert!(Verifier::verify_tool_def(&tampered).is_err());
+
+            let mut tampered = signed_def.clone();
+            tampered.capabilities ^= 0xFFFFFFFF;
+            prop_assert!(Verifier::verify_tool_def(&tampered).is_err());
+        }
+
+        /// Property 7b: Ed25519 Signature Verification for Invocations
+        /// *For any* signed invocation, verification with the correct public key
+        /// SHALL succeed, and verification with any other key SHALL fail.
+        #[test]
+        fn prop_signature_verification_invocation(
+            seed in prop::array::uniform32(any::<u8>()),
+            wrong_seed in prop::array::uniform32(any::<u8>()),
+            tool_id in 1u32..1000,
+            nonce in any::<u64>(),
+            timestamp in any::<u64>(),
+            args in prop::collection::vec(any::<u8>(), 0..256),
+        ) {
+            let signer = Signer::from_seed(&seed);
+            let public_key = signer.public_key_bytes();
+            let signed_inv = signer.sign_invocation(tool_id, nonce, timestamp, &args);
+
+            // Verification with correct key should succeed
+            prop_assert!(Verifier::verify_invocation(&signed_inv, &public_key).is_ok());
+
+            // Args hash should match
+            prop_assert!(Verifier::verify_args_hash(&signed_inv, &args));
+
+            // Verification with wrong key should fail (unless seeds happen to be equal)
+            if seed != wrong_seed {
+                let wrong_signer = Signer::from_seed(&wrong_seed);
+                let wrong_key = wrong_signer.public_key_bytes();
+                prop_assert!(Verifier::verify_invocation(&signed_inv, &wrong_key).is_err());
+            }
+
+            // Verification should fail if any field is tampered
+            let mut tampered = signed_inv.clone();
+            tampered.tool_id = tool_id.wrapping_add(1);
+            prop_assert!(Verifier::verify_invocation(&tampered, &public_key).is_err());
+
+            let mut tampered = signed_inv.clone();
+            tampered.nonce ^= 0xFFFFFFFF;
+            prop_assert!(Verifier::verify_invocation(&tampered, &public_key).is_err());
+        }
+    }
+
+    // Capability Manifest Unit Tests
+
+    #[test]
+    fn test_capability_manifest_parsing() {
+        let mut manifest = CapabilityManifest::new(1);
+        manifest.set_tool(42);
+        manifest.set_resource(10);
+        manifest.set_prompt(5);
+
+        let bytes = manifest.as_bytes();
+        let parsed = DcpClient::parse_capability_manifest(bytes).unwrap();
+
+        assert!(parsed.has_tool(42));
+        assert!(parsed.has_resource(10));
+        assert!(parsed.has_prompt(5));
+    }
+
+    #[test]
+    fn test_capability_manifest_serialization() {
+        let mut client = DcpClient::with_defaults();
+        client.register_tool("tool1", "Tool 1", [0; 32], 0);
+        client.register_resource(10);
+        client.register_prompt(5);
+
+        let bytes = client.serialize_capabilities();
+        let parsed = CapabilityManifest::from_bytes(&bytes).unwrap();
+
+        assert!(parsed.has_tool(1)); // First tool gets ID 1
+        assert!(parsed.has_resource(10));
+        assert!(parsed.has_prompt(5));
+    }
+
+    #[test]
+    fn test_resource_registration() {
+        let mut client = DcpClient::with_defaults();
+
+        assert!(!client.has_resource(42));
+        client.register_resource(42);
+        assert!(client.has_resource(42));
+        client.unregister_resource(42);
+        assert!(!client.has_resource(42));
+    }
+
+    #[test]
+    fn test_prompt_registration() {
+        let mut client = DcpClient::with_defaults();
+
+        assert!(!client.has_prompt(10));
+        client.register_prompt(10);
+        assert!(client.has_prompt(10));
+        client.unregister_prompt(10);
+        assert!(!client.has_prompt(10));
+    }
+
+    #[test]
+    fn test_extension_flags() {
+        let mut client = DcpClient::with_defaults();
+
+        assert!(!client.has_extension(5));
+        client.set_extension(5);
+        assert!(client.has_extension(5));
+        client.clear_extension(5);
+        assert!(!client.has_extension(5));
+    }
+
+    #[test]
+    fn test_enforce_tool_success() {
+        let mut client = DcpClient::with_defaults();
+        let tool_id = client.register_tool("test", "Test", [0; 32], 0);
+
+        assert!(client.enforce_tool(tool_id).is_ok());
+    }
+
+    #[test]
+    fn test_enforce_tool_failure() {
+        let client = DcpClient::with_defaults();
+
+        // Tool 999 is not registered
+        assert!(client.enforce_tool(999).is_err());
+    }
+
+    #[test]
+    fn test_enforce_resource_success() {
+        let mut client = DcpClient::with_defaults();
+        client.register_resource(42);
+
+        assert!(client.enforce_resource(42).is_ok());
+    }
+
+    #[test]
+    fn test_enforce_resource_failure() {
+        let client = DcpClient::with_defaults();
+
+        assert!(client.enforce_resource(999).is_err());
+    }
+
+    #[test]
+    fn test_enforce_prompt_success() {
+        let mut client = DcpClient::with_defaults();
+        client.register_prompt(10);
+
+        assert!(client.enforce_prompt(10).is_ok());
+    }
+
+    #[test]
+    fn test_enforce_prompt_failure() {
+        let client = DcpClient::with_defaults();
+
+        assert!(client.enforce_prompt(999).is_err());
+    }
+
+    #[test]
+    fn test_negotiate_capabilities() {
+        let mut client = DcpClient::with_defaults();
+        client.register_tool("tool1", "Tool 1", [0; 32], 0);
+        client.register_tool("tool2", "Tool 2", [0; 32], 0);
+        client.register_tool("tool3", "Tool 3", [0; 32], 0);
+        client.register_resource(1);
+        client.register_resource(2);
+
+        // Server only supports tools 2, 3, 4 and resource 2, 3
+        let mut server_manifest = CapabilityManifest::new(1);
+        server_manifest.set_tool(2);
+        server_manifest.set_tool(3);
+        server_manifest.set_tool(4);
+        server_manifest.set_resource(2);
+        server_manifest.set_resource(3);
+
+        let negotiated = client.negotiate_capabilities(&server_manifest);
+
+        // After negotiation, only common capabilities remain
+        assert!(!negotiated.has_tool(1)); // Only client had this
+        assert!(negotiated.has_tool(2));  // Both had this
+        assert!(negotiated.has_tool(3));  // Both had this
+        assert!(!negotiated.has_tool(4)); // Only server had this
+
+        assert!(!negotiated.has_resource(1)); // Only client had this
+        assert!(negotiated.has_resource(2));  // Both had this
+        assert!(!negotiated.has_resource(3)); // Only server had this
+    }
+
+    #[test]
+    fn test_capability_stats() {
+        let mut client = DcpClient::with_defaults();
+        client.register_tool("tool1", "Tool 1", [0; 32], 0);
+        client.register_tool("tool2", "Tool 2", [0; 32], 0);
+        client.register_resource(1);
+        client.register_prompt(1);
+        client.register_prompt(2);
+        client.set_extension(0);
+
+        let stats = client.capability_stats();
+
+        assert_eq!(stats.tool_count, 2);
+        assert_eq!(stats.resource_count, 1);
+        assert_eq!(stats.prompt_count, 2);
+        assert_eq!(stats.extension_count, 1);
+        assert_eq!(stats.version, 1);
+    }
+
+    #[test]
+    fn test_capability_iterators() {
+        let mut client = DcpClient::with_defaults();
+        client.register_tool("tool1", "Tool 1", [0; 32], 0);
+        client.register_tool("tool2", "Tool 2", [0; 32], 0);
+        client.register_resource(10);
+        client.register_resource(20);
+        client.register_prompt(5);
+
+        let tool_ids: Vec<_> = client.tool_ids().collect();
+        assert_eq!(tool_ids, vec![1, 2]);
+
+        let resource_ids: Vec<_> = client.resource_ids().collect();
+        assert_eq!(resource_ids, vec![10, 20]);
+
+        let prompt_ids: Vec<_> = client.prompt_ids().collect();
+        assert_eq!(prompt_ids, vec![5]);
     }
 }
+
