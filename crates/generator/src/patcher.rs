@@ -67,7 +67,7 @@ impl ProtectedRegion {
             return "";
         }
         // Skip first and last lines (markers)
-        let inner: Vec<&str> = lines[1..lines.len() - 1].to_vec();
+        let _inner: Vec<&str> = lines[1..lines.len() - 1].to_vec();
         // This is a simplification - in practice we'd need to handle this better
         // For now, return the full content
         &self.content

@@ -20,7 +20,6 @@
 //! }
 //! ```
 
-use crate::error::{GeneratorError, Result};
 use crate::params::Parameters;
 use crate::registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
 use std::collections::HashMap;
@@ -560,7 +559,7 @@ impl RpcHandler {
     /// Handle a list request.
     fn handle_list(&self, id: JsonRpcId) -> JsonRpcResponse {
         // Return list of available templates
-        let templates: Vec<String> = self.registry.list().iter().map(|t| t.id.clone()).collect();
+        let _templates: Vec<String> = self.registry.list().iter().map(|t| t.id.clone()).collect();
         
         // Create a simple response with template list
         let metrics = GenerationMetrics::default();

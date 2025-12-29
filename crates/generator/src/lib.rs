@@ -74,6 +74,7 @@ pub mod patcher;
 pub mod pool;
 pub mod registry;
 pub mod render;
+pub mod rpc;
 pub mod scanner;
 pub mod session;
 pub mod template;
@@ -97,6 +98,12 @@ pub use patcher::{Patch, ProtectedRegion, ProtectedRegionParser, XorPatcher, PRE
 pub use pool::TemplatePool;
 pub use registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
 pub use render::{MacroRenderer, MicroRenderer, RenderMode, Renderer};
+pub use rpc::{
+    DefaultInferrer, GenerateRequest, GenerateResponse, GeneratedFile, JsonRpcError,
+    JsonRpcId, JsonRpcRequest, JsonRpcResponse, RequestContext, RequestValue, RpcHandler,
+    GENERATION_FAILED, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND,
+    PARSE_ERROR, TEMPLATE_NOT_FOUND,
+};
 pub use scanner::{Placeholder, PlaceholderScanner};
 pub use session::{Session, SessionSnapshot};
 pub use template::Template;

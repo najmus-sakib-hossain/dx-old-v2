@@ -142,27 +142,27 @@ This implementation plan transforms dx-generator from prototype to production-re
     - **Property 7: Protected Region Preservation**
     - **Validates: Requirements 8.4**
 
-- [ ] 9. Implement AI Agent Protocol
-  - [ ] 9.1 Create `crates/generator/src/rpc.rs` module
+- [x] 9. Implement AI Agent Protocol
+  - [x] 9.1 Create `crates/generator/src/rpc.rs` module
     - Implement `GenerateRequest` struct
     - Implement `GenerateResponse` struct
     - Implement JSON-RPC handler
     - _Requirements: 3.1, 3.2, 3.4, 3.5_
 
-  - [ ] 9.2 Write property test for AI Protocol Consistency
+  - [x] 9.2 Write property test for AI Protocol Consistency
     - **Property 8: AI Protocol Request-Response Consistency**
     - **Validates: Requirements 3.1, 3.4**
 
-  - [ ] 9.3 Add intelligent defaults for partial parameters
+  - [x] 9.3 Add intelligent defaults for partial parameters
     - Implement default inference from template metadata
     - Add context-aware defaults (e.g., current directory name)
     - _Requirements: 3.3_
 
-  - [ ] 9.4 Write property test for Default Value Application
+  - [x] 9.4 Write property test for Default Value Application
     - **Property 12: Default Value Application**
     - **Validates: Requirements 4.3, 3.3**
 
-- [ ] 10. Checkpoint - AI Protocol Tests Pass
+- [x] 10. Checkpoint - AI Protocol Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 11. Implement VS Code Extension Integration
