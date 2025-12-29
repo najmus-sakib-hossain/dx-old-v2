@@ -206,10 +206,7 @@ impl DirectExtractor {
         // Walk cache directory and create hardlinks
         for entry in walkdir::WalkDir::new(cache_path) {
             let entry = entry.map_err(io::Error::other)?;
-            let relative = entry
-                .path()
-                .strip_prefix(cache_path)
-                .map_err(io::Error::other)?;
+            let relative = entry.path().strip_prefix(cache_path).map_err(io::Error::other)?;
 
             if relative.as_os_str().is_empty() {
                 continue;

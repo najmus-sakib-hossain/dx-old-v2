@@ -127,11 +127,11 @@ pub async fn run(package: &str, args: &[String], verbose: bool) -> Result<()> {
 /// Parse package specification (name@version)
 fn parse_package_spec(spec: &str) -> (String, Option<String>) {
     // Handle scoped packages (@scope/name@version)
-    if spec.starts_with('@') {
+    if let Some(stripped) = spec.strip_prefix('@') {
         // Find the second @ (version separator)
-        if let Some(at_pos) = spec[1..].find('@') {
-            let name = spec[..at_pos + 1].to_string();
-            let version = spec[at_pos + 2..].to_string();
+        if let Some(at_pos) = stripped.find('@') {
+            let name = format!("@{}", &stripped[..at_pos]);
+            let version = stripped[at_pos + 1..].to_string();
             return (name, Some(version));
         }
         return (spec.to_string(), None);

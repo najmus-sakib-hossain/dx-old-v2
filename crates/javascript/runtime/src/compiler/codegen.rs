@@ -6,8 +6,8 @@ use crate::compiler::mir::{
 };
 use crate::compiler::OptLevel;
 use crate::error::{
-    DxError, DxResult, ModuleSourceMap, SourceMapEntry, JsException, JsErrorType,
-    capture_stack_trace,
+    capture_stack_trace, DxError, DxResult, JsErrorType, JsException, ModuleSourceMap,
+    SourceMapEntry,
 };
 use crate::value::Value;
 use cranelift::prelude::*;
@@ -111,7 +111,7 @@ extern "C" fn builtin_allocate_string(ptr: *const u8, len: usize) -> f64 {
             let slice = std::slice::from_raw_parts(ptr, len);
             String::from_utf8_lossy(slice).into_owned()
         };
-        
+
         let id = heap.allocate_string(s);
         encode_string_id(id)
     })
@@ -142,21 +142,21 @@ extern "C" fn builtin_console_log(value: f64) -> f64 {
         if id > 0 && id < 1_000_000 {
             let heap = get_runtime_heap_lock();
             let heap = heap.lock().unwrap();
-            
+
             // Check if it's an array
             if let Some(arr) = heap.get_array(id) {
                 let formatted = format_array_value(arr, &heap, 0);
                 println!("{}", formatted);
                 return f64::NAN;
             }
-            
+
             // Check if it's an object
             if let Some(obj) = heap.get_object(id) {
                 let formatted = format_object_value(obj, &heap, 0);
                 println!("{}", formatted);
                 return f64::NAN;
             }
-            
+
             // Check if it's a closure (function)
             if heap.get_closure(id).is_some() {
                 println!("[Function]");
@@ -202,7 +202,11 @@ fn format_object_value(obj: &HashMap<String, f64>, heap: &RuntimeHeap, depth: us
         } else {
             key.clone()
         };
-        parts.push(format!("{}: {}", display_key, format_value_for_display(value, heap, depth + 1)));
+        parts.push(format!(
+            "{}: {}",
+            display_key,
+            format_value_for_display(value, heap, depth + 1)
+        ));
     }
     format!("{{ {} }}", parts.join(", "))
 }
@@ -212,7 +216,7 @@ fn format_value_for_display(value: f64, heap: &RuntimeHeap, depth: usize) -> Str
     if depth > MAX_DISPLAY_DEPTH {
         return "...".to_string();
     }
-    
+
     if is_string_id(value) {
         let string_id = decode_string_id(value);
         if let Some(s) = heap.get_string(string_id) {
@@ -220,15 +224,15 @@ fn format_value_for_display(value: f64, heap: &RuntimeHeap, depth: usize) -> Str
         }
         return "undefined".to_string();
     }
-    
+
     if value.is_nan() {
         return "undefined".to_string();
     }
-    
+
     if value.is_infinite() {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
     }
-    
+
     if value.fract() == 0.0 && value.abs() < 1e15 {
         let id = value as u64;
         if id > 0 && id < 1_000_000 {
@@ -247,7 +251,7 @@ fn format_value_for_display(value: f64, heap: &RuntimeHeap, depth: usize) -> Str
         }
         return format!("{}", value as i64);
     }
-    
+
     format!("{}", value)
 }
 
@@ -289,27 +293,27 @@ extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
     // Get the string from the heap
     let heap = get_runtime_heap_lock();
     let mut heap = heap.lock().unwrap();
-    
+
     // Decode the string ID
     if !is_string_id(json_str_id) {
         // Create error message and throw
         let error_msg = "SyntaxError: JSON.parse requires a string argument".to_string();
         let error_id = heap.allocate_string(error_msg);
-        drop(heap); // Release lock before throwing
+        // Lock is released when heap goes out of scope
         return throw_json_error(encode_string_id(error_id));
     }
-    
+
     let string_id = decode_string_id(json_str_id);
     let json_str = match heap.get_string(string_id) {
         Some(s) => s.clone(),
         None => {
             let error_msg = "SyntaxError: Invalid string reference".to_string();
             let error_id = heap.allocate_string(error_msg);
-            drop(heap);
+            // Lock is released when heap goes out of scope
             return throw_json_error(encode_string_id(error_id));
         }
     };
-    
+
     // Parse the JSON
     match serde_json::from_str::<serde_json::Value>(&json_str) {
         Ok(json_value) => json_to_runtime_value(json_value, &mut heap),
@@ -317,13 +321,10 @@ extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
             // Extract line and column from serde_json error
             let line = e.line();
             let column = e.column();
-            let error_msg = format!(
-                "SyntaxError: Unexpected token at line {}, column {}",
-                line,
-                column
-            );
+            let error_msg =
+                format!("SyntaxError: Unexpected token at line {}, column {}", line, column);
             let error_id = heap.allocate_string(error_msg);
-            drop(heap); // Release lock before throwing
+            // Lock is released when heap goes out of scope
             throw_json_error(encode_string_id(error_id))
         }
     }
@@ -335,10 +336,10 @@ fn throw_json_error(error_string_id: f64) -> f64 {
     CURRENT_EXCEPTION.with(|exc| {
         *exc.borrow_mut() = error_string_id;
     });
-    
+
     // Check if there's a handler
     let has_handler = EXCEPTION_HANDLERS.with(|handlers| !handlers.borrow().is_empty());
-    
+
     if has_handler {
         // Return the catch block ID to jump to
         EXCEPTION_HANDLERS.with(|handlers| {
@@ -360,16 +361,21 @@ fn throw_json_error(error_string_id: f64) -> f64 {
 fn json_to_runtime_value(json: serde_json::Value, heap: &mut RuntimeHeap) -> f64 {
     match json {
         serde_json::Value::Null => 0.0, // null represented as 0
-        serde_json::Value::Bool(b) => if b { 1.0 } else { 0.0 },
+        serde_json::Value::Bool(b) => {
+            if b {
+                1.0
+            } else {
+                0.0
+            }
+        }
         serde_json::Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
         serde_json::Value::String(s) => {
             let id = heap.allocate_string(s);
             encode_string_id(id)
         }
         serde_json::Value::Array(arr) => {
-            let elements: Vec<f64> = arr.into_iter()
-                .map(|v| json_to_runtime_value(v, heap))
-                .collect();
+            let elements: Vec<f64> =
+                arr.into_iter().map(|v| json_to_runtime_value(v, heap)).collect();
             heap.allocate_array(elements) as f64
         }
         serde_json::Value::Object(map) => {
@@ -394,7 +400,7 @@ fn json_to_runtime_value(json: serde_json::Value, heap: &mut RuntimeHeap) -> f64
 extern "C" fn builtin_json_stringify(value: f64) -> f64 {
     let heap = get_runtime_heap_lock();
     let mut heap = heap.lock().unwrap();
-    
+
     let json_str = runtime_value_to_json_string(value, &heap);
     let id = heap.allocate_string(json_str);
     encode_string_id(id)
@@ -409,28 +415,28 @@ fn runtime_value_to_json_string(value: f64, heap: &RuntimeHeap) -> String {
         }
         return "null".to_string();
     }
-    
+
     if value.is_nan() {
         return "null".to_string(); // undefined becomes null in JSON
     }
-    
+
     if value.is_infinite() {
         return "null".to_string(); // Infinity becomes null in JSON
     }
-    
+
     if value.fract() == 0.0 && value.abs() < 1e15 {
         let id = value as u64;
         if id > 0 && id < 1_000_000 {
             // Check if it's an array
             if let Some(arr) = heap.get_array(id) {
-                let parts: Vec<String> = arr.iter()
-                    .map(|&v| runtime_value_to_json_string(v, heap))
-                    .collect();
+                let parts: Vec<String> =
+                    arr.iter().map(|&v| runtime_value_to_json_string(v, heap)).collect();
                 return format!("[{}]", parts.join(","));
             }
             // Check if it's an object
             if let Some(obj) = heap.get_object(id) {
-                let parts: Vec<String> = obj.iter()
+                let parts: Vec<String> = obj
+                    .iter()
                     .map(|(k, &v)| format!("\"{}\":{}", k, runtime_value_to_json_string(v, heap)))
                     .collect();
                 return format!("{{{}}}", parts.join(","));
@@ -439,7 +445,7 @@ fn runtime_value_to_json_string(value: f64, heap: &RuntimeHeap) -> String {
         // Regular integer
         return format!("{}", value as i64);
     }
-    
+
     // Float
     format!("{}", value)
 }
@@ -697,47 +703,55 @@ impl RuntimeHeap {
     /// Returns (heap_used, heap_total, object_count)
     fn memory_usage(&self) -> (usize, usize, usize) {
         let mut heap_used = 0usize;
-        
+
         // Estimate memory for strings
         for s in self.strings.values() {
             heap_used += s.len() + std::mem::size_of::<String>();
         }
-        
+
         // Estimate memory for arrays
         for arr in self.arrays.values() {
             heap_used += arr.len() * std::mem::size_of::<f64>() + std::mem::size_of::<Vec<f64>>();
         }
-        
+
         // Estimate memory for objects
         for obj in self.objects.values() {
-            heap_used += obj.len() * (std::mem::size_of::<String>() + std::mem::size_of::<f64>() + 32); // Estimate key size
+            heap_used +=
+                obj.len() * (std::mem::size_of::<String>() + std::mem::size_of::<f64>() + 32);
+            // Estimate key size
         }
-        
+
         // Estimate memory for closures
         for closure in self.closures.values() {
-            heap_used += closure.captured_vars.len() * std::mem::size_of::<f64>() + std::mem::size_of::<ClosureData>();
+            heap_used += closure.captured_vars.len() * std::mem::size_of::<f64>()
+                + std::mem::size_of::<ClosureData>();
         }
-        
+
         // Estimate memory for generators
         for gen in self.generators.values() {
-            heap_used += gen.captured_vars.len() * std::mem::size_of::<f64>() + std::mem::size_of::<GeneratorData>();
+            heap_used += gen.captured_vars.len() * std::mem::size_of::<f64>()
+                + std::mem::size_of::<GeneratorData>();
         }
-        
+
         // Estimate memory for promises
         heap_used += self.promises.len() * std::mem::size_of::<PromiseData>();
-        
-        let object_count = self.strings.len() + self.arrays.len() + self.objects.len() 
-            + self.closures.len() + self.generators.len() + self.promises.len();
-        
+
+        let object_count = self.strings.len()
+            + self.arrays.len()
+            + self.objects.len()
+            + self.closures.len()
+            + self.generators.len()
+            + self.promises.len();
+
         // Heap total is an estimate - we don't have a fixed heap size
         let heap_total = heap_used.max(1024 * 1024); // At least 1 MB
-        
+
         (heap_used, heap_total, object_count)
     }
 }
 
 /// Access the thread-local runtime heap
-/// 
+///
 /// This function provides access to the per-thread RuntimeHeap.
 /// Each thread has its own heap instance, eliminating lock contention.
 fn with_runtime_heap<F, R>(f: F) -> R
@@ -771,7 +785,7 @@ struct ThreadLocalHeapLock;
 
 impl std::ops::Deref for ThreadLocalHeapLock {
     type Target = RuntimeHeap;
-    
+
     fn deref(&self) -> &Self::Target {
         // This is a bit of a hack - we return a reference that's only valid
         // within the thread-local context. The caller must not hold this
@@ -1293,11 +1307,8 @@ pub fn throw_type_error(message: impl Into<String>) {
     let mut exception = JsException::new(JsErrorType::TypeError, message);
     exception.stack = capture_stack_trace();
     if let Some(frame) = exception.stack.first() {
-        exception.location = Some(crate::error::SourceLocation::new(
-            &frame.file,
-            frame.line,
-            frame.column,
-        ));
+        exception.location =
+            Some(crate::error::SourceLocation::new(&frame.file, frame.line, frame.column));
     }
     set_structured_exception(exception);
 }
@@ -1307,11 +1318,8 @@ pub fn throw_reference_error(message: impl Into<String>) {
     let mut exception = JsException::new(JsErrorType::ReferenceError, message);
     exception.stack = capture_stack_trace();
     if let Some(frame) = exception.stack.first() {
-        exception.location = Some(crate::error::SourceLocation::new(
-            &frame.file,
-            frame.line,
-            frame.column,
-        ));
+        exception.location =
+            Some(crate::error::SourceLocation::new(&frame.file, frame.line, frame.column));
     }
     set_structured_exception(exception);
 }
@@ -1321,11 +1329,8 @@ pub fn throw_range_error(message: impl Into<String>) {
     let mut exception = JsException::new(JsErrorType::RangeError, message);
     exception.stack = capture_stack_trace();
     if let Some(frame) = exception.stack.first() {
-        exception.location = Some(crate::error::SourceLocation::new(
-            &frame.file,
-            frame.line,
-            frame.column,
-        ));
+        exception.location =
+            Some(crate::error::SourceLocation::new(&frame.file, frame.line, frame.column));
     }
     set_structured_exception(exception);
 }
@@ -1335,11 +1340,8 @@ pub fn throw_syntax_error(message: impl Into<String>) {
     let mut exception = JsException::new(JsErrorType::SyntaxError, message);
     exception.stack = capture_stack_trace();
     if let Some(frame) = exception.stack.first() {
-        exception.location = Some(crate::error::SourceLocation::new(
-            &frame.file,
-            frame.line,
-            frame.column,
-        ));
+        exception.location =
+            Some(crate::error::SourceLocation::new(&frame.file, frame.line, frame.column));
     }
     set_structured_exception(exception);
 }
@@ -1421,7 +1423,12 @@ impl CodeGenerator {
     }
 
     /// Generate native code from MIR
-    pub fn generate(&mut self, mir: &TypedMIR, filename: &str, source: &str) -> DxResult<CompiledModule> {
+    pub fn generate(
+        &mut self,
+        mir: &TypedMIR,
+        filename: &str,
+        source: &str,
+    ) -> DxResult<CompiledModule> {
         // Create JIT module with native target
         let mut builder = JITBuilder::new(cranelift_module::default_libcall_names())
             .map_err(|e| DxError::CompileError(e.to_string()))?;
@@ -1551,7 +1558,7 @@ impl CodeGenerator {
 
         // Create source map with the original source code
         let mut source_map = ModuleSourceMap::with_source(filename, source);
-        
+
         // Add basic source map entries for each function
         // In a full implementation, we would track source locations during code generation
         for func in &mir.functions {

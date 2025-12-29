@@ -30,7 +30,7 @@ impl ContextId {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         ContextId(NEXT_ID.fetch_add(1, Ordering::SeqCst))
     }
-    
+
     /// Get the raw ID value
     pub fn as_u64(&self) -> u64 {
         self.0
@@ -50,7 +50,7 @@ impl std::fmt::Display for ContextId {
 }
 
 /// Configuration for a JavaScript context
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ContextConfig {
     /// Name for debugging purposes
     pub name: Option<String>,
@@ -60,17 +60,6 @@ pub struct ContextConfig {
     pub strict_mode: bool,
     /// Maximum heap size in bytes (0 = unlimited)
     pub max_heap_size: usize,
-}
-
-impl Default for ContextConfig {
-    fn default() -> Self {
-        Self {
-            name: None,
-            timeout_ms: 0,
-            strict_mode: false,
-            max_heap_size: 0,
-        }
-    }
 }
 
 /// State of a JavaScript context
@@ -152,52 +141,52 @@ impl JsContext {
             execution_start: None,
         }
     }
-    
+
     /// Create a new context with default configuration
     pub fn default_context() -> Self {
         Self::new(ContextConfig::default())
     }
-    
+
     /// Get the context ID
     pub fn id(&self) -> ContextId {
         self.id
     }
-    
+
     /// Get the context name (if set)
     pub fn name(&self) -> Option<&str> {
         self.config.name.as_deref()
     }
-    
+
     /// Get the current state
     pub fn state(&self) -> ContextState {
         self.state
     }
-    
+
     /// Check if the context is ready to execute code
     pub fn is_ready(&self) -> bool {
         self.state == ContextState::Ready
     }
-    
+
     /// Set a global variable in this context
     pub fn set_global(&mut self, name: impl Into<String>, value: Value) {
         self.globals.insert(name.into(), value);
     }
-    
+
     /// Get a global variable from this context
     pub fn get_global(&self, name: &str) -> Option<&Value> {
         self.globals.get(name)
     }
-    
+
     /// Remove a global variable from this context
     pub fn delete_global(&mut self, name: &str) -> Option<Value> {
         self.globals.remove(name)
     }
-    
+
     /// Get all global variable names
     pub fn global_names(&self) -> impl Iterator<Item = &str> {
         self.globals.keys().map(|s| s.as_str())
     }
-    
+
     /// Evaluate JavaScript code in this context
     ///
     /// # Arguments
@@ -210,7 +199,7 @@ impl JsContext {
     pub fn eval(&mut self, code: &str) -> DxResult<Value> {
         self.eval_with_filename(code, "<eval>")
     }
-    
+
     /// Evaluate JavaScript code with a custom filename
     ///
     /// # Arguments
@@ -226,15 +215,15 @@ impl JsContext {
         if self.state == ContextState::Terminated {
             return Err(DxError::RuntimeError("Context has been terminated".to_string()));
         }
-        
+
         // Set state to running
         self.state = ContextState::Running;
         self.execution_start = Some(Instant::now());
         self.last_error = None;
-        
+
         // Execute the code
         let result = self.execute_internal(code, filename);
-        
+
         // Update state based on result
         match &result {
             Ok(_) => {
@@ -246,24 +235,24 @@ impl JsContext {
                 self.last_error = Some(DxError::RuntimeError(e.to_string()));
             }
         }
-        
+
         self.execution_start = None;
         result
     }
-    
+
     /// Internal execution implementation
     fn execute_internal(&mut self, code: &str, filename: &str) -> DxResult<Value> {
-        use crate::{Compiler, CompilerConfig, compiler::OptLevel};
-        
+        use crate::{compiler::OptLevel, Compiler, CompilerConfig};
+
         // Create a compiler for this execution
         let mut compiler = Compiler::new(CompilerConfig {
             type_check: false,
             optimization_level: OptLevel::Aggressive,
         })?;
-        
+
         // Compile the code
         let module = compiler.compile(code, filename)?;
-        
+
         // Check timeout before execution
         if let Some(start) = self.execution_start {
             if self.config.timeout_ms > 0 {
@@ -273,17 +262,17 @@ impl JsContext {
                 }
             }
         }
-        
+
         // Execute the module
         module.execute()
     }
-    
+
     /// Execute code and return detailed execution result
     pub fn execute(&mut self, code: &str) -> DxResult<ExecutionResult> {
         let start = Instant::now();
         let result = self.eval(code);
         let duration = start.elapsed();
-        
+
         match result {
             Ok(value) => Ok(ExecutionResult {
                 value,
@@ -293,12 +282,12 @@ impl JsContext {
             Err(e) => Err(e),
         }
     }
-    
+
     /// Get the last error that occurred in this context
     pub fn last_error(&self) -> Option<&DxError> {
         self.last_error.as_ref()
     }
-    
+
     /// Clear the last error
     pub fn clear_error(&mut self) {
         self.last_error = None;
@@ -306,7 +295,7 @@ impl JsContext {
             self.state = ContextState::Ready;
         }
     }
-    
+
     /// Terminate this context
     ///
     /// After termination, the context cannot be used for execution.
@@ -315,7 +304,7 @@ impl JsContext {
         self.globals.clear();
         self.module_cache.clear();
     }
-    
+
     /// Reset the context to its initial state
     ///
     /// Clears all globals and module cache, but keeps the configuration.
@@ -326,20 +315,20 @@ impl JsContext {
         self.last_error = None;
         self.execution_start = None;
     }
-    
+
     /// Check if execution has exceeded the timeout
     pub fn is_timed_out(&self) -> bool {
         if self.config.timeout_ms == 0 {
             return false;
         }
-        
+
         if let Some(start) = self.execution_start {
             start.elapsed().as_millis() as u64 >= self.config.timeout_ms
         } else {
             false
         }
     }
-    
+
     /// Get execution duration (if currently running)
     pub fn execution_duration(&self) -> Option<Duration> {
         self.execution_start.map(|start| start.elapsed())
@@ -366,25 +355,25 @@ impl std::fmt::Debug for JsContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_context_id_uniqueness() {
         let id1 = ContextId::new();
         let id2 = ContextId::new();
         let id3 = ContextId::new();
-        
+
         assert_ne!(id1, id2);
         assert_ne!(id2, id3);
         assert_ne!(id1, id3);
     }
-    
+
     #[test]
     fn test_context_creation() {
         let ctx = JsContext::default_context();
         assert!(ctx.is_ready());
         assert!(ctx.name().is_none());
     }
-    
+
     #[test]
     fn test_context_with_name() {
         let config = ContextConfig {
@@ -394,34 +383,34 @@ mod tests {
         let ctx = JsContext::new(config);
         assert_eq!(ctx.name(), Some("test-context"));
     }
-    
+
     #[test]
     fn test_context_globals() {
         let mut ctx = JsContext::default_context();
-        
+
         ctx.set_global("x", Value::Number(42.0));
         assert_eq!(ctx.get_global("x"), Some(&Value::Number(42.0)));
-        
+
         ctx.delete_global("x");
         assert_eq!(ctx.get_global("x"), None);
     }
-    
+
     #[test]
     fn test_context_reset() {
         let mut ctx = JsContext::default_context();
         ctx.set_global("x", Value::Number(42.0));
-        
+
         ctx.reset();
-        
+
         assert!(ctx.is_ready());
         assert_eq!(ctx.get_global("x"), None);
     }
-    
+
     #[test]
     fn test_context_terminate() {
         let mut ctx = JsContext::default_context();
         ctx.terminate();
-        
+
         assert_eq!(ctx.state(), ContextState::Terminated);
         assert!(ctx.eval("1 + 1").is_err());
     }

@@ -158,11 +158,10 @@ impl<'a> UnifiedPipeline<'a> {
             // 4. Minify (if enabled)
             if self.options.minify {
                 // Skip unnecessary whitespace
-                if (byte == b' ' || byte == b'\t')
-                    && !self.needs_whitespace() {
-                        self.pos += 1;
-                        continue;
-                    }
+                if (byte == b' ' || byte == b'\t') && !self.needs_whitespace() {
+                    self.pos += 1;
+                    continue;
+                }
                 // Collapse newlines
                 if byte == b'\n' || byte == b'\r' {
                     self.skip_whitespace();

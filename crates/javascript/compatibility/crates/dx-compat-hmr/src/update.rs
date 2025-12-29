@@ -2,6 +2,12 @@
 
 use std::collections::{HashSet, VecDeque};
 
+/// Type alias for importer lookup callback
+type ImportersCallback<'a> = Box<dyn Fn(&str) -> Vec<String> + 'a>;
+
+/// Type alias for dependency acceptance callback
+type DependencyCallback<'a> = Box<dyn Fn(&str, &str) -> bool + 'a>;
+
 /// HMR update message.
 #[derive(Debug, Clone)]
 pub struct HmrUpdate {
@@ -62,11 +68,11 @@ impl PropagationResult {
 /// Update propagator that walks the module graph to find accepting boundaries.
 pub struct UpdatePropagator<'a> {
     /// Function to get importers of a module
-    get_importers: Box<dyn Fn(&str) -> Vec<String> + 'a>,
+    get_importers: ImportersCallback<'a>,
     /// Function to check if a module self-accepts
     is_self_accepting: Box<dyn Fn(&str) -> bool + 'a>,
     /// Function to check if a module accepts a dependency
-    accepts_dependency: Box<dyn Fn(&str, &str) -> bool + 'a>,
+    accepts_dependency: DependencyCallback<'a>,
     /// Function to check if a module declines updates
     is_declined: Box<dyn Fn(&str) -> bool + 'a>,
 }

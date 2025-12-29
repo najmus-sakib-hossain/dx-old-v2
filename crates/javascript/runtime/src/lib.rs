@@ -45,26 +45,50 @@ pub mod wasm;
 pub mod workers;
 pub mod zero_copy;
 
-pub use compiler::{CompiledModule, Compiler, CompilerConfig};
 pub use compiler::{
-    set_structured_exception, get_structured_exception, clear_structured_exception,
-    throw_type_error, throw_reference_error, throw_range_error, throw_syntax_error,
+    clear_structured_exception, get_structured_exception, set_structured_exception,
+    throw_range_error, throw_reference_error, throw_syntax_error, throw_type_error,
 };
+pub use compiler::{CompiledModule, Compiler, CompilerConfig};
 pub use config::{
-    ProjectConfig, RuntimeConfigFile, PackageManagerConfigFile, BundlerConfigFile,
-    TestRunnerConfigFile, ConfigError, LoadedConfig, load_config, load_config_from_file,
-    merge_with_defaults,
+    load_config, load_config_from_file, merge_with_defaults, BundlerConfigFile, ConfigError,
+    LoadedConfig, PackageManagerConfigFile, ProjectConfig, RuntimeConfigFile, TestRunnerConfigFile,
 };
 pub use error::{
-    DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, 
-    ErrorFormatter, DefaultErrorFormatter, ConsoleErrorFormatter, SourceMapEntry, ModuleSourceMap,
-    CallFrame, push_call_frame, pop_call_frame, capture_stack_trace, capture_stack_trace_limited,
-    create_exception_with_stack, type_error_with_stack, reference_error_with_stack,
-    range_error_with_stack, syntax_error_with_stack, register_source_map, get_source_map,
-    call_stack_depth, clear_call_stack,
+    call_stack_depth,
+    capture_stack_trace,
+    capture_stack_trace_limited,
+    clear_call_stack,
+    create_error_with_snippet,
+    create_exception_with_stack,
     // CLI helpers
-    format_error_for_cli, format_error_plain, print_error,
-    create_error_with_snippet, syntax_error_with_snippet, type_error_with_snippet, reference_error_with_snippet,
+    format_error_for_cli,
+    format_error_plain,
+    get_source_map,
+    pop_call_frame,
+    print_error,
+    push_call_frame,
+    range_error_with_stack,
+    reference_error_with_snippet,
+    reference_error_with_stack,
+    register_source_map,
+    syntax_error_with_snippet,
+    syntax_error_with_stack,
+    type_error_with_snippet,
+    type_error_with_stack,
+    CallFrame,
+    CodeSnippet,
+    ConsoleErrorFormatter,
+    DefaultErrorFormatter,
+    DxError,
+    DxResult,
+    ErrorFormatter,
+    JsErrorType,
+    JsException,
+    ModuleSourceMap,
+    SourceLocation,
+    SourceMapEntry,
+    StackFrame,
 };
 pub use runtime::{Runtime, RuntimeConfig};
 pub use snapshot::ImmortalCache;
@@ -134,23 +158,23 @@ pub struct DxConfig {
     /// Directory for the persistent code cache.
     /// Default: `.dx/cache`
     pub cache_dir: PathBuf,
-    
+
     /// Enable TypeScript type checking during compilation.
     /// Default: `true`
     pub type_check: bool,
-    
+
     /// Enable speculative execution optimizations.
     /// Default: `false`
     pub speculation: bool,
-    
+
     /// Number of worker threads for parallel operations.
     /// Default: number of CPU cores
     pub workers: usize,
-    
+
     /// Arena size per worker in bytes.
     /// Default: 256 MB
     pub arena_size: usize,
-    
+
     /// Maximum heap size in megabytes.
     /// Valid range: 16 MB to 16 GB.
     /// Default: 512 MB
@@ -165,7 +189,7 @@ impl Default for DxConfig {
             speculation: false,
             workers: num_cpus::get(),
             arena_size: 256 * 1024 * 1024, // 256MB
-            max_heap_size_mb: 512, // 512 MB default
+            max_heap_size_mb: 512,         // 512 MB default
         }
     }
 }

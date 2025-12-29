@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use indicatif::{ProgressBar, ProgressStyle};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 mod converter;
 mod downloader;
@@ -106,11 +106,7 @@ async fn convert_file(input: PathBuf, output: Option<PathBuf>) -> Result<()> {
 }
 
 /// Download from npm and convert
-async fn download_and_convert(
-    name: &str,
-    version: Option<&str>,
-    output_dir: &PathBuf,
-) -> Result<()> {
+async fn download_and_convert(name: &str, version: Option<&str>, output_dir: &Path) -> Result<()> {
     println!("{}", "🌐 Downloading from npm...".cyan().bold());
     println!("   Package: {}", name);
 
@@ -133,11 +129,7 @@ async fn download_and_convert(
 }
 
 /// Batch convert multiple packages
-async fn batch_convert(
-    packages_file: &PathBuf,
-    output_dir: &PathBuf,
-    concurrency: usize,
-) -> Result<()> {
+async fn batch_convert(packages_file: &Path, output_dir: &Path, concurrency: usize) -> Result<()> {
     let packages_list =
         std::fs::read_to_string(packages_file).context("Failed to read packages file")?;
 
@@ -155,6 +147,7 @@ async fn batch_convert(
 
     let downloader = NpmDownloader::new();
     let converter = PackageConverter::new();
+    let output_dir = output_dir.to_path_buf();
 
     // Process in batches
     use futures::stream::{self, StreamExt};

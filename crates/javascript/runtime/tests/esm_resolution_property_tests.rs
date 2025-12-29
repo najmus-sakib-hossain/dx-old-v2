@@ -29,7 +29,7 @@ proptest! {
         export_path in arb_export_path(),
     ) {
         let resolved = resolve_exports_string(&export_path, ".");
-        
+
         // Property 1: Root entry should resolve to the export path
         prop_assert_eq!(
             resolved,
@@ -209,7 +209,10 @@ fn resolve_exports_string(export_path: &str, subpath: &str) -> Option<String> {
 }
 
 /// Resolve conditional exports based on context
-fn resolve_conditional_exports(conditions: &HashMap<String, String>, is_esm: bool) -> Option<String> {
+fn resolve_conditional_exports(
+    conditions: &HashMap<String, String>,
+    is_esm: bool,
+) -> Option<String> {
     let priority = if is_esm {
         &["import", "module", "default", "require"][..]
     } else {

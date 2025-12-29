@@ -36,12 +36,12 @@ fn get_installed_version(node_modules: &Path, package_name: &str) -> Option<Stri
 /// Parse semver constraint to get base version
 fn parse_constraint(constraint: &str) -> (char, &str) {
     let constraint = constraint.trim();
-    if constraint.starts_with('^') {
-        ('^', &constraint[1..])
-    } else if constraint.starts_with('~') {
-        ('~', &constraint[1..])
-    } else if constraint.starts_with(">=") {
-        ('>', &constraint[2..])
+    if let Some(stripped) = constraint.strip_prefix('^') {
+        ('^', stripped)
+    } else if let Some(stripped) = constraint.strip_prefix('~') {
+        ('~', stripped)
+    } else if let Some(stripped) = constraint.strip_prefix(">=") {
+        ('>', stripped)
     } else {
         ('=', constraint)
     }

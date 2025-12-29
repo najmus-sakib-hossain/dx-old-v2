@@ -66,8 +66,8 @@ impl DxlHeader {
 
     /// Merge vector clocks (take max of each component)
     pub fn merge_clocks(&mut self, other: &[u64; 8]) {
-        for i in 0..8 {
-            self.vector_clock[i] = self.vector_clock[i].max(other[i]);
+        for (i, &other_val) in other.iter().enumerate() {
+            self.vector_clock[i] = self.vector_clock[i].max(other_val);
         }
     }
 
@@ -76,11 +76,11 @@ impl DxlHeader {
         let mut less = false;
         let mut greater = false;
 
-        for i in 0..8 {
-            if self.vector_clock[i] < other[i] {
+        for (i, &other_val) in other.iter().enumerate() {
+            if self.vector_clock[i] < other_val {
                 less = true;
             }
-            if self.vector_clock[i] > other[i] {
+            if self.vector_clock[i] > other_val {
                 greater = true;
             }
         }

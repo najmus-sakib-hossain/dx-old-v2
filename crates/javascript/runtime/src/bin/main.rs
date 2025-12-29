@@ -82,8 +82,10 @@ fn main() -> ExitCode {
         println!("  -h, --help             Print this help message");
         println!("  --inspect[=port]       Start debugger on port (default: 9229)");
         println!("  --inspect-brk[=port]   Start debugger and break on first line");
-        println!("  --max-heap-size=<MB>   Set maximum heap size in MB (default: {}, range: {}-{})",
-            DEFAULT_HEAP_SIZE_MB, MIN_HEAP_SIZE_MB, MAX_HEAP_SIZE_MB);
+        println!(
+            "  --max-heap-size=<MB>   Set maximum heap size in MB (default: {}, range: {}-{})",
+            DEFAULT_HEAP_SIZE_MB, MIN_HEAP_SIZE_MB, MAX_HEAP_SIZE_MB
+        );
         println!();
         println!("REPL COMMANDS:");
         println!("  .exit                  Exit the REPL");
@@ -299,11 +301,15 @@ fn run_repl(max_heap_size_mb: usize) -> ExitCode {
                         }
                         // Use the new error formatting for REPL errors
                         let error_output = match &e {
-                            dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                            dx_js_runtime::DxError::SyntaxError {
+                                message,
+                                line,
+                                column,
+                            } => {
                                 let exception = dx_js_runtime::syntax_error_with_snippet(
                                     message,
                                     source,
-                                    &format!("repl:{}", line_count),
+                                    format!("repl:{}", line_count),
                                     *line as u32,
                                     *column as u32,
                                 );
@@ -315,7 +321,7 @@ fn run_repl(max_heap_size_mb: usize) -> ExitCode {
                             }
                             dx_js_runtime::DxError::ReferenceError { name } => {
                                 let exception = dx_js_runtime::JsException::reference_error(
-                                    format!("{} is not defined", name)
+                                    format!("{} is not defined", name),
                                 );
                                 dx_js_runtime::format_error_for_cli(&exception)
                             }
@@ -428,7 +434,12 @@ fn run_with_jit(source: &str, filename: &str, start: Instant, max_heap_size_mb: 
                     // Use the new error formatting system
                     // Try to create a JsException with source context if possible
                     let error_output = match &e {
-                        dx_js_runtime::DxError::ParseErrorWithLocation { file, line, column, message } => {
+                        dx_js_runtime::DxError::ParseErrorWithLocation {
+                            file,
+                            line,
+                            column,
+                            message,
+                        } => {
                             let exception = dx_js_runtime::syntax_error_with_snippet(
                                 message,
                                 source,
@@ -438,7 +449,11 @@ fn run_with_jit(source: &str, filename: &str, start: Instant, max_heap_size_mb: 
                             );
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
-                        dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                        dx_js_runtime::DxError::SyntaxError {
+                            message,
+                            line,
+                            column,
+                        } => {
                             let exception = dx_js_runtime::syntax_error_with_snippet(
                                 message,
                                 source,
@@ -453,9 +468,10 @@ fn run_with_jit(source: &str, filename: &str, start: Instant, max_heap_size_mb: 
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
                         dx_js_runtime::DxError::ReferenceError { name } => {
-                            let exception = dx_js_runtime::JsException::reference_error(
-                                format!("{} is not defined", name)
-                            );
+                            let exception = dx_js_runtime::JsException::reference_error(format!(
+                                "{} is not defined",
+                                name
+                            ));
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
                         _ => {
@@ -527,7 +543,12 @@ fn run_with_debugger(
                 Err(e) => {
                     // Use the new error formatting system
                     let error_output = match &e {
-                        dx_js_runtime::DxError::ParseErrorWithLocation { file, line, column, message } => {
+                        dx_js_runtime::DxError::ParseErrorWithLocation {
+                            file,
+                            line,
+                            column,
+                            message,
+                        } => {
                             let exception = dx_js_runtime::syntax_error_with_snippet(
                                 message,
                                 source,
@@ -537,7 +558,11 @@ fn run_with_debugger(
                             );
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
-                        dx_js_runtime::DxError::SyntaxError { message, line, column } => {
+                        dx_js_runtime::DxError::SyntaxError {
+                            message,
+                            line,
+                            column,
+                        } => {
                             let exception = dx_js_runtime::syntax_error_with_snippet(
                                 message,
                                 source,
@@ -552,9 +577,10 @@ fn run_with_debugger(
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
                         dx_js_runtime::DxError::ReferenceError { name } => {
-                            let exception = dx_js_runtime::JsException::reference_error(
-                                format!("{} is not defined", name)
-                            );
+                            let exception = dx_js_runtime::JsException::reference_error(format!(
+                                "{} is not defined",
+                                name
+                            ));
                             dx_js_runtime::format_error_for_cli(&exception)
                         }
                         _ => format!("Error: {}", e),

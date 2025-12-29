@@ -26,10 +26,10 @@ fn invalid_json_strategy() -> impl Strategy<Value = String> {
         Just("{\"key\":".to_string()),
         Just("[1, 2,".to_string()),
         // Invalid syntax
-        Just("{key: value}".to_string()),  // Unquoted keys
-        Just("{'key': 'value'}".to_string()),  // Single quotes
-        Just("{\"key\": undefined}".to_string()),  // undefined is not valid JSON
-        Just("{\"key\": NaN}".to_string()),  // NaN is not valid JSON
+        Just("{key: value}".to_string()),         // Unquoted keys
+        Just("{'key': 'value'}".to_string()),     // Single quotes
+        Just("{\"key\": undefined}".to_string()), // undefined is not valid JSON
+        Just("{\"key\": NaN}".to_string()),       // NaN is not valid JSON
         Just("{\"key\": Infinity}".to_string()),  // Infinity is not valid JSON
         // Trailing commas
         Just("{\"key\": 1,}".to_string()),
@@ -149,7 +149,10 @@ fn test_json_parse_non_string_argument() {
 
     // Passing a number instead of a string
     let result = parse(&[Value::Number(42.0)]);
-    assert!(matches!(result, Value::Undefined), "Non-string argument should return undefined");
+    assert!(
+        matches!(result, Value::Undefined),
+        "Non-string argument should return undefined"
+    );
 
     // Passing null
     let result = parse(&[Value::Null]);

@@ -100,22 +100,25 @@ impl Target {
     pub fn requires_cross_compilation(&self) -> bool {
         *self != Self::current()
     }
+}
 
-    /// Parse target from string.
-    pub fn from_str(s: &str) -> Option<Self> {
+impl std::str::FromStr for Target {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
-            "linux-x64" | "linux_x64" | "x86_64-unknown-linux-gnu" => Some(Target::LinuxX64),
-            "linux-arm64" | "linux_arm64" | "aarch64-unknown-linux-gnu" => Some(Target::LinuxArm64),
+            "linux-x64" | "linux_x64" | "x86_64-unknown-linux-gnu" => Ok(Target::LinuxX64),
+            "linux-arm64" | "linux_arm64" | "aarch64-unknown-linux-gnu" => Ok(Target::LinuxArm64),
             "macos-x64" | "macos_x64" | "darwin-x64" | "x86_64-apple-darwin" => {
-                Some(Target::MacosX64)
+                Ok(Target::MacosX64)
             }
             "macos-arm64" | "macos_arm64" | "darwin-arm64" | "aarch64-apple-darwin" => {
-                Some(Target::MacosArm64)
+                Ok(Target::MacosArm64)
             }
             "windows-x64" | "windows_x64" | "win32-x64" | "x86_64-pc-windows-msvc" => {
-                Some(Target::WindowsX64)
+                Ok(Target::WindowsX64)
             }
-            _ => None,
+            _ => Err(()),
         }
     }
 }

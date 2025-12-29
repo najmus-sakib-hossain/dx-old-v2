@@ -59,8 +59,8 @@ pub fn basename(path: &str, ext: Option<&str>) -> String {
     let name = Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or("");
 
     if let Some(ext) = ext {
-        if name.ends_with(ext) {
-            return name[..name.len() - ext.len()].to_string();
+        if let Some(stripped) = name.strip_suffix(ext) {
+            return stripped.to_string();
         }
     }
 

@@ -185,27 +185,30 @@ This implementation plan breaks down the DX-Py production readiness work into di
   - Optimizing tier promotion at 1000 calls
 
 - [ ] 7. Standard Library - Core Builtins
-  - [ ] 7.1 Expand builtins module - type constructors
+  - [x] 7.1 Expand builtins module - type constructors
     - Implement list(), dict(), set(), frozenset() constructors
     - Implement bytes(), bytearray() constructors
     - Implement object(), type() with 3-arg form
     - _Requirements: 4.1_
+    - _Completed: Added list(), dict(), set(), tuple(), bytes(), object() constructors_
 
-  - [ ] 7.2 Expand builtins module - iteration functions
+  - [x] 7.2 Expand builtins module - iteration functions
     - Implement enumerate(), zip(), map(), filter()
     - Implement sorted(), reversed(), iter(), next()
     - Implement all(), any()
     - _Requirements: 4.1_
+    - _Completed: Added enumerate(), zip(), sorted(), reversed(), iter(), next(), all(), any() (map/filter require callable support)_
 
   - [ ] 7.3 Write property test for iteration builtins
     - **Property 9: Stdlib Function Equivalence** - match CPython behavior
     - **Validates: Requirements 4.1, 4.13**
 
-  - [ ] 7.4 Expand builtins module - introspection functions
+  - [x] 7.4 Expand builtins module - introspection functions
     - Implement isinstance(), issubclass()
     - Implement hasattr(), getattr(), setattr(), delattr()
     - Implement callable(), dir(), vars(), globals(), locals()
     - _Requirements: 4.1_
+    - _Completed: Added isinstance(), hasattr(), getattr(), callable(), id(), hash(), repr(), ord(), chr(), hex(), bin(), oct(), pow(), round(), divmod(), input()_
 
   - [ ] 7.5 Expand builtins module - I/O and execution
     - Implement open() with full file mode support

@@ -10,7 +10,7 @@
 //!
 //! **Validates: Requirements 2.1, 2.2, 2.6**
 
-use dx_js_runtime::gc::{GcConfig, GcHeap, OomError, NodeMemoryUsage};
+use dx_js_runtime::gc::{GcConfig, GcHeap, NodeMemoryUsage, OomError};
 use proptest::prelude::*;
 
 // ============================================================================
@@ -181,8 +181,8 @@ proptest! {
 fn test_custom_heap_config() {
     let config = GcConfig {
         max_heap_size: 16 * 1024 * 1024, // 16 MB
-        young_size: 1024 * 1024,   // 1 MB
-        old_size: 4 * 1024 * 1024, // 4 MB
+        young_size: 1024 * 1024,         // 1 MB
+        old_size: 4 * 1024 * 1024,       // 4 MB
         minor_gc_threshold: 0.5,
         major_gc_threshold: 0.8,
         promotion_threshold: 3,
@@ -517,7 +517,10 @@ fn test_heap_limit_enforcement_basic() {
         assert!(err.requested_bytes > 0, "OOM error should report requested bytes");
         assert_eq!(err.max_heap_size, 16 * 1024 * 1024, "Max heap size should be 16 MB");
         // GC should have been attempted
-        assert!(err.heap_stats.major_gc_count > 0, "Major GC should have been attempted before OOM");
+        assert!(
+            err.heap_stats.major_gc_count > 0,
+            "Major GC should have been attempted before OOM"
+        );
     }
 }
 
@@ -546,8 +549,8 @@ fn test_peak_heap_size_never_exceeds_max() {
 // ============================================================================
 // Property 7: Memory Statistics Completeness
 // For any call to memory_usage() or process.memoryUsage(), the returned object
-// SHALL contain all required fields (heap_total, heap_used, rss, external, 
-// array_buffers) with non-negative values, and heap_used SHALL be less than 
+// SHALL contain all required fields (heap_total, heap_used, rss, external,
+// array_buffers) with non-negative values, and heap_used SHALL be less than
 // or equal to heap_total.
 // **Validates: Requirements 2.4, 2.6**
 // ============================================================================

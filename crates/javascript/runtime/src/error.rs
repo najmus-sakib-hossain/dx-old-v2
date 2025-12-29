@@ -118,7 +118,12 @@ pub struct StackFrame {
 
 impl StackFrame {
     /// Create a new JavaScript stack frame
-    pub fn new(function_name: impl Into<String>, file: impl Into<String>, line: u32, column: u32) -> Self {
+    pub fn new(
+        function_name: impl Into<String>,
+        file: impl Into<String>,
+        line: u32,
+        column: u32,
+    ) -> Self {
         Self {
             function_name: function_name.into(),
             file: file.into(),
@@ -174,7 +179,12 @@ pub struct CodeSnippet {
 
 impl CodeSnippet {
     /// Create a new code snippet
-    pub fn new(lines: Vec<(u32, String)>, error_line: u32, highlight_start: u32, highlight_end: u32) -> Self {
+    pub fn new(
+        lines: Vec<(u32, String)>,
+        error_line: u32,
+        highlight_start: u32,
+        highlight_end: u32,
+    ) -> Self {
         Self {
             lines,
             error_line,
@@ -183,13 +193,18 @@ impl CodeSnippet {
     }
 
     /// Create a code snippet from source code around a specific line
-    pub fn from_source(source: &str, error_line: u32, error_column: u32, context_lines: u32) -> Self {
+    pub fn from_source(
+        source: &str,
+        error_line: u32,
+        error_column: u32,
+        context_lines: u32,
+    ) -> Self {
         let lines: Vec<&str> = source.lines().collect();
         let error_line_idx = error_line.saturating_sub(1) as usize;
-        
+
         let start_line = error_line.saturating_sub(context_lines);
         let end_line = (error_line + context_lines).min(lines.len() as u32);
-        
+
         let snippet_lines: Vec<(u32, String)> = (start_line..=end_line)
             .filter_map(|line_num| {
                 let idx = line_num.saturating_sub(1) as usize;
@@ -225,7 +240,11 @@ impl CodeSnippet {
         let line_num_width = max_line_num.to_string().len();
 
         for (line_num, content) in &self.lines {
-            let prefix = if *line_num == self.error_line { ">" } else { " " };
+            let prefix = if *line_num == self.error_line {
+                ">"
+            } else {
+                " "
+            };
             output.push_str(&format!(
                 "{} {:>width$} | {}\n",
                 prefix,
@@ -320,7 +339,11 @@ impl JsException {
     }
 
     /// Set type information for type errors
-    pub fn with_type_info(mut self, expected: impl Into<String>, received: impl Into<String>) -> Self {
+    pub fn with_type_info(
+        mut self,
+        expected: impl Into<String>,
+        received: impl Into<String>,
+    ) -> Self {
         self.expected_type = Some(expected.into());
         self.received_type = Some(received.into());
         self
@@ -400,7 +423,7 @@ impl std::error::Error for JsException {}
 pub trait ErrorFormatter {
     /// Format error as plain text
     fn format(&self, error: &JsException) -> String;
-    
+
     /// Format error with ANSI colors
     fn format_colored(&self, error: &JsException) -> String;
 }
@@ -428,7 +451,7 @@ impl ErrorFormatter for DefaultErrorFormatter {
 
         // Code snippet
         if let Some(snippet) = &error.snippet {
-            output.push_str("\n");
+            output.push('\n');
             output.push_str(&snippet.format());
         }
 
@@ -446,10 +469,7 @@ impl ErrorFormatter for DefaultErrorFormatter {
         let mut output = String::new();
 
         // Error header in red
-        output.push_str(&format!(
-            "\x1b[31m{}: {}\x1b[0m\n",
-            error.error_type, error.message
-        ));
+        output.push_str(&format!("\x1b[31m{}: {}\x1b[0m\n", error.error_type, error.message));
 
         // Type info in yellow
         if let (Some(expected), Some(received)) = (&error.expected_type, &error.received_type) {
@@ -466,13 +486,10 @@ impl ErrorFormatter for DefaultErrorFormatter {
 
         // Code snippet with highlighting
         if let Some(snippet) = &error.snippet {
-            output.push_str("\n");
+            output.push('\n');
             for (line_num, content) in &snippet.lines {
                 if *line_num == snippet.error_line {
-                    output.push_str(&format!(
-                        "\x1b[31m>\x1b[0m {:>4} | {}\n",
-                        line_num, content
-                    ));
+                    output.push_str(&format!("\x1b[31m>\x1b[0m {:>4} | {}\n", line_num, content));
                     // Error indicator in red
                     let (start, end) = snippet.highlight_range;
                     let padding = " ".repeat(7 + start.saturating_sub(1) as usize);
@@ -497,7 +514,7 @@ impl ErrorFormatter for DefaultErrorFormatter {
 }
 
 /// Console-based error formatter using the `console` crate for cross-platform colored output
-/// 
+///
 /// This formatter provides better terminal compatibility than raw ANSI codes,
 /// automatically detecting terminal capabilities and falling back gracefully.
 #[derive(Debug, Default)]
@@ -514,7 +531,9 @@ impl ConsoleErrorFormatter {
 
     /// Create a formatter with forced color setting
     pub fn with_colors(enabled: bool) -> Self {
-        Self { force_colors: Some(enabled) }
+        Self {
+            force_colors: Some(enabled),
+        }
     }
 
     /// Check if colors should be used
@@ -565,24 +584,22 @@ impl ConsoleErrorFormatter {
                     let indicator = "^".repeat((end - start).max(1) as usize);
                     output.push_str(&format!("{}{}\n", padding, indicator));
                 }
+            } else if use_colors {
+                let dim = console::Style::new().dim();
+                output.push_str(&format!(
+                    "  {:>width$} {} {}\n",
+                    line_num,
+                    dim.apply_to("|"),
+                    content,
+                    width = line_num_width
+                ));
             } else {
-                if use_colors {
-                    let dim = console::Style::new().dim();
-                    output.push_str(&format!(
-                        "  {:>width$} {} {}\n",
-                        line_num,
-                        dim.apply_to("|"),
-                        content,
-                        width = line_num_width
-                    ));
-                } else {
-                    output.push_str(&format!(
-                        "  {:>width$} | {}\n",
-                        line_num,
-                        content,
-                        width = line_num_width
-                    ));
-                }
+                output.push_str(&format!(
+                    "  {:>width$} | {}\n",
+                    line_num,
+                    content,
+                    width = line_num_width
+                ));
             }
         }
 
@@ -609,7 +626,7 @@ impl ErrorFormatter for ConsoleErrorFormatter {
 
         // Code snippet
         if let Some(snippet) = &error.snippet {
-            output.push_str("\n");
+            output.push('\n');
             output.push_str(&self.format_snippet(snippet, false));
         }
 
@@ -625,13 +642,13 @@ impl ErrorFormatter for ConsoleErrorFormatter {
 
     fn format_colored(&self, error: &JsException) -> String {
         let use_colors = self.use_colors();
-        
+
         if !use_colors {
             return self.format(error);
         }
 
         let mut output = String::new();
-        
+
         // Styles
         let error_style = console::Style::new().red().bold();
         let label_style = console::Style::new().yellow();
@@ -667,7 +684,7 @@ impl ErrorFormatter for ConsoleErrorFormatter {
 
         // Code snippet with highlighting
         if let Some(snippet) = &error.snippet {
-            output.push_str("\n");
+            output.push('\n');
             output.push_str(&self.format_snippet(snippet, true));
         }
 
@@ -688,7 +705,7 @@ impl ErrorFormatter for ConsoleErrorFormatter {
 // ============================================================================
 
 /// Format a JsException for CLI output with automatic color detection
-/// 
+///
 /// This is the recommended way to display errors in CLI applications.
 /// It automatically detects terminal capabilities and uses colors when available.
 pub fn format_error_for_cli(error: &JsException) -> String {
@@ -709,7 +726,7 @@ pub fn print_error(error: &JsException) {
 }
 
 /// Create a JsException from source code with a code snippet
-/// 
+///
 /// This is a convenience function for creating errors with full context.
 pub fn create_error_with_snippet(
     error_type: JsErrorType,
@@ -721,9 +738,8 @@ pub fn create_error_with_snippet(
 ) -> JsException {
     let file_str = file.into();
     let snippet = CodeSnippet::from_source(source, line, column, 2);
-    
-    JsException::with_location(error_type, message, &file_str, line, column)
-        .with_snippet(snippet)
+
+    JsException::with_location(error_type, message, &file_str, line, column).with_snippet(snippet)
 }
 
 /// Create a syntax error with code snippet from source
@@ -763,8 +779,8 @@ pub fn reference_error_with_snippet(
 // Stack Unwinding for JIT-compiled Code
 // ============================================================================
 
-use std::sync::{Mutex, OnceLock};
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 /// Global registry of source maps for compiled modules
 static SOURCE_MAP_REGISTRY: OnceLock<Mutex<HashMap<String, ModuleSourceMap>>> = OnceLock::new();
@@ -809,7 +825,12 @@ pub struct CallFrame {
 
 impl CallFrame {
     /// Create a new call frame
-    pub fn new(function_name: impl Into<String>, file: impl Into<String>, line: u32, column: u32) -> Self {
+    pub fn new(
+        function_name: impl Into<String>,
+        file: impl Into<String>,
+        line: u32,
+        column: u32,
+    ) -> Self {
         let file_str = file.into();
         Self {
             function_name: function_name.into(),
@@ -835,16 +856,12 @@ pub fn push_call_frame(frame: CallFrame) {
 
 /// Pop a call frame from the stack (called when exiting a function)
 pub fn pop_call_frame() -> Option<CallFrame> {
-    CALL_STACK.with(|stack| {
-        stack.borrow_mut().pop()
-    })
+    CALL_STACK.with(|stack| stack.borrow_mut().pop())
 }
 
 /// Get the current call stack depth
 pub fn call_stack_depth() -> usize {
-    CALL_STACK.with(|stack| {
-        stack.borrow().len()
-    })
+    CALL_STACK.with(|stack| stack.borrow().len())
 }
 
 /// Clear the call stack (useful for error recovery)
@@ -855,7 +872,7 @@ pub fn clear_call_stack() {
 }
 
 /// Capture the current stack trace
-/// 
+///
 /// This function walks the JavaScript call stack and creates a vector of StackFrames.
 /// It uses the registered source maps to map native addresses to source locations.
 pub fn capture_stack_trace() -> Vec<StackFrame> {
@@ -872,28 +889,24 @@ pub fn capture_stack_trace() -> Vec<StackFrame> {
 pub fn capture_stack_trace_limited(max_depth: usize) -> Vec<StackFrame> {
     CALL_STACK.with(|stack| {
         let stack = stack.borrow();
-        stack.iter()
-            .rev()
-            .take(max_depth)
-            .map(|frame| frame.to_stack_frame())
-            .collect()
+        stack.iter().rev().take(max_depth).map(|frame| frame.to_stack_frame()).collect()
     })
 }
 
 /// Create a JsException with the current stack trace
-pub fn create_exception_with_stack(error_type: JsErrorType, message: impl Into<String>) -> JsException {
+pub fn create_exception_with_stack(
+    error_type: JsErrorType,
+    message: impl Into<String>,
+) -> JsException {
     let mut exception = JsException::new(error_type, message);
     exception.stack = capture_stack_trace();
-    
+
     // Set location from the top of the stack if available
     if let Some(top_frame) = exception.stack.first() {
-        exception.location = Some(SourceLocation::new(
-            &top_frame.file,
-            top_frame.line,
-            top_frame.column,
-        ));
+        exception.location =
+            Some(SourceLocation::new(&top_frame.file, top_frame.line, top_frame.column));
     }
-    
+
     exception
 }
 
@@ -1120,9 +1133,9 @@ impl ModuleSourceMap {
 
     /// Get a code snippet for a source location
     pub fn get_snippet(&self, line: u32, column: u32, context_lines: u32) -> Option<CodeSnippet> {
-        self.source_code.as_ref().map(|source| {
-            CodeSnippet::from_source(source, line, column, context_lines)
-        })
+        self.source_code
+            .as_ref()
+            .map(|source| CodeSnippet::from_source(source, line, column, context_lines))
     }
 
     /// Convert a native address to a StackFrame
@@ -1227,11 +1240,13 @@ pub enum DxError {
     Internal(String),
 
     /// Unsupported JavaScript feature error
-    /// 
+    ///
     /// This error is thrown when code uses a JavaScript feature that is not
     /// supported by the DX runtime. The error message explicitly names the
     /// unsupported feature as required by Requirement 10.1.
-    #[error("SyntaxError: Unsupported feature '{feature}'\n  {description}\n  Suggestion: {suggestion}")]
+    #[error(
+        "SyntaxError: Unsupported feature '{feature}'\n  {description}\n  Suggestion: {suggestion}"
+    )]
     UnsupportedFeature {
         feature: String,
         description: String,
@@ -1239,11 +1254,13 @@ pub enum DxError {
     },
 
     /// Unsupported API option error
-    /// 
+    ///
     /// This error is thrown when an API is called with options that are not
     /// supported. The error lists the unsupported options as required by
     /// Requirement 10.5.
-    #[error("TypeError: Unsupported option(s) for '{api}': {options}\n  Supported options: {supported}")]
+    #[error(
+        "TypeError: Unsupported option(s) for '{api}': {options}\n  Supported options: {supported}"
+    )]
     UnsupportedOptions {
         api: String,
         options: String,
@@ -1300,15 +1317,15 @@ impl DxError {
     }
 
     /// Create an error for unsupported JavaScript features
-    /// 
+    ///
     /// This creates a clear error message that explicitly names the unsupported
     /// feature, as required by Requirement 10.1.
-    /// 
+    ///
     /// # Arguments
     /// * `feature` - The name of the unsupported feature (e.g., "decorators", "private fields")
     /// * `description` - A description of what the feature does
     /// * `suggestion` - A suggestion for how to work around the limitation
-    /// 
+    ///
     /// # Example
     /// ```
     /// use dx_js_runtime::error::DxError;
@@ -1328,15 +1345,15 @@ impl DxError {
     }
 
     /// Create an error for unsupported API options
-    /// 
+    ///
     /// This creates a clear error message that lists the unsupported options,
     /// as required by Requirement 10.5.
-    /// 
+    ///
     /// # Arguments
     /// * `api` - The name of the API being called
     /// * `unsupported_options` - List of option names that are not supported
     /// * `supported_options` - List of option names that are supported
-    /// 
+    ///
     /// # Example
     /// ```
     /// use dx_js_runtime::error::DxError;
@@ -1348,7 +1365,11 @@ impl DxError {
     /// assert!(err.to_string().contains("Unsupported option(s)"));
     /// assert!(err.to_string().contains("signal"));
     /// ```
-    pub fn unsupported_options(api: &str, unsupported_options: &[&str], supported_options: &[&str]) -> Self {
+    pub fn unsupported_options(
+        api: &str,
+        unsupported_options: &[&str],
+        supported_options: &[&str],
+    ) -> Self {
         DxError::UnsupportedOptions {
             api: api.to_string(),
             options: unsupported_options.join(", "),
@@ -1557,7 +1578,7 @@ mod tests {
     fn test_code_snippet_from_source() {
         let source = "function foo() {\n  let x = 1;\n  return x + y;\n}\n";
         let snippet = CodeSnippet::from_source(source, 3, 14, 1);
-        
+
         assert_eq!(snippet.error_line, 3);
         assert!(!snippet.lines.is_empty());
         assert!(snippet.lines.iter().any(|(n, _)| *n == 3));
@@ -1575,7 +1596,7 @@ mod tests {
             10,
             11,
         );
-        
+
         let formatted = snippet.format();
         assert!(formatted.contains("> 2 |"));
         assert!(formatted.contains("^"));
@@ -1603,7 +1624,7 @@ mod tests {
             10,
             5,
         );
-        
+
         assert_eq!(err.error_type, JsErrorType::SyntaxError);
         assert!(err.location.is_some());
         let loc = err.location.unwrap();
@@ -1616,7 +1637,7 @@ mod tests {
     fn test_js_exception_with_type_info() {
         let err = JsException::type_error("Cannot call non-function")
             .with_type_info("function", "undefined");
-        
+
         assert_eq!(err.expected_type, Some("function".to_string()));
         assert_eq!(err.received_type, Some("undefined".to_string()));
     }
@@ -1626,7 +1647,7 @@ mod tests {
         let mut err = JsException::type_error("test error");
         err.push_frame(StackFrame::new("inner", "test.js", 10, 1));
         err.push_frame(StackFrame::new("outer", "test.js", 20, 1));
-        
+
         assert_eq!(err.stack.len(), 2);
         assert_eq!(err.stack[0].function_name, "inner");
         assert_eq!(err.stack[1].function_name, "outer");
@@ -1641,7 +1662,7 @@ mod tests {
             10,
             5,
         );
-        
+
         let display = format!("{}", err);
         assert!(display.contains("TypeError"));
         assert!(display.contains("undefined is not a function"));
@@ -1653,7 +1674,7 @@ mod tests {
         let mut err = JsException::type_error("test");
         err.push_frame(StackFrame::new("foo", "a.js", 1, 1));
         err.push_frame(StackFrame::new("bar", "b.js", 2, 1));
-        
+
         let trace = err.format_stack_trace();
         assert!(trace.contains("at foo (a.js:1:1)"));
         assert!(trace.contains("at bar (b.js:2:1)"));
@@ -1680,7 +1701,7 @@ mod tests {
             10,
             5,
         );
-        
+
         let output = formatter.format(&err);
         assert!(output.contains("TypeError"));
         assert!(output.contains("Cannot read property"));
@@ -1690,9 +1711,8 @@ mod tests {
     #[test]
     fn test_error_formatter_with_type_info() {
         let formatter = DefaultErrorFormatter;
-        let err = JsException::type_error("Type mismatch")
-            .with_type_info("number", "string");
-        
+        let err = JsException::type_error("Type mismatch").with_type_info("number", "string");
+
         let output = formatter.format(&err);
         assert!(output.contains("Expected: number"));
         assert!(output.contains("Received: string"));
@@ -1722,7 +1742,7 @@ mod tests {
             5,
             10,
         );
-        
+
         let output = formatter.format_colored(&err);
         // Should not contain ANSI escape codes when colors are disabled
         assert!(!output.contains("\x1b["));
@@ -1735,15 +1755,16 @@ mod tests {
         let formatter = ConsoleErrorFormatter::with_colors(false);
         let source = "function foo() {\n  let x = 1;\n  return x + y;\n}\n";
         let snippet = CodeSnippet::from_source(source, 3, 14, 1);
-        
+
         let err = JsException::with_location(
             JsErrorType::ReferenceError,
             "y is not defined",
             "test.js",
             3,
             14,
-        ).with_snippet(snippet);
-        
+        )
+        .with_snippet(snippet);
+
         let output = formatter.format(&err);
         assert!(output.contains("ReferenceError"));
         assert!(output.contains("y is not defined"));
@@ -1757,7 +1778,7 @@ mod tests {
         let mut err = JsException::type_error("undefined is not a function");
         err.push_frame(StackFrame::new("inner", "utils.js", 10, 5));
         err.push_frame(StackFrame::new("outer", "main.js", 20, 1));
-        
+
         let output = formatter.format(&err);
         assert!(output.contains("Stack trace:"));
         assert!(output.contains("at inner (utils.js:10:5)"));
@@ -1789,12 +1810,12 @@ mod tests {
             2,
             13,
         );
-        
+
         assert_eq!(err.error_type, JsErrorType::ReferenceError);
         assert_eq!(err.message, "z is not defined");
         assert!(err.location.is_some());
         assert!(err.snippet.is_some());
-        
+
         let loc = err.location.unwrap();
         assert_eq!(loc.line, 2);
         assert_eq!(loc.column, 13);
@@ -1803,14 +1824,8 @@ mod tests {
     #[test]
     fn test_syntax_error_with_snippet() {
         let source = "function foo( {\n  return 1;\n}\n";
-        let err = syntax_error_with_snippet(
-            "Expected ')'",
-            source,
-            "test.js",
-            1,
-            14,
-        );
-        
+        let err = syntax_error_with_snippet("Expected ')'", source, "test.js", 1, 14);
+
         assert_eq!(err.error_type, JsErrorType::SyntaxError);
         assert!(err.snippet.is_some());
     }
@@ -1818,14 +1833,9 @@ mod tests {
     #[test]
     fn test_type_error_with_snippet() {
         let source = "let x = null;\nx.foo();\n";
-        let err = type_error_with_snippet(
-            "Cannot read property 'foo' of null",
-            source,
-            "test.js",
-            2,
-            1,
-        );
-        
+        let err =
+            type_error_with_snippet("Cannot read property 'foo' of null", source, "test.js", 2, 1);
+
         assert_eq!(err.error_type, JsErrorType::TypeError);
         assert!(err.snippet.is_some());
     }
@@ -1833,14 +1843,9 @@ mod tests {
     #[test]
     fn test_reference_error_with_snippet() {
         let source = "console.log(undefinedVar);\n";
-        let err = reference_error_with_snippet(
-            "undefinedVar is not defined",
-            source,
-            "test.js",
-            1,
-            13,
-        );
-        
+        let err =
+            reference_error_with_snippet("undefinedVar is not defined", source, "test.js", 1, 13);
+
         assert_eq!(err.error_type, JsErrorType::ReferenceError);
         assert!(err.snippet.is_some());
     }
@@ -1872,82 +1877,82 @@ mod tests {
     fn test_push_pop_call_frame() {
         // Clear any existing frames
         clear_call_stack();
-        
+
         assert_eq!(call_stack_depth(), 0);
-        
+
         push_call_frame(CallFrame::new("outer", "test.js", 1, 1));
         assert_eq!(call_stack_depth(), 1);
-        
+
         push_call_frame(CallFrame::new("inner", "test.js", 5, 1));
         assert_eq!(call_stack_depth(), 2);
-        
+
         let popped = pop_call_frame().unwrap();
         assert_eq!(popped.function_name, "inner");
         assert_eq!(call_stack_depth(), 1);
-        
+
         let popped = pop_call_frame().unwrap();
         assert_eq!(popped.function_name, "outer");
         assert_eq!(call_stack_depth(), 0);
-        
+
         assert!(pop_call_frame().is_none());
     }
 
     #[test]
     fn test_capture_stack_trace() {
         clear_call_stack();
-        
+
         push_call_frame(CallFrame::new("main", "index.js", 1, 1));
         push_call_frame(CallFrame::new("foo", "utils.js", 10, 5));
         push_call_frame(CallFrame::new("bar", "utils.js", 20, 3));
-        
+
         let trace = capture_stack_trace();
-        
+
         // Should be in reverse order (innermost first)
         assert_eq!(trace.len(), 3);
         assert_eq!(trace[0].function_name, "bar");
         assert_eq!(trace[1].function_name, "foo");
         assert_eq!(trace[2].function_name, "main");
-        
+
         clear_call_stack();
     }
 
     #[test]
     fn test_capture_stack_trace_limited() {
         clear_call_stack();
-        
+
         push_call_frame(CallFrame::new("a", "test.js", 1, 1));
         push_call_frame(CallFrame::new("b", "test.js", 2, 1));
         push_call_frame(CallFrame::new("c", "test.js", 3, 1));
         push_call_frame(CallFrame::new("d", "test.js", 4, 1));
-        
+
         let trace = capture_stack_trace_limited(2);
-        
+
         assert_eq!(trace.len(), 2);
         assert_eq!(trace[0].function_name, "d");
         assert_eq!(trace[1].function_name, "c");
-        
+
         clear_call_stack();
     }
 
     #[test]
     fn test_create_exception_with_stack() {
         clear_call_stack();
-        
+
         push_call_frame(CallFrame::new("main", "index.js", 1, 1));
         push_call_frame(CallFrame::new("problematic", "error.js", 42, 10));
-        
+
         let exception = create_exception_with_stack(JsErrorType::TypeError, "test error");
-        
+
         assert_eq!(exception.error_type, JsErrorType::TypeError);
         assert_eq!(exception.message, "test error");
         assert_eq!(exception.stack.len(), 2);
-        
+
         // Location should be from the top of the stack
         let loc = exception.location.unwrap();
         assert_eq!(loc.file, "error.js");
         assert_eq!(loc.line, 42);
         assert_eq!(loc.column, 10);
-        
+
         clear_call_stack();
     }
 
@@ -1955,11 +1960,11 @@ mod tests {
     fn test_type_error_with_stack() {
         clear_call_stack();
         push_call_frame(CallFrame::new("test", "test.js", 1, 1));
-        
+
         let exception = type_error_with_stack("undefined is not a function");
         assert_eq!(exception.error_type, JsErrorType::TypeError);
         assert!(!exception.stack.is_empty());
-        
+
         clear_call_stack();
     }
 
@@ -1967,13 +1972,13 @@ mod tests {
     fn test_source_map_registry() {
         let mut source_map = ModuleSourceMap::new("test-module.js");
         source_map.add_mapping(0, 1, 1, Some("main"));
-        
+
         register_source_map("test-module.js", source_map);
-        
+
         let retrieved = get_source_map("test-module.js");
         assert!(retrieved.is_some());
         assert_eq!(retrieved.unwrap().module_id, "test-module.js");
-        
+
         let not_found = get_source_map("nonexistent.js");
         assert!(not_found.is_none());
     }
@@ -1994,8 +1999,7 @@ mod tests {
 
     #[test]
     fn test_source_map_entry_with_function_name() {
-        let entry = SourceMapEntry::new(100, "test.js", 10, 5)
-            .with_function_name("myFunction");
+        let entry = SourceMapEntry::new(100, "test.js", 10, 5).with_function_name("myFunction");
         assert_eq!(entry.function_name, Some("myFunction".to_string()));
     }
 
@@ -2032,7 +2036,7 @@ mod tests {
         let mut map = ModuleSourceMap::new("test.js");
         map.add_mapping(0, 1, 1, Some("main"));
         map.add_mapping(50, 3, 5, None);
-        
+
         assert_eq!(map.entries().len(), 2);
         assert_eq!(map.entries()[0].function_name, Some("main".to_string()));
         assert!(map.entries()[1].function_name.is_none());
@@ -2079,7 +2083,7 @@ mod tests {
     fn test_module_source_map_get_snippet() {
         let source = "line 1\nline 2\nline 3\nline 4\nline 5";
         let map = ModuleSourceMap::with_source("test.js", source);
-        
+
         let snippet = map.get_snippet(3, 1, 1).unwrap();
         assert_eq!(snippet.error_line, 3);
         assert!(!snippet.lines.is_empty());
@@ -2232,17 +2236,17 @@ mod property_tests {
         ) {
             // Build source code with a syntax error at a known position
             let mut source = String::new();
-            
+
             // Add prefix lines
             for _ in 0..prefix_lines {
                 source.push_str("// comment line\n");
             }
-            
+
             // Add prefix characters on the error line
             for _ in 0..prefix_chars {
                 source.push(' ');
             }
-            
+
             // Add the syntax error
             let error_code = match error_type {
                 "unclosed_brace" => "const x = {",
@@ -2251,26 +2255,26 @@ mod property_tests {
                 _ => "const x = {",
             };
             source.push_str(error_code);
-            
+
             // Expected error position (1-indexed)
             let expected_line = prefix_lines + 1;
             let expected_column = prefix_chars + 1;
-            
+
             // Parse and check error position
             let result = crate::compiler::parser::parse(&source, "test.js");
-            
+
             // We expect a parse error
             prop_assert!(result.is_err(), "Expected parse error for invalid syntax");
-            
+
             let err = result.unwrap_err();
-            
+
             // Check if we got a ParseErrorWithLocation
             match &err {
                 DxError::ParseErrorWithLocation { line, column, .. } => {
                     // Line should match exactly
                     prop_assert_eq!(*line, expected_line,
                         "Line should match expected. Got {}, expected {}", line, expected_line);
-                    
+
                     // Column should be within 3 characters of expected
                     // (parsers may report the error at slightly different positions)
                     let column_diff = (*column as i64 - expected_column as i64).abs();
@@ -2304,10 +2308,10 @@ mod property_tests {
         ) {
             // Clear any existing stack
             clear_call_stack();
-            
+
             // Limit to actual stack depth
             let actual_depth = stack_depth.min(function_names.len()).min(lines.len()).min(columns.len());
-            
+
             // Push frames onto the stack
             for i in 0..actual_depth {
                 let frame = CallFrame::new(
@@ -2318,43 +2322,43 @@ mod property_tests {
                 );
                 push_call_frame(frame);
             }
-            
+
             // Capture the stack trace
             let trace = capture_stack_trace();
-            
+
             // Verify the stack trace has the correct number of frames
             prop_assert_eq!(trace.len(), actual_depth,
                 "Stack trace should have {} frames, got {}", actual_depth, trace.len());
-            
+
             // Verify each frame has valid data (in reverse order since capture_stack_trace reverses)
             for (i, frame) in trace.iter().enumerate() {
                 let original_idx = actual_depth - 1 - i;
-                
+
                 // Function name should match
                 prop_assert_eq!(&frame.function_name, &function_names[original_idx],
                     "Frame {} function name mismatch", i);
-                
+
                 // File should be non-empty
                 prop_assert!(!frame.file.is_empty(),
                     "Frame {} file should not be empty", i);
-                
+
                 // Line should be positive
                 prop_assert!(frame.line > 0,
                     "Frame {} line should be positive, got {}", i, frame.line);
-                
+
                 // Column should be positive
                 prop_assert!(frame.column > 0,
                     "Frame {} column should be positive, got {}", i, frame.column);
-                
+
                 // Line should match what we pushed
                 prop_assert_eq!(frame.line, lines[original_idx],
                     "Frame {} line mismatch", i);
-                
+
                 // Column should match what we pushed
                 prop_assert_eq!(frame.column, columns[original_idx],
                     "Frame {} column mismatch", i);
             }
-            
+
             // Clean up
             clear_call_stack();
         }

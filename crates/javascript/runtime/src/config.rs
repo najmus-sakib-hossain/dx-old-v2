@@ -7,8 +7,8 @@
 //! Configuration files are searched in the project root directory.
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
 use std::fs;
+use std::path::{Path, PathBuf};
 
 /// Error type for configuration loading
 #[derive(Debug)]
@@ -29,7 +29,9 @@ impl std::fmt::Display for ConfigError {
             ConfigError::IoError(e) => write!(f, "IO error: {}", e),
             ConfigError::ParseError(msg) => write!(f, "Parse error: {}", msg),
             ConfigError::ValidationError(msg) => write!(f, "Validation error: {}", msg),
-            ConfigError::JsConfigNotSupported => write!(f, "JavaScript config files are not yet supported"),
+            ConfigError::JsConfigNotSupported => {
+                write!(f, "JavaScript config files are not yet supported")
+            }
         }
     }
 }
@@ -48,7 +50,6 @@ impl From<serde_json::Error> for ConfigError {
     }
 }
 
-
 /// Project configuration loaded from dx.config.json or dx.config.js
 ///
 /// This struct represents the full configuration that can be specified
@@ -59,15 +60,15 @@ pub struct ProjectConfig {
     /// Runtime configuration
     #[serde(default)]
     pub runtime: RuntimeConfigFile,
-    
+
     /// Package manager configuration
     #[serde(default)]
     pub package_manager: PackageManagerConfigFile,
-    
+
     /// Bundler configuration
     #[serde(default)]
     pub bundler: BundlerConfigFile,
-    
+
     /// Test runner configuration
     #[serde(default)]
     pub test_runner: TestRunnerConfigFile,
@@ -80,19 +81,19 @@ pub struct RuntimeConfigFile {
     /// Maximum heap size in MB
     #[serde(default)]
     pub max_heap_size: Option<usize>,
-    
+
     /// Enable experimental features
     #[serde(default)]
     pub experimental: Vec<String>,
-    
+
     /// Module resolution mode ("node" or "bundler")
     #[serde(default)]
     pub module_resolution: Option<String>,
-    
+
     /// Enable TypeScript type checking
     #[serde(default)]
     pub type_check: Option<bool>,
-    
+
     /// Number of worker threads
     #[serde(default)]
     pub workers: Option<usize>,
@@ -105,11 +106,11 @@ pub struct PackageManagerConfigFile {
     /// npm registry URL
     #[serde(default)]
     pub registry: Option<String>,
-    
+
     /// Cache directory
     #[serde(default)]
     pub cache_dir: Option<String>,
-    
+
     /// Enable strict peer dependencies
     #[serde(default)]
     pub strict_peer_deps: Option<bool>,
@@ -122,19 +123,19 @@ pub struct BundlerConfigFile {
     /// Target ECMAScript version
     #[serde(default)]
     pub target: Option<String>,
-    
+
     /// Enable minification
     #[serde(default)]
     pub minify: Option<bool>,
-    
+
     /// Generate source maps
     #[serde(default)]
     pub source_maps: Option<bool>,
-    
+
     /// Entry points
     #[serde(default)]
     pub entry: Option<Vec<String>>,
-    
+
     /// Output directory
     #[serde(default)]
     pub out_dir: Option<String>,
@@ -147,24 +148,23 @@ pub struct TestRunnerConfigFile {
     /// Enable parallel test execution
     #[serde(default)]
     pub parallel: Option<bool>,
-    
+
     /// Enable code coverage
     #[serde(default)]
     pub coverage: Option<bool>,
-    
+
     /// Test timeout in milliseconds
     #[serde(default)]
     pub timeout: Option<u64>,
-    
+
     /// Test file patterns
     #[serde(default)]
     pub include: Option<Vec<String>>,
-    
+
     /// Files to exclude
     #[serde(default)]
     pub exclude: Option<Vec<String>>,
 }
-
 
 /// Result of loading a configuration file
 #[derive(Debug)]
@@ -204,7 +204,7 @@ pub fn load_config(project_root: &Path) -> Result<Option<LoadedConfig>, ConfigEr
             config_path: json_path,
         }));
     }
-    
+
     // Try dx.config.js (not yet supported)
     let js_path = project_root.join("dx.config.js");
     if js_path.exists() {
@@ -212,7 +212,7 @@ pub fn load_config(project_root: &Path) -> Result<Option<LoadedConfig>, ConfigEr
         // In the future, we could evaluate the JS file to get the config
         return Err(ConfigError::JsConfigNotSupported);
     }
-    
+
     // No config file found - use defaults
     Ok(None)
 }
@@ -228,16 +228,16 @@ pub fn load_config(project_root: &Path) -> Result<Option<LoadedConfig>, ConfigEr
 /// Returns the loaded configuration or an error if loading fails.
 pub fn load_config_from_file(config_path: &Path) -> Result<ProjectConfig, ConfigError> {
     let content = fs::read_to_string(config_path)?;
-    
-    let config: ProjectConfig = if config_path.extension().map_or(false, |ext| ext == "json") {
+
+    let config: ProjectConfig = if config_path.extension().is_some_and(|ext| ext == "json") {
         serde_json::from_str(&content)?
-    } else if config_path.extension().map_or(false, |ext| ext == "js") {
+    } else if config_path.extension().is_some_and(|ext| ext == "js") {
         return Err(ConfigError::JsConfigNotSupported);
     } else {
         // Try JSON by default
         serde_json::from_str(&content)?
     };
-    
+
     validate_config(&config)?;
     Ok(config)
 }
@@ -248,45 +248,49 @@ fn validate_config(config: &ProjectConfig) -> Result<(), ConfigError> {
     if let Some(heap_size) = config.runtime.max_heap_size {
         if heap_size < 16 {
             return Err(ConfigError::ValidationError(
-                "maxHeapSize must be at least 16 MB".to_string()
+                "maxHeapSize must be at least 16 MB".to_string(),
             ));
         }
         if heap_size > 16384 {
             return Err(ConfigError::ValidationError(
-                "maxHeapSize must be at most 16384 MB (16 GB)".to_string()
+                "maxHeapSize must be at most 16384 MB (16 GB)".to_string(),
             ));
         }
     }
-    
+
     // Validate module resolution
     if let Some(ref resolution) = config.runtime.module_resolution {
         if resolution != "node" && resolution != "bundler" {
-            return Err(ConfigError::ValidationError(
-                format!("moduleResolution must be 'node' or 'bundler', got '{}'", resolution)
-            ));
+            return Err(ConfigError::ValidationError(format!(
+                "moduleResolution must be 'node' or 'bundler', got '{}'",
+                resolution
+            )));
         }
     }
-    
+
     // Validate target
     if let Some(ref target) = config.bundler.target {
-        let valid_targets = ["es5", "es6", "es2015", "es2016", "es2017", "es2018", 
-                           "es2019", "es2020", "es2021", "es2022", "es2023", "esnext"];
+        let valid_targets = [
+            "es5", "es6", "es2015", "es2016", "es2017", "es2018", "es2019", "es2020", "es2021",
+            "es2022", "es2023", "esnext",
+        ];
         if !valid_targets.contains(&target.to_lowercase().as_str()) {
-            return Err(ConfigError::ValidationError(
-                format!("Invalid target '{}'. Valid targets: {:?}", target, valid_targets)
-            ));
+            return Err(ConfigError::ValidationError(format!(
+                "Invalid target '{}'. Valid targets: {:?}",
+                target, valid_targets
+            )));
         }
     }
-    
+
     // Validate test timeout
     if let Some(timeout) = config.test_runner.timeout {
         if timeout == 0 {
             return Err(ConfigError::ValidationError(
-                "Test timeout must be greater than 0".to_string()
+                "Test timeout must be greater than 0".to_string(),
             ));
         }
     }
-    
+
     Ok(())
 }
 
@@ -294,7 +298,10 @@ fn validate_config(config: &ProjectConfig) -> Result<(), ConfigError> {
 ///
 /// Takes a loaded ProjectConfig and applies its values to a DxConfig,
 /// using defaults for any unspecified values.
-pub fn merge_with_defaults(project_config: &ProjectConfig, defaults: &crate::DxConfig) -> crate::DxConfig {
+pub fn merge_with_defaults(
+    project_config: &ProjectConfig,
+    defaults: &crate::DxConfig,
+) -> crate::DxConfig {
     crate::DxConfig {
         cache_dir: defaults.cache_dir.clone(),
         type_check: project_config.runtime.type_check.unwrap_or(defaults.type_check),
@@ -308,14 +315,14 @@ pub fn merge_with_defaults(project_config: &ProjectConfig, defaults: &crate::DxC
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_parse_empty_config() {
         let json = "{}";
         let config: ProjectConfig = serde_json::from_str(json).unwrap();
         assert!(config.runtime.max_heap_size.is_none());
     }
-    
+
     #[test]
     fn test_parse_runtime_config() {
         let json = r#"{
@@ -330,7 +337,7 @@ mod tests {
         assert_eq!(config.runtime.type_check, Some(false));
         assert_eq!(config.runtime.workers, Some(4));
     }
-    
+
     #[test]
     fn test_parse_full_config() {
         let json = r#"{
@@ -355,23 +362,23 @@ mod tests {
             }
         }"#;
         let config: ProjectConfig = serde_json::from_str(json).unwrap();
-        
+
         assert_eq!(config.runtime.max_heap_size, Some(512));
         assert_eq!(config.runtime.experimental, vec!["decorators"]);
         assert_eq!(config.runtime.module_resolution, Some("node".to_string()));
-        
+
         assert_eq!(config.package_manager.registry, Some("https://registry.npmjs.org".to_string()));
         assert_eq!(config.package_manager.cache_dir, Some(".dx-cache".to_string()));
-        
+
         assert_eq!(config.bundler.target, Some("es2022".to_string()));
         assert_eq!(config.bundler.minify, Some(true));
         assert_eq!(config.bundler.source_maps, Some(true));
-        
+
         assert_eq!(config.test_runner.parallel, Some(true));
         assert_eq!(config.test_runner.coverage, Some(false));
         assert_eq!(config.test_runner.timeout, Some(5000));
     }
-    
+
     #[test]
     fn test_validate_heap_size_too_small() {
         let config = ProjectConfig {
@@ -384,7 +391,7 @@ mod tests {
         let result = validate_config(&config);
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_validate_heap_size_too_large() {
         let config = ProjectConfig {
@@ -397,7 +404,7 @@ mod tests {
         let result = validate_config(&config);
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_validate_invalid_module_resolution() {
         let config = ProjectConfig {
@@ -410,7 +417,7 @@ mod tests {
         let result = validate_config(&config);
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_validate_invalid_target() {
         let config = ProjectConfig {
@@ -423,7 +430,7 @@ mod tests {
         let result = validate_config(&config);
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_validate_zero_timeout() {
         let config = ProjectConfig {
@@ -436,7 +443,7 @@ mod tests {
         let result = validate_config(&config);
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_validate_valid_config() {
         let config = ProjectConfig {

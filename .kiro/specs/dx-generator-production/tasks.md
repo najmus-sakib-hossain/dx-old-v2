@@ -165,8 +165,8 @@ This implementation plan transforms dx-generator from prototype to production-re
 - [x] 10. Checkpoint - AI Protocol Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Implement VS Code Extension Integration
-  - [ ] 11.1 Create `extension/src/generator/` directory structure
+- [-] 11. Implement VS Code Extension Integration
+  - [-] 11.1 Create `extension/src/generator/` directory structure
     - Create `triggerProvider.ts` for trigger detection
     - Create `templatePicker.ts` for template selection UI
     - Create `parameterInput.ts` for parameter dialogs

@@ -105,9 +105,8 @@ impl XorPatch {
 
         // Only iterate up to target length - we store target_len separately
         // to handle truncation when base is longer than target
-        for i in 0..target.len() {
+        for (i, &target_byte) in target.iter().enumerate() {
             let base_byte = base.get(i).copied().unwrap_or(0);
-            let target_byte = target[i];
             let xor_byte = base_byte ^ target_byte;
 
             if xor_byte != 0 {

@@ -13,10 +13,9 @@ pub async fn run(command: &str, args: &[String], verbose: bool) -> Result<()> {
     let mut path = std::env::var("PATH").unwrap_or_default();
     let bin_path = cwd.join("node_modules").join(".bin");
 
-    if !bin_path.exists()
-        && verbose {
-            println!("⚠️  node_modules/.bin not found, running command without local binaries");
-        }
+    if !bin_path.exists() && verbose {
+        println!("⚠️  node_modules/.bin not found, running command without local binaries");
+    }
 
     #[cfg(windows)]
     {

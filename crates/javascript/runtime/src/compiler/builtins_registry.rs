@@ -17,8 +17,8 @@
 //! to set a structured exception with stack trace information, then return a sentinel
 //! value (typically `Value::Undefined` or `f64::NAN`).
 
+use crate::compiler::codegen::{throw_syntax_error, throw_type_error};
 use crate::value::Value;
-use crate::compiler::codegen::{throw_type_error, throw_syntax_error};
 use std::collections::{HashMap, HashSet};
 
 /// Built-in function registry
@@ -553,10 +553,7 @@ fn builtin_json_parse(args: &[Value]) -> Value {
             // Extract line and column from serde_json error if available
             let line = e.line();
             let column = e.column();
-            throw_syntax_error(format!(
-                "JSON.parse: {} at line {}, column {}",
-                e, line, column
-            ));
+            throw_syntax_error(format!("JSON.parse: {} at line {}, column {}", e, line, column));
             Value::Undefined
         }
     }
@@ -998,8 +995,8 @@ fn builtin_promise_all_settled(args: &[Value]) -> Value {
 /// process.memoryUsage - returns memory usage statistics
 /// Returns an object with heapTotal, heapUsed, rss, external, arrayBuffers
 fn builtin_process_memory_usage(_args: &[Value]) -> Value {
-    use crate::value::object::Object;
     use crate::compiler::codegen::get_runtime_memory_usage;
+    use crate::value::object::Object;
 
     let (heap_used, heap_total, _object_count) = get_runtime_memory_usage();
 
@@ -1021,11 +1018,11 @@ fn builtin_process_memory_usage(_args: &[Value]) -> Value {
 // ============================================================================
 
 /// dx.features - returns an object with supported ECMAScript features
-/// 
+///
 /// Returns an object with boolean values for each feature key.
 /// Required keys per Property 16: es2015, es2016, es2017, es2018, es2019,
 /// es2020, es2021, es2022, typescript
-/// 
+///
 /// # Example
 /// ```javascript
 /// if (dx.features.es2022) {
@@ -1036,8 +1033,8 @@ fn builtin_process_memory_usage(_args: &[Value]) -> Value {
 /// }
 /// ```
 fn builtin_dx_features(_args: &[Value]) -> Value {
-    use crate::value::object::Object;
     use crate::features::DxFeatures;
+    use crate::value::object::Object;
 
     let features = DxFeatures::current();
     let feature_map = features.to_map();
@@ -1051,9 +1048,9 @@ fn builtin_dx_features(_args: &[Value]) -> Value {
 }
 
 /// dx.version - returns the DX runtime version string
-/// 
+///
 /// Returns the semantic version of the DX runtime (e.g., "0.2.0")
-/// 
+///
 /// # Example
 /// ```javascript
 /// console.log(dx.version); // "0.2.0"

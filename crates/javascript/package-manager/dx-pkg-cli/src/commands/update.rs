@@ -16,12 +16,12 @@ use super::add::PackageJson;
 /// Parse semver constraint to get base version and constraint type
 fn parse_constraint(constraint: &str) -> (char, &str) {
     let constraint = constraint.trim();
-    if constraint.starts_with('^') {
-        ('^', &constraint[1..])
-    } else if constraint.starts_with('~') {
-        ('~', &constraint[1..])
-    } else if constraint.starts_with(">=") {
-        ('>', &constraint[2..])
+    if let Some(stripped) = constraint.strip_prefix('^') {
+        ('^', stripped)
+    } else if let Some(stripped) = constraint.strip_prefix('~') {
+        ('~', stripped)
+    } else if let Some(stripped) = constraint.strip_prefix(">=") {
+        ('>', stripped)
     } else {
         ('=', constraint)
     }

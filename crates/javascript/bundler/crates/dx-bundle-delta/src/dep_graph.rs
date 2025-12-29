@@ -110,9 +110,10 @@ impl DependencyGraph {
 
         for module in all_modules {
             if !visited.contains(&module)
-                && !self.topo_visit(module, &mut visited, &mut temp, &mut result) {
-                    return None; // Cycle detected
-                }
+                && !self.topo_visit(module, &mut visited, &mut temp, &mut result)
+            {
+                return None; // Cycle detected
+            }
         }
 
         // Result is already in dependency order (dependencies before dependents)

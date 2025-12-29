@@ -42,7 +42,9 @@ pub async fn run(packages: Vec<String>, verbose: bool) -> Result<()> {
     }
 
     // Convert to dependency list
-    let deps: Vec<Dependency> = deps_map.keys().map(|name| Dependency {
+    let deps: Vec<Dependency> = deps_map
+        .keys()
+        .map(|name| Dependency {
             name: name.clone(),
             constraint: VersionConstraint::Latest,
         })

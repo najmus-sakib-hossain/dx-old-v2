@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{mpsc, Mutex};
@@ -114,7 +114,7 @@ impl BackgroundConverter {
     /// Convert a single package
     fn convert_package(
         job: &ConversionJob,
-        binary_dir: &PathBuf,
+        binary_dir: &Path,
         converter: &dx_pkg_converter::PackageConverter,
     ) -> Result<()> {
         let start = Instant::now();

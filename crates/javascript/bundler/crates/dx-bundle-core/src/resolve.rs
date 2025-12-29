@@ -302,14 +302,14 @@ fn extract_dynamic_imports(stmt: &Statement, imports: &mut Vec<ParsedImport>) {
         if let Expression::CallExpression(call) = &expr_stmt.expression {
             if is_import_call(call) {
                 if let Some(Argument::StringLiteral(lit)) = call.arguments.first() {
-                        imports.push(ParsedImport {
-                            specifier: lit.value.to_string(),
-                            start: call.span.start,
-                            end: call.span.end,
-                            is_dynamic: true,
-                            is_type_only: false,
-                            imported_names: vec![],
-                        });
+                    imports.push(ParsedImport {
+                        specifier: lit.value.to_string(),
+                        start: call.span.start,
+                        end: call.span.end,
+                        is_dynamic: true,
+                        is_type_only: false,
+                        imported_names: vec![],
+                    });
                 }
             }
         }

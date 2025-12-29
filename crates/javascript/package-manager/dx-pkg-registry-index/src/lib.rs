@@ -178,26 +178,27 @@ impl RegistryIndex {
 
         // Check if we have a valid index
         if index_path.exists()
-            && let Ok(index) = Self::open(&index_path) {
-                // Check if update needed (once per hour)
-                if index.is_fresh() {
+            && let Ok(index) = Self::open(&index_path)
+        {
+            // Check if update needed (once per hour)
+            if index.is_fresh() {
+                return Ok(index);
+            }
+
+            // Try delta update first (much faster than full rebuild)
+            match Self::try_delta_update(&index, &index_path).await {
+                Ok(updated_index) => return Ok(updated_index),
+                Err(IndexError::DeltaNotAvailable) => {
+                    // Delta not available, use existing index
+                    // Full rebuild would be too slow for incremental updates
                     return Ok(index);
                 }
-
-                // Try delta update first (much faster than full rebuild)
-                match Self::try_delta_update(&index, &index_path).await {
-                    Ok(updated_index) => return Ok(updated_index),
-                    Err(IndexError::DeltaNotAvailable) => {
-                        // Delta not available, use existing index
-                        // Full rebuild would be too slow for incremental updates
-                        return Ok(index);
-                    }
-                    Err(_) => {
-                        // Other error, use existing index
-                        return Ok(index);
-                    }
+                Err(_) => {
+                    // Other error, use existing index
+                    return Ok(index);
                 }
             }
+        }
 
         // Build index from popular packages (fast path)
         Self::build_from_popular(&index_path).await

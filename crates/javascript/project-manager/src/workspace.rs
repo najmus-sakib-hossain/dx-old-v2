@@ -324,13 +324,12 @@ impl WorkspaceManager {
     /// Scan for package.json files in the workspace
     fn scan_package_jsons(&self, root: &Path) -> Result<Vec<PathBuf>, WorkspaceError> {
         let mut package_jsons = Vec::new();
-        self.scan_directory_for_packages(root, &mut package_jsons, 0)?;
+        Self::scan_directory_for_packages(root, &mut package_jsons, 0)?;
         Ok(package_jsons)
     }
 
     /// Recursively scan a directory for package.json files
     fn scan_directory_for_packages(
-        &self,
         dir: &Path,
         results: &mut Vec<PathBuf>,
         depth: usize,
@@ -361,7 +360,7 @@ impl WorkspaceManager {
             if path.is_file() && path.file_name().map(|n| n == "package.json").unwrap_or(false) {
                 results.push(path);
             } else if path.is_dir() {
-                self.scan_directory_for_packages(&path, results, depth + 1)?;
+                Self::scan_directory_for_packages(&path, results, depth + 1)?;
             }
         }
 

@@ -97,9 +97,8 @@ pub fn create_junction(target: &Path, link: &Path) -> Result<()> {
     {
         // Use junction crate for Windows junction points
         // Junction points work without admin privileges
-        junction::create(target, link).map_err(|e| {
-            Error::io_with_path(std::io::Error::other(e.to_string()), link)
-        })?;
+        junction::create(target, link)
+            .map_err(|e| Error::io_with_path(std::io::Error::other(e.to_string()), link))?;
     }
 
     #[cfg(not(windows))]

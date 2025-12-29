@@ -21,8 +21,8 @@ use crate::error::DxResult;
 
 pub use codegen::CompiledModule;
 pub use codegen::{
-    set_structured_exception, get_structured_exception, clear_structured_exception,
-    throw_type_error, throw_reference_error, throw_range_error, throw_syntax_error,
+    clear_structured_exception, get_structured_exception, set_structured_exception,
+    throw_range_error, throw_reference_error, throw_syntax_error, throw_type_error,
 };
 pub use mir::{Type, TypeId, TypedMIR};
 
@@ -91,7 +91,7 @@ impl Compiler {
 
         // Phase 4: Cranelift codegen
         let mut compiled = self.codegen.generate(&optimized_mir, filename, source)?;
-        
+
         // Finalize the source map
         compiled.source_map.finalize();
 

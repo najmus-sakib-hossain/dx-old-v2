@@ -21,10 +21,7 @@ impl EventEmitter {
     where
         F: FnMut(&[u8]) + 'static,
     {
-        self.listeners
-            .entry(event.to_string())
-            .or_default()
-            .push(Box::new(callback));
+        self.listeners.entry(event.to_string()).or_default().push(Box::new(callback));
     }
 
     pub fn once<F>(&mut self, event: &str, callback: F)

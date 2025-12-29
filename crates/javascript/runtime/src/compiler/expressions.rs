@@ -16,7 +16,7 @@
 //! - Destructuring ({a, b} = obj, [x, y] = arr)
 
 use crate::compiler::mir::*;
-use crate::error::{DxError, DxResult, unsupported_feature};
+use crate::error::{unsupported_feature, DxError, DxResult};
 use oxc_ast::ast::*;
 use std::collections::HashMap;
 
@@ -117,90 +117,69 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
         Expression::ParenthesizedExpression(paren) => lower_expr(ctx, &paren.expression),
         Expression::ThisExpression(_) => lower_this_expression(ctx),
         Expression::AwaitExpression(await_expr) => lower_await_expression(ctx, await_expr),
-        
+
         // Explicitly handle unsupported expressions with clear error messages
-        // per Requirement 10.1: "WHEN a JavaScript feature is not supported, 
-        // THE DX_Runtime SHALL throw a SyntaxError or TypeError with a clear 
+        // per Requirement 10.1: "WHEN a JavaScript feature is not supported,
+        // THE DX_Runtime SHALL throw a SyntaxError or TypeError with a clear
         // message indicating the unsupported feature"
-        
-        Expression::BigIntLiteral(_) => {
-            Err(unsupported_feature(
-                "BigInt literals",
-                "BigInt literals (e.g., 123n) are not yet supported in DX-JS",
-                "Use regular numbers or strings for large integers"
-            ))
-        }
-        Expression::RegExpLiteral(_) => {
-            Err(unsupported_feature(
-                "RegExp literals",
-                "Regular expression literals (e.g., /pattern/flags) are not yet supported in DX-JS",
-                "Use the RegExp constructor: new RegExp('pattern', 'flags')"
-            ))
-        }
+        Expression::BigIntLiteral(_) => Err(unsupported_feature(
+            "BigInt literals",
+            "BigInt literals (e.g., 123n) are not yet supported in DX-JS",
+            "Use regular numbers or strings for large integers",
+        )),
+        Expression::RegExpLiteral(_) => Err(unsupported_feature(
+            "RegExp literals",
+            "Regular expression literals (e.g., /pattern/flags) are not yet supported in DX-JS",
+            "Use the RegExp constructor: new RegExp('pattern', 'flags')",
+        )),
         Expression::MetaProperty(meta) => {
             let name = format!("{}.{}", meta.meta.name, meta.property.name);
             Err(unsupported_feature(
                 &format!("meta property '{}'", name),
                 &format!("Meta property '{}' is not yet supported in DX-JS", name),
-                "Check DX-JS documentation for supported meta properties"
+                "Check DX-JS documentation for supported meta properties",
             ))
         }
-        Expression::Super(_) => {
-            Err(unsupported_feature(
-                "super keyword",
-                "The 'super' keyword for calling parent class methods is not yet fully supported",
-                "Use explicit parent class method calls or restructure your code"
-            ))
-        }
-        Expression::ChainExpression(_) => {
-            Err(unsupported_feature(
-                "optional chaining",
-                "Optional chaining (e.g., obj?.prop, obj?.method()) is not yet supported in DX-JS",
-                "Use explicit null checks: obj && obj.prop"
-            ))
-        }
-        Expression::ClassExpression(_) => {
-            Err(unsupported_feature(
-                "class expressions",
-                "Class expressions (e.g., const MyClass = class { }) are not yet supported in DX-JS",
-                "Use class declarations instead: class MyClass { }"
-            ))
-        }
-        Expression::ImportExpression(_) => {
-            Err(unsupported_feature(
-                "dynamic import",
-                "Dynamic import() expressions are not yet supported in DX-JS",
-                "Use static import statements at the top of your module"
-            ))
-        }
-        Expression::TaggedTemplateExpression(_) => {
-            Err(unsupported_feature(
-                "tagged template literals",
-                "Tagged template literals (e.g., tag`string`) are not yet supported in DX-JS",
-                "Use regular function calls with template literal values"
-            ))
-        }
-        Expression::YieldExpression(_) => {
-            Err(unsupported_feature(
-                "yield expressions",
-                "Generator functions and yield expressions are not yet supported in DX-JS",
-                "Use async/await or callbacks for asynchronous iteration"
-            ))
-        }
-        Expression::PrivateInExpression(_) => {
-            Err(unsupported_feature(
-                "private field 'in' operator",
-                "The 'in' operator for private fields (e.g., #field in obj) is not yet supported",
-                "Use try-catch or other patterns to check for private field existence"
-            ))
-        }
-        Expression::JSXElement(_) | Expression::JSXFragment(_) => {
-            Err(unsupported_feature(
-                "JSX",
-                "JSX syntax is not yet supported in DX-JS runtime",
-                "Use React.createElement() or compile JSX with a bundler first"
-            ))
-        }
+        Expression::Super(_) => Err(unsupported_feature(
+            "super keyword",
+            "The 'super' keyword for calling parent class methods is not yet fully supported",
+            "Use explicit parent class method calls or restructure your code",
+        )),
+        Expression::ChainExpression(_) => Err(unsupported_feature(
+            "optional chaining",
+            "Optional chaining (e.g., obj?.prop, obj?.method()) is not yet supported in DX-JS",
+            "Use explicit null checks: obj && obj.prop",
+        )),
+        Expression::ClassExpression(_) => Err(unsupported_feature(
+            "class expressions",
+            "Class expressions (e.g., const MyClass = class { }) are not yet supported in DX-JS",
+            "Use class declarations instead: class MyClass { }",
+        )),
+        Expression::ImportExpression(_) => Err(unsupported_feature(
+            "dynamic import",
+            "Dynamic import() expressions are not yet supported in DX-JS",
+            "Use static import statements at the top of your module",
+        )),
+        Expression::TaggedTemplateExpression(_) => Err(unsupported_feature(
+            "tagged template literals",
+            "Tagged template literals (e.g., tag`string`) are not yet supported in DX-JS",
+            "Use regular function calls with template literal values",
+        )),
+        Expression::YieldExpression(_) => Err(unsupported_feature(
+            "yield expressions",
+            "Generator functions and yield expressions are not yet supported in DX-JS",
+            "Use async/await or callbacks for asynchronous iteration",
+        )),
+        Expression::PrivateInExpression(_) => Err(unsupported_feature(
+            "private field 'in' operator",
+            "The 'in' operator for private fields (e.g., #field in obj) is not yet supported",
+            "Use try-catch or other patterns to check for private field existence",
+        )),
+        Expression::JSXElement(_) | Expression::JSXFragment(_) => Err(unsupported_feature(
+            "JSX",
+            "JSX syntax is not yet supported in DX-JS runtime",
+            "Use React.createElement() or compile JSX with a bundler first",
+        )),
         Expression::TSAsExpression(ts_expr) => {
             // TypeScript 'as' expressions should be stripped during compilation
             // but if we encounter one, just evaluate the underlying expression
@@ -1541,13 +1520,12 @@ fn collect_referenced_variables_stmt(
             collect_referenced_variables_stmt(&while_stmt.body, referenced, local_vars);
         }
         Statement::ForStatement(for_stmt) => {
-            if let Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl)) = &for_stmt.init {
+            if let Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl)) = &for_stmt.init
+            {
                 for declarator in &decl.declarations {
                     collect_binding_names(&declarator.id, local_vars);
                     if let Some(init_expr) = &declarator.init {
-                        collect_referenced_variables_expr(
-                            init_expr, referenced, local_vars,
-                        );
+                        collect_referenced_variables_expr(init_expr, referenced, local_vars);
                     }
                 }
             }
@@ -1653,7 +1631,11 @@ fn collect_referenced_variables_expr(
             for arg in &call.arguments {
                 match arg {
                     oxc_ast::ast::Argument::SpreadElement(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
+                        collect_referenced_variables_expr(
+                            &spread.argument,
+                            referenced,
+                            _local_vars,
+                        );
                     }
                     _ => {
                         if let Some(expr) = arg.as_expression() {
@@ -1677,7 +1659,8 @@ fn collect_referenced_variables_expr(
             // Right side is always referenced
             collect_referenced_variables_expr(&assign.right, referenced, _local_vars);
             // Left side depends on the target
-            if let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(ident) = &assign.left {
+            if let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(ident) = &assign.left
+            {
                 referenced.insert(ident.name.to_string());
             }
         }
@@ -1685,7 +1668,11 @@ fn collect_referenced_variables_expr(
             for elem in &arr.elements {
                 match elem {
                     oxc_ast::ast::ArrayExpressionElement::SpreadElement(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
+                        collect_referenced_variables_expr(
+                            &spread.argument,
+                            referenced,
+                            _local_vars,
+                        );
                     }
                     oxc_ast::ast::ArrayExpressionElement::Elision(_) => {}
                     _ => {
@@ -1703,7 +1690,11 @@ fn collect_referenced_variables_expr(
                         collect_referenced_variables_expr(&p.value, referenced, _local_vars);
                     }
                     oxc_ast::ast::ObjectPropertyKind::SpreadProperty(spread) => {
-                        collect_referenced_variables_expr(&spread.argument, referenced, _local_vars);
+                        collect_referenced_variables_expr(
+                            &spread.argument,
+                            referenced,
+                            _local_vars,
+                        );
                     }
                 }
             }

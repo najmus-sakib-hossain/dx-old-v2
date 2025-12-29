@@ -110,25 +110,24 @@ pub async fn run(depth: usize, verbose: bool) -> Result<()> {
         println!("{} {}@{}{}", prefix, name, version_display, type_suffix);
 
         // If verbose and depth > 0, show sub-dependencies
-        if verbose && depth > 0
-            && installed.is_some() {
-                let sub_pkg_path = node_modules.join(name).join("package.json");
-                if sub_pkg_path.exists() {
-                    if let Ok(content) = fs::read_to_string(&sub_pkg_path) {
-                        if let Ok(sub_pkg) = serde_json::from_str::<PackageJson>(&content) {
-                            let sub_prefix = if is_last { "    " } else { "│   " };
-                            for (sub_name, sub_version) in &sub_pkg.dependencies {
-                                let sub_installed = get_installed_version(&node_modules, sub_name);
-                                let sub_version_display = match &sub_installed {
-                                    Some(v) => v.to_string(),
-                                    None => sub_version.to_string(),
-                                };
-                                println!("{}├── {}@{}", sub_prefix, sub_name, sub_version_display);
-                            }
+        if verbose && depth > 0 && installed.is_some() {
+            let sub_pkg_path = node_modules.join(name).join("package.json");
+            if sub_pkg_path.exists() {
+                if let Ok(content) = fs::read_to_string(&sub_pkg_path) {
+                    if let Ok(sub_pkg) = serde_json::from_str::<PackageJson>(&content) {
+                        let sub_prefix = if is_last { "    " } else { "│   " };
+                        for (sub_name, sub_version) in &sub_pkg.dependencies {
+                            let sub_installed = get_installed_version(&node_modules, sub_name);
+                            let sub_version_display = match &sub_installed {
+                                Some(v) => v.to_string(),
+                                None => sub_version.to_string(),
+                            };
+                            println!("{}├── {}@{}", sub_prefix, sub_name, sub_version_display);
                         }
                     }
                 }
             }
+        }
     }
 
     // Print summary

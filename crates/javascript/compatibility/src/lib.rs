@@ -461,7 +461,7 @@ pub fn version() -> &'static str {
 }
 
 /// Returns information about enabled features.
-#[allow(unused_mut)]
+#[allow(clippy::vec_init_then_push)]
 pub fn enabled_features() -> Vec<&'static str> {
     let mut features = Vec::new();
 

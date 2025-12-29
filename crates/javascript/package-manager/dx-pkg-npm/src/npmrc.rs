@@ -70,15 +70,17 @@ impl NpmrcConfig {
         // Load in order of increasing precedence
         // 1. Global config
         if let Some(global_path) = Self::global_npmrc_path()
-            && global_path.exists() {
-                config.merge_from_file(&global_path)?;
-            }
+            && global_path.exists()
+        {
+            config.merge_from_file(&global_path)?;
+        }
 
         // 2. User config (~/.npmrc)
         if let Some(user_path) = Self::user_npmrc_path()
-            && user_path.exists() {
-                config.merge_from_file(&user_path)?;
-            }
+            && user_path.exists()
+        {
+            config.merge_from_file(&user_path)?;
+        }
 
         // 3. Project config (./.npmrc)
         let project_path = PathBuf::from(".npmrc");
@@ -312,9 +314,10 @@ impl NpmrcConfig {
         // Check if it's a scoped package
         if package_name.starts_with('@')
             && let Some(scope) = package_name.split('/').next()
-                && let Some(registry) = self.scoped_registries.get(scope) {
-                    return registry;
-                }
+            && let Some(registry) = self.scoped_registries.get(scope)
+        {
+            return registry;
+        }
         &self.registry
     }
 

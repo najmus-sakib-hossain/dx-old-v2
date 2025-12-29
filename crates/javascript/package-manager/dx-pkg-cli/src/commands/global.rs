@@ -18,6 +18,7 @@ use dx_pkg_npm::NpmClient;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 
 /// Get the global DX directory
@@ -76,16 +77,13 @@ impl BinField {
         match self {
             BinField::Single(path) => {
                 // Use package name as bin name
-                let bin_name = package_name.split('/').last().unwrap_or(package_name);
+                let bin_name = package_name.split('/').next_back().unwrap_or(package_name);
                 vec![(bin_name.to_string(), path.clone())]
             }
-            BinField::Multiple(map) => {
-                map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
-            }
+            BinField::Multiple(map) => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
         }
     }
 }
-
 
 /// Parse package spec like "lodash", "lodash@4.17.21", "lodash@^4.17.0"
 fn parse_package_spec(spec: &str) -> (String, String) {
@@ -144,7 +142,7 @@ async fn resolve_version(client: &NpmClient, name: &str, version_spec: &str) -> 
 }
 
 /// Create a symlink (or junction on Windows)
-fn create_bin_link(source: &PathBuf, target: &PathBuf) -> Result<()> {
+fn create_bin_link(source: &Path, target: &Path) -> Result<()> {
     // Remove existing link/file if present
     if target.exists() || target.is_symlink() {
         if target.is_dir() {
@@ -156,8 +154,9 @@ fn create_bin_link(source: &PathBuf, target: &PathBuf) -> Result<()> {
 
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(source, target)
-            .with_context(|| format!("Failed to create symlink: {} -> {}", target.display(), source.display()))?;
+        std::os::unix::fs::symlink(source, target).with_context(|| {
+            format!("Failed to create symlink: {} -> {}", target.display(), source.display())
+        })?;
     }
 
     #[cfg(windows)]
@@ -275,13 +274,15 @@ pub async fn install_global(packages: &[String], verbose: bool) -> Result<()> {
     println!();
     println!("💡 Make sure {} is in your PATH", global_bin.display());
     #[cfg(unix)]
-    println!("   Add to ~/.bashrc or ~/.zshrc: export PATH=\"{}:$PATH\"", global_bin.display());
+    println!(
+        "   Add to ~/.bashrc or ~/.zshrc: export PATH=\"{}:$PATH\"",
+        global_bin.display()
+    );
     #[cfg(windows)]
     println!("   Add to your PATH environment variable: {}", global_bin.display());
 
     Ok(())
 }
-
 
 /// Installed global package info
 #[derive(Debug)]
@@ -329,10 +330,8 @@ pub async fn list_global(verbose: bool) -> Result<()> {
                         }
                     }
                 }
-            } else {
-                if let Some(info) = read_package_info(&path, &name) {
-                    packages.push(info);
-                }
+            } else if let Some(info) = read_package_info(&path, &name) {
+                packages.push(info);
             }
         }
     }
@@ -376,7 +375,7 @@ pub async fn list_global(verbose: bool) -> Result<()> {
 }
 
 /// Read package info from a directory
-fn read_package_info(path: &PathBuf, name: &str) -> Option<GlobalPackageInfo> {
+fn read_package_info(path: &Path, name: &str) -> Option<GlobalPackageInfo> {
     let pkg_json_path = path.join("package.json");
 
     if !pkg_json_path.exists() {
@@ -386,7 +385,8 @@ fn read_package_info(path: &PathBuf, name: &str) -> Option<GlobalPackageInfo> {
     let content = fs::read_to_string(&pkg_json_path).ok()?;
     let pkg: GlobalPackageJson = serde_json::from_str(&content).ok()?;
 
-    let binaries = pkg.bin
+    let binaries = pkg
+        .bin
         .map(|b| b.entries(name).into_iter().map(|(n, _)| n).collect())
         .unwrap_or_default();
 

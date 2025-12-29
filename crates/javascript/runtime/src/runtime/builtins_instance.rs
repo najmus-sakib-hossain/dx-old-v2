@@ -52,20 +52,12 @@ pub struct ArrayPrototype;
 
 impl ArrayPrototype {
     /// Array.prototype.map(callback)
-    pub fn map(
-        &self,
-        array: Vec<Value>,
-        callback: ArrayMapCallback,
-    ) -> Vec<Value> {
+    pub fn map(&self, array: Vec<Value>, callback: ArrayMapCallback) -> Vec<Value> {
         array.into_iter().enumerate().map(|(i, val)| callback(val, i)).collect()
     }
 
     /// Array.prototype.filter(callback)
-    pub fn filter(
-        &self,
-        array: Vec<Value>,
-        callback: ArrayFilterCallback,
-    ) -> Vec<Value> {
+    pub fn filter(&self, array: Vec<Value>, callback: ArrayFilterCallback) -> Vec<Value> {
         array
             .into_iter()
             .enumerate()
@@ -93,11 +85,7 @@ impl ArrayPrototype {
     }
 
     /// Array.prototype.find(callback)
-    pub fn find(
-        &self,
-        array: &[Value],
-        callback: ArrayFilterCallback,
-    ) -> Option<Value> {
+    pub fn find(&self, array: &[Value], callback: ArrayFilterCallback) -> Option<Value> {
         array.iter().enumerate().find_map(|(i, val)| {
             if callback(val, i) {
                 Some(val.clone())

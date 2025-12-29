@@ -15,7 +15,7 @@ use futures::stream::{FuturesUnordered, StreamExt};
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use std::collections::HashMap;
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 use tar::Archive;
 use tokio::fs;
@@ -430,8 +430,8 @@ async fn stream_resolve(
 /// Three-tier installation: Check binary cache, then extract tarballs
 async fn install_packages_threetier(
     packages: &[(String, String, PathBuf, bool)],
-    cache_dir: &PathBuf,
-    _binary_dir: &PathBuf,
+    cache_dir: &Path,
+    _binary_dir: &Path,
 ) -> Result<Vec<ConversionJob>> {
     let node_modules = std::env::current_dir()?.join("node_modules");
     tokio::fs::create_dir_all(&node_modules).await?;
@@ -497,13 +497,13 @@ async fn install_packages_threetier(
 /// Hardlink entire directory tree (instant, 0-copy)
 /// Falls back to copy if hardlink fails (cross-drive)
 /// OPTIMIZED: Batch directory creation + fast hardlinking
-async fn hardlink_directory(source: &PathBuf, target: &PathBuf) -> Result<()> {
+async fn hardlink_directory(source: &Path, target: &Path) -> Result<()> {
     use std::collections::HashSet;
     use std::fs;
     use walkdir::WalkDir;
 
-    let source = source.clone();
-    let target = target.clone();
+    let source = source.to_path_buf();
+    let target = target.to_path_buf();
 
     tokio::task::spawn_blocking(move || {
         fs::create_dir_all(&target)?;
@@ -551,9 +551,9 @@ async fn hardlink_directory(source: &PathBuf, target: &PathBuf) -> Result<()> {
 
 /// Install from binary cache (Optimized I/O)
 #[allow(dead_code)]
-async fn install_from_binary(binary_path: &PathBuf, target_dir: &PathBuf) -> Result<()> {
-    let binary_path = binary_path.clone();
-    let target_dir = target_dir.clone();
+async fn install_from_binary(binary_path: &Path, target_dir: &Path) -> Result<()> {
+    let binary_path = binary_path.to_path_buf();
+    let target_dir = target_dir.to_path_buf();
 
     // Do all I/O in blocking thread for maximum performance
     tokio::task::spawn_blocking(move || {
@@ -697,10 +697,11 @@ fn extract_tarball_direct(tgz_path: &PathBuf, target_dir: &PathBuf) -> Result<()
 
 /// Convert packages to binary format in parallel
 #[allow(dead_code)]
-async fn convert_packages_parallel(jobs: Vec<ConversionJob>, binary_dir: &PathBuf) -> Result<()> {
+async fn convert_packages_parallel(jobs: Vec<ConversionJob>, binary_dir: &Path) -> Result<()> {
     use futures::stream::{self, StreamExt};
 
     let converter = dx_pkg_converter::PackageConverter::new();
+    let binary_dir = binary_dir.to_path_buf();
 
     // Convert up to 8 packages concurrently
     let results: Vec<Result<PathBuf>> = stream::iter(jobs)

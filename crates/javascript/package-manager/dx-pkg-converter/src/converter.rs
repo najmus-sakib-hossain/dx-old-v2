@@ -87,9 +87,10 @@ impl PackageConverter {
 
             // Capture package.json for metadata extraction
             if clean_path == "package.json"
-                && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&contents) {
-                    package_json = Some(json);
-                }
+                && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&contents)
+            {
+                package_json = Some(json);
+            }
 
             // Determine if compression is beneficial
             let (data, compressed_size) = if contents.len() > self.compress_threshold {

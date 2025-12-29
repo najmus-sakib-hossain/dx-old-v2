@@ -31,8 +31,6 @@ fn arb_relative_path() -> impl Strategy<Value = String> {
     ]
 }
 
-
-
 proptest! {
     /// Property: Package specifier parsing correctly separates package name from subpath
     ///
@@ -94,7 +92,7 @@ proptest! {
         base_dir in "[a-z][a-z0-9_/]{0,20}",
     ) {
         let base = PathBuf::from(&base_dir).join("index.js");
-        
+
         // Resolve twice
         let result1 = resolve_relative_path(&relative, &base);
         let result2 = resolve_relative_path(&relative, &base);
@@ -186,31 +184,21 @@ proptest! {
 #[test]
 fn test_extension_priority_order() {
     use std::collections::HashSet;
-    
+
     let extensions = get_commonjs_extension_order();
 
     // Property 1: Extensions should be non-empty
     assert!(!extensions.is_empty(), "Extension list should not be empty");
 
     // Property 2: .js should be in the list
-    assert!(
-        extensions.contains(&".js"),
-        "Extension list should contain .js"
-    );
+    assert!(extensions.contains(&".js"), "Extension list should contain .js");
 
     // Property 3: .cjs should be in the list (CommonJS specific)
-    assert!(
-        extensions.contains(&".cjs"),
-        "Extension list should contain .cjs"
-    );
+    assert!(extensions.contains(&".cjs"), "Extension list should contain .cjs");
 
     // Property 4: No duplicate extensions
     let unique: HashSet<_> = extensions.iter().collect();
-    assert_eq!(
-        unique.len(),
-        extensions.len(),
-        "Extension list should not have duplicates"
-    );
+    assert_eq!(unique.len(), extensions.len(), "Extension list should not have duplicates");
 }
 
 /// Property: Index file resolution follows Node.js conventions
@@ -226,19 +214,11 @@ fn test_index_file_resolution() {
     assert!(!index_files.is_empty(), "Index file list should not be empty");
 
     // Property 2: index.js should be first for CommonJS
-    assert_eq!(
-        index_files[0],
-        "index.js",
-        "index.js should be first in CommonJS mode"
-    );
+    assert_eq!(index_files[0], "index.js", "index.js should be first in CommonJS mode");
 
     // Property 3: All index files should start with "index."
     for file in &index_files {
-        assert!(
-            file.starts_with("index."),
-            "Index file '{}' should start with 'index.'",
-            file
-        );
+        assert!(file.starts_with("index."), "Index file '{}' should start with 'index.'", file);
     }
 }
 
@@ -298,12 +278,12 @@ fn get_commonjs_index_files() -> Vec<&'static str> {
 fn build_node_modules_search_paths(from: &std::path::Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut current = from.parent();
-    
+
     while let Some(dir) = current {
         paths.push(dir.join("node_modules"));
         current = dir.parent();
     }
-    
+
     paths
 }
 
@@ -350,7 +330,7 @@ mod unit_tests {
     fn test_node_modules_paths() {
         let path = PathBuf::from("/project/src/utils/index.js");
         let paths = build_node_modules_search_paths(&path);
-        
+
         assert!(paths.len() >= 3);
         assert!(paths[0].ends_with("node_modules"));
     }

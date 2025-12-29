@@ -125,13 +125,16 @@ impl URLSearchParams {
     pub fn has(&self, name: &str) -> bool {
         self.params.iter().any(|(k, _)| k == name)
     }
+}
 
-    /// Convert to string.
-    pub fn to_string(&self) -> String {
-        self.params
+impl std::fmt::Display for URLSearchParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = self
+            .params
             .iter()
             .map(|(k, v)| format!("{}={}", k, v))
             .collect::<Vec<_>>()
-            .join("&")
+            .join("&");
+        write!(f, "{}", s)
     }
 }

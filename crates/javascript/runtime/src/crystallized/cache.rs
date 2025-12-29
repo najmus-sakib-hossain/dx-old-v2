@@ -52,8 +52,8 @@ impl CrystalCache {
 
         // Store on disk
         let path = self.cache_path(&hash);
-        let data = bincode::serialize(&crystal)
-            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let data =
+            bincode::serialize(&crystal).map_err(|e| std::io::Error::other(e.to_string()))?;
         std::fs::write(&path, data)?;
 
         Ok(())

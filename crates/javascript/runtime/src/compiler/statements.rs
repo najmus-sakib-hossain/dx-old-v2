@@ -21,7 +21,7 @@ use crate::compiler::mir::{
     BinOpKind, BlockId, Constant, FunctionId, FunctionSignature, LocalId, PrimitiveType,
     Terminator, Type, TypeId, TypedInstruction,
 };
-use crate::error::{DxResult, unsupported_feature};
+use crate::error::{unsupported_feature, DxResult};
 use oxc_ast::ast::*;
 use std::collections::HashMap;
 
@@ -109,19 +109,16 @@ impl StatementLowerer {
             Statement::LabeledStatement(labeled) => self.lower_labeled_statement(labeled),
             Statement::EmptyStatement(_) => Ok(None),
             Statement::ClassDeclaration(class_decl) => self.lower_class_declaration(class_decl),
-            
+
             // Explicitly handle unsupported statements with clear error messages
-            // per Requirement 10.1: "WHEN a JavaScript feature is not supported, 
-            // THE DX_Runtime SHALL throw a SyntaxError or TypeError with a clear 
+            // per Requirement 10.1: "WHEN a JavaScript feature is not supported,
+            // THE DX_Runtime SHALL throw a SyntaxError or TypeError with a clear
             // message indicating the unsupported feature"
-            
-            Statement::WithStatement(_) => {
-                Err(unsupported_feature(
-                    "with statement",
-                    "The 'with' statement is not supported in DX-JS (deprecated in strict mode)",
-                    "Use explicit object property access instead"
-                ))
-            }
+            Statement::WithStatement(_) => Err(unsupported_feature(
+                "with statement",
+                "The 'with' statement is not supported in DX-JS (deprecated in strict mode)",
+                "Use explicit object property access instead",
+            )),
             Statement::DebuggerStatement(_) => {
                 // Debugger statements are a no-op in production
                 // Just return None without error
@@ -133,26 +130,26 @@ impl StatementLowerer {
                 Err(unsupported_feature(
                     "import declaration in statement position",
                     "Import declarations must be at the top level of a module",
-                    "Move import statements to the top of your file"
+                    "Move import statements to the top of your file",
                 ))
             }
-            Statement::ExportDefaultDeclaration(_) | 
-            Statement::ExportNamedDeclaration(_) |
-            Statement::ExportAllDeclaration(_) => {
+            Statement::ExportDefaultDeclaration(_)
+            | Statement::ExportNamedDeclaration(_)
+            | Statement::ExportAllDeclaration(_) => {
                 // Export declarations should be handled at module level
                 Err(unsupported_feature(
                     "export declaration in statement position",
                     "Export declarations must be at the top level of a module",
-                    "Move export statements to the top level of your file"
+                    "Move export statements to the top level of your file",
                 ))
             }
-            Statement::TSTypeAliasDeclaration(_) |
-            Statement::TSInterfaceDeclaration(_) |
-            Statement::TSEnumDeclaration(_) |
-            Statement::TSModuleDeclaration(_) |
-            Statement::TSImportEqualsDeclaration(_) |
-            Statement::TSExportAssignment(_) |
-            Statement::TSNamespaceExportDeclaration(_) => {
+            Statement::TSTypeAliasDeclaration(_)
+            | Statement::TSInterfaceDeclaration(_)
+            | Statement::TSEnumDeclaration(_)
+            | Statement::TSModuleDeclaration(_)
+            | Statement::TSImportEqualsDeclaration(_)
+            | Statement::TSExportAssignment(_)
+            | Statement::TSNamespaceExportDeclaration(_) => {
                 // TypeScript declarations should be stripped during compilation
                 // If we encounter them, just ignore them (they have no runtime effect)
                 Ok(None)

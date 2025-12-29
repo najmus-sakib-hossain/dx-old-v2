@@ -394,7 +394,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_priority_ordering() {
-        let mut requests = [DownloadRequest {
+        let mut requests = [
+            DownloadRequest {
                 name: "low".into(),
                 version: Version::new(1, 0, 0),
                 content_hash: 1,
@@ -411,7 +412,8 @@ mod tests {
                 version: Version::new(1, 0, 0),
                 content_hash: 3,
                 priority: Priority::Normal,
-            }];
+            },
+        ];
 
         requests.sort_by_key(|r| r.priority);
 

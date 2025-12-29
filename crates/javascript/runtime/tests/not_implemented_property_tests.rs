@@ -143,7 +143,7 @@ proptest! {
         api_name in arb_api_name(),
     ) {
         let err = not_implemented(&api_name);
-        
+
         // Property: Should be a RuntimeError
         match err {
             DxError::RuntimeError(_) => {
@@ -211,7 +211,7 @@ mod unit_tests {
             Some("use polling with fs.watchFile instead"),
         );
         let message = err.to_string();
-        
+
         assert!(message.contains("fs.watch"));
         assert!(message.contains("requires native file system events"));
         assert!(message.contains("use polling with fs.watchFile instead"));
@@ -225,7 +225,7 @@ mod unit_tests {
             None,
         );
         let message = err.to_string();
-        
+
         assert!(message.contains("process.dlopen"));
         assert!(message.contains("native module loading not supported"));
         assert!(!message.contains("Alternative:"));

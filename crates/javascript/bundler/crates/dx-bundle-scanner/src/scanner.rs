@@ -176,10 +176,12 @@ impl<'a> SimdScanner<'a> {
                     let bit = m.trailing_zeros() as usize;
                     let pos = i + bit;
 
-                    if pos + 7 <= len && &self.source[pos..pos + 7] == b"export "
-                        && !self.in_string_or_comment(pos) {
-                            positions.push(pos as u32);
-                        }
+                    if pos + 7 <= len
+                        && &self.source[pos..pos + 7] == b"export "
+                        && !self.in_string_or_comment(pos)
+                    {
+                        positions.push(pos as u32);
+                    }
 
                     m &= m - 1;
                 }
@@ -235,9 +237,10 @@ impl<'a> SimdScanner<'a> {
                         let next = self.source[pos + 1];
                         // JSX: < followed by letter (not < for comparison)
                         if (next.is_ascii_alphabetic() || next == b'/' || next == b'>')
-                            && !self.in_string_or_comment(pos) {
-                                positions.push(pos as u32);
-                            }
+                            && !self.in_string_or_comment(pos)
+                        {
+                            positions.push(pos as u32);
+                        }
                     }
 
                     m &= m - 1;
@@ -252,9 +255,10 @@ impl<'a> SimdScanner<'a> {
             if self.source[i] == b'<' {
                 let next = self.source[i + 1];
                 if (next.is_ascii_alphabetic() || next == b'/' || next == b'>')
-                    && !self.in_string_or_comment(i) {
-                        positions.push(i as u32);
-                    }
+                    && !self.in_string_or_comment(i)
+                {
+                    positions.push(i as u32);
+                }
             }
             i += 1;
         }
@@ -335,10 +339,12 @@ impl<'a> SimdScanner<'a> {
                     let bit = m.trailing_zeros() as usize;
                     let pos = i + bit;
 
-                    if pos + 10 <= len && &self.source[pos..pos + 10] == b"interface "
-                        && !self.in_string_or_comment(pos) {
-                            patterns.push((pos as u32, TypeScriptPattern::Interface));
-                        }
+                    if pos + 10 <= len
+                        && &self.source[pos..pos + 10] == b"interface "
+                        && !self.in_string_or_comment(pos)
+                    {
+                        patterns.push((pos as u32, TypeScriptPattern::Interface));
+                    }
 
                     m &= m - 1;
                 }
@@ -357,9 +363,10 @@ impl<'a> SimdScanner<'a> {
                     if pos + 5 <= len && &self.source[pos..pos + 5] == b"type " {
                         // Check it's not "typeof"
                         if (pos == 0 || !self.source[pos - 1].is_ascii_alphanumeric())
-                            && !self.in_string_or_comment(pos) {
-                                patterns.push((pos as u32, TypeScriptPattern::TypeAlias));
-                            }
+                            && !self.in_string_or_comment(pos)
+                        {
+                            patterns.push((pos as u32, TypeScriptPattern::TypeAlias));
+                        }
                     }
 
                     m &= m - 1;

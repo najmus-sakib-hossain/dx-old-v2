@@ -14,13 +14,13 @@ fn parse_semver(version: &str) -> Option<(u32, u32, u32)> {
     if parts.len() != 3 {
         return None;
     }
-    
+
     let major = parts[0].parse::<u32>().ok()?;
     let minor = parts[1].parse::<u32>().ok()?;
     // Handle pre-release suffixes like "0.2.0-alpha"
     let patch_str = parts[2].split('-').next()?;
     let patch = patch_str.parse::<u32>().ok()?;
-    
+
     Some((major, minor, patch))
 }
 
@@ -74,10 +74,10 @@ proptest! {
             "Generated version '{}' should be valid semver",
             version
         );
-        
+
         let parsed = parse_semver(&version);
         prop_assert!(parsed.is_some(), "Version '{}' should be parseable", version);
-        
+
         let (m, n, p) = parsed.unwrap();
         prop_assert_eq!(m, major, "Major version mismatch");
         prop_assert_eq!(n, minor, "Minor version mismatch");
@@ -124,7 +124,7 @@ proptest! {
     ) {
         let v1 = (major1, minor1, patch1);
         let v2 = (major2, minor2, patch2);
-        
+
         // Comparison should be transitive and consistent
         if v1 < v2 {
             prop_assert!(!(v2 < v1), "Version comparison should be antisymmetric");
@@ -154,7 +154,7 @@ fn test_current_version_is_0_2_0() {
     // After task 5.1, version should be 0.2.0
     let parsed = parse_semver(CRATE_VERSION);
     assert!(parsed.is_some(), "Version should be parseable");
-    
+
     let (major, minor, patch) = parsed.unwrap();
     assert_eq!(major, 0, "Major version should be 0");
     assert_eq!(minor, 2, "Minor version should be 2");
@@ -194,7 +194,7 @@ fn test_version_ordering() {
     let v1 = parse_semver("0.1.0").unwrap();
     let v2 = parse_semver("0.2.0").unwrap();
     let v3 = parse_semver("1.0.0").unwrap();
-    
+
     assert!(v1 < v2, "0.1.0 should be less than 0.2.0");
     assert!(v2 < v3, "0.2.0 should be less than 1.0.0");
     assert!(v1 < v3, "0.1.0 should be less than 1.0.0");

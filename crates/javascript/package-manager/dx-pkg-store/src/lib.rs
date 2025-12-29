@@ -41,15 +41,13 @@ struct IndexHeader {
 
 /// Store index entry
 #[repr(C)]
-#[derive(Debug, Clone, Copy)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, Default)]
 struct IndexEntry {
     hash: u128,  // Content hash
     offset: u64, // Offset in packages directory (encoded path)
     size: u64,   // Package size in bytes
     flags: u64,  // Reserved for future use
 }
-
 
 /// Content-addressed package store
 pub struct DxpStore {

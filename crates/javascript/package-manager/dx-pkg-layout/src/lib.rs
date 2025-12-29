@@ -338,9 +338,10 @@ impl LayoutCache {
 
             // Handle scoped packages (@org/name)
             if let Some(parent) = link_path.parent()
-                && parent != temp_path {
-                    std::fs::create_dir_all(parent)?;
-                }
+                && parent != temp_path
+            {
+                std::fs::create_dir_all(parent)?;
+            }
 
             // Create symlink (platform-specific)
             #[cfg(unix)]
@@ -360,8 +361,7 @@ impl LayoutCache {
                     let _ = std::fs::remove_dir_all(&link_path);
                 }
 
-                junction::create(&extracted, &link_path)
-                    .map_err(io::Error::other)?;
+                junction::create(&extracted, &link_path).map_err(io::Error::other)?;
             }
         }
 

@@ -118,13 +118,15 @@ impl NpmClient {
 
         // Configure proxy if set
         if let Some(ref proxy_url) = config.proxy
-            && let Ok(proxy) = reqwest::Proxy::http(proxy_url) {
-                client_builder = client_builder.proxy(proxy);
-            }
+            && let Ok(proxy) = reqwest::Proxy::http(proxy_url)
+        {
+            client_builder = client_builder.proxy(proxy);
+        }
         if let Some(ref proxy_url) = config.https_proxy
-            && let Ok(proxy) = reqwest::Proxy::https(proxy_url) {
-                client_builder = client_builder.proxy(proxy);
-            }
+            && let Ok(proxy) = reqwest::Proxy::https(proxy_url)
+        {
+            client_builder = client_builder.proxy(proxy);
+        }
 
         // Configure SSL verification
         if !config.strict_ssl {
@@ -277,12 +279,13 @@ impl NpmClient {
         // Add authentication if the URL matches a configured registry
         // Extract host from URL to check for auth
         if let Ok(parsed_url) = url::Url::parse(url)
-            && let Some(host) = parsed_url.host_str() {
-                let registry_url = format!("https://{}", host);
-                if let Some(auth_header) = self.config.get_auth_header(&registry_url) {
-                    request = request.header("Authorization", auth_header);
-                }
+            && let Some(host) = parsed_url.host_str()
+        {
+            let registry_url = format!("https://{}", host);
+            if let Some(auth_header) = self.config.get_auth_header(&registry_url) {
+                request = request.header("Authorization", auth_header);
             }
+        }
 
         let response = request.send().await.map_err(|e| Error::NetworkError(e.to_string()))?;
 

@@ -36,9 +36,10 @@ pub fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
     if output.status.success() {
         Ok(())
     } else {
-        Err(std::io::Error::other(
-            format!("Failed to create junction: {}", String::from_utf8_lossy(&output.stderr)),
-        ))
+        Err(std::io::Error::other(format!(
+            "Failed to create junction: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )))
     }
 }
 

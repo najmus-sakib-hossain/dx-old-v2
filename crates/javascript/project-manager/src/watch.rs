@@ -52,6 +52,9 @@ impl Default for DebounceConfig {
     }
 }
 
+/// Type alias for predictive execution callback
+type PredictiveCallback = Box<dyn Fn(&Path) -> Vec<u32> + Send + Sync>;
+
 /// Watch Manager for file system monitoring
 pub struct WatchManager {
     /// Debounce configuration
@@ -61,7 +64,7 @@ pub struct WatchManager {
     /// Last change time per file
     last_change_time: Arc<Mutex<HashMap<PathBuf, Instant>>>,
     /// Predictive execution callback
-    on_predicted: Option<Box<dyn Fn(&Path) -> Vec<u32> + Send + Sync>>,
+    on_predicted: Option<PredictiveCallback>,
     /// Whether watching is active
     watching: bool,
     /// Watched paths

@@ -9,11 +9,9 @@
 //! **Validates: Requirements 1.6**
 
 use dx_js_runtime::compiler::builtins_registry::BuiltinRegistry;
-use dx_js_runtime::compiler::codegen::{
-    clear_structured_exception, get_structured_exception,
-};
+use dx_js_runtime::compiler::codegen::{clear_structured_exception, get_structured_exception};
 use dx_js_runtime::error::{
-    push_call_frame, pop_call_frame, clear_call_stack, CallFrame, JsErrorType,
+    clear_call_stack, pop_call_frame, push_call_frame, CallFrame, JsErrorType,
 };
 use dx_js_runtime::value::Value;
 use proptest::prelude::*;
@@ -328,7 +326,7 @@ fn test_error_message_includes_received_type() {
         (Value::Number(42.0), "number"),
         (Value::String("test".to_string()), "string"),
         (Value::Boolean(true), "boolean"),
-        (Value::Null, "object"),  // typeof null === "object" in JavaScript
+        (Value::Null, "object"), // typeof null === "object" in JavaScript
         (Value::Undefined, "undefined"),
     ];
 

@@ -159,7 +159,8 @@ impl PackageJson {
                 for (pattern, value) in map {
                     if let Some(prefix) = pattern.strip_suffix('*') {
                         if let Some(suffix) = key.strip_prefix(prefix) {
-                            if let Some(resolved) = Self::resolve_exports_value(self, value, is_esm) {
+                            if let Some(resolved) = Self::resolve_exports_value(self, value, is_esm)
+                            {
                                 return Some(resolved.replace('*', suffix));
                             }
                         }
@@ -458,7 +459,10 @@ impl ModuleResolver {
             ModuleType::ESModule
         } else if ext == Some("cjs") || ext == Some("cts") {
             ModuleType::CommonJS
-        } else if content.contains("import ") || content.contains("export ") || self.is_esm_context(path) {
+        } else if content.contains("import ")
+            || content.contains("export ")
+            || self.is_esm_context(path)
+        {
             ModuleType::ESModule
         } else {
             ModuleType::CommonJS
