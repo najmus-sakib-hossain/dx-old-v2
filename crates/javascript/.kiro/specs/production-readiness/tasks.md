@@ -221,7 +221,7 @@ This implementation plan transforms DX-JS from a well-architected prototype into
   - Property tests verify error format compliance
   - Tasks 9.7 and 9.8 deferred as they require significant additional infrastructure
 
-- [-] 11. Phase 6: CLI Completeness and Configuration
+- [x] 11. Phase 6: CLI Completeness and Configuration
   - [x] 11.1 Implement global package installation
     - Add global install directory detection (platform-specific)
     - Implement `dx install -g <package>` command
@@ -255,29 +255,29 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Ensure all flags are documented
     - _Requirements: 5.5_
   
-  - [-] 11.7 Write property test for CLI help completeness
+  - [x] 11.7 Write property test for CLI help completeness
     - **Property 12: CLI Help Completeness**
     - **Validates: Requirements 5.5**
 
-- [ ] 12. Checkpoint - CLI Complete
+- [x] 12. Checkpoint - CLI Complete
   - Ensure all CLI commands work or are removed
   - Verify help output is comprehensive
   - Ask the user if questions arise
 
-- [ ] 13. Phase 7: Concurrency and Feature Detection
-  - [ ] 13.1 Make GcHeap thread-local
+- [-] 13. Phase 7: Concurrency and Feature Detection
+  - [x] 13.1 Make GcHeap thread-local
     - Change global `RUNTIME_HEAP` to thread-local storage
     - Ensure each thread has its own heap instance
     - Update all heap access to use thread-local
     - _Requirements: 7.3_
   
-  - [ ] 13.2 Add synchronization to global compiler state
+  - [x] 13.2 Add synchronization to global compiler state
     - Audit `COMPILED_FUNCTIONS` and other global state
     - Add proper `RwLock` or `Mutex` protection where needed
     - Document thread-safety guarantees
     - _Requirements: 7.2_
   
-  - [ ] 13.3 Implement isolated JavaScript contexts
+  - [x] 13.3 Implement isolated JavaScript contexts
     - Create `JsContext` struct that encapsulates runtime state
     - Ensure contexts can run in parallel without interference
     - _Requirements: 7.1_

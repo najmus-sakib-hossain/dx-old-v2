@@ -32,6 +32,7 @@ pub mod debugger;
 pub mod deploy;
 pub mod distributed;
 pub mod error;
+pub mod features;
 pub mod gc;
 pub mod gpu;
 pub mod io;

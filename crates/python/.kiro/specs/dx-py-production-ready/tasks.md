@@ -128,19 +128,19 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - **Property 7: JIT Fallback Correctness** - failures don't crash
     - **Validates: Requirements 2.5**
 
-- [ ] 4. Checkpoint - Baseline JIT Complete
+- [x] 4. Checkpoint - Baseline JIT Complete
   - Ensure all JIT tests pass
   - Verify hot functions are compiled and execute correctly
   - Ask the user if questions arise
 
 - [ ] 5. JIT Optimizing Compiler
-  - [ ] 5.1 Implement type feedback collection
+  - [x] 5.1 Implement type feedback collection
     - Record observed types at each bytecode location
     - Track monomorphic/polymorphic/megamorphic state
     - Store feedback in FunctionProfile
     - _Requirements: 3.2, 3.3_
 
-  - [ ] 5.2 Implement type-specialized code generation
+  - [-] 5.2 Implement type-specialized code generation
     - Generate specialized int arithmetic (no type checks)
     - Generate specialized float arithmetic
     - Generate specialized string operations

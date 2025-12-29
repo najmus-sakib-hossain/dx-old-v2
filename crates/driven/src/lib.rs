@@ -66,6 +66,7 @@ pub mod emitter;
 pub mod format;
 pub mod hooks;
 pub mod parser;
+pub mod scale;
 pub mod steering;
 pub mod sync;
 pub mod sysinfo;
@@ -137,6 +138,13 @@ pub use agents::{Agent, AgentPersona, AgentRegistry, DelegationRequest, Delegati
 pub use workflows::{
     Workflow, WorkflowPhase, WorkflowStep, WorkflowBranch,
     WorkflowProgress, WorkflowSession, StepResult, WorkflowEngine,
+};
+
+// Re-export scale system
+pub use scale::{
+    ProjectScale, ScaleDetector, ScaleRecommendation, ProjectContext as ScaleProjectContext,
+    ScaleAnalyzer, FileSizeAnalyzer, DependencyAnalyzer, TeamSizeAnalyzer,
+    HistoryAnalyzer, ComplexityAnalyzer,
 };
 
 /// Configuration for Driven

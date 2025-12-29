@@ -5,6 +5,7 @@ pub mod builtins;
 pub mod builtins_instance;
 pub mod child_process;
 pub mod console;
+pub mod context;
 pub mod crypto;
 pub mod datetime;
 pub mod dotenv;

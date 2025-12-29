@@ -105,17 +105,16 @@ fn encode_string_id(id: u64) -> f64 {
 
 /// Allocate a string in the runtime heap (called from generated code)
 extern "C" fn builtin_allocate_string(ptr: *const u8, len: usize) -> f64 {
-    let heap = get_runtime_heap_lock();
-    let mut heap = heap.lock().unwrap();
-    
-    // Safety: ptr and len come from Rust string data passed during compilation
-    let s = unsafe {
-        let slice = std::slice::from_raw_parts(ptr, len);
-        String::from_utf8_lossy(slice).into_owned()
-    };
-    
-    let id = heap.allocate_string(s);
-    encode_string_id(id)
+    with_runtime_heap(|heap| {
+        // Safety: ptr and len come from Rust string data passed during compilation
+        let s = unsafe {
+            let slice = std::slice::from_raw_parts(ptr, len);
+            String::from_utf8_lossy(slice).into_owned()
+        };
+        
+        let id = heap.allocate_string(s);
+        encode_string_id(id)
+    })
 }
 
 extern "C" fn builtin_console_log(value: f64) -> f64 {
@@ -465,8 +464,11 @@ fn escape_json_string(s: &str) -> String {
 }
 
 // Runtime heap for objects, arrays, and closures
-// Using OnceLock + Mutex for thread-safe lazy initialization
-static RUNTIME_HEAP: OnceLock<Mutex<RuntimeHeap>> = OnceLock::new();
+// Using thread_local for thread-safe per-thread heap instances
+// Each thread gets its own RuntimeHeap, eliminating contention
+thread_local! {
+    static RUNTIME_HEAP: std::cell::RefCell<RuntimeHeap> = std::cell::RefCell::new(RuntimeHeap::new());
+}
 
 // Wrapper for function pointers to make them Send + Sync
 //
@@ -488,6 +490,11 @@ unsafe impl Sync for FnPtr {}
 
 // Global registry of compiled function pointers
 // Maps function_id -> function pointer
+//
+// Thread-Safety: This registry is protected by OnceLock + Mutex.
+// - OnceLock ensures single initialization
+// - Mutex ensures exclusive access during reads/writes
+// - FnPtr is Send + Sync because it points to immutable compiled code
 static COMPILED_FUNCTIONS: OnceLock<Mutex<HashMap<u32, FnPtr>>> = OnceLock::new();
 
 fn get_compiled_functions_lock() -> &'static Mutex<HashMap<u32, FnPtr>> {
@@ -729,16 +736,74 @@ impl RuntimeHeap {
     }
 }
 
-fn get_runtime_heap_lock() -> &'static Mutex<RuntimeHeap> {
-    RUNTIME_HEAP.get_or_init(|| Mutex::new(RuntimeHeap::new()))
+/// Access the thread-local runtime heap
+/// 
+/// This function provides access to the per-thread RuntimeHeap.
+/// Each thread has its own heap instance, eliminating lock contention.
+fn with_runtime_heap<F, R>(f: F) -> R
+where
+    F: FnOnce(&mut RuntimeHeap) -> R,
+{
+    RUNTIME_HEAP.with(|heap| f(&mut heap.borrow_mut()))
+}
+
+/// Access the thread-local runtime heap (read-only)
+fn with_runtime_heap_ref<F, R>(f: F) -> R
+where
+    F: FnOnce(&RuntimeHeap) -> R,
+{
+    RUNTIME_HEAP.with(|heap| f(&heap.borrow()))
+}
+
+/// Compatibility wrapper for thread-local heap access
+/// This struct provides a Mutex-like API for backward compatibility
+/// while using thread-local storage internally.
+struct ThreadLocalHeapGuard;
+
+impl ThreadLocalHeapGuard {
+    fn lock(&self) -> Result<ThreadLocalHeapLock, std::sync::PoisonError<()>> {
+        Ok(ThreadLocalHeapLock)
+    }
+}
+
+/// Lock guard for thread-local heap access
+struct ThreadLocalHeapLock;
+
+impl std::ops::Deref for ThreadLocalHeapLock {
+    type Target = RuntimeHeap;
+    
+    fn deref(&self) -> &Self::Target {
+        // This is a bit of a hack - we return a reference that's only valid
+        // within the thread-local context. The caller must not hold this
+        // reference across yield points.
+        RUNTIME_HEAP.with(|heap| {
+            // SAFETY: The reference is only valid within this thread and
+            // the caller is expected to use it immediately
+            unsafe { &*heap.as_ptr() }
+        })
+    }
+}
+
+impl std::ops::DerefMut for ThreadLocalHeapLock {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        RUNTIME_HEAP.with(|heap| {
+            // SAFETY: The reference is only valid within this thread and
+            // the caller is expected to use it immediately
+            unsafe { &mut *heap.as_ptr() }
+        })
+    }
+}
+
+/// Get access to the thread-local runtime heap
+/// Returns a guard that provides Mutex-like API for backward compatibility
+fn get_runtime_heap_lock() -> ThreadLocalHeapGuard {
+    ThreadLocalHeapGuard
 }
 
 /// Get memory usage from the runtime heap
 /// Returns (heap_used, heap_total, object_count)
 pub fn get_runtime_memory_usage() -> (usize, usize, usize) {
-    let heap = get_runtime_heap_lock();
-    let heap = heap.lock().unwrap();
-    heap.memory_usage()
+    with_runtime_heap_ref(|heap| heap.memory_usage())
 }
 
 // Runtime functions for closure/array/object operations

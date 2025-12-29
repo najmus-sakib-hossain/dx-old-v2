@@ -68,5 +68,5 @@ pub mod tier;
 pub use baseline::{BaselineCompiler, CompiledCode, JitError, TranslationState};
 pub use compiler::{CompiledFunction, FunctionId, TieredJit};
 pub use osr::OsrManager;
-pub use profile::{FunctionProfile, PyType, TypeFeedback};
+pub use profile::{FunctionProfile, PyType, TypeFeedback, TypeFeedbackSummary, TypeState};
 pub use tier::CompilationTier;

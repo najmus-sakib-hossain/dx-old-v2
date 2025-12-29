@@ -392,45 +392,45 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 14. Checkpoint - Workflow Library Complete
   - Ensure all workflow tests pass, ask the user if questions arise.
 
-- [-] 15. Scale-Adaptive Intelligence
-  - [-] 15.1 Create scale module structure
+- [x] 15. Scale-Adaptive Intelligence
+  - [x] 15.1 Create scale module structure
     - Create `src/scale/mod.rs` with ProjectScale, ScaleDetector types
     - _Requirements: 8.1_
 
-  - [ ] 15.2 Implement scale analyzers
+  - [x] 15.2 Implement scale analyzers
     - FileSizeAnalyzer, ComplexityAnalyzer, DependencyAnalyzer
     - TeamSizeAnalyzer, HistoryAnalyzer
     - _Requirements: 8.1_
 
-  - [ ] 15.3 Implement scale detection logic
+  - [x] 15.3 Implement scale detection logic
     - Combine analyzer results to determine scale
     - Return confidence score and reasoning
     - _Requirements: 8.1_
 
-  - [ ] 15.4 Write property test for scale detection
+  - [x] 15.4 Write property test for scale detection
     - **Property 24: Scale Detection Consistency**
     - **Validates: Requirements 8.1**
 
-  - [ ] 15.5 Implement scale-adaptive workflow selection
+  - [x] 15.5 Implement scale-adaptive workflow selection
     - Bug fix → Quick Flow
     - Feature → Standard workflow with tech spec
     - Product → Full BMAD with PRD and architecture
     - Enterprise → Governance-enhanced workflow
     - _Requirements: 8.2, 8.3, 8.4, 8.5_
 
-  - [ ] 15.6 Write property test for workflow selection
+  - [x] 15.6 Write property test for workflow selection
     - **Property 25: Scale-Adaptive Workflow Selection**
     - **Validates: Requirements 8.2, 8.3, 8.4, 8.5**
 
-  - [ ] 15.7 Implement manual scale override
+  - [x] 15.7 Implement manual scale override
     - Allow user to override detected scale
     - _Requirements: 8.6_
 
-  - [ ] 15.8 Implement scale recommendations
+  - [x] 15.8 Implement scale recommendations
     - Generate recommendations based on project analysis
     - _Requirements: 8.7_
 
-- [ ] 16. Checkpoint - Scale Intelligence Complete
+- [x] 16. Checkpoint - Scale Intelligence Complete
   - Ensure all scale tests pass, ask the user if questions arise.
 
 - [ ] 17. Module System
