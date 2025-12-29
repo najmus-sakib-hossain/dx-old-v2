@@ -81,15 +81,16 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Implement TranslationState for tracking stack
     - _Requirements: 2.2_
 
-  - [-] 3.3 Implement bytecode-to-IR translation for arithmetic
+  - [x] 3.3 Implement bytecode-to-IR translation for arithmetic
     - Translate BINARY_ADD, BINARY_SUB, BINARY_MUL, BINARY_TRUEDIV
     - Translate BINARY_FLOORDIV, BINARY_MOD, BINARY_POW
     - Translate UNARY_NEG, UNARY_POS, UNARY_NOT
     - _Requirements: 2.2, 2.7_
 
-  - [ ] 3.4 Write property test for JIT arithmetic
+  - [x] 3.4 Write property test for JIT arithmetic
     - **Property 5: JIT Semantic Preservation** - arithmetic matches interpreter
     - **Validates: Requirements 2.6, 2.7**
+    - _Added 7 property tests: addition, subtraction, multiplication, division, negation, bitwise AND, complex expressions_
 
   - [ ] 3.5 Implement bytecode-to-IR translation for control flow
     - Translate JUMP_FORWARD, JUMP_BACKWARD

@@ -963,4 +963,44 @@ mod tests {
         compiler.invalidate(func_id);
         assert!(!compiler.is_compiled(func_id));
     }
+
+    #[test]
+    fn test_arithmetic_compilation() {
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let code = create_arithmetic_code();
+        let func_id = FunctionId(5);
+
+        let result = compiler.compile(func_id, &code);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_complex_arithmetic_compilation() {
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let code = create_complex_arithmetic_code();
+        let func_id = FunctionId(6);
+
+        let result = compiler.compile(func_id, &code);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_unary_ops_compilation() {
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let code = create_unary_ops_code();
+        let func_id = FunctionId(7);
+
+        let result = compiler.compile(func_id, &code);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_bitwise_ops_compilation() {
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let code = create_bitwise_ops_code();
+        let func_id = FunctionId(8);
+
+        let result = compiler.compile(func_id, &code);
+        assert!(result.is_ok());
+    }
 }

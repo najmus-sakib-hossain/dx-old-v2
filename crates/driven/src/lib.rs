@@ -58,6 +58,7 @@
 #![allow(unused_mut)]
 
 // Core modules
+pub mod agents;
 pub mod context;
 pub mod dcp;
 pub mod dx_integration;
@@ -127,6 +128,9 @@ pub use sysinfo::{
     PackageManagerInfo, ProjectInfo, ProjectType, GitInfo, BuildToolInfo,
     TestFrameworkInfo, SystemInfoCache,
 };
+
+// Re-export agents system
+pub use agents::{Agent, AgentPersona, AgentRegistry};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

@@ -287,19 +287,19 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 10. Checkpoint - System Info Complete
   - Ensure all sysinfo tests pass, ask the user if questions arise.
 
-- [ ] 11. Expanded Agent Library
-  - [ ] 11.1 Refactor agent module structure
+- [-] 11. Expanded Agent Library
+  - [x] 11.1 Refactor agent module structure
     - Create `src/agents/mod.rs` with Agent, AgentPersona types
     - Define AgentRegistry struct
     - _Requirements: 6.1_
 
-  - [ ] 11.2 Implement 15 built-in agents
+  - [x] 11.2 Implement 15 built-in agents
     - PM, Architect, Developer, UX Designer, Test Architect
     - Analyst, Tech Writer, Scrum Master, Security, Performance
     - DevOps, Data Engineer, Reviewer, Mentor, BMad Master
     - _Requirements: 6.2-6.11_
 
-  - [ ] 11.3 Implement custom agent loading from YAML
+  - [-] 11.3 Implement custom agent loading from YAML
     - Parse agent YAML definitions
     - Register custom agents in registry
     - _Requirements: 6.12_

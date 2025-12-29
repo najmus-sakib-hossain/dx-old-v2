@@ -1,0 +1,126 @@
+# Benchmark Workflow for DX JavaScript Toolchain
+# Runs benchmarks and compares against baseline
+# Requirements: 6.6, 9.6
+
+name: Benchmarks
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  benchmark:
+    name: Run Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-action@stable
+      
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            runtime/target
+          key: ${{ runner.os }}-cargo-bench-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-bench-
+      
+      - name: Download previous benchmark results
+        uses: actions/cache@v4
+        with:
+          path: benchmark-results
+          key: benchmark-results-${{ github.ref_name }}
+          restore-keys: |
+            benchmark-results-main
+            benchmark-results-
+      
+      - name: Run benchmarks
+        run: |
+          mkdir -p benchmark-results
+          cargo bench --manifest-path runtime/Cargo.toml -- --save-baseline current 2>&1 | tee benchmark-results/current.txt
+      
+      - name: Compare with baseline
+        id: compare
+        run: |
+          if [ -f benchmark-results/baseline.txt ]; then
+            echo "Comparing with previous baseline..."
+            
+            # Extract timing from current and baseline
+            # This is a simplified comparison - in production you'd use criterion's comparison
+            CURRENT_TIME=$(grep -oP 'time:\s+\[\K[0-9.]+' benchmark-results/current.txt | head -1 || echo "0")
+            BASELINE_TIME=$(grep -oP 'time:\s+\[\K[0-9.]+' benchmark-results/baseline.txt | head -1 || echo "0")
+            
+            if [ "$BASELINE_TIME" != "0" ] && [ "$CURRENT_TIME" != "0" ]; then
+              # Calculate percentage change
+              CHANGE=$(echo "scale=2; (($CURRENT_TIME - $BASELINE_TIME) / $BASELINE_TIME) * 100" | bc)
+              echo "Performance change: ${CHANGE}%"
+              echo "change=${CHANGE}" >> $GITHUB_OUTPUT
+              
+              # Fail if regression is more than 10%
+              THRESHOLD=10
+              if (( $(echo "$CHANGE > $THRESHOLD" | bc -l) )); then
+                echo "::error::Performance regression detected: ${CHANGE}% (threshold: ${THRESHOLD}%)"
+                exit 1
+              fi
+            else
+              echo "Could not extract timing information for comparison"
+            fi
+          else
+            echo "No baseline found, saving current as baseline"
+            cp benchmark-results/current.txt benchmark-results/baseline.txt
+          fi
+      
+      - name: Save benchmark results
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        run: |
+          cp benchmark-results/current.txt benchmark-results/baseline.txt
+      
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmark-results/
+          retention-days: 30
+      
+      - name: Comment on PR with benchmark results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const results = fs.readFileSync('benchmark-results/current.txt', 'utf8');
+            
+            // Extract key metrics
+            const lines = results.split('\n').filter(l => l.includes('time:'));
+            const summary = lines.slice(0, 5).join('\n');
+            
+            const body = `## Benchmark Results
+            
+            \`\`\`
+            ${summary || 'No benchmark timing data available'}
+            \`\`\`
+            
+            <details>
+            <summary>Full Results</summary>
+            
+            \`\`\`
+            ${results.slice(0, 5000)}
+            \`\`\`
+            </details>
+            `;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
