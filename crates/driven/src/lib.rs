@@ -60,7 +60,9 @@ pub mod dcp;
 pub mod dx_integration;
 pub mod emitter;
 pub mod format;
+pub mod generator_integration;
 pub mod hooks;
+pub mod integration;
 pub mod modules;
 pub mod parser;
 pub mod scale;
@@ -107,6 +109,21 @@ pub use dx_integration::{LegacyConverter, LegacyFormat, LegacySerializable};
 
 // Re-export DCP integration
 pub use dcp::{DcpClient, DcpConfig, ConnectionState, ToolDefinition};
+
+// Re-export generator integration
+pub use generator_integration::{
+    GeneratorBridge, GenerateParams, GeneratedFile, TemplateInfo, TemplateCategory,
+    DrivenTemplateProvider, DrivenTemplate, DrivenTemplateType,
+};
+
+// Re-export cross-crate integration
+pub use integration::{
+    DrivenDcpBridge, DrivenTool, DrivenToolCategory,
+    SpecScaffolder, SpecScaffoldResult,
+    HookMessenger, HookMessage,
+    BinaryFormatChecker, CrossCrateHeader, SourceCrate,
+    ValidationResult as IntegrationValidationResult,
+};
 
 // Re-export hooks system
 pub use hooks::{

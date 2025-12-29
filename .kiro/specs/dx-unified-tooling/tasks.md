@@ -324,11 +324,11 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
     - Server management buttons
     - _Requirements: 11.10_
 
-- [-] 15. Checkpoint - Ensure VS Code extension tests pass
+- [x] 15. Checkpoint - Ensure VS Code extension tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Implement cross-crate integration
-  - [ ] 16.1 Integrate Driven with Generator
+- [-] 16. Implement cross-crate integration
+  - [x] 16.1 Integrate Driven with Generator
     - Use Generator for template-based rule generation
     - Support driven templates in Generator
     - _Requirements: 14.1, 14.3_
