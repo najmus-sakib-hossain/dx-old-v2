@@ -110,6 +110,10 @@ impl BuiltinRegistry {
 
         // Process methods
         self.register("process.memoryUsage", builtin_process_memory_usage);
+
+        // DX global object methods
+        self.register("dx.features", builtin_dx_features);
+        self.register("dx.version", builtin_dx_version);
     }
 
     fn register(&mut self, name: &str, func: BuiltinFunction) {
@@ -1010,4 +1014,53 @@ fn builtin_process_memory_usage(_args: &[Value]) -> Value {
     result.set("arrayBuffers".to_string(), Value::Number(0.0));
 
     Value::Object(result)
+}
+
+// ============================================================================
+// DX Global Object Methods
+// ============================================================================
+
+/// dx.features - returns an object with supported ECMAScript features
+/// 
+/// Returns an object with boolean values for each feature key.
+/// Required keys per Property 16: es2015, es2016, es2017, es2018, es2019,
+/// es2020, es2021, es2022, typescript
+/// 
+/// # Example
+/// ```javascript
+/// if (dx.features.es2022) {
+///     // Use ES2022 features
+/// }
+/// if (dx.features.typescript) {
+///     // TypeScript is supported
+/// }
+/// ```
+fn builtin_dx_features(_args: &[Value]) -> Value {
+    use crate::value::object::Object;
+    use crate::features::DxFeatures;
+
+    let features = DxFeatures::current();
+    let feature_map = features.to_map();
+
+    let mut result = Object::new();
+    for (key, value) in feature_map {
+        result.set(key, Value::Boolean(value));
+    }
+
+    Value::Object(result)
+}
+
+/// dx.version - returns the DX runtime version string
+/// 
+/// Returns the semantic version of the DX runtime (e.g., "0.2.0")
+/// 
+/// # Example
+/// ```javascript
+/// console.log(dx.version); // "0.2.0"
+/// ```
+fn builtin_dx_version(_args: &[Value]) -> Value {
+    use crate::features::DxGlobal;
+
+    let dx = DxGlobal::new();
+    Value::String(dx.version.to_string())
 }

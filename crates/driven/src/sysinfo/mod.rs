@@ -959,20 +959,48 @@ version = "0.1.0"
         let temp = TempDir::new().unwrap();
         
         // Initialize a git repo
-        std::process::Command::new("git")
+        let init_result = std::process::Command::new("git")
             .current_dir(temp.path())
             .args(["init"])
-            .output()
-            .ok();
+            .output();
+        
+        // Skip test if git is not available
+        if init_result.is_err() || !temp.path().join(".git").exists() {
+            return;
+        }
+        
+        // Configure git user for the commit (required in some environments)
+        let _ = std::process::Command::new("git")
+            .current_dir(temp.path())
+            .args(["config", "user.email", "test@test.com"])
+            .output();
+        let _ = std::process::Command::new("git")
+            .current_dir(temp.path())
+            .args(["config", "user.name", "Test"])
+            .output();
+        
+        // Create an initial commit so HEAD exists
+        let test_file = temp.path().join("test.txt");
+        std::fs::write(&test_file, "test").unwrap();
+        let _ = std::process::Command::new("git")
+            .current_dir(temp.path())
+            .args(["add", "."])
+            .output();
+        let commit_result = std::process::Command::new("git")
+            .current_dir(temp.path())
+            .args(["commit", "-m", "initial"])
+            .output();
+        
+        // Skip if commit failed (git might not be properly configured)
+        if commit_result.is_err() || !commit_result.unwrap().status.success() {
+            return;
+        }
         
         let provider = SystemInfoProvider::default()
             .with_project_root(temp.path());
         
         let git = provider.detect_git();
-        // Git might not be available in all environments
-        if temp.path().join(".git").exists() {
-            assert!(git.is_some());
-        }
+        assert!(git.is_some(), "Git should be detected when .git directory exists with commits");
     }
 
     #[test]

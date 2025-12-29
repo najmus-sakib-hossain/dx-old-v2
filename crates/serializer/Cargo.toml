@@ -21,7 +21,9 @@ wasm-opt = false
 [lib]
 name = "serializer"
 path = "src/lib.rs"
-crate-type = ["cdylib", "rlib"]
+# Note: cdylib is only needed for WASM builds, use rlib for normal Rust usage
+# The cdylib causes issues on Windows (DLL locking) and with panic=abort profiles
+crate-type = ["rlib"]
 
 [dependencies]
 dx-safety = { path = "../dx/dx-safety" }
