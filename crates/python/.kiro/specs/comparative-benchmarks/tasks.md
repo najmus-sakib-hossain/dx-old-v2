@@ -223,58 +223,58 @@ This implementation plan creates a comprehensive benchmarking framework in Rust 
     - Parallel execution where supported
     - _Requirements: 4.2, 4.4, 4.5, 4.6, 4.7_
 
-- [ ] 13. Implement BenchmarkFramework orchestration
-  - [ ] 13.1 Create BenchmarkFramework coordinator
+- [x] 13. Implement BenchmarkFramework orchestration
+  - [x] 13.1 Create BenchmarkFramework coordinator
     - Wire together runner, analyzer, reporter, store
     - Implement run_suite and run_all methods
     - _Requirements: 1.1_
 
-  - [ ] 13.2 Implement dual output format
+  - [x] 13.2 Implement dual output format
     - Generate both Markdown and JSON for each run
     - _Requirements: 1.4_
 
-  - [ ] 13.3 Write property test for dual output validity
+  - [x] 13.3 Write property test for dual output validity
     - **Property 3: Dual Output Format Validity**
     - **Validates: Requirements 1.4**
 
-  - [ ] 13.4 Implement reproduce command
+  - [x] 13.4 Implement reproduce command
     - Load previous config and re-run benchmarks
     - _Requirements: 7.4_
 
-- [ ] 14. Implement CLI
-  - [ ] 14.1 Create CLI with clap
+- [x] 14. Implement CLI
+  - [x] 14.1 Create CLI with clap
     - Commands: run, list, reproduce, compare
     - Options: --suite, --iterations, --output, --seed
     - _Requirements: 1.1_
 
-  - [ ] 14.2 Implement run command
+  - [x] 14.2 Implement run command
     - Execute specified benchmark suites
     - Output results to console and files
     - _Requirements: 1.1_
 
-  - [ ] 14.3 Implement list command
+  - [x] 14.3 Implement list command
     - List available benchmark suites and benchmarks
     - _Requirements: 1.1_
 
-  - [ ] 14.4 Implement reproduce command
+  - [x] 14.4 Implement reproduce command
     - Re-run benchmarks from stored configuration
     - _Requirements: 7.4_
 
-  - [ ] 14.5 Implement compare command
+  - [x] 14.5 Implement compare command
     - Compare two benchmark runs
     - Show performance differences
     - _Requirements: 6.6_
 
-- [ ] 15. Final checkpoint - Ensure all tests pass
+- [x] 15. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Integration testing
-  - [ ] 16.1 Write end-to-end integration tests
+- [x] 16. Integration testing
+  - [x] 16.1 Write end-to-end integration tests
     - Run small benchmark suite through complete flow
     - Verify results are stored and reports generated
     - _Requirements: 1.1, 1.4, 7.5_
 
-  - [ ] 16.2 Write external tool integration tests
+  - [x] 16.2 Write external tool integration tests
     - Verify CPython, UV, pytest invocation works
     - Handle missing tools gracefully
     - _Requirements: 2.3, 3.4, 4.3_

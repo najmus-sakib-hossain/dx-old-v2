@@ -917,6 +917,32 @@ fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResu
                 }
             }
 
+            // Check for JSON builtins
+            if obj_name == "JSON" {
+                let builtin_id = match method_name {
+                    "parse" => Some(FunctionId(u32::MAX - 17)),
+                    "stringify" => Some(FunctionId(u32::MAX - 18)),
+                    _ => None,
+                };
+
+                if let Some(func_id) = builtin_id {
+                    // Lower arguments
+                    let args: Vec<LocalId> = call
+                        .arguments
+                        .iter()
+                        .filter_map(|arg| lower_argument(ctx, arg).ok())
+                        .collect();
+
+                    let dest = ctx.builder.add_local("_builtin_result".to_string(), Type::Any);
+                    ctx.builder.emit(TypedInstruction::Call {
+                        dest: Some(dest),
+                        function: func_id,
+                        args,
+                    });
+                    return Ok(dest);
+                }
+            }
+
             // Check for console builtins
             if obj_name == "console" {
                 let builtin_id = match method_name {

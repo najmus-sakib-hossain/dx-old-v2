@@ -123,11 +123,118 @@ extern "C" fn builtin_console_log(value: f64) -> f64 {
             println!("-Infinity");
         }
     } else if value.fract() == 0.0 && value.abs() < 1e15 {
+        // Check if this might be a heap object ID (positive integer)
+        let id = value as u64;
+        if id > 0 && id < 1_000_000 {
+            let heap = get_runtime_heap_lock();
+            let heap = heap.lock().unwrap();
+            
+            // Check if it's an array
+            if let Some(arr) = heap.get_array(id) {
+                let formatted = format_array_value(arr, &heap, 0);
+                println!("{}", formatted);
+                return f64::NAN;
+            }
+            
+            // Check if it's an object
+            if let Some(obj) = heap.get_object(id) {
+                let formatted = format_object_value(obj, &heap, 0);
+                println!("{}", formatted);
+                return f64::NAN;
+            }
+            
+            // Check if it's a closure (function)
+            if heap.get_closure(id).is_some() {
+                println!("[Function]");
+                return f64::NAN;
+            }
+        }
+        // It's just a regular integer
         println!("{}", value as i64);
     } else {
         println!("{}", value);
     }
     f64::NAN // return undefined
+}
+
+const MAX_DISPLAY_DEPTH: usize = 5;
+
+/// Format an array value for console output
+fn format_array_value(arr: &Vec<f64>, heap: &RuntimeHeap, depth: usize) -> String {
+    if depth > MAX_DISPLAY_DEPTH {
+        return "[...]".to_string();
+    }
+    let mut parts = Vec::new();
+    for &elem in arr {
+        parts.push(format_value_for_display(elem, heap, depth + 1));
+    }
+    format!("[{}]", parts.join(", "))
+}
+
+/// Format an object value for console output
+fn format_object_value(obj: &HashMap<String, f64>, heap: &RuntimeHeap, depth: usize) -> String {
+    if depth > MAX_DISPLAY_DEPTH {
+        return "{...}".to_string();
+    }
+    if obj.is_empty() {
+        return "{}".to_string();
+    }
+    let mut parts = Vec::new();
+    for (key, &value) in obj {
+        // Remove the "prop_" prefix if present (from hash-based storage)
+        let display_key = if key.starts_with("prop_") {
+            // Try to find the original key in strings
+            key.clone()
+        } else {
+            key.clone()
+        };
+        parts.push(format!("{}: {}", display_key, format_value_for_display(value, heap, depth + 1)));
+    }
+    format!("{{ {} }}", parts.join(", "))
+}
+
+/// Format a single value for display
+fn format_value_for_display(value: f64, heap: &RuntimeHeap, depth: usize) -> String {
+    if depth > MAX_DISPLAY_DEPTH {
+        return "...".to_string();
+    }
+    
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        if let Some(s) = heap.get_string(string_id) {
+            return format!("\"{}\"", s);
+        }
+        return "undefined".to_string();
+    }
+    
+    if value.is_nan() {
+        return "undefined".to_string();
+    }
+    
+    if value.is_infinite() {
+        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
+    }
+    
+    if value.fract() == 0.0 && value.abs() < 1e15 {
+        let id = value as u64;
+        if id > 0 && id < 1_000_000 {
+            // Check if it's an array
+            if let Some(arr) = heap.get_array(id) {
+                return format_array_value(arr, heap, depth + 1);
+            }
+            // Check if it's an object
+            if let Some(obj) = heap.get_object(id) {
+                return format_object_value(obj, heap, depth + 1);
+            }
+            // Check if it's a closure
+            if heap.get_closure(id).is_some() {
+                return "[Function]".to_string();
+            }
+        }
+        return format!("{}", value as i64);
+    }
+    
+    format!("{}", value)
 }
 
 extern "C" fn builtin_math_floor(value: f64) -> f64 {
@@ -161,6 +268,137 @@ extern "C" fn builtin_math_random() -> f64 {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     ((now as u64) % 1000000) as f64 / 1000000.0
+}
+
+/// JSON.parse - parse a JSON string and return a heap object/array/value
+extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
+    // Get the string from the heap
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    // Decode the string ID
+    if !is_string_id(json_str_id) {
+        return f64::NAN; // Not a string, return undefined
+    }
+    
+    let string_id = decode_string_id(json_str_id);
+    let json_str = match heap.get_string(string_id) {
+        Some(s) => s.clone(),
+        None => return f64::NAN,
+    };
+    
+    // Parse the JSON
+    match serde_json::from_str::<serde_json::Value>(&json_str) {
+        Ok(json_value) => json_to_runtime_value(json_value, &mut heap),
+        Err(_) => f64::NAN, // Parse error, return undefined
+    }
+}
+
+/// Convert serde_json::Value to runtime heap value
+fn json_to_runtime_value(json: serde_json::Value, heap: &mut RuntimeHeap) -> f64 {
+    match json {
+        serde_json::Value::Null => 0.0, // null represented as 0
+        serde_json::Value::Bool(b) => if b { 1.0 } else { 0.0 },
+        serde_json::Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        serde_json::Value::String(s) => {
+            let id = heap.allocate_string(s);
+            encode_string_id(id)
+        }
+        serde_json::Value::Array(arr) => {
+            let elements: Vec<f64> = arr.into_iter()
+                .map(|v| json_to_runtime_value(v, heap))
+                .collect();
+            heap.allocate_array(elements) as f64
+        }
+        serde_json::Value::Object(map) => {
+            let mut props = HashMap::new();
+            for (key, val) in map {
+                let key_hash = {
+                    use std::collections::hash_map::DefaultHasher;
+                    use std::hash::{Hash, Hasher};
+                    let mut hasher = DefaultHasher::new();
+                    key.hash(&mut hasher);
+                    hasher.finish()
+                };
+                let prop_key = format!("prop_{}", key_hash);
+                props.insert(prop_key, json_to_runtime_value(val, heap));
+            }
+            heap.allocate_object(props) as f64
+        }
+    }
+}
+
+/// JSON.stringify - convert a value to a JSON string
+extern "C" fn builtin_json_stringify(value: f64) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    
+    let json_str = runtime_value_to_json_string(value, &heap);
+    let id = heap.allocate_string(json_str);
+    encode_string_id(id)
+}
+
+/// Convert runtime value to JSON string
+fn runtime_value_to_json_string(value: f64, heap: &RuntimeHeap) -> String {
+    if is_string_id(value) {
+        let string_id = decode_string_id(value);
+        if let Some(s) = heap.get_string(string_id) {
+            return format!("\"{}\"", escape_json_string(s));
+        }
+        return "null".to_string();
+    }
+    
+    if value.is_nan() {
+        return "null".to_string(); // undefined becomes null in JSON
+    }
+    
+    if value.is_infinite() {
+        return "null".to_string(); // Infinity becomes null in JSON
+    }
+    
+    if value.fract() == 0.0 && value.abs() < 1e15 {
+        let id = value as u64;
+        if id > 0 && id < 1_000_000 {
+            // Check if it's an array
+            if let Some(arr) = heap.get_array(id) {
+                let parts: Vec<String> = arr.iter()
+                    .map(|&v| runtime_value_to_json_string(v, heap))
+                    .collect();
+                return format!("[{}]", parts.join(","));
+            }
+            // Check if it's an object
+            if let Some(obj) = heap.get_object(id) {
+                let parts: Vec<String> = obj.iter()
+                    .map(|(k, &v)| format!("\"{}\":{}", k, runtime_value_to_json_string(v, heap)))
+                    .collect();
+                return format!("{{{}}}", parts.join(","));
+            }
+        }
+        // Regular integer
+        return format!("{}", value as i64);
+    }
+    
+    // Float
+    format!("{}", value)
+}
+
+/// Escape special characters in JSON strings
+fn escape_json_string(s: &str) -> String {
+    let mut result = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => result.push_str("\\\""),
+            '\\' => result.push_str("\\\\"),
+            '\n' => result.push_str("\\n"),
+            '\r' => result.push_str("\\r"),
+            '\t' => result.push_str("\\t"),
+            c if c.is_control() => {
+                result.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => result.push(c),
+        }
+    }
+    result
 }
 
 // Runtime heap for objects, arrays, and closures
@@ -942,6 +1180,8 @@ impl CodeGenerator {
         builder.symbol("__dx_math_sin", builtin_math_sin as *const u8);
         builder.symbol("__dx_math_cos", builtin_math_cos as *const u8);
         builder.symbol("__dx_math_random", builtin_math_random as *const u8);
+        builder.symbol("__dx_json_parse", builtin_json_parse as *const u8);
+        builder.symbol("__dx_json_stringify", builtin_json_stringify as *const u8);
         builder.symbol("__dx_create_closure", builtin_create_closure as *const u8);
         builder.symbol("__dx_create_array", builtin_create_array as *const u8);
         builder.symbol("__dx_array_push", builtin_array_push as *const u8);
@@ -1079,6 +1319,8 @@ impl CodeGenerator {
             ("__dx_math_sin", u32::MAX - 14, 1),
             ("__dx_math_cos", u32::MAX - 15, 1),
             ("__dx_math_random", u32::MAX - 16, 0),
+            ("__dx_json_parse", u32::MAX - 17, 1),
+            ("__dx_json_stringify", u32::MAX - 18, 1),
             ("__dx_create_closure", u32::MAX - 20, 2),
             ("__dx_create_array", u32::MAX - 21, 1),
             ("__dx_array_push", u32::MAX - 22, 2),
