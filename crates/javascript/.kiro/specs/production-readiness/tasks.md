@@ -6,8 +6,8 @@ This implementation plan transforms DX-JS from a well-architected prototype into
 
 ## Tasks
 
-- [ ] 1. Phase 1: Error Handling Foundation
-  - [ ] 1.1 Create `dx-error` crate with core error types
+- [-] 1. Phase 1: Error Handling Foundation
+  - [-] 1.1 Create `dx-error` crate with core error types
     - Create new crate at `runtime/src/error/` with `JsException`, `StackFrame`, `SourceLocation`, and `CodeSnippet` structs
     - Implement `JsErrorType` enum with all JavaScript error types
     - Add `Display` and `Error` trait implementations

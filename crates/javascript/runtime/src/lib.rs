@@ -42,7 +42,7 @@ pub mod workers;
 pub mod zero_copy;
 
 pub use compiler::{CompiledModule, Compiler, CompilerConfig};
-pub use error::{DxError, DxResult};
+pub use error::{DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, ErrorFormatter, DefaultErrorFormatter};
 pub use runtime::{Runtime, RuntimeConfig};
 pub use snapshot::ImmortalCache;
 pub use value::Value;
