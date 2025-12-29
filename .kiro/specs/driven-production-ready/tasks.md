@@ -53,26 +53,26 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - Create `src/dcp/mod.rs` with DcpClient struct
     - _Requirements: 2.1_
 
-  - [ ] 3.2 Implement Binary Message Envelope support
+  - [x] 3.2 Implement Binary Message Envelope support
     - Implement BME encoding/decoding in DcpClient
     - Support all message types (Tool, Resource, Prompt, Response, Error, Stream)
     - _Requirements: 2.2_
 
-  - [ ] 3.3 Write property test for BME round-trip
+  - [x] 3.3 Write property test for BME round-trip
     - **Property 4: DCP Binary Message Envelope Round-Trip**
     - **Validates: Requirements 2.2**
 
-  - [ ] 3.4 Implement Zero-Copy Tool Invocation
+  - [x] 3.4 Implement Zero-Copy Tool Invocation
     - Add ZCTI support for tool calls
     - Use SharedArrayBuffer for argument passing
     - _Requirements: 2.3_
 
-  - [ ] 3.5 Implement MCP compatibility adapter
+  - [x] 3.5 Implement MCP compatibility adapter
     - Integrate DCP's McpAdapter for JSON-RPC handling
     - Support seamless fallback to MCP when DCP unavailable
     - _Requirements: 2.4_
 
-  - [ ] 3.6 Write property test for MCP compatibility
+  - [x] 3.6 Write property test for MCP compatibility
     - **Property 5: DCP MCP Compatibility**
     - **Validates: Requirements 2.4**
 
@@ -99,7 +99,7 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - Implement automatic fallback
     - _Requirements: 2.5_
 
-- [ ] 4. Checkpoint - DCP Integration Complete
+- [-] 4. Checkpoint - DCP Integration Complete
   - Ensure all DCP tests pass, ask the user if questions arise.
 
 - [ ] 5. Agent Hooks System

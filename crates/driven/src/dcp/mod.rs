@@ -34,11 +34,406 @@ use crate::{DrivenError, Result};
 use std::collections::HashMap;
 
 // Re-export DCP types for convenience
-pub use dcp::binary::{BinaryMessageEnvelope, Flags, MessageType};
+pub use dcp::binary::{BinaryMessageEnvelope, Flags, MessageType, ToolInvocation, ArgType, StreamChunk, ChunkFlags};
 pub use dcp::capability::CapabilityManifest;
 pub use dcp::compat::{JsonRpcError, JsonRpcParser, JsonRpcRequest, JsonRpcResponse, McpAdapter};
 pub use dcp::compat::json_rpc::RequestId;
+pub use dcp::compat::adapter::AdapterError;
 pub use dcp::security::{Signer, Verifier};
+
+/// Zero-Copy Tool Invocation (ZCTI) builder
+/// 
+/// Provides a high-level API for building tool invocations with typed arguments.
+/// Arguments are encoded in a compact binary format for zero-copy passing.
+#[derive(Debug, Clone)]
+pub struct ZctiBuilder {
+    /// Tool ID
+    tool_id: u32,
+    /// Argument layout (types encoded in bitfield)
+    arg_layout: u64,
+    /// Argument data buffer
+    args_data: Vec<u8>,
+    /// Current argument index
+    arg_index: usize,
+}
+
+impl ZctiBuilder {
+    /// Create a new ZCTI builder for the given tool
+    pub fn new(tool_id: u32) -> Self {
+        Self {
+            tool_id,
+            arg_layout: 0,
+            args_data: Vec::new(),
+            arg_index: 0,
+        }
+    }
+
+    /// Add a null argument
+    pub fn add_null(mut self) -> Self {
+        self.set_arg_type(ArgType::Null);
+        self
+    }
+
+    /// Add a boolean argument
+    pub fn add_bool(mut self, value: bool) -> Self {
+        self.set_arg_type(ArgType::Bool);
+        self.args_data.push(if value { 1 } else { 0 });
+        self
+    }
+
+    /// Add an i32 argument
+    pub fn add_i32(mut self, value: i32) -> Self {
+        self.set_arg_type(ArgType::I32);
+        self.args_data.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
+    /// Add an i64 argument
+    pub fn add_i64(mut self, value: i64) -> Self {
+        self.set_arg_type(ArgType::I64);
+        self.args_data.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
+    /// Add an f64 argument
+    pub fn add_f64(mut self, value: f64) -> Self {
+        self.set_arg_type(ArgType::F64);
+        self.args_data.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
+    /// Add a string argument
+    pub fn add_string(mut self, value: &str) -> Self {
+        self.set_arg_type(ArgType::String);
+        // Length-prefixed string (4 bytes length + data)
+        let len = value.len() as u32;
+        self.args_data.extend_from_slice(&len.to_le_bytes());
+        self.args_data.extend_from_slice(value.as_bytes());
+        self
+    }
+
+    /// Add a bytes argument
+    pub fn add_bytes(mut self, value: &[u8]) -> Self {
+        self.set_arg_type(ArgType::Bytes);
+        // Length-prefixed bytes (4 bytes length + data)
+        let len = value.len() as u32;
+        self.args_data.extend_from_slice(&len.to_le_bytes());
+        self.args_data.extend_from_slice(value);
+        self
+    }
+
+    /// Add raw bytes without type encoding (for pre-encoded data)
+    pub fn add_raw(mut self, data: &[u8]) -> Self {
+        self.args_data.extend_from_slice(data);
+        self
+    }
+
+    /// Set the argument type at the current index
+    fn set_arg_type(&mut self, arg_type: ArgType) {
+        if self.arg_index < ToolInvocation::MAX_ARGS {
+            let shift = self.arg_index * 4;
+            self.arg_layout |= (arg_type as u64) << shift;
+            self.arg_index += 1;
+        }
+    }
+
+    /// Build the tool invocation
+    pub fn build(self) -> ToolInvocation {
+        ToolInvocation::new(
+            self.tool_id,
+            self.arg_layout,
+            0, // Offset is set when placed in shared memory
+            self.args_data.len() as u32,
+        )
+    }
+
+    /// Build and return both the invocation and the argument data
+    pub fn build_with_data(self) -> (ToolInvocation, Vec<u8>) {
+        let invocation = ToolInvocation::new(
+            self.tool_id,
+            self.arg_layout,
+            0,
+            self.args_data.len() as u32,
+        );
+        (invocation, self.args_data)
+    }
+
+    /// Get the current argument count
+    pub fn arg_count(&self) -> usize {
+        self.arg_index
+    }
+
+    /// Get the current data size
+    pub fn data_size(&self) -> usize {
+        self.args_data.len()
+    }
+}
+
+/// Zero-Copy Tool Invocation (ZCTI) reader
+/// 
+/// Provides a high-level API for reading arguments from a tool invocation.
+#[derive(Debug)]
+pub struct ZctiReader<'a> {
+    /// The tool invocation header
+    invocation: &'a ToolInvocation,
+    /// The argument data
+    data: &'a [u8],
+    /// Current read offset
+    offset: usize,
+    /// Current argument index
+    arg_index: usize,
+}
+
+impl<'a> ZctiReader<'a> {
+    /// Create a new ZCTI reader
+    pub fn new(invocation: &'a ToolInvocation, data: &'a [u8]) -> Self {
+        Self {
+            invocation,
+            data,
+            offset: 0,
+            arg_index: 0,
+        }
+    }
+
+    /// Get the tool ID
+    pub fn tool_id(&self) -> u32 {
+        self.invocation.tool_id
+    }
+
+    /// Get the total argument count
+    pub fn arg_count(&self) -> usize {
+        self.invocation.arg_count()
+    }
+
+    /// Get the type of the next argument
+    pub fn peek_type(&self) -> Option<ArgType> {
+        self.invocation.get_arg_type(self.arg_index)
+    }
+
+    /// Read a boolean argument
+    pub fn read_bool(&mut self) -> Result<bool> {
+        self.check_type(ArgType::Bool)?;
+        if self.offset >= self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for bool".to_string()));
+        }
+        let value = self.data[self.offset] != 0;
+        self.offset += 1;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Read an i32 argument
+    pub fn read_i32(&mut self) -> Result<i32> {
+        self.check_type(ArgType::I32)?;
+        if self.offset + 4 > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for i32".to_string()));
+        }
+        let bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
+        let value = i32::from_le_bytes(bytes);
+        self.offset += 4;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Read an i64 argument
+    pub fn read_i64(&mut self) -> Result<i64> {
+        self.check_type(ArgType::I64)?;
+        if self.offset + 8 > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for i64".to_string()));
+        }
+        let bytes: [u8; 8] = self.data[self.offset..self.offset + 8].try_into().unwrap();
+        let value = i64::from_le_bytes(bytes);
+        self.offset += 8;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Read an f64 argument
+    pub fn read_f64(&mut self) -> Result<f64> {
+        self.check_type(ArgType::F64)?;
+        if self.offset + 8 > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for f64".to_string()));
+        }
+        let bytes: [u8; 8] = self.data[self.offset..self.offset + 8].try_into().unwrap();
+        let value = f64::from_le_bytes(bytes);
+        self.offset += 8;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Read a string argument
+    pub fn read_string(&mut self) -> Result<&'a str> {
+        self.check_type(ArgType::String)?;
+        if self.offset + 4 > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for string length".to_string()));
+        }
+        let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
+        let len = u32::from_le_bytes(len_bytes) as usize;
+        self.offset += 4;
+        
+        if self.offset + len > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for string content".to_string()));
+        }
+        let value = std::str::from_utf8(&self.data[self.offset..self.offset + len])
+            .map_err(|e| DrivenError::InvalidBinary(format!("Invalid UTF-8: {}", e)))?;
+        self.offset += len;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Read a bytes argument
+    pub fn read_bytes(&mut self) -> Result<&'a [u8]> {
+        self.check_type(ArgType::Bytes)?;
+        if self.offset + 4 > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for bytes length".to_string()));
+        }
+        let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
+        let len = u32::from_le_bytes(len_bytes) as usize;
+        self.offset += 4;
+        
+        if self.offset + len > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Insufficient data for bytes content".to_string()));
+        }
+        let value = &self.data[self.offset..self.offset + len];
+        self.offset += len;
+        self.arg_index += 1;
+        Ok(value)
+    }
+
+    /// Skip the current argument
+    pub fn skip(&mut self) -> Result<()> {
+        let arg_type = self.peek_type()
+            .ok_or_else(|| DrivenError::InvalidBinary("No more arguments".to_string()))?;
+        
+        match arg_type {
+            ArgType::Null => {
+                self.arg_index += 1;
+            }
+            ArgType::Bool => {
+                self.offset += 1;
+                self.arg_index += 1;
+            }
+            ArgType::I32 => {
+                self.offset += 4;
+                self.arg_index += 1;
+            }
+            ArgType::I64 | ArgType::F64 => {
+                self.offset += 8;
+                self.arg_index += 1;
+            }
+            ArgType::String | ArgType::Bytes => {
+                if self.offset + 4 > self.data.len() {
+                    return Err(DrivenError::InvalidBinary("Insufficient data for length".to_string()));
+                }
+                let len_bytes: [u8; 4] = self.data[self.offset..self.offset + 4].try_into().unwrap();
+                let len = u32::from_le_bytes(len_bytes) as usize;
+                self.offset += 4 + len;
+                self.arg_index += 1;
+            }
+            ArgType::Array | ArgType::Object => {
+                // For complex types, we'd need additional metadata
+                return Err(DrivenError::InvalidBinary("Complex types not yet supported".to_string()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Check if there are more arguments to read
+    pub fn has_more(&self) -> bool {
+        self.arg_index < self.arg_count()
+    }
+
+    /// Get the remaining data slice
+    pub fn remaining_data(&self) -> &'a [u8] {
+        &self.data[self.offset..]
+    }
+
+    /// Check that the next argument has the expected type
+    fn check_type(&self, expected: ArgType) -> Result<()> {
+        let actual = self.peek_type()
+            .ok_or_else(|| DrivenError::InvalidBinary("No more arguments".to_string()))?;
+        if actual != expected {
+            return Err(DrivenError::InvalidBinary(format!(
+                "Type mismatch: expected {:?}, got {:?}",
+                expected, actual
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Shared memory buffer for zero-copy argument passing
+/// 
+/// This is a simple implementation that uses a Vec<u8> as the backing store.
+/// In a real implementation, this would use SharedArrayBuffer or mmap.
+#[derive(Debug)]
+pub struct SharedArgBuffer {
+    /// The backing buffer
+    data: Vec<u8>,
+    /// Current write offset
+    write_offset: usize,
+}
+
+impl SharedArgBuffer {
+    /// Create a new shared argument buffer with the given capacity
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            data: vec![0u8; capacity],
+            write_offset: 0,
+        }
+    }
+
+    /// Create with default capacity (64KB)
+    pub fn with_default_capacity() -> Self {
+        Self::new(65536)
+    }
+
+    /// Write data to the buffer and return the offset
+    pub fn write(&mut self, data: &[u8]) -> Result<u32> {
+        if self.write_offset + data.len() > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Buffer overflow".to_string()));
+        }
+        let offset = self.write_offset as u32;
+        self.data[self.write_offset..self.write_offset + data.len()].copy_from_slice(data);
+        self.write_offset += data.len();
+        Ok(offset)
+    }
+
+    /// Read data from the buffer at the given offset
+    pub fn read(&self, offset: u32, len: u32) -> Result<&[u8]> {
+        let start = offset as usize;
+        let end = start + len as usize;
+        if end > self.data.len() {
+            return Err(DrivenError::InvalidBinary("Read out of bounds".to_string()));
+        }
+        Ok(&self.data[start..end])
+    }
+
+    /// Get the current write offset
+    pub fn offset(&self) -> u32 {
+        self.write_offset as u32
+    }
+
+    /// Reset the buffer
+    pub fn reset(&mut self) {
+        self.write_offset = 0;
+    }
+
+    /// Get the underlying data
+    pub fn data(&self) -> &[u8] {
+        &self.data[..self.write_offset]
+    }
+
+    /// Get the capacity
+    pub fn capacity(&self) -> usize {
+        self.data.len()
+    }
+
+    /// Get the remaining capacity
+    pub fn remaining(&self) -> usize {
+        self.data.len() - self.write_offset
+    }
+}
 
 /// DCP client configuration
 #[derive(Debug, Clone)]
@@ -119,6 +514,320 @@ pub struct ToolDefinition {
     pub schema_hash: [u8; 32],
     /// Required capabilities
     pub capabilities: u64,
+}
+
+/// DCP message representing a complete binary message with envelope and payload
+#[derive(Debug, Clone)]
+pub struct DcpMessage {
+    /// Message type
+    pub message_type: MessageType,
+    /// Flags (streaming, compressed, signed)
+    pub flags: u8,
+    /// Payload data
+    pub payload: Vec<u8>,
+}
+
+impl DcpMessage {
+    /// Create a new DCP message
+    pub fn new(message_type: MessageType, flags: u8, payload: Vec<u8>) -> Self {
+        Self {
+            message_type,
+            flags,
+            payload,
+        }
+    }
+
+    /// Create a tool invocation message
+    pub fn tool(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Tool, 0, payload)
+    }
+
+    /// Create a resource request message
+    pub fn resource(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Resource, 0, payload)
+    }
+
+    /// Create a prompt message
+    pub fn prompt(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Prompt, 0, payload)
+    }
+
+    /// Create a response message
+    pub fn response(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Response, 0, payload)
+    }
+
+    /// Create an error message
+    pub fn error(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Error, 0, payload)
+    }
+
+    /// Create a streaming message
+    pub fn stream(payload: Vec<u8>) -> Self {
+        Self::new(MessageType::Stream, Flags::STREAMING, payload)
+    }
+
+    /// Check if this is a streaming message
+    pub fn is_streaming(&self) -> bool {
+        self.flags & Flags::STREAMING != 0
+    }
+
+    /// Check if this message is compressed
+    pub fn is_compressed(&self) -> bool {
+        self.flags & Flags::COMPRESSED != 0
+    }
+
+    /// Check if this message is signed
+    pub fn is_signed(&self) -> bool {
+        self.flags & Flags::SIGNED != 0
+    }
+
+    /// Set the streaming flag
+    pub fn with_streaming(mut self) -> Self {
+        self.flags |= Flags::STREAMING;
+        self
+    }
+
+    /// Set the compressed flag
+    pub fn with_compressed(mut self) -> Self {
+        self.flags |= Flags::COMPRESSED;
+        self
+    }
+
+    /// Set the signed flag
+    pub fn with_signed(mut self) -> Self {
+        self.flags |= Flags::SIGNED;
+        self
+    }
+
+    /// Encode the message to bytes (envelope + payload)
+    pub fn encode(&self) -> Vec<u8> {
+        let envelope = BinaryMessageEnvelope::new(
+            self.message_type,
+            self.flags,
+            self.payload.len() as u32,
+        );
+        
+        let mut result = Vec::with_capacity(BinaryMessageEnvelope::SIZE + self.payload.len());
+        result.extend_from_slice(envelope.as_bytes());
+        result.extend_from_slice(&self.payload);
+        result
+    }
+
+    /// Decode a message from bytes
+    pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() < BinaryMessageEnvelope::SIZE {
+            return Err(DrivenError::InvalidBinary(
+                "Insufficient data for BME header".to_string()
+            ));
+        }
+
+        let envelope = BinaryMessageEnvelope::from_bytes(bytes)
+            .map_err(|e| DrivenError::InvalidBinary(format!("Invalid BME: {:?}", e)))?;
+
+        let message_type = envelope.get_message_type()
+            .ok_or_else(|| DrivenError::InvalidBinary(
+                format!("Unknown message type: {}", envelope.message_type)
+            ))?;
+
+        let payload_len = envelope.payload_len as usize;
+        let total_len = BinaryMessageEnvelope::SIZE + payload_len;
+
+        if bytes.len() < total_len {
+            return Err(DrivenError::InvalidBinary(format!(
+                "Insufficient data: expected {} bytes, got {}",
+                total_len, bytes.len()
+            )));
+        }
+
+        let payload = bytes[BinaryMessageEnvelope::SIZE..total_len].to_vec();
+
+        Ok(Self {
+            message_type,
+            flags: envelope.flags,
+            payload,
+        })
+    }
+}
+
+/// Stream assembler for handling chunked streaming messages
+#[derive(Debug)]
+pub struct StreamAssembler {
+    /// Accumulated chunks
+    chunks: Vec<StreamChunk>,
+    /// Accumulated payload data
+    data: Vec<u8>,
+    /// Expected next sequence number
+    next_sequence: u32,
+    /// Whether the stream is complete
+    complete: bool,
+    /// Whether an error occurred
+    error: bool,
+}
+
+impl StreamAssembler {
+    /// Create a new stream assembler
+    pub fn new() -> Self {
+        Self {
+            chunks: Vec::new(),
+            data: Vec::new(),
+            next_sequence: 0,
+            complete: false,
+            error: false,
+        }
+    }
+
+    /// Add a chunk to the stream
+    pub fn add_chunk(&mut self, chunk_bytes: &[u8], payload: &[u8]) -> Result<()> {
+        if self.complete {
+            return Err(DrivenError::InvalidBinary(
+                "Stream already complete".to_string()
+            ));
+        }
+
+        let chunk = StreamChunk::from_bytes(chunk_bytes)
+            .map_err(|e| DrivenError::InvalidBinary(format!("Invalid chunk: {:?}", e)))?;
+
+        // Copy values from packed struct
+        let sequence = chunk.sequence;
+        let flags = chunk.flags;
+        let len = chunk.len;
+
+        // Validate sequence
+        if sequence != self.next_sequence {
+            return Err(DrivenError::InvalidBinary(format!(
+                "Out of order chunk: expected {}, got {}",
+                self.next_sequence, sequence
+            )));
+        }
+
+        // Check for error
+        if flags & ChunkFlags::ERROR != 0 {
+            self.error = true;
+            self.complete = true;
+            return Err(DrivenError::InvalidBinary("Stream error".to_string()));
+        }
+
+        // Validate payload length
+        if payload.len() != len as usize {
+            return Err(DrivenError::InvalidBinary(format!(
+                "Payload length mismatch: header says {}, got {}",
+                len, payload.len()
+            )));
+        }
+
+        // Accumulate data
+        self.data.extend_from_slice(payload);
+        self.chunks.push(*chunk);
+        self.next_sequence += 1;
+
+        // Check if complete
+        if flags & ChunkFlags::LAST != 0 {
+            self.complete = true;
+        }
+
+        Ok(())
+    }
+
+    /// Check if the stream is complete
+    pub fn is_complete(&self) -> bool {
+        self.complete
+    }
+
+    /// Check if an error occurred
+    pub fn has_error(&self) -> bool {
+        self.error
+    }
+
+    /// Get the assembled data (only valid when complete)
+    pub fn data(&self) -> Option<&[u8]> {
+        if self.complete && !self.error {
+            Some(&self.data)
+        } else {
+            None
+        }
+    }
+
+    /// Take the assembled data (consumes the assembler)
+    pub fn take_data(self) -> Option<Vec<u8>> {
+        if self.complete && !self.error {
+            Some(self.data)
+        } else {
+            None
+        }
+    }
+
+    /// Get the number of chunks received
+    pub fn chunk_count(&self) -> usize {
+        self.chunks.len()
+    }
+}
+
+impl Default for StreamAssembler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Stream builder for creating chunked streaming messages
+#[derive(Debug)]
+pub struct StreamBuilder {
+    /// Chunk size
+    chunk_size: usize,
+    /// Current sequence number
+    sequence: u32,
+}
+
+impl StreamBuilder {
+    /// Create a new stream builder with the given chunk size
+    pub fn new(chunk_size: usize) -> Self {
+        Self {
+            chunk_size,
+            sequence: 0,
+        }
+    }
+
+    /// Create a stream builder with default chunk size (64KB)
+    pub fn with_default_chunk_size() -> Self {
+        Self::new(65536)
+    }
+
+    /// Build chunks from data
+    pub fn build_chunks(&mut self, data: &[u8]) -> Vec<(StreamChunk, Vec<u8>)> {
+        let mut chunks = Vec::new();
+        let mut offset = 0;
+
+        while offset < data.len() {
+            let remaining = data.len() - offset;
+            let chunk_len = remaining.min(self.chunk_size);
+            let is_first = offset == 0;
+            let is_last = offset + chunk_len >= data.len();
+
+            let flags = if is_first && is_last {
+                ChunkFlags::FIRST | ChunkFlags::LAST
+            } else if is_first {
+                ChunkFlags::FIRST
+            } else if is_last {
+                ChunkFlags::LAST
+            } else {
+                ChunkFlags::CONTINUE
+            };
+
+            let chunk = StreamChunk::new(self.sequence, flags, chunk_len as u16);
+            let payload = data[offset..offset + chunk_len].to_vec();
+
+            chunks.push((chunk, payload));
+            self.sequence += 1;
+            offset += chunk_len;
+        }
+
+        chunks
+    }
+
+    /// Reset the sequence counter
+    pub fn reset(&mut self) {
+        self.sequence = 0;
+    }
 }
 
 impl DcpClient {
@@ -279,17 +988,334 @@ impl DcpClient {
             return Err(DrivenError::Config(format!("Tool {} not found", tool_id)));
         }
 
-        // Create BME envelope
-        let envelope = BinaryMessageEnvelope::new(
-            MessageType::Tool,
-            if self.signer.is_some() { Flags::SIGNED } else { 0 },
-            args.len() as u32,
-        );
+        // Create tool invocation
+        let invocation = ToolInvocation::new(tool_id, 0, 0, args.len() as u32);
+        
+        // Build payload: invocation header + args
+        let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args.len());
+        payload.extend_from_slice(invocation.as_bytes());
+        payload.extend_from_slice(args);
+
+        // Create BME message
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let message = DcpMessage::new(MessageType::Tool, flags, payload);
+
+        // Encode the message
+        let encoded = message.encode();
 
         // TODO: Actually send the message when DCP transport is implemented
-        // For now, return a placeholder response
-        let _ = envelope;
-        Ok(vec![])
+        // For now, return the encoded message as a placeholder
+        Ok(encoded)
+    }
+
+    /// Encode a DCP message with BME envelope
+    pub fn encode_message(&self, message_type: MessageType, payload: &[u8]) -> Vec<u8> {
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let message = DcpMessage::new(message_type, flags, payload.to_vec());
+        message.encode()
+    }
+
+    /// Decode a DCP message from bytes
+    pub fn decode_message(&self, bytes: &[u8]) -> Result<DcpMessage> {
+        DcpMessage::decode(bytes)
+    }
+
+    /// Create a tool invocation message
+    pub fn create_tool_message(&self, tool_id: u32, args: &[u8]) -> Result<DcpMessage> {
+        if !self.tools.contains_key(&tool_id) {
+            return Err(DrivenError::Config(format!("Tool {} not found", tool_id)));
+        }
+
+        let invocation = ToolInvocation::new(tool_id, 0, 0, args.len() as u32);
+        
+        let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args.len());
+        payload.extend_from_slice(invocation.as_bytes());
+        payload.extend_from_slice(args);
+
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        Ok(DcpMessage::new(MessageType::Tool, flags, payload))
+    }
+
+    /// Create a resource request message
+    pub fn create_resource_message(&self, resource_uri: &str) -> DcpMessage {
+        let payload = resource_uri.as_bytes().to_vec();
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        DcpMessage::new(MessageType::Resource, flags, payload)
+    }
+
+    /// Create a prompt message
+    pub fn create_prompt_message(&self, prompt: &str) -> DcpMessage {
+        let payload = prompt.as_bytes().to_vec();
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        DcpMessage::new(MessageType::Prompt, flags, payload)
+    }
+
+    /// Create a response message
+    pub fn create_response_message(&self, response: &[u8]) -> DcpMessage {
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        DcpMessage::new(MessageType::Response, flags, response.to_vec())
+    }
+
+    /// Create an error message
+    pub fn create_error_message(&self, error_code: u32, error_msg: &str) -> DcpMessage {
+        let mut payload = Vec::with_capacity(4 + error_msg.len());
+        payload.extend_from_slice(&error_code.to_le_bytes());
+        payload.extend_from_slice(error_msg.as_bytes());
+        DcpMessage::new(MessageType::Error, 0, payload)
+    }
+
+    /// Create a streaming message builder
+    pub fn create_stream_builder(&self, chunk_size: usize) -> StreamBuilder {
+        StreamBuilder::new(chunk_size)
+    }
+
+    /// Create a stream assembler for receiving chunked data
+    pub fn create_stream_assembler(&self) -> StreamAssembler {
+        StreamAssembler::new()
+    }
+
+    /// Create a ZCTI builder for the given tool
+    pub fn create_zcti_builder(&self, tool_id: u32) -> Result<ZctiBuilder> {
+        if !self.tools.contains_key(&tool_id) {
+            return Err(DrivenError::Config(format!("Tool {} not found", tool_id)));
+        }
+        Ok(ZctiBuilder::new(tool_id))
+    }
+
+    /// Invoke a tool using ZCTI (Zero-Copy Tool Invocation)
+    pub fn invoke_tool_zcti(&self, builder: ZctiBuilder) -> Result<Vec<u8>> {
+        if !self.is_connected() {
+            return Err(DrivenError::Config("Not connected".to_string()));
+        }
+
+        let tool_id = builder.tool_id;
+        if !self.tools.contains_key(&tool_id) {
+            return Err(DrivenError::Config(format!("Tool {} not found", tool_id)));
+        }
+
+        let (invocation, args_data) = builder.build_with_data();
+        
+        // Build payload: invocation header + args
+        let mut payload = Vec::with_capacity(ToolInvocation::SIZE + args_data.len());
+        payload.extend_from_slice(invocation.as_bytes());
+        payload.extend_from_slice(&args_data);
+
+        // Create BME message
+        let flags = if self.signer.is_some() { Flags::SIGNED } else { 0 };
+        let message = DcpMessage::new(MessageType::Tool, flags, payload);
+
+        // Encode and return
+        Ok(message.encode())
+    }
+
+    /// Parse a tool invocation from a received message
+    pub fn parse_tool_invocation<'a>(&self, message: &'a DcpMessage) -> Result<ZctiReader<'a>> {
+        if message.message_type != MessageType::Tool {
+            return Err(DrivenError::InvalidBinary(
+                "Message is not a tool invocation".to_string()
+            ));
+        }
+
+        if message.payload.len() < ToolInvocation::SIZE {
+            return Err(DrivenError::InvalidBinary(
+                "Payload too small for tool invocation".to_string()
+            ));
+        }
+
+        let invocation = ToolInvocation::from_bytes(&message.payload)
+            .map_err(|e| DrivenError::InvalidBinary(format!("Invalid invocation: {:?}", e)))?;
+
+        let args_data = &message.payload[ToolInvocation::SIZE..];
+        Ok(ZctiReader::new(invocation, args_data))
+    }
+
+    /// Create a shared argument buffer
+    pub fn create_shared_buffer(&self, capacity: usize) -> SharedArgBuffer {
+        SharedArgBuffer::new(capacity)
+    }
+
+    /// Get the MCP adapter for JSON-RPC compatibility
+    pub fn mcp_adapter(&self) -> Option<&McpAdapter> {
+        self.mcp_adapter.as_ref()
+    }
+
+    /// Get a mutable reference to the MCP adapter
+    pub fn mcp_adapter_mut(&mut self) -> Option<&mut McpAdapter> {
+        self.mcp_adapter.as_mut()
+    }
+
+    /// Register a tool with the MCP adapter for JSON-RPC compatibility
+    pub fn register_tool_mcp(&mut self, name: &str, tool_id: u32) {
+        if let Some(ref mut adapter) = self.mcp_adapter {
+            adapter.register_tool(name, tool_id as u16);
+        }
+    }
+
+    /// Handle an MCP JSON-RPC request and return a JSON-RPC response
+    /// 
+    /// This provides seamless fallback to MCP when DCP is unavailable.
+    pub fn handle_mcp_request(&self, json: &str) -> Result<String> {
+        let adapter = self.mcp_adapter.as_ref()
+            .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
+
+        // Parse the request
+        let request = adapter.parse_request(json)
+            .map_err(|e| DrivenError::Parse(format!("Invalid JSON-RPC request: {:?}", e)))?;
+
+        // Handle based on method
+        match request.method.as_str() {
+            "initialize" => {
+                adapter.handle_initialize(&request)
+                    .map_err(|e| DrivenError::Format(format!("Failed to handle initialize: {:?}", e)))
+            }
+            "tools/list" => {
+                adapter.handle_tools_list(&request)
+                    .map_err(|e| DrivenError::Format(format!("Failed to handle tools/list: {:?}", e)))
+            }
+            "tools/call" => {
+                // For tools/call, we need to handle it ourselves since we don't have a router
+                self.handle_mcp_tools_call(&request)
+            }
+            "resources/list" => {
+                // Return empty resources list
+                let result = serde_json::json!({ "resources": [] });
+                adapter.format_success_response(request.id, result)
+                    .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
+            }
+            "prompts/list" => {
+                // Return empty prompts list
+                let result = serde_json::json!({ "prompts": [] });
+                adapter.format_success_response(request.id, result)
+                    .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
+            }
+            _ => {
+                // Unknown method
+                adapter.format_error_response(request.id, JsonRpcError::method_not_found())
+                    .map_err(|e| DrivenError::Format(format!("Failed to format error: {:?}", e)))
+            }
+        }
+    }
+
+    /// Handle an MCP tools/call request
+    fn handle_mcp_tools_call(&self, request: &JsonRpcRequest) -> Result<String> {
+        let adapter = self.mcp_adapter.as_ref()
+            .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
+
+        // Extract tool name and arguments from params
+        let params = request.params.as_ref()
+            .ok_or_else(|| DrivenError::Parse("Missing params".to_string()))?;
+
+        let tool_name = params.get("name")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| DrivenError::Parse("Missing tool name".to_string()))?;
+
+        let arguments = params.get("arguments").cloned();
+
+        // Resolve tool name to ID
+        let tool_id = adapter.resolve_tool_name(tool_name)
+            .ok_or_else(|| DrivenError::Config(format!("Unknown tool: {}", tool_name)))?;
+
+        // Check if tool exists in our registry
+        if !self.tools.contains_key(&(tool_id as u32)) {
+            return adapter.format_error_response(
+                request.id.clone(),
+                JsonRpcError::new(-32602, format!("Tool not found: {}", tool_name)),
+            ).map_err(|e| DrivenError::Format(format!("Failed to format error: {:?}", e)));
+        }
+
+        // Translate params to bytes
+        let args_bytes = adapter.translate_params(&arguments);
+
+        // For now, return a placeholder response since we don't have actual tool execution
+        // In a full implementation, this would execute the tool and return the result
+        let response_result = serde_json::json!({
+            "content": [{
+                "type": "text",
+                "text": format!("Tool {} called with {} bytes of arguments", tool_name, args_bytes.len())
+            }]
+        });
+
+        adapter.format_success_response(request.id.clone(), response_result)
+            .map_err(|e| DrivenError::Format(format!("Failed to format response: {:?}", e)))
+    }
+
+    /// Check if MCP fallback is available
+    pub fn has_mcp_fallback(&self) -> bool {
+        self.mcp_adapter.is_some()
+    }
+
+    /// Convert a DCP message to MCP JSON-RPC format
+    pub fn dcp_to_mcp(&self, message: &DcpMessage) -> Result<String> {
+        match message.message_type {
+            MessageType::Response => {
+                // Convert response payload to JSON
+                let result: serde_json::Value = serde_json::from_slice(&message.payload)
+                    .unwrap_or_else(|_| {
+                        serde_json::Value::String(
+                            String::from_utf8_lossy(&message.payload).to_string()
+                        )
+                    });
+                
+                let response = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "result": result,
+                    "id": null
+                });
+                
+                serde_json::to_string(&response)
+                    .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))
+            }
+            MessageType::Error => {
+                // Parse error code and message from payload
+                let (code, msg) = if message.payload.len() >= 4 {
+                    let code_bytes: [u8; 4] = message.payload[0..4].try_into().unwrap();
+                    let code = i32::from_le_bytes(code_bytes);
+                    let msg = String::from_utf8_lossy(&message.payload[4..]).to_string();
+                    (code, msg)
+                } else {
+                    (-32000, "Unknown error".to_string())
+                };
+                
+                let response = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "error": {
+                        "code": code,
+                        "message": msg
+                    },
+                    "id": null
+                });
+                
+                serde_json::to_string(&response)
+                    .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))
+            }
+            _ => Err(DrivenError::Format(format!(
+                "Cannot convert {:?} message to MCP format",
+                message.message_type
+            ))),
+        }
+    }
+
+    /// Convert an MCP JSON-RPC request to DCP message
+    pub fn mcp_to_dcp(&self, json: &str) -> Result<DcpMessage> {
+        let adapter = self.mcp_adapter.as_ref()
+            .ok_or_else(|| DrivenError::Config("MCP adapter not available".to_string()))?;
+
+        let request = adapter.parse_request(json)
+            .map_err(|e| DrivenError::Parse(format!("Invalid JSON-RPC: {:?}", e)))?;
+
+        // Determine message type based on method
+        let message_type = match request.method.as_str() {
+            "tools/call" => MessageType::Tool,
+            "resources/read" => MessageType::Resource,
+            "prompts/get" => MessageType::Prompt,
+            _ => MessageType::Tool, // Default to tool
+        };
+
+        // Serialize the request as payload
+        let payload = serde_json::to_vec(&request)
+            .map_err(|e| DrivenError::Format(format!("Failed to serialize: {}", e)))?;
+
+        Ok(DcpMessage::new(message_type, 0, payload))
     }
 
     /// Invoke a tool via MCP JSON-RPC protocol
@@ -374,6 +1400,7 @@ pub fn parse_envelope(bytes: &[u8]) -> Result<&BinaryMessageEnvelope> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     #[test]
     fn test_dcp_client_creation() {
@@ -474,5 +1501,838 @@ mod tests {
         let result = client.connect("tcp://localhost:9000");
         assert!(result.is_ok());
         assert_eq!(client.state(), ConnectionState::ConnectedMcp);
+    }
+
+    // BME Message Tests
+
+    #[test]
+    fn test_dcp_message_tool() {
+        let payload = vec![1, 2, 3, 4, 5];
+        let message = DcpMessage::tool(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Tool);
+        assert_eq!(message.flags, 0);
+        assert_eq!(message.payload, payload);
+        assert!(!message.is_streaming());
+        assert!(!message.is_compressed());
+        assert!(!message.is_signed());
+    }
+
+    #[test]
+    fn test_dcp_message_resource() {
+        let payload = b"resource://test".to_vec();
+        let message = DcpMessage::resource(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Resource);
+        assert_eq!(message.payload, payload);
+    }
+
+    #[test]
+    fn test_dcp_message_prompt() {
+        let payload = b"Hello, AI!".to_vec();
+        let message = DcpMessage::prompt(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Prompt);
+        assert_eq!(message.payload, payload);
+    }
+
+    #[test]
+    fn test_dcp_message_response() {
+        let payload = b"Response data".to_vec();
+        let message = DcpMessage::response(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Response);
+        assert_eq!(message.payload, payload);
+    }
+
+    #[test]
+    fn test_dcp_message_error() {
+        let payload = b"Error occurred".to_vec();
+        let message = DcpMessage::error(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Error);
+        assert_eq!(message.payload, payload);
+    }
+
+    #[test]
+    fn test_dcp_message_stream() {
+        let payload = b"Streaming data".to_vec();
+        let message = DcpMessage::stream(payload.clone());
+        
+        assert_eq!(message.message_type, MessageType::Stream);
+        assert!(message.is_streaming());
+        assert_eq!(message.payload, payload);
+    }
+
+    #[test]
+    fn test_dcp_message_flags() {
+        let message = DcpMessage::tool(vec![])
+            .with_streaming()
+            .with_compressed()
+            .with_signed();
+        
+        assert!(message.is_streaming());
+        assert!(message.is_compressed());
+        assert!(message.is_signed());
+    }
+
+    #[test]
+    fn test_dcp_message_encode_decode_roundtrip() {
+        let original = DcpMessage::new(
+            MessageType::Tool,
+            Flags::STREAMING | Flags::SIGNED,
+            vec![0xDE, 0xAD, 0xBE, 0xEF],
+        );
+
+        let encoded = original.encode();
+        let decoded = DcpMessage::decode(&encoded).unwrap();
+
+        assert_eq!(decoded.message_type, original.message_type);
+        assert_eq!(decoded.flags, original.flags);
+        assert_eq!(decoded.payload, original.payload);
+    }
+
+    #[test]
+    fn test_dcp_message_decode_insufficient_data() {
+        let bytes = vec![0u8; 4]; // Less than BME header size
+        let result = DcpMessage::decode(&bytes);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_dcp_message_decode_invalid_magic() {
+        let mut bytes = vec![0u8; 16];
+        bytes[0] = 0xFF;
+        bytes[1] = 0xFF;
+        let result = DcpMessage::decode(&bytes);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_dcp_message_all_types_roundtrip() {
+        let test_cases = vec![
+            DcpMessage::tool(vec![1, 2, 3]),
+            DcpMessage::resource(b"uri://test".to_vec()),
+            DcpMessage::prompt(b"test prompt".to_vec()),
+            DcpMessage::response(b"test response".to_vec()),
+            DcpMessage::error(b"test error".to_vec()),
+            DcpMessage::stream(b"streaming".to_vec()),
+        ];
+
+        for original in test_cases {
+            let encoded = original.encode();
+            let decoded = DcpMessage::decode(&encoded).unwrap();
+            assert_eq!(decoded.message_type, original.message_type);
+            assert_eq!(decoded.payload, original.payload);
+        }
+    }
+
+    // Stream Assembler Tests
+
+    #[test]
+    fn test_stream_assembler_single_chunk() {
+        let mut assembler = StreamAssembler::new();
+        
+        let chunk = StreamChunk::new(0, ChunkFlags::FIRST | ChunkFlags::LAST, 5);
+        let payload = vec![1, 2, 3, 4, 5];
+        
+        assembler.add_chunk(chunk.as_bytes(), &payload).unwrap();
+        
+        assert!(assembler.is_complete());
+        assert!(!assembler.has_error());
+        assert_eq!(assembler.data(), Some(payload.as_slice()));
+        assert_eq!(assembler.chunk_count(), 1);
+    }
+
+    #[test]
+    fn test_stream_assembler_multiple_chunks() {
+        let mut assembler = StreamAssembler::new();
+        
+        // First chunk
+        let chunk1 = StreamChunk::first(0, 3);
+        assembler.add_chunk(chunk1.as_bytes(), &[1, 2, 3]).unwrap();
+        assert!(!assembler.is_complete());
+        
+        // Continuation chunk
+        let chunk2 = StreamChunk::continuation(1, 3);
+        assembler.add_chunk(chunk2.as_bytes(), &[4, 5, 6]).unwrap();
+        assert!(!assembler.is_complete());
+        
+        // Last chunk
+        let chunk3 = StreamChunk::last(2, 2);
+        assembler.add_chunk(chunk3.as_bytes(), &[7, 8]).unwrap();
+        assert!(assembler.is_complete());
+        
+        assert_eq!(assembler.data(), Some(&[1, 2, 3, 4, 5, 6, 7, 8][..]));
+        assert_eq!(assembler.chunk_count(), 3);
+    }
+
+    #[test]
+    fn test_stream_assembler_out_of_order() {
+        let mut assembler = StreamAssembler::new();
+        
+        let chunk1 = StreamChunk::first(0, 3);
+        assembler.add_chunk(chunk1.as_bytes(), &[1, 2, 3]).unwrap();
+        
+        // Try to add chunk with wrong sequence
+        let chunk_wrong = StreamChunk::continuation(5, 3);
+        let result = assembler.add_chunk(chunk_wrong.as_bytes(), &[4, 5, 6]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_stream_assembler_error_chunk() {
+        let mut assembler = StreamAssembler::new();
+        
+        let chunk = StreamChunk::error(0, 0);
+        let result = assembler.add_chunk(chunk.as_bytes(), &[]);
+        
+        assert!(result.is_err());
+        assert!(assembler.has_error());
+        assert!(assembler.is_complete());
+        assert!(assembler.data().is_none());
+    }
+
+    #[test]
+    fn test_stream_assembler_take_data() {
+        let mut assembler = StreamAssembler::new();
+        
+        let chunk = StreamChunk::new(0, ChunkFlags::FIRST | ChunkFlags::LAST, 3);
+        assembler.add_chunk(chunk.as_bytes(), &[1, 2, 3]).unwrap();
+        
+        let data = assembler.take_data();
+        assert_eq!(data, Some(vec![1, 2, 3]));
+    }
+
+    // Stream Builder Tests
+
+    #[test]
+    fn test_stream_builder_single_chunk() {
+        let mut builder = StreamBuilder::new(100);
+        let data = vec![1, 2, 3, 4, 5];
+        
+        let chunks = builder.build_chunks(&data);
+        
+        assert_eq!(chunks.len(), 1);
+        let (chunk, payload) = &chunks[0];
+        assert!(chunk.is_first());
+        assert!(chunk.is_last());
+        assert_eq!(payload, &data);
+    }
+
+    #[test]
+    fn test_stream_builder_multiple_chunks() {
+        let mut builder = StreamBuilder::new(3);
+        let data = vec![1, 2, 3, 4, 5, 6, 7, 8];
+        
+        let chunks = builder.build_chunks(&data);
+        
+        assert_eq!(chunks.len(), 3);
+        
+        // First chunk
+        assert!(chunks[0].0.is_first());
+        assert!(!chunks[0].0.is_last());
+        assert_eq!(chunks[0].1, vec![1, 2, 3]);
+        
+        // Middle chunk
+        assert!(chunks[1].0.is_continuation());
+        assert!(!chunks[1].0.is_last());
+        assert_eq!(chunks[1].1, vec![4, 5, 6]);
+        
+        // Last chunk
+        assert!(!chunks[2].0.is_first());
+        assert!(chunks[2].0.is_last());
+        assert_eq!(chunks[2].1, vec![7, 8]);
+    }
+
+    #[test]
+    fn test_stream_builder_reset() {
+        let mut builder = StreamBuilder::new(10);
+        
+        let _ = builder.build_chunks(&[1, 2, 3]);
+        builder.reset();
+        
+        let chunks = builder.build_chunks(&[4, 5, 6]);
+        // Copy sequence from packed struct
+        let sequence = chunks[0].0.sequence;
+        assert_eq!(sequence, 0);
+    }
+
+    #[test]
+    fn test_stream_builder_assembler_roundtrip() {
+        let mut builder = StreamBuilder::new(5);
+        let original_data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        
+        let chunks = builder.build_chunks(&original_data);
+        
+        let mut assembler = StreamAssembler::new();
+        for (chunk, payload) in chunks {
+            assembler.add_chunk(chunk.as_bytes(), &payload).unwrap();
+        }
+        
+        assert!(assembler.is_complete());
+        assert_eq!(assembler.take_data(), Some(original_data));
+    }
+
+    // Client Message Creation Tests
+
+    #[test]
+    fn test_client_create_tool_message() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("test", "Test tool", [0; 32], 0);
+        let args = vec![1, 2, 3, 4];
+        
+        let message = client.create_tool_message(tool_id, &args).unwrap();
+        
+        assert_eq!(message.message_type, MessageType::Tool);
+        assert!(message.payload.len() >= ToolInvocation::SIZE + args.len());
+    }
+
+    #[test]
+    fn test_client_create_resource_message() {
+        let client = DcpClient::with_defaults();
+        let message = client.create_resource_message("file:///test.txt");
+        
+        assert_eq!(message.message_type, MessageType::Resource);
+        assert_eq!(message.payload, b"file:///test.txt");
+    }
+
+    #[test]
+    fn test_client_create_prompt_message() {
+        let client = DcpClient::with_defaults();
+        let message = client.create_prompt_message("Hello, AI!");
+        
+        assert_eq!(message.message_type, MessageType::Prompt);
+        assert_eq!(message.payload, b"Hello, AI!");
+    }
+
+    #[test]
+    fn test_client_create_error_message() {
+        let client = DcpClient::with_defaults();
+        let message = client.create_error_message(404, "Not found");
+        
+        assert_eq!(message.message_type, MessageType::Error);
+        // First 4 bytes are error code
+        assert_eq!(&message.payload[0..4], &404u32.to_le_bytes());
+        assert_eq!(&message.payload[4..], b"Not found");
+    }
+
+    #[test]
+    fn test_client_encode_decode_message() {
+        let client = DcpClient::with_defaults();
+        
+        let payload = b"test payload".to_vec();
+        let encoded = client.encode_message(MessageType::Response, &payload);
+        let decoded = client.decode_message(&encoded).unwrap();
+        
+        assert_eq!(decoded.message_type, MessageType::Response);
+        assert_eq!(decoded.payload, payload);
+    }
+
+    #[test]
+    fn test_client_stream_builder_assembler() {
+        let client = DcpClient::with_defaults();
+        
+        let mut builder = client.create_stream_builder(10);
+        let assembler = client.create_stream_assembler();
+        
+        // Verify they work
+        let chunks = builder.build_chunks(&[1, 2, 3]);
+        assert_eq!(chunks.len(), 1);
+        assert!(!assembler.is_complete());
+    }
+
+    // ZCTI (Zero-Copy Tool Invocation) Tests
+
+    #[test]
+    fn test_zcti_builder_basic() {
+        let builder = ZctiBuilder::new(42)
+            .add_bool(true)
+            .add_i32(123)
+            .add_string("hello");
+        
+        assert_eq!(builder.arg_count(), 3);
+        
+        let (invocation, data) = builder.build_with_data();
+        assert_eq!(invocation.tool_id, 42);
+        assert_eq!(invocation.arg_count(), 3);
+        assert!(!data.is_empty());
+    }
+
+    #[test]
+    fn test_zcti_builder_all_types() {
+        let builder = ZctiBuilder::new(1)
+            .add_null()
+            .add_bool(false)
+            .add_i32(-42)
+            .add_i64(i64::MAX)
+            .add_f64(3.14159)
+            .add_string("test")
+            .add_bytes(&[0xDE, 0xAD, 0xBE, 0xEF]);
+        
+        assert_eq!(builder.arg_count(), 7);
+    }
+
+    #[test]
+    fn test_zcti_reader_basic() {
+        let builder = ZctiBuilder::new(42)
+            .add_bool(true)
+            .add_i32(123)
+            .add_string("hello");
+        
+        let (invocation, data) = builder.build_with_data();
+        let mut reader = ZctiReader::new(&invocation, &data);
+        
+        assert_eq!(reader.tool_id(), 42);
+        assert_eq!(reader.arg_count(), 3);
+        assert!(reader.has_more());
+        
+        assert_eq!(reader.read_bool().unwrap(), true);
+        assert_eq!(reader.read_i32().unwrap(), 123);
+        assert_eq!(reader.read_string().unwrap(), "hello");
+        assert!(!reader.has_more());
+    }
+
+    #[test]
+    fn test_zcti_reader_all_types() {
+        let builder = ZctiBuilder::new(1)
+            .add_bool(false)
+            .add_i32(-42)
+            .add_i64(i64::MAX)
+            .add_f64(3.14159)
+            .add_string("test")
+            .add_bytes(&[0xDE, 0xAD, 0xBE, 0xEF]);
+        
+        let (invocation, data) = builder.build_with_data();
+        let mut reader = ZctiReader::new(&invocation, &data);
+        
+        assert_eq!(reader.read_bool().unwrap(), false);
+        assert_eq!(reader.read_i32().unwrap(), -42);
+        assert_eq!(reader.read_i64().unwrap(), i64::MAX);
+        assert!((reader.read_f64().unwrap() - 3.14159).abs() < 0.00001);
+        assert_eq!(reader.read_string().unwrap(), "test");
+        assert_eq!(reader.read_bytes().unwrap(), &[0xDE, 0xAD, 0xBE, 0xEF]);
+    }
+
+    #[test]
+    fn test_zcti_reader_skip() {
+        let builder = ZctiBuilder::new(1)
+            .add_bool(true)
+            .add_i32(123)
+            .add_string("skip me")
+            .add_i64(456);
+        
+        let (invocation, data) = builder.build_with_data();
+        let mut reader = ZctiReader::new(&invocation, &data);
+        
+        reader.skip().unwrap(); // Skip bool
+        reader.skip().unwrap(); // Skip i32
+        reader.skip().unwrap(); // Skip string
+        assert_eq!(reader.read_i64().unwrap(), 456);
+    }
+
+    #[test]
+    fn test_zcti_type_mismatch() {
+        let builder = ZctiBuilder::new(1).add_bool(true);
+        let (invocation, data) = builder.build_with_data();
+        let mut reader = ZctiReader::new(&invocation, &data);
+        
+        // Try to read as wrong type
+        let result = reader.read_i32();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_shared_arg_buffer() {
+        let mut buffer = SharedArgBuffer::new(1024);
+        
+        let data1 = b"hello";
+        let offset1 = buffer.write(data1).unwrap();
+        assert_eq!(offset1, 0);
+        
+        let data2 = b"world";
+        let offset2 = buffer.write(data2).unwrap();
+        assert_eq!(offset2, 5);
+        
+        assert_eq!(buffer.read(offset1, 5).unwrap(), b"hello");
+        assert_eq!(buffer.read(offset2, 5).unwrap(), b"world");
+    }
+
+    #[test]
+    fn test_shared_arg_buffer_overflow() {
+        let mut buffer = SharedArgBuffer::new(10);
+        
+        let result = buffer.write(&[0u8; 20]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_shared_arg_buffer_reset() {
+        let mut buffer = SharedArgBuffer::new(100);
+        
+        buffer.write(b"test").unwrap();
+        assert_eq!(buffer.offset(), 4);
+        
+        buffer.reset();
+        assert_eq!(buffer.offset(), 0);
+    }
+
+    #[test]
+    fn test_client_zcti_integration() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("test_tool", "Test", [0; 32], 0);
+        
+        let builder = client.create_zcti_builder(tool_id).unwrap()
+            .add_string("arg1")
+            .add_i32(42);
+        
+        let encoded = client.invoke_tool_zcti(builder).unwrap();
+        
+        // Decode and verify
+        let message = client.decode_message(&encoded).unwrap();
+        assert_eq!(message.message_type, MessageType::Tool);
+        
+        let mut reader = client.parse_tool_invocation(&message).unwrap();
+        assert_eq!(reader.tool_id(), tool_id);
+        assert_eq!(reader.read_string().unwrap(), "arg1");
+        assert_eq!(reader.read_i32().unwrap(), 42);
+    }
+
+    // MCP Compatibility Tests
+
+    #[test]
+    fn test_mcp_adapter_available() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        assert!(client.has_mcp_fallback());
+        assert!(client.mcp_adapter().is_some());
+    }
+
+    #[test]
+    fn test_mcp_register_tool() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("read_file", "Read a file", [0; 32], 0);
+        client.register_tool_mcp("read_file", tool_id);
+        
+        let adapter = client.mcp_adapter().unwrap();
+        assert_eq!(adapter.resolve_tool_name("read_file"), Some(tool_id as u16));
+    }
+
+    #[test]
+    fn test_mcp_handle_initialize() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let request = r#"{"jsonrpc":"2.0","method":"initialize","id":1}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("protocolVersion"));
+        assert!(response.contains("capabilities"));
+    }
+
+    #[test]
+    fn test_mcp_handle_tools_list() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("test_tool", "Test tool", [0; 32], 0);
+        client.register_tool_mcp("test_tool", tool_id);
+        
+        let request = r#"{"jsonrpc":"2.0","method":"tools/list","id":2}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("tools"));
+        assert!(response.contains("test_tool"));
+    }
+
+    #[test]
+    fn test_mcp_handle_tools_call() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let tool_id = client.register_tool("echo", "Echo tool", [0; 32], 0);
+        client.register_tool_mcp("echo", tool_id);
+        
+        let request = r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"}},"id":3}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("content"));
+        assert!(response.contains("echo"));
+    }
+
+    #[test]
+    fn test_mcp_handle_unknown_method() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let request = r#"{"jsonrpc":"2.0","method":"unknown/method","id":4}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("error"));
+        assert!(response.contains("-32601")); // Method not found
+    }
+
+    #[test]
+    fn test_mcp_handle_resources_list() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let request = r#"{"jsonrpc":"2.0","method":"resources/list","id":5}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("resources"));
+        assert!(response.contains("[]")); // Empty list
+    }
+
+    #[test]
+    fn test_mcp_handle_prompts_list() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let request = r#"{"jsonrpc":"2.0","method":"prompts/list","id":6}"#;
+        let response = client.handle_mcp_request(request).unwrap();
+        
+        assert!(response.contains("prompts"));
+        assert!(response.contains("[]")); // Empty list
+    }
+
+    #[test]
+    fn test_dcp_to_mcp_response() {
+        let client = DcpClient::with_defaults();
+        
+        let payload = serde_json::to_vec(&serde_json::json!({"result": "success"})).unwrap();
+        let message = DcpMessage::response(payload);
+        
+        let mcp_json = client.dcp_to_mcp(&message).unwrap();
+        assert!(mcp_json.contains("jsonrpc"));
+        assert!(mcp_json.contains("result"));
+    }
+
+    #[test]
+    fn test_dcp_to_mcp_error() {
+        let client = DcpClient::with_defaults();
+        
+        let message = client.create_error_message(404, "Not found");
+        let mcp_json = client.dcp_to_mcp(&message).unwrap();
+        
+        assert!(mcp_json.contains("error"));
+        assert!(mcp_json.contains("404"));
+        assert!(mcp_json.contains("Not found"));
+    }
+
+    #[test]
+    fn test_mcp_to_dcp() {
+        let mut client = DcpClient::with_defaults();
+        client.connect("tcp://localhost:9000").unwrap();
+        
+        let mcp_request = r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"test"},"id":1}"#;
+        let dcp_message = client.mcp_to_dcp(mcp_request).unwrap();
+        
+        assert_eq!(dcp_message.message_type, MessageType::Tool);
+        assert!(!dcp_message.payload.is_empty());
+    }
+
+    // Property-Based Test Generators
+
+    /// Generate an arbitrary MessageType
+    fn arb_message_type() -> impl Strategy<Value = MessageType> {
+        prop_oneof![
+            Just(MessageType::Tool),
+            Just(MessageType::Resource),
+            Just(MessageType::Prompt),
+            Just(MessageType::Response),
+            Just(MessageType::Error),
+            Just(MessageType::Stream),
+        ]
+    }
+
+    /// Generate arbitrary flags (valid combinations)
+    fn arb_flags() -> impl Strategy<Value = u8> {
+        prop_oneof![
+            Just(0u8),
+            Just(Flags::STREAMING),
+            Just(Flags::COMPRESSED),
+            Just(Flags::SIGNED),
+            Just(Flags::STREAMING | Flags::COMPRESSED),
+            Just(Flags::STREAMING | Flags::SIGNED),
+            Just(Flags::COMPRESSED | Flags::SIGNED),
+            Just(Flags::STREAMING | Flags::COMPRESSED | Flags::SIGNED),
+        ]
+    }
+
+    /// Generate arbitrary payload (limited size for testing)
+    fn arb_payload() -> impl Strategy<Value = Vec<u8>> {
+        prop::collection::vec(any::<u8>(), 0..1024)
+    }
+
+    /// Generate an arbitrary DcpMessage
+    fn arb_dcp_message() -> impl Strategy<Value = DcpMessage> {
+        (arb_message_type(), arb_flags(), arb_payload())
+            .prop_map(|(message_type, flags, payload)| {
+                DcpMessage::new(message_type, flags, payload)
+            })
+    }
+
+    /// Generate arbitrary chunk size (reasonable range)
+    fn arb_chunk_size() -> impl Strategy<Value = usize> {
+        1usize..256
+    }
+
+    /// Generate arbitrary data for streaming
+    fn arb_stream_data() -> impl Strategy<Value = Vec<u8>> {
+        prop::collection::vec(any::<u8>(), 1..2048)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 4: DCP Binary Message Envelope Round-Trip
+        /// *For any* valid DCP message, encoding to BME format and decoding back
+        /// SHALL produce an equivalent message.
+        /// **Validates: Requirements 2.2**
+        #[test]
+        fn prop_bme_roundtrip(message in arb_dcp_message()) {
+            let encoded = message.encode();
+            let decoded = DcpMessage::decode(&encoded).expect("Decoding should succeed");
+
+            prop_assert_eq!(decoded.message_type, message.message_type);
+            prop_assert_eq!(decoded.flags, message.flags);
+            prop_assert_eq!(decoded.payload, message.payload);
+        }
+
+        /// Property 4b: BME envelope header is correctly preserved
+        /// *For any* valid message type, flags, and payload length, the envelope
+        /// header SHALL be correctly encoded and decoded.
+        #[test]
+        fn prop_bme_envelope_header(
+            message_type in arb_message_type(),
+            flags in arb_flags(),
+            payload_len in 0u32..65536
+        ) {
+            let envelope = BinaryMessageEnvelope::new(message_type, flags, payload_len);
+            let bytes = envelope.as_bytes();
+            let parsed = BinaryMessageEnvelope::from_bytes(bytes).expect("Parsing should succeed");
+
+            // Copy values from packed struct
+            let parsed_type = parsed.message_type;
+            let parsed_flags = parsed.flags;
+            let parsed_len = parsed.payload_len;
+
+            prop_assert_eq!(parsed_type, message_type as u8);
+            prop_assert_eq!(parsed_flags, flags);
+            prop_assert_eq!(parsed_len, payload_len);
+        }
+
+        /// Property 4c: Stream chunking and reassembly round-trip
+        /// *For any* data and chunk size, chunking and reassembling SHALL produce
+        /// the original data.
+        #[test]
+        fn prop_stream_roundtrip(
+            data in arb_stream_data(),
+            chunk_size in arb_chunk_size()
+        ) {
+            let mut builder = StreamBuilder::new(chunk_size);
+            let chunks = builder.build_chunks(&data);
+
+            let mut assembler = StreamAssembler::new();
+            for (chunk, payload) in chunks {
+                assembler.add_chunk(chunk.as_bytes(), &payload).expect("Adding chunk should succeed");
+            }
+
+            prop_assert!(assembler.is_complete());
+            prop_assert!(!assembler.has_error());
+            prop_assert_eq!(assembler.take_data(), Some(data));
+        }
+
+        /// Property 4d: All message types round-trip correctly
+        /// *For any* message type and payload, encoding and decoding SHALL preserve
+        /// the message type and payload.
+        #[test]
+        fn prop_all_message_types_roundtrip(
+            message_type in arb_message_type(),
+            payload in arb_payload()
+        ) {
+            let message = DcpMessage::new(message_type, 0, payload.clone());
+            let encoded = message.encode();
+            let decoded = DcpMessage::decode(&encoded).expect("Decoding should succeed");
+
+            prop_assert_eq!(decoded.message_type, message_type);
+            prop_assert_eq!(decoded.payload, payload);
+        }
+
+        /// Property 4e: Flags are correctly preserved through round-trip
+        /// *For any* valid flag combination, encoding and decoding SHALL preserve
+        /// all flag bits.
+        #[test]
+        fn prop_flags_preserved(flags in arb_flags()) {
+            let message = DcpMessage::new(MessageType::Tool, flags, vec![1, 2, 3]);
+            let encoded = message.encode();
+            let decoded = DcpMessage::decode(&encoded).expect("Decoding should succeed");
+
+            prop_assert_eq!(decoded.flags, flags);
+            prop_assert_eq!(decoded.is_streaming(), flags & Flags::STREAMING != 0);
+            prop_assert_eq!(decoded.is_compressed(), flags & Flags::COMPRESSED != 0);
+            prop_assert_eq!(decoded.is_signed(), flags & Flags::SIGNED != 0);
+        }
+
+        /// Property 5: DCP MCP Compatibility
+        /// *For any* valid MCP JSON-RPC request, the McpAdapter SHALL produce a valid
+        /// response that matches MCP protocol semantics.
+        /// **Validates: Requirements 2.4**
+        #[test]
+        fn prop_mcp_initialize_response_valid(id in 1i64..1000) {
+            let request = format!(r#"{{"jsonrpc":"2.0","method":"initialize","id":{}}}"#, id);
+            
+            let mut client = DcpClient::with_defaults();
+            client.connect("tcp://localhost:9000").expect("Connection should succeed");
+            
+            let response = client.handle_mcp_request(&request).expect("Should handle initialize");
+            
+            // Verify response is valid JSON-RPC
+            let parsed: serde_json::Value = serde_json::from_str(&response).expect("Should be valid JSON");
+            prop_assert_eq!(parsed["jsonrpc"].as_str(), Some("2.0"));
+            prop_assert!(parsed.get("result").is_some() || parsed.get("error").is_some());
+            
+            // If success, verify capabilities
+            if let Some(result) = parsed.get("result") {
+                prop_assert!(result.get("capabilities").is_some());
+                prop_assert!(result.get("protocolVersion").is_some());
+            }
+        }
+
+        /// Property 5b: MCP tools/list returns registered tools
+        /// *For any* set of registered tools, tools/list SHALL return all of them.
+        #[test]
+        fn prop_mcp_tools_list_contains_registered(
+            tool_names in prop::collection::vec("[a-z_]+", 1..5)
+        ) {
+            let mut client = DcpClient::with_defaults();
+            client.connect("tcp://localhost:9000").expect("Connection should succeed");
+            
+            // Register tools
+            for name in &tool_names {
+                let tool_id = client.register_tool(name, "Test tool", [0; 32], 0);
+                client.register_tool_mcp(name, tool_id);
+            }
+            
+            let request = r#"{"jsonrpc":"2.0","method":"tools/list","id":1}"#;
+            let response = client.handle_mcp_request(request).expect("Should handle tools/list");
+            
+            let parsed: serde_json::Value = serde_json::from_str(&response).expect("Should be valid JSON");
+            let tools = parsed["result"]["tools"].as_array().expect("Should have tools array");
+            
+            // Verify all registered tools are in the response
+            for name in &tool_names {
+                let found = tools.iter().any(|t| t["name"].as_str() == Some(name.as_str()));
+                prop_assert!(found, "Tool {} should be in response", name);
+            }
+        }
     }
 }
