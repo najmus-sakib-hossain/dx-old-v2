@@ -327,62 +327,62 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
 - [x] 15. Checkpoint - Ensure VS Code extension tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 16. Implement cross-crate integration
+- [x] 16. Implement cross-crate integration
   - [x] 16.1 Integrate Driven with Generator
     - Use Generator for template-based rule generation
     - Support driven templates in Generator
     - _Requirements: 14.1, 14.3_
-  - [ ] 16.2 Integrate Driven with DCP
+  - [x] 16.2 Integrate Driven with DCP
     - Use DCP for agent communication
     - Register driven tools in DCP
     - _Requirements: 14.2, 14.4_
-  - [ ] 16.3 Implement spec scaffolding integration
+  - [x] 16.3 Implement spec scaffolding integration
     - Generate scaffolding when spec is created
     - _Requirements: 14.5_
-  - [ ] 16.4 Implement hook DCP messaging
+  - [x] 16.4 Implement hook DCP messaging
     - Use DCP for hook message passing
     - _Requirements: 14.6_
-  - [ ] 16.5 Ensure shared binary format compatibility
+  - [x] 16.5 Ensure shared binary format compatibility
     - Verify DX ∞ format works across crates
     - _Requirements: 14.7_
-  - [ ] 16.6 Write property test for cross-crate integration
+  - [x] 16.6 Write property test for cross-crate integration
     - **Property 13: Cross-Crate Integration**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7**
 
-- [ ] 17. Production hardening
-  - [ ] 17.1 Add comprehensive error handling
+- [x] 17. Production hardening
+  - [x] 17.1 Add comprehensive error handling
     - Use thiserror for library errors
     - Provide actionable error messages
     - _Requirements: 12.4, 12.8_
-  - [ ] 17.2 Write property test for error handling consistency
+  - [x] 17.2 Write property test for error handling consistency
     - **Property 15: Error Handling Consistency**
     - **Validates: Requirements 12.8**
-  - [ ] 17.3 Add configuration validation
+  - [x] 17.3 Add configuration validation
     - Validate all config sections
     - Provide suggestions for invalid config
     - _Requirements: 13.7_
-  - [ ] 17.4 Write property test for configuration validation
+  - [x] 17.4 Write property test for configuration validation
     - **Property 12: Configuration Validation**
     - **Validates: Requirements 13.7, 13.8**
-  - [ ] 17.5 Run clippy and fix warnings
+  - [x] 17.5 Run clippy and fix warnings
     - Ensure no clippy warnings
     - _Requirements: 12.6_
-  - [ ] 17.6 Add API documentation
+  - [x] 17.6 Add API documentation
     - Document all public APIs
     - Include examples
     - _Requirements: 12.5_
-  - [ ] 17.7 Add benchmarks
+  - [x] 17.7 Add benchmarks
     - Benchmark performance-critical operations
     - _Requirements: 12.7_
-  - [ ] 17.8 Update CHANGELOG.md
+  - [x] 17.8 Update CHANGELOG.md
     - Document all changes
     - _Requirements: 12.9_
-  - [ ] 17.9 Update README.md
+  - [x] 17.9 Update README.md
     - Add usage examples
     - API reference
     - _Requirements: 12.10_
 
-- [ ] 18. Final checkpoint - Ensure all tests pass
+- [x] 18. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

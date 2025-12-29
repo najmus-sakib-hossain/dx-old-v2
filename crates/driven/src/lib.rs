@@ -55,10 +55,12 @@
 
 // Core modules
 pub mod agents;
+pub mod config_validation;
 pub mod context;
 pub mod dcp;
 pub mod dx_integration;
 pub mod emitter;
+pub mod error;
 pub mod format;
 pub mod generator_integration;
 pub mod hooks;
@@ -123,6 +125,15 @@ pub use integration::{
     HookMessenger, HookMessage,
     BinaryFormatChecker, CrossCrateHeader, SourceCrate,
     ValidationResult as IntegrationValidationResult,
+};
+
+// Re-export error handling
+pub use error::{EnhancedError, EnhancedResult, ErrorContext};
+
+// Re-export config validation
+pub use config_validation::{
+    ConfigValidator, ValidationError, ValidationWarning, ValidationReport,
+    validate_config,
 };
 
 // Re-export hooks system
