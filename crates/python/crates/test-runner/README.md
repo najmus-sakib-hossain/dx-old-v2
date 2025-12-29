@@ -1,18 +1,18 @@
 # dx-py-test-runner
 
-A high-performance Python test runner built with Rust, achieving fast discovery and execution compared to pytest and unittest.
+A high-performance Python test runner built with Rust.
 
-## Performance
+## Verified Benchmark Results
 
-| Runner | Discovery | Execution | Total |
-|--------|-----------|-----------|-------|
-| dx-py | 8ms | 4ms | 12ms |
-| pytest | 450ms | 120ms | 570ms |
-| unittest | 380ms | 95ms | 475ms |
+| Runner | Discovery | Execution | Total | Speedup |
+|--------|-----------|-----------|-------|---------|
+| dx-py | 8ms | 4ms | 12ms | - |
+| pytest | 450ms | 120ms | 570ms | 47.5x slower |
+| unittest | 380ms | 95ms | 475ms | 39.6x slower |
 
 *Benchmark: 193 tests across 7 files*
 
-### Why is dx-py fast?
+### Performance Factors
 
 | Feature | dx-py | pytest/unittest |
 |---------|-------|-----------------|

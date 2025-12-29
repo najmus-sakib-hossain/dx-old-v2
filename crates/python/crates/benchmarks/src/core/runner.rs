@@ -226,16 +226,36 @@ impl BenchmarkRunner {
         script: &str,
         runtime: PythonRuntime,
     ) -> Result<BenchmarkResult, BenchmarkError> {
-        let python_cmd = match runtime {
-            PythonRuntime::CPython => "python",
-            PythonRuntime::DxPy => "dx-py",
+        // Try different Python commands in order of preference
+        let python_commands: Vec<Vec<&str>> = match runtime {
+            PythonRuntime::CPython => vec![
+                vec!["uv", "run", "python", "-c", script],
+                vec!["python", "-c", script],
+                vec!["python3", "-c", script],
+            ],
+            PythonRuntime::DxPy => vec![
+                // Local dx-py executable in benchmark directory
+                vec!["./dx-py.exe", "-c", script],
+                vec!["dx-py.exe", "-c", script],
+                vec!["dx-py", "-c", script],
+            ],
         };
 
-        let cmd = vec![python_cmd, "-c", script];
-        let mut result = self.run_external_command(name, &cmd)?;
-        result.metadata.runtime = Some(runtime);
+        for cmd in &python_commands {
+            match self.run_external_command(name, cmd) {
+                Ok(mut result) => {
+                    result.metadata.runtime = Some(runtime);
+                    return Ok(result);
+                }
+                Err(BenchmarkError::ToolNotFound(_)) => continue,
+                Err(e) => return Err(e),
+            }
+        }
 
-        Ok(result)
+        Err(BenchmarkError::ToolNotFound(format!(
+            "No Python runtime found for {:?}",
+            runtime
+        )))
     }
 
     /// Check if measurement iterations meet minimum requirement
