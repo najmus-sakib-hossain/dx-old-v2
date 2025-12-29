@@ -635,11 +635,11 @@ proptest! {
 
         let stats = heap.stats();
 
-        // Property: All stats should be non-negative
-        prop_assert!(stats.total_allocated >= 0, "total_allocated should be non-negative");
-        prop_assert!(stats.total_collected >= 0, "total_collected should be non-negative");
-        prop_assert!(stats.live_bytes >= 0, "live_bytes should be non-negative");
-        prop_assert!(stats.peak_heap_size >= 0, "peak_heap_size should be non-negative");
+        // Property: All stats fields should be accessible (usize is always >= 0)
+        let _ = stats.total_allocated;
+        let _ = stats.total_collected;
+        let _ = stats.live_bytes;
+        let _ = stats.peak_heap_size;
 
         // Property: live_bytes = total_allocated - total_collected
         prop_assert_eq!(
