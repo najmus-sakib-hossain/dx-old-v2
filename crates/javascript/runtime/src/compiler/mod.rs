@@ -86,7 +86,10 @@ impl Compiler {
         };
 
         // Phase 4: Cranelift codegen
-        let compiled = self.codegen.generate(&optimized_mir)?;
+        let mut compiled = self.codegen.generate(&optimized_mir, filename, source)?;
+        
+        // Finalize the source map
+        compiled.source_map.finalize();
 
         Ok(compiled)
     }

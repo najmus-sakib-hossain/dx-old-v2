@@ -7,23 +7,23 @@ This implementation plan breaks down the DX-Py production readiness work into di
 ## Tasks
 
 - [ ] 1. Source-to-Bytecode Compiler
-  - [ ] 1.1 Implement SymbolTable for name resolution
+  - [x] 1.1 Implement SymbolTable for name resolution
     - Create `dx-py-compiler/src/symbol_table.rs`
     - Implement Scope struct with Local, Global, Free, Cell, Builtin variants
     - Implement scope stack for nested functions/classes
     - _Requirements: 1.6_
 
-  - [ ] 1.2 Write property test for symbol resolution
+  - [x] 1.2 Write property test for symbol resolution
     - **Property 3: Bytecode Validity** - verify local indices are correct
     - **Validates: Requirements 1.6**
 
-  - [ ] 1.3 Implement BytecodeEmitter
+  - [x] 1.3 Implement BytecodeEmitter
     - Create `dx-py-compiler/src/emitter.rs`
     - Implement emit(), emit_arg(), emit_jump(), define_label(), patch_jumps()
     - Implement line number table generation
     - _Requirements: 1.3_
 
-  - [ ] 1.4 Implement AST-to-bytecode compilation for expressions
+  - [-] 1.4 Implement AST-to-bytecode compilation for expressions
     - Compile literals, names, binary ops, unary ops, comparisons
     - Compile attribute access, subscript, call expressions
     - Compile list/dict/set/tuple comprehensions

@@ -21,6 +21,7 @@ members = [
     "dx-py-cli",
     "dx-py-reactor",
     "dx-py-parser",
+    "dx-py-compiler",
 ]
 
 [workspace.package]

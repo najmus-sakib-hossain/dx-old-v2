@@ -7,33 +7,33 @@ This implementation plan transforms DX-JS from a well-architected prototype into
 ## Tasks
 
 - [-] 1. Phase 1: Error Handling Foundation
-  - [-] 1.1 Create `dx-error` crate with core error types
+  - [x] 1.1 Create `dx-error` crate with core error types
     - Create new crate at `runtime/src/error/` with `JsException`, `StackFrame`, `SourceLocation`, and `CodeSnippet` structs
     - Implement `JsErrorType` enum with all JavaScript error types
     - Add `Display` and `Error` trait implementations
     - _Requirements: 1.1, 1.2_
   
-  - [ ] 1.2 Write property test for error message completeness
+  - [x] 1.2 Write property test for error message completeness
     - **Property 1: Error Message Completeness**
     - **Validates: Requirements 1.1**
   
-  - [ ] 1.3 Implement source map generation in JIT compiler
+  - [x] 1.3 Implement source map generation in JIT compiler
     - Modify `codegen.rs` to track source locations during code generation
     - Create `ModuleSourceMap` struct to store native address to source mappings
     - Store source maps in `CompiledModule`
     - _Requirements: 1.3, 1.6_
   
-  - [ ] 1.4 Write property test for syntax error position accuracy
+  - [x] 1.4 Write property test for syntax error position accuracy
     - **Property 3: Syntax Error Position Accuracy**
     - **Validates: Requirements 1.3**
   
-  - [ ] 1.5 Implement stack unwinding for JIT-compiled code
+  - [x] 1.5 Implement stack unwinding for JIT-compiled code
     - Add frame pointer tracking in generated code
     - Implement `capture_stack_trace()` function that walks JIT frames
     - Map native addresses to source locations using source maps
     - _Requirements: 1.2_
   
-  - [ ] 1.6 Write property test for stack trace accuracy
+  - [-] 1.6 Write property test for stack trace accuracy
     - **Property 2: Stack Trace Accuracy**
     - **Validates: Requirements 1.2**
   

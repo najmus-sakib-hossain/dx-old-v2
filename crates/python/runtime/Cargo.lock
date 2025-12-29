@@ -567,6 +567,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dx-py-compiler"
+version = "0.1.0"
+dependencies = [
+ "dx-py-bytecode",
+ "dx-py-parser",
+ "proptest",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "dx-py-core"
 version = "0.1.0"
 dependencies = [

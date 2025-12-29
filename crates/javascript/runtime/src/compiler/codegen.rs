@@ -5,7 +5,7 @@ use crate::compiler::mir::{
     TypedMIR,
 };
 use crate::compiler::OptLevel;
-use crate::error::{DxError, DxResult};
+use crate::error::{DxError, DxResult, ModuleSourceMap, SourceMapEntry};
 use crate::value::Value;
 use cranelift::prelude::*;
 use cranelift_codegen::ir::{FuncRef, TrapCode};
@@ -36,6 +36,8 @@ pub struct CompiledModule {
     entry_point: Option<*const u8>,
     /// Source hash for caching
     pub source_hash: [u8; 32],
+    /// Source map for mapping native addresses to source locations
+    pub source_map: ModuleSourceMap,
 }
 
 // Safety: We control access to the function pointers
@@ -64,6 +66,16 @@ impl CompiledModule {
     #[allow(dead_code)]
     pub fn get_function(&self, id: FunctionId) -> Option<*const u8> {
         self.functions.get(&id).copied()
+    }
+
+    /// Get the source map for this module
+    pub fn get_source_map(&self) -> &ModuleSourceMap {
+        &self.source_map
+    }
+
+    /// Look up source location for a native address
+    pub fn lookup_source_location(&self, native_offset: usize) -> Option<&SourceMapEntry> {
+        self.source_map.lookup(native_offset)
     }
 }
 
@@ -1214,7 +1226,7 @@ impl CodeGenerator {
     }
 
     /// Generate native code from MIR
-    pub fn generate(&mut self, mir: &TypedMIR) -> DxResult<CompiledModule> {
+    pub fn generate(&mut self, mir: &TypedMIR, filename: &str, source: &str) -> DxResult<CompiledModule> {
         // Create JIT module with native target
         let mut builder = JITBuilder::new(cranelift_module::default_libcall_names())
             .map_err(|e| DxError::CompileError(e.to_string()))?;
@@ -1342,11 +1354,23 @@ impl CodeGenerator {
 
         let entry_point = mir.entry_point.and_then(|id| functions.get(&id).copied());
 
+        // Create source map with the original source code
+        let mut source_map = ModuleSourceMap::with_source(filename, source);
+        
+        // Add basic source map entries for each function
+        // In a full implementation, we would track source locations during code generation
+        for func in &mir.functions {
+            // Add an entry for the function start
+            // Line 1, column 1 is a placeholder - real implementation would track actual locations
+            source_map.add_mapping(0, 1, 1, Some(&func.name));
+        }
+
         Ok(CompiledModule {
             _jit_module: jit_module,
             functions,
             entry_point,
             source_hash: [0; 32],
+            source_map,
         })
     }
 

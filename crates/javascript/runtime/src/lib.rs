@@ -42,7 +42,14 @@ pub mod workers;
 pub mod zero_copy;
 
 pub use compiler::{CompiledModule, Compiler, CompilerConfig};
-pub use error::{DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, ErrorFormatter, DefaultErrorFormatter};
+pub use error::{
+    DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, 
+    ErrorFormatter, DefaultErrorFormatter, SourceMapEntry, ModuleSourceMap,
+    CallFrame, push_call_frame, pop_call_frame, capture_stack_trace, capture_stack_trace_limited,
+    create_exception_with_stack, type_error_with_stack, reference_error_with_stack,
+    range_error_with_stack, syntax_error_with_stack, register_source_map, get_source_map,
+    call_stack_depth, clear_call_stack,
+};
 pub use runtime::{Runtime, RuntimeConfig};
 pub use snapshot::ImmortalCache;
 pub use value::Value;
