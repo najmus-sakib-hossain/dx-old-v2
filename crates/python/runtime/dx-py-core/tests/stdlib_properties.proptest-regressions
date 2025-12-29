@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc faf80554488be0a02e4b10b4d7c4c78b011b9d7813e6e068a3d7c15e293006fd # shrinks to components = ["."]
+cc 8eeaf858a51394b1da87b39915318b9b78aabe20ca2a289047d3a0f5647f886d # shrinks to pairs = [("j", 0), ("j", 1)]

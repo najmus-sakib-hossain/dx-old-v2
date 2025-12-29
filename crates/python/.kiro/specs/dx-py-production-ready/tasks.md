@@ -246,12 +246,12 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Implement namedtuple, ChainMap
     - _Requirements: 4.6_
 
-  - [ ] 7.11 Write property test for collections
+  - [x] 7.11 Write property test for collections
     - **Property 9: Stdlib Function Equivalence** - collections match CPython
     - **Validates: Requirements 4.6, 4.13**
 
 - [ ] 8. Standard Library - Functional and Iteration
-  - [ ] 8.1 Implement itertools module
+  - [-] 8.1 Implement itertools module
     - Implement chain(), cycle(), repeat(), count()
     - Implement combinations(), permutations(), product()
     - Implement groupby(), islice(), takewhile(), dropwhile()

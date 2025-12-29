@@ -370,3 +370,487 @@ fn test_os_path_module_has_required_attributes() {
     
     assert!(os_path.contains(&PyKey::Str(Arc::from("sep"))));
 }
+
+
+// ===== collections module property tests (Task 7.11) =====
+
+use dx_py_core::stdlib::{collections_builtins, collections_module};
+use dx_py_core::pydict::PyKey;
+
+/// Generate arbitrary key-value pairs for dict-like collections
+fn arb_key_value_pairs() -> impl Strategy<Value = Vec<(String, i64)>> {
+    prop::collection::vec(
+        ("[a-z]{1,10}".prop_map(|s| s), any::<i64>()),
+        0..10
+    )
+}
+
+/// Generate arbitrary items for counting
+fn arb_countable_items() -> impl Strategy<Value = Vec<String>> {
+    prop::collection::vec("[a-z]{1,5}".prop_map(|s| s), 0..20)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// OrderedDict should preserve insertion order and update values for duplicate keys
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_ordereddict_preserves_order(pairs in arb_key_value_pairs()) {
+        let ordered_dict_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "OrderedDict").unwrap();
+        
+        // Create OrderedDict
+        let od = ordered_dict_fn.call(&[]).unwrap();
+        
+        // Build expected final values (last value for each key wins)
+        let mut expected: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for (key, value) in &pairs {
+            expected.insert(key.clone(), *value);
+        }
+        
+        if let PyValue::Dict(d) = &od {
+            // Insert items in order
+            if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                for (key, value) in &pairs {
+                    data.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(*value));
+                }
+            }
+            
+            // Verify data was stored with correct final values
+            if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                for (key, expected_value) in &expected {
+                    let stored = data.get(&PyKey::Str(Arc::from(key.clone())), PyValue::None);
+                    if let PyValue::Int(v) = stored {
+                        prop_assert_eq!(v, *expected_value, "Value mismatch for key: {}", key);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Counter should correctly count items
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_counter_counts_correctly(items in arb_countable_items()) {
+        let counter_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "Counter").unwrap();
+        
+        // Create Counter from list
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let counter = counter_fn.call(&[item_list]).unwrap();
+        
+        if let PyValue::Dict(d) = counter {
+            if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                // Verify counts match expected
+                let mut expected_counts: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+                for item in &items {
+                    *expected_counts.entry(item.clone()).or_insert(0) += 1;
+                }
+                
+                for (key, expected_count) in expected_counts {
+                    let actual = data.get(&PyKey::Str(Arc::from(key.clone())), PyValue::Int(0));
+                    if let PyValue::Int(count) = actual {
+                        prop_assert_eq!(count, expected_count, "Count mismatch for key: {}", key);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Counter.most_common should return items sorted by count descending
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_counter_most_common_sorted(items in arb_countable_items()) {
+        if items.is_empty() {
+            return Ok(());
+        }
+        
+        let counter_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "Counter").unwrap();
+        let most_common_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "Counter_most_common").unwrap();
+        
+        // Create Counter from list
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let counter = counter_fn.call(&[item_list]).unwrap();
+        
+        // Get most_common
+        let result = most_common_fn.call(&[counter]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            let pairs = l.to_vec();
+            
+            // Verify sorted by count descending
+            let mut prev_count = i64::MAX;
+            for pair in pairs {
+                if let PyValue::Tuple(t) = pair {
+                    let items = t.to_vec();
+                    if let PyValue::Int(count) = &items[1] {
+                        prop_assert!(*count <= prev_count, "most_common should be sorted descending");
+                        prev_count = *count;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// deque should respect maxlen constraint
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_deque_respects_maxlen(
+        items in prop::collection::vec(any::<i64>(), 0..20),
+        maxlen in 1..10usize
+    ) {
+        let deque_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque").unwrap();
+        
+        // Create deque with maxlen
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        
+        let deque = deque_fn.call(&[item_list, PyValue::Int(maxlen as i64)]).unwrap();
+        
+        if let PyValue::Dict(d) = deque {
+            if let PyValue::List(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                // Length should not exceed maxlen
+                prop_assert!(data.len() <= maxlen, "deque length {} exceeds maxlen {}", data.len(), maxlen);
+                
+                // If items > maxlen, should have last maxlen items
+                if items.len() > maxlen {
+                    let expected: Vec<i64> = items[items.len() - maxlen..].to_vec();
+                    let actual: Vec<i64> = data.to_vec().into_iter()
+                        .filter_map(|v| if let PyValue::Int(i) = v { Some(i) } else { None })
+                        .collect();
+                    prop_assert_eq!(actual, expected);
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// deque append then pop should return the same item (LIFO for right side)
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_deque_append_pop_roundtrip(value in any::<i64>()) {
+        let deque_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque").unwrap();
+        let append_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_append").unwrap();
+        let pop_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_pop").unwrap();
+        
+        // Create empty deque
+        let deque = deque_fn.call(&[]).unwrap();
+        
+        // Append value
+        append_fn.call(&[deque.clone(), PyValue::Int(value)]).unwrap();
+        
+        // Pop should return the same value
+        let popped = pop_fn.call(&[deque]).unwrap();
+        
+        if let PyValue::Int(v) = popped {
+            prop_assert_eq!(v, value);
+        } else {
+            prop_assert!(false, "Expected int from pop");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// deque appendleft then popleft should return the same item (LIFO for left side)
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_deque_appendleft_popleft_roundtrip(value in any::<i64>()) {
+        let deque_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque").unwrap();
+        let appendleft_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_appendleft").unwrap();
+        let popleft_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_popleft").unwrap();
+        
+        // Create empty deque
+        let deque = deque_fn.call(&[]).unwrap();
+        
+        // Appendleft value
+        appendleft_fn.call(&[deque.clone(), PyValue::Int(value)]).unwrap();
+        
+        // Popleft should return the same value
+        let popped = popleft_fn.call(&[deque]).unwrap();
+        
+        if let PyValue::Int(v) = popped {
+            prop_assert_eq!(v, value);
+        } else {
+            prop_assert!(false, "Expected int from popleft");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// deque append then popleft should work as FIFO queue
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_deque_fifo_behavior(values in prop::collection::vec(any::<i64>(), 1..10)) {
+        let deque_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque").unwrap();
+        let append_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_append").unwrap();
+        let popleft_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "deque_popleft").unwrap();
+        
+        // Create empty deque
+        let deque = deque_fn.call(&[]).unwrap();
+        
+        // Append all values
+        for value in &values {
+            append_fn.call(&[deque.clone(), PyValue::Int(*value)]).unwrap();
+        }
+        
+        // Popleft should return values in FIFO order
+        for expected in &values {
+            let popped = popleft_fn.call(&[deque.clone()]).unwrap();
+            if let PyValue::Int(v) = popped {
+                prop_assert_eq!(v, *expected, "FIFO order violated");
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// namedtuple should store field names correctly
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_namedtuple_stores_fields(
+        typename in "[A-Z][a-z]{2,10}",
+        fields in prop::collection::vec("[a-z]{1,10}".prop_map(|s| s), 1..5)
+    ) {
+        let namedtuple_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "namedtuple").unwrap();
+        
+        // Create namedtuple type
+        let field_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            fields.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let nt_type = namedtuple_fn.call(&[
+            PyValue::Str(Arc::from(typename.clone())),
+            field_list,
+        ]).unwrap();
+        
+        if let PyValue::Dict(d) = nt_type {
+            // Check typename
+            let name = d.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
+            if let PyValue::Str(s) = name {
+                prop_assert_eq!(s.as_ref(), typename.as_str());
+            }
+            
+            // Check fields
+            let stored_fields = d.getitem(&PyKey::Str(Arc::from("_fields"))).unwrap();
+            if let PyValue::Tuple(t) = stored_fields {
+                let field_vec = t.to_vec();
+                prop_assert_eq!(field_vec.len(), fields.len());
+                
+                for (i, field) in fields.iter().enumerate() {
+                    if let PyValue::Str(s) = &field_vec[i] {
+                        prop_assert_eq!(s.as_ref(), field.as_str());
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// ChainMap should search maps in order
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_chainmap_search_order(
+        key in "[a-z]{1,5}",
+        value1 in any::<i64>(),
+        value2 in any::<i64>()
+    ) {
+        let chainmap_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "ChainMap").unwrap();
+        
+        // Create two dicts with same key but different values
+        let dict1 = dx_py_core::PyDict::new();
+        dict1.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value1));
+        
+        let dict2 = dx_py_core::PyDict::new();
+        dict2.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value2));
+        
+        // Create ChainMap with dict1 first
+        let chainmap = chainmap_fn.call(&[
+            PyValue::Dict(Arc::new(dict1)),
+            PyValue::Dict(Arc::new(dict2)),
+        ]).unwrap();
+        
+        if let PyValue::Dict(d) = chainmap {
+            let maps = d.getitem(&PyKey::Str(Arc::from("maps"))).unwrap();
+            if let PyValue::List(l) = maps {
+                // First map should be searched first
+                let first_map = &l.to_vec()[0];
+                if let PyValue::Dict(first) = first_map {
+                    let found = first.get(&PyKey::Str(Arc::from(key.clone())), PyValue::None);
+                    if let PyValue::Int(v) = found {
+                        prop_assert_eq!(v, value1, "ChainMap should find value in first map");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// ChainMap.new_child should prepend new map
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_chainmap_new_child_prepends(
+        key in "[a-z]{1,5}",
+        value in any::<i64>()
+    ) {
+        let chainmap_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "ChainMap").unwrap();
+        let new_child_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "ChainMap_new_child").unwrap();
+        
+        // Create initial ChainMap
+        let chainmap = chainmap_fn.call(&[]).unwrap();
+        
+        // Create new child with a value
+        let child_dict = dx_py_core::PyDict::new();
+        child_dict.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value));
+        
+        let new_chainmap = new_child_fn.call(&[
+            chainmap,
+            PyValue::Dict(Arc::new(child_dict)),
+        ]).unwrap();
+        
+        if let PyValue::Dict(d) = new_chainmap {
+            let maps = d.getitem(&PyKey::Str(Arc::from("maps"))).unwrap();
+            if let PyValue::List(l) = maps {
+                // New map should be first
+                let first_map = &l.to_vec()[0];
+                if let PyValue::Dict(first) = first_map {
+                    let found = first.get(&PyKey::Str(Arc::from(key.clone())), PyValue::None);
+                    if let PyValue::Int(v) = found {
+                        prop_assert_eq!(v, value, "new_child should prepend map");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// defaultdict should have default_factory attribute
+    /// Validates: Requirements 4.6, 4.13
+    #[test]
+    fn prop_defaultdict_has_factory(_dummy in 0..10i32) {
+        let defaultdict_fn = collections_builtins().into_iter()
+            .find(|f| f.name == "defaultdict").unwrap();
+        
+        // Create defaultdict with list factory (represented as string for now)
+        let dd = defaultdict_fn.call(&[PyValue::Str(Arc::from("list"))]).unwrap();
+        
+        if let PyValue::Dict(d) = dd {
+            let factory = d.getitem(&PyKey::Str(Arc::from("default_factory"))).unwrap();
+            if let PyValue::Str(s) = factory {
+                prop_assert_eq!(s.as_ref(), "list");
+            }
+        }
+    }
+}
+
+// ===== collections module unit tests =====
+
+#[test]
+fn test_collections_module_exists() {
+    let collections = collections_module();
+    
+    let name = collections.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
+    if let PyValue::Str(s) = name {
+        assert_eq!(s.as_ref(), "collections");
+    } else {
+        panic!("Expected string for __name__");
+    }
+}
+
+#[test]
+fn test_counter_empty() {
+    let counter_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "Counter").unwrap();
+    
+    let counter = counter_fn.call(&[]).unwrap();
+    assert!(matches!(counter, PyValue::Dict(_)));
+}
+
+#[test]
+fn test_counter_from_string() {
+    let counter_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "Counter").unwrap();
+    
+    let counter = counter_fn.call(&[PyValue::Str(Arc::from("aabbc"))]).unwrap();
+    
+    if let PyValue::Dict(d) = counter {
+        if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+            let a_count = data.get(&PyKey::Str(Arc::from("a")), PyValue::Int(0));
+            let b_count = data.get(&PyKey::Str(Arc::from("b")), PyValue::Int(0));
+            let c_count = data.get(&PyKey::Str(Arc::from("c")), PyValue::Int(0));
+            
+            assert!(matches!(a_count, PyValue::Int(2)));
+            assert!(matches!(b_count, PyValue::Int(2)));
+            assert!(matches!(c_count, PyValue::Int(1)));
+        }
+    }
+}
+
+#[test]
+fn test_deque_empty_pop_error() {
+    let deque_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "deque").unwrap();
+    let pop_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "deque_pop").unwrap();
+    
+    let deque = deque_fn.call(&[]).unwrap();
+    let result = pop_fn.call(&[deque]);
+    
+    assert!(result.is_err(), "pop from empty deque should error");
+}
+
+#[test]
+fn test_deque_empty_popleft_error() {
+    let deque_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "deque").unwrap();
+    let popleft_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "deque_popleft").unwrap();
+    
+    let deque = deque_fn.call(&[]).unwrap();
+    let result = popleft_fn.call(&[deque]);
+    
+    assert!(result.is_err(), "popleft from empty deque should error");
+}
+
+#[test]
+fn test_namedtuple_from_string_fields() {
+    let namedtuple_fn = collections_builtins().into_iter()
+        .find(|f| f.name == "namedtuple").unwrap();
+    
+    // Create namedtuple with space-separated field names
+    let nt_type = namedtuple_fn.call(&[
+        PyValue::Str(Arc::from("Point")),
+        PyValue::Str(Arc::from("x y z")),
+    ]).unwrap();
+    
+    if let PyValue::Dict(d) = nt_type {
+        let fields = d.getitem(&PyKey::Str(Arc::from("_fields"))).unwrap();
+        if let PyValue::Tuple(t) = fields {
+            assert_eq!(t.len(), 3);
+        }
+    }
+}

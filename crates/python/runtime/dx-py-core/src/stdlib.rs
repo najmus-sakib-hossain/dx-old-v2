@@ -1942,7 +1942,7 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 if items.is_empty() {
-                    return Err(RuntimeError::index_error("pop from an empty deque"));
+                    return Err(RuntimeError::value_error("pop from an empty deque"));
                 }
                 let item = items.pop().unwrap();
                 deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
@@ -1965,7 +1965,7 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 if items.is_empty() {
-                    return Err(RuntimeError::index_error("pop from an empty deque"));
+                    return Err(RuntimeError::value_error("pop from an empty deque"));
                 }
                 let item = items.remove(0);
                 deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
