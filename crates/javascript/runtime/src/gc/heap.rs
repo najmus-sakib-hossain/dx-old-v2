@@ -152,7 +152,8 @@ impl Arena {
         NonNull::new(ptr)
     }
 
-    /// Reset the arena (for copying GC)
+    /// Reset the arena (for copying GC) - reserved for copying GC implementation
+    #[allow(dead_code)]
     fn reset(&mut self) {
         self.cursor = self.start.as_ptr();
     }
@@ -167,7 +168,8 @@ impl Arena {
         self.end as usize - self.cursor as usize
     }
 
-    /// Check if the arena contains a pointer
+    /// Check if the arena contains a pointer - reserved for GC pointer validation
+    #[allow(dead_code)]
     fn contains(&self, ptr: *const u8) -> bool {
         let addr = ptr as usize;
         let start = self.start.as_ptr() as usize;
@@ -728,6 +730,8 @@ impl GcHeap {
     }
 
     /// Mark an object and its children (legacy method for compatibility)
+    /// Reserved for incremental GC marking
+    #[allow(dead_code)]
     fn mark(&mut self, header_ptr: *const GcHeader) {
         self.mark_gray(header_ptr);
     }

@@ -105,7 +105,11 @@ pub struct GcHeader {
 /// Flag bits
 pub const FLAG_PINNED: u8 = 0x01; // Object cannot be moved
 pub const FLAG_FORWARDED: u8 = 0x02; // Object has been forwarded (copying GC)
+/// Reserved for weak reference support
+#[allow(dead_code)]
 pub const FLAG_WEAK: u8 = 0x04; // Object is weakly referenced
+/// Reserved for finalizer support
+#[allow(dead_code)]
 pub const FLAG_FINALIZED: u8 = 0x08; // Finalizer has been run
 
 impl GcHeader {

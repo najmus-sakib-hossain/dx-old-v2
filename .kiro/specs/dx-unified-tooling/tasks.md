@@ -1,0 +1,384 @@
+# Implementation Plan: DX Unified Tooling Integration
+
+## Overview
+
+This implementation plan integrates Driven, Generator, and DCP into the main dx-cli binary and VS Code extension. The plan follows an incremental approach, starting with CLI integration, then VS Code panels, and finally cross-crate integration and production hardening.
+
+## Tasks
+
+- [ ] 1. Set up project structure and shared infrastructure
+  - [ ] 1.1 Create driven CLI command module in dx-cli
+    - Add `crates/cli/src/commands/driven.rs` with subcommand structure
+    - Wire up to main CLI in `main.rs`
+    - _Requirements: 1.1, 1.2_
+  - [ ] 1.2 Create dcp CLI command module in dx-cli
+    - Add `crates/cli/src/commands/dcp.rs` with subcommand structure
+    - Wire up to main CLI in `main.rs`
+    - _Requirements: 7.1, 7.2, 7.3_
+  - [ ] 1.3 Add shared configuration types
+    - Create unified config types in `crates/cli/src/config.rs`
+    - Support `[driven]`, `[generator]`, `[dcp]` sections in dx.toml
+    - _Requirements: 13.1, 13.2, 13.3, 13.4_
+  - [ ] 1.4 Write property test for configuration loading
+    - **Property 11: Configuration Loading**
+    - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6**
+
+- [ ] 2. Implement Driven CLI core commands
+  - [ ] 2.1 Implement `dx driven init` command
+    - Create `.driven/` directory structure
+    - Generate default `config.toml`
+    - Support `-i` interactive mode
+    - _Requirements: 1.1, 1.2_
+  - [ ] 2.2 Implement `dx driven sync` command
+    - Load rules from source of truth
+    - Emit to configured editors (Cursor, Copilot, Windsurf, Claude, Aider, Cline)
+    - Support `--watch` mode with debouncing
+    - _Requirements: 1.3, 1.4_
+  - [ ] 2.3 Implement `dx driven convert` command
+    - Support markdown ↔ .drv ↔ editor-specific conversions
+    - Preserve semantic content across formats
+    - _Requirements: 1.5_
+  - [ ] 2.4 Write property test for rule sync round-trip
+    - **Property 1: Rule Sync Round-Trip**
+    - **Validates: Requirements 1.3, 1.5**
+  - [ ] 2.5 Implement `dx driven template` subcommands
+    - `list`: Display available templates with metadata
+    - `apply <name>`: Apply template to project
+    - `search <query>`: Search templates
+    - _Requirements: 1.6, 1.7_
+  - [ ] 2.6 Implement `dx driven analyze` command
+    - Analyze project structure
+    - Generate context rules based on analysis
+    - _Requirements: 1.8_
+  - [ ] 2.7 Implement `dx driven validate` command
+    - Validate rule syntax and semantics
+    - Check for conflicts and inconsistencies
+    - _Requirements: 1.9_
+  - [ ] 2.8 Implement `dx driven sign` command
+    - Sign .drv files with Ed25519
+    - Verify signatures
+    - _Requirements: 1.10_
+
+- [ ] 3. Checkpoint - Ensure driven core CLI tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 4. Implement Driven spec-driven development commands
+  - [ ] 4.1 Implement `dx driven spec init` command
+    - Create spec directory with auto-numbering
+    - Create git branch if configured
+    - _Requirements: 2.1_
+  - [ ] 4.2 Implement `dx driven spec specify` command
+    - Generate structured specification from description
+    - Use template-driven generation
+    - _Requirements: 2.2_
+  - [ ] 4.3 Implement `dx driven spec plan` command
+    - Create implementation plan from spec
+    - Include tech stack decisions
+    - _Requirements: 2.3_
+  - [ ] 4.4 Implement `dx driven spec tasks` command
+    - Generate task list from plan
+    - Support parallel task marking
+    - _Requirements: 2.4_
+  - [ ] 4.5 Implement `dx driven spec analyze` command
+    - Cross-artifact consistency checking
+    - Coverage analysis
+    - _Requirements: 2.7_
+  - [ ] 4.6 Write property test for spec artifact traceability
+    - **Property 14: Spec Artifact Traceability**
+    - **Validates: Requirements 2.7, 2.10**
+  - [ ] 4.7 Implement constitution file support
+    - Load and apply constitution to spec generation
+    - _Requirements: 2.8_
+
+- [ ] 5. Implement Driven hooks system
+  - [ ] 5.1 Implement hook data structures and persistence
+    - Define Hook struct with trigger and action types
+    - Implement TOML serialization/deserialization
+    - Store in `.driven/hooks/` directory
+    - _Requirements: 3.10_
+  - [ ] 5.2 Implement `dx driven hooks list` command
+    - Display all hooks with status
+    - _Requirements: 3.1_
+  - [ ] 5.3 Implement `dx driven hooks create` command
+    - Interactive hook creation
+    - Support all trigger types (file-save, manual, session, message)
+    - _Requirements: 3.2, 3.5, 3.6, 3.7, 3.8_
+  - [ ] 5.4 Implement `dx driven hooks enable/disable` commands
+    - Toggle hook state
+    - Persist state changes
+    - _Requirements: 3.3, 3.4_
+  - [ ] 5.5 Write property test for hook state consistency
+    - **Property 2: Hook State Consistency**
+    - **Validates: Requirements 3.3, 3.4, 3.10**
+  - [ ] 5.6 Implement hook trigger execution engine
+    - Match events to hooks
+    - Execute actions (shell command or message)
+    - _Requirements: 3.9_
+  - [ ] 5.7 Write property test for hook trigger execution
+    - **Property 3: Hook Trigger Execution**
+    - **Validates: Requirements 3.5, 3.6, 3.7, 3.8, 3.9**
+
+- [ ] 6. Implement Driven steering system
+  - [ ] 6.1 Implement steering file data structures
+    - Define SteeringFile struct with inclusion modes
+    - Support frontmatter parsing
+    - _Requirements: 4.4, 4.5, 4.6_
+  - [ ] 6.2 Implement `dx driven steering list` command
+    - Display steering files with inclusion mode
+    - _Requirements: 4.1_
+  - [ ] 6.3 Implement `dx driven steering create` command
+    - Create steering file with template
+    - _Requirements: 4.2_
+  - [ ] 6.4 Implement file reference resolution
+    - Parse `#[[file:<path>]]` syntax
+    - Resolve and inline referenced content
+    - _Requirements: 4.7_
+  - [ ] 6.5 Write property test for steering inclusion modes
+    - **Property 4: Steering Inclusion Modes**
+    - **Validates: Requirements 4.4, 4.5, 4.6, 4.7**
+
+- [ ] 7. Checkpoint - Ensure driven CLI tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 8. Enhance Generator CLI with trigger system
+  - [ ] 8.1 Implement trigger pattern configuration
+    - Load trigger patterns from dx.toml
+    - Support regex patterns with capture groups
+    - _Requirements: 6.2_
+  - [ ] 8.2 Implement trigger pattern matcher
+    - SIMD-accelerated pattern scanning
+    - Extract parameters from matches
+    - _Requirements: 6.1, 6.3_
+  - [ ] 8.3 Write property test for trigger pattern matching
+    - **Property 6: Trigger Pattern Matching**
+    - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
+  - [ ] 8.4 Implement file-based triggers
+    - Watch for file creation matching patterns
+    - Auto-generate from schema files
+    - _Requirements: 6.4, 6.5_
+  - [ ] 8.5 Implement protected region preservation
+    - Parse `// @dx:preserve` markers
+    - Preserve content during regeneration
+    - _Requirements: 6.7_
+  - [ ] 8.6 Write property test for protected region preservation
+    - **Property 7: Protected Region Preservation**
+    - **Validates: Requirements 6.7**
+  - [ ] 8.7 Write property test for template generation determinism
+    - **Property 5: Template Generation Determinism**
+    - **Validates: Requirements 5.1, 5.2**
+
+- [ ] 9. Implement DCP CLI commands
+  - [ ] 9.1 Implement `dx dcp serve` command
+    - Start DCP server on specified port
+    - Support hybrid mode with MCP
+    - _Requirements: 7.1, 7.7_
+  - [ ] 9.2 Implement `dx dcp convert` command
+    - Convert MCP schemas to DCP format
+    - _Requirements: 7.2_
+  - [ ] 9.3 Implement `dx dcp info` command
+    - Display protocol information
+    - Show capabilities
+    - _Requirements: 7.3_
+  - [ ] 9.4 Implement `dx dcp validate` command
+    - Validate DCP messages
+    - Provide detailed error information
+    - _Requirements: 7.4_
+  - [ ] 9.5 Write property test for DCP message validation
+    - **Property 9: DCP Message Validation**
+    - **Validates: Requirements 7.4**
+  - [ ] 9.6 Implement `dx dcp bench` command
+    - Run performance benchmarks
+    - Compare DCP vs MCP
+    - _Requirements: 7.5_
+  - [ ] 9.7 Write property test for MCP compatibility
+    - **Property 8: MCP Compatibility**
+    - **Validates: Requirements 7.6, 7.7**
+
+- [ ] 10. Implement DCP tool management
+  - [ ] 10.1 Implement `dx dcp tools list` command
+    - Display registered tools with capabilities
+    - _Requirements: 8.1_
+  - [ ] 10.2 Implement `dx dcp tools register` command
+    - Register tool from schema
+    - Validate schema
+    - _Requirements: 8.2_
+  - [ ] 10.3 Implement `dx dcp tools invoke` command
+    - Zero-copy tool invocation
+    - O(1) dispatch via binary trie
+    - _Requirements: 8.3, 7.8_
+  - [ ] 10.4 Implement `dx dcp tools sign` command
+    - Sign tool definitions with Ed25519
+    - _Requirements: 8.4_
+  - [ ] 10.5 Implement capability manifests
+    - Bitset-based permission control
+    - _Requirements: 8.5_
+  - [ ] 10.6 Implement replay protection
+    - Nonce-based validation
+    - Timestamp expiration
+    - _Requirements: 8.6_
+  - [ ] 10.7 Write property test for DCP security
+    - **Property 10: DCP Security**
+    - **Validates: Requirements 8.4, 8.5, 8.6**
+  - [ ] 10.8 Implement lock-free streaming
+    - Ring buffer with backpressure
+    - _Requirements: 8.7_
+
+- [ ] 11. Checkpoint - Ensure all CLI tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 12. Implement VS Code Extension - Driven Panel
+  - [ ] 12.1 Create Driven panel provider
+    - Add accordion panel to explorer
+    - Implement TreeDataProvider
+    - _Requirements: 9.1, 9.2_
+  - [ ] 12.2 Implement Rules section
+    - Show sync status per editor
+    - Quick actions for sync
+    - _Requirements: 9.3_
+  - [ ] 12.3 Implement Specs section
+    - Show active specifications
+    - Context menu for spec actions
+    - _Requirements: 9.4, 9.9_
+  - [ ] 12.4 Implement Hooks section
+    - Show hooks with enable/disable toggles
+    - _Requirements: 9.5_
+  - [ ] 12.5 Implement Steering section
+    - Show steering files with inclusion mode
+    - _Requirements: 9.6_
+  - [ ] 12.6 Implement Templates section
+    - Show templates with apply buttons
+    - _Requirements: 9.7_
+  - [ ] 12.7 Add status bar integration
+    - Show real-time sync status
+    - _Requirements: 9.10_
+  - [ ] 12.8 Add quick actions
+    - Init, sync, validate buttons
+    - _Requirements: 9.8_
+
+- [ ] 13. Implement VS Code Extension - Generator Panel
+  - [ ] 13.1 Create Generator panel provider
+    - Add accordion panel to explorer
+    - _Requirements: 10.1, 10.2_
+  - [ ] 13.2 Implement Templates section
+    - Show templates with generate buttons
+    - Support drag-and-drop
+    - _Requirements: 10.3, 10.6_
+  - [ ] 13.3 Implement Triggers section
+    - Show configured triggers
+    - _Requirements: 10.4_
+  - [ ] 13.4 Implement Stats section
+    - Show generation metrics
+    - _Requirements: 10.5_
+  - [ ] 13.5 Implement trigger hover preview
+    - Show preview on hover over trigger patterns
+    - _Requirements: 10.7_
+  - [ ] 13.6 Implement inline code actions
+    - Code actions for trigger patterns
+    - _Requirements: 10.8_
+  - [ ] 13.7 Add token savings notification
+    - Show notification after generation
+    - _Requirements: 10.9_
+  - [ ] 13.8 Implement parameter input UI
+    - Quick pick for template parameters
+    - _Requirements: 10.10_
+
+- [ ] 14. Implement VS Code Extension - DCP Panel
+  - [ ] 14.1 Create DCP panel provider
+    - Add accordion panel to explorer
+    - _Requirements: 11.1, 11.2_
+  - [ ] 14.2 Implement Servers section
+    - Show server status
+    - Start/stop controls
+    - _Requirements: 11.3_
+  - [ ] 14.3 Implement Tools section
+    - Show registered tools
+    - Invoke buttons
+    - _Requirements: 11.4_
+  - [ ] 14.4 Implement Resources section
+    - Show available resources
+    - _Requirements: 11.5_
+  - [ ] 14.5 Implement performance metrics display
+    - Real-time latency, throughput
+    - _Requirements: 11.6_
+  - [ ] 14.6 Implement tool schema viewer
+    - Show schema on tool click
+    - Parameter input form
+    - _Requirements: 11.7_
+  - [ ] 14.7 Implement tool invocation UI
+    - Invoke with result preview
+    - _Requirements: 11.8_
+  - [ ] 14.8 Add MCP compatibility status
+    - Show migration suggestions
+    - _Requirements: 11.9_
+  - [ ] 14.9 Add quick actions
+    - Server management buttons
+    - _Requirements: 11.10_
+
+- [ ] 15. Checkpoint - Ensure VS Code extension tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 16. Implement cross-crate integration
+  - [ ] 16.1 Integrate Driven with Generator
+    - Use Generator for template-based rule generation
+    - Support driven templates in Generator
+    - _Requirements: 14.1, 14.3_
+  - [ ] 16.2 Integrate Driven with DCP
+    - Use DCP for agent communication
+    - Register driven tools in DCP
+    - _Requirements: 14.2, 14.4_
+  - [ ] 16.3 Implement spec scaffolding integration
+    - Generate scaffolding when spec is created
+    - _Requirements: 14.5_
+  - [ ] 16.4 Implement hook DCP messaging
+    - Use DCP for hook message passing
+    - _Requirements: 14.6_
+  - [ ] 16.5 Ensure shared binary format compatibility
+    - Verify DX ∞ format works across crates
+    - _Requirements: 14.7_
+  - [ ] 16.6 Write property test for cross-crate integration
+    - **Property 13: Cross-Crate Integration**
+    - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7**
+
+- [ ] 17. Production hardening
+  - [ ] 17.1 Add comprehensive error handling
+    - Use thiserror for library errors
+    - Provide actionable error messages
+    - _Requirements: 12.4, 12.8_
+  - [ ] 17.2 Write property test for error handling consistency
+    - **Property 15: Error Handling Consistency**
+    - **Validates: Requirements 12.8**
+  - [ ] 17.3 Add configuration validation
+    - Validate all config sections
+    - Provide suggestions for invalid config
+    - _Requirements: 13.7_
+  - [ ] 17.4 Write property test for configuration validation
+    - **Property 12: Configuration Validation**
+    - **Validates: Requirements 13.7, 13.8**
+  - [ ] 17.5 Run clippy and fix warnings
+    - Ensure no clippy warnings
+    - _Requirements: 12.6_
+  - [ ] 17.6 Add API documentation
+    - Document all public APIs
+    - Include examples
+    - _Requirements: 12.5_
+  - [ ] 17.7 Add benchmarks
+    - Benchmark performance-critical operations
+    - _Requirements: 12.7_
+  - [ ] 17.8 Update CHANGELOG.md
+    - Document all changes
+    - _Requirements: 12.9_
+  - [ ] 17.9 Update README.md
+    - Add usage examples
+    - API reference
+    - _Requirements: 12.10_
+
+- [ ] 18. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- All tasks including property-based tests are required for comprehensive coverage
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation
+- Property tests validate universal correctness properties
+- Unit tests validate specific examples and edge cases

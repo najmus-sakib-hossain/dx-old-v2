@@ -777,7 +777,8 @@ impl Default for EscapeAnalyzer {
 
 /// Inline cache for method lookups
 pub struct InlineCache {
-    /// Cached method addresses by receiver type
+    /// Cached method addresses by receiver type - reserved for IC optimization
+    #[allow(dead_code)]
     cache: HashMap<String, u64>,
     /// Hit counter for profiling
     hits: HashMap<String, usize>,
@@ -819,7 +820,8 @@ impl Default for InlineCache {
 
 /// SIMD optimizer - vectorize array operations
 pub struct SimdOptimizer {
-    /// Vector width (128-bit = 4x f32, 2x f64)
+    /// Vector width (128-bit = 4x f32, 2x f64) - reserved for SIMD vectorization
+    #[allow(dead_code)]
     vector_width: usize,
 }
 

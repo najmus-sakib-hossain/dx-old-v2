@@ -317,7 +317,7 @@ fn handle_cdp_request(
             serde_json::json!({})
         }
         "Runtime.evaluate" => {
-            let expression = params.get("expression").and_then(|v| v.as_str()).unwrap_or("");
+            let _expression = params.get("expression").and_then(|v| v.as_str()).unwrap_or("");
             // Would evaluate expression in current context
             serde_json::json!({
                 "result": {
@@ -398,7 +398,7 @@ fn read_websocket_frame(stream: &mut TcpStream) -> std::io::Result<Option<String
         return Ok(None);
     }
 
-    let fin = (header[0] & 0x80) != 0;
+    let _fin = (header[0] & 0x80) != 0;
     let opcode = header[0] & 0x0F;
     let masked = (header[1] & 0x80) != 0;
     let mut payload_len = (header[1] & 0x7F) as usize;

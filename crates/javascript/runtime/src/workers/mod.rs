@@ -5,6 +5,8 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
 pub struct Worker {
+    /// Worker ID - reserved for worker identification
+    #[allow(dead_code)]
     id: usize,
     sender: Sender<WorkerMessage>,
     handle: Option<JoinHandle<()>>,
@@ -38,7 +40,7 @@ impl Worker {
     fn worker_loop(rx: Receiver<WorkerMessage>) {
         while let Ok(msg) = rx.recv() {
             match msg {
-                WorkerMessage::Execute(code) => {
+                WorkerMessage::Execute(_code) => {
                     // Execute code in worker context
                 }
                 WorkerMessage::Terminate => break,

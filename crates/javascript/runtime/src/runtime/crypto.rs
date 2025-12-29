@@ -52,7 +52,7 @@ impl CryptoModule {
         &self,
         password: &[u8],
         salt: &[u8],
-        iterations: usize,
+        _iterations: usize,
         key_len: usize,
     ) -> Vec<u8> {
         // Simplified PBKDF2 - in production use pbkdf2 crate
@@ -148,6 +148,8 @@ impl HashBuilder {
 
 /// HMAC builder
 pub struct Hmac {
+    /// Algorithm name - reserved for algorithm-specific HMAC
+    #[allow(dead_code)]
     algorithm: String,
     key: Vec<u8>,
     data: Vec<u8>,
@@ -184,8 +186,12 @@ impl Hmac {
 
 /// Cipher for encryption/decryption
 pub struct Cipher {
+    /// Algorithm name - reserved for algorithm-specific encryption
+    #[allow(dead_code)]
     algorithm: String,
     key: Vec<u8>,
+    /// Initialization vector - reserved for CBC/CTR modes
+    #[allow(dead_code)]
     iv: Option<Vec<u8>>,
 }
 

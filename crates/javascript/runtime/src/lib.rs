@@ -19,11 +19,6 @@
 //! }
 //! ```
 
-// Development-phase allows - to be removed before 1.0.0 release
-// See production-readiness spec tasks 5.3 and 5.4
-#![allow(dead_code)]
-#![allow(unused_variables)]
-
 pub mod compiler;
 pub mod config;
 pub mod constants;
@@ -131,7 +126,8 @@ pub struct DxRuntime {
     runtime: Runtime,
     /// Immortal code cache
     cache: ImmortalCache,
-    /// Configuration
+    /// Configuration - stored for future runtime reconfiguration support
+    #[allow(dead_code)]
     config: DxConfig,
 }
 

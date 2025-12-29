@@ -104,6 +104,8 @@ fn encode_string_id(id: u64) -> f64 {
 }
 
 /// Allocate a string in the runtime heap (called from generated code)
+/// Reserved for JIT-compiled string allocation - will be used when string operations are fully implemented
+#[allow(dead_code)]
 extern "C" fn builtin_allocate_string(ptr: *const u8, len: usize) -> f64 {
     with_runtime_heap(|heap| {
         // Safety: ptr and len come from Rust string data passed during compilation
@@ -544,7 +546,9 @@ struct ClosureData {
     is_arrow: bool,
 }
 
+/// Generator function state - reserved for async/generator implementation
 #[derive(Clone)]
+#[allow(dead_code)]
 struct GeneratorData {
     function_id: u32,
     captured_vars: Vec<f64>,
@@ -559,7 +563,9 @@ enum GeneratorState {
     Completed,
 }
 
+/// Promise state - reserved for async/await implementation
 #[derive(Clone)]
+#[allow(dead_code)]
 struct PromiseData {
     state: PromiseState,
     value: f64,
@@ -683,6 +689,8 @@ impl RuntimeHeap {
         self.closures.get_mut(&id)
     }
 
+    /// Reserved for generator iteration support
+    #[allow(dead_code)]
     fn get_generator(&self, id: u64) -> Option<&GeneratorData> {
         self.generators.get(&id)
     }
@@ -754,6 +762,8 @@ impl RuntimeHeap {
 ///
 /// This function provides access to the per-thread RuntimeHeap.
 /// Each thread has its own heap instance, eliminating lock contention.
+/// Reserved for JIT-compiled code that needs heap access
+#[allow(dead_code)]
 fn with_runtime_heap<F, R>(f: F) -> R
 where
     F: FnOnce(&mut RuntimeHeap) -> R,
@@ -1051,14 +1061,18 @@ extern "C" fn builtin_set_this(value: f64) -> f64 {
     value
 }
 
-// Type constants for typeof
+// Type constants for typeof - reserved for full typeof implementation
 const TYPE_UNDEFINED: f64 = 0.0;
 const TYPE_NUMBER: f64 = 1.0;
+#[allow(dead_code)]
 const TYPE_STRING: f64 = 2.0;
+#[allow(dead_code)]
 const TYPE_BOOLEAN: f64 = 3.0;
 const TYPE_OBJECT: f64 = 4.0;
 const TYPE_FUNCTION: f64 = 5.0;
+#[allow(dead_code)]
 const TYPE_SYMBOL: f64 = 6.0;
+#[allow(dead_code)]
 const TYPE_BIGINT: f64 = 7.0;
 
 extern "C" fn builtin_typeof(value: f64) -> f64 {
@@ -1346,7 +1360,9 @@ pub fn throw_syntax_error(message: impl Into<String>) {
     set_structured_exception(exception);
 }
 
+/// Exception handler for try/catch/finally - reserved for full exception handling
 #[derive(Clone)]
+#[allow(dead_code)]
 struct ExceptionHandler {
     catch_block: u32,
     finally_block: Option<u32>,
@@ -1679,13 +1695,14 @@ impl CodeGenerator {
             locals.insert(LocalId(param.index), value);
         }
 
-        // Compile each block
+        // Compile each block - defer sealing until all predecessors are known
+        // This is necessary for loops where back-edges are added after the target block
         for block in &func.blocks {
             let cl_block = block_map[&block.id];
 
             if block.id != BlockId(0) {
                 builder.switch_to_block(cl_block);
-                builder.seal_block(cl_block);
+                // Don't seal yet - wait until all predecessors are added
             }
 
             // Compile instructions
@@ -1695,6 +1712,14 @@ impl CodeGenerator {
 
             // Compile terminator
             self.compile_terminator(&mut builder, &block.terminator, &locals, &block_map)?;
+        }
+
+        // Now seal all blocks after all edges have been added
+        for block in &func.blocks {
+            let cl_block = block_map[&block.id];
+            if block.id != BlockId(0) {
+                builder.seal_block(cl_block);
+            }
         }
 
         builder.finalize();

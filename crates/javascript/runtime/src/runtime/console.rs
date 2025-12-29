@@ -296,9 +296,12 @@ thread_local! {
         std::cell::RefCell::new(ConsoleState::new());
 }
 
-/// Global console state for multi-threaded access
+/// Global console state for multi-threaded access - reserved for worker thread console
+#[allow(dead_code)]
 static GLOBAL_CONSOLE: std::sync::OnceLock<Arc<RwLock<ConsoleState>>> = std::sync::OnceLock::new();
 
+/// Reserved for multi-threaded console access
+#[allow(dead_code)]
 fn get_global_console() -> &'static Arc<RwLock<ConsoleState>> {
     GLOBAL_CONSOLE.get_or_init(|| Arc::new(RwLock::new(ConsoleState::new())))
 }

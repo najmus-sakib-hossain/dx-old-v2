@@ -59,39 +59,39 @@ This plan addresses 6 critical issues in order of impact: quick wins first (test
     - **Property 3: File Error Handling Completeness**
     - **Validates: Requirements 5.1, 5.2, 5.3**
 
-- [ ] 6. Remove dead code allows and clean up
-  - [ ] 6.1 Remove allow attributes from lib.rs
+- [x] 6. Remove dead code allows and clean up
+  - [x] 6.1 Remove allow attributes from lib.rs
     - Remove `#![allow(dead_code)]` from `runtime/src/lib.rs`
     - Remove `#![allow(unused_variables)]` from `runtime/src/lib.rs`
     - _Requirements: 6.1, 6.2_
-  - [ ] 6.2 Fix dead code warnings
+  - [x] 6.2 Fix dead code warnings
     - Run `cargo check` and address each warning
     - Either remove dead code or add targeted `#[allow(dead_code)]` with comment
     - _Requirements: 6.3_
-  - [ ] 6.3 Fix unused variable warnings
+  - [x] 6.3 Fix unused variable warnings
     - Prefix intentionally unused variables with underscore
     - Remove truly unused variables
     - _Requirements: 6.4_
 
-- [ ] 7. Checkpoint - Verify clean build
+- [x] 7. Checkpoint - Verify clean build
   - Run `cargo clippy` in runtime directory
   - Ensure no warnings remain, ask the user if questions arise
 
-- [ ] 8. Fix JIT while loop compilation
-  - [ ] 8.1 Investigate Cranelift IR generation for while loops
+- [-] 8. Fix JIT while loop compilation
+  - [x] 8.1 Investigate Cranelift IR generation for while loops
     - Review `runtime/src/compiler/statements.rs` lower_while_statement
     - Review `runtime/src/compiler/codegen.rs` block compilation
     - Identify Verifier error root cause
     - _Requirements: 1.1_
-  - [ ] 8.2 Fix while loop block structure
+  - [x] 8.2 Fix while loop block structure
     - Ensure proper block parameters for loop variables
     - Fix variable liveness across iterations
     - _Requirements: 1.2, 1.3_
-  - [ ] 8.3 Fix complex condition handling
+  - [x] 8.3 Fix complex condition handling
     - Ensure condition expressions are fully evaluated
     - Handle short-circuit evaluation correctly
     - _Requirements: 1.4_
-  - [ ] 8.4 Write property test for while loop correctness
+  - [-] 8.4 Write property test for while loop correctness
     - **Property 1: While Loop Execution Correctness**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4**
 

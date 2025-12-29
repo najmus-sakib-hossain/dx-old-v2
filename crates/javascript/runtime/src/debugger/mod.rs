@@ -18,6 +18,8 @@ pub struct Breakpoint {
 pub struct Debugger {
     breakpoints: HashMap<String, Vec<Breakpoint>>,
     paused: bool,
+    /// Current stack frame - reserved for step debugging
+    #[allow(dead_code)]
     current_frame: Option<StackFrame>,
 }
 

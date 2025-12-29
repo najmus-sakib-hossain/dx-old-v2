@@ -1069,7 +1069,7 @@ impl ModuleInterop {
     }
 
     /// Check if a module is ESM based on file extension and package.json
-    pub fn is_esm_module(path: &Path, resolver: &mut ModuleResolver) -> bool {
+    pub fn is_esm_module(path: &Path, _resolver: &mut ModuleResolver) -> bool {
         // Check extension
         if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
             match ext {
@@ -1342,7 +1342,8 @@ pub struct ModuleLoader {
     resolver: ModuleResolver,
     /// Module graph
     graph: ModuleGraph,
-    /// Dynamic import promises (module_id -> promise_id)
+    /// Dynamic import promises (module_id -> promise_id) - reserved for dynamic import()
+    #[allow(dead_code)]
     pending_dynamic_imports: HashMap<usize, usize>,
 }
 

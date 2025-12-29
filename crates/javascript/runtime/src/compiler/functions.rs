@@ -36,7 +36,8 @@ pub struct FunctionCompiler {
     next_id: u32,
     /// Compiled functions
     functions: Vec<TypedFunction>,
-    /// Closure capture information
+    /// Closure capture information - reserved for closure variable capture
+    #[allow(dead_code)]
     captures: HashMap<String, LocalId>,
     /// Async function states
     async_states: HashMap<FunctionId, AsyncFunctionState>,

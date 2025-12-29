@@ -14,7 +14,8 @@ pub struct TypeScriptAnalyzer {
     type_aliases: HashMap<String, Type>,
     /// Interface definitions
     interfaces: HashMap<String, InterfaceType>,
-    /// Generic type parameters in scope
+    /// Generic type parameters in scope - reserved for generic type support
+    #[allow(dead_code)]
     generic_params: Vec<String>,
     /// Object type definitions (for TSTypeLiteral)
     object_types: HashMap<TypeId, ObjectTypeDefinition>,

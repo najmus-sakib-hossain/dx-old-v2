@@ -100,6 +100,8 @@ pub struct Bundle {
 }
 
 pub struct ProductionOptimizer {
+    /// Tree shaking enabled - reserved for dead code elimination
+    #[allow(dead_code)]
     tree_shaking: bool,
     dead_code_elimination: bool,
     constant_folding: bool,

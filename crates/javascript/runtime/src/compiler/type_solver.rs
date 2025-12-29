@@ -106,7 +106,7 @@ impl TypeSolver {
     }
 
     /// Solve types for the AST
-    pub fn solve(&mut self, ast: &ParsedAST) -> DxResult<TypedAST> {
+    pub fn solve(&mut self, _ast: &ParsedAST) -> DxResult<TypedAST> {
         // For now, return a basic typed AST
         // Full implementation would walk the AST and infer types
         Ok(TypedAST {

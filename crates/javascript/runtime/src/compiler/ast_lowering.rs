@@ -26,8 +26,11 @@ pub struct AstLowering<'a> {
     type_layouts: HashMap<TypeId, TypeLayout>,
     /// Next IDs
     next_function_id: u32,
+    /// Reserved for future type ID generation
+    #[allow(dead_code)]
     next_type_id: u32,
-    /// String constants
+    /// String constants - reserved for string interning optimization
+    #[allow(dead_code)]
     string_constants: Vec<String>,
 }
 

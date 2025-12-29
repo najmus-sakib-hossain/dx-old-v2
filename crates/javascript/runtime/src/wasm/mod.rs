@@ -8,6 +8,8 @@ use crate::error::{DxError, DxResult};
 use std::collections::HashMap;
 
 pub struct WasmModule {
+    /// Module name - reserved for module identification
+    #[allow(dead_code)]
     name: String,
     exports: HashMap<String, WasmExport>,
     memory: Option<WasmMemory>,

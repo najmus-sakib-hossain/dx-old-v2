@@ -23,7 +23,7 @@ impl Util {
     pub fn is_array<T>(_value: &[T]) -> bool {
         true
     }
-    pub fn is_boolean(value: bool) -> bool {
+    pub fn is_boolean(_value: bool) -> bool {
         true
     }
     pub fn is_null<T>(value: Option<T>) -> bool {

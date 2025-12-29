@@ -54,6 +54,8 @@ impl GpuBuffer {
 }
 
 pub struct ComputeShader {
+    /// Shader source code - reserved for GPU compute implementation
+    #[allow(dead_code)]
     source: String,
 }
 

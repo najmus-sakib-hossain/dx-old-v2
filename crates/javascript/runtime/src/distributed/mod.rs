@@ -5,6 +5,8 @@ use std::net::SocketAddr;
 
 pub struct DistributedRuntime {
     nodes: HashMap<String, NodeInfo>,
+    /// Local node identifier - reserved for distributed execution
+    #[allow(dead_code)]
     local_node: String,
 }
 

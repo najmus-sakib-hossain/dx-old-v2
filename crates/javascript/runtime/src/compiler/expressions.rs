@@ -1224,6 +1224,8 @@ fn lower_argument(ctx: &mut ExprContext, arg: &Argument) -> DxResult<LocalId> {
     }
 }
 
+/// Lower member expression - reserved for property access implementation
+#[allow(dead_code)]
 fn lower_member_expression(ctx: &mut ExprContext, _member: &MemberExpression) -> DxResult<LocalId> {
     // obj.prop or obj[expr]
     // For now, return undefined
@@ -1861,6 +1863,8 @@ fn lower_template_literal(ctx: &mut ExprContext, tmpl: &TemplateLiteral) -> DxRe
     }
 }
 
+/// Lower spread element - reserved for spread operator implementation
+#[allow(dead_code)]
 fn lower_spread_element(ctx: &mut ExprContext, spread: &SpreadElement) -> DxResult<LocalId> {
     // ...arr
     lower_expr(ctx, &spread.argument)

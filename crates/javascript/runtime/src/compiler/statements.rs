@@ -593,7 +593,7 @@ impl StatementLowerer {
         let mut case_test_blocks: Vec<BlockId> = Vec::new();
         let mut default_body_block: Option<BlockId> = None;
 
-        for (i, case) in switch.cases.iter().enumerate() {
+        for case in switch.cases.iter() {
             let body_block = self.builder.new_block();
             let test_block = self.builder.new_block();
             if case.test.is_none() {

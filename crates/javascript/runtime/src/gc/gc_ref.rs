@@ -291,8 +291,9 @@ impl GcArray {
         }
     }
 
-    /// Get the elements as a mutable slice
+    /// Get the elements as a mutable slice - reserved for array mutation
     #[inline]
+    #[allow(dead_code)]
     pub fn as_mut_slice(&mut self) -> &mut [TaggedValue] {
         unsafe {
             let data_ptr = (self as *mut Self).add(1) as *mut TaggedValue;
@@ -300,20 +301,23 @@ impl GcArray {
         }
     }
 
-    /// Get the length
+    /// Get the length - reserved for array operations
     #[inline]
+    #[allow(dead_code)]
     pub fn len(&self) -> usize {
         self.len as usize
     }
 
-    /// Check if empty
+    /// Check if empty - reserved for array operations
     #[inline]
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
-    /// Get the capacity
+    /// Get the capacity - reserved for array operations
     #[inline]
+    #[allow(dead_code)]
     pub fn capacity(&self) -> usize {
         self.capacity as usize
     }

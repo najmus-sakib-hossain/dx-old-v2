@@ -49,7 +49,8 @@ impl Default for NodeAPIs {
 
 /// File System API (fs module)
 pub struct FileSystemAPI {
-    /// Current working directory
+    /// Current working directory - reserved for relative path resolution
+    #[allow(dead_code)]
     cwd: PathBuf,
 }
 
