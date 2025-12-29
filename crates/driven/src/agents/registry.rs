@@ -147,6 +147,42 @@ impl AgentRegistry {
             DrivenError::Config(format!("Target agent '{}' not found", to_agent_id))
         })
     }
+
+    /// Process a delegation request
+    pub fn process_delegation(&self, request: &super::DelegationRequest) -> Result<super::DelegationResult> {
+        // Validate the delegation is allowed
+        let target_agent = self.delegate(&request.from_agent, &request.to_agent)?;
+        
+        // Return success with the target agent info
+        Ok(super::DelegationResult::success(
+            &target_agent.id,
+            Some(format!(
+                "Delegated task '{}' from {} to {}",
+                request.task, request.from_agent, request.to_agent
+            )),
+        ))
+    }
+
+    /// Get all agents that a given agent can delegate to
+    pub fn get_delegates(&self, agent_id: &str) -> Vec<&Agent> {
+        let agent = match self.get(agent_id) {
+            Some(a) => a,
+            None => return Vec::new(),
+        };
+
+        agent
+            .delegates_to
+            .iter()
+            .filter_map(|id| self.get(id))
+            .collect()
+    }
+
+    /// Find the best agent for a given capability
+    pub fn find_by_capability(&self, capability: &str) -> Option<&Agent> {
+        self.agents
+            .values()
+            .find(|a| a.has_capability(capability))
+    }
 }
 
 #[cfg(test)]

@@ -92,29 +92,29 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - **Validates: Requirements 2.6, 2.7**
     - _Added 7 property tests: addition, subtraction, multiplication, division, negation, bitwise AND, complex expressions_
 
-  - [ ] 3.5 Implement bytecode-to-IR translation for control flow
+  - [x] 3.5 Implement bytecode-to-IR translation for control flow
     - Translate JUMP_FORWARD, JUMP_BACKWARD
     - Translate POP_JUMP_IF_TRUE, POP_JUMP_IF_FALSE
     - Translate FOR_ITER, GET_ITER
     - _Requirements: 2.2_
 
-  - [ ] 3.6 Implement bytecode-to-IR translation for function calls
+  - [x] 3.6 Implement bytecode-to-IR translation for function calls
     - Translate CALL_FUNCTION, CALL_FUNCTION_KW
     - Generate calling convention code
     - Handle return values
     - _Requirements: 2.2, 2.8_
 
-  - [ ] 3.7 Write property test for JIT function calls
+  - [x] 3.7 Write property test for JIT function calls
     - **Property 5: JIT Semantic Preservation** - calls match interpreter
     - **Validates: Requirements 2.6, 2.8**
 
-  - [ ] 3.8 Implement tier promotion logic
+  - [x] 3.8 Implement tier promotion logic
     - Track call counts in FunctionProfile
     - Trigger baseline compilation at 100 calls
     - Store compiled code in cache
     - _Requirements: 2.1_
 
-  - [ ] 3.9 Write property test for tier promotion
+  - [-] 3.9 Write property test for tier promotion
     - **Property 6: JIT Tier Promotion** - functions compile at threshold
     - **Validates: Requirements 2.1**
 

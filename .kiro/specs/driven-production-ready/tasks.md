@@ -287,7 +287,7 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 10. Checkpoint - System Info Complete
   - Ensure all sysinfo tests pass, ask the user if questions arise.
 
-- [-] 11. Expanded Agent Library
+- [x] 11. Expanded Agent Library
   - [x] 11.1 Refactor agent module structure
     - Create `src/agents/mod.rs` with Agent, AgentPersona types
     - Define AgentRegistry struct
@@ -299,29 +299,29 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - DevOps, Data Engineer, Reviewer, Mentor, BMad Master
     - _Requirements: 6.2-6.11_
 
-  - [-] 11.3 Implement custom agent loading from YAML
+  - [x] 11.3 Implement custom agent loading from YAML
     - Parse agent YAML definitions
     - Register custom agents in registry
     - _Requirements: 6.12_
 
-  - [ ] 11.4 Write property test for custom agent loading
+  - [x] 11.4 Write property test for custom agent loading
     - **Property 18: Custom Agent Definition Loading**
     - **Validates: Requirements 6.12**
 
-  - [ ] 11.5 Implement agent delegation
+  - [x] 11.5 Implement agent delegation
     - Support delegates_to field for agent composition
     - Route delegation requests to specified agents
     - _Requirements: 6.13_
 
-  - [ ] 11.6 Write property test for agent delegation
+  - [x] 11.6 Write property test for agent delegation
     - **Property 19: Agent Delegation**
     - **Validates: Requirements 6.13**
 
-- [ ] 12. Checkpoint - Agent Library Complete
+- [x] 12. Checkpoint - Agent Library Complete
   - Ensure all agent tests pass, ask the user if questions arise.
 
-- [ ] 13. Expanded Workflow Library
-  - [ ] 13.1 Refactor workflow module structure
+- [-] 13. Expanded Workflow Library
+  - [-] 13.1 Refactor workflow module structure
     - Create `src/workflows/mod.rs` with Workflow, WorkflowStep types
     - Define WorkflowEngine struct
     - _Requirements: 7.1_

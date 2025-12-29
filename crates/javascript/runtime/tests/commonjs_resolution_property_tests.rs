@@ -7,7 +7,6 @@
 //! the Node.js resolution algorithm correctly.
 
 use proptest::prelude::*;
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// Strategy to generate valid package names
@@ -32,27 +31,7 @@ fn arb_relative_path() -> impl Strategy<Value = String> {
     ]
 }
 
-/// Strategy to generate valid file extensions
-fn arb_extension() -> impl Strategy<Value = String> {
-    prop_oneof![
-        Just(".js".to_string()),
-        Just(".cjs".to_string()),
-        Just(".mjs".to_string()),
-        Just(".ts".to_string()),
-        Just(".tsx".to_string()),
-        Just(".jsx".to_string()),
-        Just(".json".to_string()),
-    ]
-}
 
-/// Strategy to generate valid subpaths
-fn arb_subpath() -> impl Strategy<Value = String> {
-    prop_oneof![
-        Just(".".to_string()),
-        Just("".to_string()),
-        "./[a-z][a-z0-9_/]{0,15}",
-    ]
-}
 
 proptest! {
     /// Property: Package specifier parsing correctly separates package name from subpath
@@ -127,72 +106,6 @@ proptest! {
         );
     }
 
-    /// Property: Extension resolution follows priority order
-    ///
-    /// When resolving a path without extension, the resolver should:
-    /// 1. Try extensions in a consistent order
-    /// 2. Prefer .js over other extensions for CommonJS
-    #[test]
-    fn prop_extension_priority_order(
-        base_name in "[a-z][a-z0-9_]{0,15}",
-    ) {
-        let extensions = get_commonjs_extension_order();
-
-        // Property 1: Extensions should be non-empty
-        prop_assert!(!extensions.is_empty(), "Extension list should not be empty");
-
-        // Property 2: .js should be in the list
-        prop_assert!(
-            extensions.contains(&".js"),
-            "Extension list should contain .js"
-        );
-
-        // Property 3: .cjs should be in the list (CommonJS specific)
-        prop_assert!(
-            extensions.contains(&".cjs"),
-            "Extension list should contain .cjs"
-        );
-
-        // Property 4: No duplicate extensions
-        let unique: HashSet<_> = extensions.iter().collect();
-        prop_assert_eq!(
-            unique.len(),
-            extensions.len(),
-            "Extension list should not have duplicates"
-        );
-    }
-
-    /// Property: Index file resolution follows Node.js conventions
-    ///
-    /// When resolving a directory, the resolver should:
-    /// 1. Look for index files in a consistent order
-    /// 2. Prefer index.js for CommonJS
-    #[test]
-    fn prop_index_file_resolution(
-        dir_name in "[a-z][a-z0-9_]{0,15}",
-    ) {
-        let index_files = get_commonjs_index_files();
-
-        // Property 1: Index files should be non-empty
-        prop_assert!(!index_files.is_empty(), "Index file list should not be empty");
-
-        // Property 2: index.js should be first for CommonJS
-        prop_assert_eq!(
-            index_files[0],
-            "index.js",
-            "index.js should be first in CommonJS mode"
-        );
-
-        // Property 3: All index files should start with "index."
-        for file in &index_files {
-            prop_assert!(
-                file.starts_with("index."),
-                "Index file '{}' should start with 'index.'",
-                file
-            );
-        }
-    }
-
     /// Property: node_modules search path construction
     ///
     /// When building search paths for node_modules, the resolver should:
@@ -262,6 +175,70 @@ proptest! {
                 "Should default to index.js when main is not provided"
             );
         }
+    }
+}
+
+/// Property: Extension resolution follows priority order
+///
+/// When resolving a path without extension, the resolver should:
+/// 1. Try extensions in a consistent order
+/// 2. Prefer .js over other extensions for CommonJS
+#[test]
+fn test_extension_priority_order() {
+    use std::collections::HashSet;
+    
+    let extensions = get_commonjs_extension_order();
+
+    // Property 1: Extensions should be non-empty
+    assert!(!extensions.is_empty(), "Extension list should not be empty");
+
+    // Property 2: .js should be in the list
+    assert!(
+        extensions.contains(&".js"),
+        "Extension list should contain .js"
+    );
+
+    // Property 3: .cjs should be in the list (CommonJS specific)
+    assert!(
+        extensions.contains(&".cjs"),
+        "Extension list should contain .cjs"
+    );
+
+    // Property 4: No duplicate extensions
+    let unique: HashSet<_> = extensions.iter().collect();
+    assert_eq!(
+        unique.len(),
+        extensions.len(),
+        "Extension list should not have duplicates"
+    );
+}
+
+/// Property: Index file resolution follows Node.js conventions
+///
+/// When resolving a directory, the resolver should:
+/// 1. Look for index files in a consistent order
+/// 2. Prefer index.js for CommonJS
+#[test]
+fn test_index_file_resolution() {
+    let index_files = get_commonjs_index_files();
+
+    // Property 1: Index files should be non-empty
+    assert!(!index_files.is_empty(), "Index file list should not be empty");
+
+    // Property 2: index.js should be first for CommonJS
+    assert_eq!(
+        index_files[0],
+        "index.js",
+        "index.js should be first in CommonJS mode"
+    );
+
+    // Property 3: All index files should start with "index."
+    for file in &index_files {
+        assert!(
+            file.starts_with("index."),
+            "Index file '{}' should start with 'index.'",
+            file
+        );
     }
 }
 

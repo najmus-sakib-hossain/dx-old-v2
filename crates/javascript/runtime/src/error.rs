@@ -917,6 +917,42 @@ pub fn syntax_error_with_stack(message: impl Into<String>) -> JsException {
     create_exception_with_stack(JsErrorType::SyntaxError, message)
 }
 
+/// Create a "Not implemented" error for unimplemented Node.js APIs
+///
+/// This is a convenience function that creates a consistent error message
+/// for APIs that are not yet implemented in DX-JS. The error follows
+/// the format required by Requirement 4.6: "Not implemented: [api_name]"
+///
+/// # Arguments
+/// * `api_name` - The name of the unimplemented API (e.g., "fs.watch", "crypto.createCipher")
+///
+/// # Example
+/// ```
+/// use dx_js_runtime::error::not_implemented;
+/// let err = not_implemented("fs.watch");
+/// assert!(err.to_string().contains("Not implemented: fs.watch"));
+/// ```
+pub fn not_implemented(api_name: &str) -> DxError {
+    DxError::not_implemented(api_name)
+}
+
+/// Create a "Not implemented" error with additional context
+///
+/// This variant provides more context about why the API is not implemented
+/// and what alternatives might be available.
+///
+/// # Arguments
+/// * `api_name` - The name of the unimplemented API
+/// * `reason` - Why the API is not implemented
+/// * `alternative` - An optional alternative API or workaround
+pub fn not_implemented_with_context(
+    api_name: &str,
+    reason: &str,
+    alternative: Option<&str>,
+) -> DxError {
+    DxError::not_implemented_with_context(api_name, reason, alternative)
+}
+
 // ============================================================================
 // Source Map Types for JIT Compilation
 // ============================================================================
@@ -1149,6 +1185,46 @@ impl DxError {
         DxError::TypeError {
             message: format!("{} is not a function", value_type),
         }
+    }
+
+    /// Create an error for unimplemented Node.js APIs
+    ///
+    /// This helper creates a consistent error message format for APIs
+    /// that are not yet implemented in DX-JS. The error message follows
+    /// the format: "Not implemented: [api_name]"
+    ///
+    /// # Arguments
+    /// * `api_name` - The name of the unimplemented API (e.g., "fs.watch", "crypto.createCipher")
+    ///
+    /// # Example
+    /// ```
+    /// use dx_js_runtime::error::DxError;
+    /// let err = DxError::not_implemented("fs.watch");
+    /// assert!(err.to_string().contains("Not implemented: fs.watch"));
+    /// ```
+    pub fn not_implemented(api_name: &str) -> Self {
+        DxError::RuntimeError(format!("Not implemented: {}", api_name))
+    }
+
+    /// Create an error for unimplemented API with additional context
+    ///
+    /// This variant provides more context about why the API is not implemented
+    /// and what alternatives might be available.
+    ///
+    /// # Arguments
+    /// * `api_name` - The name of the unimplemented API
+    /// * `reason` - Why the API is not implemented (e.g., "requires native bindings")
+    /// * `alternative` - An optional alternative API or workaround
+    pub fn not_implemented_with_context(
+        api_name: &str,
+        reason: &str,
+        alternative: Option<&str>,
+    ) -> Self {
+        let mut message = format!("Not implemented: {}\nReason: {}", api_name, reason);
+        if let Some(alt) = alternative {
+            message.push_str(&format!("\nAlternative: {}", alt));
+        }
+        DxError::RuntimeError(message)
     }
 
     /// Create a TypeError for accessing property on null/undefined

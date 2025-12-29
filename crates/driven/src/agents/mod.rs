@@ -6,6 +6,9 @@
 mod builtin;
 mod registry;
 
+#[cfg(test)]
+mod property_tests;
+
 pub use builtin::*;
 pub use registry::AgentRegistry;
 
@@ -158,5 +161,76 @@ impl AgentPersona {
     pub fn with_traits(mut self, traits: Vec<String>) -> Self {
         self.traits.extend(traits);
         self
+    }
+}
+
+
+/// A request to delegate work from one agent to another
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DelegationRequest {
+    /// The agent making the delegation
+    pub from_agent: String,
+    /// The agent receiving the delegation
+    pub to_agent: String,
+    /// The task or context being delegated
+    pub task: String,
+    /// Additional context for the delegation
+    pub context: HashMap<String, String>,
+}
+
+impl DelegationRequest {
+    /// Create a new delegation request
+    pub fn new(
+        from_agent: impl Into<String>,
+        to_agent: impl Into<String>,
+        task: impl Into<String>,
+    ) -> Self {
+        Self {
+            from_agent: from_agent.into(),
+            to_agent: to_agent.into(),
+            task: task.into(),
+            context: HashMap::new(),
+        }
+    }
+
+    /// Add context to the delegation
+    pub fn with_context(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.context.insert(key.into(), value.into());
+        self
+    }
+}
+
+/// Result of a delegation operation
+#[derive(Debug, Clone)]
+pub struct DelegationResult {
+    /// Whether the delegation was successful
+    pub success: bool,
+    /// The agent that handled the delegation
+    pub handled_by: String,
+    /// Any output from the delegation
+    pub output: Option<String>,
+    /// Error message if delegation failed
+    pub error: Option<String>,
+}
+
+impl DelegationResult {
+    /// Create a successful delegation result
+    pub fn success(handled_by: impl Into<String>, output: Option<String>) -> Self {
+        Self {
+            success: true,
+            handled_by: handled_by.into(),
+            output,
+            error: None,
+        }
+    }
+
+    /// Create a failed delegation result
+    pub fn failure(error: impl Into<String>) -> Self {
+        Self {
+            success: false,
+            handled_by: String::new(),
+            output: None,
+            error: Some(error.into()),
+        }
     }
 }

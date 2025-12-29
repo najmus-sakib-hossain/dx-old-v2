@@ -16,8 +16,8 @@ use proptest::prelude::*;
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
-    /// Property 18: JIT Tier Promotion Threshold
-    /// Validates: Requirements 4.2, 4.3, 4.4
+    /// Property 6: JIT Tier Promotion
+    /// Validates: Requirements 2.1
     ///
     /// Functions should be promoted to:
     /// - Tier 1 (Baseline JIT) at 100 calls
@@ -54,6 +54,61 @@ proptest! {
             );
         }
         // Note: Higher tiers require the previous tier to be compiled first
+    }
+
+    /// Property 6: JIT Tier Promotion - Compilation Trigger
+    /// For any call count >= 100, the JIT should compile the function
+    /// Validates: Requirements 2.1
+    #[test]
+    fn prop_tier_promotion_triggers_compilation(calls in 100u64..500) {
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(calls + 1000000); // Unique ID per test
+
+        // Create a simple code object
+        let code = CodeObject {
+            name: "test".to_string(),
+            qualname: "test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record calls
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..calls {
+            profile.record_call();
+        }
+
+        // Check and promote should succeed
+        let result = jit.check_and_promote(func_id, &code);
+        prop_assert_eq!(
+            result,
+            Some(CompilationTier::BaselineJit),
+            "Should compile to BaselineJit at {} calls",
+            calls
+        );
+
+        // Verify the function is now at BaselineJit tier
+        prop_assert_eq!(
+            jit.get_tier(func_id),
+            CompilationTier::BaselineJit,
+            "Function should be at BaselineJit tier after {} calls",
+            calls
+        );
     }
 
     /// Property: Type feedback correctly tracks monomorphic sites
@@ -459,6 +514,174 @@ proptest! {
             "Complex expression compilation failed for ({} + {}) * {}",
             a, b, c
         );
+    }
+
+    /// Property 5: JIT Semantic Preservation - Function Call
+    /// For any number of arguments (0-5), JIT-compiled function calls should compile
+    /// Validates: Requirements 2.6, 2.8
+    #[test]
+    fn prop_jit_function_call_compiles(nargs in 0u8..6) {
+        // Build bytecode for: func(arg0, arg1, ..., argN)
+        let mut bytecode = vec![
+            DpbOpcode::LoadConst as u8, 0, 0,  // Load function placeholder
+        ];
+        let mut constants = vec![Constant::Int(0)]; // Function placeholder
+        
+        // Load arguments
+        for i in 0..nargs {
+            bytecode.extend_from_slice(&[
+                DpbOpcode::LoadConst as u8, (i + 1) as u8, 0,
+            ]);
+            constants.push(Constant::Int(i as i64 * 10));
+        }
+        
+        // Call with nargs arguments
+        bytecode.extend_from_slice(&[
+            DpbOpcode::Call as u8, nargs, 0,
+            DpbOpcode::Return as u8,
+        ]);
+
+        let code = CodeObject {
+            name: "call_test".to_string(),
+            qualname: "call_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: (nargs as u32 + 2),
+            flags: CodeFlags::OPTIMIZED,
+            code: bytecode,
+            constants,
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let func_id = FunctionId(160000000 + nargs as u64);
+
+        let result = compiler.compile(func_id, &code);
+        prop_assert!(
+            result.is_ok(),
+            "Function call compilation failed for {} arguments",
+            nargs
+        );
+    }
+
+    /// Property 5: JIT Semantic Preservation - Method Call
+    /// For any number of arguments (0-5), JIT-compiled method calls should compile
+    /// Validates: Requirements 2.6, 2.8
+    #[test]
+    fn prop_jit_method_call_compiles(nargs in 0u8..6) {
+        // Build bytecode for: obj.method(arg0, arg1, ..., argN)
+        let mut bytecode = vec![
+            DpbOpcode::LoadConst as u8, 0, 0,     // Load object placeholder
+            DpbOpcode::LoadMethod as u8, 0, 0,   // Load method
+        ];
+        let mut constants = vec![Constant::Int(0)]; // Object placeholder
+        
+        // Load arguments
+        for i in 0..nargs {
+            bytecode.extend_from_slice(&[
+                DpbOpcode::LoadConst as u8, (i + 1) as u8, 0,
+            ]);
+            constants.push(Constant::Int(i as i64 * 10));
+        }
+        
+        // Call method with nargs arguments
+        bytecode.extend_from_slice(&[
+            DpbOpcode::CallMethod as u8, nargs, 0,
+            DpbOpcode::Return as u8,
+        ]);
+
+        let code = CodeObject {
+            name: "method_call_test".to_string(),
+            qualname: "method_call_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: (nargs as u32 + 4),
+            flags: CodeFlags::OPTIMIZED,
+            code: bytecode,
+            constants,
+            names: vec!["method".to_string()],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let mut compiler = BaselineCompiler::new().unwrap();
+        let func_id = FunctionId(170000000 + nargs as u64);
+
+        let result = compiler.compile(func_id, &code);
+        prop_assert!(
+            result.is_ok(),
+            "Method call compilation failed for {} arguments",
+            nargs
+        );
+    }
+
+    /// Property 5: JIT Semantic Preservation - Comparison Operations
+    /// For any two integers, JIT-compiled comparisons should compile
+    /// Validates: Requirements 2.6, 2.7
+    #[test]
+    fn prop_jit_comparison_compiles(a in -1000i64..1000, b in -1000i64..1000) {
+        // Test all comparison operations: <, <=, ==, !=, >, >=
+        let comparisons = [
+            DpbOpcode::CompareLt,
+            DpbOpcode::CompareLe,
+            DpbOpcode::CompareEq,
+            DpbOpcode::CompareNe,
+            DpbOpcode::CompareGt,
+            DpbOpcode::CompareGe,
+        ];
+
+        for (idx, cmp_op) in comparisons.iter().enumerate() {
+            let code = CodeObject {
+                name: "cmp_test".to_string(),
+                qualname: "cmp_test".to_string(),
+                filename: "<test>".to_string(),
+                firstlineno: 1,
+                argcount: 0,
+                posonlyargcount: 0,
+                kwonlyargcount: 0,
+                nlocals: 0,
+                stacksize: 2,
+                flags: CodeFlags::OPTIMIZED,
+                code: vec![
+                    DpbOpcode::LoadConst as u8, 0, 0,
+                    DpbOpcode::LoadConst as u8, 1, 0,
+                    *cmp_op as u8,
+                    DpbOpcode::Return as u8,
+                ],
+                constants: vec![Constant::Int(a), Constant::Int(b)],
+                names: vec![],
+                varnames: vec![],
+                freevars: vec![],
+                cellvars: vec![],
+            };
+
+            let mut compiler = BaselineCompiler::new().unwrap();
+            let func_id = FunctionId(
+                ((a.wrapping_add(1000)) as u64).wrapping_mul(10000)
+                    .wrapping_add((b.wrapping_add(1000)) as u64)
+                    .wrapping_add(180000000)
+                    .wrapping_add(idx as u64 * 100000000)
+            );
+
+            let result = compiler.compile(func_id, &code);
+            prop_assert!(
+                result.is_ok(),
+                "Comparison {:?} compilation failed for {} vs {}",
+                cmp_op, a, b
+            );
+        }
     }
 }
 

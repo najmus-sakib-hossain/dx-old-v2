@@ -130,7 +130,7 @@ pub use sysinfo::{
 };
 
 // Re-export agents system
-pub use agents::{Agent, AgentPersona, AgentRegistry};
+pub use agents::{Agent, AgentPersona, AgentRegistry, DelegationRequest, DelegationResult};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

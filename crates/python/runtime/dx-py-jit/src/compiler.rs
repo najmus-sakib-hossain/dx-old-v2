@@ -278,6 +278,65 @@ impl TieredJit {
             .unwrap_or(CompilationTier::Interpreter)
     }
 
+    /// Check and promote a function if it meets the threshold
+    /// Returns the new tier if promotion occurred, None otherwise
+    pub fn check_and_promote(
+        &mut self,
+        func_id: FunctionId,
+        code: &CodeObject,
+    ) -> Option<CompilationTier> {
+        if !self.enabled {
+            return None;
+        }
+
+        // Check if promotion is needed
+        let target_tier = self.check_promotion(func_id)?;
+
+        // Attempt compilation at the target tier
+        let code_ptr = self.compile_code_object(func_id, target_tier, code)?;
+
+        // Verify compilation succeeded
+        if !code_ptr.is_null() {
+            Some(target_tier)
+        } else {
+            None
+        }
+    }
+
+    /// Record a function call and check for promotion
+    /// This is the main entry point for the interpreter to use
+    pub fn on_function_call(
+        &mut self,
+        func_id: FunctionId,
+        code: &CodeObject,
+    ) -> Option<*const u8> {
+        if !self.enabled {
+            return None;
+        }
+
+        // Get or create profile
+        let profile = self.get_profile(func_id, code.code.len(), 0);
+        
+        // Record the call
+        profile.record_call();
+
+        // Check if we should promote
+        if let Some(target_tier) = self.check_promotion(func_id) {
+            // Try to compile
+            return self.compile_code_object(func_id, target_tier, code);
+        }
+
+        // Return existing compiled code if available
+        self.compiled_code
+            .get(&func_id)
+            .map(|c| c.code_ptr)
+    }
+
+    /// Get compiled code pointer if available
+    pub fn get_code_ptr(&self, func_id: FunctionId) -> Option<*const u8> {
+        self.compiled_code.get(&func_id).map(|c| c.code_ptr)
+    }
+
     /// Check if JIT is enabled
     pub fn is_enabled(&self) -> bool {
         self.enabled
@@ -370,5 +429,88 @@ mod tests {
 
         // Default tier is interpreter
         assert_eq!(jit.get_tier(func_id), CompilationTier::Interpreter);
+    }
+
+    #[test]
+    fn test_on_function_call() {
+        use dx_py_bytecode::{CodeFlags, Constant, DpbOpcode};
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(100);
+
+        // Create a simple code object
+        let code = dx_py_bytecode::CodeObject {
+            name: "test".to_string(),
+            qualname: "test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Call function 99 times - should not compile yet
+        for _ in 0..99 {
+            let result = jit.on_function_call(func_id, &code);
+            assert!(result.is_none(), "Should not compile before 100 calls");
+        }
+
+        // 100th call should trigger compilation
+        let result = jit.on_function_call(func_id, &code);
+        assert!(result.is_some(), "Should compile at 100 calls");
+        assert_eq!(jit.get_tier(func_id), CompilationTier::BaselineJit);
+    }
+
+    #[test]
+    fn test_check_and_promote() {
+        use dx_py_bytecode::{CodeFlags, Constant, DpbOpcode};
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(101);
+
+        let code = dx_py_bytecode::CodeObject {
+            name: "test".to_string(),
+            qualname: "test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record 100 calls manually
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+
+        // Check and promote should succeed
+        let result = jit.check_and_promote(func_id, &code);
+        assert_eq!(result, Some(CompilationTier::BaselineJit));
+        assert_eq!(jit.get_tier(func_id), CompilationTier::BaselineJit);
     }
 }
