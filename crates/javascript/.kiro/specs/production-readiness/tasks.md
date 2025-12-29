@@ -282,7 +282,7 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Ensure contexts can run in parallel without interference
     - _Requirements: 7.1_
   
-  - [ ] 13.4 Write property test for thread safety
+  - [-] 13.4 Write property test for thread safety
     - **Property 13: Thread Safety Under Concurrent Execution**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4**
   

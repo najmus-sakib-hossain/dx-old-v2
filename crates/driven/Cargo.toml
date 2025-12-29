@@ -56,7 +56,7 @@ toml = "0.8"
 
 # DX Ecosystem Integration
 dx-serializer = { path = "../serializer" }
-dx-markdown = { path = "../markdown" }
+dx_markdown = { path = "../markdown", package = "dx-markdown" }
 
 # DCP Integration
 dcp = { path = "../dcp" }

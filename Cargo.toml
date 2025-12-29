@@ -213,6 +213,7 @@ dx-www-debug = { path = "crates/www/debug" }
 dx-www-error = { path = "crates/www/error" }
 dx-i18n = { path = "crates/i18n" }
 dx-serializer = { path = "crates/serializer" }
+dx-markdown = { path = "crates/markdown" }
 
 # =========================================================================
 # DX WWW
