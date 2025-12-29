@@ -240,7 +240,7 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Implement open() integration
     - _Requirements: 4.5_
 
-  - [-] 7.10 Implement collections module
+  - [x] 7.10 Implement collections module
     - Implement OrderedDict, defaultdict, Counter
     - Implement deque with maxlen support
     - Implement namedtuple, ChainMap

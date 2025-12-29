@@ -215,7 +215,7 @@ impl ConfigValidator {
     }
 
     /// Validate a path exists
-    pub fn validate_path_exists(&mut self, field: &str, path: &PathBuf) {
+    pub fn validate_path_exists(&mut self, field: &str, path: &Path) {
         if !path.exists() {
             self.errors.push(
                 ValidationError::new(field, format!("Path does not exist: {}", path.display()))
@@ -226,7 +226,7 @@ impl ConfigValidator {
     }
 
     /// Validate a path is a directory
-    pub fn validate_is_directory(&mut self, field: &str, path: &PathBuf) {
+    pub fn validate_is_directory(&mut self, field: &str, path: &Path) {
         if path.exists() && !path.is_dir() {
             self.errors.push(
                 ValidationError::new(field, format!("Path is not a directory: {}", path.display()))

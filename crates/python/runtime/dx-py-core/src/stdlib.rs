@@ -1879,4 +1879,194 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
             
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
+                items.push(item);
+                
+                // Enforce maxlen
+                if let PyValue::Int(max) = maxlen {
+                    while items.len() > max as usize {
+                        items.remove(0);
+                    }
+                }
+                
+                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+            }
+            
+            Ok(PyValue::None)
+        }),
         
+        // deque.appendleft - add to left end
+        PyBuiltinFunction::new("deque_appendleft", |args| {
+            if args.len() < 2 {
+                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+            }
+            
+            let deque = match &args[0] {
+                PyValue::Dict(d) => d,
+                _ => return Err(RuntimeError::type_error("deque", args[0].type_name())),
+            };
+            
+            let item = args[1].clone();
+            
+            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+                .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
+            let maxlen = deque.getitem(&PyKey::Str(Arc::from("maxlen")))
+                .map_err(|_| RuntimeError::attribute_error("deque", "maxlen"))?;
+            
+            if let PyValue::List(l) = data {
+                let mut items = l.to_vec();
+                items.insert(0, item);
+                
+                // Enforce maxlen
+                if let PyValue::Int(max) = maxlen {
+                    while items.len() > max as usize {
+                        items.pop();
+                    }
+                }
+                
+                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+            }
+            
+            Ok(PyValue::None)
+        }),
+        
+        // deque.pop - remove and return from right end
+        PyBuiltinFunction::new("deque_pop", |args| {
+            let deque = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("deque", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+                .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
+            
+            if let PyValue::List(l) = data {
+                let mut items = l.to_vec();
+                if items.is_empty() {
+                    return Err(RuntimeError::index_error("pop from an empty deque"));
+                }
+                let item = items.pop().unwrap();
+                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+                Ok(item)
+            } else {
+                Err(RuntimeError::internal_error("Invalid deque data"))
+            }
+        }),
+        
+        // deque.popleft - remove and return from left end
+        PyBuiltinFunction::new("deque_popleft", |args| {
+            let deque = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("deque", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+                .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
+            
+            if let PyValue::List(l) = data {
+                let mut items = l.to_vec();
+                if items.is_empty() {
+                    return Err(RuntimeError::index_error("pop from an empty deque"));
+                }
+                let item = items.remove(0);
+                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+                Ok(item)
+            } else {
+                Err(RuntimeError::internal_error("Invalid deque data"))
+            }
+        }),
+        
+        // namedtuple - factory function for creating tuple subclasses
+        PyBuiltinFunction::new("namedtuple", |args| {
+            let typename = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let field_names: Vec<String> = match args.get(1) {
+                Some(PyValue::List(l)) => {
+                    l.to_vec().into_iter().filter_map(|v| {
+                        if let PyValue::Str(s) = v {
+                            Some(s.to_string())
+                        } else {
+                            None
+                        }
+                    }).collect()
+                }
+                Some(PyValue::Tuple(t)) => {
+                    t.to_vec().into_iter().filter_map(|v| {
+                        if let PyValue::Str(s) = v {
+                            Some(s.to_string())
+                        } else {
+                            None
+                        }
+                    }).collect()
+                }
+                Some(PyValue::Str(s)) => {
+                    // Split by comma or whitespace
+                    s.split(|c: char| c == ',' || c.is_whitespace())
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.trim().to_string())
+                        .collect()
+                }
+                _ => return Err(RuntimeError::type_error("sequence of field names", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            // Return a "type" dict that can be used to create instances
+            let type_dict = PyDict::new();
+            type_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("namedtuple_type")));
+            type_dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from(typename)));
+            type_dict.setitem(PyKey::Str(Arc::from("_fields")), PyValue::Tuple(Arc::new(PyTuple::from_values(
+                field_names.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+            ))));
+            
+            Ok(PyValue::Dict(Arc::new(type_dict)))
+        }),
+        
+        // ChainMap - dict-like class for creating a single view of multiple mappings
+        PyBuiltinFunction::new("ChainMap", |args| {
+            let maps: Vec<PyValue> = args.iter().cloned().collect();
+            
+            let dict = PyDict::new();
+            dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("ChainMap")));
+            dict.setitem(PyKey::Str(Arc::from("maps")), PyValue::List(Arc::new(PyList::from_values(
+                if maps.is_empty() {
+                    vec![PyValue::Dict(Arc::new(PyDict::new()))]
+                } else {
+                    maps
+                }
+            ))));
+            
+            Ok(PyValue::Dict(Arc::new(dict)))
+        }),
+        
+        // ChainMap.new_child - create new ChainMap with new map followed by all previous maps
+        PyBuiltinFunction::new("ChainMap_new_child", |args| {
+            let chainmap = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("ChainMap", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let new_map = match args.get(1) {
+                Some(PyValue::Dict(d)) => PyValue::Dict(Arc::clone(d)),
+                Some(PyValue::None) | None => PyValue::Dict(Arc::new(PyDict::new())),
+                Some(v) => return Err(RuntimeError::type_error("dict or None", v.type_name())),
+            };
+            
+            let maps = chainmap.getitem(&PyKey::Str(Arc::from("maps")))
+                .map_err(|_| RuntimeError::attribute_error("ChainMap", "maps"))?;
+            
+            if let PyValue::List(l) = maps {
+                let mut new_maps = vec![new_map];
+                new_maps.extend(l.to_vec());
+                
+                let new_chainmap = PyDict::new();
+                new_chainmap.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("ChainMap")));
+                new_chainmap.setitem(PyKey::Str(Arc::from("maps")), PyValue::List(Arc::new(PyList::from_values(new_maps))));
+                
+                Ok(PyValue::Dict(Arc::new(new_chainmap)))
+            } else {
+                Err(RuntimeError::internal_error("Invalid ChainMap maps"))
+            }
+        }),
+    ]
+}
