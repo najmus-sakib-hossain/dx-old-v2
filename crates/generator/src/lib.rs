@@ -78,6 +78,7 @@ pub mod scanner;
 pub mod session;
 pub mod template;
 pub mod token;
+pub mod watch;
 
 // Re-exports for convenience
 pub use binary::{BinaryTemplate, DXT_MAGIC, DxtHeader};

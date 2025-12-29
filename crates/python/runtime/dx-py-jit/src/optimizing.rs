@@ -287,7 +287,7 @@ impl OptimizingCompiler {
         // Build the function with type specialization
         let deopt_points = {
             let mut builder = FunctionBuilder::new(&mut ctx.func, &mut self.builder_ctx);
-            let result = self.translate_optimized(&mut builder, code, profile);
+            let result = Self::translate_optimized_impl(&mut builder, code, profile);
             if result.is_ok() {
                 builder.finalize();
             }
@@ -332,9 +332,8 @@ impl OptimizingCompiler {
         Ok(compiled)
     }
 
-    /// Translate a function with type specialization
-    fn translate_optimized(
-        &self,
+    /// Translate a function with type specialization (static method to avoid borrow issues)
+    fn translate_optimized_impl(
         builder: &mut FunctionBuilder,
         code: &CodeObject,
         profile: &FunctionProfile,
@@ -403,7 +402,7 @@ impl OptimizingCompiler {
                 .map(|f| Specialization::from_feedback(f))
                 .unwrap_or(Specialization::Generic);
 
-            self.translate_instruction_optimized(
+            Self::translate_instruction_optimized_impl(
                 builder,
                 &mut state,
                 opcode,
@@ -434,9 +433,8 @@ impl OptimizingCompiler {
         }
     }
 
-    /// Translate a single instruction with type specialization
-    fn translate_instruction_optimized(
-        &self,
+    /// Translate a single instruction with type specialization (static method)
+    fn translate_instruction_optimized_impl(
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         opcode: DpbOpcode,
@@ -841,8 +839,8 @@ impl OptimizingCompiler {
         builder: &mut FunctionBuilder,
         state: &mut OptimizingTranslationState,
         specialization: &Specialization,
-        int_cc: cranelift_codegen::ir::condcodes::IntCC,
-        float_cc: cranelift_codegen::ir::condcodes::FloatCC,
+        int_cc: IntCC,
+        float_cc: FloatCC,
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
@@ -879,7 +877,7 @@ impl OptimizingCompiler {
         builder: &mut FunctionBuilder,
         a: Value,
         b: Value,
-        cc: cranelift_codegen::ir::condcodes::IntCC,
+        cc: IntCC,
     ) -> Value {
         let cmp = builder.ins().icmp(cc, a, b);
         builder.ins().uextend(types::I64, cmp)
@@ -891,7 +889,7 @@ impl OptimizingCompiler {
         builder: &mut FunctionBuilder,
         a: Value,
         b: Value,
-        cc: cranelift_codegen::ir::condcodes::FloatCC,
+        cc: FloatCC,
     ) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
@@ -907,8 +905,8 @@ impl OptimizingCompiler {
         a: Value,
         b: Value,
         types: &[PyType],
-        int_cc: cranelift_codegen::ir::condcodes::IntCC,
-        float_cc: cranelift_codegen::ir::condcodes::FloatCC,
+        int_cc: IntCC,
+        float_cc: FloatCC,
     ) -> Value {
         let has_int = types.iter().any(|t| matches!(t, PyType::Int | PyType::Bool));
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
@@ -1346,7 +1344,7 @@ impl OptimizingCompiler {
                 let bits = f.to_bits() as i64;
                 builder.ins().iconst(types::I64, bits)
             }
-            Constant::Str(_) => {
+            Constant::String(_) => {
                 // String constants need runtime support
                 builder.ins().iconst(types::I64, 0) // Placeholder
             }
@@ -1360,6 +1358,12 @@ impl OptimizingCompiler {
                 builder.ins().iconst(types::I64, 0) // Placeholder
             }
             Constant::FrozenSet(_) => {
+                builder.ins().iconst(types::I64, 0) // Placeholder
+            }
+            Constant::Complex(_, _) => {
+                builder.ins().iconst(types::I64, 0) // Placeholder
+            }
+            Constant::Ellipsis => {
                 builder.ins().iconst(types::I64, 0) // Placeholder
             }
         }

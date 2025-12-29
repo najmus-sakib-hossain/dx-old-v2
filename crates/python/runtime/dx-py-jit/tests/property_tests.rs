@@ -801,6 +801,243 @@ proptest! {
             "Should not attempt to recompile failed function"
         );
     }
+
+    /// Property 5: JIT Semantic Preservation - Type Specialization
+    /// For any type feedback state (monomorphic, polymorphic), the optimizing compiler
+    /// should produce correct specialization decisions
+    /// Validates: Requirements 2.6, 3.2
+    #[test]
+    fn prop_type_specialization_correctness(
+        type1 in 1u8..10,
+        type2 in 1u8..10,
+        type3 in 1u8..10
+    ) {
+        use dx_py_jit::optimizing::Specialization;
+
+        // Test monomorphic specialization
+        let feedback_mono = TypeFeedback::new();
+        let py_type = PyType::from_u8(type1);
+        feedback_mono.record(py_type);
+
+        let spec_mono = Specialization::from_feedback(&feedback_mono);
+
+        // Monomorphic int/bool should specialize to int
+        if matches!(py_type, PyType::Int | PyType::Bool) {
+            prop_assert!(
+                spec_mono.is_int_specialized(),
+                "Int/Bool should produce IntSpecialized, got {:?}",
+                spec_mono
+            );
+        }
+
+        // Monomorphic float should specialize to float
+        if matches!(py_type, PyType::Float) {
+            prop_assert!(
+                spec_mono.is_float_specialized(),
+                "Float should produce FloatSpecialized, got {:?}",
+                spec_mono
+            );
+        }
+
+        // Monomorphic string should specialize to string
+        if matches!(py_type, PyType::Str) {
+            prop_assert!(
+                spec_mono.is_string_specialized(),
+                "Str should produce StringSpecialized, got {:?}",
+                spec_mono
+            );
+        }
+
+        // Test polymorphic specialization
+        prop_assume!(type1 != type2 && type2 != type3 && type1 != type3);
+
+        let feedback_poly = TypeFeedback::new();
+        feedback_poly.record(PyType::from_u8(type1));
+        feedback_poly.record(PyType::from_u8(type2));
+        feedback_poly.record(PyType::from_u8(type3));
+
+        let spec_poly = Specialization::from_feedback(&feedback_poly);
+
+        // Polymorphic should produce InlineCache
+        prop_assert!(
+            matches!(spec_poly, Specialization::InlineCache { .. }),
+            "Polymorphic types should produce InlineCache, got {:?}",
+            spec_poly
+        );
+    }
+
+    /// Property 5: JIT Semantic Preservation - Optimizing Compiler Arithmetic
+    /// For any two integers, the optimizing compiler should compile type-specialized
+    /// arithmetic operations correctly
+    /// Validates: Requirements 2.6, 3.2
+    #[test]
+    fn prop_optimizing_jit_arithmetic_compiles(a in -1000i64..1000, b in -1000i64..1000) {
+        use dx_py_jit::optimizing::OptimizingCompiler;
+
+        // Create bytecode for: return a + b
+        let code = CodeObject {
+            name: "opt_add_test".to_string(),
+            qualname: "opt_add_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (a)
+                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (b)
+                DpbOpcode::BinaryAdd as u8,        // BINARY_ADD
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Int(a), Constant::Int(b)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let mut compiler = OptimizingCompiler::new().unwrap();
+        let func_id = FunctionId(
+            ((a.wrapping_add(1000)) as u64).wrapping_mul(10000)
+                .wrapping_add((b.wrapping_add(1000)) as u64)
+                .wrapping_add(400000000)
+        );
+
+        // Create a profile with type feedback for integers
+        let profile = FunctionProfile::new(code.code.len(), 0);
+        // Record int type at the BinaryAdd location (offset 6)
+        profile.record_type(6, PyType::Int);
+
+        // Compilation should succeed
+        let result = compiler.compile_optimized(func_id, &code, &profile);
+        prop_assert!(
+            result.is_ok(),
+            "Optimizing addition compilation failed for {} + {}",
+            a, b
+        );
+    }
+
+    /// Property 5: JIT Semantic Preservation - Optimizing Compiler Comparisons
+    /// For any two integers, the optimizing compiler should compile type-specialized
+    /// comparison operations correctly
+    /// Validates: Requirements 2.6, 3.2
+    #[test]
+    fn prop_optimizing_jit_comparison_compiles(a in -1000i64..1000, b in -1000i64..1000) {
+        use dx_py_jit::optimizing::OptimizingCompiler;
+
+        // Test all comparison operations
+        let comparisons = [
+            DpbOpcode::CompareLt,
+            DpbOpcode::CompareLe,
+            DpbOpcode::CompareEq,
+            DpbOpcode::CompareNe,
+            DpbOpcode::CompareGt,
+            DpbOpcode::CompareGe,
+        ];
+
+        for (idx, cmp_op) in comparisons.iter().enumerate() {
+            let code = CodeObject {
+                name: "opt_cmp_test".to_string(),
+                qualname: "opt_cmp_test".to_string(),
+                filename: "<test>".to_string(),
+                firstlineno: 1,
+                argcount: 0,
+                posonlyargcount: 0,
+                kwonlyargcount: 0,
+                nlocals: 0,
+                stacksize: 2,
+                flags: CodeFlags::OPTIMIZED,
+                code: vec![
+                    DpbOpcode::LoadConst as u8, 0, 0,
+                    DpbOpcode::LoadConst as u8, 1, 0,
+                    *cmp_op as u8,
+                    DpbOpcode::Return as u8,
+                ],
+                constants: vec![Constant::Int(a), Constant::Int(b)],
+                names: vec![],
+                varnames: vec![],
+                freevars: vec![],
+                cellvars: vec![],
+            };
+
+            let mut compiler = OptimizingCompiler::new().unwrap();
+            let func_id = FunctionId(
+                ((a.wrapping_add(1000)) as u64).wrapping_mul(10000)
+                    .wrapping_add((b.wrapping_add(1000)) as u64)
+                    .wrapping_add(500000000)
+                    .wrapping_add(idx as u64 * 100000000)
+            );
+
+            // Create a profile with type feedback for integers
+            let profile = FunctionProfile::new(code.code.len(), 0);
+            // Record int type at the comparison location (offset 6)
+            profile.record_type(6, PyType::Int);
+
+            let result = compiler.compile_optimized(func_id, &code, &profile);
+            prop_assert!(
+                result.is_ok(),
+                "Optimizing comparison {:?} compilation failed for {} vs {}",
+                cmp_op, a, b
+            );
+        }
+    }
+
+    /// Property 5: JIT Semantic Preservation - Float Specialization
+    /// For any two floats, the optimizing compiler should compile float-specialized
+    /// arithmetic operations correctly
+    /// Validates: Requirements 2.6, 3.2
+    #[test]
+    fn prop_optimizing_jit_float_arithmetic_compiles(
+        a in -1000.0f64..1000.0,
+        b in -1000.0f64..1000.0
+    ) {
+        use dx_py_jit::optimizing::OptimizingCompiler;
+
+        // Create bytecode for: return a + b (floats)
+        let code = CodeObject {
+            name: "opt_float_add_test".to_string(),
+            qualname: "opt_float_add_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (a)
+                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (b)
+                DpbOpcode::BinaryAdd as u8,        // BINARY_ADD
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Float(a), Constant::Float(b)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let mut compiler = OptimizingCompiler::new().unwrap();
+        let func_id = FunctionId(
+            (a.to_bits() % 10000).wrapping_add(b.to_bits() % 10000).wrapping_add(600000000)
+        );
+
+        // Create a profile with type feedback for floats
+        let profile = FunctionProfile::new(code.code.len(), 0);
+        // Record float type at the BinaryAdd location (offset 6)
+        profile.record_type(6, PyType::Float);
+
+        let result = compiler.compile_optimized(func_id, &code, &profile);
+        prop_assert!(
+            result.is_ok(),
+            "Optimizing float addition compilation failed for {} + {}",
+            a, b
+        );
+    }
 }
 
 #[cfg(test)]

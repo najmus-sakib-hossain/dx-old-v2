@@ -398,3 +398,253 @@ mod tests {
         assert_eq!(outputs[0].path.to_str().unwrap(), "src/counter.rs");
     }
 }
+
+
+// ============================================================================
+// Property-Based Tests for Fusion Bundles
+// ============================================================================
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use crate::binary::BinaryTemplate;
+    use proptest::prelude::*;
+
+    // ========================================================================
+    // Feature: dx-generator-production
+    // Property 5: Scaffold Bundle Completeness
+    // Validates: Requirements 7.1, 7.2, 7.3
+    // ========================================================================
+
+    /// Create a test template with the given name
+    fn make_test_template(name: &str) -> BinaryTemplate {
+        BinaryTemplate::builder(name).build()
+    }
+
+    /// Strategy for generating valid file names
+    fn file_name_strategy() -> impl Strategy<Value = String> {
+        "[a-z][a-z0-9_]{0,10}".prop_map(|s| s.to_string())
+    }
+
+    /// Strategy for generating path patterns
+    fn path_pattern_strategy() -> impl Strategy<Value = String> {
+        (
+            prop::sample::select(vec!["src", "tests", "docs", "lib"]),
+            file_name_strategy(),
+            prop::sample::select(vec![".rs", ".ts", ".md", ".json"]),
+        )
+            .prop_map(|(dir, name, ext)| format!("{}/{{name}}{}", dir, ext))
+    }
+
+    /// Strategy for generating bundle configurations
+    fn bundle_config_strategy() -> impl Strategy<Value = (String, Vec<(String, String, bool)>)> {
+        (
+            file_name_strategy(),
+            proptest::collection::vec(
+                (
+                    file_name_strategy(),
+                    path_pattern_strategy(),
+                    any::<bool>(),
+                ),
+                1..5,
+            ),
+        )
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 5.1: Bundle generates exactly the expected number of files
+        /// For any bundle definition and valid parameters, executing the scaffold
+        /// SHALL create exactly the files specified (accounting for conditionals).
+        #[test]
+        fn prop_bundle_generates_expected_files(
+            (bundle_name, templates) in bundle_config_strategy(),
+            name_value in file_name_strategy()
+        ) {
+            // Build bundle
+            let mut bundle = FusionBundle::new(&bundle_name);
+            let mut expected_count = 0;
+
+            for (tpl_name, path_pattern, is_conditional) in &templates {
+                let fusion_tpl = if *is_conditional {
+                    FusionTemplate::new(
+                        tpl_name.clone(),
+                        path_pattern.clone(),
+                        make_test_template(tpl_name),
+                    ).when("include_optional")
+                } else {
+                    FusionTemplate::new(
+                        tpl_name.clone(),
+                        path_pattern.clone(),
+                        make_test_template(tpl_name),
+                    )
+                };
+                bundle = bundle.add(fusion_tpl);
+
+                // Count non-conditional templates (conditional ones won't be generated
+                // since we don't set include_optional)
+                if !is_conditional {
+                    expected_count += 1;
+                }
+            }
+
+            // Generate with params (without include_optional)
+            let params = Parameters::new().set("name", name_value.as_str());
+            let outputs = bundle.generate(&params);
+
+            prop_assert!(outputs.is_ok(), "Generation failed: {:?}", outputs.err());
+            let outputs = outputs.unwrap();
+
+            prop_assert_eq!(
+                outputs.len(),
+                expected_count,
+                "Expected {} files, got {}",
+                expected_count,
+                outputs.len()
+            );
+        }
+
+        /// Property 5.2: Path placeholders are resolved correctly
+        /// For any bundle with path placeholders, the generated file paths
+        /// SHALL have all placeholders replaced with parameter values.
+        #[test]
+        fn prop_path_placeholders_resolved(
+            name_value in file_name_strategy()
+        ) {
+            let bundle = FusionBundle::new("test")
+                .add(FusionTemplate::new(
+                    "main",
+                    "src/{name}.rs",
+                    make_test_template("main"),
+                ))
+                .add(FusionTemplate::new(
+                    "test",
+                    "tests/{name}_test.rs",
+                    make_test_template("test"),
+                ));
+
+            let params = Parameters::new().set("name", name_value.as_str());
+            let outputs = bundle.generate(&params).unwrap();
+
+            for output in &outputs {
+                let path_str = output.path.to_string_lossy();
+
+                // No unresolved placeholders
+                prop_assert!(
+                    !path_str.contains("{name}"),
+                    "Path '{}' contains unresolved placeholder",
+                    path_str
+                );
+
+                // Path contains the resolved value
+                prop_assert!(
+                    path_str.contains(&name_value),
+                    "Path '{}' should contain '{}'",
+                    path_str,
+                    name_value
+                );
+            }
+        }
+
+        /// Property 5.3: Conditional files are included/excluded correctly
+        /// For any bundle with conditional files, the files SHALL be
+        /// included only when the condition parameter is truthy.
+        #[test]
+        fn prop_conditional_files_correct(
+            name_value in file_name_strategy(),
+            include_optional in any::<bool>()
+        ) {
+            let bundle = FusionBundle::new("test")
+                .add(FusionTemplate::new(
+                    "main",
+                    "src/{name}.rs",
+                    make_test_template("main"),
+                ))
+                .add(FusionTemplate::new(
+                    "optional",
+                    "optional/{name}.rs",
+                    make_test_template("optional"),
+                ).when("include_optional"));
+
+            let params = Parameters::new()
+                .set("name", name_value.as_str())
+                .set("include_optional", include_optional);
+
+            let outputs = bundle.generate(&params).unwrap();
+
+            let expected_count = if include_optional { 2 } else { 1 };
+            prop_assert_eq!(
+                outputs.len(),
+                expected_count,
+                "Expected {} files when include_optional={}, got {}",
+                expected_count,
+                include_optional,
+                outputs.len()
+            );
+
+            // Check that optional file is present/absent as expected
+            let has_optional = outputs.iter().any(|o| {
+                o.path.to_string_lossy().contains("optional")
+            });
+            prop_assert_eq!(
+                has_optional,
+                include_optional,
+                "Optional file presence mismatch"
+            );
+        }
+
+        /// Property 5.4: Bundle output paths are unique
+        /// For any bundle, all generated file paths SHALL be unique.
+        #[test]
+        fn prop_output_paths_unique(
+            (bundle_name, templates) in bundle_config_strategy(),
+            name_value in file_name_strategy()
+        ) {
+            // Build bundle with unique path patterns
+            let mut bundle = FusionBundle::new(&bundle_name);
+            let mut seen_patterns = std::collections::HashSet::new();
+
+            for (i, (tpl_name, _, _)) in templates.iter().enumerate() {
+                // Use index to ensure unique paths
+                let path_pattern = format!("src/{{}}/file_{}.rs", i);
+                let fusion_tpl = FusionTemplate::new(
+                    tpl_name.clone(),
+                    path_pattern.replace("{}", "{name}"),
+                    make_test_template(tpl_name),
+                );
+                bundle = bundle.add(fusion_tpl);
+            }
+
+            let params = Parameters::new().set("name", name_value.as_str());
+            let outputs = bundle.generate(&params).unwrap();
+
+            // Check all paths are unique
+            let mut paths = std::collections::HashSet::new();
+            for output in &outputs {
+                let path_str = output.path.to_string_lossy().to_string();
+                prop_assert!(
+                    paths.insert(path_str.clone()),
+                    "Duplicate path: {}",
+                    path_str
+                );
+            }
+        }
+
+        /// Property 5.5: Empty bundle generates no files
+        /// An empty bundle SHALL generate zero files.
+        #[test]
+        fn prop_empty_bundle_no_files(
+            name_value in file_name_strategy()
+        ) {
+            let bundle = FusionBundle::new("empty");
+            let params = Parameters::new().set("name", name_value.as_str());
+            let outputs = bundle.generate(&params).unwrap();
+
+            prop_assert!(
+                outputs.is_empty(),
+                "Empty bundle should generate no files"
+            );
+        }
+    }
+}

@@ -140,13 +140,13 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - Store feedback in FunctionProfile
     - _Requirements: 3.2, 3.3_
 
-  - [-] 5.2 Implement type-specialized code generation
+  - [x] 5.2 Implement type-specialized code generation
     - Generate specialized int arithmetic (no type checks)
     - Generate specialized float arithmetic
     - Generate specialized string operations
     - _Requirements: 3.2_
 
-  - [ ] 5.3 Write property test for type specialization
+  - [-] 5.3 Write property test for type specialization
     - **Property 5: JIT Semantic Preservation** - specialized code is correct
     - **Validates: Requirements 2.6, 3.2**
 

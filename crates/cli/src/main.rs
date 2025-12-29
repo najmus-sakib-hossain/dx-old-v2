@@ -20,6 +20,7 @@ use commands::{
     dxm::DxmCommands,
     font::FontCommands,
     forge::ForgeCommands,
+    gen::GenCommands,
     icon::IconCommands,
     media::MediaCommands,
     tools::ToolsCommands
@@ -75,6 +76,10 @@ enum Commands {
     /// Media commands (search, download, providers, tools, process, scrape)
     #[command(subcommand)]
     Media(MediaCommands),
+
+    /// Generator commands (run, list, compile, scaffold, watch, stats, registry)
+    #[command(subcommand)]
+    Gen(GenCommands),
 
     /// Create a new DX project
     New {
@@ -148,6 +153,7 @@ async fn main() -> Result<()> {
         Commands::Icon(cmd) => cmd.execute().await,
         Commands::Font(cmd) => cmd.execute().await,
         Commands::Media(cmd) => cmd.execute().await,
+        Commands::Gen(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

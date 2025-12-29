@@ -1897,6 +1897,7 @@ dependencies = [
  "dirs",
  "dx-font",
  "dx-forge",
+ "dx-generator",
  "dx-icon",
  "dx-markdown",
  "dx-media",

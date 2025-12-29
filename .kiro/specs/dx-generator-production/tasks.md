@@ -72,63 +72,63 @@ This implementation plan transforms dx-generator from prototype to production-re
 - [x] 5. Checkpoint - Registry and Metrics Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 6. Implement CLI Integration
-  - [ ] 6.1 Create `crates/cli/src/commands/gen.rs` module
+- [x] 6. Implement CLI Integration
+  - [x] 6.1 Create `crates/cli/src/commands/gen.rs` module
     - Implement `GenCommands` enum with all subcommands
     - Add `dx gen run` command implementation
     - Add `dx gen list` command implementation
     - Add `dx gen init` command implementation
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6_
 
-  - [ ] 6.2 Add `dx gen compile` command
+  - [x] 6.2 Add `dx gen compile` command
     - Implement template compilation from .hbs to .dxt
     - Add syntax error reporting with line/column
     - Add validation-only mode (--check)
     - _Requirements: 9.1, 9.2, 9.3, 9.5_
 
-  - [ ] 6.3 Write property test for Compilation Round-Trip
+  - [x] 6.3 Write property test for Compilation Round-Trip
     - **Property 1: Template Compilation Round-Trip**
     - **Validates: Requirements 9.1, 9.4**
 
-  - [ ] 6.4 Add `dx gen scaffold` command
+  - [x] 6.4 Add `dx gen scaffold` command
     - Implement multi-file bundle generation
     - Add conditional file inclusion
     - Add path placeholder resolution
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-  - [ ] 6.5 Write property test for Scaffold Completeness
+  - [x] 6.5 Write property test for Scaffold Completeness
     - **Property 5: Scaffold Bundle Completeness**
     - **Validates: Requirements 7.1, 7.2, 7.3**
 
-  - [ ] 6.6 Add `dx gen watch` command
+  - [x] 6.6 Add `dx gen watch` command
     - Implement file system watcher
     - Add debouncing logic
     - Add hook configuration from dx.toml
     - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6_
 
-  - [ ] 6.7 Write property test for Debounce Behavior
+  - [x] 6.7 Write property test for Debounce Behavior
     - **Property 10: Watch Mode Debounce Behavior**
     - **Validates: Requirements 6.5**
 
-  - [ ] 6.8 Add `dx gen stats` command
+  - [x] 6.8 Add `dx gen stats` command
     - Display generation metrics
     - Show token savings estimates
     - Add reset option
     - _Requirements: 10.3_
 
-  - [ ] 6.9 Add `dx gen registry` subcommands
+  - [x] 6.9 Add `dx gen registry` subcommands
     - Implement `search` command
     - Implement `install` command
     - Implement `publish` command
     - _Requirements: 5.1, 5.2, 5.3_
 
-  - [ ] 6.10 Register gen commands in CLI main.rs
+  - [x] 6.10 Register gen commands in CLI main.rs
     - Add `GenCommands` to main command enum
     - Add dx-generator dependency to Cargo.toml
     - Wire up command execution
     - _Requirements: 1.1_
 
-- [ ] 7. Checkpoint - CLI Integration Tests Pass
+- [x] 7. Checkpoint - CLI Integration Tests Pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Implement Protected Region Preservation
