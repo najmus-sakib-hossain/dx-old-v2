@@ -1,8 +1,10 @@
 //! Tiered JIT compiler implementation
 
+use crate::baseline::BaselineCompiler;
 use crate::profile::{FunctionProfile, PyType};
 use crate::tier::CompilationTier;
 use dashmap::DashMap;
+use dx_py_bytecode::CodeObject;
 use std::sync::Arc;
 
 /// Unique identifier for a function
@@ -54,6 +56,8 @@ pub struct TieredJit {
     profiles: DashMap<FunctionId, Arc<FunctionProfile>>,
     /// Compiled code cache
     compiled_code: DashMap<FunctionId, Arc<CompiledFunction>>,
+    /// Baseline compiler
+    baseline_compiler: Option<BaselineCompiler>,
     /// JIT compilation enabled
     enabled: bool,
     /// Maximum deoptimizations before giving up on optimization
@@ -63,9 +67,11 @@ pub struct TieredJit {
 impl TieredJit {
     /// Create a new tiered JIT compiler
     pub fn new() -> Self {
+        let baseline = BaselineCompiler::new().ok();
         Self {
             profiles: DashMap::new(),
             compiled_code: DashMap::new(),
+            baseline_compiler: baseline,
             enabled: true,
             max_deopts: 10,
         }
@@ -73,9 +79,15 @@ impl TieredJit {
 
     /// Create a JIT with custom settings
     pub fn with_settings(enabled: bool, max_deopts: u32) -> Self {
+        let baseline = if enabled {
+            BaselineCompiler::new().ok()
+        } else {
+            None
+        };
         Self {
             profiles: DashMap::new(),
             compiled_code: DashMap::new(),
+            baseline_compiler: baseline,
             enabled,
             max_deopts,
         }
@@ -127,7 +139,7 @@ impl TieredJit {
 
     /// Compile a function at the specified tier
     pub fn compile(
-        &self,
+        &mut self,
         func_id: FunctionId,
         tier: CompilationTier,
         bytecode: &[u8],
@@ -149,6 +161,43 @@ impl TieredJit {
                 tier,
                 code_ptr: ptr,
                 code_size: 0, // Would be set by actual compilation
+                deopt_points: Vec::new(),
+            });
+            self.compiled_code.insert(func_id, compiled);
+        }
+
+        code_ptr
+    }
+
+    /// Compile a function with a CodeObject at the specified tier
+    pub fn compile_code_object(
+        &mut self,
+        func_id: FunctionId,
+        tier: CompilationTier,
+        code: &CodeObject,
+    ) -> Option<*const u8> {
+        if !self.enabled || tier == CompilationTier::Interpreter {
+            return None;
+        }
+
+        let code_ptr = match tier {
+            CompilationTier::BaselineJit => {
+                if let Some(ref mut compiler) = self.baseline_compiler {
+                    compiler.compile(func_id, code).ok()
+                } else {
+                    None
+                }
+            }
+            CompilationTier::OptimizingJit => self.compile_optimized(func_id, &code.code),
+            CompilationTier::AotOptimized => self.compile_aot(func_id, &code.code),
+            CompilationTier::Interpreter => return None,
+        };
+
+        if let Some(ptr) = code_ptr {
+            let compiled = Arc::new(CompiledFunction {
+                tier,
+                code_ptr: ptr,
+                code_size: 0,
                 deopt_points: Vec::new(),
             });
             self.compiled_code.insert(func_id, compiled);

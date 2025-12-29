@@ -19,6 +19,8 @@
 //! }
 //! ```
 
+// Development-phase allows - to be removed before 1.0.0 release
+// See production-readiness spec tasks 5.3 and 5.4
 #![allow(dead_code)]
 #![allow(unused_variables)]
 
@@ -63,7 +65,34 @@ pub use value::Value;
 
 use std::path::{Path, PathBuf};
 
-/// The main dx JavaScript/TypeScript runtime
+/// The main dx JavaScript/TypeScript runtime.
+///
+/// `DxRuntime` provides a high-performance execution environment for JavaScript
+/// and TypeScript code. It combines:
+/// - OXC parser for fast parsing
+/// - Cranelift JIT compiler for native code generation
+/// - Persistent code cache for fast cold starts
+/// - Arena-based memory management
+///
+/// # Example
+///
+/// ```no_run
+/// use dx_js_runtime::{DxRuntime, DxConfig};
+///
+/// // Create runtime with default configuration
+/// let mut runtime = DxRuntime::new().expect("Failed to create runtime");
+///
+/// // Run JavaScript code
+/// let result = runtime.run_sync("1 + 2", "eval.js").expect("Execution failed");
+/// println!("Result: {}", result);
+///
+/// // Or with custom configuration
+/// let config = DxConfig {
+///     max_heap_size_mb: 1024, // 1 GB heap
+///     ..Default::default()
+/// };
+/// let mut runtime = DxRuntime::with_config(config).expect("Failed to create runtime");
+/// ```
 pub struct DxRuntime {
     /// Compiler for TypeScript/JavaScript
     compiler: Compiler,
@@ -75,20 +104,49 @@ pub struct DxRuntime {
     config: DxConfig,
 }
 
-/// Runtime configuration
+/// Configuration options for the DX runtime.
+///
+/// Use this struct to customize runtime behavior including cache location,
+/// TypeScript type checking, worker threads, and memory limits.
+///
+/// # Example
+///
+/// ```
+/// use dx_js_runtime::DxConfig;
+/// use std::path::PathBuf;
+///
+/// let config = DxConfig {
+///     cache_dir: PathBuf::from(".my-cache"),
+///     type_check: false,  // Disable TypeScript type checking for faster startup
+///     max_heap_size_mb: 256,  // Limit heap to 256 MB
+///     ..Default::default()
+/// };
+/// ```
 #[derive(Clone, Debug)]
 pub struct DxConfig {
-    /// Directory for immortal cache
+    /// Directory for the persistent code cache.
+    /// Default: `.dx/cache`
     pub cache_dir: PathBuf,
-    /// Enable TypeScript type checking
+    
+    /// Enable TypeScript type checking during compilation.
+    /// Default: `true`
     pub type_check: bool,
-    /// Enable speculative execution
+    
+    /// Enable speculative execution optimizations.
+    /// Default: `false`
     pub speculation: bool,
-    /// Number of worker threads
+    
+    /// Number of worker threads for parallel operations.
+    /// Default: number of CPU cores
     pub workers: usize,
-    /// Arena size per worker (bytes)
+    
+    /// Arena size per worker in bytes.
+    /// Default: 256 MB
     pub arena_size: usize,
-    /// Maximum heap size in megabytes (default: 512 MB, range: 16 MB - 16 GB)
+    
+    /// Maximum heap size in megabytes.
+    /// Valid range: 16 MB to 16 GB.
+    /// Default: 512 MB
     pub max_heap_size_mb: usize,
 }
 
@@ -106,12 +164,54 @@ impl Default for DxConfig {
 }
 
 impl DxRuntime {
-    /// Create a new dx runtime with default configuration
+    /// Create a new dx runtime with default configuration.
+    ///
+    /// This is equivalent to calling `DxRuntime::with_config(DxConfig::default())`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - The cache directory cannot be created
+    /// - The compiler fails to initialize
+    /// - The runtime fails to initialize
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use dx_js_runtime::DxRuntime;
+    ///
+    /// let mut runtime = DxRuntime::new()?;
+    /// # Ok::<(), dx_js_runtime::DxError>(())
+    /// ```
     pub fn new() -> DxResult<Self> {
         Self::with_config(DxConfig::default())
     }
 
-    /// Create a new dx runtime with custom configuration
+    /// Create a new dx runtime with custom configuration.
+    ///
+    /// # Arguments
+    ///
+    /// * `config` - Configuration options for the runtime
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - The cache directory cannot be created
+    /// - The compiler fails to initialize
+    /// - The runtime fails to initialize
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use dx_js_runtime::{DxRuntime, DxConfig};
+    ///
+    /// let config = DxConfig {
+    ///     max_heap_size_mb: 1024,
+    ///     ..Default::default()
+    /// };
+    /// let mut runtime = DxRuntime::with_config(config)?;
+    /// # Ok::<(), dx_js_runtime::DxError>(())
+    /// ```
     pub fn with_config(config: DxConfig) -> DxResult<Self> {
         // Ensure cache directory exists
         std::fs::create_dir_all(&config.cache_dir)?;
@@ -138,7 +238,31 @@ impl DxRuntime {
         })
     }
 
-    /// Run a JavaScript/TypeScript file
+    /// Run a JavaScript/TypeScript file.
+    ///
+    /// Reads the file from disk and executes it. The file extension determines
+    /// whether TypeScript processing is applied.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the JavaScript or TypeScript file
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - The file cannot be read
+    /// - The code contains syntax errors
+    /// - A runtime error occurs during execution
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use dx_js_runtime::DxRuntime;
+    ///
+    /// let mut runtime = DxRuntime::new()?;
+    /// let result = runtime.run_file("app.js")?;
+    /// # Ok::<(), dx_js_runtime::DxError>(())
+    /// ```
     pub fn run_file(&mut self, path: impl AsRef<Path>) -> DxResult<Value> {
         let path = path.as_ref();
         let source = std::fs::read_to_string(path)?;
@@ -146,7 +270,31 @@ impl DxRuntime {
         self.run_sync(&source, &filename)
     }
 
-    /// Run JavaScript/TypeScript source code synchronously
+    /// Run JavaScript/TypeScript source code synchronously.
+    ///
+    /// Compiles and executes the provided source code. Results are cached
+    /// based on source hash for faster subsequent executions.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - JavaScript or TypeScript source code
+    /// * `filename` - Filename for error messages and source maps
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - The code contains syntax errors
+    /// - A runtime error occurs during execution
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use dx_js_runtime::DxRuntime;
+    ///
+    /// let mut runtime = DxRuntime::new()?;
+    /// let result = runtime.run_sync("console.log('Hello!')", "hello.js")?;
+    /// # Ok::<(), dx_js_runtime::DxError>(())
+    /// ```
     pub fn run_sync(&mut self, source: &str, filename: &str) -> DxResult<Value> {
         // Check immortal cache first
         let source_hash = self.cache.hash_source(source);
@@ -165,22 +313,41 @@ impl DxRuntime {
         self.runtime.execute(&module)
     }
 
-    /// Compile without executing (for benchmarking)
+    /// Compile source code without executing it.
+    ///
+    /// Useful for benchmarking compilation time or pre-compiling modules.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - JavaScript or TypeScript source code
+    /// * `filename` - Filename for error messages and source maps
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the code contains syntax errors.
     pub fn compile(&mut self, source: &str, filename: &str) -> DxResult<CompiledModule> {
         self.compiler.compile(source, filename)
     }
 
-    /// Get cache statistics
+    /// Get statistics about the code cache.
+    ///
+    /// Returns information about cache hits, misses, and storage usage.
     pub fn cache_stats(&self) -> CacheStats {
         self.cache.stats()
     }
 }
 
-/// Cache statistics
+/// Statistics about the persistent code cache.
+///
+/// These statistics help monitor cache effectiveness and storage usage.
 #[derive(Debug, Clone, Default)]
 pub struct CacheStats {
+    /// Number of cache hits (code found in cache)
     pub hits: u64,
+    /// Number of cache misses (code needed compilation)
     pub misses: u64,
+    /// Number of modules currently cached
     pub modules_cached: usize,
+    /// Total size of cached data in bytes
     pub total_size_bytes: u64,
 }

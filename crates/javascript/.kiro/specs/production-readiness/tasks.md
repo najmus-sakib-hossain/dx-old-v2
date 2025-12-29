@@ -101,13 +101,13 @@ This implementation plan transforms DX-JS from a well-architected prototype into
   - Verify OOM errors are thrown correctly
   - Ask the user if questions arise
 
-- [ ] 5. Phase 3: Versioning and Code Cleanup
-  - [ ] 5.1 Set up workspace version inheritance
+- [-] 5. Phase 3: Versioning and Code Cleanup
+  - [x] 5.1 Set up workspace version inheritance
     - Add `workspace.package.version = "0.2.0"` to root Cargo.toml
     - Update all crate Cargo.toml files to use `version.workspace = true`
     - _Requirements: 3.5_
   
-  - [ ] 5.2 Write property test for version format validity
+  - [x] 5.2 Write property test for version format validity
     - **Property 8: Version Format Validity**
     - **Validates: Requirements 3.1**
   
@@ -116,25 +116,28 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Fix or remove all dead code warnings
     - Add `#[allow(dead_code)]` only to specific items with justification
     - _Requirements: 3.7_
+    - **Note: Deferred until 1.0.0 release per requirement 3.7**
   
   - [ ] 5.4 Remove `#![allow(unused_variables)]` from library crates
     - Remove global allows
     - Fix all unused variable warnings (prefix with `_` or remove)
     - _Requirements: 3.7_
+    - **Note: Deferred until 1.0.0 release per requirement 3.7**
   
-  - [ ] 5.5 Add documentation to public APIs
+  - [x] 5.5 Add documentation to public APIs
     - Add `#[doc]` comments to all public structs, enums, and functions
     - Include examples in documentation where appropriate
     - Run `cargo doc` and fix any documentation warnings
     - _Requirements: 3.6_
 
-- [ ] 6. Checkpoint - Versioning Complete
+- [x] 6. Checkpoint - Versioning Complete
   - Ensure `cargo clippy --workspace -- -D warnings` passes
   - Verify all public APIs have documentation
   - Ask the user if questions arise
+  - **Note: Tasks 5.3 and 5.4 deferred until 1.0.0 per requirement 3.7**
 
-- [ ] 7. Phase 4: CI/CD Infrastructure
-  - [ ] 7.1 Create GitHub Actions CI workflow
+- [-] 7. Phase 4: CI/CD Infrastructure
+  - [-] 7.1 Create GitHub Actions CI workflow
     - Create `.github/workflows/ci.yml`
     - Add jobs for `cargo fmt --check`, `cargo clippy`, `cargo test`
     - Configure to run on pull requests and pushes to main

@@ -69,19 +69,19 @@ This implementation plan breaks down the DX-Py production readiness work into di
   - _Note: Generator expressions require parser support_
 
 - [ ] 3. JIT Baseline Compiler
-  - [ ] 3.1 Set up Cranelift integration
+  - [x] 3.1 Set up Cranelift integration
     - Add cranelift-codegen, cranelift-frontend, cranelift-jit dependencies
     - Create JITModule and FunctionBuilderContext
     - Implement memory allocation for generated code
     - _Requirements: 2.2, 2.3_
 
-  - [ ] 3.2 Implement bytecode-to-IR translation for stack operations
+  - [x] 3.2 Implement bytecode-to-IR translation for stack operations
     - Translate LOAD_CONST, LOAD_FAST, STORE_FAST
     - Translate POP_TOP, DUP_TOP, ROT_TWO, ROT_THREE
     - Implement TranslationState for tracking stack
     - _Requirements: 2.2_
 
-  - [ ] 3.3 Implement bytecode-to-IR translation for arithmetic
+  - [-] 3.3 Implement bytecode-to-IR translation for arithmetic
     - Translate BINARY_ADD, BINARY_SUB, BINARY_MUL, BINARY_TRUEDIV
     - Translate BINARY_FLOORDIV, BINARY_MOD, BINARY_POW
     - Translate UNARY_NEG, UNARY_POS, UNARY_NOT
