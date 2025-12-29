@@ -516,6 +516,21 @@ pub struct ToolDefinition {
     pub capabilities: u64,
 }
 
+/// Statistics about the current capability manifest
+#[derive(Debug, Clone, Copy)]
+pub struct CapabilityStats {
+    /// Number of registered tools
+    pub tool_count: u32,
+    /// Number of registered resources
+    pub resource_count: u32,
+    /// Number of registered prompts
+    pub prompt_count: u32,
+    /// Number of enabled extensions
+    pub extension_count: u32,
+    /// Protocol version
+    pub version: u16,
+}
+
 /// DCP message representing a complete binary message with envelope and payload
 #[derive(Debug, Clone)]
 pub struct DcpMessage {
@@ -1359,6 +1374,148 @@ impl DcpClient {
     pub fn verify_tool_def(&self, def: &dcp::binary::SignedToolDef) -> Result<()> {
         Verifier::verify_tool_def(def)
             .map_err(|e| DrivenError::Security(format!("Signature verification failed: {:?}", e)))
+    }
+
+    // ==================== Capability Manifest Support ====================
+
+    /// Parse a capability manifest from bytes
+    /// 
+    /// This is used when receiving a capability manifest from a remote server
+    /// during capability negotiation.
+    pub fn parse_capability_manifest(bytes: &[u8]) -> Result<&CapabilityManifest> {
+        CapabilityManifest::from_bytes(bytes)
+            .map_err(|e| DrivenError::InvalidBinary(format!("Failed to parse capability manifest: {:?}", e)))
+    }
+
+    /// Serialize the current capability manifest to bytes
+    pub fn serialize_capabilities(&self) -> Vec<u8> {
+        self.capabilities.as_bytes().to_vec()
+    }
+
+    /// Register a resource in the capability manifest
+    pub fn register_resource(&mut self, resource_id: u16) {
+        self.capabilities.set_resource(resource_id);
+    }
+
+    /// Unregister a resource from the capability manifest
+    pub fn unregister_resource(&mut self, resource_id: u16) {
+        self.capabilities.clear_resource(resource_id);
+    }
+
+    /// Check if a resource is registered
+    pub fn has_resource(&self, resource_id: u16) -> bool {
+        self.capabilities.has_resource(resource_id)
+    }
+
+    /// Register a prompt in the capability manifest
+    pub fn register_prompt(&mut self, prompt_id: u16) {
+        self.capabilities.set_prompt(prompt_id);
+    }
+
+    /// Unregister a prompt from the capability manifest
+    pub fn unregister_prompt(&mut self, prompt_id: u16) {
+        self.capabilities.clear_prompt(prompt_id);
+    }
+
+    /// Check if a prompt is registered
+    pub fn has_prompt(&self, prompt_id: u16) -> bool {
+        self.capabilities.has_prompt(prompt_id)
+    }
+
+    /// Set an extension flag in the capability manifest
+    pub fn set_extension(&mut self, bit: u8) {
+        self.capabilities.set_extension(bit);
+    }
+
+    /// Clear an extension flag from the capability manifest
+    pub fn clear_extension(&mut self, bit: u8) {
+        self.capabilities.clear_extension(bit);
+    }
+
+    /// Check if an extension is enabled
+    pub fn has_extension(&self, bit: u8) -> bool {
+        self.capabilities.has_extension(bit)
+    }
+
+    /// Enforce that a tool is available before invocation
+    /// 
+    /// Returns an error if the tool is not registered in the capability manifest.
+    pub fn enforce_tool(&self, tool_id: u32) -> Result<()> {
+        if tool_id >= CapabilityManifest::MAX_TOOLS as u32 {
+            return Err(DrivenError::Config(format!(
+                "Tool ID {} exceeds maximum ({})",
+                tool_id, CapabilityManifest::MAX_TOOLS
+            )));
+        }
+        if !self.capabilities.has_tool(tool_id as u16) {
+            return Err(DrivenError::Config(format!(
+                "Tool {} is not available in capability manifest",
+                tool_id
+            )));
+        }
+        Ok(())
+    }
+
+    /// Enforce that a resource is available before access
+    /// 
+    /// Returns an error if the resource is not registered in the capability manifest.
+    pub fn enforce_resource(&self, resource_id: u16) -> Result<()> {
+        if !self.capabilities.has_resource(resource_id) {
+            return Err(DrivenError::Config(format!(
+                "Resource {} is not available in capability manifest",
+                resource_id
+            )));
+        }
+        Ok(())
+    }
+
+    /// Enforce that a prompt is available before use
+    /// 
+    /// Returns an error if the prompt is not registered in the capability manifest.
+    pub fn enforce_prompt(&self, prompt_id: u16) -> Result<()> {
+        if !self.capabilities.has_prompt(prompt_id) {
+            return Err(DrivenError::Config(format!(
+                "Prompt {} is not available in capability manifest",
+                prompt_id
+            )));
+        }
+        Ok(())
+    }
+
+    /// Negotiate capabilities with a remote server
+    /// 
+    /// Takes the server's capability manifest and computes the intersection,
+    /// updating the local capabilities to only include mutually supported features.
+    pub fn negotiate_capabilities(&mut self, server_manifest: &CapabilityManifest) -> CapabilityManifest {
+        let negotiated = self.capabilities.intersect(server_manifest);
+        self.capabilities = negotiated.clone();
+        negotiated
+    }
+
+    /// Get statistics about the current capabilities
+    pub fn capability_stats(&self) -> CapabilityStats {
+        CapabilityStats {
+            tool_count: self.capabilities.tool_count(),
+            resource_count: self.capabilities.resource_count(),
+            prompt_count: self.capabilities.prompt_count(),
+            extension_count: self.capabilities.extension_count(),
+            version: self.capabilities.version,
+        }
+    }
+
+    /// Get an iterator over all registered tool IDs
+    pub fn tool_ids(&self) -> impl Iterator<Item = u16> + '_ {
+        self.capabilities.tool_ids()
+    }
+
+    /// Get an iterator over all registered resource IDs
+    pub fn resource_ids(&self) -> impl Iterator<Item = u16> + '_ {
+        self.capabilities.resource_ids()
+    }
+
+    /// Get an iterator over all registered prompt IDs
+    pub fn prompt_ids(&self) -> impl Iterator<Item = u16> + '_ {
+        self.capabilities.prompt_ids()
     }
 
     /// Compute capability intersection with another manifest
