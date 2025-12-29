@@ -101,7 +101,7 @@ proptest! {
     #[test]
     fn prop_html_element_removal(
         tag in arb_tag_name(),
-        content in arb_text_content(),
+        content in "[a-zA-Z]{5,20}".prop_map(|s| format!("UNIQUE_{}_CONTENT", s)),
     ) {
         // Create HTML with a removable element inside a container
         let html = format!(r#"<div><{} class="remove">{}</{}><span>keep</span></div>"#, tag, content, tag);
@@ -114,9 +114,7 @@ proptest! {
         let output = result.unwrap();
 
         // The removed element's content should not be present
-        if !content.is_empty() {
-            prop_assert!(!output.contains(&content), "Removed element content should not be present");
-        }
+        prop_assert!(!output.contains(&content), "Removed element content should not be present");
         // The kept element should still be present
         prop_assert!(output.contains("keep"), "Non-removed elements should be preserved");
     }

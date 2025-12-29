@@ -77,7 +77,7 @@ This plan addresses 6 critical issues in order of impact: quick wins first (test
   - Run `cargo clippy` in runtime directory
   - Ensure no warnings remain, ask the user if questions arise
 
-- [-] 8. Fix JIT while loop compilation
+- [x] 8. Fix JIT while loop compilation
   - [x] 8.1 Investigate Cranelift IR generation for while loops
     - Review `runtime/src/compiler/statements.rs` lower_while_statement
     - Review `runtime/src/compiler/codegen.rs` block compilation
@@ -91,31 +91,31 @@ This plan addresses 6 critical issues in order of impact: quick wins first (test
     - Ensure condition expressions are fully evaluated
     - Handle short-circuit evaluation correctly
     - _Requirements: 1.4_
-  - [-] 8.4 Write property test for while loop correctness
+  - [x] 8.4 Write property test for while loop correctness
     - **Property 1: While Loop Execution Correctness**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4**
 
-- [ ] 9. Fix JIT function return values
-  - [ ] 9.1 Investigate return value handling in codegen
+- [x] 9. Fix JIT function return values
+  - [x] 9.1 Investigate return value handling in codegen
     - Review `runtime/src/compiler/codegen.rs` function compilation
     - Identify why values return as undefined
     - _Requirements: 2.1_
-  - [ ] 9.2 Fix return statement code generation
+  - [x] 9.2 Fix return statement code generation
     - Ensure return expressions are evaluated
     - Ensure values are passed through Cranelift return
     - _Requirements: 2.1, 2.3_
-  - [ ] 9.3 Fix implicit undefined returns
+  - [x] 9.3 Fix implicit undefined returns
     - Ensure functions without return statements return undefined
     - _Requirements: 2.2_
-  - [ ] 9.4 Fix early return handling
+  - [x] 9.4 Fix early return handling
     - Ensure code after return is not executed
     - Proper block termination on return
     - _Requirements: 2.4_
-  - [ ] 9.5 Write property test for function return correctness
+  - [x] 9.5 Write property test for function return correctness
     - **Property 2: Function Return Value Correctness**
     - **Validates: Requirements 2.1, 2.3**
 
-- [ ] 10. Final checkpoint - Full test suite
+- [x] 10. Final checkpoint - Full test suite
   - Run `cargo test` in all directories
   - Verify all property tests pass
   - Ensure all tests pass, ask the user if questions arise

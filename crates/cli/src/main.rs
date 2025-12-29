@@ -17,6 +17,8 @@ use commands::{
     branch::BranchCommands, 
     cache::CacheCommands,
     config::ConfigCommands, 
+    dcp::DcpCommands,
+    driven::DrivenCommands,
     dxm::DxmCommands,
     font::FontCommands,
     forge::ForgeCommands,
@@ -80,6 +82,14 @@ enum Commands {
     /// Generator commands (run, list, compile, scaffold, watch, stats, registry)
     #[command(subcommand)]
     Gen(GenCommands),
+
+    /// Driven commands (init, sync, convert, template, analyze, validate, sign, spec, hooks, steering)
+    #[command(subcommand)]
+    Driven(DrivenCommands),
+
+    /// DCP commands (serve, convert, info, validate, bench, tools)
+    #[command(subcommand)]
+    Dcp(DcpCommands),
 
     /// Create a new DX project
     New {
@@ -154,6 +164,8 @@ async fn main() -> Result<()> {
         Commands::Font(cmd) => cmd.execute().await,
         Commands::Media(cmd) => cmd.execute().await,
         Commands::Gen(cmd) => cmd.execute().await,
+        Commands::Driven(cmd) => cmd.execute().await,
+        Commands::Dcp(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

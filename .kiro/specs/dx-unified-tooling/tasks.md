@@ -6,20 +6,20 @@ This implementation plan integrates Driven, Generator, and DCP into the main dx-
 
 ## Tasks
 
-- [ ] 1. Set up project structure and shared infrastructure
-  - [ ] 1.1 Create driven CLI command module in dx-cli
+- [-] 1. Set up project structure and shared infrastructure
+  - [x] 1.1 Create driven CLI command module in dx-cli
     - Add `crates/cli/src/commands/driven.rs` with subcommand structure
     - Wire up to main CLI in `main.rs`
     - _Requirements: 1.1, 1.2_
-  - [ ] 1.2 Create dcp CLI command module in dx-cli
+  - [x] 1.2 Create dcp CLI command module in dx-cli
     - Add `crates/cli/src/commands/dcp.rs` with subcommand structure
     - Wire up to main CLI in `main.rs`
     - _Requirements: 7.1, 7.2, 7.3_
-  - [ ] 1.3 Add shared configuration types
+  - [x] 1.3 Add shared configuration types
     - Create unified config types in `crates/cli/src/config.rs`
     - Support `[driven]`, `[generator]`, `[dcp]` sections in dx.toml
     - _Requirements: 13.1, 13.2, 13.3, 13.4_
-  - [ ] 1.4 Write property test for configuration loading
+  - [-] 1.4 Write property test for configuration loading
     - **Property 11: Configuration Loading**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6**
 
