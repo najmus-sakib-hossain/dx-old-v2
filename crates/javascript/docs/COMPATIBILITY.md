@@ -1,5 +1,11 @@
 # Node.js Compatibility Matrix
 
+> ⚠️ **Early Development Notice (v0.0.1)**
+> 
+> DX-JS is in early development. Many APIs listed below are stubs or have limited functionality.
+> The status indicators reflect our implementation goals, but actual behavior may vary.
+> Please test thoroughly before using in production environments.
+
 This document lists the implementation status of Node.js APIs in DX-JS.
 
 ## Status Legend
@@ -10,6 +16,11 @@ This document lists the implementation status of Node.js APIs in DX-JS.
 | 🟡 Partial | Partially implemented (see notes) |
 | ❌ Not Implemented | Not yet implemented |
 | 🚫 Not Planned | Will not be implemented |
+| ⚠️ Known Issues | Has known bugs being fixed |
+
+> **JIT Compilation Note**: The JIT compiler currently has known issues with while loops and
+> function return values. These are being actively fixed. Code using these features may not
+> execute correctly until the fixes are complete.
 
 ---
 
@@ -371,9 +382,13 @@ The following Node.js features are not planned for implementation:
 
 ## Version Information
 
-- **DX-JS Version**: 0.2.0
+- **DX-JS Version**: 0.0.1 (Early Development)
 - **Target Node.js Compatibility**: 18.x LTS
 - **Last Updated**: December 2025
+
+> **Note**: This compatibility matrix represents our implementation targets. Due to early development
+> status, some APIs marked as "Full" may have edge cases that don't work correctly. JIT compilation
+> for while loops and function returns is currently being fixed. Please report any issues you encounter.
 
 ## Reporting Issues
 

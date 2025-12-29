@@ -32,30 +32,30 @@ This plan addresses 6 critical issues in order of impact: quick wins first (test
     - **Property 4: Version Consistency**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4**
 
-- [-] 3. Checkpoint - Verify builds pass
+- [x] 3. Checkpoint - Verify builds pass
   - Run `cargo check` in runtime, bundler, and package-manager directories
   - Ensure all tests pass, ask the user if questions arise
 
-- [ ] 4. Update compatibility matrix for honesty
-  - [ ] 4.1 Add early development disclaimer
+- [x] 4. Update compatibility matrix for honesty
+  - [x] 4.1 Add early development disclaimer
     - Add version 0.0.1 disclaimer at top of `docs/COMPATIBILITY.md`
     - Note that runtime is in early development
     - _Requirements: 3.5_
-  - [ ] 4.2 Update API status to reflect actual state
+  - [x] 4.2 Update API status to reflect actual state
     - Change claims of "Full" support to "Partial" or "Not Implemented" where appropriate
     - Add notes explaining current limitations
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 5. Fix silent failures for file not found
-  - [ ] 5.1 Review and verify error handling in main.rs
+- [x] 5. Fix silent failures for file not found
+  - [x] 5.1 Review and verify error handling in main.rs
     - Verify all code paths in `runtime/src/bin/main.rs` print errors to stderr
     - Ensure file path is included in error messages
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 5.2 Add error handling for edge cases
+  - [x] 5.2 Add error handling for edge cases
     - Handle empty file path argument
     - Handle invalid path characters
     - _Requirements: 5.4_
-  - [ ] 5.3 Write property test for file error handling
+  - [x] 5.3 Write property test for file error handling
     - **Property 3: File Error Handling Completeness**
     - **Validates: Requirements 5.1, 5.2, 5.3**
 

@@ -160,26 +160,33 @@ fn main() -> ExitCode {
         }
     };
 
+    // Validate file path
+    let file_trimmed = file.trim();
+    if file_trimmed.is_empty() {
+        eprintln!("Error: File path cannot be empty");
+        return ExitCode::from(1);
+    }
+
     // Check if file exists
-    if !std::path::Path::new(file).exists() {
-        eprintln!("Error: File not found: {}", file);
+    if !std::path::Path::new(file_trimmed).exists() {
+        eprintln!("Error: File not found: {}", file_trimmed);
         return ExitCode::from(1);
     }
 
     // Run the file
     let start = Instant::now();
 
-    match std::fs::read_to_string(file) {
+    match std::fs::read_to_string(file_trimmed) {
         Ok(source) => {
             // All execution goes through the JIT compiler
             if let Some(port) = inspect_port {
-                run_with_debugger(&source, file, start, port, break_on_start, max_heap_size_mb)
+                run_with_debugger(&source, file_trimmed, start, port, break_on_start, max_heap_size_mb)
             } else {
-                run_with_jit(&source, file, start, max_heap_size_mb)
+                run_with_jit(&source, file_trimmed, start, max_heap_size_mb)
             }
         }
         Err(e) => {
-            eprintln!("Error reading file: {}", e);
+            eprintln!("Error reading file '{}': {}", file_trimmed, e);
             ExitCode::from(1)
         }
     }

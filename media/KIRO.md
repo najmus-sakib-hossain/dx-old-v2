@@ -1379,3 +1379,11 @@ About the "6. The fonts/ Directory (WTF?)" dir - I just made a collection of cli
 
 
 About crates generator its a templater like dx-tools - its helps you to create readme, and other files in a template like manners - it can be used by ai to create by a specific trigger so it will save the cost of creating a file as dx-generator will create the file with some template for the ai on a specific trigger and its just helps dx to generate some stuffs defined by the users or even by ai agents so it will save tokens and api calls of ai agents and others stuffs - Now look at the currnet generator folder and tell me is it professional production ready codebase or not??
+
+
+Currently please study the crates driven, generator create a spec to support all of those crates options to be in the main dx-cli binary and main dx extension at the root extension folder and make sure that they separately do thing like:(I am currently doing the LSP vscode extension stuffs but still make support for future dx vscode extension tab to put driven to put vscode accordio and create icon to create driven specs, agent hooks... and generator to show trigger and the value the trigger will do ui in vscode)
+1. For driven you can learn from the crates/driven/inspirations folder and look at the BMAD_METHOD and speck-kit github codebase and put the stuffs and cli things they support to make also support that part in dx-cli drive sections and for vscode put a accordion support with those 5 ablity of driven
+2. for generator cli - trigger and and its value - you can set what and how the trigger and values will be applied too!!!
+
+And make sure that driven and generator is production ready and professional codebase!!!
+
