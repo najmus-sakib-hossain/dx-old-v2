@@ -96,7 +96,7 @@ pub use params::{
 pub use patcher::{Patch, XorPatcher};
 pub use pool::TemplatePool;
 pub use registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
-pub use render::{MacroRenderer, MicroRenderer, RenderMode};
+pub use render::{MacroRenderer, MicroRenderer, RenderMode, Renderer};
 pub use scanner::{Placeholder, PlaceholderScanner};
 pub use session::{Session, SessionSnapshot};
 pub use template::Template;

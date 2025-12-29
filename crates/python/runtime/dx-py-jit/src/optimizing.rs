@@ -484,7 +484,7 @@ impl OptimizingCompiler {
             DpbOpcode::LoadConst => {
                 let idx = arg as usize;
                 if idx < code.constants.len() {
-                    let const_val = self.load_constant_optimized(builder, &code.constants[idx]);
+                    let const_val = Self::load_constant_optimized(builder, &code.constants[idx]);
                     state.push(const_val);
                 }
             }
@@ -496,27 +496,27 @@ impl OptimizingCompiler {
 
             // ===== Type-Specialized Binary Arithmetic =====
             DpbOpcode::BinaryAdd => {
-                self.emit_specialized_binary_add(builder, state, specialization)?;
+                Self::emit_specialized_binary_add(builder, state, specialization)?;
             }
 
             DpbOpcode::BinarySub => {
-                self.emit_specialized_binary_sub(builder, state, specialization)?;
+                Self::emit_specialized_binary_sub(builder, state, specialization)?;
             }
 
             DpbOpcode::BinaryMul => {
-                self.emit_specialized_binary_mul(builder, state, specialization)?;
+                Self::emit_specialized_binary_mul(builder, state, specialization)?;
             }
 
             DpbOpcode::BinaryDiv => {
-                self.emit_specialized_binary_div(builder, state, specialization)?;
+                Self::emit_specialized_binary_div(builder, state, specialization)?;
             }
 
             DpbOpcode::BinaryFloorDiv => {
-                self.emit_specialized_binary_floordiv(builder, state, specialization)?;
+                Self::emit_specialized_binary_floordiv(builder, state, specialization)?;
             }
 
             DpbOpcode::BinaryMod => {
-                self.emit_specialized_binary_mod(builder, state, specialization)?;
+                Self::emit_specialized_binary_mod(builder, state, specialization)?;
             }
 
             DpbOpcode::BinaryPow => {
@@ -565,7 +565,7 @@ impl OptimizingCompiler {
 
             // ===== Unary Operations =====
             DpbOpcode::UnaryNeg => {
-                self.emit_specialized_unary_neg(builder, state, specialization)?;
+                Self::emit_specialized_unary_neg(builder, state, specialization)?;
             }
 
             DpbOpcode::UnaryPos => {
@@ -594,27 +594,27 @@ impl OptimizingCompiler {
 
             // ===== In-place Operations (use specialized paths) =====
             DpbOpcode::InplaceAdd => {
-                self.emit_specialized_binary_add(builder, state, specialization)?;
+                Self::emit_specialized_binary_add(builder, state, specialization)?;
             }
 
             DpbOpcode::InplaceSub => {
-                self.emit_specialized_binary_sub(builder, state, specialization)?;
+                Self::emit_specialized_binary_sub(builder, state, specialization)?;
             }
 
             DpbOpcode::InplaceMul => {
-                self.emit_specialized_binary_mul(builder, state, specialization)?;
+                Self::emit_specialized_binary_mul(builder, state, specialization)?;
             }
 
             DpbOpcode::InplaceDiv => {
-                self.emit_specialized_binary_div(builder, state, specialization)?;
+                Self::emit_specialized_binary_div(builder, state, specialization)?;
             }
 
             DpbOpcode::InplaceFloorDiv => {
-                self.emit_specialized_binary_floordiv(builder, state, specialization)?;
+                Self::emit_specialized_binary_floordiv(builder, state, specialization)?;
             }
 
             DpbOpcode::InplaceMod => {
-                self.emit_specialized_binary_mod(builder, state, specialization)?;
+                Self::emit_specialized_binary_mod(builder, state, specialization)?;
             }
 
             DpbOpcode::InplacePow => {
@@ -721,7 +721,7 @@ impl OptimizingCompiler {
 
             // ===== Type-Specialized Comparison Operations =====
             DpbOpcode::CompareLt => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -731,7 +731,7 @@ impl OptimizingCompiler {
             }
 
             DpbOpcode::CompareLe => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -741,7 +741,7 @@ impl OptimizingCompiler {
             }
 
             DpbOpcode::CompareEq => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -751,7 +751,7 @@ impl OptimizingCompiler {
             }
 
             DpbOpcode::CompareNe => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -761,7 +761,7 @@ impl OptimizingCompiler {
             }
 
             DpbOpcode::CompareGt => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -771,7 +771,7 @@ impl OptimizingCompiler {
             }
 
             DpbOpcode::CompareGe => {
-                self.emit_specialized_compare(
+                Self::emit_specialized_compare(
                     builder,
                     state,
                     specialization,
@@ -846,24 +846,24 @@ impl OptimizingCompiler {
             let result = match specialization {
                 Specialization::IntSpecialized => {
                     // Fast path: direct integer comparison
-                    self.emit_int_compare(builder, a, b, int_cc)
+                    Self::emit_int_compare(builder, a, b, int_cc)
                 }
                 Specialization::FloatSpecialized => {
                     // Fast path: direct float comparison
-                    self.emit_float_compare(builder, a, b, float_cc)
+                    Self::emit_float_compare(builder, a, b, float_cc)
                 }
                 Specialization::StringSpecialized => {
                     // String comparison requires runtime support
                     // For now, use lexicographic comparison on pointers (placeholder)
-                    self.emit_int_compare(builder, a, b, int_cc)
+                    Self::emit_int_compare(builder, a, b, int_cc)
                 }
                 Specialization::InlineCache { types } => {
                     // Polymorphic: check for int/float and use appropriate comparison
-                    self.emit_inline_cache_compare(builder, state, a, b, types, int_cc, float_cc)
+                    Self::emit_inline_cache_compare(builder, state, a, b, types, int_cc, float_cc)
                 }
                 Specialization::Generic => {
                     // Generic path: assume integer comparison
-                    self.emit_int_compare(builder, a, b, int_cc)
+                    Self::emit_int_compare(builder, a, b, int_cc)
                 }
             };
             state.push(result);
@@ -914,23 +914,23 @@ impl OptimizingCompiler {
         if has_int && has_float {
             // Mixed int/float - record deopt point and use int comparison
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            self.emit_int_compare(builder, a, b, int_cc)
+            Self::emit_int_compare(builder, a, b, int_cc)
         } else if has_float {
-            self.emit_float_compare(builder, a, b, float_cc)
+            Self::emit_float_compare(builder, a, b, float_cc)
         } else {
-            self.emit_int_compare(builder, a, b, int_cc)
+            Self::emit_int_compare(builder, a, b, int_cc)
         }
     }
 
     // ===== Type-Specialized Code Generation =====
 
     /// Emit specialized integer addition (no type checks)
-    fn emit_int_add(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_add(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         builder.ins().iadd(a, b)
     }
 
     /// Emit specialized float addition (no type checks)
-    fn emit_float_add(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_add(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // Convert i64 bit patterns to f64 and add
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
@@ -939,7 +939,7 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized string concatenation
-    fn emit_string_concat(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_string_concat(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // String concatenation requires runtime support
         // For now, return a placeholder - in production this would call a runtime helper
         builder.ins().iadd(a, b) // Placeholder
@@ -956,19 +956,19 @@ impl OptimizingCompiler {
             let result = match specialization {
                 Specialization::IntSpecialized => {
                     // Fast path: direct integer addition without type checks
-                    self.emit_int_add(builder, a, b)
+                    Self::emit_int_add(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
                     // Fast path: direct float addition without type checks
-                    self.emit_float_add(builder, a, b)
+                    Self::emit_float_add(builder, a, b)
                 }
                 Specialization::StringSpecialized => {
                     // String concatenation
-                    self.emit_string_concat(builder, a, b)
+                    Self::emit_string_concat(builder, a, b)
                 }
                 Specialization::InlineCache { types } => {
                     // Polymorphic: generate inline cache with type guards
-                    self.emit_inline_cache_add(builder, state, a, b, types)
+                    Self::emit_inline_cache_add(builder, state, a, b, types)
                 }
                 Specialization::Generic => {
                     // Generic path: assume integer for now
@@ -981,12 +981,12 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer subtraction
-    fn emit_int_sub(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_sub(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         builder.ins().isub(a, b)
     }
 
     /// Emit specialized float subtraction
-    fn emit_float_sub(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_sub(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         let result = builder.ins().fsub(a_f64, b_f64);
@@ -1003,13 +1003,13 @@ impl OptimizingCompiler {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_sub(builder, a, b)
+                    Self::emit_int_sub(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_sub(builder, a, b)
+                    Self::emit_float_sub(builder, a, b)
                 }
                 Specialization::InlineCache { types } => {
-                    self.emit_inline_cache_sub(builder, state, a, b, types)
+                    Self::emit_inline_cache_sub(builder, state, a, b, types)
                 }
                 _ => {
                     builder.ins().isub(a, b)
@@ -1021,12 +1021,12 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer multiplication
-    fn emit_int_mul(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_mul(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         builder.ins().imul(a, b)
     }
 
     /// Emit specialized float multiplication
-    fn emit_float_mul(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_mul(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         let result = builder.ins().fmul(a_f64, b_f64);
@@ -1034,7 +1034,7 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized string repetition (str * int)
-    fn emit_string_repeat(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_string_repeat(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // String repetition requires runtime support
         builder.ins().imul(a, b) // Placeholder
     }
@@ -1049,16 +1049,16 @@ impl OptimizingCompiler {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_mul(builder, a, b)
+                    Self::emit_int_mul(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_mul(builder, a, b)
+                    Self::emit_float_mul(builder, a, b)
                 }
                 Specialization::StringSpecialized => {
-                    self.emit_string_repeat(builder, a, b)
+                    Self::emit_string_repeat(builder, a, b)
                 }
                 Specialization::InlineCache { types } => {
-                    self.emit_inline_cache_mul(builder, state, a, b, types)
+                    Self::emit_inline_cache_mul(builder, state, a, b, types)
                 }
                 _ => {
                     builder.ins().imul(a, b)
@@ -1070,7 +1070,7 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer division
-    fn emit_int_div(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_div(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         // True division for integers - convert to float first
         let a_f64 = builder.ins().fcvt_from_sint(types::F64, a);
         let b_f64 = builder.ins().fcvt_from_sint(types::F64, b);
@@ -1079,7 +1079,7 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized float division
-    fn emit_float_div(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_div(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         let result = builder.ins().fdiv(a_f64, b_f64);
@@ -1096,13 +1096,13 @@ impl OptimizingCompiler {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_div(builder, a, b)
+                    Self::emit_int_div(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_div(builder, a, b)
+                    Self::emit_float_div(builder, a, b)
                 }
                 Specialization::InlineCache { types } => {
-                    self.emit_inline_cache_div(builder, state, a, b, types)
+                    Self::emit_inline_cache_div(builder, state, a, b, types)
                 }
                 _ => {
                     builder.ins().sdiv(a, b)
@@ -1114,12 +1114,12 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer floor division
-    fn emit_int_floordiv(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_floordiv(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         builder.ins().sdiv(a, b)
     }
 
     /// Emit specialized float floor division
-    fn emit_float_floordiv(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_floordiv(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         let result = builder.ins().fdiv(a_f64, b_f64);
@@ -1137,10 +1137,10 @@ impl OptimizingCompiler {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_floordiv(builder, a, b)
+                    Self::emit_int_floordiv(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_floordiv(builder, a, b)
+                    Self::emit_float_floordiv(builder, a, b)
                 }
                 _ => {
                     builder.ins().sdiv(a, b)
@@ -1152,12 +1152,12 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer modulo
-    fn emit_int_mod(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_int_mod(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         builder.ins().srem(a, b)
     }
 
     /// Emit specialized float modulo
-    fn emit_float_mod(&self, builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
+    fn emit_float_mod(builder: &mut FunctionBuilder, a: Value, b: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         // fmod: a - floor(a/b) * b
@@ -1178,10 +1178,10 @@ impl OptimizingCompiler {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_mod(builder, a, b)
+                    Self::emit_int_mod(builder, a, b)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_mod(builder, a, b)
+                    Self::emit_float_mod(builder, a, b)
                 }
                 _ => {
                     builder.ins().srem(a, b)
@@ -1193,12 +1193,12 @@ impl OptimizingCompiler {
     }
 
     /// Emit specialized integer negation
-    fn emit_int_neg(&self, builder: &mut FunctionBuilder, a: Value) -> Value {
+    fn emit_int_neg(builder: &mut FunctionBuilder, a: Value) -> Value {
         builder.ins().ineg(a)
     }
 
     /// Emit specialized float negation
-    fn emit_float_neg(&self, builder: &mut FunctionBuilder, a: Value) -> Value {
+    fn emit_float_neg(builder: &mut FunctionBuilder, a: Value) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let result = builder.ins().fneg(a_f64);
         builder.ins().bitcast(types::I64, MemFlags::new(), result)
@@ -1214,10 +1214,10 @@ impl OptimizingCompiler {
         if let Some(a) = state.pop() {
             let result = match specialization {
                 Specialization::IntSpecialized => {
-                    self.emit_int_neg(builder, a)
+                    Self::emit_int_neg(builder, a)
                 }
                 Specialization::FloatSpecialized => {
-                    self.emit_float_neg(builder, a)
+                    Self::emit_float_neg(builder, a)
                 }
                 _ => {
                     builder.ins().ineg(a)
@@ -1251,11 +1251,11 @@ impl OptimizingCompiler {
             // For simplicity, we'll just use int add as the fast path
             // In production, we'd generate proper type guards
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            self.emit_int_add(builder, a, b)
+            Self::emit_int_add(builder, a, b)
         } else if has_int {
-            self.emit_int_add(builder, a, b)
+            Self::emit_int_add(builder, a, b)
         } else if has_float {
-            self.emit_float_add(builder, a, b)
+            Self::emit_float_add(builder, a, b)
         } else {
             // Generic fallback
             builder.ins().iadd(a, b)
@@ -1276,11 +1276,11 @@ impl OptimizingCompiler {
 
         if has_int && has_float {
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            self.emit_int_sub(builder, a, b)
+            Self::emit_int_sub(builder, a, b)
         } else if has_int {
-            self.emit_int_sub(builder, a, b)
+            Self::emit_int_sub(builder, a, b)
         } else if has_float {
-            self.emit_float_sub(builder, a, b)
+            Self::emit_float_sub(builder, a, b)
         } else {
             builder.ins().isub(a, b)
         }
@@ -1300,11 +1300,11 @@ impl OptimizingCompiler {
 
         if has_int && has_float {
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            self.emit_int_mul(builder, a, b)
+            Self::emit_int_mul(builder, a, b)
         } else if has_int {
-            self.emit_int_mul(builder, a, b)
+            Self::emit_int_mul(builder, a, b)
         } else if has_float {
-            self.emit_float_mul(builder, a, b)
+            Self::emit_float_mul(builder, a, b)
         } else {
             builder.ins().imul(a, b)
         }
@@ -1324,18 +1324,18 @@ impl OptimizingCompiler {
 
         if has_int && has_float {
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            self.emit_int_div(builder, a, b)
+            Self::emit_int_div(builder, a, b)
         } else if has_int {
-            self.emit_int_div(builder, a, b)
+            Self::emit_int_div(builder, a, b)
         } else if has_float {
-            self.emit_float_div(builder, a, b)
+            Self::emit_float_div(builder, a, b)
         } else {
             builder.ins().sdiv(a, b)
         }
     }
 
     /// Load a constant value
-    fn load_constant_optimized(&self, builder: &mut FunctionBuilder, constant: &Constant) -> Value {
+    fn load_constant_optimized( builder: &mut FunctionBuilder, constant: &Constant) -> Value {
         match constant {
             Constant::None => builder.ins().iconst(types::I64, 0),
             Constant::Bool(b) => builder.ins().iconst(types::I64, if *b { 1 } else { 0 }),

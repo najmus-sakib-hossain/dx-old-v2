@@ -16,6 +16,57 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 // ============================================================================
+// Serde Helper for Ed25519 Signatures (64-byte arrays)
+// ============================================================================
+
+/// Custom serde module for `Option<[u8; 64]>` signature fields.
+/// Serde doesn't support arrays > 32 elements by default.
+#[cfg(feature = "serde-compat")]
+mod serde_signature {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S>(signature: &Option<[u8; 64]>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match signature {
+            Some(sig) => {
+                // Encode as hex string for readability
+                let hex = sig.iter().map(|b| format!("{:02x}", b)).collect::<String>();
+                Some(hex).serialize(serializer)
+            }
+            None => None::<String>.serialize(serializer),
+        }
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<[u8; 64]>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let opt: Option<String> = Option::deserialize(deserializer)?;
+        match opt {
+            Some(hex) => {
+                if hex.len() != 128 {
+                    return Err(serde::de::Error::custom(format!(
+                        "signature hex string must be 128 characters, got {}",
+                        hex.len()
+                    )));
+                }
+                let mut sig = [0u8; 64];
+                for (i, chunk) in hex.as_bytes().chunks(2).enumerate() {
+                    let byte_str = std::str::from_utf8(chunk)
+                        .map_err(|_| serde::de::Error::custom("invalid UTF-8 in hex string"))?;
+                    sig[i] = u8::from_str_radix(byte_str, 16)
+                        .map_err(|_| serde::de::Error::custom("invalid hex character"))?;
+                }
+                Ok(Some(sig))
+            }
+            None => Ok(None),
+        }
+    }
+}
+
+// ============================================================================
 // Template Metadata
 // ============================================================================
 
@@ -44,6 +95,7 @@ pub struct TemplateMetadata {
     /// Dependencies on other templates
     pub dependencies: Vec<String>,
     /// Ed25519 signature (64 bytes)
+    #[cfg_attr(feature = "serde-compat", serde(with = "serde_signature"))]
     pub signature: Option<[u8; 64]>,
     /// Path to the template file
     pub path: PathBuf,

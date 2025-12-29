@@ -20,7 +20,7 @@ use commands::{
     dxm::DxmCommands,
     font::FontCommands,
     forge::ForgeCommands,
-    gen::GenCommands,
+    generate::GenCommands,
     icon::IconCommands,
     media::MediaCommands,
     tools::ToolsCommands

@@ -8,7 +8,7 @@ pub mod config;
 pub mod dxm;
 pub mod font;
 pub mod forge;
-pub mod gen;
+pub mod generate;
 pub mod icon;
 pub mod media;
 pub mod tools;
