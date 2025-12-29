@@ -51,11 +51,7 @@
 //! - [`security`]: Ed25519 signing, capability manifest, sandbox
 //! - [`state`]: Dirty-bit tracking, shared rules, atomic sync
 
-// Allow dead_code for API completeness - many struct fields are for future use
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
-#![allow(unused_mut)]
+// Note: Some fields are for API completeness and future use
 
 // Core modules
 pub mod agents;
@@ -65,6 +61,7 @@ pub mod dx_integration;
 pub mod emitter;
 pub mod format;
 pub mod hooks;
+pub mod modules;
 pub mod parser;
 pub mod scale;
 pub mod steering;
@@ -146,6 +143,9 @@ pub use scale::{
     ScaleAnalyzer, FileSizeAnalyzer, DependencyAnalyzer, TeamSizeAnalyzer,
     HistoryAnalyzer, ComplexityAnalyzer,
 };
+
+// Re-export modules system
+pub use modules::{Module, ModuleDependency, ModuleManager, ModuleStatus};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
