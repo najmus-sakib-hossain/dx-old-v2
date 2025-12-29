@@ -224,7 +224,7 @@ impl JsContext {
     pub fn eval_with_filename(&mut self, code: &str, filename: &str) -> DxResult<Value> {
         // Check state
         if self.state == ContextState::Terminated {
-            return Err(DxError::runtime("Context has been terminated"));
+            return Err(DxError::RuntimeError("Context has been terminated".to_string()));
         }
         
         // Set state to running
@@ -242,7 +242,8 @@ impl JsContext {
             }
             Err(e) => {
                 self.state = ContextState::Error;
-                self.last_error = Some(e.clone());
+                // Store error message since DxError doesn't implement Clone
+                self.last_error = Some(DxError::RuntimeError(e.to_string()));
             }
         }
         
@@ -255,9 +256,9 @@ impl JsContext {
         use crate::{Compiler, CompilerConfig, compiler::OptLevel};
         
         // Create a compiler for this execution
-        let compiler = Compiler::new(CompilerConfig {
+        let mut compiler = Compiler::new(CompilerConfig {
             type_check: false,
-            optimization_level: OptLevel::Default,
+            optimization_level: OptLevel::Aggressive,
         })?;
         
         // Compile the code
@@ -268,7 +269,7 @@ impl JsContext {
             if self.config.timeout_ms > 0 {
                 let elapsed = start.elapsed();
                 if elapsed.as_millis() as u64 >= self.config.timeout_ms {
-                    return Err(DxError::runtime("Execution timeout"));
+                    return Err(DxError::RuntimeError("Execution timeout".to_string()));
                 }
             }
         }

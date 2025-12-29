@@ -2041,3 +2041,137 @@ mod optimization_tests {
         assert!(has_folded_constant, "Constant folding should produce 30.0");
     }
 }
+
+// ============================================================================
+// DX Global Object Tests
+// Tests for dx.features and dx.version built-in functions
+// Validates: Requirements 10.2, 10.4
+// ============================================================================
+
+#[test]
+fn test_dx_features_returns_object() {
+    let registry = BuiltinRegistry::new();
+    let dx_features = registry.get("dx.features").expect("dx.features should be registered");
+    
+    let result = dx_features(&[]);
+    
+    match result {
+        Value::Object(obj) => {
+            // Verify required keys per Property 16
+            let required_keys = [
+                "es2015", "es2016", "es2017", "es2018", "es2019",
+                "es2020", "es2021", "es2022", "typescript"
+            ];
+            
+            for key in required_keys {
+                let value = obj.get(key);
+                assert!(value.is_some(), "dx.features should have key: {}", key);
+                assert!(matches!(value.unwrap(), Value::Boolean(_)), 
+                    "dx.features.{} should be a boolean", key);
+            }
+        }
+        _ => panic!("dx.features should return an Object"),
+    }
+}
+
+#[test]
+fn test_dx_features_all_values_are_booleans() {
+    let registry = BuiltinRegistry::new();
+    let dx_features = registry.get("dx.features").expect("dx.features should be registered");
+    
+    let result = dx_features(&[]);
+    
+    match result {
+        Value::Object(obj) => {
+            for (key, value) in obj.entries() {
+                assert!(matches!(value, Value::Boolean(_)), 
+                    "dx.features.{} should be a boolean, got {:?}", key, value);
+            }
+        }
+        _ => panic!("dx.features should return an Object"),
+    }
+}
+
+#[test]
+fn test_dx_features_es_versions_supported() {
+    let registry = BuiltinRegistry::new();
+    let dx_features = registry.get("dx.features").expect("dx.features should be registered");
+    
+    let result = dx_features(&[]);
+    
+    match result {
+        Value::Object(obj) => {
+            // All ES versions should be supported
+            for year in 2015..=2022 {
+                let key = format!("es{}", year);
+                let value = obj.get(&key);
+                assert!(value.is_some(), "dx.features should have key: {}", key);
+                assert_eq!(value.unwrap(), &Value::Boolean(true), 
+                    "dx.features.{} should be true", key);
+            }
+        }
+        _ => panic!("dx.features should return an Object"),
+    }
+}
+
+#[test]
+fn test_dx_features_typescript_supported() {
+    let registry = BuiltinRegistry::new();
+    let dx_features = registry.get("dx.features").expect("dx.features should be registered");
+    
+    let result = dx_features(&[]);
+    
+    match result {
+        Value::Object(obj) => {
+            let typescript = obj.get("typescript");
+            assert!(typescript.is_some(), "dx.features should have typescript key");
+            assert_eq!(typescript.unwrap(), &Value::Boolean(true), 
+                "dx.features.typescript should be true");
+        }
+        _ => panic!("dx.features should return an Object"),
+    }
+}
+
+#[test]
+fn test_dx_version_returns_string() {
+    let registry = BuiltinRegistry::new();
+    let dx_version = registry.get("dx.version").expect("dx.version should be registered");
+    
+    let result = dx_version(&[]);
+    
+    match result {
+        Value::String(version) => {
+            // Version should be a valid semver string
+            assert!(!version.is_empty(), "dx.version should not be empty");
+            
+            // Should match MAJOR.MINOR.PATCH pattern
+            let parts: Vec<&str> = version.split('.').collect();
+            assert!(parts.len() >= 2, "dx.version should have at least MAJOR.MINOR");
+            
+            // Each part should be a number
+            for part in &parts {
+                assert!(part.parse::<u32>().is_ok(), 
+                    "Version part '{}' should be a number", part);
+            }
+        }
+        _ => panic!("dx.version should return a String"),
+    }
+}
+
+#[test]
+fn test_dx_version_matches_cargo_version() {
+    let registry = BuiltinRegistry::new();
+    let dx_version = registry.get("dx.version").expect("dx.version should be registered");
+    
+    let result = dx_version(&[]);
+    
+    match result {
+        Value::String(version) => {
+            // Should match the version from Cargo.toml
+            let expected = env!("CARGO_PKG_VERSION");
+            assert_eq!(version, expected, 
+                "dx.version should match CARGO_PKG_VERSION");
+        }
+        _ => panic!("dx.version should return a String"),
+    }
+}

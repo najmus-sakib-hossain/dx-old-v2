@@ -282,21 +282,21 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Ensure contexts can run in parallel without interference
     - _Requirements: 7.1_
   
-  - [-] 13.4 Write property test for thread safety
+  - [ ] 13.4 Write property test for thread safety
     - **Property 13: Thread Safety Under Concurrent Execution**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4**
   
-  - [-] 13.5 Implement `dx.features` object
+  - [x] 13.5 Implement `dx.features` object
     - Create global `dx` object with `features` property
     - Populate with supported ECMAScript features
     - Include TypeScript support flag
     - _Requirements: 10.2_
   
-  - [ ] 13.6 Write property test for feature detection object
+  - [x] 13.6 Write property test for feature detection object
     - **Property 16: Feature Detection Object Structure**
     - **Validates: Requirements 10.2, 10.4**
   
-  - [ ] 13.7 Implement clear unsupported feature errors
+  - [-] 13.7 Implement clear unsupported feature errors
     - Update parser to report unsupported syntax clearly
     - Update runtime to report unsupported API options
     - _Requirements: 10.1, 10.5_

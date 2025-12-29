@@ -953,6 +953,54 @@ pub fn not_implemented_with_context(
     DxError::not_implemented_with_context(api_name, reason, alternative)
 }
 
+/// Create an error for unsupported JavaScript features
+///
+/// This is a convenience function that creates a clear error message
+/// explicitly naming the unsupported feature, as required by Requirement 10.1.
+///
+/// # Arguments
+/// * `feature` - The name of the unsupported feature
+/// * `description` - A description of what the feature does
+/// * `suggestion` - A suggestion for how to work around the limitation
+///
+/// # Example
+/// ```
+/// use dx_js_runtime::error::unsupported_feature;
+/// let err = unsupported_feature(
+///     "decorators",
+///     "Stage 3 decorators are not yet supported",
+///     "Use higher-order functions instead"
+/// );
+/// assert!(err.to_string().contains("Unsupported feature 'decorators'"));
+/// ```
+pub fn unsupported_feature(feature: &str, description: &str, suggestion: &str) -> DxError {
+    DxError::unsupported_feature(feature, description, suggestion)
+}
+
+/// Create an error for unsupported API options
+///
+/// This is a convenience function that creates a clear error message
+/// listing the unsupported options, as required by Requirement 10.5.
+///
+/// # Arguments
+/// * `api` - The name of the API being called
+/// * `unsupported_options` - List of option names that are not supported
+/// * `supported_options` - List of option names that are supported
+///
+/// # Example
+/// ```
+/// use dx_js_runtime::error::unsupported_options;
+/// let err = unsupported_options(
+///     "fs.readFile",
+///     &["signal", "flag"],
+///     &["encoding", "mode"]
+/// );
+/// assert!(err.to_string().contains("Unsupported option(s)"));
+/// ```
+pub fn unsupported_options(api: &str, unsupported: &[&str], supported: &[&str]) -> DxError {
+    DxError::unsupported_options(api, unsupported, supported)
+}
+
 // ============================================================================
 // Source Map Types for JIT Compilation
 // ============================================================================
@@ -1177,6 +1225,30 @@ pub enum DxError {
     /// Internal error
     #[error("Internal error: {0}")]
     Internal(String),
+
+    /// Unsupported JavaScript feature error
+    /// 
+    /// This error is thrown when code uses a JavaScript feature that is not
+    /// supported by the DX runtime. The error message explicitly names the
+    /// unsupported feature as required by Requirement 10.1.
+    #[error("SyntaxError: Unsupported feature '{feature}'\n  {description}\n  Suggestion: {suggestion}")]
+    UnsupportedFeature {
+        feature: String,
+        description: String,
+        suggestion: String,
+    },
+
+    /// Unsupported API option error
+    /// 
+    /// This error is thrown when an API is called with options that are not
+    /// supported. The error lists the unsupported options as required by
+    /// Requirement 10.5.
+    #[error("TypeError: Unsupported option(s) for '{api}': {options}\n  Supported options: {supported}")]
+    UnsupportedOptions {
+        api: String,
+        options: String,
+        supported: String,
+    },
 }
 
 impl DxError {
@@ -1225,6 +1297,67 @@ impl DxError {
             message.push_str(&format!("\nAlternative: {}", alt));
         }
         DxError::RuntimeError(message)
+    }
+
+    /// Create an error for unsupported JavaScript features
+    /// 
+    /// This creates a clear error message that explicitly names the unsupported
+    /// feature, as required by Requirement 10.1.
+    /// 
+    /// # Arguments
+    /// * `feature` - The name of the unsupported feature (e.g., "decorators", "private fields")
+    /// * `description` - A description of what the feature does
+    /// * `suggestion` - A suggestion for how to work around the limitation
+    /// 
+    /// # Example
+    /// ```
+    /// use dx_js_runtime::error::DxError;
+    /// let err = DxError::unsupported_feature(
+    ///     "decorators",
+    ///     "Stage 3 decorators are not yet supported",
+    ///     "Use higher-order functions or class inheritance instead"
+    /// );
+    /// assert!(err.to_string().contains("Unsupported feature 'decorators'"));
+    /// ```
+    pub fn unsupported_feature(feature: &str, description: &str, suggestion: &str) -> Self {
+        DxError::UnsupportedFeature {
+            feature: feature.to_string(),
+            description: description.to_string(),
+            suggestion: suggestion.to_string(),
+        }
+    }
+
+    /// Create an error for unsupported API options
+    /// 
+    /// This creates a clear error message that lists the unsupported options,
+    /// as required by Requirement 10.5.
+    /// 
+    /// # Arguments
+    /// * `api` - The name of the API being called
+    /// * `unsupported_options` - List of option names that are not supported
+    /// * `supported_options` - List of option names that are supported
+    /// 
+    /// # Example
+    /// ```
+    /// use dx_js_runtime::error::DxError;
+    /// let err = DxError::unsupported_options(
+    ///     "fs.readFile",
+    ///     &["signal", "flag"],
+    ///     &["encoding", "mode"]
+    /// );
+    /// assert!(err.to_string().contains("Unsupported option(s)"));
+    /// assert!(err.to_string().contains("signal"));
+    /// ```
+    pub fn unsupported_options(api: &str, unsupported_options: &[&str], supported_options: &[&str]) -> Self {
+        DxError::UnsupportedOptions {
+            api: api.to_string(),
+            options: unsupported_options.join(", "),
+            supported: if supported_options.is_empty() {
+                "none".to_string()
+            } else {
+                supported_options.join(", ")
+            },
+        }
     }
 
     /// Create a TypeError for accessing property on null/undefined
