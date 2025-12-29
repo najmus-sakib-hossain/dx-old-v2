@@ -65,6 +65,16 @@ enum Commands {
         #[arg(short, long)]
         strict: bool,
     },
+    /// Manage agent hooks
+    Hook {
+        #[command(subcommand)]
+        action: HookAction,
+    },
+    /// Manage agent steering rules
+    Steer {
+        #[command(subcommand)]
+        action: SteerAction,
+    },
 }
 
 #[derive(Subcommand)]
@@ -80,6 +90,119 @@ enum TemplateAction {
     Apply {
         /// Template name
         name: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum HookAction {
+    /// List all hooks
+    List,
+    /// Add a new hook
+    Add {
+        /// Hook ID (unique identifier)
+        id: String,
+        /// Trigger type (file, git, build, test, manual, scheduled)
+        #[arg(short, long)]
+        trigger: String,
+        /// Trigger value (patterns, operations, events, or command)
+        #[arg(short = 'v', long)]
+        trigger_value: String,
+        /// Agent to invoke
+        #[arg(short, long)]
+        agent: String,
+        /// Message to send to the agent
+        #[arg(short, long)]
+        message: String,
+        /// Hook name (defaults to ID)
+        #[arg(short, long)]
+        name: Option<String>,
+        /// Workflow to run
+        #[arg(short, long)]
+        workflow: Option<String>,
+        /// Condition expression
+        #[arg(short, long)]
+        condition: Option<String>,
+        /// Disable the hook initially
+        #[arg(long)]
+        disabled: bool,
+    },
+    /// Remove a hook
+    Remove {
+        /// Hook ID to remove
+        id: String,
+    },
+    /// Manually trigger a hook
+    Trigger {
+        /// Command name to trigger
+        command: String,
+    },
+    /// Enable a hook
+    Enable {
+        /// Hook ID to enable
+        id: String,
+    },
+    /// Disable a hook
+    Disable {
+        /// Hook ID to disable
+        id: String,
+    },
+    /// Show hook details
+    Show {
+        /// Hook ID to show
+        id: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum SteerAction {
+    /// List all steering rules
+    List,
+    /// Add a new steering rule
+    Add {
+        /// Rule ID (unique identifier)
+        id: String,
+        /// Inclusion type (always, fileMatch, manual)
+        #[arg(short, long, default_value = "always")]
+        inclusion: String,
+        /// Pattern (for fileMatch) or key (for manual)
+        #[arg(short, long)]
+        pattern: Option<String>,
+        /// Rule content (markdown)
+        #[arg(short, long)]
+        content: String,
+        /// Rule name (defaults to ID)
+        #[arg(short, long)]
+        name: Option<String>,
+        /// Priority (lower = higher priority)
+        #[arg(long)]
+        priority: Option<u8>,
+    },
+    /// Remove a steering rule
+    Remove {
+        /// Rule ID to remove
+        id: String,
+    },
+    /// Test which rules apply to a file
+    Test {
+        /// File path to test
+        file: PathBuf,
+        /// Manual keys to include
+        #[arg(short, long)]
+        keys: Vec<String>,
+    },
+    /// Show steering rule details
+    Show {
+        /// Rule ID to show
+        id: String,
+    },
+    /// Get combined steering content for a context
+    Inject {
+        /// File path (optional)
+        #[arg(short, long)]
+        file: Option<PathBuf>,
+        /// Manual keys to include
+        #[arg(short, long)]
+        keys: Vec<String>,
     },
 }
 
@@ -150,6 +273,100 @@ fn main() -> anyhow::Result<()> {
                 driven::cli::ValidateCommand::run(&file)?;
             }
         }
+        Commands::Hook { action } => match action {
+            HookAction::List => {
+                let hooks = driven::cli::HookCommand::list(&project_root)?;
+                driven::cli::print_hooks_table(&hooks);
+            }
+            HookAction::Add {
+                id,
+                trigger,
+                trigger_value,
+                agent,
+                message,
+                name,
+                workflow,
+                condition,
+                disabled,
+            } => {
+                driven::cli::HookCommand::add(
+                    &project_root,
+                    &id,
+                    name.as_deref(),
+                    &trigger,
+                    &trigger_value,
+                    &agent,
+                    &message,
+                    workflow.as_deref(),
+                    condition.as_deref(),
+                    !disabled,
+                )?;
+            }
+            HookAction::Remove { id } => {
+                driven::cli::HookCommand::remove(&project_root, &id)?;
+            }
+            HookAction::Trigger { command } => {
+                driven::cli::HookCommand::trigger(&project_root, &command)?;
+            }
+            HookAction::Enable { id } => {
+                driven::cli::HookCommand::enable(&project_root, &id)?;
+            }
+            HookAction::Disable { id } => {
+                driven::cli::HookCommand::disable(&project_root, &id)?;
+            }
+            HookAction::Show { id } => {
+                let hook = driven::cli::HookCommand::show(&project_root, &id)?;
+                driven::cli::print_hook_details(&hook);
+            }
+        },
+        Commands::Steer { action } => match action {
+            SteerAction::List => {
+                let rules = driven::cli::SteerCommand::list(&project_root)?;
+                driven::cli::print_steering_table(&rules);
+            }
+            SteerAction::Add {
+                id,
+                inclusion,
+                pattern,
+                content,
+                name,
+                priority,
+            } => {
+                driven::cli::SteerCommand::add(
+                    &project_root,
+                    &id,
+                    name.as_deref(),
+                    &inclusion,
+                    pattern.as_deref(),
+                    &content,
+                    priority,
+                )?;
+            }
+            SteerAction::Remove { id } => {
+                driven::cli::SteerCommand::remove(&project_root, &id)?;
+            }
+            SteerAction::Test { file, keys } => {
+                let rules = driven::cli::SteerCommand::test(&project_root, &file, &keys)?;
+                if rules.is_empty() {
+                    println!("No steering rules apply to this file.");
+                } else {
+                    println!("Applicable steering rules:");
+                    driven::cli::print_steering_table(&rules);
+                }
+            }
+            SteerAction::Show { id } => {
+                let rule = driven::cli::SteerCommand::show(&project_root, &id)?;
+                driven::cli::print_steering_details(&rule);
+            }
+            SteerAction::Inject { file, keys } => {
+                let content = driven::cli::SteerCommand::inject(
+                    &project_root,
+                    file.as_deref(),
+                    &keys,
+                )?;
+                println!("{}", content);
+            }
+        },
     }
 
     Ok(())

@@ -15,6 +15,9 @@ use super::header::{GcColor, GcHeader, ObjectType};
 /// Configuration for the garbage collector
 #[derive(Clone, Debug)]
 pub struct GcConfig {
+    /// Maximum total heap size in bytes (young + old generations)
+    /// Default: 512 MB
+    pub max_heap_size: usize,
     /// Size of the young generation in bytes
     pub young_size: usize,
     /// Size of the old generation in bytes
@@ -30,12 +33,79 @@ pub struct GcConfig {
 impl Default for GcConfig {
     fn default() -> Self {
         Self {
-            young_size: 16 * 1024 * 1024, // 16 MB
-            old_size: 256 * 1024 * 1024,  // 256 MB
-            minor_gc_threshold: 0.8,      // 80%
-            major_gc_threshold: 0.9,      // 90%
-            promotion_threshold: 2,       // Promote after 2 collections
+            max_heap_size: 512 * 1024 * 1024, // 512 MB
+            young_size: 16 * 1024 * 1024,     // 16 MB
+            old_size: 256 * 1024 * 1024,      // 256 MB
+            minor_gc_threshold: 0.8,          // 80%
+            major_gc_threshold: 0.9,          // 90%
+            promotion_threshold: 2,           // Promote after 2 collections
         }
+    }
+}
+
+impl GcConfig {
+    /// Create a new GcConfig with the specified max heap size in megabytes
+    pub fn with_max_heap_mb(max_heap_mb: usize) -> Self {
+        let max_heap_size = max_heap_mb * 1024 * 1024;
+        // Allocate 1/16 to young generation, rest to old
+        let young_size = max_heap_size / 16;
+        let old_size = max_heap_size - young_size;
+        
+        Self {
+            max_heap_size,
+            young_size,
+            old_size,
+            ..Default::default()
+        }
+    }
+
+    /// Validate the configuration
+    pub fn validate(&self) -> Result<(), String> {
+        // Minimum heap size: 16 MB
+        const MIN_HEAP_SIZE: usize = 16 * 1024 * 1024;
+        // Maximum heap size: 16 GB
+        const MAX_HEAP_SIZE: usize = 16 * 1024 * 1024 * 1024;
+
+        if self.max_heap_size < MIN_HEAP_SIZE {
+            return Err(format!(
+                "max_heap_size must be at least {} MB, got {} MB",
+                MIN_HEAP_SIZE / (1024 * 1024),
+                self.max_heap_size / (1024 * 1024)
+            ));
+        }
+
+        if self.max_heap_size > MAX_HEAP_SIZE {
+            return Err(format!(
+                "max_heap_size must be at most {} GB, got {} GB",
+                MAX_HEAP_SIZE / (1024 * 1024 * 1024),
+                self.max_heap_size / (1024 * 1024 * 1024)
+            ));
+        }
+
+        if self.young_size + self.old_size > self.max_heap_size {
+            return Err(format!(
+                "young_size ({} MB) + old_size ({} MB) exceeds max_heap_size ({} MB)",
+                self.young_size / (1024 * 1024),
+                self.old_size / (1024 * 1024),
+                self.max_heap_size / (1024 * 1024)
+            ));
+        }
+
+        if self.minor_gc_threshold <= 0.0 || self.minor_gc_threshold > 1.0 {
+            return Err(format!(
+                "minor_gc_threshold must be between 0 and 1, got {}",
+                self.minor_gc_threshold
+            ));
+        }
+
+        if self.major_gc_threshold <= 0.0 || self.major_gc_threshold > 1.0 {
+            return Err(format!(
+                "major_gc_threshold must be between 0 and 1, got {}",
+                self.major_gc_threshold
+            ));
+        }
+
+        Ok(())
     }
 }
 
@@ -148,7 +218,42 @@ pub struct GcStats {
     pub total_collected: u64,
     /// Current live bytes
     pub live_bytes: u64,
+    /// Peak heap size in bytes
+    pub peak_heap_size: u64,
+    /// Total GC pause time in nanoseconds
+    pub total_gc_pause_ns: u64,
 }
+
+/// Out of memory error with allocation details
+#[derive(Clone, Debug)]
+pub struct OomError {
+    /// Number of bytes requested in the failed allocation
+    pub requested_bytes: usize,
+    /// Number of bytes available at the time of failure
+    pub available_bytes: usize,
+    /// GC statistics at the time of failure
+    pub heap_stats: GcStats,
+    /// Maximum heap size configured
+    pub max_heap_size: usize,
+    /// Current heap usage
+    pub current_heap_used: usize,
+}
+
+impl std::fmt::Display for OomError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "JavaScript heap out of memory: requested {} bytes, available {} bytes (heap: {}/{} bytes, {} major GCs performed)",
+            self.requested_bytes,
+            self.available_bytes,
+            self.current_heap_used,
+            self.max_heap_size,
+            self.heap_stats.major_gc_count
+        )
+    }
+}
+
+impl std::error::Error for OomError {}
 
 impl GcHeap {
     /// Create a new GC heap with default configuration
@@ -158,6 +263,12 @@ impl GcHeap {
 
     /// Create a new GC heap with custom configuration
     pub fn with_config(config: GcConfig) -> Option<Self> {
+        // Validate configuration
+        if let Err(e) = config.validate() {
+            eprintln!("GcConfig validation error: {}", e);
+            return None;
+        }
+
         let young = Arena::new(config.young_size)?;
         let old = Arena::new(config.old_size)?;
 
@@ -171,6 +282,29 @@ impl GcHeap {
             stats: GcStats::default(),
             objects: Vec::new(),
         })
+    }
+
+    /// Check if the heap is near its limit
+    /// Returns true if total heap usage is above 90% of max_heap_size
+    pub fn is_near_limit(&self) -> bool {
+        let total_used = self.young.used() + self.old.used();
+        let threshold = (self.config.max_heap_size as f64 * 0.9) as usize;
+        total_used >= threshold
+    }
+
+    /// Get the current total heap usage in bytes
+    pub fn total_heap_used(&self) -> usize {
+        self.young.used() + self.old.used()
+    }
+
+    /// Get the maximum heap size in bytes
+    pub fn max_heap_size(&self) -> usize {
+        self.config.max_heap_size
+    }
+
+    /// Get the remaining heap space in bytes
+    pub fn heap_available(&self) -> usize {
+        self.config.max_heap_size.saturating_sub(self.total_heap_used())
     }
 
     /// Allocate a new object
@@ -208,6 +342,7 @@ impl GcHeap {
         self.objects.push(unsafe { NonNull::new_unchecked(header_ptr) });
         self.stats.total_allocated += size as u64;
         self.stats.live_bytes += size as u64;
+        self.update_peak_heap_size();
 
         Some(unsafe { GcRef::from_header_ptr(NonNull::new_unchecked(header_ptr)) })
     }
@@ -252,12 +387,177 @@ impl GcHeap {
         self.objects.push(unsafe { NonNull::new_unchecked(header_ptr) });
         self.stats.total_allocated += total_size as u64;
         self.stats.live_bytes += total_size as u64;
+        self.update_peak_heap_size();
 
         Some(unsafe { GcRef::from_header_ptr(NonNull::new_unchecked(header_ptr)) })
     }
 
+    /// Allocate a new object with OOM handling
+    /// 
+    /// This method attempts allocation and triggers a full GC before returning
+    /// an OOM error. Use this when you need explicit error handling for memory
+    /// allocation failures.
+    pub fn alloc_checked<T: GcObject>(&mut self, value: T) -> Result<GcRef<T>, OomError> {
+        let size = value.size();
+        let align = std::mem::align_of::<GcHeader>().max(std::mem::align_of::<T>());
+
+        // Check if allocation would exceed heap limit
+        let total_after = self.total_heap_used() + size;
+        if total_after > self.config.max_heap_size {
+            // Trigger full GC before failing
+            self.major_gc(&[]);
+            
+            // Check again after GC
+            let total_after_gc = self.total_heap_used() + size;
+            if total_after_gc > self.config.max_heap_size {
+                return Err(self.create_oom_error(size));
+            }
+        }
+
+        // Try to allocate in young generation first
+        let ptr = self
+            .young
+            .alloc(size, align)
+            .or_else(|| {
+                // Young gen full, try minor GC
+                self.minor_gc(&[]);
+                self.young.alloc(size, align)
+            })
+            .or_else(|| {
+                // Still full, try major GC
+                self.major_gc(&[]);
+                self.young.alloc(size, align)
+            })
+            .or_else(|| {
+                // Try old generation
+                self.old.alloc(size, align)
+            });
+
+        match ptr {
+            Some(ptr) => {
+                // Initialize the header
+                let header_ptr = ptr.as_ptr() as *mut GcHeader;
+                unsafe {
+                    header_ptr.write(GcHeader::new(T::object_type(), size as u32));
+                }
+
+                // Initialize the object data
+                let data_ptr = unsafe { ptr.as_ptr().add(GcHeader::header_size()) as *mut T };
+                unsafe {
+                    data_ptr.write(value);
+                }
+
+                // Track the allocation
+                self.objects.push(unsafe { NonNull::new_unchecked(header_ptr) });
+                self.stats.total_allocated += size as u64;
+                self.stats.live_bytes += size as u64;
+                self.update_peak_heap_size();
+
+                Ok(unsafe { GcRef::from_header_ptr(NonNull::new_unchecked(header_ptr)) })
+            }
+            None => Err(self.create_oom_error(size)),
+        }
+    }
+
+    /// Allocate a string with OOM handling
+    /// 
+    /// This method attempts string allocation and triggers a full GC before
+    /// returning an OOM error.
+    pub fn alloc_string_checked(&mut self, s: &str) -> Result<GcRef<GcString>, OomError> {
+        let total_size = GcString::total_size(s.len());
+        let align = std::mem::align_of::<GcHeader>();
+
+        // Check if allocation would exceed heap limit
+        let total_after = self.total_heap_used() + total_size;
+        if total_after > self.config.max_heap_size {
+            // Trigger full GC before failing
+            self.major_gc(&[]);
+            
+            // Check again after GC
+            let total_after_gc = self.total_heap_used() + total_size;
+            if total_after_gc > self.config.max_heap_size {
+                return Err(self.create_oom_error(total_size));
+            }
+        }
+
+        // Try to allocate
+        let ptr = self
+            .young
+            .alloc(total_size, align)
+            .or_else(|| {
+                self.minor_gc(&[]);
+                self.young.alloc(total_size, align)
+            })
+            .or_else(|| {
+                self.major_gc(&[]);
+                self.young.alloc(total_size, align)
+            })
+            .or_else(|| self.old.alloc(total_size, align));
+
+        match ptr {
+            Some(ptr) => {
+                // Initialize header
+                let header_ptr = ptr.as_ptr() as *mut GcHeader;
+                unsafe {
+                    header_ptr.write(GcHeader::new(ObjectType::String, total_size as u32));
+                }
+
+                // Initialize GcString header
+                let string_ptr = unsafe { ptr.as_ptr().add(GcHeader::header_size()) as *mut GcString };
+                unsafe {
+                    let len_ptr = string_ptr as *mut u32;
+                    let hash_ptr = (string_ptr as *mut u8).add(4) as *mut u32;
+
+                    std::ptr::write(len_ptr, s.len() as u32);
+                    std::ptr::write(hash_ptr, hash_string(s));
+
+                    // Copy string data
+                    let data_ptr = (string_ptr as *mut u8).add(std::mem::size_of::<GcString>());
+                    std::ptr::copy_nonoverlapping(s.as_ptr(), data_ptr, s.len());
+                }
+
+                // Track allocation
+                self.objects.push(unsafe { NonNull::new_unchecked(header_ptr) });
+                self.stats.total_allocated += total_size as u64;
+                self.stats.live_bytes += total_size as u64;
+                self.update_peak_heap_size();
+
+                Ok(unsafe { GcRef::from_header_ptr(NonNull::new_unchecked(header_ptr)) })
+            }
+            None => Err(self.create_oom_error(total_size)),
+        }
+    }
+
+    /// Create an OOM error with current heap state
+    fn create_oom_error(&self, requested_bytes: usize) -> OomError {
+        OomError {
+            requested_bytes,
+            available_bytes: self.heap_available(),
+            heap_stats: self.stats.clone(),
+            max_heap_size: self.config.max_heap_size,
+            current_heap_used: self.total_heap_used(),
+        }
+    }
+
+    /// Update peak heap size tracking
+    fn update_peak_heap_size(&mut self) {
+        let current = self.total_heap_used() as u64;
+        if current > self.stats.peak_heap_size {
+            self.stats.peak_heap_size = current;
+        }
+    }
+
+    /// Force a full garbage collection
+    /// 
+    /// This triggers a major GC cycle regardless of heap pressure.
+    /// Useful for testing or when you know memory should be freed.
+    pub fn force_gc(&mut self) {
+        self.major_gc(&[]);
+    }
+
     /// Perform a minor GC (young generation only)
     pub fn minor_gc(&mut self, roots: &[GcRef<()>]) {
+        let start = std::time::Instant::now();
         self.stats.minor_gc_count += 1;
 
         // Clear gray worklist
@@ -296,10 +596,14 @@ impl GcHeap {
 
         // Reset colors for next GC
         self.reset_colors();
+
+        // Track GC pause time
+        self.stats.total_gc_pause_ns += start.elapsed().as_nanos() as u64;
     }
 
     /// Perform a major GC (full collection)
     pub fn major_gc(&mut self, roots: &[GcRef<()>]) {
+        let start = std::time::Instant::now();
         self.stats.major_gc_count += 1;
 
         // Clear gray worklist
@@ -328,6 +632,9 @@ impl GcHeap {
 
         // Reset colors
         self.reset_colors();
+
+        // Track GC pause time
+        self.stats.total_gc_pause_ns += start.elapsed().as_nanos() as u64;
     }
 
     /// Add an object to the gray worklist (mark as gray)
@@ -499,6 +806,26 @@ impl GcHeap {
         }
     }
 
+    /// Get Node.js compatible memory usage
+    /// 
+    /// Returns memory statistics in the same format as Node.js process.memoryUsage()
+    pub fn node_memory_usage(&self) -> NodeMemoryUsage {
+        let heap_used = self.young.used() + self.old.used();
+        let heap_total = self.config.young_size + self.config.old_size;
+        
+        // RSS is approximated as heap_total + some overhead
+        // In a real implementation, this would use platform-specific APIs
+        let rss = heap_total + (heap_total / 10); // ~10% overhead estimate
+        
+        NodeMemoryUsage {
+            rss,
+            heap_total,
+            heap_used,
+            external: 0, // No external memory tracking yet
+            array_buffers: 0, // No ArrayBuffer tracking yet
+        }
+    }
+
     /// Check if we should trigger a minor GC
     pub fn should_minor_gc(&self) -> bool {
         let usage = self.young.used() as f64 / self.config.young_size as f64;
@@ -528,6 +855,22 @@ pub struct MemoryUsage {
     pub total_objects: usize,
 }
 
+/// Node.js compatible memory usage information
+/// Matches the format returned by process.memoryUsage() in Node.js
+#[derive(Clone, Debug)]
+pub struct NodeMemoryUsage {
+    /// Resident set size in bytes (total memory allocated for the process)
+    pub rss: usize,
+    /// Total size of the heap in bytes
+    pub heap_total: usize,
+    /// Heap actually used in bytes
+    pub heap_used: usize,
+    /// Memory used by external resources (C++ objects bound to JS)
+    pub external: usize,
+    /// Memory used by ArrayBuffers and SharedArrayBuffers
+    pub array_buffers: usize,
+}
+
 /// Simple string hash function
 fn hash_string(s: &str) -> u32 {
     let mut hash = 0u32;
@@ -545,6 +888,66 @@ mod tests {
     fn test_heap_creation() {
         let heap = GcHeap::new();
         assert!(heap.is_some());
+    }
+
+    #[test]
+    fn test_heap_with_custom_config() {
+        let config = GcConfig::with_max_heap_mb(64);
+        let heap = GcHeap::with_config(config);
+        assert!(heap.is_some());
+        
+        let heap = heap.unwrap();
+        assert_eq!(heap.max_heap_size(), 64 * 1024 * 1024);
+    }
+
+    #[test]
+    fn test_gc_config_validation() {
+        // Valid config
+        let config = GcConfig::default();
+        assert!(config.validate().is_ok());
+
+        // Invalid: heap too small
+        let mut config = GcConfig::default();
+        config.max_heap_size = 1024; // 1 KB - too small
+        assert!(config.validate().is_err());
+
+        // Invalid: young + old > max
+        let mut config = GcConfig::default();
+        config.max_heap_size = 100 * 1024 * 1024; // 100 MB
+        config.young_size = 60 * 1024 * 1024;     // 60 MB
+        config.old_size = 60 * 1024 * 1024;       // 60 MB - total 120 MB > 100 MB
+        assert!(config.validate().is_err());
+
+        // Invalid: threshold out of range
+        let mut config = GcConfig::default();
+        config.minor_gc_threshold = 1.5;
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn test_is_near_limit() {
+        // Create a small heap for testing
+        let config = GcConfig {
+            max_heap_size: 32 * 1024 * 1024, // 32 MB
+            young_size: 2 * 1024 * 1024,     // 2 MB
+            old_size: 30 * 1024 * 1024,      // 30 MB
+            ..Default::default()
+        };
+        
+        let heap = GcHeap::with_config(config).unwrap();
+        
+        // Initially not near limit
+        assert!(!heap.is_near_limit());
+    }
+
+    #[test]
+    fn test_heap_available() {
+        let config = GcConfig::with_max_heap_mb(64);
+        let heap = GcHeap::with_config(config).unwrap();
+        
+        // Initially, available should be close to max
+        let available = heap.heap_available();
+        assert!(available > 60 * 1024 * 1024); // Should have most of 64 MB available
     }
 
     #[test]
@@ -583,5 +986,184 @@ mod tests {
         let after = heap.memory_usage();
         assert!(after.young_used > 0);
         assert_eq!(after.total_objects, 1);
+    }
+
+    #[test]
+    fn test_total_heap_used() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        let initial = heap.total_heap_used();
+        assert_eq!(initial, 0);
+        
+        heap.alloc_string("test string").unwrap();
+        
+        let after = heap.total_heap_used();
+        assert!(after > 0);
+    }
+
+    #[test]
+    fn test_alloc_string_checked_success() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        let result = heap.alloc_string_checked("hello, world!");
+        assert!(result.is_ok());
+        
+        let gc_string = result.unwrap();
+        assert_eq!(gc_string.as_str(), "hello, world!");
+    }
+
+    #[test]
+    fn test_alloc_string_checked_oom() {
+        // Create a very small heap to trigger OOM
+        let config = GcConfig {
+            max_heap_size: 16 * 1024 * 1024, // 16 MB minimum
+            young_size: 1 * 1024 * 1024,     // 1 MB
+            old_size: 15 * 1024 * 1024,      // 15 MB
+            ..Default::default()
+        };
+        
+        let mut heap = GcHeap::with_config(config).unwrap();
+        
+        // Try to allocate a string larger than the heap
+        let large_string = "x".repeat(20 * 1024 * 1024); // 20 MB string
+        let result = heap.alloc_string_checked(&large_string);
+        
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.requested_bytes > 0);
+        assert!(err.max_heap_size == 16 * 1024 * 1024);
+    }
+
+    #[test]
+    fn test_oom_error_display() {
+        let err = OomError {
+            requested_bytes: 1024,
+            available_bytes: 512,
+            heap_stats: GcStats::default(),
+            max_heap_size: 16 * 1024 * 1024,
+            current_heap_used: 15 * 1024 * 1024,
+        };
+        
+        let display = format!("{}", err);
+        assert!(display.contains("JavaScript heap out of memory"));
+        assert!(display.contains("1024 bytes"));
+    }
+
+    #[test]
+    fn test_force_gc() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        // Allocate some strings
+        for i in 0..10 {
+            heap.alloc_string(&format!("string_{}", i)).unwrap();
+        }
+        
+        let before_gc = heap.stats().major_gc_count;
+        heap.force_gc();
+        let after_gc = heap.stats().major_gc_count;
+        
+        assert_eq!(after_gc, before_gc + 1);
+    }
+
+    #[test]
+    fn test_peak_heap_size_tracking() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        assert_eq!(heap.stats().peak_heap_size, 0);
+        
+        // Allocate some strings
+        for i in 0..10 {
+            heap.alloc_string(&format!("string_{}", i)).unwrap();
+        }
+        
+        let peak = heap.stats().peak_heap_size;
+        assert!(peak > 0);
+        
+        // Peak should be at least as large as current usage
+        assert!(peak >= heap.total_heap_used() as u64);
+    }
+
+    #[test]
+    fn test_gc_triggers_before_oom() {
+        // Create a small heap
+        let config = GcConfig {
+            max_heap_size: 16 * 1024 * 1024, // 16 MB
+            young_size: 1 * 1024 * 1024,     // 1 MB
+            old_size: 15 * 1024 * 1024,      // 15 MB
+            ..Default::default()
+        };
+        
+        let mut heap = GcHeap::with_config(config).unwrap();
+        
+        // Allocate strings until we approach the limit
+        for i in 0..100 {
+            let result = heap.alloc_string_checked(&format!("string_{}", i));
+            if result.is_err() {
+                // OOM should only happen after GC was attempted
+                assert!(heap.stats().major_gc_count > 0);
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn test_node_memory_usage() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        // Initial state
+        let initial = heap.node_memory_usage();
+        assert!(initial.heap_total > 0);
+        assert_eq!(initial.heap_used, 0);
+        assert!(initial.rss >= initial.heap_total);
+        
+        // After allocations
+        for i in 0..10 {
+            heap.alloc_string(&format!("string_{}", i)).unwrap();
+        }
+        
+        let after = heap.node_memory_usage();
+        assert!(after.heap_used > 0);
+        assert!(after.heap_used <= after.heap_total);
+    }
+
+    #[test]
+    fn test_gc_pause_time_tracking() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        // Initial state - no GC pause time
+        assert_eq!(heap.stats().total_gc_pause_ns, 0);
+        
+        // Allocate some strings
+        for i in 0..10 {
+            heap.alloc_string(&format!("string_{}", i)).unwrap();
+        }
+        
+        // Force a GC
+        heap.force_gc();
+        
+        // GC pause time should be tracked
+        assert!(heap.stats().total_gc_pause_ns > 0);
+    }
+
+    #[test]
+    fn test_gc_stats_completeness() {
+        let mut heap = GcHeap::new().unwrap();
+        
+        // Allocate some strings
+        for i in 0..20 {
+            heap.alloc_string(&format!("string_{}", i)).unwrap();
+        }
+        
+        // Force GC
+        heap.force_gc();
+        
+        let stats = heap.stats();
+        
+        // All stats should be tracked
+        assert!(stats.total_allocated > 0, "total_allocated should be tracked");
+        assert!(stats.live_bytes > 0 || stats.total_collected > 0, "live_bytes or total_collected should be tracked");
+        assert!(stats.major_gc_count > 0, "major_gc_count should be tracked");
+        assert!(stats.peak_heap_size > 0, "peak_heap_size should be tracked");
+        assert!(stats.total_gc_pause_ns > 0, "total_gc_pause_ns should be tracked");
     }
 }

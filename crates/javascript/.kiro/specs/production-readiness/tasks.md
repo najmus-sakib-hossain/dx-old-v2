@@ -6,7 +6,7 @@ This implementation plan transforms DX-JS from a well-architected prototype into
 
 ## Tasks
 
-- [-] 1. Phase 1: Error Handling Foundation
+- [x] 1. Phase 1: Error Handling Foundation
   - [x] 1.1 Create `dx-error` crate with core error types
     - Create new crate at `runtime/src/error/` with `JsException`, `StackFrame`, `SourceLocation`, and `CodeSnippet` structs
     - Implement `JsErrorType` enum with all JavaScript error types
@@ -43,60 +43,60 @@ This implementation plan transforms DX-JS from a well-architected prototype into
     - Generate code snippets with error highlighting
     - _Requirements: 1.1, 1.3_
   
-  - [-] 1.8 Integrate error handling into runtime
+  - [x] 1.8 Integrate error handling into runtime
     - Replace `f64::NAN` error returns with proper `JsException` propagation
     - Update `builtin_*` functions to capture source locations
     - Add error formatting to CLI output
     - _Requirements: 1.4, 1.5, 1.6_
   
-  - [ ] 1.9 Write property test for built-in error source mapping
+  - [x] 1.9 Write property test for built-in error source mapping
     - **Property 5: Built-in Error Source Mapping**
     - **Validates: Requirements 1.6**
 
-- [ ] 2. Checkpoint - Error Handling Complete
+- [x] 2. Checkpoint - Error Handling Complete
   - Ensure all error handling tests pass
   - Verify error messages contain file, line, column information
   - Ask the user if questions arise
 
-- [ ] 3. Phase 2: Memory Management
-  - [ ] 3.1 Enhance `GcConfig` with heap limits
+- [x] 3. Phase 2: Memory Management
+  - [x] 3.1 Enhance `GcConfig` with heap limits
     - Add `max_heap_size` field to `GcConfig` (default 512MB)
     - Update `GcHeap::with_config` to validate and store limits
     - Add `is_near_limit()` method
     - _Requirements: 2.1_
   
-  - [ ] 3.2 Implement checked allocation with OOM handling
+  - [x] 3.2 Implement checked allocation with OOM handling
     - Create `OomError` struct with allocation details
     - Implement `alloc_checked<T>()` method that returns `Result<GcRef<T>, OomError>`
     - Trigger full GC before returning OOM error
     - _Requirements: 2.2, 2.3_
   
-  - [ ] 3.3 Write property test for heap limit enforcement
+  - [x] 3.3 Write property test for heap limit enforcement
     - **Property 6: Heap Limit Enforcement**
     - **Validates: Requirements 2.1, 2.2**
   
-  - [ ] 3.4 Implement memory statistics tracking
+  - [x] 3.4 Implement memory statistics tracking
     - Create `MemoryUsage` struct matching Node.js format
     - Track peak heap size, GC count, GC pause times in `GcStats`
     - Implement `memory_usage()` method on `GcHeap`
     - _Requirements: 2.4_
   
-  - [ ] 3.5 Add `process.memoryUsage()` JavaScript API
+  - [x] 3.5 Add `process.memoryUsage()` JavaScript API
     - Register `process.memoryUsage` as built-in function
     - Return object with `heapTotal`, `heapUsed`, `rss`, `external`, `arrayBuffers`
     - _Requirements: 2.6_
   
-  - [ ] 3.6 Write property test for memory statistics completeness
+  - [x] 3.6 Write property test for memory statistics completeness
     - **Property 7: Memory Statistics Completeness**
     - **Validates: Requirements 2.4, 2.6**
   
-  - [ ] 3.7 Add `--max-heap-size` CLI flag
+  - [x] 3.7 Add `--max-heap-size` CLI flag
     - Add flag to `dx-js` CLI using clap
     - Pass value to `DxConfig` and `GcConfig`
     - Add validation for reasonable values (16MB - 16GB)
     - _Requirements: 2.5_
 
-- [ ] 4. Checkpoint - Memory Management Complete
+- [x] 4. Checkpoint - Memory Management Complete
   - Ensure all memory tests pass
   - Verify OOM errors are thrown correctly
   - Ask the user if questions arise

@@ -65,7 +65,9 @@ pub mod emitter;
 pub mod format;
 pub mod hooks;
 pub mod parser;
+pub mod steering;
 pub mod sync;
+pub mod sysinfo;
 pub mod templates;
 pub mod validation;
 
@@ -111,6 +113,19 @@ pub use hooks::{
     AgentHook, HookTrigger, HookAction, HookCondition, HookContext,
     HookEngine, HookExecutionResult, GitOp, BuildEvent, TestFilter,
     TestStatus, TestResult,
+};
+
+// Re-export steering system
+pub use steering::{
+    SteeringRule, SteeringInclusion, SteeringEngine, AgentContext,
+    FileReference,
+};
+
+// Re-export sysinfo system
+pub use sysinfo::{
+    SystemInfo, SystemInfoProvider, OsInfo, ShellInfo, LanguageInfo,
+    PackageManagerInfo, ProjectInfo, ProjectType, GitInfo, BuildToolInfo,
+    TestFrameworkInfo, SystemInfoCache,
 };
 
 /// Configuration for Driven

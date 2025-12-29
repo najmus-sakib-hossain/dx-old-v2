@@ -44,7 +44,7 @@ pub mod zero_copy;
 pub use compiler::{CompiledModule, Compiler, CompilerConfig};
 pub use compiler::{
     set_structured_exception, get_structured_exception, clear_structured_exception,
-    throw_type_error, throw_reference_error, throw_range_error,
+    throw_type_error, throw_reference_error, throw_range_error, throw_syntax_error,
 };
 pub use error::{
     DxError, DxResult, JsException, JsErrorType, StackFrame, SourceLocation, CodeSnippet, 
@@ -88,6 +88,8 @@ pub struct DxConfig {
     pub workers: usize,
     /// Arena size per worker (bytes)
     pub arena_size: usize,
+    /// Maximum heap size in megabytes (default: 512 MB, range: 16 MB - 16 GB)
+    pub max_heap_size_mb: usize,
 }
 
 impl Default for DxConfig {
@@ -98,6 +100,7 @@ impl Default for DxConfig {
             speculation: false,
             workers: num_cpus::get(),
             arena_size: 256 * 1024 * 1024, // 256MB
+            max_heap_size_mb: 512, // 512 MB default
         }
     }
 }

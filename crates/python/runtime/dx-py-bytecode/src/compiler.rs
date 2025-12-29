@@ -136,7 +136,7 @@ impl DpbCompiler {
             header.flags |= DpbFlags::HAS_ASYNC;
         }
 
-        // Write header
+        // Write header (with zero hash initially)
         output.extend_from_slice(unsafe {
             std::slice::from_raw_parts(&header as *const DpbHeader as *const u8, header_size)
         });
@@ -151,8 +151,20 @@ impl DpbCompiler {
         output.extend_from_slice(&names_data);
 
         // Calculate and update content hash
+        // The hash is computed over everything after the header
         let hash = blake3::hash(&output[header_size..]);
-        output[header_size - 32..header_size].copy_from_slice(hash.as_bytes());
+        
+        // The content_hash field is at the end of the header struct
+        // We need to find its offset within the header
+        // DpbHeader layout: magic(4) + version(4) + python_version(4) + flags(4) + 
+        //                   code_offset(4) + constants_offset(4) + names_offset(4) + 
+        //                   symbols_offset(4) + types_offset(4) + debug_offset(4) +
+        //                   code_size(4) + constants_count(4) + names_count(4) + 
+        //                   content_hash(32) + padding to 128 bytes
+        // Total before hash: 4+4+4+4+4+4+4+4+4+4+4+4+4 = 52 bytes
+        // Hash is at offset 52, size 32, then padding to 128
+        let hash_offset = 52; // Offset of content_hash in the header
+        output[hash_offset..hash_offset + 32].copy_from_slice(hash.as_bytes());
 
         Ok(output)
     }

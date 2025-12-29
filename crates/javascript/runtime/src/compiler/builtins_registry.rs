@@ -9,8 +9,16 @@
 //! - JSON (parse, stringify)
 //! - console (log, warn, error, time, etc.)
 //! - Date, RegExp, Map, Set, etc.
+//!
+//! # Error Handling
+//!
+//! Built-in functions use the structured exception system for proper error reporting.
+//! When an error occurs, functions call `throw_type_error`, `throw_range_error`, etc.
+//! to set a structured exception with stack trace information, then return a sentinel
+//! value (typically `Value::Undefined` or `f64::NAN`).
 
 use crate::value::Value;
+use crate::compiler::codegen::{throw_type_error, throw_syntax_error};
 use std::collections::{HashMap, HashSet};
 
 /// Built-in function registry
@@ -99,6 +107,9 @@ impl BuiltinRegistry {
         self.register("Promise.race", builtin_promise_race);
         self.register("Promise.any", builtin_promise_any);
         self.register("Promise.allSettled", builtin_promise_all_settled);
+
+        // Process methods
+        self.register("process.memoryUsage", builtin_process_memory_usage);
     }
 
     fn register(&mut self, name: &str, func: BuiltinFunction) {
@@ -298,12 +309,18 @@ fn builtin_object_keys(args: &[Value]) -> Value {
             let keys: Vec<Value> = obj.keys_owned().into_iter().map(Value::String).collect();
             Value::Array(keys)
         }
-        Some(_) => {
+        Some(other) => {
             // TypeError: Object.keys called on non-object
-            // For now, return empty array (TODO: proper error handling)
+            throw_type_error(format!(
+                "Object.keys called on non-object (received {})",
+                other.type_name()
+            ));
             Value::Array(vec![])
         }
-        None => Value::Array(vec![]),
+        None => {
+            throw_type_error("Object.keys requires an argument");
+            Value::Array(vec![])
+        }
     }
 }
 
@@ -313,11 +330,18 @@ fn builtin_object_values(args: &[Value]) -> Value {
             let values = obj.values_cloned();
             Value::Array(values)
         }
-        Some(_) => {
+        Some(other) => {
             // TypeError: Object.values called on non-object
+            throw_type_error(format!(
+                "Object.values called on non-object (received {})",
+                other.type_name()
+            ));
             Value::Array(vec![])
         }
-        None => Value::Array(vec![]),
+        None => {
+            throw_type_error("Object.values requires an argument");
+            Value::Array(vec![])
+        }
     }
 }
 
@@ -331,23 +355,37 @@ fn builtin_object_entries(args: &[Value]) -> Value {
                 .collect();
             Value::Array(entries)
         }
-        Some(_) => {
+        Some(other) => {
             // TypeError: Object.entries called on non-object
+            throw_type_error(format!(
+                "Object.entries called on non-object (received {})",
+                other.type_name()
+            ));
             Value::Array(vec![])
         }
-        None => Value::Array(vec![]),
+        None => {
+            throw_type_error("Object.entries requires an argument");
+            Value::Array(vec![])
+        }
     }
 }
 
 fn builtin_object_assign(args: &[Value]) -> Value {
     if args.is_empty() {
+        throw_type_error("Object.assign requires at least one argument");
         return Value::Undefined;
     }
 
     // Get target object
     let mut target = match &args[0] {
         Value::Object(obj) => obj.clone(),
-        _ => return Value::Undefined, // TypeError
+        other => {
+            throw_type_error(format!(
+                "Object.assign target must be an object (received {})",
+                other.type_name()
+            ));
+            return Value::Undefined;
+        }
     };
 
     // Copy properties from all source objects
@@ -355,6 +393,7 @@ fn builtin_object_assign(args: &[Value]) -> Value {
         if let Value::Object(src_obj) = source {
             target.assign_from(src_obj);
         }
+        // Non-object sources are silently ignored per spec
     }
 
     Value::Object(target)
@@ -419,8 +458,18 @@ fn builtin_array_from(args: &[Value]) -> Value {
                 Value::Array(vec![])
             }
         }
-        // Non-iterable types return empty array (TypeError in strict mode)
-        _ => Value::Array(vec![]),
+        // Non-iterable types - throw TypeError
+        Some(other) => {
+            throw_type_error(format!(
+                "Array.from requires an array-like or iterable object (received {})",
+                other.type_name()
+            ));
+            Value::Array(vec![])
+        }
+        None => {
+            throw_type_error("Array.from requires an argument");
+            Value::Array(vec![])
+        }
     }
 }
 
@@ -480,13 +529,32 @@ fn builtin_number_parse_float(args: &[Value]) -> Value {
 fn builtin_json_parse(args: &[Value]) -> Value {
     let json_str = match args.first() {
         Some(Value::String(s)) => s,
-        _ => return Value::Undefined, // SyntaxError in strict mode
+        Some(other) => {
+            throw_syntax_error(format!(
+                "JSON.parse requires a string argument (received {})",
+                other.type_name()
+            ));
+            return Value::Undefined;
+        }
+        None => {
+            throw_syntax_error("JSON.parse requires a string argument");
+            return Value::Undefined;
+        }
     };
 
     // Parse using serde_json
     match serde_json::from_str::<serde_json::Value>(json_str) {
         Ok(json_value) => json_to_value(json_value),
-        Err(_) => Value::Undefined, // SyntaxError with line/column in strict mode
+        Err(e) => {
+            // Extract line and column from serde_json error if available
+            let line = e.line();
+            let column = e.column();
+            throw_syntax_error(format!(
+                "JSON.parse: {} at line {}, column {}",
+                e, line, column
+            ));
+            Value::Undefined
+        }
     }
 }
 
@@ -526,7 +594,11 @@ fn builtin_json_stringify(args: &[Value]) -> Value {
 
     match value_to_json_string(val, &mut visited) {
         Some(s) => Value::String(s),
-        None => Value::Undefined, // TypeError for circular references
+        None => {
+            // TypeError for circular references or non-serializable values
+            throw_type_error("Converting circular structure to JSON");
+            Value::Undefined
+        }
     }
 }
 
@@ -678,10 +750,20 @@ fn builtin_promise_reject(args: &[Value]) -> Value {
 fn builtin_promise_all(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => {
+        Some(other) => {
+            throw_type_error(format!(
+                "Promise.all requires an iterable (received {})",
+                other.type_name()
+            ));
             return builtin_promise_reject(&[Value::String(
                 "Promise.all requires an array".to_string(),
-            )])
+            )]);
+        }
+        None => {
+            throw_type_error("Promise.all requires an argument");
+            return builtin_promise_reject(&[Value::String(
+                "Promise.all requires an array".to_string(),
+            )]);
         }
     };
 
@@ -724,10 +806,20 @@ fn builtin_promise_all(args: &[Value]) -> Value {
 fn builtin_promise_race(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => {
+        Some(other) => {
+            throw_type_error(format!(
+                "Promise.race requires an iterable (received {})",
+                other.type_name()
+            ));
             return builtin_promise_reject(&[Value::String(
                 "Promise.race requires an array".to_string(),
-            )])
+            )]);
+        }
+        None => {
+            throw_type_error("Promise.race requires an argument");
+            return builtin_promise_reject(&[Value::String(
+                "Promise.race requires an array".to_string(),
+            )]);
         }
     };
 
@@ -768,10 +860,20 @@ fn builtin_promise_race(args: &[Value]) -> Value {
 fn builtin_promise_any(args: &[Value]) -> Value {
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => {
+        Some(other) => {
+            throw_type_error(format!(
+                "Promise.any requires an iterable (received {})",
+                other.type_name()
+            ));
             return builtin_promise_reject(&[Value::String(
                 "Promise.any requires an array".to_string(),
-            )])
+            )]);
+        }
+        None => {
+            throw_type_error("Promise.any requires an argument");
+            return builtin_promise_reject(&[Value::String(
+                "Promise.any requires an array".to_string(),
+            )]);
         }
     };
 
@@ -823,10 +925,20 @@ fn builtin_promise_all_settled(args: &[Value]) -> Value {
 
     let promises = match args.first() {
         Some(Value::Array(arr)) => arr,
-        _ => {
+        Some(other) => {
+            throw_type_error(format!(
+                "Promise.allSettled requires an iterable (received {})",
+                other.type_name()
+            ));
             return builtin_promise_reject(&[Value::String(
                 "Promise.allSettled requires an array".to_string(),
-            )])
+            )]);
+        }
+        None => {
+            throw_type_error("Promise.allSettled requires an argument");
+            return builtin_promise_reject(&[Value::String(
+                "Promise.allSettled requires an array".to_string(),
+            )]);
         }
     };
 
@@ -873,4 +985,29 @@ fn builtin_promise_all_settled(args: &[Value]) -> Value {
     Value::Promise(Box::new(PromiseValue {
         state: PromiseState::Fulfilled(Box::new(Value::Array(results))),
     }))
+}
+
+// ============================================================================
+// Process Methods
+// ============================================================================
+
+/// process.memoryUsage - returns memory usage statistics
+/// Returns an object with heapTotal, heapUsed, rss, external, arrayBuffers
+fn builtin_process_memory_usage(_args: &[Value]) -> Value {
+    use crate::value::object::Object;
+    use crate::compiler::codegen::get_runtime_memory_usage;
+
+    let (heap_used, heap_total, _object_count) = get_runtime_memory_usage();
+
+    // Estimate RSS as heap_total + some overhead
+    let rss = heap_total + (heap_total / 10);
+
+    let mut result = Object::new();
+    result.set("rss".to_string(), Value::Number(rss as f64));
+    result.set("heapTotal".to_string(), Value::Number(heap_total as f64));
+    result.set("heapUsed".to_string(), Value::Number(heap_used as f64));
+    result.set("external".to_string(), Value::Number(0.0));
+    result.set("arrayBuffers".to_string(), Value::Number(0.0));
+
+    Value::Object(result)
 }

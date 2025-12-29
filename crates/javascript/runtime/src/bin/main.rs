@@ -9,6 +9,39 @@ use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 use std::time::Instant;
 
+/// Minimum heap size in MB (16 MB)
+const MIN_HEAP_SIZE_MB: usize = 16;
+/// Maximum heap size in MB (16 GB)
+const MAX_HEAP_SIZE_MB: usize = 16 * 1024;
+/// Default heap size in MB (512 MB)
+const DEFAULT_HEAP_SIZE_MB: usize = 512;
+
+/// Parse and validate --max-heap-size argument
+/// Returns Ok(size_in_mb) or Err(error_message)
+fn parse_max_heap_size(value: &str) -> Result<usize, String> {
+    let size_mb: usize = value.parse().map_err(|_| {
+        format!("Invalid --max-heap-size value '{}': must be a number in MB", value)
+    })?;
+
+    if size_mb < MIN_HEAP_SIZE_MB {
+        return Err(format!(
+            "--max-heap-size must be at least {} MB, got {} MB",
+            MIN_HEAP_SIZE_MB, size_mb
+        ));
+    }
+
+    if size_mb > MAX_HEAP_SIZE_MB {
+        return Err(format!(
+            "--max-heap-size must be at most {} MB ({} GB), got {} MB",
+            MAX_HEAP_SIZE_MB,
+            MAX_HEAP_SIZE_MB / 1024,
+            size_mb
+        ));
+    }
+
+    Ok(size_mb)
+}
+
 fn main() -> ExitCode {
     // Load .env files from current directory
     dx_js_runtime::io::load_dotenv();
@@ -17,7 +50,7 @@ fn main() -> ExitCode {
 
     if args.len() < 2 {
         // No file argument - start REPL mode
-        return run_repl();
+        return run_repl(DEFAULT_HEAP_SIZE_MB);
     }
 
     let file = &args[1];
@@ -49,6 +82,8 @@ fn main() -> ExitCode {
         println!("  -h, --help             Print this help message");
         println!("  --inspect[=port]       Start debugger on port (default: 9229)");
         println!("  --inspect-brk[=port]   Start debugger and break on first line");
+        println!("  --max-heap-size=<MB>   Set maximum heap size in MB (default: {}, range: {}-{})",
+            DEFAULT_HEAP_SIZE_MB, MIN_HEAP_SIZE_MB, MAX_HEAP_SIZE_MB);
         println!();
         println!("REPL COMMANDS:");
         println!("  .exit                  Exit the REPL");
@@ -66,16 +101,18 @@ fn main() -> ExitCode {
         println!("  dx-js src/index.ts                Run TypeScript entry point");
         println!("  dx-js --inspect app.js            Run with debugger on port 9229");
         println!("  dx-js --inspect=9230 app.js       Run with debugger on port 9230");
+        println!("  dx-js --max-heap-size=1024 app.js Run with 1GB heap limit");
         println!("  DX_DEBUG=1 dx-js benchmark.js    Run with timing info");
         println!();
         println!("For more information, visit: https://github.com/dx-tools/dx-javascript");
         return ExitCode::SUCCESS;
     }
 
-    // Parse --inspect flag
+    // Parse CLI flags
     let mut inspect_port: Option<u16> = None;
     let mut break_on_start = false;
     let mut file_arg: Option<&str> = None;
+    let mut max_heap_size_mb: usize = DEFAULT_HEAP_SIZE_MB;
 
     for arg in args.iter().skip(1) {
         if arg.starts_with("--inspect-brk") {
@@ -91,6 +128,19 @@ fn main() -> ExitCode {
             } else {
                 inspect_port = Some(9229);
             }
+        } else if arg.starts_with("--max-heap-size=") {
+            if let Some(size_str) = arg.strip_prefix("--max-heap-size=") {
+                match parse_max_heap_size(size_str) {
+                    Ok(size) => max_heap_size_mb = size,
+                    Err(e) => {
+                        eprintln!("Error: {}", e);
+                        return ExitCode::from(1);
+                    }
+                }
+            }
+        } else if arg == "--max-heap-size" {
+            eprintln!("Error: --max-heap-size requires a value (e.g., --max-heap-size=512)");
+            return ExitCode::from(1);
         } else if !arg.starts_with("--") && file_arg.is_none() {
             file_arg = Some(arg);
         }
@@ -101,7 +151,7 @@ fn main() -> ExitCode {
         None => {
             // No file specified with --inspect, start REPL with debugger
             if let Some(port) = inspect_port {
-                return run_repl_with_debugger(port);
+                return run_repl_with_debugger(port, max_heap_size_mb);
             }
             eprintln!("Error: No file specified");
             return ExitCode::from(1);
@@ -121,9 +171,9 @@ fn main() -> ExitCode {
         Ok(source) => {
             // All execution goes through the JIT compiler
             if let Some(port) = inspect_port {
-                run_with_debugger(&source, file, start, port, break_on_start)
+                run_with_debugger(&source, file, start, port, break_on_start, max_heap_size_mb)
             } else {
-                run_with_jit(&source, file, start)
+                run_with_jit(&source, file, start, max_heap_size_mb)
             }
         }
         Err(e) => {
@@ -134,15 +184,23 @@ fn main() -> ExitCode {
 }
 
 /// Run the interactive REPL
-fn run_repl() -> ExitCode {
+fn run_repl(max_heap_size_mb: usize) -> ExitCode {
     println!(
         "dx-js v{} - A high-performance JavaScript/TypeScript runtime",
         env!("CARGO_PKG_VERSION")
     );
     println!("Type \".help\" for more information, \".exit\" to quit.");
+    if max_heap_size_mb != DEFAULT_HEAP_SIZE_MB {
+        println!("Heap size: {} MB", max_heap_size_mb);
+    }
     println!();
 
-    let mut runtime = match dx_js_runtime::DxRuntime::new() {
+    // Create runtime with configured heap size
+    let config = dx_js_runtime::DxConfig {
+        max_heap_size_mb,
+        ..Default::default()
+    };
+    let mut runtime = match dx_js_runtime::DxRuntime::with_config(config) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("Failed to initialize runtime: {}", e);
@@ -340,8 +398,13 @@ fn is_input_complete(input: &str) -> bool {
 }
 
 /// Run with JIT compiler (unified execution path for all JavaScript)
-fn run_with_jit(source: &str, filename: &str, start: Instant) -> ExitCode {
-    match dx_js_runtime::DxRuntime::new() {
+fn run_with_jit(source: &str, filename: &str, start: Instant, max_heap_size_mb: usize) -> ExitCode {
+    // Create runtime with configured heap size
+    let config = dx_js_runtime::DxConfig {
+        max_heap_size_mb,
+        ..Default::default()
+    };
+    match dx_js_runtime::DxRuntime::with_config(config) {
         Ok(mut runtime) => {
             match runtime.run_sync(source, filename) {
                 Ok(result) => {
@@ -419,6 +482,7 @@ fn run_with_debugger(
     start: Instant,
     port: u16,
     break_on_start: bool,
+    max_heap_size_mb: usize,
 ) -> ExitCode {
     use dx_js_runtime::debugger::CdpServer;
 
@@ -435,8 +499,12 @@ fn run_with_debugger(
         // and then pause execution at the first statement
     }
 
-    // Run with JIT compiler
-    match dx_js_runtime::DxRuntime::new() {
+    // Create runtime with configured heap size
+    let config = dx_js_runtime::DxConfig {
+        max_heap_size_mb,
+        ..Default::default()
+    };
+    match dx_js_runtime::DxRuntime::with_config(config) {
         Ok(mut runtime) => {
             match runtime.run_sync(source, filename) {
                 Ok(result) => {
@@ -504,7 +572,7 @@ fn run_with_debugger(
 }
 
 /// Run REPL with debugger attached
-fn run_repl_with_debugger(port: u16) -> ExitCode {
+fn run_repl_with_debugger(port: u16, max_heap_size_mb: usize) -> ExitCode {
     use dx_js_runtime::debugger::CdpServer;
 
     // Start CDP server
@@ -515,5 +583,5 @@ fn run_repl_with_debugger(port: u16) -> ExitCode {
     }
 
     // Run normal REPL
-    run_repl()
+    run_repl(max_heap_size_mb)
 }

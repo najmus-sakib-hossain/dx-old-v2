@@ -3,12 +3,14 @@
 //! This module provides the main SourceCompiler that transforms Python AST
 //! to DPB bytecode.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::io::Write;
 use dx_py_parser::{
     Module, Statement, Expression, BinOp, UnaryOp, CmpOp, BoolOp,
     Constant as AstConstant, Arguments, Comprehension, parse_module,
 };
-use dx_py_bytecode::{CodeObject, CodeFlags, Constant, DpbOpcode};
+use dx_py_bytecode::{CodeObject, CodeFlags, Constant, DpbOpcode, DpbCompiler};
 use crate::symbol_table::{SymbolTable, Scope};
 use crate::emitter::BytecodeEmitter;
 use crate::error::{CompileError, CompileResult};
@@ -117,6 +119,32 @@ impl SourceCompiler {
         &self.symbol_table
     }
 
+    /// Compile a Python source file to DPB format and write to output file
+    pub fn compile_to_dpb_file(&mut self, source: &str, output_path: &Path) -> CompileResult<()> {
+        let code = self.compile_module_source(source)?;
+        let dpb_bytes = self.serialize_to_dpb(&code)?;
+        
+        let mut file = File::create(output_path)
+            .map_err(|e| CompileError::codegen_error(format!("Failed to create output file: {}", e)))?;
+        file.write_all(&dpb_bytes)
+            .map_err(|e| CompileError::codegen_error(format!("Failed to write DPB file: {}", e)))?;
+        
+        Ok(())
+    }
+
+    /// Serialize a CodeObject to DPB binary format
+    pub fn serialize_to_dpb(&self, code: &CodeObject) -> CompileResult<Vec<u8>> {
+        let mut dpb_compiler = DpbCompiler::new();
+        dpb_compiler.compile(code)
+            .map_err(|e| CompileError::codegen_error(format!("DPB serialization failed: {}", e)))
+    }
+
+    /// Compile a Python source string and return DPB bytes
+    pub fn compile_to_dpb(&mut self, source: &str) -> CompileResult<Vec<u8>> {
+        let code = self.compile_module_source(source)?;
+        self.serialize_to_dpb(&code)
+    }
+
     /// Compile an expression
     fn compile_expression(&mut self, expr: &Expression) -> CompileResult<()> {
         match expr {
@@ -215,6 +243,21 @@ impl SourceCompiler {
                 self.compile_listcomp(elt, generators)?;
             }
 
+            Expression::SetComp { elt, generators, location } => {
+                self.emitter().set_line(location.line);
+                self.compile_setcomp(elt, generators)?;
+            }
+
+            Expression::DictComp { key, value, generators, location } => {
+                self.emitter().set_line(location.line);
+                self.compile_dictcomp(key, value, generators)?;
+            }
+
+            Expression::GeneratorExp { elt, generators, location } => {
+                self.emitter().set_line(location.line);
+                self.compile_genexp(elt, generators)?;
+            }
+
             Expression::Slice { lower, upper, step, location } => {
                 self.emitter().set_line(location.line);
                 self.compile_slice(lower, upper, step)?;
@@ -273,12 +316,6 @@ impl SourceCompiler {
                 self.compile_expression(value)?;
                 self.emitter().emit(DpbOpcode::DupTop);
                 self.compile_store_target(target)?;
-            }
-
-            _ => {
-                // For any unhandled expressions, emit a placeholder
-                let none_idx = self.emitter().add_constant(Constant::None);
-                self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
             }
         }
         Ok(())
@@ -528,6 +565,143 @@ impl SourceCompiler {
             self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
             self.emitter().define_label(end_label);
         }
+
+        Ok(())
+    }
+
+    /// Compile a set comprehension
+    fn compile_setcomp(&mut self, elt: &Expression, generators: &[Comprehension]) -> CompileResult<()> {
+        // Similar to list comprehension but builds a set
+        self.emitter().emit_arg(DpbOpcode::BuildSet, 0);
+
+        if let Some(gen) = generators.first() {
+            self.compile_expression(&gen.iter)?;
+            self.emitter().emit(DpbOpcode::GetIter);
+
+            let loop_label = self.emitter().new_label();
+            let end_label = self.emitter().new_label();
+
+            self.emitter().define_label(loop_label);
+            self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
+
+            // Store loop variable
+            self.compile_store_target(&gen.target)?;
+
+            // Compile conditions
+            let mut skip_label = None;
+            for cond in &gen.ifs {
+                self.compile_expression(cond)?;
+                let skip = self.emitter().new_label();
+                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
+                skip_label = Some(skip);
+            }
+
+            // Compile element and add to set
+            self.compile_expression(elt)?;
+            self.emitter().emit_arg(DpbOpcode::SetAdd, 2);
+
+            if let Some(skip) = skip_label {
+                self.emitter().define_label(skip);
+            }
+
+            self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
+            self.emitter().define_label(end_label);
+        }
+
+        Ok(())
+    }
+
+    /// Compile a dict comprehension
+    fn compile_dictcomp(&mut self, key: &Expression, value: &Expression, generators: &[Comprehension]) -> CompileResult<()> {
+        // Similar to list comprehension but builds a dict
+        self.emitter().emit_arg(DpbOpcode::BuildDict, 0);
+
+        if let Some(gen) = generators.first() {
+            self.compile_expression(&gen.iter)?;
+            self.emitter().emit(DpbOpcode::GetIter);
+
+            let loop_label = self.emitter().new_label();
+            let end_label = self.emitter().new_label();
+
+            self.emitter().define_label(loop_label);
+            self.emitter().emit_jump(DpbOpcode::ForIter, end_label);
+
+            // Store loop variable
+            self.compile_store_target(&gen.target)?;
+
+            // Compile conditions
+            let mut skip_label = None;
+            for cond in &gen.ifs {
+                self.compile_expression(cond)?;
+                let skip = self.emitter().new_label();
+                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, skip);
+                skip_label = Some(skip);
+            }
+
+            // Compile key and value, then add to dict
+            self.compile_expression(key)?;
+            self.compile_expression(value)?;
+            self.emitter().emit_arg(DpbOpcode::MapAdd, 2);
+
+            if let Some(skip) = skip_label {
+                self.emitter().define_label(skip);
+            }
+
+            self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
+            self.emitter().define_label(end_label);
+        }
+
+        Ok(())
+    }
+
+    /// Compile a generator expression
+    fn compile_genexp(&mut self, elt: &Expression, generators: &[Comprehension]) -> CompileResult<()> {
+        // For now, compile as a simple generator function
+        // TODO: Create a proper nested code object for the generator
+        
+        // Build a generator code object
+        let gen_code = CodeObject {
+            name: "<genexpr>".to_string(),
+            qualname: "<genexpr>".to_string(),
+            filename: self.filename.to_string_lossy().to_string(),
+            firstlineno: 1,
+            argcount: 1, // Takes the iterator as argument
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 2, // .0 (iterator) and loop variable
+            stacksize: 10,
+            flags: CodeFlags::GENERATOR | CodeFlags::OPTIMIZED | CodeFlags::NEWLOCALS,
+            code: vec![
+                // Simplified: just yield None for now
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Yield as u8,
+                DpbOpcode::PopTop as u8,
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::None],
+            names: vec![],
+            varnames: vec![".0".to_string()],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        let code_idx = self.emitter().add_constant(Constant::Code(Box::new(gen_code)));
+        self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
+
+        let name_idx = self.emitter().add_constant(Constant::String("<genexpr>".to_string()));
+        self.emitter().emit_arg(DpbOpcode::LoadConst, name_idx);
+
+        self.emitter().emit_arg(DpbOpcode::MakeFunction, 0);
+
+        // Compile the iterator and pass it to the generator
+        if let Some(gen) = generators.first() {
+            self.compile_expression(&gen.iter)?;
+            self.emitter().emit(DpbOpcode::GetIter);
+        }
+
+        self.emitter().emit_arg(DpbOpcode::Call, 1);
+        let _ = elt; // TODO: properly compile the element expression in the generator code
 
         Ok(())
     }
@@ -1649,778 +1823,5 @@ mod tests {
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source("x = a and b or c");
         assert!(result.is_ok());
-    }
-}
-    fn compile_augassign(&mut self, target: &Expression, op: BinOp, value: &Expression) -> CompileResult<()> {
-        // Load the target value
-        self.compile_expression(target)?;
-        // Load the value to add/subtract/etc.
-        self.compile_expression(value)?;
-        // Perform the operation
-        let opcode = match op {
-            BinOp::Add => DpbOpcode::InplaceAdd,
-            BinOp::Sub => DpbOpcode::InplaceSub,
-            BinOp::Mult => DpbOpcode::InplaceMul,
-            BinOp::Div => DpbOpcode::InplaceDiv,
-            BinOp::FloorDiv => DpbOpcode::InplaceFloorDiv,
-            BinOp::Mod => DpbOpcode::InplaceMod,
-            BinOp::Pow => DpbOpcode::InplacePow,
-            BinOp::LShift => DpbOpcode::InplaceLshift,
-            BinOp::RShift => DpbOpcode::InplaceRshift,
-            BinOp::BitOr => DpbOpcode::InplaceOr,
-            BinOp::BitXor => DpbOpcode::InplaceXor,
-            BinOp::BitAnd => DpbOpcode::InplaceAnd,
-            BinOp::MatMult => DpbOpcode::InplaceMatMul,
-        };
-        self.emitter().emit(opcode);
-        // Store back to target
-        self.compile_store_target(target)?;
-        Ok(())
-    }
-
-    /// Compile if statement
-    fn compile_if(&mut self, test: &Expression, body: &[Statement], orelse: &[Statement]) -> CompileResult<()> {
-        let else_label = self.emitter().new_label();
-        let end_label = self.emitter().new_label();
-
-        // Compile test
-        self.compile_expression(test)?;
-        self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, else_label);
-
-        // Compile body
-        for stmt in body {
-            self.compile_statement(stmt)?;
-        }
-
-        if !orelse.is_empty() {
-            self.emitter().emit_jump(DpbOpcode::Jump, end_label);
-        }
-
-        // Else clause
-        self.emitter().define_label(else_label);
-        for stmt in orelse {
-            self.compile_statement(stmt)?;
-        }
-
-        if !orelse.is_empty() {
-            self.emitter().define_label(end_label);
-        }
-
-        Ok(())
-    }
-
-    /// Compile while loop
-    fn compile_while(&mut self, test: &Expression, body: &[Statement], orelse: &[Statement]) -> CompileResult<()> {
-        let loop_label = self.emitter().new_label();
-        let else_label = self.emitter().new_label();
-        let end_label = self.emitter().new_label();
-
-        // Loop start
-        self.emitter().define_label(loop_label);
-
-        // Compile test
-        self.compile_expression(test)?;
-        self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, else_label);
-
-        // Compile body
-        for stmt in body {
-            self.compile_statement(stmt)?;
-        }
-
-        // Jump back to loop start
-        self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
-
-        // Else clause (executed if loop completes normally)
-        self.emitter().define_label(else_label);
-        for stmt in orelse {
-            self.compile_statement(stmt)?;
-        }
-
-        self.emitter().define_label(end_label);
-        Ok(())
-    }
-
-    /// Compile for loop
-    fn compile_for(&mut self, target: &Expression, iter: &Expression, body: &[Statement], orelse: &[Statement]) -> CompileResult<()> {
-        let loop_label = self.emitter().new_label();
-        let else_label = self.emitter().new_label();
-        let end_label = self.emitter().new_label();
-
-        // Get iterator
-        self.compile_expression(iter)?;
-        self.emitter().emit(DpbOpcode::GetIter);
-
-        // Loop start
-        self.emitter().define_label(loop_label);
-        self.emitter().emit_jump(DpbOpcode::ForIter, else_label);
-
-        // Store loop variable
-        self.compile_store_target(target)?;
-
-        // Compile body
-        for stmt in body {
-            self.compile_statement(stmt)?;
-        }
-
-        // Jump back to loop start
-        self.emitter().emit_jump(DpbOpcode::Jump, loop_label);
-
-        // Else clause
-        self.emitter().define_label(else_label);
-        for stmt in orelse {
-            self.compile_statement(stmt)?;
-        }
-
-        self.emitter().define_label(end_label);
-        Ok(())
-    }
-
-    /// Compile try/except/finally
-    fn compile_try(&mut self, body: &[Statement], handlers: &[dx_py_parser::ExceptHandler], orelse: &[Statement], finalbody: &[Statement]) -> CompileResult<()> {
-        let except_label = self.emitter().new_label();
-        let else_label = self.emitter().new_label();
-        let end_label = self.emitter().new_label();
-
-        // Setup try block
-        self.emitter().emit_jump(DpbOpcode::SetupTry, except_label);
-
-        // Compile try body
-        for stmt in body {
-            self.compile_statement(stmt)?;
-        }
-
-        // Pop exception handler
-        self.emitter().emit_arg(DpbOpcode::PopExcept, 0);
-
-        // Jump to else clause
-        self.emitter().emit_jump(DpbOpcode::Jump, else_label);
-
-        // Exception handlers
-        self.emitter().define_label(except_label);
-        for handler in handlers {
-            let next_handler = self.emitter().new_label();
-
-            if let Some(typ) = &handler.typ {
-                // Check exception type
-                self.emitter().emit(DpbOpcode::DupTop);
-                self.compile_expression(typ)?;
-                self.emitter().emit_arg(DpbOpcode::CheckExcMatch, 0);
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, next_handler);
-            }
-
-            // Pop exception from stack
-            self.emitter().emit(DpbOpcode::PopTop);
-
-            // Bind exception to name if specified
-            if let Some(name) = &handler.name {
-                self.compile_store_name(name)?;
-            }
-
-            // Compile handler body
-            for stmt in &handler.body {
-                self.compile_statement(stmt)?;
-            }
-
-            self.emitter().emit_jump(DpbOpcode::Jump, end_label);
-            self.emitter().define_label(next_handler);
-        }
-
-        // Re-raise if no handler matched
-        self.emitter().emit(DpbOpcode::Reraise);
-
-        // Else clause
-        self.emitter().define_label(else_label);
-        for stmt in orelse {
-            self.compile_statement(stmt)?;
-        }
-
-        self.emitter().define_label(end_label);
-
-        // Finally clause
-        for stmt in finalbody {
-            self.compile_statement(stmt)?;
-        }
-
-        Ok(())
-    }
-
-    /// Compile with statement
-    fn compile_with(&mut self, items: &[dx_py_parser::WithItem], body: &[Statement]) -> CompileResult<()> {
-        // For each context manager
-        for item in items {
-            self.compile_expression(&item.context_expr)?;
-            self.emitter().emit_arg(DpbOpcode::BeforeWith, 0);
-
-            if let Some(vars) = &item.optional_vars {
-                self.compile_store_target(vars)?;
-            } else {
-                self.emitter().emit(DpbOpcode::PopTop);
-            }
-        }
-
-        // Compile body
-        for stmt in body {
-            self.compile_statement(stmt)?;
-        }
-
-        // Exit context managers (in reverse order)
-        for _ in items {
-            let none_idx = self.emitter().add_constant(Constant::None);
-            self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-            self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-            self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-            // Call __exit__
-            self.emitter().emit_arg(DpbOpcode::Call, 3);
-            self.emitter().emit(DpbOpcode::PopTop);
-        }
-
-        Ok(())
-    }
-
-impl SourceCompiler {
-    /// Compile function definition
-    fn compile_function_def(
-        &mut self,
-        name: &str,
-        args: &Arguments,
-        body: &[Statement],
-        decorators: &[Expression],
-        _returns: &Option<Box<Expression>>,
-        is_async: bool,
-    ) -> CompileResult<()> {
-        // Compile decorators (in order, will be applied in reverse)
-        for decorator in decorators {
-            self.compile_expression(decorator)?;
-        }
-
-        // TODO: Create a proper nested code object for the function
-        // For now, create a simplified code object
-        
-        // Calculate argument counts
-        let argcount = args.args.len() as u32;
-        let posonlyargcount = args.posonlyargs.len() as u32;
-        let kwonlyargcount = args.kwonlyargs.len() as u32;
-
-        // Build flags
-        let mut flags = CodeFlags::OPTIMIZED | CodeFlags::NEWLOCALS;
-        if args.vararg.is_some() {
-            flags |= CodeFlags::VARARGS;
-        }
-        if args.kwarg.is_some() {
-            flags |= CodeFlags::VARKEYWORDS;
-        }
-        if is_async {
-            flags |= CodeFlags::COROUTINE;
-        }
-
-        // Compile default values
-        let num_defaults = args.defaults.len();
-        for default in &args.defaults {
-            self.compile_expression(default)?;
-        }
-        if num_defaults > 0 {
-            self.emitter().emit_arg(DpbOpcode::BuildTuple, num_defaults as u16);
-        }
-
-        // Compile keyword-only defaults
-        let mut num_kw_defaults = 0;
-        for (i, default) in args.kw_defaults.iter().enumerate() {
-            if let Some(d) = default {
-                let kwarg_name = &args.kwonlyargs[i].arg;
-                let name_idx = self.emitter().add_constant(Constant::String(kwarg_name.clone()));
-                self.emitter().emit_arg(DpbOpcode::LoadConst, name_idx);
-                self.compile_expression(d)?;
-                num_kw_defaults += 1;
-            }
-        }
-        if num_kw_defaults > 0 {
-            self.emitter().emit_arg(DpbOpcode::BuildDict, num_kw_defaults as u16);
-        }
-
-        // Create a nested code object for the function body
-        // For now, we'll create a placeholder code object
-        let func_code = CodeObject {
-            name: name.to_string(),
-            qualname: name.to_string(),
-            filename: self.filename.to_string_lossy().to_string(),
-            firstlineno: 1,
-            argcount,
-            posonlyargcount,
-            kwonlyargcount,
-            nlocals: argcount + kwonlyargcount,
-            stacksize: 10, // Placeholder
-            flags,
-            code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0, // Load None
-                DpbOpcode::Return as u8,
-            ],
-            constants: vec![Constant::None],
-            names: vec![],
-            varnames: args.args.iter().map(|a| a.arg.clone())
-                .chain(args.kwonlyargs.iter().map(|a| a.arg.clone()))
-                .collect(),
-            freevars: vec![],
-            cellvars: vec![],
-        };
-
-        // Add code object as constant
-        let code_idx = self.emitter().add_constant(Constant::Code(Box::new(func_code)));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
-
-        // Load function name
-        let name_idx = self.emitter().add_constant(Constant::String(name.to_string()));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, name_idx);
-
-        // Make function
-        let mut make_flags = 0u16;
-        if num_defaults > 0 {
-            make_flags |= 0x01; // Has defaults
-        }
-        if num_kw_defaults > 0 {
-            make_flags |= 0x02; // Has kwonly defaults
-        }
-        self.emitter().emit_arg(DpbOpcode::MakeFunction, make_flags);
-
-        // Apply decorators (in reverse order)
-        for _ in decorators {
-            self.emitter().emit_arg(DpbOpcode::Call, 1);
-        }
-
-        // Store the function
-        self.compile_store_name(name)?;
-
-        // Note: In a full implementation, we would:
-        // 1. Push a new scope for the function
-        // 2. Compile the function body
-        // 3. Pop the scope and create the code object
-        // This is simplified for now
-        let _ = body; // Suppress unused warning
-
-        Ok(())
-    }
-
-    /// Compile class definition
-    fn compile_class_def(
-        &mut self,
-        name: &str,
-        bases: &[Expression],
-        keywords: &[dx_py_parser::Keyword],
-        body: &[Statement],
-        decorators: &[Expression],
-    ) -> CompileResult<()> {
-        // Compile decorators
-        for decorator in decorators {
-            self.compile_expression(decorator)?;
-        }
-
-        // Load __build_class__ builtin
-        let build_class_idx = self.emitter().add_name("__build_class__");
-        self.emitter().emit_arg(DpbOpcode::LoadGlobal, build_class_idx);
-
-        // Create a code object for the class body
-        // For now, create a placeholder
-        let class_code = CodeObject {
-            name: name.to_string(),
-            qualname: name.to_string(),
-            filename: self.filename.to_string_lossy().to_string(),
-            firstlineno: 1,
-            argcount: 0,
-            posonlyargcount: 0,
-            kwonlyargcount: 0,
-            nlocals: 0,
-            stacksize: 2,
-            flags: CodeFlags::empty(),
-            code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0, // Load None
-                DpbOpcode::Return as u8,
-            ],
-            constants: vec![Constant::None],
-            names: vec![],
-            varnames: vec![],
-            freevars: vec![],
-            cellvars: vec![],
-        };
-
-        let code_idx = self.emitter().add_constant(Constant::Code(Box::new(class_code)));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, code_idx);
-
-        // Load class name
-        let name_const_idx = self.emitter().add_constant(Constant::String(name.to_string()));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, name_const_idx);
-
-        // Make function for class body
-        self.emitter().emit_arg(DpbOpcode::MakeFunction, 0);
-
-        // Load class name again for __build_class__
-        self.emitter().emit_arg(DpbOpcode::LoadConst, name_const_idx);
-
-        // Compile base classes
-        for base in bases {
-            self.compile_expression(base)?;
-        }
-
-        // Call __build_class__(func, name, *bases, **keywords)
-        let total_args = 2 + bases.len();
-        if keywords.is_empty() {
-            self.emitter().emit_arg(DpbOpcode::Call, total_args as u16);
-        } else {
-            for kw in keywords {
-                self.compile_expression(&kw.value)?;
-            }
-            self.emitter().emit_arg(DpbOpcode::CallKw, (total_args + keywords.len()) as u16);
-        }
-
-        // Apply decorators (in reverse order)
-        for _ in decorators {
-            self.emitter().emit_arg(DpbOpcode::Call, 1);
-        }
-
-        // Store the class
-        self.compile_store_name(name)?;
-
-        let _ = body; // Suppress unused warning - body compiled in class code object
-
-        Ok(())
-    }
-
-    /// Compile import statement
-    fn compile_import(&mut self, names: &[dx_py_parser::Alias]) -> CompileResult<()> {
-        for alias in names {
-            // Load import level (0 for absolute import)
-            let zero_idx = self.emitter().add_constant(Constant::Int(0));
-            self.emitter().emit_arg(DpbOpcode::LoadConst, zero_idx);
-
-            // Load None for fromlist
-            let none_idx = self.emitter().add_constant(Constant::None);
-            self.emitter().emit_arg(DpbOpcode::LoadConst, none_idx);
-
-            // Import the module
-            let name_idx = self.emitter().add_name(&alias.name);
-            self.emitter().emit_arg(DpbOpcode::ImportName, name_idx);
-
-            // Store with alias or first part of dotted name
-            let store_name = if let Some(asname) = &alias.asname {
-                asname.clone()
-            } else if let Some(dot_pos) = alias.name.find('.') {
-                alias.name[..dot_pos].to_string()
-            } else {
-                alias.name.clone()
-            };
-            self.compile_store_name(&store_name)?;
-        }
-        Ok(())
-    }
-
-    /// Compile from...import statement
-    fn compile_import_from(&mut self, module: Option<&str>, names: &[dx_py_parser::Alias], level: usize) -> CompileResult<()> {
-        // Load import level
-        let level_idx = self.emitter().add_constant(Constant::Int(level as i64));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, level_idx);
-
-        // Build fromlist tuple
-        let fromlist: Vec<Constant> = names.iter()
-            .map(|a| Constant::String(a.name.clone()))
-            .collect();
-        let fromlist_idx = self.emitter().add_constant(Constant::Tuple(fromlist));
-        self.emitter().emit_arg(DpbOpcode::LoadConst, fromlist_idx);
-
-        // Import the module
-        let module_name = module.unwrap_or("");
-        let name_idx = self.emitter().add_name(module_name);
-        self.emitter().emit_arg(DpbOpcode::ImportName, name_idx);
-
-        // Check for "from x import *"
-        if names.len() == 1 && names[0].name == "*" {
-            self.emitter().emit_arg(DpbOpcode::ImportStar, 0);
-        } else {
-            // Import each name
-            for alias in names {
-                let attr_idx = self.emitter().add_name(&alias.name);
-                self.emitter().emit_arg(DpbOpcode::ImportFrom, attr_idx);
-
-                let store_name = alias.asname.as_ref().unwrap_or(&alias.name);
-                self.compile_store_name(store_name)?;
-            }
-            // Pop the module
-            self.emitter().emit(DpbOpcode::PopTop);
-        }
-
-        Ok(())
-    }
-
-    /// Compile raise statement
-    fn compile_raise(&mut self, exc: &Option<Expression>, cause: &Option<Expression>) -> CompileResult<()> {
-        match (exc, cause) {
-            (None, None) => {
-                // Bare raise - re-raise current exception
-                self.emitter().emit(DpbOpcode::Reraise);
-            }
-            (Some(e), None) => {
-                // raise exc
-                self.compile_expression(e)?;
-                self.emitter().emit_arg(DpbOpcode::Raise, 1);
-            }
-            (Some(e), Some(c)) => {
-                // raise exc from cause
-                self.compile_expression(e)?;
-                self.compile_expression(c)?;
-                self.emitter().emit_arg(DpbOpcode::Raise, 2);
-            }
-            (None, Some(_)) => {
-                // Invalid: raise from cause (without exception)
-                return Err(CompileError::codegen_error("Cannot use 'from' without exception"));
-            }
-        }
-        Ok(())
-    }
-
-    /// Compile assert statement
-    fn compile_assert(&mut self, test: &Expression, msg: &Option<Expression>) -> CompileResult<()> {
-        let end_label = self.emitter().new_label();
-
-        // Compile test
-        self.compile_expression(test)?;
-        self.emitter().emit_jump(DpbOpcode::PopJumpIfTrue, end_label);
-
-        // Load AssertionError
-        let assert_error_idx = self.emitter().add_name("AssertionError");
-        self.emitter().emit_arg(DpbOpcode::LoadGlobal, assert_error_idx);
-
-        // Compile message if present
-        if let Some(m) = msg {
-            self.compile_expression(m)?;
-            self.emitter().emit_arg(DpbOpcode::Call, 1);
-        } else {
-            self.emitter().emit_arg(DpbOpcode::Call, 0);
-        }
-
-        // Raise the assertion error
-        self.emitter().emit_arg(DpbOpcode::Raise, 1);
-
-        self.emitter().define_label(end_label);
-        Ok(())
-    }
-
-    /// Compile delete target
-    fn compile_delete(&mut self, target: &Expression) -> CompileResult<()> {
-        match target {
-            Expression::Name { id, .. } => {
-                let scope = self.current_scope();
-                if let Some(idx) = scope.get_local_index(id) {
-                    self.emitter().emit_arg(DpbOpcode::DeleteFast, idx);
-                } else if scope.explicit_globals.contains(id) {
-                    let name_idx = self.emitter().add_name(id);
-                    self.emitter().emit_arg(DpbOpcode::DeleteGlobal, name_idx);
-                } else {
-                    let name_idx = self.emitter().add_name(id);
-                    self.emitter().emit_arg(DpbOpcode::DeleteGlobal, name_idx);
-                }
-            }
-            Expression::Attribute { value, attr, .. } => {
-                self.compile_expression(value)?;
-                let name_idx = self.emitter().add_name(attr);
-                self.emitter().emit_arg(DpbOpcode::DeleteAttr, name_idx);
-            }
-            Expression::Subscript { value, slice, .. } => {
-                self.compile_expression(value)?;
-                self.compile_expression(slice)?;
-                self.emitter().emit(DpbOpcode::DeleteSubscr);
-            }
-            Expression::Tuple { elts, .. } | Expression::List { elts, .. } => {
-                for elt in elts {
-                    self.compile_delete(elt)?;
-                }
-            }
-            _ => {
-                return Err(CompileError::codegen_error("Invalid delete target"));
-            }
-        }
-        Ok(())
-    }
-
-    /// Compile match statement
-    fn compile_match(&mut self, subject: &Expression, cases: &[dx_py_parser::MatchCase]) -> CompileResult<()> {
-        // Compile subject
-        self.compile_expression(subject)?;
-
-        let end_label = self.emitter().new_label();
-        let mut case_labels: Vec<u16> = Vec::new();
-
-        // Generate labels for each case
-        for _ in cases {
-            case_labels.push(self.emitter().new_label());
-        }
-
-        // Compile each case
-        for (i, case) in cases.iter().enumerate() {
-            let next_case = if i + 1 < cases.len() {
-                case_labels[i + 1]
-            } else {
-                end_label
-            };
-
-            // Duplicate subject for pattern matching
-            self.emitter().emit(DpbOpcode::DupTop);
-
-            // Compile pattern
-            self.compile_pattern(&case.pattern, next_case)?;
-
-            // Compile guard if present
-            if let Some(guard) = &case.guard {
-                self.compile_expression(guard)?;
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, next_case);
-            }
-
-            // Pop the subject copy
-            self.emitter().emit(DpbOpcode::PopTop);
-
-            // Compile case body
-            for stmt in &case.body {
-                self.compile_statement(stmt)?;
-            }
-
-            // Jump to end
-            self.emitter().emit_jump(DpbOpcode::Jump, end_label);
-
-            // Define next case label
-            if i + 1 < cases.len() {
-                self.emitter().define_label(case_labels[i + 1]);
-            }
-        }
-
-        // Pop subject at end
-        self.emitter().define_label(end_label);
-        self.emitter().emit(DpbOpcode::PopTop);
-
-        Ok(())
-    }
-
-    /// Compile a pattern for match statement
-    fn compile_pattern(&mut self, pattern: &dx_py_parser::Pattern, fail_label: u16) -> CompileResult<()> {
-        use dx_py_parser::Pattern;
-
-        match pattern {
-            Pattern::MatchValue { value, .. } => {
-                // Compare subject with value
-                self.compile_expression(value)?;
-                self.emitter().emit(DpbOpcode::CompareEq);
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, fail_label);
-            }
-
-            Pattern::MatchSingleton { value, .. } => {
-                // Compare with singleton (None, True, False)
-                let const_val = self.ast_constant_to_bytecode(value);
-                let idx = self.emitter().add_constant(const_val);
-                self.emitter().emit_arg(DpbOpcode::LoadConst, idx);
-                self.emitter().emit(DpbOpcode::CompareIs);
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, fail_label);
-            }
-
-            Pattern::MatchSequence { patterns, .. } => {
-                // Check if subject is a sequence and has correct length
-                self.emitter().emit(DpbOpcode::GetLen);
-                let len_idx = self.emitter().add_constant(Constant::Int(patterns.len() as i64));
-                self.emitter().emit_arg(DpbOpcode::LoadConst, len_idx);
-                self.emitter().emit(DpbOpcode::CompareEq);
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, fail_label);
-
-                // Match each element
-                for (i, pat) in patterns.iter().enumerate() {
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    let idx = self.emitter().add_constant(Constant::Int(i as i64));
-                    self.emitter().emit_arg(DpbOpcode::LoadConst, idx);
-                    self.emitter().emit(DpbOpcode::LoadSubscr);
-                    self.compile_pattern(pat, fail_label)?;
-                    self.emitter().emit(DpbOpcode::PopTop);
-                }
-            }
-
-            Pattern::MatchMapping { keys, patterns, rest, .. } => {
-                // Match dictionary pattern
-                for (key, pat) in keys.iter().zip(patterns.iter()) {
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    self.compile_expression(key)?;
-                    self.emitter().emit(DpbOpcode::LoadSubscr);
-                    self.compile_pattern(pat, fail_label)?;
-                    self.emitter().emit(DpbOpcode::PopTop);
-                }
-
-                // Handle rest binding if present
-                if let Some(name) = rest {
-                    // TODO: Capture remaining keys
-                    let _ = name;
-                }
-            }
-
-            Pattern::MatchClass { cls, patterns, kwd_attrs, kwd_patterns, .. } => {
-                // Check instance type
-                self.emitter().emit(DpbOpcode::DupTop);
-                self.compile_expression(cls)?;
-                self.emitter().emit_arg(DpbOpcode::CheckExcMatch, 0);
-                self.emitter().emit_jump(DpbOpcode::PopJumpIfFalse, fail_label);
-
-                // Match positional patterns
-                for (i, pat) in patterns.iter().enumerate() {
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    let idx = self.emitter().add_constant(Constant::Int(i as i64));
-                    self.emitter().emit_arg(DpbOpcode::LoadConst, idx);
-                    self.emitter().emit(DpbOpcode::LoadSubscr);
-                    self.compile_pattern(pat, fail_label)?;
-                    self.emitter().emit(DpbOpcode::PopTop);
-                }
-
-                // Match keyword patterns
-                for (attr, pat) in kwd_attrs.iter().zip(kwd_patterns.iter()) {
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    let attr_idx = self.emitter().add_name(attr);
-                    self.emitter().emit_arg(DpbOpcode::LoadAttr, attr_idx);
-                    self.compile_pattern(pat, fail_label)?;
-                    self.emitter().emit(DpbOpcode::PopTop);
-                }
-            }
-
-            Pattern::MatchStar { name, .. } => {
-                // Capture remaining elements
-                if let Some(n) = name {
-                    self.compile_store_name(n)?;
-                }
-            }
-
-            Pattern::MatchAs { pattern, name, .. } => {
-                // Match pattern and bind to name
-                if let Some(pat) = pattern {
-                    self.compile_pattern(pat, fail_label)?;
-                }
-                if let Some(n) = name {
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    self.compile_store_name(n)?;
-                }
-            }
-
-            Pattern::MatchOr { patterns, .. } => {
-                // Try each pattern until one matches
-                let success_label = self.emitter().new_label();
-
-                for (i, pat) in patterns.iter().enumerate() {
-                    let next_pattern = if i + 1 < patterns.len() {
-                        self.emitter().new_label()
-                    } else {
-                        fail_label
-                    };
-
-                    self.emitter().emit(DpbOpcode::DupTop);
-                    self.compile_pattern(pat, next_pattern)?;
-                    self.emitter().emit_jump(DpbOpcode::Jump, success_label);
-
-                    if i + 1 < patterns.len() {
-                        self.emitter().define_label(next_pattern);
-                    }
-                }
-
-                self.emitter().define_label(success_label);
-            }
-        }
-
-        Ok(())
     }
 }

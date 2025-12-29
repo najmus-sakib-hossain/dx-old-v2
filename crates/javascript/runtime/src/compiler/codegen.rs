@@ -685,10 +685,60 @@ impl RuntimeHeap {
     fn get_promise_mut(&mut self, id: u64) -> Option<&mut PromiseData> {
         self.promises.get_mut(&id)
     }
+
+    /// Calculate approximate memory usage of the runtime heap
+    /// Returns (heap_used, heap_total, object_count)
+    fn memory_usage(&self) -> (usize, usize, usize) {
+        let mut heap_used = 0usize;
+        
+        // Estimate memory for strings
+        for s in self.strings.values() {
+            heap_used += s.len() + std::mem::size_of::<String>();
+        }
+        
+        // Estimate memory for arrays
+        for arr in self.arrays.values() {
+            heap_used += arr.len() * std::mem::size_of::<f64>() + std::mem::size_of::<Vec<f64>>();
+        }
+        
+        // Estimate memory for objects
+        for obj in self.objects.values() {
+            heap_used += obj.len() * (std::mem::size_of::<String>() + std::mem::size_of::<f64>() + 32); // Estimate key size
+        }
+        
+        // Estimate memory for closures
+        for closure in self.closures.values() {
+            heap_used += closure.captured_vars.len() * std::mem::size_of::<f64>() + std::mem::size_of::<ClosureData>();
+        }
+        
+        // Estimate memory for generators
+        for gen in self.generators.values() {
+            heap_used += gen.captured_vars.len() * std::mem::size_of::<f64>() + std::mem::size_of::<GeneratorData>();
+        }
+        
+        // Estimate memory for promises
+        heap_used += self.promises.len() * std::mem::size_of::<PromiseData>();
+        
+        let object_count = self.strings.len() + self.arrays.len() + self.objects.len() 
+            + self.closures.len() + self.generators.len() + self.promises.len();
+        
+        // Heap total is an estimate - we don't have a fixed heap size
+        let heap_total = heap_used.max(1024 * 1024); // At least 1 MB
+        
+        (heap_used, heap_total, object_count)
+    }
 }
 
 fn get_runtime_heap_lock() -> &'static Mutex<RuntimeHeap> {
     RUNTIME_HEAP.get_or_init(|| Mutex::new(RuntimeHeap::new()))
+}
+
+/// Get memory usage from the runtime heap
+/// Returns (heap_used, heap_total, object_count)
+pub fn get_runtime_memory_usage() -> (usize, usize, usize) {
+    let heap = get_runtime_heap_lock();
+    let heap = heap.lock().unwrap();
+    heap.memory_usage()
 }
 
 // Runtime functions for closure/array/object operations
@@ -1204,6 +1254,20 @@ pub fn throw_reference_error(message: impl Into<String>) {
 /// Create and store a RangeError with the current stack trace
 pub fn throw_range_error(message: impl Into<String>) {
     let mut exception = JsException::new(JsErrorType::RangeError, message);
+    exception.stack = capture_stack_trace();
+    if let Some(frame) = exception.stack.first() {
+        exception.location = Some(crate::error::SourceLocation::new(
+            &frame.file,
+            frame.line,
+            frame.column,
+        ));
+    }
+    set_structured_exception(exception);
+}
+
+/// Create and store a SyntaxError with the current stack trace
+pub fn throw_syntax_error(message: impl Into<String>) {
+    let mut exception = JsException::new(JsErrorType::SyntaxError, message);
     exception.stack = capture_stack_trace();
     if let Some(frame) = exception.stack.first() {
         exception.location = Some(crate::error::SourceLocation::new(

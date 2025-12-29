@@ -102,7 +102,7 @@ This implementation plan transforms the `driven` crate into a production-ready A
 - [x] 4. Checkpoint - DCP Integration Complete
   - Ensure all DCP tests pass, ask the user if questions arise.
 
-- [ ] 5. Agent Hooks System
+- [x] 5. Agent Hooks System
   - [x] 5.1 Create hooks module structure
     - Create `src/hooks/mod.rs` with AgentHook, HookTrigger, HookAction types
     - Define HookEngine struct
@@ -159,132 +159,132 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - **Property 11: Hook Configuration Persistence**
     - **Validates: Requirements 3.10**
 
-  - [ ] 5.13 Add CLI commands for hook management
+  - [x] 5.13 Add CLI commands for hook management
     - `driven hook list` - List all hooks
     - `driven hook add` - Add new hook
     - `driven hook remove` - Remove hook
     - `driven hook trigger` - Manually trigger hook
     - _Requirements: 3.5, 3.7_
 
-- [ ] 6. Checkpoint - Hooks System Complete
+- [x] 6. Checkpoint - Hooks System Complete
   - Ensure all hooks tests pass, ask the user if questions arise.
 
-- [ ] 7. Agent Steering System
-  - [ ] 7.1 Create steering module structure
+- [x] 7. Agent Steering System
+  - [x] 7.1 Create steering module structure
     - Create `src/steering/mod.rs` with SteeringRule, SteeringInclusion types
     - Define SteeringEngine struct
     - _Requirements: 4.1_
 
-  - [ ] 7.2 Implement steering rule loading
+  - [x] 7.2 Implement steering rule loading
     - Load rules from `.driven/steering/*.md`
     - Parse front matter for inclusion type and pattern
     - _Requirements: 4.1, 4.8_
 
-  - [ ] 7.3 Implement always-included rules
+  - [x] 7.3 Implement always-included rules
     - Rules with `inclusion: always` apply to all contexts
     - _Requirements: 4.2_
 
-  - [ ] 7.4 Implement conditional rules (fileMatch)
+  - [x] 7.4 Implement conditional rules (fileMatch)
     - Rules with `inclusion: fileMatch` apply based on pattern
     - Support glob patterns
     - _Requirements: 4.3_
 
-  - [ ] 7.5 Implement manual rules
+  - [x] 7.5 Implement manual rules
     - Rules with `inclusion: manual` invoked via `#key` syntax
     - _Requirements: 4.4_
 
-  - [ ] 7.6 Write property test for steering rule application
+  - [x] 7.6 Write property test for steering rule application
     - **Property 12: Steering Rule Application**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.5**
 
-  - [ ] 7.7 Implement rule inheritance
+  - [x] 7.7 Implement rule inheritance
     - Walk up directory tree to find parent steering rules
     - Merge rules with child taking precedence
     - _Requirements: 4.6, 4.7_
 
-  - [ ] 7.8 Write property test for rule inheritance
+  - [x] 7.8 Write property test for rule inheritance
     - **Property 13: Steering Rule Inheritance**
     - **Validates: Requirements 4.6, 4.7**
 
-  - [ ] 7.9 Implement file reference resolution
+  - [x] 7.9 Implement file reference resolution
     - Parse `#[[file:<path>]]` syntax
     - Resolve and inline file contents
     - _Requirements: 4.9_
 
-  - [ ] 7.10 Write property test for file reference resolution
+  - [x] 7.10 Write property test for file reference resolution
     - **Property 14: Steering File Reference Resolution**
     - **Validates: Requirements 4.9**
 
-  - [ ] 7.11 Implement context injection
+  - [x] 7.11 Implement context injection
     - Inject applicable steering rules into agent context
     - _Requirements: 4.5_
 
-  - [ ] 7.12 Add CLI commands for steering management
+  - [x] 7.12 Add CLI commands for steering management
     - `driven steer list` - List all steering rules
     - `driven steer add` - Add new steering rule
     - `driven steer test` - Test which rules apply to a file
     - _Requirements: 4.1_
 
-- [ ] 8. Checkpoint - Steering System Complete
+- [x] 8. Checkpoint - Steering System Complete
   - Ensure all steering tests pass, ask the user if questions arise.
 
-- [ ] 9. System Information Provider
-  - [ ] 9.1 Create sysinfo module structure
+- [x] 9. System Information Provider
+  - [x] 9.1 Create sysinfo module structure
     - Create `src/sysinfo/mod.rs` with SystemInfo and related types
     - Define SystemInfoProvider struct
     - _Requirements: 5.1-5.8_
 
-  - [ ] 9.2 Implement OS and shell detection
+  - [x] 9.2 Implement OS and shell detection
     - Detect OS name, version, architecture
     - Detect current shell environment
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 9.3 Implement language detection
+  - [x] 9.3 Implement language detection
     - Detect installed languages (Rust, Python, Node, Go, etc.)
     - Get version information
     - _Requirements: 5.3_
 
-  - [ ] 9.4 Implement package manager detection
+  - [x] 9.4 Implement package manager detection
     - Detect cargo, npm, pip, go mod, etc.
     - _Requirements: 5.4_
 
-  - [ ] 9.5 Implement project structure detection
+  - [x] 9.5 Implement project structure detection
     - Detect project type from marker files
     - Analyze directory structure
     - _Requirements: 5.5_
 
-  - [ ] 9.6 Write property test for project type detection
+  - [x] 9.6 Write property test for project type detection
     - **Property 17: Project Type Detection Accuracy**
     - **Validates: Requirements 5.5**
 
-  - [ ] 9.7 Implement git status detection
+  - [x] 9.7 Implement git status detection
     - Detect git repository status
     - Get branch, remote, dirty state
     - _Requirements: 5.6_
 
-  - [ ] 9.8 Implement build tool and test framework detection
+  - [x] 9.8 Implement build tool and test framework detection
     - Detect available build tools
     - Detect test frameworks
     - _Requirements: 5.7, 5.8_
 
-  - [ ] 9.9 Implement caching with TTL
+  - [x] 9.9 Implement caching with TTL
     - Cache system info with configurable TTL
     - Return cached value within TTL
     - _Requirements: 5.9_
 
-  - [ ] 9.10 Write property test for caching
+  - [x] 9.10 Write property test for caching
     - **Property 15: System Information Caching**
     - **Validates: Requirements 5.9**
 
-  - [ ] 9.11 Implement cache invalidation
+  - [x] 9.11 Implement cache invalidation
     - Invalidate cache on relevant system changes
     - _Requirements: 5.10_
 
-  - [ ] 9.12 Write property test for cache invalidation
+  - [x] 9.12 Write property test for cache invalidation
     - **Property 16: System Information Cache Invalidation**
     - **Validates: Requirements 5.10**
 
-- [ ] 10. Checkpoint - System Info Complete
+- [-] 10. Checkpoint - System Info Complete
   - Ensure all sysinfo tests pass, ask the user if questions arise.
 
 - [ ] 11. Expanded Agent Library

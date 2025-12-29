@@ -5,8 +5,10 @@ mod bench;
 use clap::{Parser, Subcommand};
 use dx_py_core::pylist::PyValue;
 use dx_py_interpreter::VirtualMachine;
+use dx_py_compiler::SourceCompiler;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use std::fs;
 
 /// DX-Py: A revolutionary Python runtime
 #[derive(Parser)]
@@ -130,8 +132,16 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 println!("Compiling {} -> {}", input.display(), output.display());
             }
 
-            // Compilation from source to DPB is not yet implemented
-            println!("Compilation not yet implemented");
+            // Read source file
+            let source = fs::read_to_string(&input)
+                .map_err(|e| format!("Failed to read {}: {}", input.display(), e))?;
+
+            // Compile to bytecode
+            let mut compiler = SourceCompiler::new(input.clone());
+            compiler.compile_to_dpb_file(&source, &output)
+                .map_err(|e| format!("Compilation failed: {}", e))?;
+
+            println!("Compiled {} -> {}", input.display(), output.display());
             Ok(())
         }
         Commands::Disasm { file } => {
@@ -139,8 +149,37 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 println!("Disassembling {}", file.display());
             }
 
-            // Disassembly is not yet implemented
-            println!("Disassembly not yet implemented");
+            // Load DPB file using memory-mapped loader
+            let module = dx_py_bytecode::DpbLoader::load(&file)
+                .map_err(|e| format!("Failed to load {}: {}", file.display(), e))?;
+
+            let header = module.header();
+            println!("DPB Module:");
+            println!("  Version: {}", header.version);
+            println!("  Code size: {} bytes", header.code_size);
+            println!("  Constants: {}", header.constants_count);
+            println!("  Names: {}", header.names_count);
+            println!();
+            
+            println!("Constants:");
+            for i in 0..header.constants_count {
+                if let Some(c) = module.get_constant(i) {
+                    println!("  {}: {:?}", i, c);
+                }
+            }
+            println!();
+            
+            println!("Names:");
+            for i in 0..header.names_count {
+                if let Some(n) = module.get_name(i) {
+                    println!("  {}: {}", i, n);
+                }
+            }
+            println!();
+            
+            println!("Bytecode ({} bytes):", module.code().len());
+            disassemble_bytecode(module.code());
+            
             Ok(())
         }
         Commands::Info => {
@@ -187,6 +226,39 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
     }
 }
 
+/// Disassemble bytecode to human-readable format
+fn disassemble_bytecode(code: &[u8]) {
+    use dx_py_bytecode::DpbOpcode;
+    
+    let mut i = 0;
+    while i < code.len() {
+        let opcode_byte = code[i];
+        let opcode = DpbOpcode::from_u8(opcode_byte);
+        
+        print!("  {:4}: ", i);
+        
+        if let Some(op) = opcode {
+            let arg_size = op.arg_size();
+            print!("{:20}", format!("{:?}", op));
+            
+            if arg_size > 0 && i + arg_size < code.len() {
+                let arg = match arg_size {
+                    1 => code[i + 1] as u32,
+                    2 => u16::from_le_bytes([code[i + 1], code[i + 2]]) as u32,
+                    4 => u32::from_le_bytes([code[i + 1], code[i + 2], code[i + 3], code[i + 4]]),
+                    _ => 0,
+                };
+                print!(" {}", arg);
+            }
+            println!();
+            i += 1 + arg_size;
+        } else {
+            println!("UNKNOWN({})", opcode_byte);
+            i += 1;
+        }
+    }
+}
+
 fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
     if verbose {
         println!("Executing: {}", command);
@@ -218,13 +290,46 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
 
     match ext {
         "py" => {
-            // Python source execution requires compilation first
-            println!("Python source execution not yet implemented");
-            println!("Use 'dx-py compile' to compile to DPB first");
+            // Read and compile Python source
+            let source = fs::read_to_string(file)
+                .map_err(|e| format!("Failed to read {}: {}", file.display(), e))?;
+
+            if verbose {
+                println!("Compiling Python source...");
+            }
+
+            let mut compiler = SourceCompiler::new(file.clone());
+            let code = compiler.compile_module_source(&source)
+                .map_err(|e| format!("Compilation failed: {}", e))?;
+
+            if verbose {
+                println!("Compiled {} bytes of bytecode", code.code.len());
+                println!("Constants: {:?}", code.constants);
+                println!("Names: {:?}", code.names);
+            }
+
+            // For now, we can compile but full execution requires VM integration
+            // The VM uses a different internal representation
+            println!("Compilation successful!");
+            println!("  Bytecode size: {} bytes", code.code.len());
+            println!("  Constants: {}", code.constants.len());
+            println!("  Names: {}", code.names.len());
+            println!();
+            println!("Note: Full execution requires VM integration (in progress)");
+            println!("Use 'dx-py compile' to save bytecode to .dpb file");
         }
         "dpb" => {
-            // DPB bytecode execution is not yet implemented
-            println!("DPB execution not yet implemented");
+            // Load DPB file using memory-mapped loader
+            let module = dx_py_bytecode::DpbLoader::load(file)
+                .map_err(|e| format!("Failed to load {}: {}", file.display(), e))?;
+
+            let header = module.header();
+            println!("Loaded DPB file:");
+            println!("  Code size: {} bytes", header.code_size);
+            println!("  Constants: {}", header.constants_count);
+            println!("  Names: {}", header.names_count);
+            println!();
+            println!("Note: Full execution requires VM integration (in progress)");
         }
         "dpm" => {
             // DPM module execution is not yet implemented

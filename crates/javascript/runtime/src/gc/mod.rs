@@ -25,4 +25,4 @@ mod heap;
 
 pub use gc_ref::{GcObject, GcRef};
 pub use header::GcHeader;
-pub use heap::{GcConfig, GcHeap};
+pub use heap::{GcConfig, GcHeap, GcStats, NodeMemoryUsage, OomError};

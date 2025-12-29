@@ -34,7 +34,9 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 notify = "7.0"
 walkdir = "2.5"
 globset = "0.4"
+glob = "0.3"
 ignore = "0.4"
+which = "7.0"
 
 # Parsing and text processing
 regex = "1.11"

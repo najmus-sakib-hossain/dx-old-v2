@@ -10,7 +10,7 @@
 //!
 //! **Validates: Requirements 2.1, 2.2, 2.6**
 
-use dx_js_runtime::gc::{GcConfig, GcHeap};
+use dx_js_runtime::gc::{GcConfig, GcHeap, OomError, NodeMemoryUsage};
 use proptest::prelude::*;
 
 // ============================================================================
@@ -180,6 +180,7 @@ proptest! {
 #[test]
 fn test_custom_heap_config() {
     let config = GcConfig {
+        max_heap_size: 16 * 1024 * 1024, // 16 MB
         young_size: 1024 * 1024,   // 1 MB
         old_size: 4 * 1024 * 1024, // 4 MB
         minor_gc_threshold: 0.5,
@@ -214,6 +215,7 @@ proptest! {
         threshold in 0.5f64..0.9f64
     ) {
         let config = GcConfig {
+            max_heap_size: 16 * 1024 * 1024, // 16 MB
             young_size: young_size_kb * 1024,
             old_size: 1024 * 1024,
             minor_gc_threshold: threshold,
@@ -369,4 +371,297 @@ fn test_unicode_string_allocation() {
         assert_eq!(gc_str.as_str(), *s, "Unicode string content should be preserved");
         assert_eq!(gc_str.len(), s.len(), "Unicode string byte length should match");
     }
+}
+
+// ============================================================================
+// Property 6: Heap Limit Enforcement
+// For any configured maximum heap size M, the GC_Heap SHALL:
+// 1. Allow allocations while total heap usage is below M
+// 2. Trigger garbage collection when allocation would exceed M
+// 3. Throw OomError only after a full GC fails to free sufficient memory
+// **Validates: Requirements 2.1, 2.2**
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 6: Heap limit enforcement - allocations succeed below limit
+    /// Feature: production-readiness, Property 6: Heap Limit Enforcement
+    #[test]
+    fn prop_heap_limit_allows_allocations_below_limit(
+        max_heap_mb in 16usize..64,
+        num_allocations in 1..50usize
+    ) {
+        let config = GcConfig::with_max_heap_mb(max_heap_mb);
+        let mut heap = GcHeap::with_config(config).expect("Failed to create heap");
+
+        // Small allocations should succeed
+        let mut successful_allocations = 0;
+        for i in 0..num_allocations {
+            let small_string = format!("str_{}", i);
+            if heap.alloc_string_checked(&small_string).is_ok() {
+                successful_allocations += 1;
+            }
+        }
+
+        // Property: At least some allocations should succeed when heap is not full
+        prop_assert!(
+            successful_allocations > 0,
+            "At least some allocations should succeed on a fresh heap"
+        );
+
+        // Property: Total heap used should never exceed max
+        prop_assert!(
+            heap.total_heap_used() <= heap.max_heap_size(),
+            "Total heap used ({}) should never exceed max heap size ({})",
+            heap.total_heap_used(),
+            heap.max_heap_size()
+        );
+    }
+
+    /// Property 6: Heap limit enforcement - GC triggered before OOM
+    /// Feature: production-readiness, Property 6: Heap Limit Enforcement
+    #[test]
+    fn prop_heap_limit_triggers_gc_before_oom(
+        allocation_count in 10..100usize
+    ) {
+        // Use minimum heap size to trigger OOM faster
+        let config = GcConfig::with_max_heap_mb(16);
+        let mut heap = GcHeap::with_config(config).expect("Failed to create heap");
+
+        let mut oom_occurred = false;
+        let mut gc_count_at_oom = 0u64;
+
+        // Allocate until OOM
+        for _i in 0..allocation_count {
+            let large_string = "x".repeat(1024 * 100); // 100 KB strings
+            match heap.alloc_string_checked(&large_string) {
+                Ok(_) => {}
+                Err(_) => {
+                    oom_occurred = true;
+                    gc_count_at_oom = heap.stats().major_gc_count;
+                    break;
+                }
+            }
+        }
+
+        // Property: If OOM occurred, GC should have been attempted
+        if oom_occurred {
+            prop_assert!(
+                gc_count_at_oom > 0,
+                "GC should be triggered before returning OOM error"
+            );
+        }
+    }
+
+    /// Property 6: Heap limit enforcement - OOM error contains correct information
+    /// Feature: production-readiness, Property 6: Heap Limit Enforcement
+    #[test]
+    fn prop_oom_error_contains_correct_info(
+        max_heap_mb in 16usize..32
+    ) {
+        let config = GcConfig::with_max_heap_mb(max_heap_mb);
+        let mut heap = GcHeap::with_config(config).expect("Failed to create heap");
+
+        // Try to allocate more than the heap can hold
+        let huge_string = "x".repeat(max_heap_mb * 1024 * 1024 + 1024);
+        let result = heap.alloc_string_checked(&huge_string);
+
+        if let Err(oom_error) = result {
+            // Property: OOM error should contain valid information
+            prop_assert!(
+                oom_error.requested_bytes > 0,
+                "OOM error should report requested bytes"
+            );
+            prop_assert_eq!(
+                oom_error.max_heap_size,
+                max_heap_mb * 1024 * 1024,
+                "OOM error should report correct max heap size"
+            );
+            prop_assert!(
+                oom_error.current_heap_used <= oom_error.max_heap_size,
+                "Current heap used should not exceed max"
+            );
+        }
+    }
+}
+
+/// Property 6: Heap limit enforcement - allocation respects configured limit
+/// Feature: production-readiness, Property 6: Heap Limit Enforcement
+#[test]
+fn test_heap_limit_enforcement_basic() {
+    // Create a small heap (16 MB minimum)
+    let config = GcConfig::with_max_heap_mb(16);
+    let mut heap = GcHeap::with_config(config).expect("Failed to create heap");
+
+    // Allocate strings until we hit the limit
+    let mut allocations = 0;
+    let mut oom_error: Option<OomError> = None;
+
+    for i in 0..1000 {
+        let large_string = "x".repeat(100_000) + &i.to_string(); // 100 KB strings
+        match heap.alloc_string_checked(&large_string) {
+            Ok(_) => allocations += 1,
+            Err(e) => {
+                oom_error = Some(e);
+                break;
+            }
+        }
+    }
+
+    // We should have been able to allocate some strings
+    assert!(allocations > 0, "Should be able to allocate some strings");
+
+    // If we hit OOM, verify the error
+    if let Some(err) = oom_error {
+        assert!(err.requested_bytes > 0, "OOM error should report requested bytes");
+        assert_eq!(err.max_heap_size, 16 * 1024 * 1024, "Max heap size should be 16 MB");
+        // GC should have been attempted
+        assert!(err.heap_stats.major_gc_count > 0, "Major GC should have been attempted before OOM");
+    }
+}
+
+/// Property 6: Heap limit enforcement - peak heap tracking
+/// Feature: production-readiness, Property 6: Heap Limit Enforcement
+#[test]
+fn test_peak_heap_size_never_exceeds_max() {
+    let config = GcConfig::with_max_heap_mb(16);
+    let mut heap = GcHeap::with_config(config).expect("Failed to create heap");
+
+    // Allocate many strings
+    for i in 0..500 {
+        let _ = heap.alloc_string_checked(&format!("string_{:0>1000}", i));
+    }
+
+    // Peak heap size should never exceed max
+    let stats = heap.stats();
+    assert!(
+        stats.peak_heap_size <= 16 * 1024 * 1024,
+        "Peak heap size ({}) should not exceed max ({})",
+        stats.peak_heap_size,
+        16 * 1024 * 1024
+    );
+}
+
+// ============================================================================
+// Property 7: Memory Statistics Completeness
+// For any call to memory_usage() or process.memoryUsage(), the returned object
+// SHALL contain all required fields (heap_total, heap_used, rss, external, 
+// array_buffers) with non-negative values, and heap_used SHALL be less than 
+// or equal to heap_total.
+// **Validates: Requirements 2.4, 2.6**
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 7: Memory statistics contain all required fields
+    /// Feature: production-readiness, Property 7: Memory Statistics Completeness
+    #[test]
+    fn prop_memory_stats_contain_all_fields(
+        num_allocations in 0..50usize
+    ) {
+        let mut heap = GcHeap::new().expect("Failed to create heap");
+
+        // Allocate some objects
+        for i in 0..num_allocations {
+            heap.alloc_string(&format!("string_{}", i));
+        }
+
+        // Get Node.js compatible memory usage
+        let usage = heap.node_memory_usage();
+
+        // Property: All fields should be non-negative
+        prop_assert!(usage.rss >= 0, "rss should be non-negative");
+        prop_assert!(usage.heap_total >= 0, "heap_total should be non-negative");
+        prop_assert!(usage.heap_used >= 0, "heap_used should be non-negative");
+        prop_assert!(usage.external >= 0, "external should be non-negative");
+        prop_assert!(usage.array_buffers >= 0, "array_buffers should be non-negative");
+
+        // Property: heap_used should be <= heap_total
+        prop_assert!(
+            usage.heap_used <= usage.heap_total,
+            "heap_used ({}) should be <= heap_total ({})",
+            usage.heap_used,
+            usage.heap_total
+        );
+    }
+
+    /// Property 7: Memory statistics are consistent after allocations
+    /// Feature: production-readiness, Property 7: Memory Statistics Completeness
+    #[test]
+    fn prop_memory_stats_increase_with_allocations(
+        num_allocations in 1..30usize
+    ) {
+        let mut heap = GcHeap::new().expect("Failed to create heap");
+
+        let initial = heap.node_memory_usage();
+
+        // Allocate objects
+        for i in 0..num_allocations {
+            heap.alloc_string(&format!("string_with_some_content_{}", i));
+        }
+
+        let after = heap.node_memory_usage();
+
+        // Property: heap_used should increase after allocations
+        prop_assert!(
+            after.heap_used >= initial.heap_used,
+            "heap_used should increase after allocations"
+        );
+    }
+
+    /// Property 7: GC stats are complete and consistent
+    /// Feature: production-readiness, Property 7: Memory Statistics Completeness
+    #[test]
+    fn prop_gc_stats_completeness(
+        num_allocations in 1..50usize,
+        force_gc in proptest::bool::ANY
+    ) {
+        let mut heap = GcHeap::new().expect("Failed to create heap");
+
+        // Allocate objects
+        for i in 0..num_allocations {
+            heap.alloc_string(&format!("string_{}", i));
+        }
+
+        if force_gc {
+            heap.force_gc();
+        }
+
+        let stats = heap.stats();
+
+        // Property: All stats should be non-negative
+        prop_assert!(stats.total_allocated >= 0, "total_allocated should be non-negative");
+        prop_assert!(stats.total_collected >= 0, "total_collected should be non-negative");
+        prop_assert!(stats.live_bytes >= 0, "live_bytes should be non-negative");
+        prop_assert!(stats.peak_heap_size >= 0, "peak_heap_size should be non-negative");
+
+        // Property: live_bytes = total_allocated - total_collected
+        prop_assert_eq!(
+            stats.live_bytes,
+            stats.total_allocated - stats.total_collected,
+            "live_bytes should equal total_allocated - total_collected"
+        );
+
+        // Property: peak_heap_size should be at least as large as current usage
+        let current_used = heap.total_heap_used() as u64;
+        prop_assert!(
+            stats.peak_heap_size >= current_used,
+            "peak_heap_size ({}) should be >= current usage ({})",
+            stats.peak_heap_size,
+            current_used
+        );
+    }
+}
+
+/// Property 7: Memory statistics - heap_total is always positive
+/// Feature: production-readiness, Property 7: Memory Statistics Completeness
+#[test]
+fn test_memory_stats_heap_total_positive() {
+    let heap = GcHeap::new().expect("Failed to create heap");
+    let usage = heap.node_memory_usage();
+
+    assert!(usage.heap_total > 0, "heap_total should be positive");
+    assert!(usage.rss >= usage.heap_total, "rss should be >= heap_total");
 }

@@ -1944,6 +1944,7 @@ dependencies = [
  "dialoguer",
  "dx-markdown",
  "dx-serializer",
+ "glob",
  "globset",
  "ignore",
  "indicatif",
@@ -1966,6 +1967,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "walkdir",
+ "which",
  "xxhash-rust",
  "zerocopy 0.8.31",
 ]
