@@ -56,6 +56,9 @@ toml = "0.8"
 dx-serializer = { path = "../serializer" }
 dx-markdown = { path = "../markdown" }
 
+# DCP Integration
+dcp = { path = "../dcp" }
+
 # Error handling
 thiserror = "2.0"
 anyhow = "1.0"

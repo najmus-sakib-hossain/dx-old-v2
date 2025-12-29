@@ -6,7 +6,7 @@ This implementation plan transforms the `driven` crate into a production-ready A
 
 ## Tasks
 
-- [-] 1. DX Ecosystem Integration
+- [x] 1. DX Ecosystem Integration
   - [x] 1.1 Add DX Serializer dependency and remove legacy serializers
     - Update Cargo.toml to add `dx-serializer` dependency
     - Remove `serde_json`, `serde_yaml`, `toml` dependencies (keep serde for derive)
@@ -35,20 +35,20 @@ This implementation plan transforms the `driven` crate into a production-ready A
     - Update documentation generation to use DX Markdown
     - _Requirements: 1.3_
 
-  - [ ] 1.7 Implement legacy format converters
+  - [x] 1.7 Implement legacy format converters
     - Create converters for JSON, YAML, TOML via DX Serializer
     - Maintain backward compatibility for existing configs
     - _Requirements: 1.6_
 
-  - [ ] 1.8 Write property test for legacy format compatibility
+  - [x] 1.8 Write property test for legacy format compatibility
     - **Property 3: Legacy Format Backward Compatibility**
     - **Validates: Requirements 1.6**
 
-- [ ] 2. Checkpoint - DX Integration Complete
+- [x] 2. Checkpoint - DX Integration Complete
   - Ensure all DX integration tests pass, ask the user if questions arise.
 
-- [ ] 3. DCP Server Integration
-  - [ ] 3.1 Add DCP dependency and create client module
+- [-] 3. DCP Server Integration
+  - [x] 3.1 Add DCP dependency and create client module
     - Update Cargo.toml to add `dcp` dependency
     - Create `src/dcp/mod.rs` with DcpClient struct
     - _Requirements: 2.1_

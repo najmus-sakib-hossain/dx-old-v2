@@ -29,6 +29,7 @@
 //! ```
 
 mod markdown;
+pub mod legacy;
 
 use crate::{DrivenConfig, DrivenError, EditorConfig, Result};
 use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, llm_to_document};
@@ -39,6 +40,9 @@ pub use serializer as dx_serializer;
 
 // Re-export markdown integration
 pub use markdown::{DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown};
+
+// Re-export legacy format converters
+pub use legacy::{LegacyConverter, LegacyFormat, LegacySerializable};
 
 /// Trait for types that can be serialized to/from DX formats
 pub trait DxSerializable: Sized {

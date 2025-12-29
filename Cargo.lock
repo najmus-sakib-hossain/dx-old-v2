@@ -1567,6 +1567,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "dcp"
+version = "0.1.0"
+dependencies = [
+ "base64 0.21.7",
+ "blake3",
+ "bytemuck",
+ "bytes",
+ "clap",
+ "crc32fast",
+ "ed25519-dalek",
+ "rand 0.8.5",
+ "rustls-pemfile 2.2.0",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-rustls 0.25.0",
+]
+
+[[package]]
 name = "deadpool"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1920,6 +1940,7 @@ dependencies = [
  "clap",
  "console",
  "criterion",
+ "dcp",
  "dialoguer",
  "dx-markdown",
  "dx-serializer",

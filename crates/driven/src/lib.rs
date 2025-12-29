@@ -59,6 +59,7 @@
 
 // Core modules
 pub mod context;
+pub mod dcp;
 pub mod dx_integration;
 pub mod emitter;
 pub mod format;
@@ -99,6 +100,10 @@ pub use streaming::{ChunkStreamer, ETagNegotiator, HtipDelivery, XorPatcher};
 // Re-export DX integration
 pub use dx_integration::DxSerializable;
 pub use dx_integration::{DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown};
+pub use dx_integration::{LegacyConverter, LegacyFormat, LegacySerializable};
+
+// Re-export DCP integration
+pub use dcp::{DcpClient, DcpConfig, ConnectionState, ToolDefinition};
 
 /// Configuration for Driven
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
