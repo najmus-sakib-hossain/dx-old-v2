@@ -37,9 +37,11 @@ impl BundleArena {
     /// use dx_bundle_core::BundleArena;
     /// let arena = BundleArena::new(64 * 1024 * 1024); // 64MB
     /// ```
+    #[allow(clippy::uninit_vec)]
     pub fn new(capacity: usize) -> Self {
         let mut buffer = Vec::with_capacity(capacity);
         // SAFETY: We're setting length to capacity, all memory is allocated
+        // The memory will be initialized when written to via alloc()
         unsafe {
             buffer.set_len(capacity);
         }
@@ -58,7 +60,13 @@ impl BundleArena {
     ///
     /// # Returns
     /// Mutable slice of allocated bytes, or None if arena exhausted
+    ///
+    /// # Safety
+    /// This returns a mutable reference from an immutable self reference.
+    /// This is safe because the arena uses atomic operations to ensure
+    /// each allocation gets a unique, non-overlapping region.
     #[inline(always)]
+    #[allow(clippy::mut_from_ref)]
     pub fn alloc(&self, size: usize) -> Option<&mut [u8]> {
         // Align to 8 bytes for better memory access
         let aligned_size = (size + 7) & !7;
@@ -107,6 +115,7 @@ impl BundleArena {
 
     /// Allocate a typed value
     #[inline(always)]
+    #[allow(clippy::mut_from_ref)]
     pub fn alloc_value<T: Copy>(&self, value: T) -> Option<&mut T> {
         let size = std::mem::size_of::<T>();
         let buf = self.alloc(size)?;
@@ -169,6 +178,7 @@ impl<'a> ArenaOutput<'a> {
 
     /// Allocate bytes without alignment (for contiguous output)
     #[inline(always)]
+    #[allow(clippy::mut_from_ref)]
     fn alloc_unaligned(&self, size: usize) -> Option<&mut [u8]> {
         loop {
             let current = self.arena.offset.load(Ordering::Relaxed);

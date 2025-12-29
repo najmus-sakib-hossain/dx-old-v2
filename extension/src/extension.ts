@@ -40,6 +40,7 @@ import { PhantomModeManager, registerPhantomModeCommands } from './phantomMode';
 import { BinaryCacheManager, setupCacheOnSave, registerCacheCommands } from './binaryCache';
 import { HologramViewProvider, registerHologramView } from './hologramView';
 import { TokenCounterStatusBar, registerTokenCounterCommands } from './tokenCounter';
+import { registerAssetPickerCommands } from './assets/assetCommands';
 
 /**
  * Extension context holding all components
@@ -147,6 +148,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
         // 20. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
         await initializeHolographicGit(context);
+
+        // 21. Register asset picker placeholder commands (Requirements: 8.1-8.6)
+        registerAssetPickerCommands(context);
 
         console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git)');
 

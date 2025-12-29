@@ -185,53 +185,53 @@ This implementation integrates dx-font, dx-media, and dx-icon crates into the un
     - **Property 20: Extension Cache TTL**
     - **Validates: Requirements 8.6**
 
-- [-] 11. Implement sample data generation
-  - [-] 11.1 Implement icon sample generation in CLI
+- [x] 11. Implement sample data generation
+  - [x] 11.1 Implement icon sample generation in CLI
     - Select representative icons from top 20 sets
     - Cache results to avoid repeated processing
     - _Requirements: 4.1, 4.5_
-  - [ ] 11.2 Implement font sample generation in CLI
+  - [x] 11.2 Implement font sample generation in CLI
     - Select fonts from each provider
     - Include preview text metadata
     - _Requirements: 4.2, 4.5_
-  - [ ] 11.3 Implement media sample generation in CLI
+  - [x] 11.3 Implement media sample generation in CLI
     - Select samples from each media type
     - Handle provider failures gracefully
     - _Requirements: 4.3, 4.5, 4.6_
-  - [ ] 11.4 Write property test for sample data completeness
+  - [x] 11.4 Write property test for sample data completeness
     - **Property 9: Sample Data Completeness**
     - **Validates: Requirements 4.1-4.4**
-  - [ ] 11.5 Write property test for sample caching behavior
+  - [x] 11.5 Write property test for sample caching behavior
     - **Property 10: Sample Caching Behavior**
     - **Validates: Requirements 4.5**
-  - [ ] 11.6 Write property test for sample error resilience
+  - [x] 11.6 Write property test for sample error resilience
     - **Property 11: Sample Error Resilience**
     - **Validates: Requirements 4.6**
 
-- [ ] 12. Register extension placeholder commands
-  - [ ] 12.1 Create extension/src/assets/index.ts
+- [x] 12. Register extension placeholder commands
+  - [x] 12.1 Create extension/src/assets/index.ts
     - Export all asset types and bridge
     - _Requirements: 8.1, 8.2_
-  - [ ] 12.2 Register placeholder webview commands in extension.ts
+  - [x] 12.2 Register placeholder webview commands in extension.ts
     - Add dx.openIconPicker, dx.openFontPicker, dx.openMediaTools commands
     - Show "Coming soon" message for now
     - _Requirements: 8.3_
-  - [ ] 12.3 Define message protocol types for future webview
+  - [x] 12.3 Define message protocol types for future webview
     - Create AssetPickerMessage interface
     - Define request/response message types
     - _Requirements: 8.4_
 
-- [ ] 13. Implement asset reference generation
-  - [ ] 13.1 Add reference generation to icon commands
+- [x] 13. Implement asset reference generation
+  - [x] 13.1 Add reference generation to icon commands
     - Generate import statements for each framework
     - _Requirements: 5.1_
-  - [ ] 13.2 Add reference generation to font commands
+  - [x] 13.2 Add reference generation to font commands
     - Generate CSS font-face or import statements
     - _Requirements: 5.2_
-  - [ ] 13.3 Add reference generation to media commands
+  - [x] 13.3 Add reference generation to media commands
     - Generate HTML/JSX elements with asset paths
     - _Requirements: 5.3_
-  - [ ] 13.4 Write property test for asset reference format consistency
+  - [x] 13.4 Write property test for asset reference format consistency
     - **Property 13: Asset Reference Format Consistency**
     - **Validates: Requirements 5.4**
 

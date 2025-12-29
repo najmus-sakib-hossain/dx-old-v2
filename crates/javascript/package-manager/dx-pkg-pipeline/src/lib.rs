@@ -151,7 +151,7 @@ impl SpeculativePipeline {
 
         let downloader = tokio::spawn(async move {
             let mut downloads = FuturesUnordered::new();
-            let mut active = true;
+            let active = true;
 
             loop {
                 tokio::select! {

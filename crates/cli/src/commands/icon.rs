@@ -105,6 +105,27 @@ pub enum IconCommands {
         #[arg(short, long, default_value = "table")]
         format: OutputFormat,
     },
+
+    /// Generate an import reference for an icon
+    Reference {
+        /// Icon set prefix
+        prefix: String,
+
+        /// Icon ID
+        id: String,
+
+        /// Target framework
+        #[arg(short = 'F', long, default_value = "react")]
+        framework: Framework,
+
+        /// Generate TypeScript (for React, Vue)
+        #[arg(short, long)]
+        typescript: bool,
+
+        /// Output format
+        #[arg(short, long, default_value = "simple")]
+        format: OutputFormat,
+    },
 }
 
 // JSON response structures
@@ -208,6 +229,9 @@ impl IconCommands {
             }
             IconCommands::Stats { format } => {
                 show_stats(&format).await
+            }
+            IconCommands::Reference { prefix, id, framework, typescript, format } => {
+                generate_reference(&prefix, &id, &framework, typescript, &format).await
             }
         }
     }
@@ -397,6 +421,22 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
 }
 
 async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
+    use crate::sample_cache::{SampleCache, cache_keys};
+    
+    // Try to get cached samples first
+    let cache = SampleCache::new().ok();
+    if let Some(ref c) = cache {
+        if let Some(cached): Option<IconSamplesResult> = c.get(cache_keys::ICON_SAMPLES) {
+            // Return cached data
+            match format {
+                OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
+                    println!("{}", serde_json::to_string_pretty(&cached)?);
+                }
+            }
+            return Ok(());
+        }
+    }
+    
     let mut reader = dx_icon::icons();
     let sets = reader.list_sets();
     
@@ -407,6 +447,7 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
     let mut samples = Vec::new();
     
     for entry in sorted_sets.iter().take(20) {
+        // Handle potential failures gracefully - skip failed sets
         if let Some(set) = reader.get_set(&entry.prefix) {
             for icon in set.icons.iter().take(count) {
                 samples.push(IconSample {
@@ -420,6 +461,7 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
                 });
             }
         }
+        // If get_set fails, we simply skip that set (error resilience)
     }
 
     let response = IconSamplesResult {
@@ -427,6 +469,11 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
         samples,
         generated_at: chrono::Utc::now().to_rfc3339(),
     };
+
+    // Cache the results
+    if let Some(ref c) = cache {
+        let _ = c.set(cache_keys::ICON_SAMPLES, &response);
+    }
 
     match format {
         OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -494,4 +541,118 @@ fn truncate(s: &str, max_len: usize) -> String {
     } else {
         format!("{}...", &s[..max_len - 3])
     }
+}
+
+/// Generate import reference for an icon
+async fn generate_reference(
+    prefix: &str,
+    id: &str,
+    framework: &Framework,
+    typescript: bool,
+    format: &OutputFormat,
+) -> Result<()> {
+    let mut reader = dx_icon::icons();
+
+    let icon = reader.get(prefix, id)
+        .with_context(|| format!("Icon not found: {}/{}", prefix, id))?;
+
+    let component_name = dx_icon::components::to_pascal_case(id);
+    let ext = if typescript { "tsx" } else { "jsx" };
+
+    // Generate import statement based on framework
+    let (import_statement, usage) = match framework {
+        Framework::React => {
+            let import = format!(
+                "import {{ {} }} from '@dx-icons/{}/{}';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+        Framework::Vue => {
+            let import = format!(
+                "import {} from '@dx-icons/{}/{}.vue';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+        Framework::Svelte => {
+            let import = format!(
+                "import {} from '@dx-icons/{}/{}.svelte';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+        Framework::Solid => {
+            let import = format!(
+                "import {{ {} }} from '@dx-icons/{}/{}';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+        Framework::Qwik => {
+            let import = format!(
+                "import {{ {} }} from '@dx-icons/{}/{}';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+        Framework::Astro => {
+            let import = format!(
+                "import {} from '@dx-icons/{}/{}.astro';",
+                component_name, prefix, id
+            );
+            let usage = format!("<{} />", component_name);
+            (import, usage)
+        }
+    };
+
+    #[derive(Serialize)]
+    struct ReferenceResult {
+        success: bool,
+        reference: String,
+        #[serde(rename = "importStatement")]
+        import_statement: String,
+        usage: String,
+        #[serde(rename = "componentName")]
+        component_name: String,
+        framework: String,
+    }
+
+    match format {
+        OutputFormat::Json => {
+            let response = ReferenceResult {
+                success: true,
+                reference: format!("icon:{}:{}", prefix, id),
+                import_statement: import_statement.clone(),
+                usage: usage.clone(),
+                component_name: component_name.clone(),
+                framework: format!("{:?}", framework).to_lowercase(),
+            };
+            println!("{}", serde_json::to_string_pretty(&response)?);
+        }
+        OutputFormat::Table => {
+            println!();
+            println!("{} Icon Reference: {}/{}", style("✓").green(), prefix, id);
+            println!();
+            println!("  Reference:  {}", style(format!("icon:{}:{}", prefix, id)).cyan());
+            println!("  Component:  {}", component_name);
+            println!("  Framework:  {:?}", framework);
+            println!();
+            println!("  Import:");
+            println!("    {}", style(&import_statement).green());
+            println!();
+            println!("  Usage:");
+            println!("    {}", style(&usage).green());
+        }
+        OutputFormat::Simple => {
+            println!("{}", import_statement);
+        }
+    }
+
+    Ok(())
 }

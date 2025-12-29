@@ -124,8 +124,6 @@ impl WarmCache {
     // ========== Persistence ==========
 
     fn load_from_file(&self, path: &Path) -> std::io::Result<usize> {
-        use std::io::Read;
-
         let file = std::fs::File::open(path)?;
         let mut reader = std::io::BufReader::new(file);
 
@@ -160,8 +158,6 @@ impl WarmCache {
         &self,
         reader: &mut impl std::io::Read,
     ) -> std::io::Result<(ModuleId, CachedTransform)> {
-        use std::io::Read;
-
         // Read module ID
         let mut id_bytes = [0u8; 8];
         reader.read_exact(&mut id_bytes)?;
@@ -211,8 +207,6 @@ impl WarmCache {
     }
 
     fn save_to_file(&self, path: &Path) -> std::io::Result<()> {
-        use std::io::Write;
-
         let file = std::fs::File::create(path)?;
         let mut writer = std::io::BufWriter::new(file);
 
@@ -235,8 +229,6 @@ impl WarmCache {
         module_id: ModuleId,
         transform: &CachedTransform,
     ) -> std::io::Result<()> {
-        use std::io::Write;
-
         // Write module ID
         writer.write_all(&module_id.to_le_bytes())?;
 
@@ -263,7 +255,6 @@ impl WarmCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     #[test]
     fn test_warm_cache() {

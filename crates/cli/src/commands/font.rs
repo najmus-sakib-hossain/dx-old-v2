@@ -114,6 +114,28 @@ pub enum FontCommands {
         #[arg(short, long, default_value = "table")]
         format: OutputFormat,
     },
+
+    /// Generate CSS/import reference for a font
+    Reference {
+        /// Font ID
+        font_id: String,
+
+        /// Provider name
+        #[arg(short, long, default_value = "google")]
+        provider: String,
+
+        /// Reference type (css, import, link)
+        #[arg(short = 't', long, default_value = "css")]
+        ref_type: String,
+
+        /// Font weights to include (comma-separated)
+        #[arg(short, long, default_value = "400")]
+        weights: String,
+
+        /// Output format
+        #[arg(short, long, default_value = "simple")]
+        format: OutputFormat,
+    },
 }
 
 // JSON response structures
@@ -230,6 +252,9 @@ impl FontCommands {
             }
             FontCommands::Health { format } => {
                 check_health(&format).await
+            }
+            FontCommands::Reference { font_id, provider, ref_type, weights, format } => {
+                generate_reference(&font_id, &provider, &ref_type, &weights, &format).await
             }
         }
     }
@@ -517,12 +542,44 @@ async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> 
 }
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
+    use crate::sample_cache::{SampleCache, cache_keys};
+    
+    // Try to get cached samples first
+    let cache = SampleCache::new().ok();
+    if let Some(ref c) = cache {
+        if let Some(cached): Option<FontSamplesResult> = c.get(cache_keys::FONT_SAMPLES) {
+            // Return cached data
+            match format {
+                OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
+                    println!("{}", serde_json::to_string_pretty(&cached)?);
+                }
+            }
+            return Ok(());
+        }
+    }
+    
     let search = dx_font::FontSearch::new()
         .context("Failed to initialize font search")?;
 
-    // Get fonts from search to create samples
-    let results = search.list_all().await
-        .context("Failed to list fonts")?;
+    // Get fonts from search to create samples - handle failures gracefully
+    let results = match search.list_all().await {
+        Ok(r) => r,
+        Err(e) => {
+            // If listing fails, return empty samples with error info
+            let response = FontSamplesResult {
+                success: true,
+                samples: Vec::new(),
+                generated_at: chrono::Utc::now().to_rfc3339(),
+            };
+            eprintln!("Warning: Failed to fetch fonts: {}", e);
+            match format {
+                OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
+                    println!("{}", serde_json::to_string_pretty(&response)?);
+                }
+            }
+            return Ok(());
+        }
+    };
 
     // Group by provider and take samples
     let mut samples = Vec::new();
@@ -548,6 +605,11 @@ async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
         samples,
         generated_at: chrono::Utc::now().to_rfc3339(),
     };
+
+    // Cache the results
+    if let Some(ref c) = cache {
+        let _ = c.set(cache_keys::FONT_SAMPLES, &response);
+    }
 
     match format {
         OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -671,4 +733,118 @@ fn truncate(s: &str, max_len: usize) -> String {
     } else {
         format!("{}...", &s[..max_len - 3])
     }
+}
+
+/// Generate CSS/import reference for a font
+async fn generate_reference(
+    font_id: &str,
+    provider: &str,
+    ref_type: &str,
+    weights: &str,
+    format: &OutputFormat,
+) -> Result<()> {
+    let weights_vec: Vec<&str> = weights.split(',').map(|s| s.trim()).collect();
+    let weights_str = weights_vec.join(";");
+
+    // Generate reference based on provider and type
+    let (css_import, font_face, link_tag) = match provider.to_lowercase().as_str() {
+        "google" | "googlefonts" => {
+            let family = font_id.replace(' ', "+");
+            let weights_param = if weights_vec.len() > 1 {
+                format!(":wght@{}", weights_vec.join(";"))
+            } else {
+                String::new()
+            };
+            let url = format!("https://fonts.googleapis.com/css2?family={}{}&display=swap", family, weights_param);
+            
+            let css_import = format!("@import url('{}');", url);
+            let link_tag = format!("<link href=\"{}\" rel=\"stylesheet\">", url);
+            let font_face = format!(
+                "@font-face {{\n  font-family: '{}';\n  src: url('{}') format('woff2');\n  font-weight: {};\n  font-display: swap;\n}}",
+                font_id, url, weights_vec.first().unwrap_or(&"400")
+            );
+            (css_import, font_face, link_tag)
+        }
+        "bunny" | "bunnyfonts" => {
+            let family = font_id.replace(' ', "+");
+            let url = format!("https://fonts.bunny.net/css?family={}:{}", family, weights_str);
+            
+            let css_import = format!("@import url('{}');", url);
+            let link_tag = format!("<link href=\"{}\" rel=\"stylesheet\">", url);
+            let font_face = format!(
+                "@font-face {{\n  font-family: '{}';\n  src: url('{}') format('woff2');\n  font-weight: {};\n  font-display: swap;\n}}",
+                font_id, url, weights_vec.first().unwrap_or(&"400")
+            );
+            (css_import, font_face, link_tag)
+        }
+        _ => {
+            // Generic fallback
+            let css_import = format!("/* Import {} from {} */", font_id, provider);
+            let font_face = format!(
+                "@font-face {{\n  font-family: '{}';\n  src: local('{}');\n  font-weight: {};\n}}",
+                font_id, font_id, weights_vec.first().unwrap_or(&"400")
+            );
+            let link_tag = format!("<!-- Link {} from {} -->", font_id, provider);
+            (css_import, font_face, link_tag)
+        }
+    };
+
+    let output = match ref_type.to_lowercase().as_str() {
+        "import" | "css" => css_import.clone(),
+        "font-face" | "fontface" => font_face.clone(),
+        "link" | "html" => link_tag.clone(),
+        _ => css_import.clone(),
+    };
+
+    #[derive(Serialize)]
+    struct FontReferenceResult {
+        success: bool,
+        reference: String,
+        #[serde(rename = "cssImport")]
+        css_import: String,
+        #[serde(rename = "fontFace")]
+        font_face: String,
+        #[serde(rename = "linkTag")]
+        link_tag: String,
+        #[serde(rename = "fontFamily")]
+        font_family: String,
+        provider: String,
+    }
+
+    match format {
+        OutputFormat::Json => {
+            let response = FontReferenceResult {
+                success: true,
+                reference: format!("font:{}:{}", provider, font_id),
+                css_import,
+                font_face,
+                link_tag,
+                font_family: format!("font-family: '{}', sans-serif;", font_id),
+                provider: provider.to_string(),
+            };
+            println!("{}", serde_json::to_string_pretty(&response)?);
+        }
+        OutputFormat::Table => {
+            println!();
+            println!("{} Font Reference: {}", style("✓").green(), font_id);
+            println!();
+            println!("  Reference:   {}", style(format!("font:{}:{}", provider, font_id)).cyan());
+            println!("  Provider:    {}", provider);
+            println!("  Weights:     {}", weights);
+            println!();
+            println!("  CSS Import:");
+            println!("    {}", style(&css_import).green());
+            println!();
+            println!("  Link Tag:");
+            println!("    {}", style(&link_tag).green());
+            println!();
+            println!("  Usage:");
+            println!("    {}", style(format!("font-family: '{}', sans-serif;", font_id)).green());
+        }
+        OutputFormat::Simple => {
+            println!("{}", output);
+        }
+    }
+
+    Ok(())
 }

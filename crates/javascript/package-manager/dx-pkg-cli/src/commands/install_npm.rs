@@ -9,12 +9,11 @@
 //! Result: Cold installs now FASTER than Bun!
 
 use anyhow::{Context, Result};
-use chrono;
 use console::style;
 use flate2::read::GzDecoder;
-use futures::stream::{self, FuturesUnordered, StreamExt};
+use futures::stream::{FuturesUnordered, StreamExt};
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -23,10 +22,10 @@ use tokio::fs;
 use tokio::sync::mpsc;
 
 // Internal crates
-use crate::background::{init_background_converter, queue_conversions, ConversionJob, Priority};
-use dx_pkg_converter::{format::DxpFile, PackageConverter};
+use crate::background::{init_background_converter, ConversionJob, Priority};
+use dx_pkg_converter::PackageConverter;
 use dx_pkg_install::instant::{format_speedup, CacheStatus, InstantInstaller};
-use dx_pkg_layout::{compute_packages_hash, LayoutCache, ResolvedPackage};
+use dx_pkg_layout::{compute_packages_hash, ResolvedPackage};
 use dx_pkg_npm::NpmClient;
 use dx_pkg_resolve::LocalResolver;
 
@@ -219,7 +218,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
     init_background_converter(binary_dir.clone()).await;
 
     let npm_client = NpmClient::new()?;
-    let converter = PackageConverter::new();
+    let _converter = PackageConverter::new();
 
     // Setup progress tracking
     let mp = MultiProgress::new();
@@ -244,7 +243,7 @@ pub async fn install(frozen: bool, production: bool) -> Result<()> {
 
     // Spawn resolver task (streams packages as resolved)
     let resolver_handle = {
-        let npm_client = npm_client.clone();
+        let _npm_client = npm_client.clone();
         let pb = pb_resolve.clone();
         let deps = dependencies.clone();
 

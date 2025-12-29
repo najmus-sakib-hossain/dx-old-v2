@@ -467,8 +467,7 @@ impl SnapshotManager {
         // Write snapshot file
         let file = File::create(&self.snapshot_path)?;
         let writer = BufWriter::new(file);
-        serde_json::to_writer_pretty(writer, &self.snapshots)
-            .map_err(std::io::Error::other)?;
+        serde_json::to_writer_pretty(writer, &self.snapshots).map_err(std::io::Error::other)?;
 
         Ok(())
     }

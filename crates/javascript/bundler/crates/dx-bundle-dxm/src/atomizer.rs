@@ -58,7 +58,7 @@ pub fn atomize(source: &str, config: &AtomizerConfig) -> AtomizeResult {
     let processed = process_body(source, config);
 
     // Step 4: Calculate export offsets (simplified - real impl would parse AST)
-    for (_i, export_name) in exports.iter().enumerate() {
+    for export_name in exports.iter() {
         // Find the export in the processed code
         if let Some(offset) = find_export_offset(&processed, export_name) {
             module.add_export(export_name, offset as u32, 100); // Simplified length
@@ -158,8 +158,7 @@ fn extract_exports(source: &str) -> Vec<String> {
         {
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
             if parts.len() >= 3 {
-                let name =
-                    parts[2].trim_end_matches(|c| c == '=' || c == '(' || c == ')' || c == '{');
+                let name = parts[2].trim_end_matches(['=', '(', ')', '{']);
                 exports.push(name.to_string());
             }
         }

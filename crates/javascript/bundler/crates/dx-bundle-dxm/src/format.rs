@@ -51,8 +51,8 @@ impl DxmHeader {
         body_len: u32,
         source_hash: u64,
     ) -> Self {
-        let export_table_size = export_count as u32 * ExportEntry::SIZE as u32;
-        let import_table_size = import_patch_count as u32 * ImportPatchSlot::SIZE as u32;
+        let export_table_size = export_count * ExportEntry::SIZE as u32;
+        let import_table_size = import_patch_count * ImportPatchSlot::SIZE as u32;
         let body_offset = Self::SIZE as u32 + export_table_size + import_table_size;
 
         Self {
@@ -371,7 +371,7 @@ impl DxmModule {
     }
 
     /// Get body as a slice (for zero-copy fusion)
-    pub fn body_slice<'a>(&'a self) -> &'a [u8] {
+    pub fn body_slice(&self) -> &[u8] {
         &self.body
     }
 

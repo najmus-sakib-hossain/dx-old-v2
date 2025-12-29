@@ -12,7 +12,7 @@ use dx_pkg_npm::NpmClient;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Simplified package.json structure for reading/writing
 #[derive(Debug, Clone, Serialize, Deserialize)]

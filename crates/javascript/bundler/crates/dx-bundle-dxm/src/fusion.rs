@@ -33,7 +33,7 @@ impl MappedDxm {
         }
 
         // Verify magic
-        if &mmap[0..4] != &[0x44, 0x58, 0x4D, 0x00] {
+        if mmap[0..4] != [0x44, 0x58, 0x4D, 0x00] {
             return Err("Invalid DXM magic".to_string());
         }
 

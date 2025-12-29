@@ -39,6 +39,7 @@ pub struct InstallReport {
 pub struct Installer {
     cache: IntelligentCache,
     fetcher: ParallelFetcher,
+    #[allow(dead_code)]
     linker: PackageLinker,
     resolver: Option<LocalResolver>,
     verifier: PackageVerifier,
@@ -271,6 +272,7 @@ impl Installer {
 
     // Internal helpers
 
+    #[allow(dead_code)]
     fn compute_hash(&self, pkg: &PackageId) -> ContentHash {
         // Mock: In production, query registry for real hash
         dx_pkg_core::hash::xxhash64(pkg.name.as_bytes()) as u128
@@ -282,6 +284,7 @@ impl Installer {
         dx_pkg_core::hash::xxhash64(key.as_bytes()) as u128
     }
 
+    #[allow(dead_code)]
     async fn link_packages(&self, _packages: &[PackageId], target: &str) -> Result<LinkStats> {
         let target_path = Path::new(target);
 
@@ -323,6 +326,7 @@ impl Installer {
         Ok(stats)
     }
 
+    #[allow(dead_code)]
     async fn write_lock(&self, packages: &[PackageId], path: &str) -> Result<()> {
         let mut builder = DxlBuilder::new();
 

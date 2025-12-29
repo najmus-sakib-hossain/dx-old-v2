@@ -29,3 +29,7 @@ dx-markdown = { path = "../markdown" }
 dx-icon = { path = "../icon" }
 dx-font = { path = "../font" }
 dx-media = { path = "../media" }
+
+[dev-dependencies]
+proptest = "1.4"
+tempfile = "3.10"

@@ -7,7 +7,6 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
 
 mod background;
 mod commands;

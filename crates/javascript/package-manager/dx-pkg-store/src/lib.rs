@@ -127,7 +127,7 @@ impl DxpStore {
 
         // Lookup in index
         let index = self.index.read();
-        let entry = index
+        let _entry = index
             .entries
             .get(&hash_u128)
             .ok_or_else(|| Error::package_not_found(format!("{:032x}", hash_u128)))?;

@@ -327,7 +327,7 @@ impl SpeculativeFetcher {
 
         // Pre-fetch predicted packages in background
         if !to_prefetch.is_empty() {
-            let prefetch_data = Arc::clone(&self.prefetch_data);
+            let _prefetch_data = Arc::clone(&self.prefetch_data);
             let prefetch_handles = Arc::clone(&self.prefetch_handles);
 
             let handle = tokio::spawn(async move {

@@ -3,7 +3,6 @@
 //! Similar to npx but for locally installed packages.
 
 use anyhow::{bail, Context, Result};
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Execute a command with node_modules/.bin in PATH
@@ -53,6 +52,7 @@ pub async fn run(command: &str, args: &[String], verbose: bool) -> Result<()> {
 }
 
 /// List available binaries in node_modules/.bin
+#[allow(dead_code)]
 pub async fn list_binaries(verbose: bool) -> Result<()> {
     let cwd = std::env::current_dir()?;
     let bin_path = cwd.join("node_modules").join(".bin");

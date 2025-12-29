@@ -64,6 +64,7 @@ impl DxrpRequest {
     }
 
     /// Convert to bytes
+    #[allow(dead_code)]
     pub fn to_bytes(&self) -> [u8; 32] {
         let mut bytes = [0u8; 32];
         bytes[0..4].copy_from_slice(&self.magic);
@@ -85,6 +86,7 @@ pub struct DxrpResponse {
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum DxrpStatus {
     Ok = 0,
     NotFound = 1,

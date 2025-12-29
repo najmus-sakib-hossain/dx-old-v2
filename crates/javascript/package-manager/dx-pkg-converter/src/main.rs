@@ -173,7 +173,7 @@ async fn batch_convert(
                 let tgz_data = downloader.download(package, "latest").await?;
 
                 // Convert
-                let output_path =
+                let _output_path =
                     converter.convert_bytes(package, "latest", &tgz_data, &output_dir).await?;
 
                 pb.inc(1);

@@ -48,6 +48,7 @@ impl DxpFile {
     }
 
     /// Read DXP file from disk
+    #[allow(dead_code)]
     pub fn read(path: &Path) -> Result<Self> {
         use std::io::Read;
 

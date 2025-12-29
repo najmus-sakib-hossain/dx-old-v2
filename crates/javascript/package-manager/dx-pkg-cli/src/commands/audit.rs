@@ -3,7 +3,6 @@
 use anyhow::Result;
 use dx_pkg_audit::{print_audit_report, PackageAuditor};
 use std::collections::HashMap;
-use std::path::Path;
 
 /// Run the audit command
 pub async fn run(verbose: bool) -> Result<()> {

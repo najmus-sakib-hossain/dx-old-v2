@@ -137,6 +137,28 @@ pub enum MediaCommands {
         #[arg(short, long, default_value = "table")]
         format: OutputFormat,
     },
+
+    /// Generate HTML/JSX reference for a media asset
+    Reference {
+        /// Asset URL or path
+        asset_url: String,
+
+        /// Alt text for the asset
+        #[arg(short, long, default_value = "")]
+        alt: String,
+
+        /// Reference type (img, video, audio, picture)
+        #[arg(short = 't', long, default_value = "img")]
+        ref_type: String,
+
+        /// Target framework (html, react, vue)
+        #[arg(short = 'F', long, default_value = "html")]
+        framework: String,
+
+        /// Output format
+        #[arg(short, long, default_value = "simple")]
+        format: OutputFormat,
+    },
 }
 
 // JSON response structures
@@ -248,6 +270,9 @@ impl MediaCommands {
             }
             MediaCommands::Scrape { url, media_type, depth, limit, format } => {
                 scrape_media(&url, media_type, depth, limit, &format).await
+            }
+            MediaCommands::Reference { asset_url, alt, ref_type, framework, format } => {
+                generate_reference(&asset_url, &alt, &ref_type, &framework, &format).await
             }
         }
     }
@@ -537,18 +562,51 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
 }
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
+    use crate::sample_cache::{SampleCache, cache_keys};
+    
+    // Try to get cached samples first
+    let cache = SampleCache::new().ok();
+    if let Some(ref c) = cache {
+        if let Some(cached): Option<MediaSamplesResult> = c.get(cache_keys::MEDIA_SAMPLES) {
+            // Return cached data
+            match format {
+                OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
+                    println!("{}", serde_json::to_string_pretty(&cached)?);
+                }
+            }
+            return Ok(());
+        }
+    }
+    
     let dx = dx_media::DxMedia::new()
         .context("Failed to initialize media engine")?;
 
     println!("{} Generating samples...", style("⚙").cyan());
 
-    // Search for sample images from available providers
-    let results = dx.search("nature landscape")
+    // Search for sample images from available providers - handle failures gracefully
+    let results = match dx.search("nature landscape")
         .media_type(dx_media::MediaType::Image)
         .count(20)
         .execute()
         .await
-        .context("Failed to get samples")?;
+    {
+        Ok(r) => r,
+        Err(e) => {
+            // If search fails, return empty samples
+            let response = MediaSamplesResult {
+                success: true,
+                samples: Vec::new(),
+                generated_at: chrono::Utc::now().to_rfc3339(),
+            };
+            eprintln!("Warning: Failed to fetch media samples: {}", e);
+            match format {
+                OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
+                    println!("{}", serde_json::to_string_pretty(&response)?);
+                }
+            }
+            return Ok(());
+        }
+    };
 
     // Group by provider
     let mut samples = Vec::new();
@@ -573,6 +631,11 @@ async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
         samples,
         generated_at: chrono::Utc::now().to_rfc3339(),
     };
+
+    // Cache the results
+    if let Some(ref c) = cache {
+        let _ = c.set(cache_keys::MEDIA_SAMPLES, &response);
+    }
 
     match format {
         OutputFormat::Json | OutputFormat::Table | OutputFormat::Simple => {
@@ -748,4 +811,133 @@ fn truncate(s: &str, max_len: usize) -> String {
     } else {
         format!("{}...", &s[..max_len - 3])
     }
+}
+
+/// Generate HTML/JSX reference for a media asset
+async fn generate_reference(
+    asset_url: &str,
+    alt: &str,
+    ref_type: &str,
+    framework: &str,
+    format: &OutputFormat,
+) -> Result<()> {
+    let alt_text = if alt.is_empty() { "Media asset" } else { alt };
+
+    // Generate reference based on type and framework
+    let (html_ref, jsx_ref, vue_ref) = match ref_type.to_lowercase().as_str() {
+        "img" | "image" => {
+            let html = format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let jsx = format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let vue = format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            (html, jsx, vue)
+        }
+        "video" => {
+            let html = format!(
+                "<video src=\"{}\" controls>\n  Your browser does not support the video tag.\n</video>",
+                asset_url
+            );
+            let jsx = format!(
+                "<video src={{\"{}\"}} controls>\n  Your browser does not support the video tag.\n</video>",
+                asset_url
+            );
+            let vue = format!(
+                "<video :src=\"'{}'\" controls>\n  Your browser does not support the video tag.\n</video>",
+                asset_url
+            );
+            (html, jsx, vue)
+        }
+        "audio" => {
+            let html = format!(
+                "<audio src=\"{}\" controls>\n  Your browser does not support the audio tag.\n</audio>",
+                asset_url
+            );
+            let jsx = format!(
+                "<audio src={{\"{}\"}} controls>\n  Your browser does not support the audio tag.\n</audio>",
+                asset_url
+            );
+            let vue = format!(
+                "<audio :src=\"'{}'\" controls>\n  Your browser does not support the audio tag.\n</audio>",
+                asset_url
+            );
+            (html, jsx, vue)
+        }
+        "picture" => {
+            let html = format!(
+                "<picture>\n  <source srcset=\"{}\" type=\"image/webp\" />\n  <img src=\"{}\" alt=\"{}\" loading=\"lazy\" />\n</picture>",
+                asset_url, asset_url, alt_text
+            );
+            let jsx = format!(
+                "<picture>\n  <source srcSet={{\"{}\"}} type=\"image/webp\" />\n  <img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />\n</picture>",
+                asset_url, asset_url, alt_text
+            );
+            let vue = format!(
+                "<picture>\n  <source :srcset=\"'{}'\" type=\"image/webp\" />\n  <img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />\n</picture>",
+                asset_url, asset_url, alt_text
+            );
+            (html, jsx, vue)
+        }
+        _ => {
+            // Default to img
+            let html = format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let jsx = format!("<img src={{\"{}\"}} alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            let vue = format!("<img :src=\"'{}'\" alt=\"{}\" loading=\"lazy\" />", asset_url, alt_text);
+            (html, jsx, vue)
+        }
+    };
+
+    let output = match framework.to_lowercase().as_str() {
+        "react" | "jsx" => jsx_ref.clone(),
+        "vue" => vue_ref.clone(),
+        _ => html_ref.clone(),
+    };
+
+    #[derive(Serialize)]
+    struct MediaReferenceResult {
+        success: bool,
+        reference: String,
+        html: String,
+        jsx: String,
+        vue: String,
+        #[serde(rename = "assetUrl")]
+        asset_url: String,
+        #[serde(rename = "refType")]
+        ref_type: String,
+    }
+
+    match format {
+        OutputFormat::Json => {
+            let response = MediaReferenceResult {
+                success: true,
+                reference: format!("media:url:{}", asset_url),
+                html: html_ref,
+                jsx: jsx_ref,
+                vue: vue_ref,
+                asset_url: asset_url.to_string(),
+                ref_type: ref_type.to_string(),
+            };
+            println!("{}", serde_json::to_string_pretty(&response)?);
+        }
+        OutputFormat::Table => {
+            println!();
+            println!("{} Media Reference", style("✓").green());
+            println!();
+            println!("  URL:       {}", style(asset_url).cyan());
+            println!("  Type:      {}", ref_type);
+            println!("  Framework: {}", framework);
+            println!();
+            println!("  HTML:");
+            println!("    {}", style(&html_ref).green());
+            println!();
+            println!("  JSX (React):");
+            println!("    {}", style(&jsx_ref).green());
+            println!();
+            println!("  Vue:");
+            println!("    {}", style(&vue_ref).green());
+        }
+        OutputFormat::Simple => {
+            println!("{}", output);
+        }
+    }
+
+    Ok(())
 }

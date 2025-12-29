@@ -64,6 +64,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn run(&mut self) -> BundleResult<()> {
         while self.pos < self.source.len() {
             // Handle strings (no transformation inside strings)
@@ -180,6 +181,7 @@ impl<'a> UnifiedPipeline<'a> {
 
     // ========== String Handling ==========
 
+    #[allow(dead_code)]
     fn handle_string(&mut self) {
         let byte = self.source[self.pos];
         self.emit_byte(byte);
@@ -197,6 +199,7 @@ impl<'a> UnifiedPipeline<'a> {
 
     // ========== TypeScript Stripping ==========
 
+    #[allow(dead_code)]
     fn skip_interface(&mut self) {
         self.pos += 10; // "interface "
 
@@ -209,6 +212,7 @@ impl<'a> UnifiedPipeline<'a> {
         self.skip_balanced(b'{', b'}');
     }
 
+    #[allow(dead_code)]
     fn skip_type_declaration(&mut self) {
         self.pos += 5; // "type "
 
@@ -228,6 +232,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_enum_declaration(&mut self) {
         self.pos += 5; // "enum "
 
@@ -239,6 +244,7 @@ impl<'a> UnifiedPipeline<'a> {
         self.skip_balanced(b'{', b'}');
     }
 
+    #[allow(dead_code)]
     fn skip_type_annotation(&mut self) {
         self.pos += 1; // ':'
         self.skip_whitespace();
@@ -269,6 +275,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_as_expression(&mut self) {
         self.pos += 4; // " as "
 
@@ -293,12 +300,14 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_generic_params(&mut self) {
         self.skip_balanced(b'<', b'>');
     }
 
     // ========== Import/Export Transformation ==========
 
+    #[allow(dead_code)]
     fn transform_import(&mut self) -> BundleResult<()> {
         self.pos += 7; // "import "
 
@@ -372,6 +381,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_export(&mut self) -> BundleResult<()> {
         self.pos += 7; // "export "
 
@@ -395,6 +405,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn transform_export_const(&mut self) -> BundleResult<()> {
         self.pos += 6; // "const "
 
@@ -433,6 +444,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_export_function(&mut self) -> BundleResult<()> {
         self.pos += 9; // "function "
 
@@ -460,6 +472,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_export_class(&mut self) -> BundleResult<()> {
         self.pos += 6; // "class "
 
@@ -491,6 +504,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_export_named(&mut self) -> BundleResult<()> {
         // export { x, y as z }
         self.pos += 1; // '{'
@@ -552,6 +566,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_export_default(&mut self) {
         self.pos += 15; // "export default "
         self.emit(b"module.exports=");
@@ -559,6 +574,7 @@ impl<'a> UnifiedPipeline<'a> {
 
     // ========== JSX Transformation ==========
 
+    #[allow(dead_code)]
     fn transform_jsx(&mut self) -> BundleResult<()> {
         self.pos += 1; // '<'
 
@@ -674,6 +690,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_jsx_props(&mut self) -> BundleResult<()> {
         let mut first = true;
 
@@ -747,6 +764,7 @@ impl<'a> UnifiedPipeline<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn transform_jsx_expression(&mut self) -> BundleResult<()> {
         self.pos += 1; // '{'
         let expr_start = self.pos;
@@ -771,6 +789,7 @@ impl<'a> UnifiedPipeline<'a> {
 
     // ========== Helper Methods ==========
 
+    #[allow(dead_code)]
     #[inline(always)]
     fn matches(&self, pattern: &[u8]) -> bool {
         if self.pos + pattern.len() > self.source.len() {
@@ -779,16 +798,19 @@ impl<'a> UnifiedPipeline<'a> {
         &self.source[self.pos..self.pos + pattern.len()] == pattern
     }
 
+    #[allow(dead_code)]
     #[inline(always)]
     fn emit(&mut self, bytes: &[u8]) {
         self.output.extend(bytes);
     }
 
+    #[allow(dead_code)]
     #[inline(always)]
     fn emit_byte(&mut self, byte: u8) {
         self.output.push(byte);
     }
 
+    #[allow(dead_code)]
     fn skip_balanced(&mut self, open: u8, close: u8) {
         let mut depth = 1;
         self.pos += 1; // Skip opening
@@ -804,6 +826,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_whitespace(&mut self) {
         while self.pos < self.source.len() {
             let byte = self.source[self.pos];
@@ -814,6 +837,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_line_comment(&mut self) {
         self.pos += 2; // '//'
         while self.pos < self.source.len() && self.source[self.pos] != b'\n' {
@@ -821,6 +845,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_block_comment(&mut self) {
         self.pos += 2; // '/*'
         while self.pos + 1 < self.source.len() {
@@ -832,6 +857,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn copy_line_comment(&mut self) {
         let start = self.pos;
         self.pos += 2;
@@ -841,6 +867,7 @@ impl<'a> UnifiedPipeline<'a> {
         self.emit(&self.source[start..self.pos]);
     }
 
+    #[allow(dead_code)]
     fn copy_block_comment(&mut self) {
         let start = self.pos;
         self.pos += 2;
@@ -854,6 +881,7 @@ impl<'a> UnifiedPipeline<'a> {
         self.emit(&self.source[start..self.pos]);
     }
 
+    #[allow(dead_code)]
     fn skip_to_statement_end(&mut self) {
         let mut depth = 0;
         while self.pos < self.source.len() {
@@ -869,6 +897,7 @@ impl<'a> UnifiedPipeline<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn skip_function_body(&mut self) {
         // Skip to opening brace
         while self.pos < self.source.len() && self.source[self.pos] != b'{' {
@@ -877,6 +906,7 @@ impl<'a> UnifiedPipeline<'a> {
         self.skip_balanced(b'{', b'}');
     }
 
+    #[allow(dead_code)]
     fn is_type_declaration(&self) -> bool {
         if self.pos == 0 {
             return true;
@@ -885,6 +915,7 @@ impl<'a> UnifiedPipeline<'a> {
         !prev.is_ascii_alphanumeric()
     }
 
+    #[allow(dead_code)]
     fn is_enum_declaration(&self) -> bool {
         if self.pos == 0 {
             return true;
@@ -893,6 +924,7 @@ impl<'a> UnifiedPipeline<'a> {
         !prev.is_ascii_alphanumeric()
     }
 
+    #[allow(dead_code)]
     fn is_type_annotation(&self) -> bool {
         if self.pos == 0 || self.pos + 1 >= self.source.len() {
             return false;
@@ -912,10 +944,12 @@ impl<'a> UnifiedPipeline<'a> {
         next == b' ' || next.is_ascii_alphabetic() || next == b'{' || next == b'['
     }
 
+    #[allow(dead_code)]
     fn is_as_expression(&self) -> bool {
         self.pos > 0 && self.pos + 4 < self.source.len()
     }
 
+    #[allow(dead_code)]
     fn is_generic_params(&self) -> bool {
         if self.pos == 0 || self.pos + 1 >= self.source.len() {
             return false;
@@ -927,6 +961,7 @@ impl<'a> UnifiedPipeline<'a> {
         prev.is_ascii_alphanumeric() && (next.is_ascii_uppercase() || next.is_ascii_lowercase())
     }
 
+    #[allow(dead_code)]
     fn is_jsx_open(&self) -> bool {
         if self.pos + 1 >= self.source.len() {
             return false;
@@ -936,6 +971,7 @@ impl<'a> UnifiedPipeline<'a> {
         next.is_ascii_alphabetic() || next == b'>' || next == b'/'
     }
 
+    #[allow(dead_code)]
     fn needs_whitespace(&self) -> bool {
         if self.pos == 0 || self.output.len() == 0 {
             return false;
