@@ -405,6 +405,221 @@ impl BaselineCompiler {
                 state.push(null_val);
             }
 
+            // ===== Binary Arithmetic Operations =====
+            DpbOpcode::BinaryAdd => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // For now, assume integer addition
+                    // In production, we'd check types and dispatch appropriately
+                    let result = builder.ins().iadd(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinarySub => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().isub(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryMul => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().imul(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryDiv => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // True division - convert to float and divide
+                    // For simplicity, we'll use signed division for now
+                    // In production, we'd convert to f64 first
+                    let result = builder.ins().sdiv(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryFloorDiv => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // Floor division (integer division)
+                    let result = builder.ins().sdiv(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryMod => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // Modulo operation
+                    let result = builder.ins().srem(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryPow => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // Power operation - this is complex, for now just multiply
+                    // In production, we'd call a runtime helper
+                    // For simple cases like x**2, we could optimize
+                    let result = builder.ins().imul(a, b); // Placeholder
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryAnd => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().band(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryOr => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().bor(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryXor => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().bxor(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryLshift => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().ishl(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::BinaryRshift => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    // Arithmetic right shift (preserves sign)
+                    let result = builder.ins().sshr(a, b);
+                    state.push(result);
+                }
+            }
+
+            // ===== Unary Operations =====
+            DpbOpcode::UnaryNeg => {
+                if let Some(a) = state.pop() {
+                    let result = builder.ins().ineg(a);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::UnaryPos => {
+                // Unary positive is a no-op for numbers
+                // Value stays on stack
+            }
+
+            DpbOpcode::UnaryInvert => {
+                if let Some(a) = state.pop() {
+                    let result = builder.ins().bnot(a);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::UnaryNot => {
+                if let Some(a) = state.pop() {
+                    // Boolean not: compare with 0, return 1 if equal, 0 otherwise
+                    let zero = builder.ins().iconst(types::I64, 0);
+                    let is_zero = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::Equal,
+                        a,
+                        zero,
+                    );
+                    let result = builder.ins().uextend(types::I64, is_zero);
+                    state.push(result);
+                }
+            }
+
+            // ===== In-place Operations (same as binary for JIT) =====
+            DpbOpcode::InplaceAdd => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().iadd(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceSub => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().isub(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceMul => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().imul(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceDiv => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().sdiv(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceFloorDiv => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().sdiv(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceMod => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().srem(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplacePow => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().imul(a, b); // Placeholder
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceAnd => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().band(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceOr => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().bor(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceXor => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().bxor(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceLshift => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().ishl(a, b);
+                    state.push(result);
+                }
+            }
+
+            DpbOpcode::InplaceRshift => {
+                if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
+                    let result = builder.ins().sshr(a, b);
+                    state.push(result);
+                }
+            }
+
             // ===== Return =====
             DpbOpcode::Return => {
                 let ret_val = state.pop().unwrap_or_else(|| {
@@ -550,6 +765,117 @@ mod tests {
             constants: vec![Constant::Int(42)],
             names: vec![],
             varnames: vec!["x".to_string()],
+            freevars: vec![],
+            cellvars: vec![],
+        }
+    }
+
+    fn create_arithmetic_code() -> CodeObject {
+        // Test: LOAD_CONST 10, LOAD_CONST 3, BINARY_ADD, RETURN
+        // Result should be 13
+        CodeObject {
+            name: "arithmetic_test".to_string(),
+            qualname: "arithmetic_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10)
+                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (3)
+                DpbOpcode::BinaryAdd as u8,        // BINARY_ADD
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Int(10), Constant::Int(3)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        }
+    }
+
+    fn create_complex_arithmetic_code() -> CodeObject {
+        // Test: (10 - 3) * 2 = 14
+        // LOAD_CONST 10, LOAD_CONST 3, BINARY_SUB, LOAD_CONST 2, BINARY_MUL, RETURN
+        CodeObject {
+            name: "complex_arithmetic_test".to_string(),
+            qualname: "complex_arithmetic_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 3,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10)
+                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (3)
+                DpbOpcode::BinarySub as u8,        // BINARY_SUB -> 7
+                DpbOpcode::LoadConst as u8, 2, 0,  // LOAD_CONST 2 (2)
+                DpbOpcode::BinaryMul as u8,        // BINARY_MUL -> 14
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Int(10), Constant::Int(3), Constant::Int(2)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        }
+    }
+
+    fn create_unary_ops_code() -> CodeObject {
+        // Test: -5 (unary negation)
+        CodeObject {
+            name: "unary_test".to_string(),
+            qualname: "unary_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (5)
+                DpbOpcode::UnaryNeg as u8,         // UNARY_NEG -> -5
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Int(5)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        }
+    }
+
+    fn create_bitwise_ops_code() -> CodeObject {
+        // Test: 0b1010 & 0b1100 = 0b1000 (8)
+        CodeObject {
+            name: "bitwise_test".to_string(),
+            qualname: "bitwise_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 2,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10 = 0b1010)
+                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (12 = 0b1100)
+                DpbOpcode::BinaryAnd as u8,        // BINARY_AND -> 8
+                DpbOpcode::Return as u8,           // RETURN
+            ],
+            constants: vec![Constant::Int(10), Constant::Int(12)],
+            names: vec![],
+            varnames: vec![],
             freevars: vec![],
             cellvars: vec![],
         }
