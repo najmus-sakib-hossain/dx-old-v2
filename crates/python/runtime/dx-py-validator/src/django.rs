@@ -1,15 +1,43 @@
 //! Django Framework Validation
 //!
 //! Provides validation infrastructure for testing Django compatibility
-//! with DX-Py runtime.
+//! with DX-Py runtime. This module implements:
+//! - Project creation validation (django-admin startproject)
+//! - Development server testing
+//! - Django core test suite execution
 
 use crate::{
     FrameworkInfo, FrameworkTestResult, TestRunner, TestRunConfig,
     TestResultParser, TestFormat, FailureCategorizer, FailureCategory, TestFailure,
 };
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::process::Stdio;
 use chrono::Utc;
+use thiserror::Error;
+
+/// Errors that can occur during Django validation
+#[derive(Debug, Error)]
+pub enum DjangoValidationError {
+    #[error("Failed to create Django project: {0}")]
+    ProjectCreationFailed(String),
+    
+    #[error("Development server failed to start: {0}")]
+    DevServerFailed(String),
+    
+    #[error("Django test suite failed: {0}")]
+    TestSuiteFailed(String),
+    
+    #[error("IO error: {0}")]
+    IoError(#[from] std::io::Error),
+    
+    #[error("Timeout waiting for operation")]
+    Timeout,
+    
+    #[error("Django not installed or not found")]
+    DjangoNotFound,
+}
 
 /// Django validation configuration
 #[derive(Debug, Clone)]
@@ -18,6 +46,8 @@ pub struct DjangoValidationConfig {
     pub django_version: String,
     /// Path to Django project or test directory
     pub project_path: Option<String>,
+    /// Temporary directory for test projects
+    pub temp_dir: Option<PathBuf>,
     /// Whether to run Django's own test suite
     pub run_django_tests: bool,
     /// Whether to test project creation
@@ -30,6 +60,12 @@ pub struct DjangoValidationConfig {
     pub test_templates: bool,
     /// Timeout for test execution
     pub timeout: Duration,
+    /// Python interpreter to use
+    pub interpreter: String,
+    /// Port for development server testing
+    pub dev_server_port: u16,
+    /// Django test modules to run (empty = all)
+    pub test_modules: Vec<String>,
 }
 
 impl Default for DjangoValidationConfig {
@@ -37,12 +73,16 @@ impl Default for DjangoValidationConfig {
         Self {
             django_version: "4.2".to_string(),
             project_path: None,
+            temp_dir: None,
             run_django_tests: true,
             test_project_creation: true,
             test_dev_server: false,  // Requires network
             test_orm: true,
             test_templates: true,
             timeout: Duration::from_secs(300),
+            interpreter: "dx-py".to_string(),
+            dev_server_port: 8765,
+            test_modules: Vec::new(),
         }
     }
 }
@@ -60,8 +100,33 @@ impl DjangoValidationConfig {
         self
     }
 
+    pub fn with_temp_dir(mut self, path: impl Into<PathBuf>) -> Self {
+        self.temp_dir = Some(path.into());
+        self
+    }
+
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
+        self
+    }
+
+    pub fn with_interpreter(mut self, interpreter: impl Into<String>) -> Self {
+        self.interpreter = interpreter.into();
+        self
+    }
+
+    pub fn with_dev_server_port(mut self, port: u16) -> Self {
+        self.dev_server_port = port;
+        self
+    }
+
+    pub fn with_test_modules(mut self, modules: Vec<String>) -> Self {
+        self.test_modules = modules;
+        self
+    }
+
+    pub fn enable_dev_server_test(mut self) -> Self {
+        self.test_dev_server = true;
         self
     }
 }

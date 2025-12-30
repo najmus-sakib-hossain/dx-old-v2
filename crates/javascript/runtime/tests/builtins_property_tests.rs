@@ -1898,6 +1898,8 @@ mod optimization_tests {
                             },
                         ],
                         terminator: Terminator::Return(Some(LocalId(2))),
+                        instruction_spans: vec![],
+                        terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                     }],
                     locals: vec![
                         TypedLocal { name: "a".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
@@ -1905,10 +1907,12 @@ mod optimization_tests {
                         TypedLocal { name: "result".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 2 },
                     ],
                     is_pure: true,
+                    span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 globals: vec![],
                 entry_point: Some(FunctionId(0)),
                 type_layouts: HashMap::new(),
+                source_file: String::new(),
             };
 
             let mut pipeline = OptimizationPipeline::new();
@@ -1960,16 +1964,20 @@ mod optimization_tests {
                             },
                         ],
                         terminator: Terminator::Return(Some(LocalId(0))),
+                        instruction_spans: vec![],
+                        terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                     }],
                     locals: vec![
                         TypedLocal { name: "used".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 0 },
                         TypedLocal { name: "unused".to_string(), ty: Type::Primitive(PrimitiveType::F64), index: 1 },
                     ],
                     is_pure: true,
+                    span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 globals: vec![],
                 entry_point: Some(FunctionId(0)),
                 type_layouts: HashMap::new(),
+                source_file: String::new(),
             };
 
             let mut pipeline = OptimizationPipeline::new();
@@ -2022,6 +2030,8 @@ mod optimization_tests {
                         },
                     ],
                     terminator: Terminator::Return(Some(LocalId(2))),
+                    instruction_spans: vec![],
+                    terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 locals: vec![
                     TypedLocal {
@@ -2041,9 +2051,13 @@ mod optimization_tests {
                     },
                 ],
                 is_pure: true,
+                span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
             }],
             globals: vec![],
             entry_point: Some(FunctionId(0)),
+            type_layouts: HashMap::new(),
+            source_file: String::new(),
+        };
             type_layouts: HashMap::new(),
         };
 
