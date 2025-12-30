@@ -9,6 +9,9 @@ use std::path::Path;
 use std::time::SystemTime;
 use tokio::fs as async_fs;
 
+pub mod watch;
+pub use watch::{FSWatcher, FSWatchFile, WatchEvent, WatchEventType, WatchError, WatchFileEvent, WatchFileStats};
+
 /// Threshold for using memory-mapped I/O (1MB).
 const MMAP_THRESHOLD: u64 = 1_048_576;
 

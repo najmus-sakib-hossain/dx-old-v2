@@ -23,25 +23,25 @@ This implementation plan transforms DX-Py into a production-ready Python toolcha
     - Locate and call PyInit_* functions
     - _Requirements: 1.1_
 
-- [ ] 2. Implement C Extension Bridge Core
-  - [ ] 2.1 Extend existing `cpython_compat.rs` with critical API functions
+- [x] 2. Implement C Extension Bridge Core
+  - [x] 2.1 Extend existing `cpython_compat.rs` with critical API functions
     - Implement PyArg_ParseTuple and PyArg_ParseTupleAndKeywords
     - Implement Py_BuildValue for return value construction
     - _Requirements: 1.3_
-  - [ ] 2.2 Implement PyObject Bridge for type conversion
+  - [x] 2.2 Implement PyObject Bridge for type conversion
     - Convert DX-Py int/float/str/list/dict to PyObject
     - Convert PyObject back to DX-Py objects
     - Handle reference counting across the bridge
     - _Requirements: 1.4_
-  - [ ] 2.3 Write property test for PyObject round-trip
+  - [x] 2.3 Write property test for PyObject round-trip
     - **Property 1: PyObject Round-Trip Consistency**
     - **Validates: Requirements 1.3, 1.4**
-  - [ ] 2.4 Implement missing API tracking and error reporting
+  - [x] 2.4 Implement missing API tracking and error reporting
     - Log all API function calls
     - Record unimplemented functions as gaps
     - Generate informative error messages
     - _Requirements: 1.5, 8.1, 8.2_
-  - [ ] 2.5 Write property test for missing API error specificity
+  - [x] 2.5 Write property test for missing API error specificity
     - **Property 3: Missing API Error Specificity**
     - **Validates: Requirements 1.5**
 

@@ -1,0 +1,413 @@
+# Implementation Plan: DX Check Production Ready
+
+## Overview
+
+This implementation plan transforms dx-check from an isolated prototype into a production-ready linting tool integrated with the DX ecosystem. Tasks are organized in phases with dependencies clearly marked.
+
+## Tasks
+
+- [ ] 1. Fix Workspace Integration (Foundation)
+  - [ ] 1.1 Fix Cargo.toml edition and remove standalone workspace
+    - Change `edition = "2024"` to `edition = "2021"`
+    - Remove `[workspace]` section from crates/check/Cargo.toml
+    - _Requirements: 1.1, 1.2_
+  - [ ] 1.2 Add workspace inheritance to dx-check
+    - Add `version.workspace = true`, `edition.workspace = true`, etc.
+    - Update dependencies to use `workspace = true` where applicable
+    - _Requirements: 1.4, 1.6_
+  - [ ] 1.3 Add dx-check to root workspace
+    - Add `"crates/check"` to workspace members in root Cargo.toml
+    - _Requirements: 1.3_
+  - [ ] 1.4 Verify workspace build
+    - Run `cargo build -p dx-check` from root
+    - Fix any dependency conflicts
+    - _Requirements: 1.5_
+
+- [ ] 2. Implement Configuration System
+  - [ ] 2.1 Create configuration data structures
+    - Define CheckerConfig, RuleConfig, FormatConfig, IgnoreConfig structs
+    - Implement serde Serialize/Deserialize
+    - _Requirements: 6.1_
+  - [ ] 2.2 Implement dx.toml parser
+    - Parse [check] section from dx.toml
+    - Support nested rule configuration
+    - _Requirements: 6.1_
+  - [ ] 2.3 Write property test for configuration round-trip
+    - **Property 10: Configuration Parsing Round-Trip**
+    - **Validates: Requirements 6.1, 6.5**
+  - [ ] 2.4 Implement configuration validation
+    - Validate against schema
+    - Report specific validation errors
+    - _Requirements: 6.5, 6.6_
+  - [ ] 2.5 Write property test for config validation errors
+    - **Property 13: Config Validation Errors**
+    - **Validates: Requirements 6.6**
+  - [ ] 2.6 Implement glob pattern overrides
+    - Parse override patterns
+    - Apply overrides to matching files
+    - _Requirements: 6.4_
+  - [ ] 2.7 Write property test for glob pattern overrides
+    - **Property 12: Glob Pattern Overrides**
+    - **Validates: Requirements 6.4**
+  - [ ] 2.8 Implement environment variable substitution
+    - Substitute $VAR and ${VAR} in paths
+    - _Requirements: 6.7_
+  - [ ] 2.9 Write property test for env var substitution
+    - **Property 14: Environment Variable Substitution**
+    - **Validates: Requirements 6.7**
+  - [ ] 2.10 Implement Biome config compatibility
+    - Parse biome.json format
+    - Convert to CheckerConfig
+    - _Requirements: 6.2_
+  - [ ] 2.11 Write property test for Biome config compatibility
+    - **Property 11: Biome Config Compatibility**
+    - **Validates: Requirements 6.2**
+
+- [ ] 3. Checkpoint - Configuration System Complete
+  - Ensure all configuration tests pass
+  - Ask the user if questions arise
+
+- [ ] 4. Implement Rule System with Serializer Integration
+  - [ ] 4.1 Define binary rule format schema
+    - Create RuleDefinition struct with all fields
+    - Define binary header format
+    - _Requirements: 3.1_
+  - [ ] 4.2 Implement rule serialization using dx-serializer
+    - Serialize RuleDefinition to .dxm format
+    - Include rule index for fast lookup
+    - _Requirements: 3.1, 3.7_
+  - [ ] 4.3 Implement rule deserialization
+    - Load rules from .dxm files
+    - Use zero-copy access where possible
+    - _Requirements: 3.1_
+  - [ ] 4.4 Write property test for rule serialization round-trip
+    - **Property 1: Rule Serialization Round-Trip**
+    - **Validates: Requirements 3.1, 3.7**
+  - [ ] 4.5 Implement RuleRegistry
+    - Store rules in HashMap by ID
+    - Support get_enabled_rules() based on config
+    - _Requirements: 3.5_
+  - [ ] 4.6 Implement rule severity configuration
+    - Support off/warn/error per rule
+    - Apply severity from config
+    - _Requirements: 3.5_
+  - [ ] 4.7 Write property test for rule severity configuration
+    - **Property 3: Rule Severity Configuration**
+    - **Validates: Requirements 3.5**
+  - [ ] 4.8 Implement rule options configuration
+    - Parse rule-specific options from config
+    - Pass options to rule check() method
+    - _Requirements: 3.6_
+  - [ ] 4.9 Write property test for rule options configuration
+    - **Property 4: Rule Options Configuration**
+    - **Validates: Requirements 3.6**
+  - [ ] 4.10 Implement rule compiler with validation
+    - Validate rule definitions against schema
+    - Reject invalid rules with specific errors
+    - _Requirements: 3.8_
+  - [ ] 4.11 Write property test for rule validation
+    - **Property 5: Rule Validation**
+    - **Validates: Requirements 3.8**
+
+- [ ] 5. Checkpoint - Rule System Complete
+  - Ensure all rule system tests pass
+  - Ask the user if questions arise
+
+- [ ] 6. Implement Checker Engine
+  - [ ] 6.1 Create CheckerEngine structure
+    - Initialize with RuleRegistry and config
+    - Set up AST cache
+    - _Requirements: 3.3_
+  - [ ] 6.2 Implement single file checking
+    - Parse file to AST
+    - Execute all enabled rules
+    - Collect diagnostics
+    - _Requirements: 2.2_
+  - [ ] 6.3 Implement AST caching
+    - Cache parsed ASTs by file path and modification time
+    - Return cached AST for unchanged files
+    - _Requirements: 7.3, 7.4_
+  - [ ] 6.4 Write property test for AST caching
+    - **Property 15: AST Caching**
+    - **Validates: Requirements 7.3, 7.4**
+  - [ ] 6.5 Implement parallel file processing
+    - Use rayon for parallel iteration
+    - Collect results from all files
+    - _Requirements: 7.2_
+  - [ ] 6.6 Implement error resilience for file processing
+    - Continue processing other files on parse error
+    - Log errors and include in results
+    - _Requirements: 8.4_
+  - [ ] 6.7 Write property test for file processing error resilience
+    - **Property 18: Error Resilience - File Processing**
+    - **Validates: Requirements 8.4**
+  - [ ] 6.8 Implement error resilience for rule execution
+    - Catch rule exceptions
+    - Log error and continue with other rules
+    - _Requirements: 8.5_
+  - [ ] 6.9 Write property test for rule execution error resilience
+    - **Property 19: Error Resilience - Rule Execution**
+    - **Validates: Requirements 8.5**
+  - [ ] 6.10 Implement parse error reporting
+    - Include file path, line, column in errors
+    - Format errors clearly
+    - _Requirements: 8.1_
+  - [ ] 6.11 Write property test for parse error reporting
+    - **Property 16: Parse Error Reporting**
+    - **Validates: Requirements 8.1**
+
+- [ ] 7. Implement Diagnostic and Fix System
+  - [ ] 7.1 Create Diagnostic data structure
+    - Include all required fields: path, span, severity, rule_id, message
+    - Add optional suggestion and fix fields
+    - _Requirements: 8.2_
+  - [ ] 7.2 Implement diagnostic builder
+    - Fluent API for constructing diagnostics
+    - Validate required fields
+    - _Requirements: 8.2_
+  - [ ] 7.3 Write property test for diagnostic format completeness
+    - **Property 17: Diagnostic Format Completeness**
+    - **Validates: Requirements 8.2, 8.3**
+  - [ ] 7.4 Implement Fix data structure
+    - Include description and text edits
+    - Support multiple edits per fix
+    - _Requirements: 8.3_
+  - [ ] 7.5 Implement fix application
+    - Apply text edits to file content
+    - Handle overlapping edits
+    - _Requirements: 2.3_
+  - [ ] 7.6 Write property test for fix application correctness
+    - **Property 2: Fix Application Correctness**
+    - **Validates: Requirements 2.3, 3.4**
+
+- [ ] 8. Checkpoint - Core Engine Complete
+  - Ensure all engine tests pass
+  - Ask the user if questions arise
+
+- [ ] 9. Implement CLI Integration
+  - [ ] 9.1 Add dx-check dependency to dx-cli
+    - Add `dx-check = { path = "../check" }` to Cargo.toml
+    - _Requirements: 2.1_
+  - [ ] 9.2 Create check commands module
+    - Define CheckCommands enum with subcommands
+    - Register in main CLI
+    - _Requirements: 2.1_
+  - [ ] 9.3 Implement `dx check [paths]` command
+    - Parse paths argument
+    - Invoke CheckerEngine
+    - Output results
+    - _Requirements: 2.2_
+  - [ ] 9.4 Write property test for CLI path checking
+    - **Property 20: CLI Path Checking**
+    - **Validates: Requirements 2.2**
+  - [ ] 9.5 Implement `dx check --fix` command
+    - Apply fixes to files
+    - Report applied fixes
+    - _Requirements: 2.3_
+  - [ ] 9.6 Implement output formatters
+    - Pretty (colored terminal output)
+    - Compact (one line per diagnostic)
+    - JSON (machine-readable)
+    - GitHub (annotations format)
+    - JUnit (test report format)
+    - _Requirements: 2.4_
+  - [ ] 9.7 Implement `dx check rule list` command
+    - List all rules with category and description
+    - Support filtering by category
+    - _Requirements: 2.5_
+  - [ ] 9.8 Implement `dx check analyze` command
+    - Detect project framework
+    - Detect languages used
+    - Detect style conventions
+    - _Requirements: 2.6_
+  - [ ] 9.9 Write property test for project analysis
+    - **Property 21: Project Analysis**
+    - **Validates: Requirements 2.6**
+  - [ ] 9.10 Implement config loading in CLI
+    - Load dx.toml from project root
+    - Fall back to defaults if not found
+    - _Requirements: 2.7, 2.8_
+  - [ ] 9.11 Write property test for config application
+    - **Property 22: Config Application**
+    - **Validates: Requirements 2.7**
+  - [ ] 9.12 Implement exit codes
+    - 0 for success
+    - 1 for lint errors
+    - 2 for system errors
+    - _Requirements: 8.6_
+  - [ ] 9.13 Implement verbose mode
+    - Show timing information
+    - Show files processed
+    - _Requirements: 8.7_
+
+- [ ] 10. Checkpoint - CLI Integration Complete
+  - Ensure all CLI tests pass
+  - Test `dx check` command manually
+  - Ask the user if questions arise
+
+- [ ] 11. Implement LSP Server
+  - [ ] 11.1 Create LSP server structure
+    - Initialize with CheckerEngine
+    - Set up document manager
+    - _Requirements: 4.1_
+  - [ ] 11.2 Implement initialize/initialized handlers
+    - Return server capabilities
+    - Configure based on client capabilities
+    - _Requirements: 4.1_
+  - [ ] 11.3 Implement textDocument/didOpen handler
+    - Parse document
+    - Publish diagnostics
+    - _Requirements: 4.2_
+  - [ ] 11.4 Write property test for LSP diagnostics on document open
+    - **Property 6: LSP Diagnostics on Document Open**
+    - **Validates: Requirements 4.2**
+  - [ ] 11.5 Implement textDocument/didChange handler
+    - Update document content
+    - Debounce diagnostic updates
+    - _Requirements: 4.3_
+  - [ ] 11.6 Implement textDocument/codeAction handler
+    - Return fix actions for fixable diagnostics
+    - _Requirements: 4.4_
+  - [ ] 11.7 Write property test for LSP code actions
+    - **Property 7: LSP Code Actions for Fixable Diagnostics**
+    - **Validates: Requirements 4.4**
+  - [ ] 11.8 Implement textDocument/hover handler
+    - Return rule documentation on hover
+    - _Requirements: 4.5_
+  - [ ] 11.9 Write property test for LSP hover documentation
+    - **Property 8: LSP Hover Documentation**
+    - **Validates: Requirements 4.5**
+  - [ ] 11.10 Implement workspace/configuration handler
+    - Read configuration from client
+    - Update checker config
+    - _Requirements: 4.6_
+  - [ ] 11.11 Implement error handling and resilience
+    - Catch and log errors
+    - Continue operating after errors
+    - _Requirements: 4.7_
+  - [ ] 11.12 Write property test for LSP error resilience
+    - **Property 9: LSP Error Resilience**
+    - **Validates: Requirements 4.7**
+  - [ ] 11.13 Implement graceful shutdown
+    - Handle SIGTERM
+    - Handle client disconnect
+    - _Requirements: 4.8_
+  - [ ] 11.14 Implement config hot-reload
+    - Watch for dx.toml changes
+    - Reload config without restart
+    - _Requirements: 6.8_
+
+- [ ] 12. Checkpoint - LSP Server Complete
+  - Ensure all LSP tests pass
+  - Test with VS Code manually
+  - Ask the user if questions arise
+
+- [ ] 13. Implement VS Code Extension Integration
+  - [ ] 13.1 Create LSP client module
+    - Initialize LanguageClient
+    - Configure server options
+    - _Requirements: 5.1_
+  - [ ] 13.2 Implement automatic server start
+    - Start server when supported file opened
+    - Handle server not found
+    - _Requirements: 5.1, 5.3_
+  - [ ] 13.3 Create status bar component
+    - Show dx-check status
+    - Show diagnostic counts
+    - _Requirements: 5.2_
+  - [ ] 13.4 Register extension commands
+    - dx.check.lintFile
+    - dx.check.lintWorkspace
+    - dx.check.fixFile
+    - dx.check.fixWorkspace
+    - dx.check.showRules
+    - dx.check.restartServer
+    - _Requirements: 5.4_
+  - [ ] 13.5 Implement settings integration
+    - Read from VS Code configuration
+    - Pass to LSP server
+    - _Requirements: 5.5_
+  - [ ] 13.6 Implement diagnostics display
+    - Show in Problems panel
+    - _Requirements: 5.6_
+  - [ ] 13.7 Implement code actions
+    - Show quick fixes for fixable diagnostics
+    - _Requirements: 5.7_
+  - [ ] 13.8 Implement crash recovery
+    - Detect server crash
+    - Restart with exponential backoff
+    - _Requirements: 5.8_
+
+- [ ] 14. Checkpoint - Extension Integration Complete
+  - Test extension in VS Code
+  - Verify all commands work
+  - Ask the user if questions arise
+
+- [ ] 15. Testing and Quality
+  - [ ] 15.1 Add unit tests for public APIs
+    - Test all public functions
+    - Achieve 80% coverage target
+    - _Requirements: 9.1, 9.4_
+  - [ ] 15.2 Add CLI integration tests
+    - Test all CLI commands
+    - Test error cases
+    - _Requirements: 9.2_
+  - [ ] 15.3 Add LSP protocol tests
+    - Test all LSP methods
+    - Test error handling
+    - _Requirements: 9.3_
+  - [ ] 15.4 Create benchmark suite
+    - Single file check time
+    - Multi-file check time
+    - Rule loading time
+    - _Requirements: 9.5_
+  - [ ] 15.5 Add CI workflow
+    - Build on Linux, macOS, Windows
+    - Run tests
+    - Run benchmarks
+    - _Requirements: 9.6, 9.7, 9.8_
+
+- [ ] 16. Documentation
+  - [ ] 16.1 Update README
+    - Remove unverified claims
+    - Add accurate feature list
+    - Add usage examples
+    - _Requirements: 10.1_
+  - [ ] 16.2 Create configuration guide
+    - Document all dx.toml options
+    - Include examples
+    - _Requirements: 10.2_
+  - [ ] 16.3 Create rule reference
+    - Document each rule
+    - Include examples and rationale
+    - _Requirements: 10.3_
+  - [ ] 16.4 Create extension usage guide
+    - Installation instructions
+    - Configuration options
+    - Troubleshooting
+    - _Requirements: 10.4, 10.8_
+  - [ ] 16.5 Create contribution guide
+    - How to add new rules
+    - Testing requirements
+    - _Requirements: 10.5_
+  - [ ] 16.6 Generate API documentation
+    - Add doc comments to all public items
+    - Generate with rustdoc
+    - _Requirements: 10.6_
+  - [ ] 16.7 Update CHANGELOG
+    - Document all changes
+    - Include migration notes
+    - _Requirements: 10.7_
+
+- [ ] 17. Final Checkpoint
+  - All tests pass
+  - All documentation complete
+  - Ready for release
+
+## Notes
+
+- All tasks including property-based tests are required for comprehensive coverage
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation
+- Property tests validate universal correctness properties
+- Unit tests validate specific examples and edge cases

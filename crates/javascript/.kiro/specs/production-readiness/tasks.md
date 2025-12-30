@@ -105,15 +105,15 @@ This implementation plan breaks down the production readiness work into discrete
 - [x] 4. Checkpoint - Dynamic Import Complete ✓
   - All dynamic import tests pass (18 tests in runtime, 4 tests in bundler)
 
-- [ ] 5. Implement File System Watching
-  - [ ] 5.1 Add notify dependency and create watch module
+- [x] 5. Implement File System Watching
+  - [x] 5.1 Add notify dependency and create watch module
     - Add `notify = "6.0"` to `compatibility/Cargo.toml`
     - Create `compatibility/crates/dx-compat-node/src/fs/watch.rs`
     - Define FSWatcher struct with notify::RecommendedWatcher
     - Define WatchEvent enum (Change, Rename, Error)
     - _Requirements: 3.1_
 
-  - [ ] 5.2 Implement fs.watch() functionality
+  - [x] 5.2 Implement fs.watch() functionality
     - Implement FSWatcher::new() with callback
     - Implement FSWatcher::watch() to add paths
     - Implement FSWatcher::unwatch() to remove paths
@@ -121,61 +121,61 @@ This implementation plan breaks down the production readiness work into discrete
     - Map notify events to Node.js event types
     - _Requirements: 3.1, 3.2, 3.3, 3.6_
 
-  - [ ] 5.3 Implement fs.watchFile() polling functionality
+  - [x] 5.3 Implement fs.watchFile() polling functionality
     - Create FSWatchFile struct with polling interval
     - Implement stat-based change detection
     - Implement callback invocation with prev/curr stats
     - Implement fs.unwatchFile()
     - _Requirements: 3.4, 3.5_
 
-  - [ ] 5.4 Implement watch error handling
+  - [x] 5.4 Implement watch error handling
     - Emit error event for non-existent paths
     - Handle permission errors
     - Handle watcher resource limits
     - _Requirements: 3.7, 3.8_
 
-  - [ ] 5.5 Write property tests for file watching
+  - [x] 5.5 Write property tests for file watching
     - **Property 10: Watch event correctness**
     - **Property 11: Watch resource cleanup**
     - **Property 12: Watch error handling**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8**
 
-- [ ] 6. Checkpoint - File Watching Complete
+- [x] 6. Checkpoint - File Watching Complete
   - Ensure all file watching tests pass, ask the user if questions arise.
 
-- [ ] 7. Implement Complete HTTP Server
-  - [ ] 7.1 Add hyper dependency and create HTTP module
+- [x] 7. Implement Complete HTTP Server
+  - [x] 7.1 Add hyper dependency and create HTTP module
     - Add `hyper = { version = "1.0", features = ["server", "http1", "http2"] }` to Cargo.toml
     - Create `compatibility/crates/dx-compat-node/src/http/server.rs`
     - Define HttpServer struct with TcpListener
     - Define Request and Response structs
     - _Requirements: 4.1_
 
-  - [ ] 7.2 Implement HTTP request parsing
+  - [x] 7.2 Implement HTTP request parsing
     - Parse all HTTP methods (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS)
     - Parse headers into HeaderMap
     - Make request body available as AsyncRead stream
     - _Requirements: 4.2, 4.3_
 
-  - [ ] 7.3 Implement HTTP response handling
+  - [x] 7.3 Implement HTTP response handling
     - Implement Response::write_head() for status and headers
     - Implement Response::write() with chunked encoding support
     - Implement Response::end() for response completion
     - _Requirements: 4.4, 4.5, 4.6_
 
-  - [ ] 7.4 Implement Keep-Alive connection handling
+  - [x] 7.4 Implement Keep-Alive connection handling
     - Parse Connection header
     - Implement connection reuse for Keep-Alive
     - Implement connection timeout handling
     - _Requirements: 4.7_
 
-  - [ ] 7.5 Implement HTTPS server with TLS
+  - [x] 7.5 Implement HTTPS server with TLS
     - Add `rustls` and `tokio-rustls` dependencies
     - Implement TLS configuration loading
     - Create https.createServer() with TLS options
     - _Requirements: 4.8_
 
-  - [ ] 7.6 Write property tests for HTTP server
+  - [x] 7.6 Write property tests for HTTP server
     - **Property 13: HTTP method parsing**
     - **Property 14: HTTP response lifecycle**
     - **Property 15: HTTP request body streaming**

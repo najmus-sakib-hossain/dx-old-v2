@@ -3,6 +3,17 @@
 //! This module provides Node.js-compatible HTTP/HTTPS server and client implementations.
 //! Full implementation uses hyper for maximum performance.
 
+pub mod https;
+pub mod server;
+
+pub use https::{
+    create_server as create_https_server, HttpsServer, HttpsServerBuilder, TlsOptions,
+};
+pub use server::{
+    create_server as create_http_server, HttpRequestHandler, HttpServer, HttpServerBuilder,
+    IncomingMessage, ServerConfig, ServerResponse,
+};
+
 use crate::error::{ErrorCode, NodeError, NodeResult};
 use bytes::Bytes;
 use http::{Method, StatusCode};
