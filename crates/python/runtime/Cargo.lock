@@ -910,6 +910,7 @@ dependencies = [
  "criterion",
  "dashmap",
  "dx-py-bytecode",
+ "dx-py-core",
  "parking_lot",
  "proptest",
  "thiserror",

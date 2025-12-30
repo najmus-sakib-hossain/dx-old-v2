@@ -62,6 +62,7 @@
 pub mod baseline;
 pub mod compiler;
 pub mod deopt;
+pub mod helpers;
 pub mod optimizing;
 pub mod osr;
 pub mod profile;
@@ -72,6 +73,10 @@ pub use compiler::{CompiledFunction, FunctionId, TieredJit};
 pub use deopt::{
     DeoptFrameBuilder, DeoptFrameState, DeoptManager, DeoptMetadata, DeoptResult, DeoptStatistics,
     DeoptValue, ValueLocation,
+};
+pub use helpers::{
+    rt_contains, rt_contains_dict, rt_contains_list, rt_contains_string, rt_power,
+    rt_string_compare, rt_string_concat, rt_string_repeat, RuntimeHelpers,
 };
 pub use optimizing::{DeoptPoint, DeoptReason, OptimizedCode, OptimizingCompiler, Specialization};
 pub use osr::OsrManager;

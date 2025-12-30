@@ -17,6 +17,7 @@ parking_lot.workspace = true
 thiserror.workspace = true
 
 dx-py-bytecode = { path = "../dx-py-bytecode" }
+dx-py-core = { path = "../dx-py-core" }
 
 [dev-dependencies]
 proptest.workspace = true

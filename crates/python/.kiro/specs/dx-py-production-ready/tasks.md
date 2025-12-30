@@ -8,21 +8,21 @@ This implementation plan addresses all critical, high, and medium severity issue
 
 ### Phase 1: Critical Runtime Fixes
 
-- [ ] 1. Implement JIT Runtime Helpers
-  - [ ] 1.1 Create runtime helpers module structure
+- [-] 1. Implement JIT Runtime Helpers
+  - [x] 1.1 Create runtime helpers module structure
     - Create `runtime/dx-py-jit/src/helpers.rs`
     - Define `RuntimeHelper` type and `RuntimeHelpers` struct
     - Add helper function signatures with `extern "C"` ABI
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.1_
 
-  - [ ] 1.2 Implement string operation helpers
+  - [x] 1.2 Implement string operation helpers
     - Implement `rt_string_concat` for string concatenation
     - Implement `rt_string_repeat` for string repetition
     - Implement `rt_string_compare` for lexicographic comparison
     - Handle edge cases (empty strings, large strings, unicode)
     - _Requirements: 1.1, 1.2, 1.3, 1.5_
 
-  - [ ] 1.3 Write property test for string operations
+  - [x] 1.3 Write property test for string operations
     - **Property 1: String Operations Correctness**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.5**
 
