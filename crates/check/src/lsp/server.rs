@@ -19,6 +19,9 @@ use crate::rules::schema::DxRule;
 
 use super::LspConfig;
 
+/// Configuration section name for dx-check
+const CONFIG_SECTION: &str = "dx-check";
+
 /// dx-check Language Server
 pub struct DxCheckLanguageServer {
     /// LSP client for sending notifications
@@ -383,29 +386,166 @@ impl LanguageServer for DxCheckLanguageServer {
     }
 
     async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
-        let _uri = params.text_document.uri;
-        let _range = params.range;
+        let uri = params.text_document.uri.clone();
+        let range = params.range;
 
-        // Find diagnostics in range that have fixes
+        // Get document content
+        let content = {
+            let docs = self.documents.read();
+            docs.get(&uri).cloned()
+        };
+
+        let Some(content) = content else {
+            return Ok(None);
+        };
+
+        // Get diagnostics for this document
+        let diagnostics = self.lint_content(&content, &uri);
+        let line_index = LineIndex::new(&content);
+
         let mut actions = Vec::new();
 
-        for diag in &params.context.diagnostics {
-            if let Some(NumberOrString::String(rule_id)) = &diag.code {
-                let rules = self.rules.read();
-                if let Some(rule) = rules.get(rule_id) {
-                    if rule.fixable {
-                        actions.push(CodeActionOrCommand::CodeAction(CodeAction {
-                            title: format!("Fix: {} ({})", rule.name, rule_id),
-                            kind: Some(CodeActionKind::QUICKFIX),
-                            diagnostics: Some(vec![diag.clone()]),
-                            edit: None, // TODO: Compute actual fix
-                            command: None,
-                            is_preferred: Some(true),
-                            disabled: None,
-                            data: None,
-                        }));
+        // Find diagnostics that overlap with the requested range and have fixes
+        for diag in diagnostics {
+            let (start_lc, end_lc) = diag.span.to_line_col(&line_index);
+            
+            // Convert to 0-indexed LSP positions
+            let diag_start_line = start_lc.line.saturating_sub(1);
+            let diag_end_line = end_lc.line.saturating_sub(1);
+            let diag_start_col = start_lc.col.saturating_sub(1);
+            let diag_end_col = end_lc.col.saturating_sub(1);
+            
+            // Check if diagnostic overlaps with requested range
+            let overlaps = !(diag_end_line < range.start.line 
+                || diag_start_line > range.end.line
+                || (diag_end_line == range.start.line && diag_end_col < range.start.character)
+                || (diag_start_line == range.end.line && diag_start_col > range.end.character));
+            
+            if !overlaps {
+                continue;
+            }
+
+            // Check if this diagnostic has a fix
+            if let Some(ref fix) = diag.fix {
+                // Create text edits from the fix
+                let mut text_edits = Vec::new();
+                
+                for edit in &fix.edits {
+                    let (edit_start_lc, edit_end_lc) = crate::diagnostics::Span::new(edit.start, edit.end)
+                        .to_line_col(&line_index);
+                    
+                    text_edits.push(TextEdit {
+                        range: Range {
+                            start: Position {
+                                line: edit_start_lc.line.saturating_sub(1),
+                                character: edit_start_lc.col.saturating_sub(1),
+                            },
+                            end: Position {
+                                line: edit_end_lc.line.saturating_sub(1),
+                                character: edit_end_lc.col.saturating_sub(1),
+                            },
+                        },
+                        new_text: edit.replacement.clone(),
+                    });
+                }
+
+                // Create workspace edit
+                let mut changes = HashMap::new();
+                changes.insert(uri.clone(), text_edits);
+
+                let workspace_edit = WorkspaceEdit {
+                    changes: Some(changes),
+                    document_changes: None,
+                    change_annotations: None,
+                };
+
+                // Create LSP diagnostic for this action
+                let lsp_diag = Diagnostic {
+                    range: Range {
+                        start: Position {
+                            line: diag_start_line,
+                            character: diag_start_col,
+                        },
+                        end: Position {
+                            line: diag_end_line,
+                            character: diag_end_col,
+                        },
+                    },
+                    severity: Some(match diag.severity {
+                        DxSeverity::Error => DiagnosticSeverity::ERROR,
+                        DxSeverity::Warning => DiagnosticSeverity::WARNING,
+                        DxSeverity::Info => DiagnosticSeverity::INFORMATION,
+                        DxSeverity::Hint => DiagnosticSeverity::HINT,
+                    }),
+                    code: Some(NumberOrString::String(diag.rule_id.clone())),
+                    code_description: None,
+                    source: Some("dx-check".to_string()),
+                    message: diag.message.clone(),
+                    related_information: None,
+                    tags: None,
+                    data: None,
+                };
+
+                actions.push(CodeActionOrCommand::CodeAction(CodeAction {
+                    title: format!("Fix: {}", fix.description),
+                    kind: Some(CodeActionKind::QUICKFIX),
+                    diagnostics: Some(vec![lsp_diag]),
+                    edit: Some(workspace_edit),
+                    command: None,
+                    is_preferred: Some(true),
+                    disabled: None,
+                    data: None,
+                }));
+            }
+        }
+
+        // Also add "Fix all" action if there are multiple fixes
+        if actions.len() > 1 {
+            // Collect all edits
+            let all_diagnostics = self.lint_content(&content, &uri);
+            let mut all_edits = Vec::new();
+            
+            for diag in all_diagnostics {
+                if let Some(ref fix) = diag.fix {
+                    for edit in &fix.edits {
+                        let (edit_start_lc, edit_end_lc) = crate::diagnostics::Span::new(edit.start, edit.end)
+                            .to_line_col(&line_index);
+                        
+                        all_edits.push(TextEdit {
+                            range: Range {
+                                start: Position {
+                                    line: edit_start_lc.line.saturating_sub(1),
+                                    character: edit_start_lc.col.saturating_sub(1),
+                                },
+                                end: Position {
+                                    line: edit_end_lc.line.saturating_sub(1),
+                                    character: edit_end_lc.col.saturating_sub(1),
+                                },
+                            },
+                            new_text: edit.replacement.clone(),
+                        });
                     }
                 }
+            }
+
+            if !all_edits.is_empty() {
+                let mut changes = HashMap::new();
+                changes.insert(uri.clone(), all_edits);
+
+                actions.push(CodeActionOrCommand::CodeAction(CodeAction {
+                    title: "Fix all auto-fixable issues".to_string(),
+                    kind: Some(CodeActionKind::SOURCE_FIX_ALL),
+                    diagnostics: None,
+                    edit: Some(WorkspaceEdit {
+                        changes: Some(changes),
+                        document_changes: None,
+                        change_annotations: None,
+                    }),
+                    command: None,
+                    is_preferred: Some(false),
+                    disabled: None,
+                    data: None,
+                }));
             }
         }
 
