@@ -833,8 +833,20 @@ fn lower_assignment_expression(
     match &assign.left {
         AssignmentTarget::AssignmentTargetIdentifier(ident) => {
             let name = ident.name.to_string();
-            ctx.variables.insert(name.clone(), value);
-            Ok(value)
+            
+            // If the variable already exists, emit a Copy to update it
+            // This ensures the same LocalId is used, which is crucial for loops
+            if let Some(&existing_local) = ctx.variables.get(&name) {
+                ctx.builder.emit(TypedInstruction::Copy {
+                    dest: existing_local,
+                    src: value,
+                });
+                Ok(existing_local)
+            } else {
+                // New variable - just track it
+                ctx.variables.insert(name.clone(), value);
+                Ok(value)
+            }
         }
         AssignmentTarget::StaticMemberExpression(member) => {
             // obj.prop = value
@@ -929,35 +941,44 @@ fn lower_update_expression(ctx: &mut ExprContext, update: &UpdateExpression) -> 
         value: Constant::F64(1.0),
     });
 
-    // Compute the new value
-    let new_value = ctx
-        .builder
-        .add_local("_new_value".to_string(), Type::Primitive(PrimitiveType::F64));
+    // Compute the new value - store directly in the original variable's LocalId
+    // This is crucial for loops: the test block uses the same LocalId, so updating
+    // it here ensures the test sees the updated value on the next iteration.
+    // The Cranelift Variable system will handle SSA form and phi nodes automatically.
     let op = if update.operator == UpdateOperator::Increment {
         BinOpKind::Add
     } else {
         BinOpKind::Sub
     };
 
+    // Create a temporary for the computation
+    let temp = ctx
+        .builder
+        .add_local("_temp".to_string(), Type::Primitive(PrimitiveType::F64));
     ctx.builder.emit(TypedInstruction::BinOp {
-        dest: new_value,
+        dest: temp,
         op,
         left: current_value,
         right: one,
         op_type: PrimitiveType::F64,
     });
-
-    // Update the variable with the new value
-    ctx.variables.insert(var_name, new_value);
+    
+    // Copy the result back to the original variable
+    // This ensures the same LocalId is updated, which the Variable system tracks
+    ctx.builder.emit(TypedInstruction::Copy {
+        dest: current_value,
+        src: temp,
+    });
 
     // Return the appropriate value based on prefix/postfix
     if update.prefix {
         // Prefix (++x, --x): return the new value
-        Ok(new_value)
+        Ok(current_value)
     } else {
         // Postfix (x++, x--): return the old value
         Ok(old_value)
     }
+
 }
 
 fn lower_call_expression(ctx: &mut ExprContext, call: &CallExpression) -> DxResult<LocalId> {

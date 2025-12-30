@@ -283,6 +283,10 @@ proptest! {
 // **Validates: Requirements 10.6**
 // ============================================================================
 
+// Mutex to serialize rejection tests since they share global state
+use std::sync::Mutex;
+static REJECTION_TEST_MUTEX: Mutex<()> = Mutex::new(());
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(50))]
 
@@ -293,6 +297,7 @@ proptest! {
         promise_id in 1000u64..2000u64,
         reason in arb_rejection_reason(),
     ) {
+        let _guard = REJECTION_TEST_MUTEX.lock().unwrap();
         // Clear registry before test
         clear_rejection_registry();
         
@@ -317,6 +322,7 @@ proptest! {
         promise_id in 2000u64..3000u64,
         reason in arb_rejection_reason(),
     ) {
+        let _guard = REJECTION_TEST_MUTEX.lock().unwrap();
         // Clear registry before test
         clear_rejection_registry();
         
@@ -341,6 +347,7 @@ proptest! {
         promise_id in 3000u64..4000u64,
         reason in arb_rejection_reason(),
     ) {
+        let _guard = REJECTION_TEST_MUTEX.lock().unwrap();
         // Clear registry before test
         clear_rejection_registry();
         
@@ -386,6 +393,7 @@ proptest! {
         base_id in 5000u64..6000u64,
         count in 2usize..5usize,
     ) {
+        let _guard = REJECTION_TEST_MUTEX.lock().unwrap();
         // Clear registry before test
         clear_rejection_registry();
         

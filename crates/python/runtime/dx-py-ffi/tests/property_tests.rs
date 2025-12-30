@@ -1777,3 +1777,542 @@ proptest! {
         prop_assert_eq!(actual_max, expected_max, "i64 max should be correct");
     }
 }
+
+
+// =============================================================================
+// Property 10: API Coverage Tracking Accuracy
+// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5**
+//
+// For any set of API function calls, the coverage tracking system should:
+// - Accurately record all function calls
+// - Correctly identify implemented vs unimplemented functions
+// - Maintain consistent statistics
+// - Track usage by extension correctly
+// - Support historical tracking
+// =============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    // =========================================================================
+    // API Registry Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3, 8.4**
+    ///
+    /// Registry should contain all registered functions and categorize them correctly.
+    #[test]
+    fn prop_p10_registry_contains_all_functions(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        
+        // Registry should have functions
+        prop_assert!(registry.total_count() > 0, "Registry should have functions");
+        
+        // Should have implemented functions
+        let implemented = registry.get_implemented();
+        prop_assert!(!implemented.is_empty(), "Should have implemented functions");
+        
+        // Should have unimplemented functions
+        let unimplemented = registry.get_unimplemented();
+        prop_assert!(!unimplemented.is_empty(), "Should have unimplemented functions");
+        
+        // Total should equal implemented + unimplemented
+        prop_assert_eq!(
+            registry.total_count(),
+            implemented.len() + unimplemented.len(),
+            "Total should equal implemented + unimplemented"
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.4**
+    ///
+    /// All functions should have a valid category and priority.
+    #[test]
+    fn prop_p10_all_functions_have_category_and_priority(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        
+        // Check critical functions exist in each category
+        let categories = [
+            ApiCategory::ObjectCore,
+            ApiCategory::TypeSystem,
+            ApiCategory::ArgParsing,
+            ApiCategory::ErrorHandling,
+            ApiCategory::GIL,
+        ];
+        
+        for category in categories {
+            let funcs = registry.get_by_category(category);
+            prop_assert!(
+                !funcs.is_empty(),
+                "Category {:?} should have functions",
+                category
+            );
+        }
+        
+        // Check all priorities have functions
+        let priorities = [
+            ApiPriority::Critical,
+            ApiPriority::Important,
+            ApiPriority::Optional,
+        ];
+        
+        for priority in priorities {
+            let funcs = registry.get_by_priority(priority);
+            prop_assert!(
+                !funcs.is_empty(),
+                "Priority {:?} should have functions",
+                priority
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3**
+    ///
+    /// Coverage statistics should be consistent and valid.
+    #[test]
+    fn prop_p10_coverage_stats_consistent(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        let stats = registry.coverage_stats();
+        
+        // Total should match registry count
+        prop_assert_eq!(
+            stats.total,
+            registry.total_count(),
+            "Stats total should match registry count"
+        );
+        
+        // Implemented should match
+        prop_assert_eq!(
+            stats.implemented,
+            registry.implemented_count(),
+            "Stats implemented should match registry count"
+        );
+        
+        // Coverage percentage should be valid
+        let coverage = stats.coverage_percentage();
+        prop_assert!(
+            coverage >= 0.0 && coverage <= 100.0,
+            "Coverage should be between 0 and 100: {}",
+            coverage
+        );
+        
+        // Sum of category totals should equal overall total
+        let category_total: usize = stats.by_category.values().map(|s| s.total).sum();
+        prop_assert_eq!(
+            category_total,
+            stats.total,
+            "Sum of category totals should equal overall total"
+        );
+        
+        // Sum of priority totals should equal overall total
+        let priority_total: usize = stats.by_priority.values().map(|s| s.total).sum();
+        prop_assert_eq!(
+            priority_total,
+            stats.total,
+            "Sum of priority totals should equal overall total"
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.1, 8.2**
+    ///
+    /// Usage tracking should accurately record extension usage.
+    #[test]
+    fn prop_p10_usage_tracking_accurate(
+        extensions in prop::collection::vec("[a-z]{3,10}", 1..10),
+        function_name in prop_oneof![
+            Just("Py_IncRef"),
+            Just("Py_DecRef"),
+            Just("PyArg_ParseTuple"),
+            Just("PyGILState_Ensure"),
+        ]
+    ) {
+        let registry = ApiRegistry::new();
+        
+        // Record usage for each extension
+        for ext in &extensions {
+            registry.record_usage(&function_name, ext);
+        }
+        
+        // Get users
+        let users = registry.get_users(&function_name);
+        
+        // All extensions should be recorded (deduplicated)
+        let unique_extensions: std::collections::HashSet<_> = extensions.iter().collect();
+        prop_assert_eq!(
+            users.len(),
+            unique_extensions.len(),
+            "Should have correct number of unique users"
+        );
+        
+        for ext in &extensions {
+            prop_assert!(
+                users.contains(ext),
+                "Extension {} should be in users list",
+                ext
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.5**
+    ///
+    /// Coverage history should track snapshots correctly.
+    #[test]
+    fn prop_p10_coverage_history_tracks_snapshots(
+        versions in prop::collection::vec("[0-9]\\.[0-9]\\.[0-9]", 1..5)
+    ) {
+        let registry = ApiRegistry::new();
+        let mut history = CoverageHistory::new();
+        
+        // Add snapshots for each version
+        for version in &versions {
+            let stats = registry.coverage_stats();
+            history.add_snapshot(CoverageSnapshot::new(version.clone(), stats));
+        }
+        
+        // Should have correct number of snapshots
+        prop_assert_eq!(
+            history.snapshots.len(),
+            versions.len(),
+            "Should have correct number of snapshots"
+        );
+        
+        // Latest should be the last version
+        let latest = history.latest();
+        prop_assert!(latest.is_some(), "Should have latest snapshot");
+        prop_assert_eq!(
+            &latest.unwrap().version,
+            versions.last().unwrap(),
+            "Latest should be last version"
+        );
+        
+        // If more than one snapshot, should have trend
+        if versions.len() >= 2 {
+            let trend = history.trend();
+            prop_assert!(trend.is_some(), "Should have trend with 2+ snapshots");
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.5**
+    ///
+    /// Coverage trend should be calculated correctly.
+    #[test]
+    fn prop_p10_coverage_trend_calculation(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        let mut history = CoverageHistory::new();
+        
+        // Add two snapshots
+        let stats1 = registry.coverage_stats();
+        history.add_snapshot(CoverageSnapshot::new("0.1.0", stats1.clone()));
+        
+        let stats2 = registry.coverage_stats();
+        history.add_snapshot(CoverageSnapshot::new("0.2.0", stats2.clone()));
+        
+        let trend = history.trend();
+        prop_assert!(trend.is_some(), "Should have trend");
+        
+        let trend = trend.unwrap();
+        
+        // Coverage values should match stats
+        prop_assert!(
+            (trend.previous_coverage - stats1.coverage_percentage()).abs() < 0.01,
+            "Previous coverage should match first snapshot"
+        );
+        prop_assert!(
+            (trend.current_coverage - stats2.coverage_percentage()).abs() < 0.01,
+            "Current coverage should match second snapshot"
+        );
+    }
+
+    // =========================================================================
+    // API Tracker Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.1**
+    ///
+    /// API tracker should record all calls accurately.
+    #[test]
+    fn prop_p10_api_tracker_records_all_calls(
+        calls in prop::collection::vec("[A-Za-z_][A-Za-z0-9_]{3,20}", 1..50)
+    ) {
+        let tracker = ApiTracker::new();
+        
+        for call in &calls {
+            tracker.record_call(call);
+        }
+        
+        let recorded = tracker.get_all_calls();
+        
+        // All calls should be recorded
+        prop_assert_eq!(
+            recorded.len(),
+            calls.len(),
+            "All calls should be recorded"
+        );
+        
+        // Each call should appear in order
+        for (i, call) in calls.iter().enumerate() {
+            prop_assert_eq!(
+                &recorded[i],
+                call,
+                "Call at index {} should match",
+                i
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.2**
+    ///
+    /// API tracker should correctly identify missing functions.
+    #[test]
+    fn prop_p10_api_tracker_identifies_missing(
+        implemented_calls in prop::collection::vec(
+            prop_oneof![
+                Just("Py_IncRef"),
+                Just("Py_DecRef"),
+                Just("PyArg_ParseTuple"),
+            ],
+            0..10
+        ),
+        unimplemented_calls in prop::collection::vec(
+            "[A-Za-z_][A-Za-z0-9_]{10,30}",
+            0..10
+        )
+    ) {
+        let tracker = ApiTracker::new();
+        
+        // Record implemented calls
+        for call in &implemented_calls {
+            tracker.record_call(call);
+        }
+        
+        // Record unimplemented calls
+        for call in &unimplemented_calls {
+            tracker.record_call(call);
+        }
+        
+        let missing = tracker.get_missing();
+        
+        // All unimplemented calls should be in missing (deduplicated)
+        let _unique_unimplemented: std::collections::HashSet<_> = unimplemented_calls.iter().collect();
+        
+        for call in &unimplemented_calls {
+            prop_assert!(
+                missing.iter().any(|m| m == call),
+                "Unimplemented call {} should be in missing list",
+                call
+            );
+        }
+        
+        // No implemented calls should be in missing
+        for call in &implemented_calls {
+            prop_assert!(
+                !missing.iter().any(|m| m == *call),
+                "Implemented call {} should not be in missing list",
+                call
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3**
+    ///
+    /// API tracker coverage stats should be consistent.
+    #[test]
+    fn prop_p10_api_tracker_stats_consistent(
+        calls in prop::collection::vec(
+            prop_oneof![
+                Just("Py_IncRef"),
+                Just("Py_DecRef"),
+                Just("PyUnknown_Function"),
+                Just("PyMissing_Api"),
+            ],
+            0..20
+        )
+    ) {
+        let tracker = ApiTracker::new();
+        
+        for call in &calls {
+            tracker.record_call(call);
+        }
+        
+        let stats = tracker.coverage_stats();
+        
+        // Total calls should match
+        prop_assert_eq!(
+            stats.total_calls,
+            calls.len(),
+            "Total calls should match"
+        );
+        
+        // Coverage percentage should be valid
+        let coverage = stats.coverage_percentage();
+        prop_assert!(
+            coverage >= 0.0 && coverage <= 100.0,
+            "Coverage should be between 0 and 100: {}",
+            coverage
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.1, 8.2**
+    ///
+    /// API tracker clear should reset all state.
+    #[test]
+    fn prop_p10_api_tracker_clear_resets_state(
+        calls in prop::collection::vec("[A-Za-z_][A-Za-z0-9_]{3,20}", 1..20)
+    ) {
+        let tracker = ApiTracker::new();
+        
+        // Record some calls
+        for call in &calls {
+            tracker.record_call(call);
+        }
+        
+        // Verify calls were recorded
+        prop_assert!(!tracker.get_all_calls().is_empty(), "Should have calls before clear");
+        
+        // Clear
+        tracker.clear();
+        
+        // Verify state is reset
+        prop_assert!(tracker.get_all_calls().is_empty(), "Should have no calls after clear");
+        prop_assert!(tracker.get_missing().is_empty(), "Should have no missing after clear");
+    }
+
+    // =========================================================================
+    // Markdown Report Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3**
+    ///
+    /// Coverage markdown report should contain all required sections.
+    #[test]
+    fn prop_p10_coverage_markdown_complete(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        let stats = registry.coverage_stats();
+        let md = stats.to_markdown();
+        
+        // Should have title
+        prop_assert!(
+            md.contains("CPython API Coverage Report"),
+            "Should have title"
+        );
+        
+        // Should have overall coverage
+        prop_assert!(
+            md.contains("Overall Coverage"),
+            "Should have overall coverage"
+        );
+        
+        // Should have priority section
+        prop_assert!(
+            md.contains("Coverage by Priority"),
+            "Should have priority section"
+        );
+        
+        // Should have category section
+        prop_assert!(
+            md.contains("Coverage by Category"),
+            "Should have category section"
+        );
+        
+        // Should have table headers
+        prop_assert!(
+            md.contains("| Priority |") || md.contains("| Category |"),
+            "Should have table headers"
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.5**
+    ///
+    /// Trend report should contain all required sections.
+    #[test]
+    fn prop_p10_trend_report_complete(_seed in any::<u64>()) {
+        let registry = ApiRegistry::new();
+        let mut history = CoverageHistory::new();
+        
+        // Add snapshots
+        let stats = registry.coverage_stats();
+        history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
+        history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
+        
+        let report = history.trend_report();
+        
+        // Should have title
+        prop_assert!(
+            report.contains("Coverage Trend Report"),
+            "Should have title"
+        );
+        
+        // Should have coverage change
+        prop_assert!(
+            report.contains("Coverage Change"),
+            "Should have coverage change"
+        );
+        
+        // Should have historical snapshots
+        prop_assert!(
+            report.contains("Historical Snapshots"),
+            "Should have historical snapshots"
+        );
+    }
+
+    // =========================================================================
+    // Category Stats Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3**
+    ///
+    /// Category stats coverage percentage should be calculated correctly.
+    #[test]
+    fn prop_p10_category_stats_percentage(
+        total in 1usize..1000,
+        implemented in 0usize..1000
+    ) {
+        // Ensure implemented <= total
+        let implemented = implemented.min(total);
+        
+        let stats = CategoryStats { total, implemented };
+        let percentage = stats.coverage_percentage();
+        
+        // Should be valid percentage
+        prop_assert!(
+            percentage >= 0.0 && percentage <= 100.0,
+            "Percentage should be between 0 and 100: {}",
+            percentage
+        );
+        
+        // Should be mathematically correct
+        let expected = (implemented as f64 / total as f64) * 100.0;
+        prop_assert!(
+            (percentage - expected).abs() < 0.01,
+            "Percentage should be correct: {} != {}",
+            percentage, expected
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 10: API Coverage Tracking Accuracy**
+    /// **Validates: Requirements 8.3**
+    ///
+    /// Empty category stats should return 100% coverage.
+    #[test]
+    fn prop_p10_empty_category_stats_100_percent(_seed in any::<u64>()) {
+        let stats = CategoryStats { total: 0, implemented: 0 };
+        prop_assert_eq!(
+            stats.coverage_percentage(),
+            100.0,
+            "Empty category should have 100% coverage"
+        );
+    }
+}

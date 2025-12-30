@@ -14,8 +14,8 @@ use cranelift::prelude::*;
 use cranelift_codegen::ir::{FuncRef, TrapCode};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
+use cranelift::frontend::Variable;
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 /// Simple string hash function for property keys
@@ -2416,16 +2416,29 @@ impl CodeGenerator {
         let entry_block = block_map[&BlockId(0)];
         builder.append_block_params_for_function_params(entry_block);
         builder.switch_to_block(entry_block);
-        builder.seal_block(entry_block);
 
-        // Map locals to SSA values
-        let mut locals: HashMap<LocalId, cranelift::prelude::Value> = HashMap::new();
+        // Use Cranelift's Variable system for proper SSA handling with phi nodes
+        // This is essential for loop variables that are modified across iterations
+        let mut variables: HashMap<LocalId, Variable> = HashMap::new();
+        
+        // Declare all locals as Variables - this allows Cranelift to insert phi nodes
+        for local in &func.locals {
+            let var = Variable::new(local.index as usize);
+            builder.declare_var(var, types::F64);
+            variables.insert(LocalId(local.index), var);
+        }
 
-        // Map parameters
+        // Map parameters - define them as variables
         for (i, param) in func.params.iter().enumerate() {
             let value = builder.block_params(entry_block)[i];
-            locals.insert(LocalId(param.index), value);
+            let var = Variable::new(param.index as usize);
+            builder.declare_var(var, types::F64);
+            builder.def_var(var, value);
+            variables.insert(LocalId(param.index), var);
         }
+
+        // Seal entry block after declaring variables
+        builder.seal_block(entry_block);
 
         // Compile each block - defer sealing until all predecessors are known
         // This is necessary for loops where back-edges are added after the target block
@@ -2437,13 +2450,13 @@ impl CodeGenerator {
                 // Don't seal yet - wait until all predecessors are added
             }
 
-            // Compile instructions
+            // Compile instructions using Variable system
             for inst in &block.instructions {
-                self.compile_instruction(&mut builder, inst, &mut locals, func_refs)?;
+                self.compile_instruction_with_vars(&mut builder, inst, &mut variables, func_refs)?;
             }
 
             // Compile terminator
-            self.compile_terminator(&mut builder, &block.terminator, &locals, &block_map)?;
+            self.compile_terminator_with_vars(&mut builder, &block.terminator, &variables, &block_map)?;
         }
 
         // Now seal all blocks after all edges have been added
@@ -2455,6 +2468,254 @@ impl CodeGenerator {
         }
 
         builder.finalize();
+        Ok(())
+    }
+    
+    fn compile_instruction_with_vars(
+        &self,
+        builder: &mut CraneliftFunctionBuilder,
+        inst: &TypedInstruction,
+        variables: &mut HashMap<LocalId, Variable>,
+        func_refs: &HashMap<u32, FuncRef>,
+    ) -> DxResult<()> {
+        // Helper to get or create a variable for a LocalId
+        let get_or_create_var = |vars: &mut HashMap<LocalId, Variable>, builder: &mut CraneliftFunctionBuilder, id: LocalId| -> Variable {
+            if let Some(&var) = vars.get(&id) {
+                var
+            } else {
+                let var = Variable::new(id.0 as usize);
+                builder.declare_var(var, types::F64);
+                vars.insert(id, var);
+                var
+            }
+        };
+        
+        match inst {
+            TypedInstruction::Const { dest, value } => {
+                let val = match value {
+                    Constant::I32(n) => {
+                        let i = builder.ins().iconst(types::I32, *n as i64);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    Constant::I64(n) => {
+                        let i = builder.ins().iconst(types::I64, *n);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    Constant::F64(n) => builder.ins().f64const(*n),
+                    Constant::Bool(b) => builder.ins().f64const(if *b { 1.0 } else { 0.0 }),
+                    Constant::String(s) => {
+                        let heap = get_runtime_heap_lock();
+                        let mut heap = heap.lock().unwrap();
+                        let id = heap.allocate_string(s.clone());
+                        let tagged_id = encode_string_id(id);
+                        builder.ins().f64const(tagged_id)
+                    }
+                    Constant::BigInt(s) => {
+                        let heap = get_runtime_heap_lock();
+                        let mut heap = heap.lock().unwrap();
+                        let bigint_value = s.parse::<num_bigint::BigInt>().unwrap_or_else(|_| {
+                            num_bigint::BigInt::from(0)
+                        });
+                        let id = heap.allocate_bigint(bigint_value);
+                        let tagged_id = encode_bigint_id(id);
+                        builder.ins().f64const(tagged_id)
+                    }
+                    Constant::Null => builder.ins().f64const(0.0),
+                    Constant::Undefined => builder.ins().f64const(f64::NAN),
+                };
+                let var = get_or_create_var(variables, builder, *dest);
+                builder.def_var(var, val);
+            }
+
+            TypedInstruction::BinOp {
+                dest,
+                op,
+                left,
+                right,
+                op_type: _,
+            } => {
+                let left_var = get_or_create_var(variables, builder, *left);
+                let right_var = get_or_create_var(variables, builder, *right);
+                let lval = builder.use_var(left_var);
+                let rval = builder.use_var(right_var);
+
+                let result = match op {
+                    BinOpKind::Add => builder.ins().fadd(lval, rval),
+                    BinOpKind::Sub => builder.ins().fsub(lval, rval),
+                    BinOpKind::Mul => builder.ins().fmul(lval, rval),
+                    BinOpKind::Div => builder.ins().fdiv(lval, rval),
+                    BinOpKind::Mod => {
+                        let div = builder.ins().fdiv(lval, rval);
+                        let floor = builder.ins().floor(div);
+                        let mul = builder.ins().fmul(floor, rval);
+                        builder.ins().fsub(lval, mul)
+                    }
+                    BinOpKind::Lt => {
+                        let cmp = builder.ins().fcmp(FloatCC::LessThan, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Le => {
+                        let cmp = builder.ins().fcmp(FloatCC::LessThanOrEqual, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Gt => {
+                        let cmp = builder.ins().fcmp(FloatCC::GreaterThan, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Ge => {
+                        let cmp = builder.ins().fcmp(FloatCC::GreaterThanOrEqual, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Eq => {
+                        let cmp = builder.ins().fcmp(FloatCC::Equal, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Ne => {
+                        let cmp = builder.ins().fcmp(FloatCC::NotEqual, lval, rval);
+                        let i = builder.ins().uextend(types::I32, cmp);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::And => {
+                        let zero = builder.ins().f64const(0.0);
+                        let l_nz = builder.ins().fcmp(FloatCC::NotEqual, lval, zero);
+                        let r_nz = builder.ins().fcmp(FloatCC::NotEqual, rval, zero);
+                        let both = builder.ins().band(l_nz, r_nz);
+                        let i = builder.ins().uextend(types::I32, both);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                    BinOpKind::Or => {
+                        let zero = builder.ins().f64const(0.0);
+                        let l_nz = builder.ins().fcmp(FloatCC::NotEqual, lval, zero);
+                        let r_nz = builder.ins().fcmp(FloatCC::NotEqual, rval, zero);
+                        let either = builder.ins().bor(l_nz, r_nz);
+                        let i = builder.ins().uextend(types::I32, either);
+                        builder.ins().fcvt_from_sint(types::F64, i)
+                    }
+                };
+
+                let var = get_or_create_var(variables, builder, *dest);
+                builder.def_var(var, result);
+            }
+
+            TypedInstruction::Call {
+                dest,
+                function,
+                args,
+            } => {
+                let arg_values: Vec<cranelift::prelude::Value> = args.iter().map(|a| {
+                    let var = variables.get(a).copied().unwrap_or_else(|| Variable::new(a.0 as usize));
+                    builder.use_var(var)
+                }).collect();
+
+                if let Some(&func_ref) = func_refs.get(&function.0) {
+                    let call = builder.ins().call(func_ref, &arg_values);
+
+                    if let Some(dest) = dest {
+                        let results = builder.inst_results(call);
+                        let val = if !results.is_empty() {
+                            results[0]
+                        } else {
+                            builder.ins().f64const(f64::NAN)
+                        };
+                        let var = get_or_create_var(variables, builder, *dest);
+                        builder.def_var(var, val);
+                    }
+                } else {
+                    if let Some(dest) = dest {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        let var = get_or_create_var(variables, builder, *dest);
+                        builder.def_var(var, nan);
+                    }
+                }
+            }
+
+            TypedInstruction::Copy { dest, src } => {
+                let src_var = get_or_create_var(variables, builder, *src);
+                let val = builder.use_var(src_var);
+                let dest_var = get_or_create_var(variables, builder, *dest);
+                builder.def_var(dest_var, val);
+            }
+
+            // For other instructions, delegate to the original compile_instruction
+            // but convert between Variable and Value systems
+            _ => {
+                // Create a temporary locals map for the original function
+                let mut locals: HashMap<LocalId, cranelift::prelude::Value> = HashMap::new();
+                
+                // Convert variables to values for instructions that need them
+                for (&local_id, &var) in variables.iter() {
+                    // Only use_var if the variable has been defined
+                    // We'll handle undefined variables by creating a default value
+                    let val = builder.use_var(var);
+                    locals.insert(local_id, val);
+                }
+                
+                // Call original compile_instruction
+                self.compile_instruction(builder, inst, &mut locals, func_refs)?;
+                
+                // Update variables with any new values
+                for (&local_id, &val) in locals.iter() {
+                    let var = get_or_create_var(variables, builder, local_id);
+                    builder.def_var(var, val);
+                }
+            }
+        }
+        Ok(())
+    }
+    
+    fn compile_terminator_with_vars(
+        &self,
+        builder: &mut CraneliftFunctionBuilder,
+        terminator: &Terminator,
+        variables: &HashMap<LocalId, Variable>,
+        block_map: &HashMap<BlockId, Block>,
+    ) -> DxResult<()> {
+        match terminator {
+            Terminator::Return(maybe_local_id) => {
+                if let Some(local_id) = maybe_local_id {
+                    if let Some(&var) = variables.get(local_id) {
+                        let val = builder.use_var(var);
+                        builder.ins().return_(&[val]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        builder.ins().return_(&[nan]);
+                    }
+                } else {
+                    let nan = builder.ins().f64const(f64::NAN);
+                    builder.ins().return_(&[nan]);
+                }
+            }
+            Terminator::Goto(block_id) => {
+                let target = block_map[block_id];
+                builder.ins().jump(target, &[]);
+            }
+            Terminator::Branch {
+                condition,
+                then_block,
+                else_block,
+            } => {
+                if let Some(&var) = variables.get(condition) {
+                    let cond_val = builder.use_var(var);
+                    let zero = builder.ins().f64const(0.0);
+                    let cmp = builder.ins().fcmp(FloatCC::NotEqual, cond_val, zero);
+                    let then_target = block_map[then_block];
+                    let else_target = block_map[else_block];
+                    builder.ins().brif(cmp, then_target, &[], else_target, &[]);
+                } else {
+                    // Condition not found - jump to else block
+                    let else_target = block_map[else_block];
+                    builder.ins().jump(else_target, &[]);
+                }
+            }
+            Terminator::Unreachable => {
+                builder.ins().trap(TrapCode::user(0).unwrap());
+            }
+        }
         Ok(())
     }
 
@@ -3643,6 +3904,7 @@ impl CodeGenerator {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn compile_terminator(
         &self,
         builder: &mut CraneliftFunctionBuilder,

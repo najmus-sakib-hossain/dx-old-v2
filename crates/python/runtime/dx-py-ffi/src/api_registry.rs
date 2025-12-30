@@ -834,6 +834,92 @@ impl CoverageHistory {
         })
     }
 
+    /// Save history to a JSON file
+    pub fn save_to_file(&self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        
+        let json = self.to_json();
+        let mut file = std::fs::File::create(path)?;
+        file.write_all(json.as_bytes())?;
+        Ok(())
+    }
+
+    /// Load history from a JSON file
+    pub fn load_from_file(path: &std::path::Path) -> std::io::Result<Self> {
+        let content = std::fs::read_to_string(path)?;
+        Self::from_json(&content).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, e)
+        })
+    }
+
+    /// Serialize to JSON string
+    pub fn to_json(&self) -> String {
+        let mut json = String::from("{\n  \"snapshots\": [\n");
+        
+        for (i, snapshot) in self.snapshots.iter().enumerate() {
+            if i > 0 {
+                json.push_str(",\n");
+            }
+            json.push_str(&format!(
+                "    {{\n      \"timestamp\": {},\n      \"version\": \"{}\",\n      \"total\": {},\n      \"implemented\": {},\n      \"coverage_percentage\": {:.2}\n    }}",
+                snapshot.timestamp,
+                snapshot.version,
+                snapshot.stats.total,
+                snapshot.stats.implemented,
+                snapshot.stats.coverage_percentage()
+            ));
+        }
+        
+        json.push_str("\n  ]\n}");
+        json
+    }
+
+    /// Deserialize from JSON string
+    pub fn from_json(json: &str) -> Result<Self, String> {
+        let mut history = CoverageHistory::new();
+        
+        // Simple JSON parsing for our specific format
+        // Find snapshots array
+        let snapshots_start = json.find("\"snapshots\"")
+            .ok_or("Missing snapshots field")?;
+        let array_start = json[snapshots_start..].find('[')
+            .ok_or("Missing snapshots array")?;
+        let array_end = json[snapshots_start..].rfind(']')
+            .ok_or("Missing array end")?;
+        
+        let array_content = &json[snapshots_start + array_start + 1..snapshots_start + array_end];
+        
+        // Parse each snapshot object
+        let mut depth = 0;
+        let mut obj_start = None;
+        
+        for (i, c) in array_content.chars().enumerate() {
+            match c {
+                '{' => {
+                    if depth == 0 {
+                        obj_start = Some(i);
+                    }
+                    depth += 1;
+                }
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        if let Some(start) = obj_start {
+                            let obj_str = &array_content[start..=i];
+                            if let Ok(snapshot) = parse_snapshot_json(obj_str) {
+                                history.add_snapshot(snapshot);
+                            }
+                        }
+                        obj_start = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+        
+        Ok(history)
+    }
+
     /// Generate trend report
     pub fn trend_report(&self) -> String {
         let mut report = String::new();
@@ -893,6 +979,69 @@ pub struct CoverageTrend {
     pub functions_added: usize,
     /// Time elapsed between snapshots (seconds)
     pub time_elapsed_secs: u64,
+}
+
+// =============================================================================
+// JSON Parsing Helpers
+// =============================================================================
+
+/// Parse a snapshot from JSON object string
+fn parse_snapshot_json(json: &str) -> Result<CoverageSnapshot, String> {
+    let timestamp = extract_json_number(json, "timestamp")
+        .ok_or("Missing timestamp")? as u64;
+    let version = extract_json_string(json, "version")
+        .ok_or("Missing version")?;
+    let total = extract_json_number(json, "total")
+        .ok_or("Missing total")? as usize;
+    let implemented = extract_json_number(json, "implemented")
+        .ok_or("Missing implemented")? as usize;
+    
+    // Create a minimal stats object for historical data
+    let stats = RegistryCoverageStats {
+        total,
+        implemented,
+        by_category: HashMap::new(),
+        by_priority: HashMap::new(),
+    };
+    
+    Ok(CoverageSnapshot {
+        timestamp,
+        version,
+        stats,
+    })
+}
+
+/// Extract a string value from JSON
+fn extract_json_string(json: &str, key: &str) -> Option<String> {
+    let key_pattern = format!("\"{}\"", key);
+    let key_pos = json.find(&key_pattern)?;
+    let after_key = &json[key_pos + key_pattern.len()..];
+    
+    // Find the colon and opening quote
+    let colon_pos = after_key.find(':')?;
+    let after_colon = &after_key[colon_pos + 1..];
+    let quote_start = after_colon.find('"')?;
+    let after_quote = &after_colon[quote_start + 1..];
+    let quote_end = after_quote.find('"')?;
+    
+    Some(after_quote[..quote_end].to_string())
+}
+
+/// Extract a number value from JSON
+fn extract_json_number(json: &str, key: &str) -> Option<f64> {
+    let key_pattern = format!("\"{}\"", key);
+    let key_pos = json.find(&key_pattern)?;
+    let after_key = &json[key_pos + key_pattern.len()..];
+    
+    // Find the colon
+    let colon_pos = after_key.find(':')?;
+    let after_colon = after_key[colon_pos + 1..].trim_start();
+    
+    // Find the end of the number (comma, }, or whitespace)
+    let end_pos = after_colon.find(|c: char| c == ',' || c == '}' || c == '\n')
+        .unwrap_or(after_colon.len());
+    
+    after_colon[..end_pos].trim().parse().ok()
 }
 
 // =============================================================================
@@ -1067,5 +1216,65 @@ mod tests {
     fn test_global_registry() {
         let registry = get_api_registry();
         assert!(registry.total_count() > 0);
+    }
+
+    #[test]
+    fn test_history_json_serialization() {
+        let registry = ApiRegistry::new();
+        let mut history = CoverageHistory::new();
+        
+        let stats = registry.coverage_stats();
+        history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
+        history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
+        
+        let json = history.to_json();
+        assert!(json.contains("\"snapshots\""));
+        assert!(json.contains("\"version\": \"0.1.0\""));
+        assert!(json.contains("\"version\": \"0.2.0\""));
+    }
+
+    #[test]
+    fn test_history_json_deserialization() {
+        let registry = ApiRegistry::new();
+        let mut original = CoverageHistory::new();
+        
+        let stats = registry.coverage_stats();
+        original.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
+        original.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
+        
+        let json = original.to_json();
+        let loaded = CoverageHistory::from_json(&json).unwrap();
+        
+        assert_eq!(loaded.snapshots.len(), 2);
+        assert_eq!(loaded.snapshots[0].version, "0.1.0");
+        assert_eq!(loaded.snapshots[1].version, "0.2.0");
+    }
+
+    #[test]
+    fn test_history_file_roundtrip() {
+        use std::path::PathBuf;
+        
+        let registry = ApiRegistry::new();
+        let mut history = CoverageHistory::new();
+        
+        let stats = registry.coverage_stats();
+        history.add_snapshot(CoverageSnapshot::new("0.1.0", stats.clone()));
+        history.add_snapshot(CoverageSnapshot::new("0.2.0", stats));
+        
+        // Use temp file in current directory
+        let temp_path = PathBuf::from("coverage_history_test.json");
+        
+        // Save
+        history.save_to_file(&temp_path).unwrap();
+        
+        // Load
+        let loaded = CoverageHistory::load_from_file(&temp_path).unwrap();
+        
+        assert_eq!(loaded.snapshots.len(), 2);
+        assert_eq!(loaded.snapshots[0].version, "0.1.0");
+        assert_eq!(loaded.snapshots[1].version, "0.2.0");
+        
+        // Cleanup
+        let _ = std::fs::remove_file(&temp_path);
     }
 }

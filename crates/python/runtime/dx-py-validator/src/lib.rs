@@ -12,6 +12,8 @@ pub mod django;
 pub mod flask;
 pub mod fastapi;
 pub mod pandas;
+pub mod benchmark;
+pub mod degradation;
 
 pub use runner::{TestRunner, TestRunConfig, TestOutput};
 pub use parser::{TestResultParser, ParsedTestResult, TestFormat};
@@ -22,6 +24,16 @@ pub use django::{DjangoValidator, DjangoValidationConfig, DjangoTestCategory, Dj
 pub use flask::{FlaskValidator, FlaskValidationConfig, FlaskTestCategory, FlaskValidationError, FlaskTestResult};
 pub use fastapi::{FastApiValidator, FastApiValidationConfig, FastApiTestCategory, FastApiValidationError, FastApiTestResult};
 pub use pandas::{PandasValidator, PandasValidationConfig, PandasTestCategory, PandasValidationError, PandasTestResult};
+pub use benchmark::{
+    BenchmarkConfig, BenchmarkError, BenchmarkMetrics, BenchmarkRunner, BenchmarkValidation,
+    RealWorldBenchmark, DjangoBenchmarks, NumpyBenchmarks, PandasBenchmarks,
+    BenchmarkReportGenerator, validate_benchmark_metrics,
+};
+pub use degradation::{
+    DegradationError, ExtensionFailureInfo, FailureReason, Workaround,
+    FeatureCompatibility, SupportLevel, PartialCompatibilityReport, KnownIssue, IssueSeverity,
+    CompatibilityChecker, IncompatibilityInfo, IncompatibilityType, CompatibilityCheckResult,
+};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
