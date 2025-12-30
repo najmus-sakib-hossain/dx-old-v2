@@ -214,9 +214,9 @@ impl SwitchOp {
             return None;
         }
         let mut cases = [0u16; MAX_SWITCH_CASES];
-        for i in 0..MAX_SWITCH_CASES {
+        for (i, case) in cases.iter_mut().enumerate().take(MAX_SWITCH_CASES) {
             let offset = 6 + i * 2;
-            cases[i] = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+            *case = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
         }
         Some(Self {
             opcode: ControlOpcode::from_u8(bytes[0])?,

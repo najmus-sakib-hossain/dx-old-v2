@@ -176,10 +176,14 @@ impl TransitionConfig {
         let mut morph_pairs = [MorphPair::default(); MAX_MORPH_PAIRS];
         let morph_count = bytes[6];
 
-        for i in 0..morph_count.min(MAX_MORPH_PAIRS as u8) as usize {
+        for (i, pair) in morph_pairs
+            .iter_mut()
+            .enumerate()
+            .take(morph_count.min(MAX_MORPH_PAIRS as u8) as usize)
+        {
             let offset = Self::BASE_SIZE + 1 + i * 4;
             if offset + 4 <= bytes.len() {
-                morph_pairs[i] = MorphPair::from_bytes(&bytes[offset..offset + 4])?;
+                *pair = MorphPair::from_bytes(&bytes[offset..offset + 4])?;
             }
         }
 

@@ -254,10 +254,10 @@ pub fn render_template(template: &str, params: &TemplateParams) -> Result<String
     let mut output = template.to_string();
 
     // Skip frontmatter (everything between {{!-- and --}})
-    if let Some(_start) = output.find("{{!--") {
-        if let Some(end) = output.find("--}}") {
-            output = output[end + 4..].to_string();
-        }
+    if output.contains("{{!--")
+        && let Some(end) = output.find("--}}")
+    {
+        output = output[end + 4..].to_string();
     }
 
     // Process conditional blocks first
@@ -404,7 +404,7 @@ fn to_snake_case(s: &str) -> String {
 
 /// Convert to camelCase
 fn to_camel_case(s: &str) -> String {
-    let parts: Vec<&str> = s.split(|c| c == '-' || c == '_').collect();
+    let parts: Vec<&str> = s.split(['-', '_']).collect();
     let mut result = String::new();
     for (i, part) in parts.iter().enumerate() {
         if i == 0 {
@@ -422,7 +422,7 @@ fn to_camel_case(s: &str) -> String {
 
 /// Convert to PascalCase
 fn to_pascal_case(s: &str) -> String {
-    let parts: Vec<&str> = s.split(|c| c == '-' || c == '_').collect();
+    let parts: Vec<&str> = s.split(['-', '_']).collect();
     let mut result = String::new();
     for part in parts {
         let mut chars = part.chars();

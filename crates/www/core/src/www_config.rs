@@ -33,9 +33,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Root configuration for a dx-www project
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct DxWwwConfig {
     /// Application metadata
+    #[serde(default)]
     pub app: AppConfig,
 
     /// Build configuration
@@ -57,19 +58,6 @@ pub struct DxWwwConfig {
     /// Environment overrides
     #[serde(default)]
     pub env: HashMap<String, EnvOverride>,
-}
-
-impl Default for DxWwwConfig {
-    fn default() -> Self {
-        Self {
-            app: AppConfig::default(),
-            build: BuildConfig::default(),
-            server: ServerConfig::default(),
-            features: FeaturesConfig::default(),
-            assets: AssetsConfig::default(),
-            env: HashMap::new(),
-        }
-    }
 }
 
 /// Application metadata
@@ -689,7 +677,7 @@ fn parse_dx_config(content: &str) -> Result<DxWwwConfig> {
 fn parse_simple_dx_config(content: &str) -> Result<DxWwwConfig> {
     let mut config = DxWwwConfig::default();
     let mut current_section = String::new();
-    let mut in_block = false;
+    let mut _in_block = false;
     let mut block_depth = 0;
 
     for line in content.lines() {
@@ -703,12 +691,12 @@ fn parse_simple_dx_config(content: &str) -> Result<DxWwwConfig> {
         // Track block depth
         if line.contains('{') {
             block_depth += line.matches('{').count();
-            in_block = true;
+            _in_block = true;
         }
         if line.contains('}') {
             block_depth = block_depth.saturating_sub(line.matches('}').count());
             if block_depth == 0 {
-                in_block = false;
+                _in_block = false;
                 current_section.clear();
             }
         }
@@ -887,16 +875,15 @@ pub fn validate_config(config: &DxWwwConfig) -> Vec<ConfigValidationError> {
     }
 
     // Validate image quality
-    if let Some(ref assets) = config.assets.media {
-        if let Some(ref images) = assets.images {
-            if images.quality == 0 || images.quality > 100 {
-                errors.push(ConfigValidationError {
-                    field: "assets.media.images.quality".to_string(),
-                    message: "Image quality must be between 1 and 100".to_string(),
-                    line: None,
-                });
-            }
-        }
+    if let Some(ref assets) = config.assets.media
+        && let Some(ref images) = assets.images
+        && (images.quality == 0 || images.quality > 100)
+    {
+        errors.push(ConfigValidationError {
+            field: "assets.media.images.quality".to_string(),
+            message: "Image quality must be between 1 and 100".to_string(),
+            line: None,
+        });
     }
 
     errors
@@ -1152,10 +1139,10 @@ pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWww
     }
     
     // Override build config if different from default
-    if override_config.build.entry != PathBuf::from("pages") {
+    if override_config.build.entry.as_path() != Path::new("pages") {
         merged.build.entry = override_config.build.entry.clone();
     }
-    if override_config.build.output != PathBuf::from("dist") {
+    if override_config.build.output.as_path() != Path::new("dist") {
         merged.build.output = override_config.build.output.clone();
     }
     if override_config.build.target != "wasm" {
@@ -1207,13 +1194,11 @@ pub fn find_workspace_config(project_root: &Path) -> Option<PathBuf> {
         // Check for workspace config files
         for candidate in CONFIG_CANDIDATES {
             let workspace_config = dir.join(candidate);
-            if workspace_config.exists() {
-                // Check if this is a workspace config (has workspace marker)
-                if let Ok(content) = std::fs::read_to_string(&workspace_config) {
-                    if content.contains("workspace") || content.contains("projects") {
-                        return Some(workspace_config);
-                    }
-                }
+            if workspace_config.exists()
+                && let Ok(content) = std::fs::read_to_string(&workspace_config)
+                && (content.contains("workspace") || content.contains("projects"))
+            {
+                return Some(workspace_config);
             }
         }
         current = dir.parent();
@@ -1227,11 +1212,11 @@ pub fn load_config_with_workspace(project_root: &Path) -> Result<DxWwwConfig> {
     let project_config = load_config_from_root(project_root)?;
     
     // Try to find and load workspace config
-    if let Some(workspace_config_path) = find_workspace_config(project_root) {
-        if let Ok(workspace_config) = load_config(&workspace_config_path) {
-            // Merge workspace config as base, project config as override
-            return Ok(merge_configs(&workspace_config, &project_config));
-        }
+    if let Some(workspace_config_path) = find_workspace_config(project_root)
+        && let Ok(workspace_config) = load_config(&workspace_config_path)
+    {
+        // Merge workspace config as base, project config as override
+        return Ok(merge_configs(&workspace_config, &project_config));
     }
     
     Ok(project_config)

@@ -4,7 +4,7 @@
 
 use anyhow::{Context, Result};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -84,7 +84,7 @@ pub async fn start(entry: PathBuf, port: u16, verbose: bool) -> Result<()> {
 }
 
 /// Perform a build
-async fn perform_build(entry: &PathBuf, verbose: bool) -> Result<BuildArtifact> {
+async fn perform_build(entry: &Path, verbose: bool) -> Result<BuildArtifact> {
     // Simplified build for dev mode
     // In production, this would call the full build pipeline
 

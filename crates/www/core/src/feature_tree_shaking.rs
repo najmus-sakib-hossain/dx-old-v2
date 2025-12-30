@@ -214,17 +214,17 @@ impl FeatureTreeShaker {
     pub fn disabled_features(&self) -> Vec<String> {
         VALID_FEATURE_NAMES
             .iter()
-            .filter(|f| !self.enabled_features.contains(&f.to_string()))
+            .filter(|f| !self.enabled_features.contains(**f))
             .map(|s| s.to_string())
             .collect()
     }
 
     /// Analyze source code for feature usage
     pub fn analyze_source(&self, source: &str, file_path: &str) -> FeatureUsageAnalysis {
-        let mut analysis = FeatureUsageAnalysis::default();
-
-        // Set enabled features
-        analysis.enabled_features = self.enabled_features.clone();
+        let mut analysis = FeatureUsageAnalysis {
+            enabled_features: self.enabled_features.clone(),
+            ..Default::default()
+        };
 
         // Analyze imports
         self.analyze_imports(source, file_path, &mut analysis);

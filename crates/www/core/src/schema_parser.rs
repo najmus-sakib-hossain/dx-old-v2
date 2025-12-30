@@ -2,6 +2,25 @@
 
 use regex::Regex;
 use std::collections::HashMap;
+use std::sync::LazyLock;
+
+// Pre-compiled regex patterns
+static SCHEMA_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"schema\s+(\w+)\s*\{([^}]+)\}").unwrap());
+static FIELD_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\w+)\s*:\s*(\w+)\s*((?:@\w+(?:\([^)]*\))?\s*)*)").unwrap());
+static VALIDATOR_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@(\w+(?:\([^)]*\))?)").unwrap());
+static QUERY_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"query\s+(\w+)\s*\(([^)]*)\)\s*=>\s*(\w+)\s+([^\s]+)").unwrap());
+static TABLE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"table\s+(\w+)\s*\{([^}]+)\}").unwrap());
+static COL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\w+)\s*:\s*(\w+)\s*(nullable)?\s*(primaryKey)?").unwrap());
+static STATE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"state\s+(\w+)\s*\{([^}]+)\}").unwrap());
+static STATE_FIELD_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\w+)\s*:\s*(\w+)").unwrap());
 
 /// Form field schema
 #[derive(Debug, Clone)]
@@ -23,27 +42,20 @@ pub struct FormSchema {
 pub fn parse_form_schema(source: &str) -> Vec<FormSchema> {
     let mut schemas = Vec::new();
 
-    // Pattern: schema FormName { field: type @validator, ... }
-    let schema_re = Regex::new(r"schema\s+(\w+)\s*\{([^}]+)\}").unwrap();
-
-    for cap in schema_re.captures_iter(source) {
+    for cap in SCHEMA_RE.captures_iter(source) {
         let name = cap[1].to_string();
         let body = &cap[2];
 
         let mut fields = Vec::new();
 
-        // Parse fields: field_name: type @validator1 @validator2
-        let field_re = Regex::new(r"(\w+)\s*:\s*(\w+)\s*((?:@\w+(?:\([^)]*\))?\s*)*)").unwrap();
-
-        for field_cap in field_re.captures_iter(body) {
+        for field_cap in FIELD_RE.captures_iter(body) {
             let field_name = field_cap[1].to_string();
             let field_type = field_cap[2].to_string();
             let validators_str = field_cap.get(3).map_or("", |m| m.as_str());
 
             // Parse validators
-            let validator_re = Regex::new(r"@(\w+(?:\([^)]*\))?)").unwrap();
             let validators: Vec<String> =
-                validator_re.captures_iter(validators_str).map(|v| v[1].to_string()).collect();
+                VALIDATOR_RE.captures_iter(validators_str).map(|v| v[1].to_string()).collect();
 
             let required = validators.contains(&"required".to_string());
 
@@ -74,10 +86,7 @@ pub struct QueryDefinition {
 pub fn parse_query_definitions(source: &str) -> Vec<QueryDefinition> {
     let mut queries = Vec::new();
 
-    // Pattern: query queryName(param1, param2) => GET /api/endpoint
-    let query_re = Regex::new(r"query\s+(\w+)\s*\(([^)]*)\)\s*=>\s*(\w+)\s+([^\s]+)").unwrap();
-
-    for cap in query_re.captures_iter(source) {
+    for cap in QUERY_RE.captures_iter(source) {
         queries.push(QueryDefinition {
             name: cap[1].to_string(),
             method: cap[3].to_string(),
@@ -112,19 +121,13 @@ pub struct ColumnSchema {
 pub fn parse_db_schema(source: &str) -> Vec<TableSchema> {
     let mut tables = Vec::new();
 
-    // Pattern: table TableName { column_name: type nullable primaryKey, ... }
-    let table_re = Regex::new(r"table\s+(\w+)\s*\{([^}]+)\}").unwrap();
-
-    for cap in table_re.captures_iter(source) {
+    for cap in TABLE_RE.captures_iter(source) {
         let name = cap[1].to_string();
         let body = &cap[2];
 
         let mut columns = Vec::new();
 
-        // Parse columns
-        let col_re = Regex::new(r"(\w+)\s*:\s*(\w+)\s*(nullable)?\s*(primaryKey)?").unwrap();
-
-        for col_cap in col_re.captures_iter(body) {
+        for col_cap in COL_RE.captures_iter(body) {
             columns.push(ColumnSchema {
                 name: col_cap[1].to_string(),
                 column_type: col_cap[2].to_string(),
@@ -150,19 +153,13 @@ pub struct StateDefinition {
 pub fn parse_state_definitions(source: &str) -> Vec<StateDefinition> {
     let mut states = Vec::new();
 
-    // Pattern: state StateName { field: type, ... }
-    let state_re = Regex::new(r"state\s+(\w+)\s*\{([^}]+)\}").unwrap();
-
-    for cap in state_re.captures_iter(source) {
+    for cap in STATE_RE.captures_iter(source) {
         let name = cap[1].to_string();
         let body = &cap[2];
 
         let mut fields = HashMap::new();
 
-        // Parse fields
-        let field_re = Regex::new(r"(\w+)\s*:\s*(\w+)").unwrap();
-
-        for field_cap in field_re.captures_iter(body) {
+        for field_cap in STATE_FIELD_RE.captures_iter(body) {
             fields.insert(field_cap[1].to_string(), field_cap[2].to_string());
         }
 

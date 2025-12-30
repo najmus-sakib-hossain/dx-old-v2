@@ -1894,6 +1894,7 @@ dependencies = [
  "chrono",
  "clap",
  "console",
+ "dcp",
  "dirs",
  "dx-driven",
  "dx-font",
