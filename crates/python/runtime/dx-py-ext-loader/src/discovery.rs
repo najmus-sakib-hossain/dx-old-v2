@@ -106,7 +106,7 @@ impl ExtensionDiscovery {
     /// Generate possible filenames for a module
     fn generate_possible_filenames(&self, module_name: &str) -> Vec<String> {
         let base_name = module_name.replace('.', "/");
-        let simple_name = module_name.split('.').last().unwrap_or(module_name);
+        let simple_name = module_name.split('.').next_back().unwrap_or(module_name);
         
         let mut filenames = Vec::new();
         
@@ -157,13 +157,12 @@ impl ExtensionDiscovery {
             if path.is_dir() {
                 // Recursively scan subdirectories
                 self.scan_directory(&path, extensions, seen);
-            } else if self.is_extension_file(&path) {
-                if seen.insert(path.clone()) {
+            } else if self.is_extension_file(&path)
+                && seen.insert(path.clone()) {
                     if let Some(ext) = self.parse_extension_info(&path) {
                         extensions.push(ext);
                     }
                 }
-            }
         }
     }
 

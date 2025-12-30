@@ -302,7 +302,7 @@ impl TemplateCompiler {
         let mut content = String::new();
         let end_chars: Vec<char> = end.chars().collect();
         
-        while let Some(c) = chars.next() {
+        for c in chars.by_ref() {
             content.push(c);
             if content.ends_with(end) {
                 content.truncate(content.len() - end.len());

@@ -685,7 +685,7 @@ impl CompatibilityChecker {
             if trimmed.starts_with("import ") {
                 let rest = trimmed.strip_prefix("import ").unwrap_or("");
                 for part in rest.split(',') {
-                    let module = part.trim().split_whitespace().next().unwrap_or("");
+                    let module = part.split_whitespace().next().unwrap_or("");
                     if !module.is_empty() {
                         imports.push(module.to_string());
                     }

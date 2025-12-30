@@ -851,13 +851,12 @@ pub fn validate_benchmark_metrics(benchmark: &RealWorldBenchmark) -> BenchmarkVa
 
     if is_web_framework {
         // Web frameworks should have throughput for request benchmarks
-        if benchmark.workload.contains("request") || benchmark.workload.contains("latency") {
-            if benchmark.dxpy_result.throughput.is_none() {
+        if (benchmark.workload.contains("request") || benchmark.workload.contains("latency"))
+            && benchmark.dxpy_result.throughput.is_none() {
                 validation.warnings.push(
                     "Web framework benchmark missing throughput metric".to_string(),
                 );
             }
-        }
     }
 
     // Check for reasonable speedup values

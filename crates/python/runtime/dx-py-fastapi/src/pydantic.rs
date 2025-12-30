@@ -191,8 +191,10 @@ pub struct PydanticModel {
 
 /// How to handle extra fields not defined in the model
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum ExtraFieldsBehavior {
     /// Ignore extra fields
+    #[default]
     Ignore,
     /// Allow extra fields
     Allow,
@@ -200,11 +202,6 @@ pub enum ExtraFieldsBehavior {
     Forbid,
 }
 
-impl Default for ExtraFieldsBehavior {
-    fn default() -> Self {
-        Self::Ignore
-    }
-}
 
 impl PydanticModel {
     /// Create a new model

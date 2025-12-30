@@ -21,8 +21,10 @@ pub enum ParseError {
 
 /// Supported test output formats
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum TestFormat {
     /// pytest output format
+    #[default]
     Pytest,
     /// unittest output format
     Unittest,
@@ -30,11 +32,6 @@ pub enum TestFormat {
     Generic,
 }
 
-impl Default for TestFormat {
-    fn default() -> Self {
-        Self::Pytest
-    }
-}
 
 /// Parsed test result
 #[derive(Debug, Clone, Default)]

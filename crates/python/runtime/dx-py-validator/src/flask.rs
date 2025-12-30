@@ -666,8 +666,8 @@ impl FlaskValidator {
                 // Parse "X failed"
                 if let Some(idx) = line.find(" failed") {
                     let before = &line[..idx];
-                    if let Some(num_str) = before.split(',').last() {
-                        if let Some(num) = num_str.trim().split_whitespace().next() {
+                    if let Some(num_str) = before.split(',').next_back() {
+                        if let Some(num) = num_str.split_whitespace().next() {
                             failed = num.parse().unwrap_or(0);
                         }
                     }

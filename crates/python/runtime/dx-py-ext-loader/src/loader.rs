@@ -143,7 +143,7 @@ impl ExtensionLoader {
         // Find the PyInit_* function
         // The function name is PyInit_<module_name> where module_name is the last
         // component of the dotted name (e.g., numpy.core._multiarray_umath -> _multiarray_umath)
-        let module_base_name = name.split('.').last().unwrap_or(name);
+        let module_base_name = name.split('.').next_back().unwrap_or(name);
         let init_func_name = format!("PyInit_{}", module_base_name);
         
         // Try to find the init function

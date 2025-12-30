@@ -342,12 +342,7 @@ impl JinjaTemplate {
     /// Find closing tag
     fn find_closing(chars: &[char], start: usize, closing: &str) -> Option<usize> {
         let closing_chars: Vec<char> = closing.chars().collect();
-        for i in start..chars.len() - closing_chars.len() + 1 {
-            if chars[i..i + closing_chars.len()] == closing_chars[..] {
-                return Some(i);
-            }
-        }
-        None
+        (start..chars.len() - closing_chars.len() + 1).find(|&i| chars[i..i + closing_chars.len()] == closing_chars[..])
     }
 
     /// Parse if block - collects content until {% endif %}

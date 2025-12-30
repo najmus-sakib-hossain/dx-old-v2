@@ -893,7 +893,7 @@ impl CoverageHistory {
         let mut depth = 0;
         let mut obj_start = None;
         
-        for (i, c) in array_content.chars().enumerate() {
+        for (i, c) in array_content.char_indices() {
             match c {
                 '{' => {
                     if depth == 0 {
@@ -905,7 +905,7 @@ impl CoverageHistory {
                     depth -= 1;
                     if depth == 0 {
                         if let Some(start) = obj_start {
-                            let obj_str = &array_content[start..=i];
+                            let obj_str = &array_content[start..i + c.len_utf8()];
                             if let Ok(snapshot) = parse_snapshot_json(obj_str) {
                                 history.add_snapshot(snapshot);
                             }
@@ -1038,7 +1038,7 @@ fn extract_json_number(json: &str, key: &str) -> Option<f64> {
     let after_colon = after_key[colon_pos + 1..].trim_start();
     
     // Find the end of the number (comma, }, or whitespace)
-    let end_pos = after_colon.find(|c: char| c == ',' || c == '}' || c == '\n')
+    let end_pos = after_colon.find([',', '}', '\n'])
         .unwrap_or(after_colon.len());
     
     after_colon[..end_pos].trim().parse().ok()
