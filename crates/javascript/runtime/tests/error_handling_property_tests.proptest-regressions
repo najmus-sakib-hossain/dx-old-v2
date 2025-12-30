@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 69895385a853baa60fd12e84cdb9d4fab99d12a6885c5c3581dbf97ea8399b0a # shrinks to base_id = 5640, count = 2
+cc dfbc180e39588b66cb063d15785359118186dbfa830beba797f57223ad355c87 # shrinks to promise_id = 3486, reason = String("Error: something went wrong")

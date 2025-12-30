@@ -492,8 +492,7 @@ impl LanguageServer for DxCheckLanguageServer {
                 let mut text_edits = Vec::new();
                 
                 for edit in &fix.edits {
-                    let (edit_start_lc, edit_end_lc) = crate::diagnostics::Span::new(edit.start, edit.end)
-                        .to_line_col(&line_index);
+                    let (edit_start_lc, edit_end_lc) = edit.span.to_line_col(&line_index);
                     
                     text_edits.push(TextEdit {
                         range: Range {
@@ -506,7 +505,7 @@ impl LanguageServer for DxCheckLanguageServer {
                                 character: edit_end_lc.col.saturating_sub(1),
                             },
                         },
-                        new_text: edit.replacement.clone(),
+                        new_text: edit.new_text.clone(),
                     });
                 }
 
@@ -569,8 +568,7 @@ impl LanguageServer for DxCheckLanguageServer {
             for diag in all_diagnostics {
                 if let Some(ref fix) = diag.fix {
                     for edit in &fix.edits {
-                        let (edit_start_lc, edit_end_lc) = crate::diagnostics::Span::new(edit.start, edit.end)
-                            .to_line_col(&line_index);
+                        let (edit_start_lc, edit_end_lc) = edit.span.to_line_col(&line_index);
                         
                         all_edits.push(TextEdit {
                             range: Range {
@@ -583,7 +581,7 @@ impl LanguageServer for DxCheckLanguageServer {
                                     character: edit_end_lc.col.saturating_sub(1),
                                 },
                             },
-                            new_text: edit.replacement.clone(),
+                            new_text: edit.new_text.clone(),
                         });
                     }
                 }

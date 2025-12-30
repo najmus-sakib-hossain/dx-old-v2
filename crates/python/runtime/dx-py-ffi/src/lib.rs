@@ -12,6 +12,7 @@ pub mod capi;
 pub mod cpython_compat;
 pub mod fast_ffi;
 pub mod numpy_compat;
+pub mod pandas_compat;
 pub mod teleport;
 
 pub use capi::CApiCompat;
@@ -39,3 +40,14 @@ pub use numpy_compat::{
     PyArray_SimpleNew, PyArray_SimpleNewFromData, PyArray_ZEROS, PyArray_EMPTY, PyArray_Free,
 };
 pub use teleport::{DType, TeleportedArray, ArrayInterface, ArrayFlags, StructField, StructuredDType};
+
+// Pandas compatibility exports
+pub use pandas_compat::{
+    PandasDType, Block, BlockManager,
+    Index, RangeIndex, Int64Index, DateTimeIndex, ObjectIndex, MultiIndex,
+    GroupByResult, MergeHow, MergeConfig, AggFunc,
+    PivotConfig, MeltConfig,
+    CsvConfig, JsonConfig, JsonOrient, ParquetConfig, ParquetEngine, ParquetCompression,
+    agg_sum_f64, agg_mean_f64, agg_std_f64, agg_var_f64, agg_min_f64, agg_max_f64, agg_count_f64,
+    agg_sum_i64, agg_mean_i64, agg_min_i64, agg_max_i64,
+};
