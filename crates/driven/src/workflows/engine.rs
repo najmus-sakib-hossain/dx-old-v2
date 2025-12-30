@@ -5,7 +5,6 @@
 use super::{StepResult, Workflow, WorkflowPhase, WorkflowProgress, WorkflowSession};
 use crate::{DrivenError, Result};
 use std::collections::HashMap;
-use std::path::Path;
 
 /// Engine for managing workflow execution
 #[derive(Debug, Default)]

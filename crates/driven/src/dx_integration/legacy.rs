@@ -252,6 +252,7 @@ impl LegacySerializable for DrivenConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Editor;
 
     #[test]
     fn test_json_roundtrip() {
@@ -392,6 +393,7 @@ mod tests {
 #[cfg(test)]
 mod prop_tests {
     use super::*;
+    use crate::{ContextConfig, Editor, EditorConfig, SyncConfig, TemplateConfig};
     use proptest::prelude::*;
 
     /// Generate arbitrary Editor values

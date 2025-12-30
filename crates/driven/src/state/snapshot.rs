@@ -3,7 +3,6 @@
 //! Point-in-time captures of rule state for resumability.
 
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::path::Path;
 
 use crate::{DrivenError, Result};

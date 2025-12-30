@@ -226,7 +226,6 @@ impl Default for IntegrityGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     #[test]
     fn test_track_and_verify() {

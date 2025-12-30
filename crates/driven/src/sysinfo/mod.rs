@@ -10,10 +10,9 @@
 //! - Project type detection from marker files
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 mod cache;
 mod detectors;

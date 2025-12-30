@@ -4,7 +4,6 @@
 
 use super::{Workflow, WorkflowEngine, WorkflowPhase, WorkflowProgress, WorkflowStep};
 use proptest::prelude::*;
-use std::collections::HashMap;
 
 /// Generate a valid workflow ID
 fn arb_workflow_id() -> impl Strategy<Value = String> {

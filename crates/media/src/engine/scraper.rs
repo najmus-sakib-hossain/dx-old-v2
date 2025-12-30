@@ -693,7 +693,7 @@ mod tests {
 
     #[test]
     fn test_pixabay_regex() {
-        let pattern = r#"https://cdn\.pixabay\.com/photo/\d+/\d+/\d+/\d+/\d+/[a-zA-Z0-9_-]+_(?:1280|1920|640)\.(?:jpe?g|png|webp)"#;
+        let pattern = r"https://cdn\.pixabay\.com/photo/\d+/\d+/\d+/\d+/\d+/[a-zA-Z0-9_-]+_(?:1280|1920|640)\.(?:jpe?g|png|webp)";
         let regex = Regex::new(pattern).unwrap();
 
         let test_urls = [
@@ -711,7 +711,7 @@ mod tests {
         let pattern = r#"https://media\.istockphoto\.com/[^"'\s<>]+\.(?:jpe?g|png|webp)"#;
         let regex = Regex::new(pattern).unwrap();
 
-        let test_html = r#"https://media.istockphoto.com/id/2181735944/photo/natural.webp?a=1"#;
+        let test_html = r"https://media.istockphoto.com/id/2181735944/photo/natural.webp?a=1";
         assert!(regex.is_match(test_html), "Pattern should match iStock URL");
     }
 }

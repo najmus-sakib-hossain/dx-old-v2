@@ -886,7 +886,23 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
             let content = rules
                 .rules
                 .iter()
-                .map(|r| format!("## {}\n\n{}\n", r.title, r.content))
+                .map(|r| match r {
+                    driven::parser::UnifiedRule::Standard { category, description, .. } => {
+                        format!("## {:?}\n\n{}\n", category, description)
+                    }
+                    driven::parser::UnifiedRule::Persona { name, role, .. } => {
+                        format!("## Persona: {}\n\n{}\n", name, role)
+                    }
+                    driven::parser::UnifiedRule::Context { includes, .. } => {
+                        format!("## Context\n\nIncludes: {}\n", includes.join(", "))
+                    }
+                    driven::parser::UnifiedRule::Workflow { name, .. } => {
+                        format!("## Workflow: {}\n", name)
+                    }
+                    driven::parser::UnifiedRule::Raw { content } => {
+                        format!("## Raw\n\n{}\n", content)
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join("\n");
             std::fs::write(output, content)?;
@@ -905,7 +921,23 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
                 let content = rules
                     .rules
                     .iter()
-                    .map(|r| format!("## {}\n\n{}\n", r.title, r.content))
+                    .map(|r| match r {
+                        driven::parser::UnifiedRule::Standard { category, description, .. } => {
+                            format!("## {:?}\n\n{}\n", category, description)
+                        }
+                        driven::parser::UnifiedRule::Persona { name, role, .. } => {
+                            format!("## Persona: {}\n\n{}\n", name, role)
+                        }
+                        driven::parser::UnifiedRule::Context { includes, .. } => {
+                            format!("## Context\n\nIncludes: {}\n", includes.join(", "))
+                        }
+                        driven::parser::UnifiedRule::Workflow { name, .. } => {
+                            format!("## Workflow: {}\n", name)
+                        }
+                        driven::parser::UnifiedRule::Raw { content } => {
+                            format!("## Raw\n\n{}\n", content)
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join("\n");
                 std::fs::write(output, content)?;
@@ -952,12 +984,12 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
     use driven::TemplateRegistry;
 
     let registry = TemplateRegistry::new();
-    let templates = registry.list_all();
+    let templates = registry.list();
 
     let filtered: Vec<_> = if let Some(ref cat) = category {
         templates
             .into_iter()
-            .filter(|t| t.category.to_lowercase() == cat.to_lowercase())
+            .filter(|t| format!("{:?}", t.category).to_lowercase() == cat.to_lowercase())
             .collect()
     } else {
         templates
@@ -971,9 +1003,9 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
                 templates: filtered
                     .iter()
                     .map(|t| TemplateInfo {
-                        id: t.id.clone(),
+                        id: t.name.clone(),
                         name: t.name.clone(),
-                        category: t.category.clone(),
+                        category: format!("{:?}", t.category),
                         description: t.description.clone(),
                     })
                     .collect(),
@@ -990,7 +1022,7 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
             } else {
                 println!(
                     "{:<20} {:<15} {:<40}",
-                    style("ID").bold(),
+                    style("NAME").bold(),
                     style("CATEGORY").bold(),
                     style("DESCRIPTION").bold()
                 );
@@ -999,8 +1031,8 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
                 for t in &filtered {
                     println!(
                         "{:<20} {:<15} {:<40}",
-                        truncate(&t.id, 18),
-                        &t.category,
+                        truncate(&t.name, 18),
+                        format!("{:?}", t.category),
                         truncate(&t.description, 38)
                     );
                 }
@@ -1008,7 +1040,7 @@ async fn run_template_list(category: Option<String>, format: &OutputFormat) -> R
         }
         OutputFormat::Simple => {
             for t in &filtered {
-                println!("{}\t{}\t{}", t.id, t.category, t.description);
+                println!("{}\t{:?}\t{}", t.name, t.category, t.description);
             }
         }
     }
@@ -1068,11 +1100,11 @@ async fn run_template_apply(
     Ok(())
 }
 
-async fn run_template_search(query: &str, limit: usize, format: &OutputFormat) -> Result<()> {
+async fn run_template_search(query: &str, _limit: usize, format: &OutputFormat) -> Result<()> {
     use driven::TemplateRegistry;
 
     let registry = TemplateRegistry::new();
-    let results = registry.search(query, limit);
+    let results = registry.search(query);
 
     match format {
         OutputFormat::Json => {
@@ -1082,9 +1114,9 @@ async fn run_template_search(query: &str, limit: usize, format: &OutputFormat) -
                 templates: results
                     .iter()
                     .map(|t| TemplateInfo {
-                        id: t.id.clone(),
+                        id: t.name.clone(),
                         name: t.name.clone(),
-                        category: t.category.clone(),
+                        category: format!("{:?}", t.category),
                         description: t.description.clone(),
                     })
                     .collect(),
@@ -1100,13 +1132,13 @@ async fn run_template_search(query: &str, limit: usize, format: &OutputFormat) -
                 println!("  No templates found matching '{}'", query);
             } else {
                 for t in &results {
-                    println!("  {} - {}", style(&t.id).green(), t.description);
+                    println!("  {} - {}", style(&t.name).green(), t.description);
                 }
             }
         }
         OutputFormat::Simple => {
             for t in &results {
-                println!("{}", t.id);
+                println!("{}", t.name);
             }
         }
     }

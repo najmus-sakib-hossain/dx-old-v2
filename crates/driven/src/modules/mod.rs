@@ -199,7 +199,7 @@ impl Module {
             let req = version_req.trim_start_matches('~');
             let parts: Vec<&str> = req.split('.').collect();
             let self_parts: Vec<&str> = self.version.split('.').collect();
-            return parts.get(0) == self_parts.get(0) && parts.get(1) == self_parts.get(1);
+            return parts.first() == self_parts.first() && parts.get(1) == self_parts.get(1);
         }
         // Exact match
         self.version == version_req

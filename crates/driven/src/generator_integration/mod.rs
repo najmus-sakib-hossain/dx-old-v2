@@ -245,8 +245,8 @@ impl GeneratorBridge {
             return Ok(());
         }
 
-        for entry in std::fs::read_dir(dir).map_err(|e| DrivenError::Io(e))? {
-            let entry = entry.map_err(|e| DrivenError::Io(e))?;
+        for entry in std::fs::read_dir(dir).map_err(DrivenError::Io)? {
+            let entry = entry.map_err(DrivenError::Io)?;
             let path = entry.path();
 
             if path.is_file() {
@@ -278,7 +278,7 @@ impl GeneratorBridge {
         // In a full implementation, this would parse template metadata
         Ok(TemplateInfo {
             id: id.clone(),
-            name: id.replace('-', " ").replace('_', " "),
+            name: id.replace(['-', '_'], " "),
             description: format!("Template from {}", path.display()),
             category: self.infer_category(&id),
             parameters: Vec::new(),
@@ -480,7 +480,7 @@ impl GeneratorBridge {
         for file in files {
             // Create parent directories
             if let Some(parent) = file.path.parent() {
-                std::fs::create_dir_all(parent).map_err(|e| DrivenError::Io(e))?;
+                std::fs::create_dir_all(parent).map_err(DrivenError::Io)?;
             }
 
             // Check if file exists and overwrite flag
@@ -489,7 +489,7 @@ impl GeneratorBridge {
             }
 
             // Write the file
-            std::fs::write(&file.path, &file.content).map_err(|e| DrivenError::Io(e))?;
+            std::fs::write(&file.path, &file.content).map_err(DrivenError::Io)?;
 
             written.push(file.path.clone());
         }

@@ -50,7 +50,7 @@ impl AgentRegistry {
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "yaml" || ext == "yml") {
+            if path.extension().is_some_and(|ext| ext == "yaml" || ext == "yml") {
                 self.load_custom(&path)?;
             }
         }

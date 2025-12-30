@@ -820,7 +820,7 @@ impl HookEngine {
             let entry = entry.map_err(DrivenError::Io)?;
             let path = entry.path();
 
-            if path.extension().map_or(false, |e| e == "json" || e == "yaml" || e == "yml") {
+            if path.extension().is_some_and(|e| e == "json" || e == "yaml" || e == "yml") {
                 match self.load_hook_file(&path) {
                     Ok(hook) => {
                         if let Err(e) = self.register_hook(hook) {

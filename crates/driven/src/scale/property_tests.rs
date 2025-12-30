@@ -2,7 +2,7 @@
 //!
 //! Tests Property 24 (Scale Detection Consistency) and Property 25 (Scale-Adaptive Workflow Selection)
 
-use super::{ProjectContext, ProjectScale, ScaleDetector, ScaleRecommendation};
+use super::{ProjectContext, ProjectScale, ScaleDetector};
 use proptest::prelude::*;
 
 /// Strategy for generating project scales

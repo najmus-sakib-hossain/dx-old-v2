@@ -274,7 +274,7 @@ pub fn validate_config(config: &DrivenConfig) -> Result<ValidationReport> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ContextConfig, EditorConfig, SyncConfig, TemplateConfig};
+    use crate::EditorConfig;
 
     #[test]
     fn test_valid_config() {

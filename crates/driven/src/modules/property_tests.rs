@@ -7,7 +7,6 @@ mod tests {
     use super::super::*;
     use proptest::prelude::*;
     use std::collections::HashSet;
-    use tempfile::TempDir;
 
     // Generators for property-based testing
 

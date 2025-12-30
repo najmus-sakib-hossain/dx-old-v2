@@ -349,11 +349,9 @@ pub fn rar_is_encrypted<P: AsRef<Path>>(input: P) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_rar_methods() {
         // Just verify the module compiles correctly
-        assert!(true);
+        // This test exists to ensure the module structure is valid
     }
 }

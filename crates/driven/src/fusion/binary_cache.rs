@@ -2,7 +2,7 @@
 //!
 //! Disk-backed cache for compiled templates.
 
-use crate::{DrivenError, Result};
+use crate::Result;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};

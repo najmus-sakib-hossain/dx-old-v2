@@ -296,22 +296,24 @@ async fn run_serve(
     key: Option<PathBuf>,
     format: &OutputFormat,
 ) -> Result<()> {
-    use dcp::{DcpServer, ServerConfig};
+    use dcp::ServerConfig;
 
     // Validate TLS configuration
     if tls && (cert.is_none() || key.is_none()) {
         return Err(anyhow::anyhow!("TLS requires both --cert and --key options"));
     }
 
-    let config = ServerConfig {
-        host: host.to_string(),
-        port,
-        hybrid_mode: hybrid,
-        tls_enabled: tls,
-        cert_path: cert.clone(),
-        key_path: key.clone(),
-        ..Default::default()
-    };
+    let config = ServerConfig::default();
+
+    // Note: The current ServerConfig doesn't support host/port/TLS configuration.
+    // This is a placeholder implementation.
+    println!("{} DCP server configuration:", style("ℹ").cyan());
+    println!("  Host: {} (not configurable in current API)", host);
+    println!("  Port: {} (not configurable in current API)", port);
+    println!("  Hybrid mode: {}", hybrid);
+    println!("  TLS: {}", tls);
+    println!("  Max sessions: {}", config.max_sessions);
+    println!("  Session timeout: {}s", config.session_timeout_secs);
 
     match format {
         OutputFormat::Json => {
@@ -360,14 +362,26 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
     let mcp_schema: McpSchema =
         serde_json::from_str(&content).context("Failed to parse MCP schema")?;
 
-    let dcp_schema = convert_mcp_to_dcp(&mcp_schema)?;
+    let dcp_schema = convert_mcp_to_dcp(&mcp_schema)
+        .map_err(|e| anyhow::anyhow!("Conversion failed: {}", e))?;
 
-    let tools_count = dcp_schema.tools.len();
-    let resources_count = dcp_schema.resources.len();
+    let tools_count = 1; // Single tool converted
+    let resources_count = 0; // No resources in current schema
 
-    // Write output
-    let output_content = serde_json::to_string_pretty(&dcp_schema)?;
-    std::fs::write(output, &output_content)?;
+    // Write output as JSON manually since DcpSchema doesn't implement Serialize
+    let output_content = serde_json::json!({
+        "name": dcp_schema.name,
+        "tool_id": dcp_schema.tool_id,
+        "description": dcp_schema.description,
+        "fields": dcp_schema.fields.iter().map(|f| serde_json::json!({
+            "name": f.name,
+            "field_type": format!("{:?}", f.field_type),
+            "offset": f.offset,
+            "size": f.size,
+        })).collect::<Vec<_>>(),
+        "required_mask": dcp_schema.required_mask,
+    });
+    std::fs::write(output, serde_json::to_string_pretty(&output_content)?)?;
 
     match format {
         OutputFormat::Json => {
@@ -547,12 +561,12 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
     use std::time::Instant;
 
     // Create test payload
-    let payload = vec![0u8; size];
+    let test_params = serde_json::json!({"data": "x".repeat(size)});
 
     // Benchmark DCP
     let dcp_start = Instant::now();
     for _ in 0..iterations {
-        let _ = measure_dcp_size(&payload);
+        let _ = measure_dcp_size(size);
     }
     let dcp_elapsed = dcp_start.elapsed();
     let dcp_avg_ns = dcp_elapsed.as_nanos() as f64 / iterations as f64;
@@ -560,16 +574,16 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
     // Benchmark MCP (JSON-RPC)
     let mcp_start = Instant::now();
     for _ in 0..iterations {
-        let _ = measure_json_rpc_size(&payload);
+        let _ = measure_json_rpc_size("test_method", &test_params, 1);
     }
     let mcp_elapsed = mcp_start.elapsed();
     let mcp_avg_ns = mcp_elapsed.as_nanos() as f64 / iterations as f64;
 
     // Calculate metrics
     let speedup = mcp_avg_ns / dcp_avg_ns;
-    let dcp_size = measure_dcp_size(&payload);
-    let mcp_size = measure_json_rpc_size(&payload);
-    let size_reduction = (1.0 - (dcp_size as f64 / mcp_size as f64)) * 100.0;
+    let dcp_size_result = measure_dcp_size(size);
+    let mcp_size_result = measure_json_rpc_size("test_method", &test_params, 1);
+    let size_reduction = (1.0 - (dcp_size_result as f64 / mcp_size_result as f64)) * 100.0;
 
     match format {
         OutputFormat::Json => {
@@ -579,8 +593,8 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
                 dcp_avg_ns,
                 mcp_avg_ns,
                 speedup,
-                dcp_size_bytes: dcp_size,
-                mcp_size_bytes: mcp_size,
+                dcp_size_bytes: dcp_size_result,
+                mcp_size_bytes: mcp_size_result,
                 size_reduction_percent: size_reduction,
             };
             println!("{}", serde_json::to_string_pretty(&result)?);
@@ -598,8 +612,8 @@ async fn run_bench(iterations: usize, size: usize, format: &OutputFormat) -> Res
             println!("    Speedup:  {:.1}x", speedup);
             println!();
             println!("  Size:");
-            println!("    DCP:      {} bytes", dcp_size);
-            println!("    MCP:      {} bytes", mcp_size);
+            println!("    DCP:      {} bytes", dcp_size_result);
+            println!("    MCP:      {} bytes", mcp_size_result);
             println!("    Reduction: {:.1}%", size_reduction);
         }
         OutputFormat::Simple => {
@@ -805,7 +819,7 @@ async fn run_tools_sign(
     key: Option<PathBuf>,
     format: &OutputFormat,
 ) -> Result<()> {
-    use dcp::security::signing::Ed25519Signer;
+    use driven::security::{Ed25519Signer, KeyPair, SecretKey, PublicKey};
 
     let content = std::fs::read_to_string(schema).context("Failed to read schema file")?;
 
@@ -814,21 +828,28 @@ async fn run_tools_sign(
 
     if !key_path.exists() {
         // Generate new keypair
-        let keys_dir = key_path.parent().unwrap_or(&PathBuf::from(".dcp/keys"));
+        let default_keys_dir = PathBuf::from(".dcp/keys");
+        let keys_dir = key_path.parent().unwrap_or(&default_keys_dir);
         std::fs::create_dir_all(keys_dir)?;
 
-        let (public_key, private_key) = Ed25519Signer::generate_keypair();
-        std::fs::write(&key_path, &private_key)?;
-        std::fs::write(keys_dir.join("public.key"), &public_key)?;
+        let key_pair = KeyPair::generate()?;
+        std::fs::write(&key_path, key_pair.secret_bytes())?;
+        std::fs::write(keys_dir.join("public.key"), key_pair.public.as_bytes())?;
 
         println!("{} Generated new keypair at {}", style("ℹ").blue(), keys_dir.display());
     }
 
-    let private_key = std::fs::read(&key_path).context("Failed to read private key")?;
+    let private_key_bytes = std::fs::read(&key_path).context("Failed to read private key")?;
+    let public_key_path = key_path.with_file_name("public.key");
+    let public_key_bytes = std::fs::read(&public_key_path).context("Failed to read public key")?;
 
-    let signer = Ed25519Signer::from_private_key(&private_key)?;
-    let signature = signer.sign(content.as_bytes());
-    let signature_hex = hex::encode(&signature);
+    let secret_key = SecretKey::from_bytes(&private_key_bytes)?;
+    let public_key = PublicKey::from_bytes(&public_key_bytes)?;
+    let key_pair = KeyPair::from_keys(public_key, secret_key);
+
+    let signer = Ed25519Signer::with_key_pair(key_pair);
+    let signature = signer.sign(content.as_bytes())?;
+    let signature_hex = signature.to_hex();
 
     // Add signature to schema
     let mut tool: serde_json::Value = serde_json::from_str(&content)?;

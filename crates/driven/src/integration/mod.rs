@@ -286,8 +286,8 @@ impl SpecScaffolder {
         // Scan for existing specs to determine next number
         if self.spec_dir.exists() {
             let mut max_num = 0u32;
-            for entry in std::fs::read_dir(&self.spec_dir).map_err(|e| DrivenError::Io(e))? {
-                let entry = entry.map_err(|e| DrivenError::Io(e))?;
+            for entry in std::fs::read_dir(&self.spec_dir).map_err(DrivenError::Io)? {
+                let entry = entry.map_err(DrivenError::Io)?;
                 if entry.path().is_dir() {
                     if let Some(name) = entry.file_name().to_str() {
                         // Try to parse leading number (e.g., "001-feature" -> 1)

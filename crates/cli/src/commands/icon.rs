@@ -376,8 +376,13 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
 async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
     let mut reader = dx_icon::icons();
 
-    match reader.get(prefix, id) {
-        Some(icon) => {
+    // Get icon data first to avoid borrow issues
+    let icon_data = reader.get(prefix, id).map(|icon| {
+        (icon.id.clone(), icon.width, icon.height, icon.body.clone(), icon.to_svg(24))
+    });
+
+    match icon_data {
+        Some((icon_id, width, height, body, svg)) => {
             let set_name = reader
                 .get_set_info(prefix)
                 .map(|e| e.name.clone())
@@ -388,13 +393,13 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                     let response = IconGetResult {
                         success: true,
                         icon: Some(IconResult {
-                            id: icon.id.clone(),
+                            id: icon_id.clone(),
                             prefix: prefix.to_string(),
-                            name: icon.id.clone(),
+                            name: icon_id,
                             set_name,
-                            width: icon.width.unwrap_or(24),
-                            height: icon.height.unwrap_or(24),
-                            body: icon.body.clone(),
+                            width: width.unwrap_or(24),
+                            height: height.unwrap_or(24),
+                            body,
                         }),
                         error: None,
                     };
@@ -407,16 +412,16 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                     println!("  Set:    {}", set_name);
                     println!(
                         "  Size:   {}x{}",
-                        icon.width.unwrap_or(24),
-                        icon.height.unwrap_or(24)
+                        width.unwrap_or(24),
+                        height.unwrap_or(24)
                     );
                     println!();
                     println!("  SVG Body:");
-                    println!("  {}", icon.body);
+                    println!("  {}", body);
                 }
                 OutputFormat::Simple => {
                     // Output just the SVG
-                    println!("{}", icon.to_svg(24));
+                    println!("{}", svg);
                 }
             }
         }
@@ -459,23 +464,27 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
     }
 
     let mut reader = dx_icon::icons();
-    let sets = reader.list_sets();
+    
+    // Collect set info first to avoid borrow issues
+    let sets: Vec<_> = reader.list_sets().iter().map(|e| {
+        (e.prefix.clone(), e.name.clone(), e.total)
+    }).collect();
 
     // Get samples from top 20 sets (by icon count)
-    let mut sorted_sets: Vec<_> = sets.iter().collect();
-    sorted_sets.sort_by(|a, b| b.total.cmp(&a.total));
+    let mut sorted_sets = sets.clone();
+    sorted_sets.sort_by(|a, b| b.2.cmp(&a.2));
 
     let mut samples = Vec::new();
 
-    for entry in sorted_sets.iter().take(20) {
+    for (prefix, name, _total) in sorted_sets.iter().take(20) {
         // Handle potential failures gracefully - skip failed sets
-        if let Some(set) = reader.get_set(&entry.prefix) {
+        if let Some(set) = reader.get_set(prefix) {
             for icon in set.icons.iter().take(count) {
                 samples.push(IconSample {
                     id: icon.id.clone(),
-                    prefix: entry.prefix.clone(),
+                    prefix: prefix.clone(),
                     name: icon.id.clone(),
-                    set_name: entry.name.clone(),
+                    set_name: name.clone(),
                     width: icon.width.unwrap_or(24),
                     height: icon.height.unwrap_or(24),
                     body: icon.body.clone(),
@@ -580,12 +589,12 @@ async fn generate_reference(
 ) -> Result<()> {
     let mut reader = dx_icon::icons();
 
-    let icon = reader
+    let _icon = reader
         .get(prefix, id)
         .with_context(|| format!("Icon not found: {}/{}", prefix, id))?;
 
     let component_name = dx_icon::components::to_pascal_case(id);
-    let ext = if typescript { "tsx" } else { "jsx" };
+    let _ext = if typescript { "tsx" } else { "jsx" };
 
     // Generate import statement based on framework
     let (import_statement, usage) = match framework {

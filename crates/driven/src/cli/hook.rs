@@ -22,7 +22,7 @@ impl HookCommand {
             engine.load_hooks(&hooks_dir)?;
         }
 
-        let hooks: Vec<HookInfo> = engine.list_hooks().iter().map(|h| HookInfo::from(h)).collect();
+        let hooks: Vec<HookInfo> = engine.list_hooks().iter().map(HookInfo::from).collect();
 
         Ok(hooks)
     }

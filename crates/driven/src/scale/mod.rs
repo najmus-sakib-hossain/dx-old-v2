@@ -12,7 +12,6 @@ pub use analyzers::*;
 pub use detector::ScaleDetector;
 
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 /// Project scale classification
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

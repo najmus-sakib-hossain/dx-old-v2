@@ -3,7 +3,7 @@
 //! This module provides additional detection utilities that can be used
 //! independently of the main SystemInfoProvider.
 
-use super::{ProjectInfo, ProjectType};
+use super::ProjectType;
 use std::path::Path;
 
 /// Detect project type from a directory
