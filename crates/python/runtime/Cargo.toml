@@ -25,6 +25,7 @@ members = [
     "dx-py-ext-loader",
     "dx-py-validator",
     "dx-py-django",
+    "dx-py-flask",
 ]
 
 [workspace.package]

@@ -300,13 +300,84 @@ impl LanguageServer for DxCheckLanguageServer {
     }
 
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
-        // Get diagnostics at position and show rule documentation
-        let _uri = params.text_document_position_params.text_document.uri;
-        let _position = params.text_document_position_params.position;
+        let uri = params.text_document_position_params.text_document.uri;
+        let position = params.text_document_position_params.position;
 
-        // Find diagnostic at position
-        // For now, return generic hover info
-        // TODO: Implement proper hover based on diagnostics at position
+        // Get document content
+        let content = {
+            let docs = self.documents.read();
+            docs.get(&uri).cloned()
+        };
+
+        let Some(content) = content else {
+            return Ok(None);
+        };
+
+        // Get diagnostics for this document
+        let diagnostics = self.lint_content(&content, &uri);
+
+        // Find diagnostic at the hover position
+        let line_index = LineIndex::new(&content);
+        
+        for diag in diagnostics {
+            let (start_lc, end_lc) = diag.span.to_line_col(&line_index);
+            
+            // Check if position is within diagnostic range (0-indexed for LSP)
+            let diag_start_line = start_lc.line.saturating_sub(1);
+            let diag_end_line = end_lc.line.saturating_sub(1);
+            let diag_start_col = start_lc.col.saturating_sub(1);
+            let diag_end_col = end_lc.col.saturating_sub(1);
+            
+            let in_range = (position.line > diag_start_line 
+                || (position.line == diag_start_line && position.character >= diag_start_col))
+                && (position.line < diag_end_line 
+                || (position.line == diag_end_line && position.character <= diag_end_col));
+            
+            if in_range {
+                // Get rule documentation
+                let rules = self.rules.read();
+                let hover_content = if let Some(rule) = rules.get(&diag.rule_id) {
+                    let mut info = format!("## {} ({})\n\n{}", rule.name, diag.rule_id, rule.description);
+                    if let Some(ref url) = rule.docs_url {
+                        info.push_str(&format!("\n\n[Documentation]({})", url));
+                    }
+                    if rule.fixable {
+                        info.push_str("\n\n✅ **Auto-fixable** - Use quick fix to apply");
+                    }
+                    if let Some(ref suggestion) = diag.suggestion {
+                        info.push_str(&format!("\n\n💡 **Suggestion:** {}", suggestion));
+                    }
+                    info
+                } else {
+                    // Fallback for built-in rules without .dxs definitions
+                    let mut info = format!("## {}\n\n{}", diag.rule_id, diag.message);
+                    if let Some(ref suggestion) = diag.suggestion {
+                        info.push_str(&format!("\n\n💡 **Suggestion:** {}", suggestion));
+                    }
+                    if diag.fix.is_some() {
+                        info.push_str("\n\n✅ **Auto-fixable** - Use quick fix to apply");
+                    }
+                    info
+                };
+                
+                return Ok(Some(Hover {
+                    contents: HoverContents::Markup(MarkupContent {
+                        kind: MarkupKind::Markdown,
+                        value: hover_content,
+                    }),
+                    range: Some(Range {
+                        start: Position {
+                            line: diag_start_line,
+                            character: diag_start_col,
+                        },
+                        end: Position {
+                            line: diag_end_line,
+                            character: diag_end_col,
+                        },
+                    }),
+                }));
+            }
+        }
 
         Ok(None)
     }

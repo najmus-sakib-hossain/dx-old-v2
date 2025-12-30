@@ -2058,8 +2058,6 @@ mod optimization_tests {
             type_layouts: HashMap::new(),
             source_file: String::new(),
         };
-            type_layouts: HashMap::new(),
-        };
 
         let mut pipeline = OptimizationPipeline::new();
         let optimized = pipeline.optimize(mir).unwrap();

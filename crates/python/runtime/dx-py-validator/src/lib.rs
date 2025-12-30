@@ -15,7 +15,7 @@ pub use parser::{TestResultParser, ParsedTestResult, TestFormat};
 pub use failure::{FailureCategory, FailureCategorizer, TestFailure};
 pub use matrix::{CompatibilityMatrix, FrameworkResult, MatrixEntry};
 pub use regression::{RegressionDetector, RegressionReport, Change};
-pub use django::{DjangoValidator, DjangoValidationConfig, DjangoTestCategory};
+pub use django::{DjangoValidator, DjangoValidationConfig, DjangoTestCategory, DjangoValidationError, DjangoCoreTestResult};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

@@ -821,6 +821,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dx-py-flask"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "once_cell",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "dx-py-gc"
 version = "0.1.0"
 dependencies = [

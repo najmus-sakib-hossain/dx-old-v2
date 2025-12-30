@@ -1405,4 +1405,7 @@ Please study the crates markdown folder and tell me is it that folder production
 check
 serializer
 markdown
+test
+
+Now, as you know that our dx javascript is currently a little better than current best compettitor - But, as you can see that its not slower than them just a little faster and better than, may of the user might take it as the selling point - but here our game changing features kicks in as currently they use uncompiled binary which is slower but as in dx, created everything - cli, extension and other tools so we can do thing that they can't do as when you run dx add <package> then others just installs the package but dx not only downlaods then but create binary cache which makes the next install super fast and this where they can't build it as we created so much stuffs around it but our compettitor just can't keep up with us this is too much for languages runtime as we so much stuffs - we use forge to run cache binary build in the background so next time when you use it its super fast sp please add these types of smart game changes ides and put in the crates <bun> codebase so our dx is fastest and best!!!
 
