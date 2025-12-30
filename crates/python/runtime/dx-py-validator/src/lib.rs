@@ -11,6 +11,7 @@ pub mod regression;
 pub mod django;
 pub mod flask;
 pub mod fastapi;
+pub mod pandas;
 
 pub use runner::{TestRunner, TestRunConfig, TestOutput};
 pub use parser::{TestResultParser, ParsedTestResult, TestFormat};
@@ -20,6 +21,7 @@ pub use regression::{RegressionDetector, RegressionReport, Change};
 pub use django::{DjangoValidator, DjangoValidationConfig, DjangoTestCategory, DjangoValidationError, DjangoCoreTestResult};
 pub use flask::{FlaskValidator, FlaskValidationConfig, FlaskTestCategory, FlaskValidationError, FlaskTestResult};
 pub use fastapi::{FastApiValidator, FastApiValidationConfig, FastApiTestCategory, FastApiValidationError, FastApiTestResult};
+pub use pandas::{PandasValidator, PandasValidationConfig, PandasTestCategory, PandasValidationError, PandasTestResult};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

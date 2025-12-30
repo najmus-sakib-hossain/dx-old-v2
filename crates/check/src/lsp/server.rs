@@ -51,6 +51,43 @@ impl DxCheckLanguageServer {
         }
     }
 
+    /// Reload configuration from workspace
+    async fn reload_config(&self) {
+        let workspace_root = self.workspace_root.read().clone();
+        
+        if let Some(root) = workspace_root {
+            // Use auto_detect to load configuration from dx.toml or biome.json
+            let checker_config = CheckerConfig::auto_detect(&root);
+            let checker = Checker::new(checker_config);
+            *self.checker.write() = Some(checker);
+            
+            self.client
+                .log_message(MessageType::INFO, "Configuration reloaded")
+                .await;
+
+            // Reload rules if rules directory exists
+            let rules_dir = root.join("rules");
+            if rules_dir.exists() {
+                self.load_rules(rules_dir).await;
+            } else {
+                let dx_rules_dir = root.join(".dx-check").join("rules");
+                if dx_rules_dir.exists() {
+                    self.load_rules(dx_rules_dir).await;
+                }
+            }
+        }
+
+        // Re-publish diagnostics for all open documents
+        let uris: Vec<Url> = {
+            let docs = self.documents.read();
+            docs.keys().cloned().collect()
+        };
+
+        for uri in uris {
+            self.publish_diagnostics(uri).await;
+        }
+    }
+
     /// Load rules from .dxs files
     async fn load_rules(&self, rules_dir: PathBuf) {
         let load_result = load_dxs_directory(&rules_dir);
@@ -300,6 +337,30 @@ impl LanguageServer for DxCheckLanguageServer {
         }
         // Clear diagnostics
         self.client.publish_diagnostics(uri, vec![], None).await;
+    }
+
+    async fn did_change_configuration(&self, _params: DidChangeConfigurationParams) {
+        // Reload configuration when settings change
+        self.client
+            .log_message(MessageType::INFO, "Configuration changed, reloading...")
+            .await;
+        
+        self.reload_config().await;
+    }
+
+    async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
+        // Check if dx.toml was changed
+        let config_changed = params.changes.iter().any(|change| {
+            change.uri.path().ends_with("dx.toml")
+        });
+
+        if config_changed {
+            self.client
+                .log_message(MessageType::INFO, "dx.toml changed, reloading configuration...")
+                .await;
+            
+            self.reload_config().await;
+        }
     }
 
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
