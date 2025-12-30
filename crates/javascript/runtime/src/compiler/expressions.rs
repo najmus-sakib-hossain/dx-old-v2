@@ -122,11 +122,7 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
         // per Requirement 10.1: "WHEN a JavaScript feature is not supported,
         // THE DX_Runtime SHALL throw a SyntaxError or TypeError with a clear
         // message indicating the unsupported feature"
-        Expression::BigIntLiteral(_) => Err(unsupported_feature(
-            "BigInt literals",
-            "BigInt literals (e.g., 123n) are not yet supported in DX-JS",
-            "Use regular numbers or strings for large integers",
-        )),
+        Expression::BigIntLiteral(lit) => lower_bigint_literal(ctx, lit),
         Expression::RegExpLiteral(_) => Err(unsupported_feature(
             "RegExp literals",
             "Regular expression literals (e.g., /pattern/flags) are not yet supported in DX-JS",
@@ -238,6 +234,20 @@ fn lower_null_literal(ctx: &mut ExprContext) -> DxResult<LocalId> {
     ctx.builder.emit(TypedInstruction::Const {
         dest,
         value: Constant::Null,
+    });
+    Ok(dest)
+}
+
+fn lower_bigint_literal(ctx: &mut ExprContext, lit: &BigIntLiteral) -> DxResult<LocalId> {
+    // BigInt literals are stored as their string representation (without the 'n' suffix)
+    let bigint_str = lit.raw.to_string();
+    // Remove the 'n' suffix if present
+    let bigint_value = bigint_str.trim_end_matches('n').to_string();
+    
+    let dest = ctx.builder.add_local("_bigint".to_string(), Type::Any);
+    ctx.builder.emit(TypedInstruction::Const {
+        dest,
+        value: Constant::BigInt(bigint_value),
     });
     Ok(dest)
 }

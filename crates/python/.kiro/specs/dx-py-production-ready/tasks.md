@@ -251,36 +251,36 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - **Validates: Requirements 4.6, 4.13**
 
 - [ ] 8. Standard Library - Functional and Iteration
-  - [-] 8.1 Implement itertools module
+  - [x] 8.1 Implement itertools module
     - Implement chain(), cycle(), repeat(), count()
     - Implement combinations(), permutations(), product()
     - Implement groupby(), islice(), takewhile(), dropwhile()
     - _Requirements: 4.7_
 
-  - [ ] 8.2 Implement functools module
+  - [x] 8.2 Implement functools module
     - Implement partial(), reduce()
     - Implement lru_cache() with maxsize
     - Implement wraps(), update_wrapper()
     - Implement cached_property()
     - _Requirements: 4.8_
 
-  - [ ] 8.3 Write property test for functools
+  - [x] 8.3 Write property test for functools
     - **Property 9: Stdlib Function Equivalence** - functools match CPython
     - **Validates: Requirements 4.8, 4.13**
 
 - [ ] 9. Standard Library - Data Formats
-  - [ ] 9.1 Expand json module
+  - [x] 9.1 Expand json module
     - Implement JSONEncoder class with default() method
     - Implement JSONDecoder class with object_hook
     - Support indent, separators, sort_keys parameters
     - Handle nested structures correctly
     - _Requirements: 4.9_
 
-  - [ ] 9.2 Write property test for json round-trip
+  - [x] 9.2 Write property test for json round-trip
     - **Property 9: Stdlib Function Equivalence** - json.loads(json.dumps(x)) == x
     - **Validates: Requirements 4.9, 4.13**
 
-  - [ ] 9.3 Implement re module
+  - [-] 9.3 Implement re module
     - Implement compile(), match(), search(), findall(), finditer()
     - Implement sub(), subn(), split()
     - Implement Match object with groups(), group(), span()

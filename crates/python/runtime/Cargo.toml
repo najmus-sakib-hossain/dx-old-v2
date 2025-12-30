@@ -83,3 +83,6 @@ clap = { version = "4.4", features = ["derive"] }
 
 # simd-json for fast JSON parsing
 simd-json = "0.13"
+
+# Regex support
+regex = "1.10"

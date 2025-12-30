@@ -1,4 +1,4 @@
-# Implementation Plan: DX-JS Production Readiness
+-# Implementation Plan: DX-JS Production Readiness
 
 ## Overview
 
@@ -7,7 +7,7 @@ This implementation plan breaks down the production readiness work into discrete
 ## Tasks
 
 - [-] 1. Implement BigInt Support
-  - [-] 1.1 Add BigInt storage to RuntimeHeap
+  - [x] 1.1 Add BigInt storage to RuntimeHeap
     - Add `num-bigint` dependency to `runtime/Cargo.toml`
     - Add `bigints: HashMap<u64, num_bigint::BigInt>` to RuntimeHeap struct
     - Implement `allocate_bigint()` and `get_bigint()` methods
@@ -15,20 +15,20 @@ This implementation plan breaks down the production readiness work into discrete
     - Implement `is_bigint_id()`, `encode_bigint_id()`, `decode_bigint_id()` functions
     - _Requirements: 1.1, 1.8_
 
-  - [ ] 1.2 Implement BigInt parsing in OXC integration
+  - [x] 1.2 Implement BigInt parsing in OXC integration
     - Update parser module to recognize BigInt literals (e.g., `123n`)
     - Add BigInt literal handling in AST lowering
     - Generate code to allocate BigInt values in heap
     - _Requirements: 1.1_
 
-  - [ ] 1.3 Implement BigInt arithmetic built-ins
+  - [x] 1.3 Implement BigInt arithmetic built-ins
     - Implement `builtin_bigint_add`, `builtin_bigint_sub`, `builtin_bigint_mul`
     - Implement `builtin_bigint_div` with RangeError for non-integer results
     - Implement `builtin_bigint_mod`, `builtin_bigint_pow`
     - Register built-ins in CodeGenerator
     - _Requirements: 1.2, 1.6_
 
-  - [ ] 1.4 Write property tests for BigInt arithmetic
+  - [x] 1.4 Write property tests for BigInt arithmetic
     - **Property 2: BigInt arithmetic correctness**
     - **Validates: Requirements 1.2**
 

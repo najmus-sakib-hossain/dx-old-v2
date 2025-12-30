@@ -61,6 +61,8 @@ pub mod swc_parser;
 // Ecosystem integrations
 pub mod cmd;
 pub mod ecosystem;
+pub mod template_registry;
+pub mod www_config;
 
 pub use analyzer::*;
 pub use linker::*;

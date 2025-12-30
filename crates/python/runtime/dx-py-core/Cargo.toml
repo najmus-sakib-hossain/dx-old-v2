@@ -14,6 +14,7 @@ dx-py-collections = { path = "../dx-py-collections" }
 parking_lot.workspace = true
 dashmap.workspace = true
 thiserror.workspace = true
+regex.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

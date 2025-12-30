@@ -14,3 +14,4 @@ pub mod generate;
 pub mod icon;
 pub mod media;
 pub mod tools;
+pub mod www;

@@ -456,6 +456,8 @@ pub enum Constant {
     F64(f64),
     Bool(bool),
     String(String),
+    /// BigInt literal stored as string representation
+    BigInt(String),
     Null,
     Undefined,
 }

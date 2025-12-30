@@ -13,11 +13,6 @@ use proptest::prelude::*;
 /// Known unsupported features that should produce clear error messages
 const UNSUPPORTED_FEATURES: &[(&str, &str, &str)] = &[
     (
-        "BigInt literals",
-        "BigInt literals (e.g., 123n) are not yet supported",
-        "Use regular numbers",
-    ),
-    (
         "RegExp literals",
         "Regular expression literals are not yet supported",
         "Use RegExp constructor",

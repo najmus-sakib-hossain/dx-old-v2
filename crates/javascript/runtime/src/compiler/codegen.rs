@@ -246,6 +246,14 @@ fn format_value_for_display(value: f64, heap: &RuntimeHeap, depth: usize) -> Str
         return "undefined".to_string();
     }
 
+    if is_bigint_id(value) {
+        let bigint_id = decode_bigint_id(value);
+        if let Some(bigint) = heap.get_bigint(bigint_id) {
+            return format!("{}n", bigint);
+        }
+        return "undefined".to_string();
+    }
+
     if value.is_nan() {
         return "undefined".to_string();
     }
@@ -307,6 +315,125 @@ extern "C" fn builtin_math_random() -> f64 {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     ((now as u64) % 1000000) as f64 / 1000000.0
+}
+
+// ============================================================================
+// BigInt Arithmetic Built-ins
+// ============================================================================
+
+/// Helper to get BigInt from tagged value
+fn get_bigint_from_value(value: f64) -> Option<num_bigint::BigInt> {
+    if is_bigint_id(value) {
+        let id = decode_bigint_id(value);
+        let heap = get_runtime_heap_lock();
+        let heap = heap.lock().unwrap();
+        heap.get_bigint(id).cloned()
+    } else {
+        None
+    }
+}
+
+/// Helper to allocate BigInt result and return tagged value
+fn allocate_bigint_result(result: num_bigint::BigInt) -> f64 {
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    let id = heap.allocate_bigint(result);
+    encode_bigint_id(id)
+}
+
+/// BigInt addition: a + b
+extern "C" fn builtin_bigint_add(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN, // TypeError: not a BigInt
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN, // TypeError: not a BigInt
+    };
+    allocate_bigint_result(a_val + b_val)
+}
+
+/// BigInt subtraction: a - b
+extern "C" fn builtin_bigint_sub(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    allocate_bigint_result(a_val - b_val)
+}
+
+/// BigInt multiplication: a * b
+extern "C" fn builtin_bigint_mul(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    allocate_bigint_result(a_val * b_val)
+}
+
+/// BigInt division: a / b (truncated toward zero)
+/// Returns NaN if b is zero (RangeError in JS)
+extern "C" fn builtin_bigint_div(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if b_val == num_bigint::BigInt::from(0) {
+        return f64::NAN; // RangeError: Division by zero
+    }
+    allocate_bigint_result(a_val / b_val)
+}
+
+/// BigInt modulo: a % b
+extern "C" fn builtin_bigint_mod(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if b_val == num_bigint::BigInt::from(0) {
+        return f64::NAN; // RangeError: Division by zero
+    }
+    allocate_bigint_result(a_val % b_val)
+}
+
+/// BigInt exponentiation: a ** b
+/// Returns NaN if b is negative (RangeError in JS)
+extern "C" fn builtin_bigint_pow(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    // BigInt exponentiation requires non-negative exponent
+    if b_val < num_bigint::BigInt::from(0) {
+        return f64::NAN; // RangeError: Exponent must be positive
+    }
+    // Convert exponent to u32 for pow operation
+    use num_traits::ToPrimitive;
+    match b_val.to_u32() {
+        Some(exp) => allocate_bigint_result(a_val.pow(exp)),
+        None => f64::NAN, // Exponent too large
+    }
 }
 
 /// JSON.parse - parse a JSON string and return a heap object/array/value
@@ -554,6 +681,8 @@ struct RuntimeHeap {
     promises: HashMap<u64, PromiseData>,
     /// String storage: string_id -> string value
     strings: HashMap<u64, String>,
+    /// BigInt storage: bigint_id -> BigInt value
+    bigints: HashMap<u64, num_bigint::BigInt>,
     /// Next available ID
     next_id: u64,
 }
@@ -607,6 +736,7 @@ impl RuntimeHeap {
             generators: HashMap::new(),
             promises: HashMap::new(),
             strings: HashMap::new(),
+            bigints: HashMap::new(),
             next_id: 1,
         }
     }
@@ -620,6 +750,25 @@ impl RuntimeHeap {
 
     fn get_string(&self, id: u64) -> Option<&String> {
         self.strings.get(&id)
+    }
+
+    /// Allocate a BigInt value in the heap
+    fn allocate_bigint(&mut self, value: num_bigint::BigInt) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.bigints.insert(id, value);
+        id
+    }
+
+    /// Get a BigInt value from the heap
+    fn get_bigint(&self, id: u64) -> Option<&num_bigint::BigInt> {
+        self.bigints.get(&id)
+    }
+
+    /// Get a mutable reference to a BigInt value
+    #[allow(dead_code)]
+    fn get_bigint_mut(&mut self, id: u64) -> Option<&mut num_bigint::BigInt> {
+        self.bigints.get_mut(&id)
     }
 
     fn allocate_closure(
@@ -763,12 +912,20 @@ impl RuntimeHeap {
         // Estimate memory for promises
         heap_used += self.promises.len() * std::mem::size_of::<PromiseData>();
 
+        // Estimate memory for BigInts (rough estimate based on digit count)
+        for bigint in self.bigints.values() {
+            // Each BigInt digit is typically 32 or 64 bits
+            // Use to_string().len() as a rough proxy for size
+            heap_used += bigint.to_string().len() + 32; // Base overhead + digits
+        }
+
         let object_count = self.strings.len()
             + self.arrays.len()
             + self.objects.len()
             + self.closures.len()
             + self.generators.len()
-            + self.promises.len();
+            + self.promises.len()
+            + self.bigints.len();
 
         // Heap total is an estimate - we don't have a fixed heap size
         let heap_total = heap_used.max(1024 * 1024); // At least 1 MB
@@ -1501,6 +1658,14 @@ impl CodeGenerator {
         builder.symbol("__dx_promise_resolve", builtin_promise_resolve as *const u8);
         builder.symbol("__dx_promise_reject", builtin_promise_reject as *const u8);
         builder.symbol("__dx_promise_get_value", builtin_promise_get_value as *const u8);
+        
+        // BigInt arithmetic built-ins
+        builder.symbol("__dx_bigint_add", builtin_bigint_add as *const u8);
+        builder.symbol("__dx_bigint_sub", builtin_bigint_sub as *const u8);
+        builder.symbol("__dx_bigint_mul", builtin_bigint_mul as *const u8);
+        builder.symbol("__dx_bigint_div", builtin_bigint_div as *const u8);
+        builder.symbol("__dx_bigint_mod", builtin_bigint_mod as *const u8);
+        builder.symbol("__dx_bigint_pow", builtin_bigint_pow as *const u8);
         builder.symbol("__dx_create_async_function", builtin_create_async_function as *const u8);
         builder.symbol("__dx_get_property", builtin_get_property as *const u8);
         builder.symbol("__dx_set_property", builtin_set_property as *const u8);
@@ -1771,6 +1936,18 @@ impl CodeGenerator {
                         let mut heap = heap.lock().unwrap();
                         let id = heap.allocate_string(s.clone());
                         let tagged_id = encode_string_id(id);
+                        builder.ins().f64const(tagged_id)
+                    }
+                    Constant::BigInt(s) => {
+                        // Parse BigInt string and allocate in runtime heap
+                        let heap = get_runtime_heap_lock();
+                        let mut heap = heap.lock().unwrap();
+                        // Parse the BigInt from string representation
+                        let bigint_value = s.parse::<num_bigint::BigInt>().unwrap_or_else(|_| {
+                            num_bigint::BigInt::from(0)
+                        });
+                        let id = heap.allocate_bigint(bigint_value);
+                        let tagged_id = encode_bigint_id(id);
                         builder.ins().f64const(tagged_id)
                     }
                     Constant::Null => builder.ins().f64const(0.0),
