@@ -63,6 +63,12 @@ import {
     DcpTreeDataProvider,
     registerDcpCommands,
 } from './dcp';
+import {
+    registerWwwCommands,
+    registerWwwContextMenus,
+    registerWwwPanel,
+    WwwTreeDataProvider,
+} from './www';
 
 /**
  * Extension context holding all components
@@ -87,6 +93,8 @@ interface ExtensionContext {
     drivenStatusBar?: DrivenStatusBar;
     // DCP components
     dcpTreeDataProvider?: DcpTreeDataProvider;
+    // WWW components
+    wwwTreeDataProvider?: WwwTreeDataProvider;
 }
 
 let extensionContext: ExtensionContext | undefined;

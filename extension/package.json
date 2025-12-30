@@ -327,6 +327,46 @@
         "command": "dx.dcp.showInfo",
         "title": "DX DCP: Show Info",
         "icon": "$(info)"
+      },
+      {
+        "command": "dx.www.newProject",
+        "title": "DX WWW: New Project",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "dx.www.newComponent",
+        "title": "DX WWW: New Component",
+        "icon": "$(symbol-class)"
+      },
+      {
+        "command": "dx.www.newRoute",
+        "title": "DX WWW: New Route",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "dx.www.newApi",
+        "title": "DX WWW: New API Route",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "dx.www.newComponentFromContext",
+        "title": "New Component",
+        "icon": "$(symbol-class)"
+      },
+      {
+        "command": "dx.www.newRouteFromContext",
+        "title": "New Route",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "dx.www.newApiFromContext",
+        "title": "New API Route",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "dx.www.refresh",
+        "title": "DX WWW: Refresh",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -341,6 +381,35 @@
         {
           "command": "dx.generator.generateFromContext",
           "group": "1_modification@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "dx.www.newComponentFromContext",
+          "when": "explorerResourceIsFolder",
+          "group": "dx@1"
+        },
+        {
+          "command": "dx.www.newRouteFromContext",
+          "when": "explorerResourceIsFolder && resourceFilename =~ /^(pages|routes|app)$/",
+          "group": "dx@2"
+        },
+        {
+          "command": "dx.www.newApiFromContext",
+          "when": "explorerResourceIsFolder && resourceFilename =~ /^(api|apis)$/",
+          "group": "dx@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "dx.www.refresh",
+          "when": "view == dx.wwwView",
+          "group": "navigation"
+        },
+        {
+          "command": "dx.www.newProject",
+          "when": "view == dx.wwwView",
+          "group": "navigation"
         }
       ]
     },
@@ -366,6 +435,11 @@
           "id": "dx.dcpView",
           "name": "DCP",
           "icon": "$(plug)"
+        },
+        {
+          "id": "dx.wwwView",
+          "name": "DX WWW",
+          "icon": "$(globe)"
         }
       ]
     },
