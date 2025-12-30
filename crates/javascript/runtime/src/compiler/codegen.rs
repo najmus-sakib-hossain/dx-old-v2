@@ -288,6 +288,106 @@ extern "C" fn builtin_math_floor(value: f64) -> f64 {
     value.floor()
 }
 
+// ============================================================================
+// Dynamic Import Helper Functions
+// ============================================================================
+
+/// Get a pointer to a string in the heap (for dynamic import)
+/// Returns null if the string ID is invalid
+#[no_mangle]
+pub extern "C" fn builtin_get_string_ptr(id: u64) -> *const u8 {
+    let heap = get_runtime_heap_lock();
+    let heap = heap.lock().unwrap();
+    match heap.get_string(id) {
+        Some(s) => s.as_ptr(),
+        None => std::ptr::null(),
+    }
+}
+
+/// Get the length of a string in the heap (for dynamic import)
+/// Returns 0 if the string ID is invalid
+#[no_mangle]
+pub extern "C" fn builtin_get_string_len(id: u64) -> usize {
+    let heap = get_runtime_heap_lock();
+    let heap = heap.lock().unwrap();
+    match heap.get_string(id) {
+        Some(s) => s.len(),
+        None => 0,
+    }
+}
+
+/// Set a property on an object using a string name ID
+/// Used by dynamic import to populate module namespace objects
+#[no_mangle]
+pub extern "C" fn builtin_set_object_property(obj_id: u64, name_id: u64, value: f64) {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    
+    // Get the property name from the string heap
+    let name = match heap.get_string(name_id) {
+        Some(s) => s.clone(),
+        None => return,
+    };
+    
+    // Set the property on the object
+    if let Some(obj) = heap.get_object_mut(obj_id) {
+        obj.insert(name, value);
+    }
+}
+
+/// Resolve a promise with a value (wrapper for dynamic import)
+#[no_mangle]
+pub extern "C" fn builtin_resolve_promise(promise_id: u64, value: f64) {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    if let Some(promise) = heap.get_promise_mut(promise_id) {
+        if promise.state == PromiseState::Pending {
+            promise.state = PromiseState::Fulfilled;
+            promise.value = value;
+        }
+    }
+}
+
+/// Reject a promise with an error (wrapper for dynamic import)
+#[no_mangle]
+pub extern "C" fn builtin_reject_promise(promise_id: u64, error: f64) {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    if let Some(promise) = heap.get_promise_mut(promise_id) {
+        if promise.state == PromiseState::Pending {
+            promise.state = PromiseState::Rejected;
+            promise.value = error;
+        }
+    }
+}
+
+/// Allocate a string in the heap and return its ID (for dynamic import)
+#[no_mangle]
+pub extern "C" fn builtin_allocate_string_raw(ptr: *const u8, len: usize) -> u64 {
+    with_runtime_heap(|heap| {
+        let s = unsafe {
+            let slice = std::slice::from_raw_parts(ptr, len);
+            String::from_utf8_lossy(slice).into_owned()
+        };
+        heap.allocate_string(s)
+    })
+}
+
+/// Create an empty object and return its ID (for dynamic import)
+#[no_mangle]
+pub extern "C" fn builtin_create_object_raw() -> u64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    heap.allocate_object(HashMap::new())
+}
+
+/// Create a promise and return its ID (for dynamic import)
+#[no_mangle]
+pub extern "C" fn builtin_create_promise_raw() -> u64 {
+    let mut heap = get_runtime_heap_lock().lock().unwrap();
+    heap.allocate_promise()
+}
+
+// ============================================================================
+// End Dynamic Import Helper Functions
+// ============================================================================
+
 extern "C" fn builtin_math_ceil(value: f64) -> f64 {
     value.ceil()
 }
@@ -2024,6 +2124,9 @@ impl CodeGenerator {
         builder.symbol("__dx_clear_exception", builtin_clear_exception as *const u8);
         builder.symbol("__dx_call_function", builtin_call_function as *const u8);
         builder.symbol("__dx_get_current_closure", builtin_get_current_closure as *const u8);
+        
+        // Dynamic import built-in
+        builder.symbol("__dx_dynamic_import", crate::compiler::dynamic_import::builtin_dynamic_import as *const u8);
 
         let mut jit_module = JITModule::new(builder);
         let mut ctx = jit_module.make_context();
@@ -2173,6 +2276,7 @@ impl CodeGenerator {
             ("__dx_clear_exception", u32::MAX - 84, 0),
             ("__dx_call_function", u32::MAX - 90, 10), // closure_id, arg_count, arg0-arg7
             ("__dx_get_current_closure", u32::MAX - 91, 0),
+            ("__dx_dynamic_import", u32::MAX - 100, 2), // specifier_id, referrer_id
         ];
 
         for (name, magic_id, arg_count) in builtins {

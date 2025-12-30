@@ -71,7 +71,7 @@ proptest! {
 
         let config = BenchmarkConfig::default();
         let mut results = BenchmarkResults::new(&suite_name, config.clone());
-        
+
         let mut bench_result = BenchmarkResult::new(&bench_name);
         bench_result.timings = (0..timing_count)
             .map(|i| Duration::from_micros((i as u64 + 1) * 100))
@@ -115,7 +115,7 @@ proptest! {
 
             let id = store.save(&results, &config).expect("Should save");
             ids.push(id);
-            
+
             // Small delay to ensure different timestamps
             std::thread::sleep(std::time::Duration::from_millis(10));
         }

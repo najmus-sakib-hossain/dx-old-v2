@@ -1,11 +1,10 @@
-//! Integration tests for DX-Py Runtime
+//! Integration tests for DX-Py runtime
 //!
-//! These tests verify that all crates work together correctly.
+//! This module contains integration tests that verify end-to-end behavior:
+//! - CPython compatibility tests
+//! - Real-world package tests
+//! - Performance benchmarks
 
-pub mod core_tests;
-pub mod simd_tests;
-pub mod collections_tests;
-pub mod gc_tests;
-pub mod jit_tests;
-pub mod async_tests;
-pub mod ffi_tests;
+pub mod cpython_compat_tests;
+pub mod performance_benchmarks;
+pub mod real_world_tests;

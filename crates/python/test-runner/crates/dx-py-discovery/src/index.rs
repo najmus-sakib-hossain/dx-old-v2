@@ -107,7 +107,7 @@ impl TestIndex {
 
         // Write the rest as bincode
         bincode::serialize_into(&mut writer, self).map_err(|e| {
-            DiscoveryError::IoError(std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))
+            DiscoveryError::IoError(std::io::Error::other(e.to_string()))
         })?;
 
         writer.flush()?;

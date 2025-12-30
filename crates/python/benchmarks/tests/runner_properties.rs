@@ -20,7 +20,7 @@ proptest! {
         measurement in 1u32..50
     ) {
         let runner = BenchmarkRunner::new(warmup, measurement, Duration::from_secs(60));
-        
+
         let warmup_count = AtomicU32::new(0);
         let measurement_count = AtomicU32::new(0);
         let warmup_done = std::sync::atomic::AtomicBool::new(false);
@@ -69,7 +69,7 @@ proptest! {
     #[test]
     fn property_measurement_timings_recorded(measurement in 1u32..20) {
         let runner = BenchmarkRunner::new(2, measurement, Duration::from_secs(60));
-        
+
         let result = runner.run_benchmark("test", || {
             // Simple operation
             std::hint::black_box(1 + 1);
@@ -77,10 +77,10 @@ proptest! {
 
         prop_assert_eq!(result.timings.len() as u32, measurement,
             "Should record exactly {} timings", measurement);
-        
+
         // All timings should be non-zero (operation takes some time)
         for timing in &result.timings {
-            prop_assert!(*timing > Duration::ZERO || *timing == Duration::ZERO,
+            prop_assert!(*timing >= Duration::ZERO,
                 "Timing should be valid duration");
         }
     }
@@ -92,7 +92,7 @@ proptest! {
         measurement in 1u32..20
     ) {
         let runner = BenchmarkRunner::new(warmup, measurement, Duration::from_secs(60));
-        
+
         let result = runner.run_benchmark("test", || {
             std::hint::black_box(1 + 1);
         });
@@ -109,7 +109,7 @@ proptest! {
 fn test_timeout_validation() {
     let runner = BenchmarkRunner::new(5, 30, Duration::ZERO);
     let validation = runner.validate();
-    
+
     assert!(!validation.is_valid, "Zero timeout should be invalid");
     assert!(!validation.errors.is_empty(), "Should have error for zero timeout");
 }
@@ -119,12 +119,11 @@ fn test_timeout_validation() {
 fn test_valid_configuration() {
     let runner = BenchmarkRunner::new(5, 30, Duration::from_secs(60));
     let validation = runner.validate();
-    
+
     assert!(validation.is_valid, "Valid config should pass validation");
     assert!(validation.errors.is_empty(), "Should have no errors");
     assert!(validation.warnings.is_empty(), "Should have no warnings for valid config");
 }
-
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -139,7 +138,7 @@ proptest! {
         measurement in 1u32..20
     ) {
         let runner = BenchmarkRunner::new(warmup, measurement, Duration::from_secs(60));
-        
+
         let call_sequence = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let seq_clone = call_sequence.clone();
         let call_count = AtomicU32::new(0);
@@ -151,14 +150,14 @@ proptest! {
         });
 
         let sequence = call_sequence.lock().unwrap();
-        
+
         // Verify warmup comes first
         let warmup_indices: Vec<usize> = sequence.iter()
             .enumerate()
             .filter(|(_, &is_warmup)| is_warmup)
             .map(|(i, _)| i)
             .collect();
-        
+
         let measurement_indices: Vec<usize> = sequence.iter()
             .enumerate()
             .filter(|(_, &is_warmup)| !is_warmup)
@@ -169,7 +168,7 @@ proptest! {
         if !warmup_indices.is_empty() && !measurement_indices.is_empty() {
             let max_warmup = *warmup_indices.iter().max().unwrap();
             let min_measurement = *measurement_indices.iter().min().unwrap();
-            
+
             prop_assert!(max_warmup < min_measurement,
                 "All warmup iterations should complete before measurement starts. Max warmup idx: {}, min measurement idx: {}",
                 max_warmup, min_measurement);
@@ -187,7 +186,7 @@ proptest! {
     #[test]
     fn property_warmup_timings_excluded(warmup in 1u32..10, measurement in 1u32..20) {
         let runner = BenchmarkRunner::new(warmup, measurement, Duration::from_secs(60));
-        
+
         let result = runner.run_benchmark("test", || {
             // Simulate some work
             std::thread::sleep(Duration::from_micros(10));
@@ -202,7 +201,7 @@ proptest! {
     #[test]
     fn property_zero_warmup_still_works(measurement in 1u32..20) {
         let runner = BenchmarkRunner::new(0, measurement, Duration::from_secs(60));
-        
+
         let result = runner.run_benchmark("test", || {
             std::hint::black_box(1 + 1);
         });
@@ -212,7 +211,6 @@ proptest! {
             "Should have exactly {} measurement timings", measurement);
     }
 }
-
 
 use dx_py_benchmarks::suites::BenchmarkSpec;
 
@@ -230,7 +228,7 @@ proptest! {
     ) {
         // Generate a benchmark spec
         let code = format!("x = sum(range({}))", seed % 1000);
-        
+
         let spec = BenchmarkSpec {
             name: format!("test_benchmark_{}", seed),
             cpython_code: code.clone(),
@@ -284,6 +282,8 @@ fn test_benchmark_spec_equivalence_by_design() {
         teardown_code: None,
     };
 
-    assert_eq!(spec.cpython_code, spec.dxpy_code,
-        "Benchmark should use identical code for fair comparison");
+    assert_eq!(
+        spec.cpython_code, spec.dxpy_code,
+        "Benchmark should use identical code for fair comparison"
+    );
 }

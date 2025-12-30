@@ -29,9 +29,7 @@ fn create_test_results(suite: &str, bench_names: &[&str]) -> BenchmarkResults {
 
     for name in bench_names {
         let mut bench = BenchmarkResult::new(*name);
-        bench.timings = (0..30)
-            .map(|i| Duration::from_micros((i as u64 + 1) * 100))
-            .collect();
+        bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
         bench.warmup_completed = true;
         results.add_result(bench);
     }
@@ -127,7 +125,7 @@ proptest! {
 #[test]
 fn test_available_suites() {
     let suites = BenchmarkFramework::available_suites();
-    
+
     assert!(suites.contains(&"runtime"), "Should include runtime suite");
     assert!(suites.contains(&"package"), "Should include package suite");
     assert!(suites.contains(&"test_runner"), "Should include test_runner suite");
@@ -192,11 +190,10 @@ fn test_unknown_suite_error() {
     let mut framework = BenchmarkFramework::new(config);
 
     let result = framework.run_suite("nonexistent_suite");
-    
+
     assert!(result.is_err(), "Should return error for unknown suite");
     let err = result.unwrap_err();
-    assert!(err.to_string().contains("Unknown suite"), 
-        "Error should mention unknown suite");
+    assert!(err.to_string().contains("Unknown suite"), "Error should mention unknown suite");
 }
 
 proptest! {
@@ -209,7 +206,7 @@ proptest! {
     ) {
         let temp_dir = TempDir::new().unwrap();
         let mut config = create_test_config(&temp_dir);
-        
+
         config.output_format = match format_choice {
             0 => OutputFormat::Markdown,
             1 => OutputFormat::Json,

@@ -16,6 +16,7 @@ dashmap.workspace = true
 thiserror.workspace = true
 regex.workspace = true
 once_cell.workspace = true
+libloading = "0.8"
 
 [dev-dependencies]
 proptest.workspace = true

@@ -59,6 +59,7 @@ pub struct TranslationState {
     /// Local variable slots (Cranelift Variables)
     locals: Vec<Variable>,
     /// Current basic block
+    #[allow(dead_code)]
     current_block: Block,
     /// Block map for jump targets (bytecode offset -> Block)
     block_map: std::collections::HashMap<usize, Block>,
@@ -110,15 +111,8 @@ impl TranslationState {
     }
 
     /// Get or create a block for a bytecode offset
-    pub fn get_or_create_block(
-        &mut self,
-        offset: usize,
-        builder: &mut FunctionBuilder,
-    ) -> Block {
-        *self
-            .block_map
-            .entry(offset)
-            .or_insert_with(|| builder.create_block())
+    pub fn get_or_create_block(&mut self, offset: usize, builder: &mut FunctionBuilder) -> Block {
+        *self.block_map.entry(offset).or_insert_with(|| builder.create_block())
     }
 }
 
@@ -131,6 +125,7 @@ pub struct BaselineCompiler {
     /// Compiled function cache
     cache: DashMap<FunctionId, Arc<CompiledCode>>,
     /// Maximum code size (default 1MB)
+    #[allow(dead_code)]
     max_code_size: usize,
 }
 
@@ -139,12 +134,12 @@ impl BaselineCompiler {
     pub fn new() -> Result<Self, JitError> {
         // Configure Cranelift for the host architecture
         let mut flag_builder = settings::builder();
-        flag_builder.set("opt_level", "speed").map_err(|e| {
-            JitError::CraneliftError(format!("Failed to set opt_level: {}", e))
-        })?;
-        flag_builder.set("is_pic", "false").map_err(|e| {
-            JitError::CraneliftError(format!("Failed to set is_pic: {}", e))
-        })?;
+        flag_builder
+            .set("opt_level", "speed")
+            .map_err(|e| JitError::CraneliftError(format!("Failed to set opt_level: {}", e)))?;
+        flag_builder
+            .set("is_pic", "false")
+            .map_err(|e| JitError::CraneliftError(format!("Failed to set is_pic: {}", e)))?;
 
         let isa_builder = cranelift_native::builder().map_err(|e| {
             JitError::CraneliftError(format!("Failed to create ISA builder: {}", e))
@@ -152,9 +147,7 @@ impl BaselineCompiler {
 
         let isa = isa_builder
             .finish(settings::Flags::new(flag_builder))
-            .map_err(|e| {
-                JitError::CraneliftError(format!("Failed to create ISA: {}", e))
-            })?;
+            .map_err(|e| JitError::CraneliftError(format!("Failed to create ISA: {}", e)))?;
 
         // Create JIT module
         let builder = JITBuilder::with_isa(isa, cranelift_module::default_libcall_names());
@@ -219,12 +212,10 @@ impl BaselineCompiler {
         }
 
         // Compile the function
-        self.module
-            .define_function(clif_func_id, &mut ctx)
-            .map_err(|e| {
-                self.module.clear_context(&mut ctx);
-                JitError::CompilationFailed(e.to_string())
-            })?;
+        self.module.define_function(clif_func_id, &mut ctx).map_err(|e| {
+            self.module.clear_context(&mut ctx);
+            JitError::CompilationFailed(e.to_string())
+        })?;
 
         self.module.clear_context(&mut ctx);
 
@@ -288,12 +279,11 @@ impl BaselineCompiler {
 
         while offset < bytecode.len() {
             let opcode_byte = bytecode[offset];
-            let opcode = DpbOpcode::from_u8(opcode_byte).ok_or_else(|| {
-                JitError::InvalidBytecode {
+            let opcode =
+                DpbOpcode::from_u8(opcode_byte).ok_or_else(|| JitError::InvalidBytecode {
                     offset,
                     message: format!("Invalid opcode: 0x{:02X}", opcode_byte),
-                }
-            })?;
+                })?;
 
             let arg_size = opcode.arg_size();
             let arg = if arg_size > 0 && offset + 1 + arg_size <= bytecode.len() {
@@ -540,11 +530,8 @@ impl BaselineCompiler {
                 if let Some(a) = state.pop() {
                     // Boolean not: compare with 0, return 1 if equal, 0 otherwise
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let is_zero = builder.ins().icmp(
-                        cranelift_codegen::ir::condcodes::IntCC::Equal,
-                        a,
-                        zero,
-                    );
+                    let is_zero =
+                        builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::Equal, a, zero);
                     let result = builder.ins().uextend(types::I64, is_zero);
                     state.push(result);
                 }
@@ -637,9 +624,7 @@ impl BaselineCompiler {
 
             // ===== Return =====
             DpbOpcode::Return => {
-                let ret_val = state.pop().unwrap_or_else(|| {
-                    builder.ins().iconst(types::I64, 0)
-                });
+                let ret_val = state.pop().unwrap_or_else(|| builder.ins().iconst(types::I64, 0));
                 builder.ins().return_(&[ret_val]);
                 // After return, create a new block for any following code
                 // (which would be dead code, but we need it for the builder)
@@ -672,7 +657,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_true = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::NotEqual,
@@ -691,7 +676,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_false = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::Equal,
@@ -710,7 +695,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_true = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::NotEqual,
@@ -731,7 +716,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_false = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::Equal,
@@ -752,7 +737,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_true = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::NotEqual,
@@ -771,7 +756,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_false = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::Equal,
@@ -790,7 +775,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_none = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::Equal,
@@ -809,7 +794,7 @@ impl BaselineCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
                     let is_not_none = builder.ins().icmp(
                         cranelift_codegen::ir::condcodes::IntCC::NotEqual,
@@ -883,11 +868,8 @@ impl BaselineCompiler {
 
             DpbOpcode::CompareEq => {
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        cranelift_codegen::ir::condcodes::IntCC::Equal,
-                        a,
-                        b,
-                    );
+                    let cmp =
+                        builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::Equal, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -895,11 +877,8 @@ impl BaselineCompiler {
 
             DpbOpcode::CompareNe => {
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        cranelift_codegen::ir::condcodes::IntCC::NotEqual,
-                        a,
-                        b,
-                    );
+                    let cmp =
+                        builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::NotEqual, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -932,11 +911,8 @@ impl BaselineCompiler {
             DpbOpcode::CompareIs => {
                 // Identity comparison (pointer equality)
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        cranelift_codegen::ir::condcodes::IntCC::Equal,
-                        a,
-                        b,
-                    );
+                    let cmp =
+                        builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::Equal, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -945,11 +921,8 @@ impl BaselineCompiler {
             DpbOpcode::CompareIsNot => {
                 // Identity comparison (pointer inequality)
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        cranelift_codegen::ir::condcodes::IntCC::NotEqual,
-                        a,
-                        b,
-                    );
+                    let cmp =
+                        builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::NotEqual, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -983,7 +956,7 @@ impl BaselineCompiler {
                 // Stack: [callable, arg0, arg1, ..., argN] -> [result]
                 // arg = number of arguments
                 let nargs = arg as usize;
-                
+
                 // Pop arguments in reverse order
                 let mut args = Vec::with_capacity(nargs);
                 for _ in 0..nargs {
@@ -992,7 +965,7 @@ impl BaselineCompiler {
                     }
                 }
                 args.reverse();
-                
+
                 // Pop the callable
                 if let Some(_callable) = state.pop() {
                     // In production, we'd:
@@ -1010,10 +983,10 @@ impl BaselineCompiler {
                 // Stack: [callable, arg0, ..., argN, kwnames_tuple] -> [result]
                 // arg = total number of arguments (positional + keyword)
                 let nargs = arg as usize;
-                
+
                 // Pop kwnames tuple (contains keyword argument names)
                 let _kwnames = state.pop();
-                
+
                 // Pop all arguments
                 let mut args = Vec::with_capacity(nargs);
                 for _ in 0..nargs {
@@ -1022,7 +995,7 @@ impl BaselineCompiler {
                     }
                 }
                 args.reverse();
-                
+
                 // Pop the callable
                 if let Some(_callable) = state.pop() {
                     // In production, we'd handle keyword arguments
@@ -1037,7 +1010,7 @@ impl BaselineCompiler {
                 // arg indicates which are present (flags)
                 let _kwargs = if arg & 1 != 0 { state.pop() } else { None };
                 let _args = state.pop();
-                
+
                 if let Some(_callable) = state.pop() {
                     // In production, we'd unpack args/kwargs and call
                     let result = builder.ins().iconst(types::I64, 0);
@@ -1063,7 +1036,7 @@ impl BaselineCompiler {
                 // Stack: [method, self, arg0, ..., argN] -> [result]
                 // arg = number of arguments (not including self)
                 let nargs = arg as usize;
-                
+
                 // Pop arguments
                 let mut args = Vec::with_capacity(nargs);
                 for _ in 0..nargs {
@@ -1072,11 +1045,11 @@ impl BaselineCompiler {
                     }
                 }
                 args.reverse();
-                
+
                 // Pop self and method
                 let _self_val = state.pop();
                 let _method = state.pop();
-                
+
                 // In production, we'd call the method with self and args
                 let result = builder.ins().iconst(types::I64, 0);
                 state.push(result);
@@ -1088,7 +1061,7 @@ impl BaselineCompiler {
                 // arg = flags indicating defaults, annotations, etc.
                 let _qualname = state.pop();
                 let _code_obj = state.pop();
-                
+
                 // Handle optional components based on flags
                 if arg & 0x08 != 0 {
                     // Has closure (free vars)
@@ -1106,7 +1079,7 @@ impl BaselineCompiler {
                     // Has positional defaults
                     let _defaults = state.pop();
                 }
-                
+
                 // In production, we'd create a function object
                 let func = builder.ins().iconst(types::I64, 0);
                 state.push(func);
@@ -1118,7 +1091,7 @@ impl BaselineCompiler {
                 let _qualname = state.pop();
                 let _code_obj = state.pop();
                 let _closure = state.pop();
-                
+
                 // In production, we'd create a closure object
                 let closure = builder.ins().iconst(types::I64, 0);
                 state.push(closure);
@@ -1209,8 +1182,10 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0,                       // LOAD_CONST 0
+                DpbOpcode::Return as u8, // RETURN
             ],
             constants: vec![Constant::Int(42)],
             names: vec![],
@@ -1235,12 +1210,16 @@ mod tests {
             stacksize: 4,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (1)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (2)
-                DpbOpcode::DupTop as u8,           // DUP_TOP
-                DpbOpcode::PopTop as u8,           // POP_TOP
-                DpbOpcode::Swap as u8,             // SWAP
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (1)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                       // LOAD_CONST 1 (2)
+                DpbOpcode::DupTop as u8, // DUP_TOP
+                DpbOpcode::PopTop as u8, // POP_TOP
+                DpbOpcode::Swap as u8,   // SWAP
+                DpbOpcode::Return as u8, // RETURN
             ],
             constants: vec![Constant::Int(1), Constant::Int(2)],
             names: vec![],
@@ -1264,10 +1243,16 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,   // LOAD_CONST 0 (42)
-                DpbOpcode::StoreFast as u8, 0, 0,  // STORE_FAST 0
-                DpbOpcode::LoadFast as u8, 0, 0,   // LOAD_FAST 0
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (42)
+                DpbOpcode::StoreFast as u8,
+                0,
+                0, // STORE_FAST 0
+                DpbOpcode::LoadFast as u8,
+                0,
+                0,                       // LOAD_FAST 0
+                DpbOpcode::Return as u8, // RETURN
             ],
             constants: vec![Constant::Int(42)],
             names: vec![],
@@ -1292,10 +1277,14 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (3)
-                DpbOpcode::BinaryAdd as u8,        // BINARY_ADD
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (10)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                          // LOAD_CONST 1 (3)
+                DpbOpcode::BinaryAdd as u8, // BINARY_ADD
+                DpbOpcode::Return as u8,    // RETURN
             ],
             constants: vec![Constant::Int(10), Constant::Int(3)],
             names: vec![],
@@ -1320,12 +1309,18 @@ mod tests {
             stacksize: 3,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (3)
-                DpbOpcode::BinarySub as u8,        // BINARY_SUB -> 7
-                DpbOpcode::LoadConst as u8, 2, 0,  // LOAD_CONST 2 (2)
-                DpbOpcode::BinaryMul as u8,        // BINARY_MUL -> 14
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (10)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                          // LOAD_CONST 1 (3)
+                DpbOpcode::BinarySub as u8, // BINARY_SUB -> 7
+                DpbOpcode::LoadConst as u8,
+                2,
+                0,                          // LOAD_CONST 2 (2)
+                DpbOpcode::BinaryMul as u8, // BINARY_MUL -> 14
+                DpbOpcode::Return as u8,    // RETURN
             ],
             constants: vec![Constant::Int(10), Constant::Int(3), Constant::Int(2)],
             names: vec![],
@@ -1349,9 +1344,11 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (5)
-                DpbOpcode::UnaryNeg as u8,         // UNARY_NEG -> -5
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0,                         // LOAD_CONST 0 (5)
+                DpbOpcode::UnaryNeg as u8, // UNARY_NEG -> -5
+                DpbOpcode::Return as u8,   // RETURN
             ],
             constants: vec![Constant::Int(5)],
             names: vec![],
@@ -1375,10 +1372,14 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (10 = 0b1010)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (12 = 0b1100)
-                DpbOpcode::BinaryAnd as u8,        // BINARY_AND -> 8
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (10 = 0b1010)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                          // LOAD_CONST 1 (12 = 0b1100)
+                DpbOpcode::BinaryAnd as u8, // BINARY_AND -> 8
+                DpbOpcode::Return as u8,    // RETURN
             ],
             constants: vec![Constant::Int(10), Constant::Int(12)],
             names: vec![],
@@ -1445,13 +1446,13 @@ mod tests {
     #[test]
     fn test_translation_state_stack_ops() {
         use cranelift_codegen::ir::Block;
-        
+
         let block = Block::from_u32(0);
-        let mut state = TranslationState::new(block, 2);
+        let state = TranslationState::new(block, 2);
 
         // Test push/pop
         assert_eq!(state.stack_depth(), 0);
-        
+
         // Simulate pushing values (we can't create real Values without a builder)
         // but we can test the state logic
     }
@@ -1525,10 +1526,14 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (5)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (10)
-                DpbOpcode::CompareLt as u8,        // COMPARE_LT -> True
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (5)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                          // LOAD_CONST 1 (10)
+                DpbOpcode::CompareLt as u8, // COMPARE_LT -> True
+                DpbOpcode::Return as u8,    // RETURN
             ],
             constants: vec![Constant::Int(5), Constant::Int(10)],
             names: vec![],
@@ -1553,10 +1558,14 @@ mod tests {
             stacksize: 2,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (5)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (10)
-                DpbOpcode::CompareLt as u8,        // COMPARE_LT -> True (1)
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (5)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0,                          // LOAD_CONST 1 (10)
+                DpbOpcode::CompareLt as u8, // COMPARE_LT -> True (1)
+                DpbOpcode::Return as u8,    // RETURN
             ],
             constants: vec![Constant::Int(5), Constant::Int(10)],
             names: vec![],
@@ -1605,11 +1614,19 @@ mod tests {
             stacksize: 4,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,  // LOAD_CONST 0 (func placeholder)
-                DpbOpcode::LoadConst as u8, 1, 0,  // LOAD_CONST 1 (arg1 = 10)
-                DpbOpcode::LoadConst as u8, 2, 0,  // LOAD_CONST 2 (arg2 = 20)
-                DpbOpcode::Call as u8, 2, 0,       // CALL 2
-                DpbOpcode::Return as u8,           // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (func placeholder)
+                DpbOpcode::LoadConst as u8,
+                1,
+                0, // LOAD_CONST 1 (arg1 = 10)
+                DpbOpcode::LoadConst as u8,
+                2,
+                0, // LOAD_CONST 2 (arg2 = 20)
+                DpbOpcode::Call as u8,
+                2,
+                0,                       // CALL 2
+                DpbOpcode::Return as u8, // RETURN
             ],
             constants: vec![Constant::Int(0), Constant::Int(10), Constant::Int(20)],
             names: vec![],
@@ -1634,11 +1651,19 @@ mod tests {
             stacksize: 4,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,     // LOAD_CONST 0 (obj placeholder)
-                DpbOpcode::LoadMethod as u8, 0, 0,   // LOAD_METHOD "method"
-                DpbOpcode::LoadConst as u8, 1, 0,    // LOAD_CONST 1 (arg = 42)
-                DpbOpcode::CallMethod as u8, 1, 0,   // CALL_METHOD 1
-                DpbOpcode::Return as u8,             // RETURN
+                DpbOpcode::LoadConst as u8,
+                0,
+                0, // LOAD_CONST 0 (obj placeholder)
+                DpbOpcode::LoadMethod as u8,
+                0,
+                0, // LOAD_METHOD "method"
+                DpbOpcode::LoadConst as u8,
+                1,
+                0, // LOAD_CONST 1 (arg = 42)
+                DpbOpcode::CallMethod as u8,
+                1,
+                0,                       // CALL_METHOD 1
+                DpbOpcode::Return as u8, // RETURN
             ],
             constants: vec![Constant::Int(0), Constant::Int(42)],
             names: vec!["method".to_string()],

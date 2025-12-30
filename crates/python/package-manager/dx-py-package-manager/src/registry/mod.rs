@@ -102,7 +102,7 @@ impl PyPiClient {
         let client = reqwest::blocking::Client::builder()
             .user_agent("dx-py-package-manager/0.1.0")
             .build()
-            .expect("Failed to create HTTP client");
+            .unwrap_or_else(|_| reqwest::blocking::Client::new());
 
         Self {
             client,
@@ -336,9 +336,7 @@ impl DependencySpec {
 
         // Check for version constraint (only if no URL/path)
         let (name, version_constraint) = if url.is_none() && path.is_none() {
-            if let Some(idx) = name_and_version
-                .find(|c: char| c == '>' || c == '<' || c == '=' || c == '!' || c == '~')
-            {
+            if let Some(idx) = name_and_version.find(['>', '<', '=', '!', '~']) {
                 (
                     name_and_version[..idx].trim().to_string(),
                     Some(name_and_version[idx..].trim().to_string()),
@@ -418,7 +416,7 @@ impl AsyncPyPiClient {
             .connect_timeout(std::time::Duration::from_secs(30))
             .pool_max_idle_per_host(10)
             .build()
-            .expect("Failed to create HTTP client");
+            .unwrap_or_else(|_| reqwest::Client::new());
 
         Self {
             client,

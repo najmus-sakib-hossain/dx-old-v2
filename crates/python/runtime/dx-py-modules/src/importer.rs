@@ -420,34 +420,34 @@ impl ImportSystem {
     }
 
     /// Execute a source module
-    /// 
+    ///
     /// This reads the source file and sets up module attributes.
     /// In a full implementation, this would also compile and execute the bytecode.
     fn exec_source_module(&self, module: &PyModule, path: &Path) -> ImportResult<()> {
         // Read the source file
         let source = std::fs::read_to_string(path)?;
-        
+
         // Set __file__ attribute (may already be set, but ensure it's correct)
         module.set_attr("__file__", ModuleValue::Str(path.to_string_lossy().to_string()));
-        
+
         // Set __cached__ attribute (path to .pyc file)
         let cached_path = self.get_cached_path(path);
         if let Some(cached) = cached_path {
             module.set_attr("__cached__", ModuleValue::Str(cached.to_string_lossy().to_string()));
         }
-        
+
         // Set __doc__ if there's a module docstring
         if let Some(doc) = Self::extract_docstring(&source) {
             module.set_attr("__doc__", ModuleValue::Str(doc));
         } else {
             module.set_attr("__doc__", ModuleValue::None);
         }
-        
+
         // Extract and set __all__ if defined in source
         if let Some(all_list) = Self::extract_all(&source) {
             module.set_attr("__all__", ModuleValue::List(all_list));
         }
-        
+
         // In a full implementation, we would:
         // 1. Parse the source to AST
         // 2. Compile AST to bytecode
@@ -456,38 +456,38 @@ impl ImportSystem {
         //
         // For now, we extract simple definitions from source
         Self::extract_definitions(&source, module);
-        
+
         Ok(())
     }
-    
+
     /// Get the cached bytecode path for a source file
     fn get_cached_path(&self, source_path: &Path) -> Option<PathBuf> {
         let parent = source_path.parent()?;
         let stem = source_path.file_stem()?.to_string_lossy();
-        
+
         // Python 3 style: __pycache__/module.cpython-312.pyc
         let pycache = parent.join("__pycache__");
         Some(pycache.join(format!("{}.cpython-312.pyc", stem)))
     }
-    
+
     /// Extract module docstring from source
     fn extract_docstring(source: &str) -> Option<String> {
         let trimmed = source.trim_start();
-        
+
         // Check for triple-quoted string at start
-        if trimmed.starts_with("\"\"\"") {
-            if let Some(end) = trimmed[3..].find("\"\"\"") {
-                return Some(trimmed[3..3+end].trim().to_string());
+        if let Some(rest) = trimmed.strip_prefix("\"\"\"") {
+            if let Some(end) = rest.find("\"\"\"") {
+                return Some(rest[..end].trim().to_string());
             }
-        } else if trimmed.starts_with("'''") {
-            if let Some(end) = trimmed[3..].find("'''") {
-                return Some(trimmed[3..3+end].trim().to_string());
+        } else if let Some(rest) = trimmed.strip_prefix("'''") {
+            if let Some(end) = rest.find("'''") {
+                return Some(rest[..end].trim().to_string());
             }
         }
-        
+
         None
     }
-    
+
     /// Extract __all__ list from source
     fn extract_all(source: &str) -> Option<Vec<String>> {
         for line in source.lines() {
@@ -497,14 +497,15 @@ impl ImportSystem {
                 if let Some(eq_pos) = trimmed.find('=') {
                     let value = trimmed[eq_pos + 1..].trim();
                     if value.starts_with('[') && value.ends_with(']') {
-                        let inner = &value[1..value.len()-1];
+                        let inner = &value[1..value.len() - 1];
                         let names: Vec<String> = inner
                             .split(',')
                             .filter_map(|s| {
                                 let s = s.trim();
-                                if (s.starts_with('\'') && s.ends_with('\'')) ||
-                                   (s.starts_with('"') && s.ends_with('"')) {
-                                    Some(s[1..s.len()-1].to_string())
+                                if (s.starts_with('\'') && s.ends_with('\''))
+                                    || (s.starts_with('"') && s.ends_with('"'))
+                                {
+                                    Some(s[1..s.len() - 1].to_string())
                                 } else {
                                     None
                                 }
@@ -519,12 +520,12 @@ impl ImportSystem {
         }
         None
     }
-    
+
     /// Extract simple definitions from source (functions, classes, constants)
     fn extract_definitions(source: &str, module: &PyModule) {
         for line in source.lines() {
             let trimmed = line.trim();
-            
+
             // Function definition at module level (no leading whitespace)
             if line.starts_with("def ") {
                 if let Some(name) = trimmed.strip_prefix("def ") {
@@ -550,12 +551,14 @@ impl ImportSystem {
                 if let Some(eq_pos) = line.find('=') {
                     // Skip augmented assignments and comparisons
                     let before_eq = &line[..eq_pos];
-                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^']) {
+                    if !before_eq.ends_with(['!', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^'])
+                    {
                         let name = before_eq.trim();
                         // Only simple identifiers
-                        if !name.is_empty() && 
-                           name.chars().all(|c| c.is_alphanumeric() || c == '_') &&
-                           !name.starts_with(char::is_numeric) {
+                        if !name.is_empty()
+                            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+                            && !name.starts_with(char::is_numeric)
+                        {
                             let value = line[eq_pos + 1..].trim();
                             // Try to parse simple values
                             if let Some(v) = Self::parse_simple_value(value) {
@@ -570,16 +573,16 @@ impl ImportSystem {
             }
         }
     }
-    
+
     /// Parse simple Python values
     fn parse_simple_value(value: &str) -> Option<ModuleValue> {
         let value = value.trim();
-        
+
         // None
         if value == "None" {
             return Some(ModuleValue::None);
         }
-        
+
         // Boolean
         if value == "True" {
             return Some(ModuleValue::Bool(true));
@@ -587,29 +590,31 @@ impl ImportSystem {
         if value == "False" {
             return Some(ModuleValue::Bool(false));
         }
-        
+
         // Integer
         if let Ok(i) = value.parse::<i64>() {
             return Some(ModuleValue::Int(i));
         }
-        
+
         // Float
         if let Ok(f) = value.parse::<f64>() {
             return Some(ModuleValue::Float(f));
         }
-        
+
         // String (single or double quoted)
-        if (value.starts_with('\'') && value.ends_with('\'')) ||
-           (value.starts_with('"') && value.ends_with('"')) {
-            return Some(ModuleValue::Str(value[1..value.len()-1].to_string()));
+        if (value.starts_with('\'') && value.ends_with('\''))
+            || (value.starts_with('"') && value.ends_with('"'))
+        {
+            return Some(ModuleValue::Str(value[1..value.len() - 1].to_string()));
         }
-        
+
         // Triple-quoted string
-        if (value.starts_with("'''") && value.ends_with("'''")) ||
-           (value.starts_with("\"\"\"") && value.ends_with("\"\"\"")) {
-            return Some(ModuleValue::Str(value[3..value.len()-3].to_string()));
+        if (value.starts_with("'''") && value.ends_with("'''"))
+            || (value.starts_with("\"\"\"") && value.ends_with("\"\"\""))
+        {
+            return Some(ModuleValue::Str(value[3..value.len() - 3].to_string()));
         }
-        
+
         None
     }
 

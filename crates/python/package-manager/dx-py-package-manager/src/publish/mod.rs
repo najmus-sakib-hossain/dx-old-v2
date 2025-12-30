@@ -42,7 +42,7 @@ impl PublishClient {
         let client = Client::builder()
             .user_agent(format!("dx-py/{}", env!("CARGO_PKG_VERSION")))
             .build()
-            .expect("Failed to create HTTP client");
+            .unwrap_or_else(|_| Client::new());
 
         Self {
             client,

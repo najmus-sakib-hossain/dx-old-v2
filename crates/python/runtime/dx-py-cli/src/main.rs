@@ -1,14 +1,14 @@
 //! DX-Py CLI - Command-line interface for the DX-Py runtime
 
 mod bench;
+mod repl;
 
 use clap::{Parser, Subcommand};
+use dx_py_compiler::SourceCompiler;
 use dx_py_core::pylist::PyValue;
 use dx_py_interpreter::VirtualMachine;
-use dx_py_compiler::SourceCompiler;
-use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
 use std::fs;
+use std::path::PathBuf;
 
 /// DX-Py: A revolutionary Python runtime
 #[derive(Parser)]
@@ -138,7 +138,8 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
 
             // Compile to bytecode
             let mut compiler = SourceCompiler::new(input.clone());
-            compiler.compile_to_dpb_file(&source, &output)
+            compiler
+                .compile_to_dpb_file(&source, &output)
                 .map_err(|e| format!("Compilation failed: {}", e))?;
 
             println!("Compiled {} -> {}", input.display(), output.display());
@@ -160,7 +161,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
             println!("  Constants: {}", header.constants_count);
             println!("  Names: {}", header.names_count);
             println!();
-            
+
             println!("Constants:");
             for i in 0..header.constants_count {
                 if let Some(c) = module.get_constant(i) {
@@ -168,7 +169,7 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 }
             }
             println!();
-            
+
             println!("Names:");
             for i in 0..header.names_count {
                 if let Some(n) = module.get_name(i) {
@@ -176,10 +177,10 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
                 }
             }
             println!();
-            
+
             println!("Bytecode ({} bytes):", module.code().len());
             disassemble_bytecode(module.code());
-            
+
             Ok(())
         }
         Commands::Info => {
@@ -229,18 +230,18 @@ fn handle_subcommand(cmd: Commands, verbose: bool) -> Result<(), Box<dyn std::er
 /// Disassemble bytecode to human-readable format
 fn disassemble_bytecode(code: &[u8]) {
     use dx_py_bytecode::DpbOpcode;
-    
+
     let mut i = 0;
     while i < code.len() {
         let opcode_byte = code[i];
         let opcode = DpbOpcode::from_u8(opcode_byte);
-        
+
         print!("  {:4}: ", i);
-        
+
         if let Some(op) = opcode {
             let arg_size = op.arg_size();
             print!("{:20}", format!("{:?}", op));
-            
+
             if arg_size > 0 && i + arg_size < code.len() {
                 let arg = match arg_size {
                     1 => code[i + 1] as u32,
@@ -299,7 +300,8 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
             }
 
             let mut compiler = SourceCompiler::new(file.clone());
-            let code = compiler.compile_module_source(&source)
+            let code = compiler
+                .compile_module_source(&source)
                 .map_err(|e| format!("Compilation failed: {}", e))?;
 
             if verbose {
@@ -344,65 +346,8 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
 }
 
 fn run_repl(verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
-    println!("DX-Py {} (Interactive Mode)", env!("CARGO_PKG_VERSION"));
-    println!("Type 'exit()' or Ctrl+D to quit, 'help()' for help");
-    println!();
-
-    let vm = VirtualMachine::new();
-    let stdin = io::stdin();
-    let mut stdout = io::stdout();
-
-    loop {
-        print!(">>> ");
-        stdout.flush()?;
-
-        let mut line = String::new();
-        match stdin.lock().read_line(&mut line) {
-            Ok(0) => {
-                // EOF
-                println!();
-                break;
-            }
-            Ok(_) => {
-                let line = line.trim();
-
-                if line.is_empty() {
-                    continue;
-                }
-
-                // Handle special commands
-                match line {
-                    "exit()" | "quit()" => break,
-                    "help()" => {
-                        print_help();
-                        continue;
-                    }
-                    _ => {}
-                }
-
-                if verbose {
-                    println!("[eval] {}", line);
-                }
-
-                match vm.eval_expr(line) {
-                    Ok(result) => {
-                        if !matches!(result, PyValue::None) {
-                            println!("{}", format_value(&result));
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!("{}", e);
-                    }
-                }
-            }
-            Err(e) => {
-                eprintln!("Error reading input: {}", e);
-                break;
-            }
-        }
-    }
-
-    Ok(())
+    let mut repl = repl::Repl::new().with_verbose(verbose);
+    repl.run()
 }
 
 fn print_info() {
@@ -465,6 +410,7 @@ fn print_info() {
     println!("  --debug / -d      Enable debug mode");
 }
 
+#[allow(dead_code)]
 fn print_help() {
     println!("DX-Py Interactive Help");
     println!("=====================");
@@ -516,5 +462,10 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Exception(e) => {
             format!("{}: {}", e.exc_type, e.message)
         }
+        PyValue::Type(t) => format!("<class '{}'>", t.name),
+        PyValue::Instance(i) => format!("<{} instance>", i.class.name),
+        PyValue::BoundMethod(_) => "<bound method>".to_string(),
+        PyValue::Generator(_) => "<generator object>".to_string(),
+        PyValue::Coroutine(_) => "<coroutine object>".to_string(),
     }
 }

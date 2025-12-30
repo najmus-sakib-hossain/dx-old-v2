@@ -83,7 +83,7 @@ pub fn run(dev: bool, extras: &[String], verbose: bool) -> Result<()> {
             println!("  Layout cache hit!");
         }
 
-        match layout_cache.install_cached(&project_hash, &site_packages.parent().unwrap()) {
+        match layout_cache.install_cached(&project_hash, site_packages.parent().unwrap()) {
             Ok(result) => {
                 let install_time = install_start.elapsed();
                 println!("\n✓ Installed {} packages from cache", package_count);

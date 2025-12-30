@@ -156,22 +156,22 @@ impl DpmCompiler {
 
         // Write header bytes manually to ensure correct layout
         // Fields before content_hash: 56 bytes total
-        output.extend_from_slice(&header.magic);                              // 4 bytes
-        output.extend_from_slice(&header.version.to_le_bytes());              // 4 bytes
-        output.extend_from_slice(&header.flags.bits().to_le_bytes());         // 4 bytes
-        output.extend_from_slice(&header._reserved.to_le_bytes());            // 4 bytes
-        output.extend_from_slice(&header.imports_offset.to_le_bytes());       // 4 bytes
-        output.extend_from_slice(&header.exports_offset.to_le_bytes());       // 4 bytes
-        output.extend_from_slice(&header.functions_offset.to_le_bytes());     // 4 bytes
-        output.extend_from_slice(&header.classes_offset.to_le_bytes());       // 4 bytes
-        output.extend_from_slice(&header.constants_offset.to_le_bytes());     // 4 bytes
+        output.extend_from_slice(&header.magic); // 4 bytes
+        output.extend_from_slice(&header.version.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.flags.bits().to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header._reserved.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.imports_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.exports_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.functions_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.classes_offset.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.constants_offset.to_le_bytes()); // 4 bytes
         output.extend_from_slice(&header.type_annotations_offset.to_le_bytes()); // 4 bytes
         output.extend_from_slice(&header.init_bytecode_offset.to_le_bytes()); // 4 bytes
-        output.extend_from_slice(&header.imports_count.to_le_bytes());        // 4 bytes
-        output.extend_from_slice(&header.exports_count.to_le_bytes());        // 4 bytes
-        output.extend_from_slice(&header.export_hash_seed.to_le_bytes());     // 4 bytes
-        // Total so far: 56 bytes
-        // Content hash placeholder (32 bytes)
+        output.extend_from_slice(&header.imports_count.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.exports_count.to_le_bytes()); // 4 bytes
+        output.extend_from_slice(&header.export_hash_seed.to_le_bytes()); // 4 bytes
+                                                                          // Total so far: 56 bytes
+                                                                          // Content hash placeholder (32 bytes)
         let hash_offset = output.len();
         output.extend_from_slice(&[0u8; 32]);
         // Total so far: 88 bytes
@@ -215,13 +215,13 @@ impl DpmCompiler {
             let name_offset = self.get_string_offset(&export.name, strings_offset);
             let name_hash = self.compute_name_hash(&export.name);
 
-            output.extend_from_slice(&name_hash.to_le_bytes());      // 8 bytes
-            output.extend_from_slice(&name_offset.to_le_bytes());    // 4 bytes
-            output.push(export.kind as u8);                          // 1 byte
-            output.extend_from_slice(&[0u8; 3]);                     // 3 bytes (reserved)
+            output.extend_from_slice(&name_hash.to_le_bytes()); // 8 bytes
+            output.extend_from_slice(&name_offset.to_le_bytes()); // 4 bytes
+            output.push(export.kind as u8); // 1 byte
+            output.extend_from_slice(&[0u8; 3]); // 3 bytes (reserved)
             output.extend_from_slice(&(export_offsets[i] as u32).to_le_bytes()); // 4 bytes
-            output.extend_from_slice(&[0u8; 4]);                     // 4 bytes (alignment padding)
-            // Total: 24 bytes per ExportEntry
+            output.extend_from_slice(&[0u8; 4]); // 4 bytes (alignment padding)
+                                                 // Total: 24 bytes per ExportEntry
         }
 
         // Write functions/data
@@ -281,8 +281,8 @@ impl DpmCompiler {
 
         for line in source.lines() {
             let line = line.trim();
-            if line.starts_with("import ") {
-                let module = line[7..].split_whitespace().next().unwrap_or("");
+            if let Some(rest) = line.strip_prefix("import ") {
+                let module = rest.split_whitespace().next().unwrap_or("");
                 if !module.is_empty() {
                     imports.push(ImportDef {
                         module_name: module.to_string(),

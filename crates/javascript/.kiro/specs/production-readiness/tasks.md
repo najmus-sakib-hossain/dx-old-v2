@@ -74,24 +74,24 @@ This implementation plan breaks down the production readiness work into discrete
     - Add async `import()` method returning Promise
     - _Requirements: 2.1, 2.2, 2.3_
 
-  - [ ] 3.2 Integrate dynamic import with JIT codegen
+  - [x] 3.2 Integrate dynamic import with JIT codegen
     - Add `import()` expression handling in expressions.rs
     - Generate code to call DynamicImportLoader
     - Handle Promise creation and resolution
     - _Requirements: 2.1_
 
-  - [ ] 3.3 Implement ESM/CJS interop for dynamic import
+  - [x] 3.3 Implement ESM/CJS interop for dynamic import
     - Handle importing CJS modules from ESM
     - Handle importing ESM modules from CJS
     - Implement default export handling for CJS
     - _Requirements: 2.7_
 
-  - [ ] 3.4 Implement error handling for dynamic import
+  - [x] 3.4 Implement error handling for dynamic import
     - Return rejected Promise for non-existent modules
     - Return rejected Promise with SyntaxError for invalid modules
     - _Requirements: 2.4, 2.5_
 
-  - [ ] 3.5 Write property tests for dynamic import
+  - [-] 3.5 Write property tests for dynamic import
     - **Property 8: Dynamic import resolution**
     - **Property 9: Dynamic import error handling**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5**

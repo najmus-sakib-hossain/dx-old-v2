@@ -122,6 +122,7 @@ pub struct PubGrubProvider<P: VersionProvider> {
     /// Cache of available versions per package
     version_cache: HashMap<String, Vec<SemanticVersion>>,
     /// Cache of dependencies per (package, version)
+    #[allow(clippy::type_complexity)]
     dep_cache: HashMap<(String, SemanticVersion), Vec<(Package, Range<SemanticVersion>)>>,
 }
 
@@ -376,9 +377,9 @@ impl<P: VersionProvider> PubGrubResolver<P> {
     }
 
     /// Pre-populate caches by traversing the dependency graph
-    fn populate_caches<'a>(
+    fn populate_caches(
         &self,
-        pubgrub_provider: &mut PubGrubProvider<&'a P>,
+        pubgrub_provider: &mut PubGrubProvider<&P>,
         deps: &[Dependency],
     ) -> Result<()> {
         let mut to_visit: Vec<String> = deps.iter().map(|d| d.name.clone()).collect();
@@ -492,12 +493,11 @@ impl<P: VersionProvider> PubGrubResolver<P> {
         derivation: &pubgrub::report::DerivationTree<Package, SemanticVersion>,
     ) -> Vec<String> {
         let mut packages = HashSet::new();
-        self.collect_packages(derivation, &mut packages);
+        Self::collect_packages(derivation, &mut packages);
         packages.into_iter().collect()
     }
 
     fn collect_packages(
-        &self,
         derivation: &pubgrub::report::DerivationTree<Package, SemanticVersion>,
         packages: &mut HashSet<String>,
     ) {
@@ -516,8 +516,8 @@ impl<P: VersionProvider> PubGrubResolver<P> {
                 _ => {}
             },
             pubgrub::report::DerivationTree::Derived(derived) => {
-                self.collect_packages(&derived.cause1, packages);
-                self.collect_packages(&derived.cause2, packages);
+                Self::collect_packages(&derived.cause1, packages);
+                Self::collect_packages(&derived.cause2, packages);
             }
         }
     }
@@ -543,7 +543,7 @@ impl<P: VersionProvider> PubGrubResolver<P> {
 }
 
 // Implement VersionProvider for references to allow borrowing
-impl<'a, P: VersionProvider> VersionProvider for &'a P {
+impl<P: VersionProvider> VersionProvider for &P {
     fn get_versions(&self, package: &str) -> Result<Vec<(PackedVersion, String)>> {
         (*self).get_versions(package)
     }

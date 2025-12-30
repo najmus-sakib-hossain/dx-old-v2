@@ -53,8 +53,14 @@ impl ReportGenerator {
 
         // System Info
         md.push_str("## System Information\n\n");
-        md.push_str(&format!("- **OS**: {} {}\n", results.system_info.os, results.system_info.os_version));
-        md.push_str(&format!("- **CPU**: {} ({} cores)\n", results.system_info.cpu_model, results.system_info.cpu_cores));
+        md.push_str(&format!(
+            "- **OS**: {} {}\n",
+            results.system_info.os, results.system_info.os_version
+        ));
+        md.push_str(&format!(
+            "- **CPU**: {} ({} cores)\n",
+            results.system_info.cpu_model, results.system_info.cpu_cores
+        ));
         md.push_str(&format!("- **Memory**: {:.1} GB\n", results.system_info.memory_gb));
         md.push_str(&format!("- **Python**: {}\n", results.system_info.python_version));
         md.push_str(&format!("- **DX-Py**: {}\n", results.system_info.dxpy_version));
@@ -69,7 +75,10 @@ impl ReportGenerator {
         // Configuration
         md.push_str("## Configuration\n\n");
         md.push_str(&format!("- **Warmup Iterations**: {}\n", results.config.warmup_iterations));
-        md.push_str(&format!("- **Measurement Iterations**: {}\n", results.config.measurement_iterations));
+        md.push_str(&format!(
+            "- **Measurement Iterations**: {}\n",
+            results.config.measurement_iterations
+        ));
         md.push_str(&format!("- **Timeout**: {} seconds\n\n", results.config.timeout_seconds));
 
         // Comparison Table
@@ -127,7 +136,10 @@ impl ReportGenerator {
             comparison: &'a ComparisonReport,
         }
 
-        let report = FullReport { results, comparison };
+        let report = FullReport {
+            results,
+            comparison,
+        };
         serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
     }
 
@@ -155,11 +167,8 @@ impl ReportGenerator {
         for current_bench in &current.benchmarks {
             // Find matching benchmark in most recent previous result
             if let Some(prev_result) = previous.first() {
-                if let Some(prev_bench) = prev_result
-                    .results
-                    .benchmarks
-                    .iter()
-                    .find(|b| b.name == current_bench.name)
+                if let Some(prev_bench) =
+                    prev_result.results.benchmarks.iter().find(|b| b.name == current_bench.name)
                 {
                     let current_stats = analyzer.compute_statistics(&current_bench.timings);
                     let prev_stats = analyzer.compute_statistics(&prev_bench.timings);
@@ -216,21 +225,13 @@ impl ReportGenerator {
         let mut comparisons = Vec::new();
 
         for baseline_bench in &baseline_results.benchmarks {
-            if let Some(subject_bench) = subject_results
-                .benchmarks
-                .iter()
-                .find(|b| b.name == baseline_bench.name)
+            if let Some(subject_bench) =
+                subject_results.benchmarks.iter().find(|b| b.name == baseline_bench.name)
             {
-                let baseline_values: Vec<f64> = baseline_bench
-                    .timings
-                    .iter()
-                    .map(|d| d.as_secs_f64())
-                    .collect();
-                let subject_values: Vec<f64> = subject_bench
-                    .timings
-                    .iter()
-                    .map(|d| d.as_secs_f64())
-                    .collect();
+                let baseline_values: Vec<f64> =
+                    baseline_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
+                let subject_values: Vec<f64> =
+                    subject_bench.timings.iter().map(|d| d.as_secs_f64()).collect();
 
                 let comparison = analyzer.compare(&baseline_values, &subject_values);
 
@@ -287,23 +288,22 @@ impl ReportGenerator {
         };
 
         // Check for comparison table
-        validation.has_comparison_table = markdown.contains("| Benchmark |")
-            && markdown.contains("| Baseline");
+        validation.has_comparison_table =
+            markdown.contains("| Benchmark |") && markdown.contains("| Baseline");
 
         // Check for speedup factors
         validation.has_speedup_factors = markdown.contains("Speedup");
 
         // Check for confidence intervals
-        validation.has_confidence_intervals = markdown.contains("95% CI")
-            || markdown.contains("CI");
+        validation.has_confidence_intervals =
+            markdown.contains("95% CI") || markdown.contains("CI");
 
         // Check for slowdown indication
-        validation.has_slowdown_indication = markdown.contains("Slower")
-            || markdown.contains("⚠️");
+        validation.has_slowdown_indication = markdown.contains("Slower") || markdown.contains("⚠️");
 
         // Check for methodology section
-        validation.has_methodology = markdown.contains("## Methodology")
-            || markdown.contains("### Methodology");
+        validation.has_methodology =
+            markdown.contains("## Methodology") || markdown.contains("### Methodology");
 
         validation
     }

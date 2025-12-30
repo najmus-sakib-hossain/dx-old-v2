@@ -434,7 +434,7 @@ impl DpbOpcode {
     pub fn from_u8(value: u8) -> Option<Self> {
         // Safety: We validate the value is a valid opcode
         if Self::is_valid(value) {
-            Some(unsafe { std::mem::transmute(value) })
+            Some(unsafe { std::mem::transmute::<u8, DpbOpcode>(value) })
         } else {
             None
         }

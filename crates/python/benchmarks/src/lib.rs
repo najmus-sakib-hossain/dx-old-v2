@@ -3,13 +3,13 @@
 //! This crate provides a comprehensive benchmarking framework for comparing
 //! DX-Py components against industry-standard tools (CPython, UV, pytest/unittest).
 
-pub mod core;
-pub mod suites;
 pub mod analysis;
-pub mod report;
+pub mod core;
 pub mod data;
+pub mod report;
+pub mod suites;
 
-pub use core::*;
 pub use analysis::*;
-pub use report::*;
+pub use core::*;
 pub use data::*;
+pub use report::*;

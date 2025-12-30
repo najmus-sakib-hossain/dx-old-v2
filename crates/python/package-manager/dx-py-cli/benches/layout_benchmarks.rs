@@ -32,7 +32,7 @@ fn setup_store_with_packages(temp: &TempDir, packages: &[ResolvedPackage]) -> Ar
     let store = Arc::new(PackageStore::open(temp.path().join("store")).unwrap());
 
     for pkg in packages {
-        let files = vec![
+        let files = [
             (format!("{}/__init__.py", pkg.name), b"# init".to_vec()),
             (format!("{}/module.py", pkg.name), b"def hello(): pass".to_vec()),
         ];

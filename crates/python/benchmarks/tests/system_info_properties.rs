@@ -95,9 +95,9 @@ fn test_system_info_collect_completeness() {
 #[test]
 fn test_incomplete_system_info() {
     let info = SystemInfo::default();
-    
+
     assert!(!info.is_complete(), "Default SystemInfo should be incomplete");
-    
+
     let missing = info.missing_fields();
     assert!(missing.contains(&"os"), "Should detect missing os");
     assert!(missing.contains(&"os_version"), "Should detect missing os_version");

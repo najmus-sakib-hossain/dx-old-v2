@@ -153,8 +153,8 @@ fn strip_arch_suffix(s: &str) -> &str {
     ];
 
     for suffix in ARCH_SUFFIXES {
-        if s.ends_with(suffix) {
-            return &s[..s.len() - suffix.len()];
+        if let Some(stripped) = s.strip_suffix(suffix) {
+            return stripped;
         }
     }
     s

@@ -64,7 +64,7 @@ fn test_concurrent_cache_reads() {
     for i in 0..5u8 {
         let mut hash = [0u8; 32];
         hash[0] = i;
-        let files = vec![(format!("pkg{}/__init__.py", i), b"# init".to_vec())];
+        let files = [(format!("pkg{}/__init__.py", i), b"# init".to_vec())];
         let file_refs: Vec<(&str, &[u8])> =
             files.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
         store.store_package(&hash, &file_refs).unwrap();

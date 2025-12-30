@@ -430,5 +430,4 @@ fn test_package_compatibility_summary() {
     println!("=====================================\n");
 
     // This test always passes - it's informational
-    assert!(true);
 }

@@ -69,8 +69,11 @@ pub mod tier;
 
 pub use baseline::{BaselineCompiler, CompiledCode, JitError, TranslationState};
 pub use compiler::{CompiledFunction, FunctionId, TieredJit};
-pub use deopt::{DeoptFrameBuilder, DeoptFrameState, DeoptManager, DeoptMetadata, DeoptResult, DeoptStatistics, DeoptValue, ValueLocation};
-pub use optimizing::{OptimizingCompiler, OptimizedCode, Specialization, DeoptPoint, DeoptReason};
+pub use deopt::{
+    DeoptFrameBuilder, DeoptFrameState, DeoptManager, DeoptMetadata, DeoptResult, DeoptStatistics,
+    DeoptValue, ValueLocation,
+};
+pub use optimizing::{DeoptPoint, DeoptReason, OptimizedCode, OptimizingCompiler, Specialization};
 pub use osr::OsrManager;
 pub use profile::{FunctionProfile, PyType, TypeFeedback, TypeFeedbackSummary, TypeState};
 pub use tier::CompilationTier;

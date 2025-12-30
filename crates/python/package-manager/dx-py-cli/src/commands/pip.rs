@@ -135,8 +135,8 @@ fn pip_install(args: &[String]) -> Result<()> {
             // Skip empty lines and comments
             if !line.is_empty() && !line.starts_with('#') {
                 // Handle -e flag in requirements file
-                if line.starts_with("-e ") {
-                    packages.push(line[3..].to_string());
+                if let Some(rest) = line.strip_prefix("-e ") {
+                    packages.push(rest.to_string());
                 } else if !line.starts_with('-') {
                     packages.push(line.to_string());
                 }
@@ -457,22 +457,22 @@ fn print_metadata(content: &str) {
     let mut requires = Vec::new();
 
     for line in content.lines() {
-        if line.starts_with("Name: ") {
-            name = line[6..].to_string();
-        } else if line.starts_with("Version: ") {
-            version = line[9..].to_string();
-        } else if line.starts_with("Summary: ") {
-            summary = line[9..].to_string();
-        } else if line.starts_with("Home-page: ") {
-            home_page = line[11..].to_string();
-        } else if line.starts_with("Author: ") {
-            author = line[8..].to_string();
-        } else if line.starts_with("Author-email: ") {
-            author_email = line[14..].to_string();
-        } else if line.starts_with("License: ") {
-            license = line[9..].to_string();
-        } else if line.starts_with("Requires-Dist: ") {
-            requires.push(line[15..].to_string());
+        if let Some(rest) = line.strip_prefix("Name: ") {
+            name = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Version: ") {
+            version = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Summary: ") {
+            summary = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Home-page: ") {
+            home_page = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Author: ") {
+            author = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Author-email: ") {
+            author_email = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("License: ") {
+            license = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("Requires-Dist: ") {
+            requires.push(rest.to_string());
         }
     }
 

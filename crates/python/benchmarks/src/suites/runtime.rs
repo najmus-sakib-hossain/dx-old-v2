@@ -72,10 +72,7 @@ impl RuntimeSuite {
 
     /// Get startup and memory benchmarks
     pub fn startup_memory_benchmarks(&self) -> Vec<BenchmarkSpec> {
-        vec![
-            self.bench_cold_startup(),
-            self.bench_memory_usage(),
-        ]
+        vec![self.bench_cold_startup(), self.bench_memory_usage()]
     }
 
     // Micro-benchmarks
@@ -148,8 +145,9 @@ result = {k: v for k, v in d.items() if v % 2 == 0}
     /// JSON parsing benchmark
     pub fn bench_json_parsing(&mut self) -> BenchmarkSpec {
         let json_data = self.data_generator.generate_json_data(DataSize::Medium);
-        let escaped_json = json_data.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
-        
+        let escaped_json =
+            json_data.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+
         BenchmarkSpec::new(
             "json_parsing",
             format!(

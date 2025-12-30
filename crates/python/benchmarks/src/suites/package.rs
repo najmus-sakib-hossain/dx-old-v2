@@ -13,7 +13,7 @@ pub struct PackageSuite {
 impl PackageSuite {
     pub fn new(seed: u64) -> Self {
         let mut generator = TestDataGenerator::new(seed);
-        
+
         // Generate test projects of various sizes
         let test_projects = vec![
             generator.generate_project(5),   // Small
@@ -68,7 +68,9 @@ impl PackageSuite {
     }
 
     fn create_resolution_benchmark(&self, name: &str, dep_count: usize) -> BenchmarkSpec {
-        let _project = self.test_projects.iter()
+        let _project = self
+            .test_projects
+            .iter()
             .find(|p| p.dependency_count >= dep_count)
             .unwrap_or(&self.test_projects[0]);
 

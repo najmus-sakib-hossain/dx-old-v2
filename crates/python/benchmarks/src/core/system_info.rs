@@ -42,7 +42,9 @@ impl SystemInfo {
 
         let os = System::name().unwrap_or_else(|| "Unknown".to_string());
         let os_version = System::os_version().unwrap_or_else(|| "Unknown".to_string());
-        let cpu_model = sys.cpus().first()
+        let cpu_model = sys
+            .cpus()
+            .first()
             .map(|cpu| cpu.brand().to_string())
             .unwrap_or_else(|| "Unknown".to_string());
         let cpu_cores = sys.cpus().len();
@@ -92,24 +94,20 @@ impl SystemInfo {
 
     /// Get optional version string from a command
     fn get_optional_version(cmd: &str, args: &[&str]) -> Option<String> {
-        Command::new(cmd)
-            .args(args)
-            .output()
-            .ok()
-            .and_then(|output| {
-                if output.status.success() {
-                    let stdout = String::from_utf8_lossy(&output.stdout);
-                    let stderr = String::from_utf8_lossy(&output.stderr);
-                    let version_str = if stdout.trim().is_empty() {
-                        stderr.trim().to_string()
-                    } else {
-                        stdout.trim().to_string()
-                    };
-                    Self::parse_version(&version_str)
+        Command::new(cmd).args(args).output().ok().and_then(|output| {
+            if output.status.success() {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let version_str = if stdout.trim().is_empty() {
+                    stderr.trim().to_string()
                 } else {
-                    None
-                }
-            })
+                    stdout.trim().to_string()
+                };
+                Self::parse_version(&version_str)
+            } else {
+                None
+            }
+        })
     }
 
     /// Parse version string from command output

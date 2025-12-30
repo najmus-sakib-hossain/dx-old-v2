@@ -178,6 +178,7 @@ fn bench_concurrent_profiling(c: &mut Criterion) {
             BenchmarkId::from_parameter(num_threads),
             num_threads,
             |b, &num_threads| {
+                #[allow(clippy::arc_with_non_send_sync)]
                 let jit = Arc::new(TieredJit::new());
                 let func_id = FunctionId(1);
                 let profile = jit.get_profile(func_id, 100, 10);

@@ -397,7 +397,7 @@ fn test_cli_compatibility_summary() {
         let result = run_dx_py_pip(&args);
 
         let status = match result {
-            Ok((_, _, code)) if code == 0 => {
+            Ok((_, _, 0)) => {
                 passed += 1;
                 "✓ Pass"
             }
@@ -411,6 +411,5 @@ fn test_cli_compatibility_summary() {
     println!("\n{}/{} commands working", passed, total);
     println!("=====================================\n");
 
-    // This test is informational
-    assert!(true);
+    // This test is informational - passed count is tracked above
 }

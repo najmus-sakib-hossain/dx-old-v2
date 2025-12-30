@@ -103,7 +103,6 @@ proptest! {
     }
 }
 
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -136,7 +135,7 @@ proptest! {
     #[test]
     fn property_string_data_size_bounds(seed in any::<u64>()) {
         let mut gen = TestDataGenerator::new(seed);
-        
+
         for size in [DataSize::Small, DataSize::Medium] {
             let data = gen.generate_string_data(size);
             let (min, max) = size.acceptable_range();
@@ -150,7 +149,7 @@ proptest! {
     #[test]
     fn property_size_ordering(seed in any::<u64>()) {
         let mut gen = TestDataGenerator::new(seed);
-        
+
         let small = gen.generate_json_data(DataSize::Small);
         gen.reset();
         let medium = gen.generate_json_data(DataSize::Medium);

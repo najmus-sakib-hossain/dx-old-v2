@@ -171,9 +171,7 @@ impl PyFrame {
 
     /// Check if we're currently in an exception handler
     pub fn in_exception_handler(&self) -> bool {
-        self.block_stack
-            .iter()
-            .any(|b| matches!(b.block_type, BlockType::Except))
+        self.block_stack.iter().any(|b| matches!(b.block_type, BlockType::Except))
     }
 
     /// Get stack depth
@@ -335,16 +333,16 @@ mod tests {
 
         // Push an except block
         frame.push_block(BlockType::Except, 50);
-        
+
         // Should find the except handler
         let handler = frame.find_exception_handler();
         assert!(handler.is_some());
         assert_eq!(handler.unwrap().handler, 50);
-        
+
         // Should also find it as except handler
         let except_handler = frame.find_except_handler();
         assert!(except_handler.is_some());
-        
+
         // Should not find it as finally handler
         let finally_handler = frame.find_finally_handler();
         assert!(finally_handler.is_none());
@@ -357,16 +355,16 @@ mod tests {
 
         // Push a finally block
         frame.push_block(BlockType::Finally, 100);
-        
+
         // Should find the finally handler
         let handler = frame.find_exception_handler();
         assert!(handler.is_some());
         assert_eq!(handler.unwrap().handler, 100);
-        
+
         // Should find it as finally handler
         let finally_handler = frame.find_finally_handler();
         assert!(finally_handler.is_some());
-        
+
         // Should not find it as except handler
         let except_handler = frame.find_except_handler();
         assert!(except_handler.is_none());
@@ -381,7 +379,7 @@ mod tests {
         frame.push_block(BlockType::Loop, 10);
         frame.push_block(BlockType::Except, 50);
         frame.push_block(BlockType::Finally, 100);
-        
+
         // Should find the innermost handler (finally)
         let handler = frame.find_exception_handler();
         assert!(handler.is_some());
@@ -396,12 +394,12 @@ mod tests {
         // Push nested blocks: loop -> except
         frame.push_block(BlockType::Loop, 10);
         frame.push_block(BlockType::Except, 50);
-        
+
         // Unwind should skip the loop and return the except block
         let handler = frame.unwind_to_handler();
         assert!(handler.is_some());
         assert_eq!(handler.unwrap().handler, 50);
-        
+
         // Loop block should still be there
         assert_eq!(frame.block_stack.len(), 1);
     }
@@ -413,16 +411,16 @@ mod tests {
 
         // Initially not in exception handler
         assert!(!frame.in_exception_handler());
-        
+
         // Push an except block
         frame.push_block(BlockType::Except, 50);
-        
+
         // Now in exception handler
         assert!(frame.in_exception_handler());
-        
+
         // Pop the block
         frame.pop_block();
-        
+
         // No longer in exception handler
         assert!(!frame.in_exception_handler());
     }

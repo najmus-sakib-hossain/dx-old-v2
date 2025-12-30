@@ -119,9 +119,9 @@ impl ParallelPyObject {
 
     /// Atomically compare and swap a field value
     /// This is used for lock-free updates to object fields
-    pub fn cas_field<T: Copy + PartialEq>(field: &AtomicU64, expected: T, new: T) -> Result<T, T>
+    pub fn cas_field<T>(field: &AtomicU64, expected: T, new: T) -> Result<T, T>
     where
-        T: Into<u64> + TryFrom<u64>,
+        T: Copy + PartialEq + Into<u64> + TryFrom<u64>,
         <T as TryFrom<u64>>::Error: std::fmt::Debug,
     {
         let expected_u64: u64 = expected.into();

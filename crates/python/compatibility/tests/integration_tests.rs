@@ -37,7 +37,6 @@ use tempfile::TempDir;
 fn test_runtime_detector_creation() {
     let _detector = RuntimeDetector::new();
     // Just verify it can be created without panicking
-    assert!(true);
 }
 
 #[test]

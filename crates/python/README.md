@@ -133,7 +133,7 @@ crates/
 │   ├── dx-py-layout/         # O(1) layout caching
 │   └── dx-py-cli/            # Command-line interface
 ├── project-manager/          # Python/venv/workspace management
-├── compability/              # Runtime compatibility layer
+├── compatibility/            # Runtime compatibility layer
 ├── runtime/                  # High-performance Python runtime
 └── test-runner/              # Fast test discovery and execution
 ```

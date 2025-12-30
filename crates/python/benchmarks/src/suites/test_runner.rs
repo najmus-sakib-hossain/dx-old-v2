@@ -54,13 +54,12 @@ impl TestRunnerSuite {
 
     fn create_discovery_benchmark(&mut self, name: &str, test_count: usize) -> BenchmarkSpec {
         // Generate test file content for discovery simulation
-        let files = self.test_generator.generate_test_files(
-            test_count / 10 + 1,
-            TestPattern::SimpleFunctions,
-        );
-        
+        let files = self
+            .test_generator
+            .generate_test_files(test_count / 10 + 1, TestPattern::SimpleFunctions);
+
         let file_count = files.len();
-        
+
         BenchmarkSpec::new(
             name,
             format!(
@@ -83,8 +82,7 @@ for i in range(test_files):
 
 assert len(discovered_tests) >= {}
 "#,
-                file_count,
-                test_count
+                file_count, test_count
             ),
         )
     }
@@ -94,13 +92,11 @@ assert len(discovered_tests) >= {}
     /// Simple test execution benchmark
     pub fn bench_execution_simple(&mut self) -> BenchmarkSpec {
         let files = self.test_generator.generate_test_files(5, TestPattern::SimpleFunctions);
-        let test_content = files.first()
-            .map(|f| f.content.clone())
-            .unwrap_or_default();
-        
+        let test_content = files.first().map(|f| f.content.clone()).unwrap_or_default();
+
         // Escape the content for embedding in Python string
         let escaped = test_content.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
-        
+
         BenchmarkSpec::new(
             "execution_simple",
             format!(

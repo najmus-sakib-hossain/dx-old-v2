@@ -316,7 +316,7 @@ mod edge_cases {
         let mut hasher = blake3::Hasher::new();
         for (path, content) in &files {
             hasher.update(path.as_bytes());
-            hasher.update(*content);
+            hasher.update(content);
         }
         let hash = *hasher.finalize().as_bytes();
 
@@ -375,7 +375,7 @@ mod symlink_tests {
         let mut hasher = blake3::Hasher::new();
         for (path, content) in &files {
             hasher.update(path.as_bytes());
-            hasher.update(*content);
+            hasher.update(content);
         }
         let hash = *hasher.finalize().as_bytes();
 
@@ -472,7 +472,7 @@ mod concurrent_tests {
         for i in 0..5 {
             let content = format!("package {} content", i);
             let path = format!("pkg{}/module.py", i);
-            let files = vec![(path.clone(), content.as_bytes().to_vec())];
+            let files = [(path.clone(), content.as_bytes().to_vec())];
             let file_refs: Vec<(&str, &[u8])> =
                 files.iter().map(|(p, c)| (p.as_str(), c.as_slice())).collect();
 
@@ -521,7 +521,7 @@ mod concurrent_tests {
             let handle = thread::spawn(move || {
                 let content = format!("thread {} content", i);
                 let path = format!("pkg{}/module.py", i);
-                let files = vec![(path.clone(), content.as_bytes().to_vec())];
+                let files = [(path.clone(), content.as_bytes().to_vec())];
                 let file_refs: Vec<(&str, &[u8])> =
                     files.iter().map(|(p, c)| (p.as_str(), c.as_slice())).collect();
 

@@ -247,18 +247,18 @@ mod import_caching_tests {
             module_name in "[a-z][a-z0-9_]{0,15}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Add a module to the system
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
             sys.add_module(&module_name, Arc::clone(&module));
-            
+
             // Import twice
             let import1 = sys.import_module(&module_name).unwrap();
             let import2 = sys.import_module(&module_name).unwrap();
-            
+
             // Should be the same Arc (pointer equality)
-            prop_assert!(Arc::ptr_eq(&import1, &import2), 
+            prop_assert!(Arc::ptr_eq(&import1, &import2),
                 "Repeated imports should return same object");
         }
 
@@ -272,20 +272,20 @@ mod import_caching_tests {
             attr_value in any::<i64>()
         ) {
             let sys = ImportSystem::new();
-            
+
             // Add a module
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
             sys.add_module(&module_name, Arc::clone(&module));
-            
+
             // Import and set attribute
             let import1 = sys.import_module(&module_name).unwrap();
             import1.set_attr(&attr_name, ModuleValue::Int(attr_value));
-            
+
             // Import again and check attribute
             let import2 = sys.import_module(&module_name).unwrap();
             let retrieved = import2.get_attr(&attr_name);
-            
+
             prop_assert!(matches!(retrieved, Some(ModuleValue::Int(v)) if v == attr_value),
                 "Attribute should persist across imports");
         }
@@ -298,19 +298,19 @@ mod import_caching_tests {
             module_name in "[a-z][a-z0-9_]{0,15}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Add a built-in module (so reload can find it again)
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
             sys.add_module(&module_name, Arc::clone(&module));
-            
+
             // Import first
             let import1 = sys.import_module(&module_name).unwrap();
-            
+
             // Reload - for built-in modules, this will create a new instance
             // Note: reload removes from cache and re-imports
             let reloaded = sys.reload(&module_name);
-            
+
             // Reload should succeed for built-in modules
             if let Ok(import2) = reloaded {
                 // Should be different objects after reload
@@ -327,19 +327,19 @@ mod import_caching_tests {
             module_name in "[a-z][a-z0-9_]{0,15}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Add a module
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
             sys.add_module(&module_name, Arc::clone(&module));
-            
+
             // Verify it's there
             prop_assert!(sys.get_module(&module_name).is_some());
-            
+
             // Remove it
             let removed = sys.remove_module(&module_name);
             prop_assert!(removed.is_some());
-            
+
             // Should be gone
             prop_assert!(sys.get_module(&module_name).is_none());
         }
@@ -356,23 +356,23 @@ mod import_caching_tests {
                 .collect::<std::collections::HashSet<_>>()
                 .into_iter()
                 .collect();
-            
+
             prop_assume!(unique_names.len() >= 2);
-            
+
             let sys = ImportSystem::new();
-            
+
             // Add all modules
             for name in &unique_names {
                 let spec = ModuleSpec::new(name, LoaderType::BuiltIn);
                 let module = Arc::new(PyModule::new(spec));
                 sys.add_module(name, module);
             }
-            
+
             // Import all and verify they're different
             let imports: Vec<_> = unique_names.iter()
                 .map(|name| sys.import_module(name).unwrap())
                 .collect();
-            
+
             // Each module should be distinct
             for i in 0..imports.len() {
                 for j in (i+1)..imports.len() {
@@ -388,9 +388,11 @@ mod import_caching_tests {
 /// Verifies that imports resolve correctly
 mod import_resolution_tests {
     use super::*;
-    use dx_py_modules::importer::{ImportError, ImportSystem, LoaderType, ModuleSpec, ModuleValue, PyModule};
-    use std::sync::Arc;
+    use dx_py_modules::importer::{
+        ImportError, ImportSystem, LoaderType, ModuleSpec, ModuleValue, PyModule,
+    };
     use std::fs;
+    use std::sync::Arc;
     use tempfile::TempDir;
 
     proptest! {
@@ -402,15 +404,15 @@ mod import_resolution_tests {
         #[test]
         fn prop_builtin_modules_found(
             builtin in prop::sample::select(vec![
-                "sys", "builtins", "os", "io", "json", "re", "math", 
+                "sys", "builtins", "os", "io", "json", "re", "math",
                 "collections", "itertools", "functools", "typing"
             ])
         ) {
             let sys = ImportSystem::new();
             let result = sys.import_module(builtin);
-            
+
             prop_assert!(result.is_ok(), "Built-in module {} should be found", builtin);
-            
+
             let module = result.unwrap();
             prop_assert_eq!(module.spec.loader.clone(), LoaderType::BuiltIn);
         }
@@ -424,7 +426,7 @@ mod import_resolution_tests {
         ) {
             let sys = ImportSystem::new();
             let result = sys.import_module(&module_name);
-            
+
             prop_assert!(matches!(result, Err(ImportError::ModuleNotFound(_))),
                 "Non-existent module should return ModuleNotFound");
         }
@@ -438,7 +440,7 @@ mod import_resolution_tests {
         ) {
             let sys = ImportSystem::new();
             let result = sys.import_module_with_package(&relative_name, None);
-            
+
             prop_assert!(matches!(result, Err(ImportError::NoParentPackage)),
                 "Relative import without package should fail");
         }
@@ -452,22 +454,22 @@ mod import_resolution_tests {
             submodule_name in "[a-z][a-z0-9_]{0,10}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Create package structure
             let spec = ModuleSpec::new(&package_name, LoaderType::BuiltIn)
                 .as_package(vec![]);
             sys.add_module(&package_name, Arc::new(PyModule::new(spec)));
-            
+
             let full_name = format!("{}.{}", package_name, submodule_name);
             let spec = ModuleSpec::new(&full_name, LoaderType::BuiltIn);
             sys.add_module(&full_name, Arc::new(PyModule::new(spec)));
-            
+
             // Import .submodule from package
             let relative_name = format!(".{}", submodule_name);
             let result = sys.import_module_with_package(&relative_name, Some(&package_name));
-            
-            prop_assert!(result.is_ok(), 
-                "Single dot relative import should resolve: {} from {}", 
+
+            prop_assert!(result.is_ok(),
+                "Single dot relative import should resolve: {} from {}",
                 relative_name, package_name);
         }
 
@@ -481,25 +483,25 @@ mod import_resolution_tests {
             sibling_name in "[a-z][a-z0-9_]{0,8}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Create package structure: parent.child and parent.sibling
             let spec = ModuleSpec::new(&parent_name, LoaderType::BuiltIn)
                 .as_package(vec![]);
             sys.add_module(&parent_name, Arc::new(PyModule::new(spec)));
-            
+
             let child_full = format!("{}.{}", parent_name, child_name);
             let spec = ModuleSpec::new(&child_full, LoaderType::BuiltIn)
                 .as_package(vec![]);
             sys.add_module(&child_full, Arc::new(PyModule::new(spec)));
-            
+
             let sibling_full = format!("{}.{}", parent_name, sibling_name);
             let spec = ModuleSpec::new(&sibling_full, LoaderType::BuiltIn);
             sys.add_module(&sibling_full, Arc::new(PyModule::new(spec)));
-            
+
             // Import ..sibling from parent.child
             let relative_name = format!("..{}", sibling_name);
             let result = sys.import_module_with_package(&relative_name, Some(&child_full));
-            
+
             prop_assert!(result.is_ok(),
                 "Double dot relative import should resolve: {} from {}",
                 relative_name, child_full);
@@ -513,14 +515,14 @@ mod import_resolution_tests {
             module_name in "[a-z][a-z0-9_]{0,10}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Add a top-level module
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             sys.add_module(&module_name, Arc::new(PyModule::new(spec)));
-            
+
             // Try to go beyond top level with ..something
             let result = sys.import_module_with_package("..something", Some(&module_name));
-            
+
             prop_assert!(matches!(result, Err(ImportError::BeyondTopLevel)),
                 "Beyond top-level import should fail");
         }
@@ -538,25 +540,25 @@ mod import_resolution_tests {
                 .collect::<std::collections::HashSet<_>>()
                 .into_iter()
                 .collect();
-            
+
             let sys = ImportSystem::new();
-            
+
             // Create module with attributes
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
-            
+
             for (i, attr) in unique_attrs.iter().enumerate() {
                 module.set_attr(attr, ModuleValue::Int(i as i64));
             }
-            
+
             sys.add_module(&module_name, module);
-            
+
             // Import specific names
             let names: Vec<&str> = unique_attrs.iter().map(|s| s.as_str()).collect();
             let result = sys.import_from(&module_name, &names, None);
-            
+
             prop_assert!(result.is_ok(), "import_from should succeed");
-            
+
             let imports = result.unwrap();
             for attr in &unique_attrs {
                 prop_assert!(imports.contains_key(attr),
@@ -573,14 +575,14 @@ mod import_resolution_tests {
             missing_name in "[A-Z][A-Z0-9_]{5,10}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Create empty module
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             sys.add_module(&module_name, Arc::new(PyModule::new(spec)));
-            
+
             // Try to import non-existent name
             let result = sys.import_from(&module_name, &[&missing_name], None);
-            
+
             prop_assert!(matches!(result, Err(ImportError::ImportFromError { .. })),
                 "import_from with missing name should fail");
         }
@@ -599,35 +601,35 @@ mod import_resolution_tests {
                 .collect::<std::collections::HashSet<_>>()
                 .into_iter()
                 .collect();
-            
+
             let sys = ImportSystem::new();
-            
+
             // Create module with __all__ and private attribute
             let spec = ModuleSpec::new(&module_name, LoaderType::BuiltIn);
             let module = Arc::new(PyModule::new(spec));
-            
+
             module.set_attr("__all__", ModuleValue::List(unique_public.clone()));
-            
+
             for name in &unique_public {
                 module.set_attr(name, ModuleValue::Int(1));
             }
             module.set_attr(&private_name, ModuleValue::Int(2));
-            
+
             sys.add_module(&module_name, module);
-            
+
             // Import *
             let result = sys.import_from(&module_name, &["*"], None);
-            
+
             prop_assert!(result.is_ok(), "import * should succeed");
-            
+
             let imports = result.unwrap();
-            
+
             // Should have public names
             for name in &unique_public {
                 prop_assert!(imports.contains_key(name),
                     "import * should include {} from __all__", name);
             }
-            
+
             // Should not have private name (not in __all__)
             prop_assert!(!imports.contains_key(&private_name),
                 "import * should not include private name not in __all__");
@@ -642,22 +644,22 @@ mod import_resolution_tests {
             child_name in "[a-z][a-z0-9_]{0,8}"
         ) {
             let sys = ImportSystem::new();
-            
+
             // Create parent package
             let spec = ModuleSpec::new(&parent_name, LoaderType::BuiltIn)
                 .as_package(vec![]);
             sys.add_module(&parent_name, Arc::new(PyModule::new(spec)));
-            
+
             // Create child module
             let full_name = format!("{}.{}", parent_name, child_name);
             let spec = ModuleSpec::new(&full_name, LoaderType::BuiltIn);
             sys.add_module(&full_name, Arc::new(PyModule::new(spec)));
-            
+
             // Import child - parent should be loaded first
             let result = sys.import_module(&full_name);
-            
+
             prop_assert!(result.is_ok(), "Submodule import should succeed");
-            
+
             // Parent should be in sys.modules
             prop_assert!(sys.get_module(&parent_name).is_some(),
                 "Parent module should be loaded");
@@ -669,9 +671,11 @@ mod import_resolution_tests {
     fn test_source_file_import() {
         let dir = TempDir::new().unwrap();
         let root = dir.path();
-        
+
         // Create a simple module
-        fs::write(root.join("mymodule.py"), r#"
+        fs::write(
+            root.join("mymodule.py"),
+            r#"
 """Module docstring"""
 __all__ = ['foo', 'bar']
 
@@ -687,28 +691,30 @@ def bar():
 
 class MyClass:
     pass
-"#).unwrap();
-        
+"#,
+        )
+        .unwrap();
+
         let mut sys = ImportSystem::new();
         sys.add_path(root);
-        
+
         let result = sys.import_module("mymodule");
         assert!(result.is_ok(), "Should import source file");
-        
+
         let module = result.unwrap();
         assert_eq!(module.spec.loader, LoaderType::SourceFile);
-        
+
         // Check __doc__ was extracted
         if let Some(ModuleValue::Str(doc)) = module.get_attr("__doc__") {
             assert_eq!(doc, "Module docstring");
         }
-        
+
         // Check __all__ was extracted
         if let Some(ModuleValue::List(all)) = module.get_attr("__all__") {
             assert!(all.contains(&"foo".to_string()));
             assert!(all.contains(&"bar".to_string()));
         }
-        
+
         // Check simple values were extracted
         assert!(module.has_attr("VERSION"));
         assert!(module.has_attr("DEBUG"));
@@ -722,21 +728,21 @@ class MyClass:
     fn test_package_import() {
         let dir = TempDir::new().unwrap();
         let root = dir.path();
-        
+
         // Create a package
         let pkg_dir = root.join("mypkg");
         fs::create_dir(&pkg_dir).unwrap();
         fs::write(pkg_dir.join("__init__.py"), "PKG_VERSION = '2.0'\n").unwrap();
         fs::write(pkg_dir.join("submod.py"), "SUB_VALUE = 100\n").unwrap();
-        
+
         let mut sys = ImportSystem::new();
         sys.add_path(root);
-        
+
         // Import package
         let pkg = sys.import_module("mypkg").unwrap();
         assert!(pkg.spec.is_package);
         assert!(pkg.has_attr("PKG_VERSION"));
-        
+
         // Import submodule
         let sub = sys.import_module("mypkg.submod").unwrap();
         assert!(!sub.spec.is_package);
@@ -747,15 +753,15 @@ class MyClass:
     fn test_namespace_package() {
         let dir = TempDir::new().unwrap();
         let root = dir.path();
-        
+
         // Create namespace package (no __init__.py)
         let ns_dir = root.join("namespace");
         fs::create_dir(&ns_dir).unwrap();
         fs::write(ns_dir.join("module.py"), "NS_VALUE = 'namespace'\n").unwrap();
-        
+
         let mut sys = ImportSystem::new();
         sys.add_path(root);
-        
+
         // Import namespace package
         let ns = sys.import_module("namespace").unwrap();
         assert!(ns.spec.is_package);

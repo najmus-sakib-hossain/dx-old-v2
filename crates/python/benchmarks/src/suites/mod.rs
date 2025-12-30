@@ -1,9 +1,9 @@
 //! Benchmark suite implementations
 
-mod runtime;
 mod package;
+mod runtime;
 mod test_runner;
 
-pub use runtime::*;
 pub use package::*;
+pub use runtime::*;
 pub use test_runner::*;

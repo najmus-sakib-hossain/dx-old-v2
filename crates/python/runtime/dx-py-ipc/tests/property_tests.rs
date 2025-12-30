@@ -128,8 +128,8 @@ mod array_transfer_tests {
             let (_, recv_meta) = channel.recv_array().unwrap().unwrap();
 
             prop_assert_eq!(recv_meta.ndim, shape.len() as u8);
-            for i in 0..shape.len() {
-                prop_assert_eq!(recv_meta.shape[i], shape[i]);
+            for (i, &expected) in shape.iter().enumerate() {
+                prop_assert_eq!(recv_meta.shape[i], expected);
             }
         }
     }

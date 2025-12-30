@@ -40,6 +40,7 @@ impl CoverageReportFormat {
     }
 
     /// Parse from string
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "term" => Some(CoverageReportFormat::Term),
@@ -207,18 +208,18 @@ impl CoverageArgs {
             if arg == "--cov" && i + 1 < args.len() {
                 i += 1;
                 result.cov.push(args[i].clone());
-            } else if arg.starts_with("--cov=") {
-                result.cov.push(arg[6..].to_string());
+            } else if let Some(stripped) = arg.strip_prefix("--cov=") {
+                result.cov.push(stripped.to_string());
             } else if arg == "--cov-report" && i + 1 < args.len() {
                 i += 1;
                 result.cov_report.push(args[i].clone());
-            } else if arg.starts_with("--cov-report=") {
-                result.cov_report.push(arg[13..].to_string());
+            } else if let Some(stripped) = arg.strip_prefix("--cov-report=") {
+                result.cov_report.push(stripped.to_string());
             } else if arg == "--cov-fail-under" && i + 1 < args.len() {
                 i += 1;
                 result.cov_fail_under = args[i].parse().ok();
-            } else if arg.starts_with("--cov-fail-under=") {
-                result.cov_fail_under = arg[17..].parse().ok();
+            } else if let Some(stripped) = arg.strip_prefix("--cov-fail-under=") {
+                result.cov_fail_under = stripped.parse().ok();
             } else if arg == "--cov-branch" {
                 result.cov_branch = true;
             } else if arg == "--cov-append" {
@@ -226,8 +227,8 @@ impl CoverageArgs {
             } else if arg == "--cov-config" && i + 1 < args.len() {
                 i += 1;
                 result.cov_config = Some(args[i].clone());
-            } else if arg.starts_with("--cov-config=") {
-                result.cov_config = Some(arg[13..].to_string());
+            } else if let Some(stripped) = arg.strip_prefix("--cov-config=") {
+                result.cov_config = Some(stripped.to_string());
             }
 
             i += 1;

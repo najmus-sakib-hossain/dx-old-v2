@@ -230,8 +230,8 @@ impl HbtpChannel {
         pos += 1;
 
         let mut shape = [0u64; 8];
-        for i in 0..8 {
-            shape[i] = u64::from_le_bytes([
+        for item in &mut shape {
+            *item = u64::from_le_bytes([
                 payload[pos],
                 payload[pos + 1],
                 payload[pos + 2],
@@ -245,8 +245,8 @@ impl HbtpChannel {
         }
 
         let mut strides = [0i64; 8];
-        for i in 0..8 {
-            strides[i] = i64::from_le_bytes([
+        for item in &mut strides {
+            *item = i64::from_le_bytes([
                 payload[pos],
                 payload[pos + 1],
                 payload[pos + 2],

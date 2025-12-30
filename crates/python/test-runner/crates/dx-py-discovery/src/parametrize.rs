@@ -186,6 +186,7 @@ impl ParametrizeExpander {
     }
 
     /// Parse the values list from a parametrize decorator
+    #[allow(clippy::type_complexity)]
     fn parse_values_list(
         &self,
         values_str: &str,
@@ -306,13 +307,12 @@ impl ParametrizeExpander {
         for (idx, part) in parts.iter().enumerate() {
             let part = part.trim();
 
-            if part.starts_with("id=") {
+            if let Some(stripped) = part.strip_prefix("id=") {
                 // Custom ID
-                let id_val = part[3..].trim_matches(|c| c == '"' || c == '\'');
+                let id_val = stripped.trim_matches(|c| c == '"' || c == '\'');
                 id = Some(id_val.to_string());
-            } else if part.starts_with("marks=") {
+            } else if let Some(marks_str) = part.strip_prefix("marks=") {
                 // Marks
-                let marks_str = &part[6..];
                 marks = self.parse_marks(marks_str);
             } else if idx < num_args {
                 values.push(part.to_string());
@@ -354,10 +354,10 @@ impl ParametrizeExpander {
     /// Extract mark name from pytest.mark.xxx or mark.xxx
     fn extract_mark_name(&self, s: &str) -> String {
         let s = s.trim();
-        if s.starts_with("pytest.mark.") {
-            s[12..].split('(').next().unwrap_or(s).to_string()
-        } else if s.starts_with("mark.") {
-            s[5..].split('(').next().unwrap_or(s).to_string()
+        if let Some(stripped) = s.strip_prefix("pytest.mark.") {
+            stripped.split('(').next().unwrap_or(s).to_string()
+        } else if let Some(stripped) = s.strip_prefix("mark.") {
+            stripped.split('(').next().unwrap_or(s).to_string()
         } else {
             s.split('(').next().unwrap_or(s).to_string()
         }
@@ -388,6 +388,7 @@ impl ParametrizeExpander {
         }
 
         // Start with first parameter set
+        #[allow(clippy::type_complexity)]
         let mut expanded: Vec<(HashMap<String, String>, Vec<String>, bool, Option<String>)> =
             param_sets[0]
                 .values

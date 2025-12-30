@@ -303,7 +303,7 @@ proptest! {
             ..Default::default()
         };
 
-        let marker = format!("python_version >= '3.8'");
+        let marker = "python_version >= '3.8'".to_string();
 
         let mut eval1 = MarkerEvaluator::new(env.clone());
         let mut eval2 = MarkerEvaluator::new(env);

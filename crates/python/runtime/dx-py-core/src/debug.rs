@@ -106,11 +106,7 @@ impl TracebackFrame {
     }
 
     /// Create a new traceback frame with all fields
-    pub fn new(
-        func_name: impl Into<String>,
-        filename: Option<String>,
-        lineno: u32,
-    ) -> Self {
+    pub fn new(func_name: impl Into<String>, filename: Option<String>, lineno: u32) -> Self {
         Self {
             func_name: func_name.into(),
             module: None,
@@ -159,7 +155,7 @@ impl fmt::Display for TracebackFrame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let filename = self.filename.as_deref().unwrap_or("<unknown>");
         write!(f, "  File \"{}\", line {}, in {}", filename, self.lineno, self.func_name)?;
-        
+
         // Include source line if available (Python-style formatting)
         if let Some(ref source) = self.source_line {
             let trimmed = source.trim();
@@ -565,9 +561,13 @@ mod tests {
     fn test_traceback_limit() {
         let mut tb = Traceback::new();
         for i in 0..10 {
-            tb.push(TracebackFrame::new(format!("func_{}", i), Some("test.py".to_string()), i as u32));
+            tb.push(TracebackFrame::new(
+                format!("func_{}", i),
+                Some("test.py".to_string()),
+                i as u32,
+            ));
         }
-        
+
         assert_eq!(tb.depth(), 10);
         tb.limit(5);
         assert_eq!(tb.depth(), 5);

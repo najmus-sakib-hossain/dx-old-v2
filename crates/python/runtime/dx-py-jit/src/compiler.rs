@@ -170,7 +170,7 @@ impl TieredJit {
 
     /// Compile a function at the specified tier
     pub fn compile(
-        &mut self,
+        &self,
         func_id: FunctionId,
         tier: CompilationTier,
         bytecode: &[u8],
@@ -223,18 +223,21 @@ impl TieredJit {
                     compiler.compile(func_id, code)
                 } else {
                     Err(crate::baseline::JitError::CompilationFailed(
-                        "Baseline compiler not available".to_string()
+                        "Baseline compiler not available".to_string(),
                     ))
                 }
             }
             CompilationTier::OptimizingJit => {
                 // Get the profile for type feedback
                 let profile = self.profiles.get(&func_id);
-                
-                if let (Some(ref mut compiler), Some(profile)) = (&mut self.optimizing_compiler, profile) {
+
+                if let (Some(ref mut compiler), Some(profile)) =
+                    (&mut self.optimizing_compiler, profile)
+                {
                     // Check if the function is hot enough for optimization
                     if profile.is_hot_for_optimization() {
-                        compiler.compile_optimized(func_id, code, &profile)
+                        compiler
+                            .compile_optimized(func_id, code, &profile)
                             .map(|compiled| compiled.code_ptr)
                     } else {
                         // Not hot enough, fall back to baseline
@@ -242,7 +245,7 @@ impl TieredJit {
                             baseline.compile(func_id, code)
                         } else {
                             Err(crate::baseline::JitError::CompilationFailed(
-                                "Baseline compiler not available".to_string()
+                                "Baseline compiler not available".to_string(),
                             ))
                         }
                     }
@@ -251,14 +254,14 @@ impl TieredJit {
                     baseline.compile(func_id, code)
                 } else {
                     Err(crate::baseline::JitError::CompilationFailed(
-                        "No compiler available".to_string()
+                        "No compiler available".to_string(),
                     ))
                 }
             }
             CompilationTier::AotOptimized => {
                 // Not yet implemented - record as failure
                 Err(crate::baseline::JitError::CompilationFailed(
-                    "AOT optimization not yet implemented".to_string()
+                    "AOT optimization not yet implemented".to_string(),
                 ))
             }
             CompilationTier::Interpreter => return None,
@@ -289,7 +292,8 @@ impl TieredJit {
 
     /// Record a compilation failure
     fn record_compilation_failure(&self, func_id: FunctionId, tier: CompilationTier, error: &str) {
-        self.failed_compilations.entry(func_id)
+        self.failed_compilations
+            .entry(func_id)
             .and_modify(|f| f.attempts += 1)
             .or_insert(CompilationFailure {
                 tier,
@@ -423,7 +427,7 @@ impl TieredJit {
 
         // Get or create profile
         let profile = self.get_profile(func_id, code.code.len(), 0);
-        
+
         // Record the call
         profile.record_call();
 
@@ -434,9 +438,7 @@ impl TieredJit {
         }
 
         // Return existing compiled code if available
-        self.compiled_code
-            .get(&func_id)
-            .map(|c| c.code_ptr)
+        self.compiled_code.get(&func_id).map(|c| c.code_ptr)
     }
 
     /// Get compiled code pointer if available
@@ -557,10 +559,7 @@ mod tests {
             nlocals: 0,
             stacksize: 1,
             flags: CodeFlags::OPTIMIZED,
-            code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,
-                DpbOpcode::Return as u8,
-            ],
+            code: vec![DpbOpcode::LoadConst as u8, 0, 0, DpbOpcode::Return as u8],
             constants: vec![Constant::Int(42)],
             names: vec![],
             varnames: vec![],
@@ -598,10 +597,7 @@ mod tests {
             nlocals: 0,
             stacksize: 1,
             flags: CodeFlags::OPTIMIZED,
-            code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,
-                DpbOpcode::Return as u8,
-            ],
+            code: vec![DpbOpcode::LoadConst as u8, 0, 0, DpbOpcode::Return as u8],
             constants: vec![Constant::Int(42)],
             names: vec![],
             varnames: vec![],
@@ -641,8 +637,10 @@ mod tests {
             stacksize: 1,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,
-                DpbOpcode::Yield as u8,  // Unsupported opcode
+                DpbOpcode::LoadConst as u8,
+                0,
+                0,
+                DpbOpcode::Yield as u8, // Unsupported opcode
                 DpbOpcode::Return as u8,
             ],
             constants: vec![Constant::Int(42)],
@@ -693,7 +691,7 @@ mod tests {
             stacksize: 1,
             flags: CodeFlags::OPTIMIZED,
             code: vec![
-                DpbOpcode::Yield as u8,  // Unsupported
+                DpbOpcode::Yield as u8, // Unsupported
                 DpbOpcode::Return as u8,
             ],
             constants: vec![],
@@ -730,10 +728,7 @@ mod tests {
             nlocals: 0,
             stacksize: 1,
             flags: CodeFlags::OPTIMIZED,
-            code: vec![
-                DpbOpcode::LoadConst as u8, 0, 0,
-                DpbOpcode::Return as u8,
-            ],
+            code: vec![DpbOpcode::LoadConst as u8, 0, 0, DpbOpcode::Return as u8],
             constants: vec![Constant::Int(42)],
             names: vec![],
             varnames: vec![],

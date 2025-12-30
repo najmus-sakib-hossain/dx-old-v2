@@ -4,7 +4,6 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bytemuck;
 use dashmap::DashMap;
 use memmap2::Mmap;
 
@@ -370,11 +369,11 @@ impl PackageStore {
     /// List all package hashes in the store
     pub fn list(&self) -> StoreResult<Vec<[u8; 32]>> {
         let mut hashes = Vec::new();
-        self.list_recursive(&self.root, &mut hashes)?;
+        Self::list_recursive(&self.root, &mut hashes)?;
         Ok(hashes)
     }
 
-    fn list_recursive(&self, dir: &Path, hashes: &mut Vec<[u8; 32]>) -> StoreResult<()> {
+    fn list_recursive(dir: &Path, hashes: &mut Vec<[u8; 32]>) -> StoreResult<()> {
         if !dir.exists() {
             return Ok(());
         }
@@ -384,7 +383,7 @@ impl PackageStore {
             let path = entry.path();
 
             if path.is_dir() {
-                self.list_recursive(&path, hashes)?;
+                Self::list_recursive(&path, hashes)?;
             } else if path.is_file() {
                 if let Some(name) = path.file_stem().and_then(|n| n.to_str()) {
                     if name.len() == 64 {

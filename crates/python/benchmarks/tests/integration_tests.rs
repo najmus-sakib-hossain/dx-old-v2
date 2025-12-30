@@ -17,7 +17,7 @@ use tempfile::TempDir;
 #[test]
 fn test_end_to_end_benchmark_flow() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let config = BenchmarkConfig {
         warmup_iterations: 2,
         measurement_iterations: 30,
@@ -33,7 +33,7 @@ fn test_end_to_end_benchmark_flow() {
 
     // Run the benchmark suite
     let result = framework.run_suite("runtime");
-    
+
     // The benchmark may fail if Python is not available, which is OK for this test
     // We're testing the framework flow, not the actual Python execution
     match result {
@@ -42,13 +42,14 @@ fn test_end_to_end_benchmark_flow() {
             assert_eq!(suite_result.suite_name, "runtime");
 
             // Verify reports were generated
-            assert!(!suite_result.markdown_report.is_empty(), 
-                "Markdown report should be generated");
-            assert!(!suite_result.json_report.is_empty(), 
-                "JSON report should be generated");
+            assert!(
+                !suite_result.markdown_report.is_empty(),
+                "Markdown report should be generated"
+            );
+            assert!(!suite_result.json_report.is_empty(), "JSON report should be generated");
 
             // Verify JSON is valid
-            let json_parsed: Result<serde_json::Value, _> = 
+            let json_parsed: Result<serde_json::Value, _> =
                 serde_json::from_str(&suite_result.json_report);
             assert!(json_parsed.is_ok(), "JSON report should be valid JSON");
 
@@ -57,17 +58,15 @@ fn test_end_to_end_benchmark_flow() {
                 let store = ResultStore::new(temp_dir.path().to_path_buf());
                 let loaded = store.load(stored_id);
                 assert!(loaded.is_ok(), "Stored result should be loadable");
-                
+
                 let loaded_result = loaded.unwrap();
                 assert_eq!(loaded_result.results.suite, "runtime");
             }
 
             // Verify output files were created
-            let files: Vec<_> = fs::read_dir(temp_dir.path())
-                .unwrap()
-                .filter_map(|e| e.ok())
-                .collect();
-            
+            let files: Vec<_> =
+                fs::read_dir(temp_dir.path()).unwrap().filter_map(|e| e.ok()).collect();
+
             // Should have at least the stored JSON result
             assert!(!files.is_empty(), "Output files should be created");
         }
@@ -85,7 +84,7 @@ fn test_end_to_end_benchmark_flow() {
 #[test]
 fn test_result_storage_round_trip() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let config = BenchmarkConfig {
         warmup_iterations: 2,
         measurement_iterations: 30,
@@ -103,11 +102,9 @@ fn test_result_storage_round_trip() {
     use std::time::Duration;
 
     let mut results = BenchmarkResults::new("test_suite", config.clone());
-    
+
     let mut bench = BenchmarkResult::new("test_benchmark");
-    bench.timings = (0..30)
-        .map(|i| Duration::from_micros((i as u64 + 1) * 100))
-        .collect();
+    bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
     bench.warmup_completed = true;
     results.add_result(bench);
 
@@ -115,21 +112,21 @@ fn test_result_storage_round_trip() {
     let store = ResultStore::new(temp_dir.path().to_path_buf());
     let save_result = store.save(&results, &config);
     assert!(save_result.is_ok(), "Should save results successfully");
-    
+
     let stored_id = save_result.unwrap();
 
     // Load results
     let load_result = store.load(&stored_id);
     assert!(load_result.is_ok(), "Should load results successfully");
-    
+
     let loaded = load_result.unwrap();
-    
+
     // Verify loaded data matches
     assert_eq!(loaded.results.suite, "test_suite");
     assert_eq!(loaded.results.benchmarks.len(), 1);
     assert_eq!(loaded.results.benchmarks[0].name, "test_benchmark");
     assert_eq!(loaded.results.benchmarks[0].timings.len(), 30);
-    
+
     // Verify config was stored
     assert_eq!(loaded.config.warmup_iterations, 2);
     assert_eq!(loaded.config.measurement_iterations, 30);
@@ -142,7 +139,7 @@ fn test_result_storage_round_trip() {
 #[test]
 fn test_dual_output_format_generation() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let config = BenchmarkConfig {
         warmup_iterations: 2,
         measurement_iterations: 30,
@@ -161,11 +158,9 @@ fn test_dual_output_format_generation() {
     use std::time::Duration;
 
     let mut results = BenchmarkResults::new("test_suite", config.clone());
-    
+
     let mut bench = BenchmarkResult::new("test_benchmark");
-    bench.timings = (0..30)
-        .map(|i| Duration::from_micros((i as u64 + 1) * 100))
-        .collect();
+    bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
     bench.warmup_completed = true;
     results.add_result(bench);
 
@@ -173,11 +168,11 @@ fn test_dual_output_format_generation() {
 
     // Generate JSON report
     let json = reporter.generate_json(&results);
-    
+
     // Verify JSON is valid
     let json_parsed: Result<serde_json::Value, _> = serde_json::from_str(&json);
     assert!(json_parsed.is_ok(), "JSON output should be valid");
-    
+
     let json_value = json_parsed.unwrap();
     assert!(json_value.get("suite").is_some(), "JSON should contain suite");
     assert!(json_value.get("benchmarks").is_some(), "JSON should contain benchmarks");
@@ -188,10 +183,7 @@ fn test_dual_output_format_generation() {
     // Verify benchmark data in JSON
     let benchmarks = json_value.get("benchmarks").unwrap().as_array().unwrap();
     assert_eq!(benchmarks.len(), 1);
-    assert_eq!(
-        benchmarks[0].get("name").unwrap().as_str().unwrap(),
-        "test_benchmark"
-    );
+    assert_eq!(benchmarks[0].get("name").unwrap().as_str().unwrap(), "test_benchmark");
 }
 
 /// **Integration Test: Historical comparison**
@@ -200,7 +192,7 @@ fn test_dual_output_format_generation() {
 #[test]
 fn test_historical_comparison() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let config = BenchmarkConfig {
         warmup_iterations: 2,
         measurement_iterations: 30,
@@ -220,9 +212,7 @@ fn test_historical_comparison() {
     // Create current results
     let mut current = BenchmarkResults::new("test_suite", config.clone());
     let mut bench = BenchmarkResult::new("test_benchmark");
-    bench.timings = (0..30)
-        .map(|i| Duration::from_micros((i as u64 + 1) * 100))
-        .collect();
+    bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
     bench.warmup_completed = true;
     current.add_result(bench);
 
@@ -243,12 +233,15 @@ fn test_historical_comparison() {
     let historical = reporter.generate_historical_comparison(&current, &[stored_previous]);
 
     // Verify historical comparison content
-    assert!(historical.contains("Historical Comparison"), 
-        "Should contain historical comparison header");
-    assert!(historical.contains("Performance Trends"), 
-        "Should contain performance trends section");
-    assert!(historical.contains("test_benchmark"), 
-        "Should contain benchmark name");
+    assert!(
+        historical.contains("Historical Comparison"),
+        "Should contain historical comparison header"
+    );
+    assert!(
+        historical.contains("Performance Trends"),
+        "Should contain performance trends section"
+    );
+    assert!(historical.contains("test_benchmark"), "Should contain benchmark name");
 }
 
 /// **Integration Test: Framework configuration validation**
@@ -257,7 +250,7 @@ fn test_historical_comparison() {
 #[test]
 fn test_framework_configuration_validation() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     // Test with low iteration count (should warn)
     let config = BenchmarkConfig {
         warmup_iterations: 2,
@@ -271,17 +264,18 @@ fn test_framework_configuration_validation() {
     };
 
     let framework = BenchmarkFramework::new(config);
-    
+
     // Verify runner was created with correct config
     assert_eq!(framework.runner.warmup_iterations, 2);
     assert_eq!(framework.runner.measurement_iterations, 10);
-    
+
     // Verify validation detects low iteration count
     let validation = framework.runner.validate();
-    assert!(!validation.warnings.is_empty(), 
-        "Should warn about low iteration count");
-    assert!(validation.warnings[0].contains("below recommended minimum"),
-        "Warning should mention minimum iterations");
+    assert!(!validation.warnings.is_empty(), "Should warn about low iteration count");
+    assert!(
+        validation.warnings[0].contains("below recommended minimum"),
+        "Warning should mention minimum iterations"
+    );
 }
 
 /// **Integration Test: Available suites listing**
@@ -290,7 +284,7 @@ fn test_framework_configuration_validation() {
 #[test]
 fn test_available_suites() {
     let suites = BenchmarkFramework::available_suites();
-    
+
     assert!(suites.contains(&"runtime"), "Should include runtime suite");
     assert!(suites.contains(&"package"), "Should include package suite");
     assert!(suites.contains(&"test_runner"), "Should include test_runner suite");
@@ -303,7 +297,7 @@ fn test_available_suites() {
 #[test]
 fn test_unknown_suite_handling() {
     let temp_dir = TempDir::new().unwrap();
-    
+
     let config = BenchmarkConfig {
         warmup_iterations: 2,
         measurement_iterations: 30,
@@ -316,15 +310,13 @@ fn test_unknown_suite_handling() {
     };
 
     let mut framework = BenchmarkFramework::new(config);
-    
+
     let result = framework.run_suite("nonexistent_suite");
-    
+
     assert!(result.is_err(), "Should return error for unknown suite");
     let err = result.unwrap_err();
-    assert!(err.to_string().contains("Unknown suite"), 
-        "Error should mention unknown suite");
+    assert!(err.to_string().contains("Unknown suite"), "Error should mention unknown suite");
 }
-
 
 /// **Integration Test: External tool invocation - CPython**
 /// Verifies that CPython invocation works or fails gracefully.
@@ -335,13 +327,10 @@ fn test_external_tool_cpython() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(1, 5, Duration::from_secs(30));
-    
+
     // Try to run a simple Python script
-    let result = runner.run_python_benchmark(
-        "test_cpython",
-        "print('hello')",
-        PythonRuntime::CPython,
-    );
+    let result =
+        runner.run_python_benchmark("test_cpython", "print('hello')", PythonRuntime::CPython);
 
     match result {
         Ok(bench_result) => {
@@ -371,13 +360,9 @@ fn test_external_tool_dxpy() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(1, 5, Duration::from_secs(30));
-    
+
     // Try to run a simple script on DX-Py
-    let result = runner.run_python_benchmark(
-        "test_dxpy",
-        "print('hello')",
-        PythonRuntime::DxPy,
-    );
+    let result = runner.run_python_benchmark("test_dxpy", "print('hello')", PythonRuntime::DxPy);
 
     match result {
         Ok(bench_result) => {
@@ -406,7 +391,7 @@ fn test_external_command_execution() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(1, 5, Duration::from_secs(30));
-    
+
     // Run a simple command that should work on all platforms
     #[cfg(windows)]
     let cmd = vec!["cmd", "/c", "echo hello"];
@@ -431,7 +416,7 @@ fn test_missing_tool_handling() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(1, 5, Duration::from_secs(30));
-    
+
     // Try to run a command that doesn't exist
     let cmd = vec!["nonexistent_tool_12345", "--version"];
     let result = runner.run_external_command("test_missing", &cmd);
@@ -454,7 +439,7 @@ fn test_empty_command_handling() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(1, 5, Duration::from_secs(30));
-    
+
     // Try to run an empty command
     let cmd: Vec<&str> = vec![];
     let result = runner.run_external_command("test_empty", &cmd);
@@ -477,7 +462,7 @@ fn test_benchmark_runner_function() {
     use std::time::Duration;
 
     let runner = BenchmarkRunner::new(5, 30, Duration::from_secs(60));
-    
+
     // Run a simple benchmark function
     let result = runner.run_benchmark("test_function", || {
         let mut sum = 0u64;
@@ -491,7 +476,7 @@ fn test_benchmark_runner_function() {
     assert!(result.warmup_completed, "Warmup should complete");
     assert_eq!(result.timings.len(), 30, "Should have 30 timing measurements");
     assert!(!result.timed_out, "Should not time out");
-    
+
     // All timings should be positive
     for timing in &result.timings {
         assert!(timing.as_nanos() > 0, "Timing should be positive");
@@ -508,7 +493,7 @@ fn test_benchmark_timeout_handling() {
 
     // Create a runner with a very short timeout
     let runner = BenchmarkRunner::new(0, 100, Duration::from_millis(10));
-    
+
     // Run a benchmark that takes longer than the timeout
     let result = runner.run_benchmark("test_timeout", || {
         std::thread::sleep(Duration::from_millis(5));
@@ -517,7 +502,7 @@ fn test_benchmark_timeout_handling() {
     // The benchmark should either complete some iterations or time out
     // Either way, it should not panic
     assert_eq!(result.name, "test_timeout");
-    
+
     if result.timed_out {
         // If it timed out, it should have partial results
         assert!(result.timings.len() < 100, "Should have fewer than requested iterations");
@@ -539,7 +524,7 @@ fn test_system_info_collection() {
     assert!(!info.cpu_model.is_empty(), "CPU model should be populated");
     assert!(info.cpu_cores > 0, "CPU cores should be positive");
     assert!(info.memory_gb > 0.0, "Memory should be positive");
-    
+
     // Python version might be empty if Python is not installed
     // DX-Py version might be empty if DX-Py is not installed
     // These are optional
@@ -556,9 +541,8 @@ fn test_statistical_analysis_integration() {
     let analyzer = StatisticalAnalyzer::new();
 
     // Create sample timing data
-    let timings: Vec<Duration> = (0..100)
-        .map(|i| Duration::from_micros(100 + (i % 20) as u64))
-        .collect();
+    let timings: Vec<Duration> =
+        (0..100).map(|i| Duration::from_micros(100 + (i % 20) as u64)).collect();
 
     let stats = analyzer.compute_statistics(&timings);
 
@@ -569,7 +553,7 @@ fn test_statistical_analysis_integration() {
     assert!(stats.min <= stats.max, "Min should be <= max");
     assert!(stats.p50 <= stats.p95, "P50 should be <= P95");
     assert!(stats.p95 <= stats.p99, "P95 should be <= P99");
-    
+
     // Verify confidence interval
     assert!(stats.confidence_interval_95.0 <= stats.mean, "CI lower should be <= mean");
     assert!(stats.confidence_interval_95.1 >= stats.mean, "CI upper should be >= mean");

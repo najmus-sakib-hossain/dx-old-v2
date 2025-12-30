@@ -87,12 +87,10 @@ impl FileWatcher {
         let mut changed = HashSet::new();
 
         // Wait for first event
-        if let Ok(result) = self.receiver.recv() {
-            if let Ok(event) = result {
-                for path in event.paths {
-                    if self.should_watch(&path) {
-                        changed.insert(path);
-                    }
+        if let Ok(Ok(event)) = self.receiver.recv() {
+            for path in event.paths {
+                if self.should_watch(&path) {
+                    changed.insert(path);
                 }
             }
         }

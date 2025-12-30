@@ -140,7 +140,7 @@ proptest! {
 
         // Store packages in the store first
         for pkg in &packages {
-            let files = vec![
+            let files = [
                 (format!("{}/__init__.py", pkg.name), b"# init".to_vec()),
             ];
             let file_refs: Vec<(&str, &[u8])> = files.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
@@ -177,7 +177,7 @@ proptest! {
 
         // Store packages
         for pkg in &packages {
-            let files = vec![
+            let files = [
                 (format!("{}/__init__.py", pkg.name), b"# init".to_vec()),
             ];
             let file_refs: Vec<(&str, &[u8])> = files.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
@@ -279,7 +279,7 @@ fn test_build_layout_creates_site_packages() {
     }];
     let project_hash = LayoutCache::compute_project_hash(&packages);
 
-    println!("Project hash: {:?}", hex::encode(&project_hash));
+    println!("Project hash: {:?}", hex::encode(project_hash));
     println!("Layout count before build: {}", cache.layout_count());
 
     // Build layout

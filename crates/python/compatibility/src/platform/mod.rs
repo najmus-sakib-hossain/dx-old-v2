@@ -49,7 +49,7 @@ impl Default for Architecture {
 
 impl Architecture {
     /// Parse architecture from string
-    pub fn from_str(s: &str) -> Self {
+    pub fn parse(s: &str) -> Self {
         match s.to_lowercase().as_str() {
             "x86_64" | "amd64" | "x64" => Architecture::X86_64,
             "x86" | "i386" | "i686" => Architecture::X86,

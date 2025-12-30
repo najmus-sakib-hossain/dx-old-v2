@@ -3,7 +3,7 @@
 //! This module provides the BytecodeEmitter for generating DPB bytecode
 //! with support for jump patching and line number tracking.
 
-use dx_py_bytecode::{DpbOpcode, Constant, CodeObject, CodeFlags};
+use dx_py_bytecode::{CodeFlags, CodeObject, Constant, DpbOpcode};
 use std::collections::HashMap;
 
 /// Label for jump targets
@@ -260,6 +260,7 @@ impl BytecodeEmitter {
     }
 
     /// Build a CodeObject from the emitted bytecode
+    #[allow(clippy::too_many_arguments)]
     pub fn build_code_object(
         &self,
         name: String,
@@ -446,20 +447,20 @@ mod tests {
     #[test]
     fn test_line_number_tracking() {
         let mut emitter = BytecodeEmitter::new();
-        
+
         emitter.set_line(1);
         emitter.emit(DpbOpcode::PopTop);
-        
+
         emitter.set_line(2);
         emitter.emit(DpbOpcode::PopTop);
         emitter.emit(DpbOpcode::PopTop);
-        
+
         emitter.set_line(5);
         emitter.emit(DpbOpcode::Return);
 
         // Check line table
         assert_eq!(emitter.line_table().len(), 2); // Line 1 is default, so only 2 and 5 recorded
-        
+
         // Check line lookup
         assert_eq!(emitter.get_line_for_offset(0), 1);
         assert_eq!(emitter.get_line_for_offset(1), 2);
@@ -470,14 +471,14 @@ mod tests {
     #[test]
     fn test_forward_jump() {
         let mut emitter = BytecodeEmitter::new();
-        
+
         let label = emitter.emit_forward_jump(DpbOpcode::JumpIfFalse);
         emitter.emit(DpbOpcode::PopTop);
         emitter.define_label(label);
         emitter.emit(DpbOpcode::Return);
-        
+
         emitter.patch_jumps().unwrap();
-        
+
         // Verify jump target
         let offset = i16::from_le_bytes([emitter.code[1], emitter.code[2]]);
         assert_eq!(offset, 1); // Skip PopTop
@@ -486,20 +487,20 @@ mod tests {
     #[test]
     fn test_stack_tracking() {
         let mut emitter = BytecodeEmitter::new();
-        
+
         // Load two constants
         emitter.emit_arg(DpbOpcode::LoadConst, 0);
         emitter.emit_arg(DpbOpcode::LoadConst, 1);
         assert_eq!(emitter.stack_depth(), 2);
-        
+
         // Binary add pops 2, pushes 1
         emitter.emit(DpbOpcode::BinaryAdd);
         assert_eq!(emitter.stack_depth(), 1);
-        
+
         // Return pops 1
         emitter.emit(DpbOpcode::Return);
         assert_eq!(emitter.stack_depth(), 0);
-        
+
         // Max stack was 2
         assert_eq!(emitter.max_stack_depth(), 2);
     }
@@ -507,14 +508,14 @@ mod tests {
     #[test]
     fn test_build_code_object() {
         let mut emitter = BytecodeEmitter::new();
-        
+
         emitter.add_constant(Constant::Int(42));
         emitter.add_name("x");
         emitter.set_locals(vec!["a".to_string(), "b".to_string()]);
-        
+
         emitter.emit_arg(DpbOpcode::LoadConst, 0);
         emitter.emit(DpbOpcode::Return);
-        
+
         let code = emitter.build_code_object(
             "test".to_string(),
             "<test>".to_string(),
@@ -524,7 +525,7 @@ mod tests {
             0,
             CodeFlags::OPTIMIZED,
         );
-        
+
         assert_eq!(code.name, "test");
         assert_eq!(code.filename, "<test>");
         assert_eq!(code.argcount, 2);

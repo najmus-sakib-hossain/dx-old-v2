@@ -49,6 +49,7 @@ pub struct ComparisonResult {
 }
 
 /// Statistical analyzer for benchmark results
+#[derive(Default)]
 pub struct StatisticalAnalyzer;
 
 impl StatisticalAnalyzer {
@@ -73,7 +74,7 @@ impl StatisticalAnalyzer {
         }
 
         let n = values.len();
-        
+
         // Single value case
         if n == 1 {
             let val = values[0];
@@ -177,7 +178,12 @@ impl StatisticalAnalyzer {
     }
 
     /// Internal confidence interval computation
-    fn compute_confidence_interval_internal(&self, mean: f64, std_dev: f64, n: usize) -> (f64, f64) {
+    fn compute_confidence_interval_internal(
+        &self,
+        mean: f64,
+        std_dev: f64,
+        n: usize,
+    ) -> (f64, f64) {
         if n < 2 {
             return (mean, mean);
         }
@@ -263,7 +269,7 @@ impl StatisticalAnalyzer {
 
     /// Perform Welch's t-test for two samples with unequal variances
     /// Returns (t_statistic, p_value)
-    /// 
+    ///
     /// Welch's t-test is more robust than Student's t-test when the two samples
     /// have unequal variances and/or unequal sample sizes.
     pub fn welch_t_test(&self, a: &[f64], b: &[f64]) -> (f64, f64) {
@@ -302,7 +308,11 @@ impl StatisticalAnalyzer {
         // Welch-Satterthwaite degrees of freedom
         let df_num = (se1 + se2).powi(2);
         let df_denom = (se1.powi(2) / (n1 - 1.0)) + (se2.powi(2) / (n2 - 1.0));
-        let df = if df_denom > 0.0 { df_num / df_denom } else { 1.0 };
+        let df = if df_denom > 0.0 {
+            df_num / df_denom
+        } else {
+            1.0
+        };
 
         // Approximate p-value using t-distribution
         let p_value = self.t_distribution_p_value(t_statistic.abs(), df);
@@ -320,7 +330,7 @@ impl StatisticalAnalyzer {
         // Use approximation: for large df, t-distribution approaches normal
         // For smaller df, use a simple approximation
         let x = df / (df + t * t);
-        
+
         // Incomplete beta function approximation for t-distribution CDF
         // This is a simplified approximation
         let p = if df > 100.0 {
@@ -373,8 +383,9 @@ impl StatisticalAnalyzer {
         let bt = if x == 0.0 || x == 1.0 {
             0.0
         } else {
-            (self.ln_gamma(a + b) - self.ln_gamma(a) - self.ln_gamma(b)
-                + a * x.ln() + b * (1.0 - x).ln())
+            (Self::ln_gamma(a + b) - Self::ln_gamma(a) - Self::ln_gamma(b)
+                + a * x.ln()
+                + b * (1.0 - x).ln())
             .exp()
         };
 
@@ -442,13 +453,15 @@ impl StatisticalAnalyzer {
     }
 
     /// Approximate log gamma function using Stirling's approximation
-    fn ln_gamma(&self, x: f64) -> f64 {
+    fn ln_gamma(x: f64) -> f64 {
         if x <= 0.0 {
             return f64::INFINITY;
         }
 
         // Lanczos approximation coefficients
+        #[allow(clippy::excessive_precision)]
         let g = 7.0;
+        #[allow(clippy::excessive_precision)]
         let c = [
             0.99999999999980993,
             676.5203681218851,
@@ -462,12 +475,14 @@ impl StatisticalAnalyzer {
         ];
 
         if x < 0.5 {
-            std::f64::consts::PI.ln() - (std::f64::consts::PI * x).sin().ln() - self.ln_gamma(1.0 - x)
+            std::f64::consts::PI.ln()
+                - (std::f64::consts::PI * x).sin().ln()
+                - Self::ln_gamma(1.0 - x)
         } else {
             let x = x - 1.0;
             let mut a = c[0];
-            for i in 1..9 {
-                a += c[i] / (x + i as f64);
+            for (i, coeff) in c.iter().enumerate().skip(1) {
+                a += coeff / (x + i as f64);
             }
             let t = x + g + 0.5;
             0.5 * (2.0 * std::f64::consts::PI).ln() + (t.ln() * (x + 0.5)) - t + a.ln()
@@ -509,14 +524,14 @@ impl StatisticalAnalyzer {
 
         // Use Fieller's method approximation for ratio CI
         let ratio = baseline.mean / subject.mean;
-        
+
         // Approximate relative error
         let cv_baseline = baseline.coefficient_of_variation;
         let cv_subject = subject.coefficient_of_variation;
         let combined_cv = (cv_baseline.powi(2) + cv_subject.powi(2)).sqrt();
 
         let margin = 1.96 * combined_cv * ratio;
-        
+
         ((ratio - margin).max(0.0), ratio + margin)
     }
 

@@ -153,13 +153,13 @@ impl DpbCompiler {
         // Calculate and update content hash
         // The hash is computed over everything after the header
         let hash = blake3::hash(&output[header_size..]);
-        
+
         // The content_hash field is at the end of the header struct
         // We need to find its offset within the header
-        // DpbHeader layout: magic(4) + version(4) + python_version(4) + flags(4) + 
-        //                   code_offset(4) + constants_offset(4) + names_offset(4) + 
+        // DpbHeader layout: magic(4) + version(4) + python_version(4) + flags(4) +
+        //                   code_offset(4) + constants_offset(4) + names_offset(4) +
         //                   symbols_offset(4) + types_offset(4) + debug_offset(4) +
-        //                   code_size(4) + constants_count(4) + names_count(4) + 
+        //                   code_size(4) + constants_count(4) + names_count(4) +
         //                   content_hash(32) + padding to 128 bytes
         // Total before hash: 4+4+4+4+4+4+4+4+4+4+4+4+4 = 52 bytes
         // Hash is at offset 52, size 32, then padding to 128
@@ -178,14 +178,14 @@ impl DpbCompiler {
 
         // Write each constant
         for constant in &self.constants {
-            self.serialize_constant(&mut data, constant);
+            Self::serialize_constant(&mut data, constant);
         }
 
         data
     }
 
     /// Serialize a single constant
-    fn serialize_constant(&self, data: &mut Vec<u8>, constant: &Constant) {
+    fn serialize_constant(data: &mut Vec<u8>, constant: &Constant) {
         match constant {
             Constant::None => {
                 data.push(ConstantType::None as u8);
@@ -221,14 +221,14 @@ impl DpbCompiler {
                 data.push(ConstantType::Tuple as u8);
                 data.extend_from_slice(&(items.len() as u32).to_le_bytes());
                 for item in items {
-                    self.serialize_constant(data, item);
+                    Self::serialize_constant(data, item);
                 }
             }
             Constant::FrozenSet(items) => {
                 data.push(ConstantType::FrozenSet as u8);
                 data.extend_from_slice(&(items.len() as u32).to_le_bytes());
                 for item in items {
-                    self.serialize_constant(data, item);
+                    Self::serialize_constant(data, item);
                 }
             }
             Constant::Code(_) => {

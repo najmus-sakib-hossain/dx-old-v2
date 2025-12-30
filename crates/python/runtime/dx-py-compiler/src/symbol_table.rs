@@ -4,8 +4,8 @@
 //! It tracks local, global, free (closure), and cell variables across
 //! nested function and class scopes.
 
+use dx_py_parser::{Arguments, Comprehension, Expression, Module, Statement};
 use std::collections::{HashMap, HashSet};
-use dx_py_parser::{Module, Statement, Expression, Arguments, Comprehension};
 
 /// Symbol binding type
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,7 +172,6 @@ impl Scope {
     }
 }
 
-
 /// Symbol table for an entire module
 #[derive(Debug)]
 pub struct SymbolTable {
@@ -197,38 +196,149 @@ impl SymbolTable {
     /// Get the default Python builtins
     fn default_builtins() -> HashSet<String> {
         [
-            "abs", "all", "any", "ascii", "bin", "bool", "breakpoint", "bytearray",
-            "bytes", "callable", "chr", "classmethod", "compile", "complex",
-            "delattr", "dict", "dir", "divmod", "enumerate", "eval", "exec",
-            "filter", "float", "format", "frozenset", "getattr", "globals",
-            "hasattr", "hash", "help", "hex", "id", "input", "int", "isinstance",
-            "issubclass", "iter", "len", "list", "locals", "map", "max",
-            "memoryview", "min", "next", "object", "oct", "open", "ord", "pow",
-            "print", "property", "range", "repr", "reversed", "round", "set",
-            "setattr", "slice", "sorted", "staticmethod", "str", "sum", "super",
-            "tuple", "type", "vars", "zip", "__import__",
+            "abs",
+            "all",
+            "any",
+            "ascii",
+            "bin",
+            "bool",
+            "breakpoint",
+            "bytearray",
+            "bytes",
+            "callable",
+            "chr",
+            "classmethod",
+            "compile",
+            "complex",
+            "delattr",
+            "dict",
+            "dir",
+            "divmod",
+            "enumerate",
+            "eval",
+            "exec",
+            "filter",
+            "float",
+            "format",
+            "frozenset",
+            "getattr",
+            "globals",
+            "hasattr",
+            "hash",
+            "help",
+            "hex",
+            "id",
+            "input",
+            "int",
+            "isinstance",
+            "issubclass",
+            "iter",
+            "len",
+            "list",
+            "locals",
+            "map",
+            "max",
+            "memoryview",
+            "min",
+            "next",
+            "object",
+            "oct",
+            "open",
+            "ord",
+            "pow",
+            "print",
+            "property",
+            "range",
+            "repr",
+            "reversed",
+            "round",
+            "set",
+            "setattr",
+            "slice",
+            "sorted",
+            "staticmethod",
+            "str",
+            "sum",
+            "super",
+            "tuple",
+            "type",
+            "vars",
+            "zip",
+            "__import__",
             // Exceptions
-            "BaseException", "Exception", "ArithmeticError", "AssertionError",
-            "AttributeError", "BlockingIOError", "BrokenPipeError", "BufferError",
-            "BytesWarning", "ChildProcessError", "ConnectionAbortedError",
-            "ConnectionError", "ConnectionRefusedError", "ConnectionResetError",
-            "DeprecationWarning", "EOFError", "EnvironmentError", "FileExistsError",
-            "FileNotFoundError", "FloatingPointError", "FutureWarning",
-            "GeneratorExit", "IOError", "ImportError", "ImportWarning",
-            "IndentationError", "IndexError", "InterruptedError", "IsADirectoryError",
-            "KeyError", "KeyboardInterrupt", "LookupError", "MemoryError",
-            "ModuleNotFoundError", "NameError", "NotADirectoryError",
-            "NotImplemented", "NotImplementedError", "OSError", "OverflowError",
-            "PendingDeprecationWarning", "PermissionError", "ProcessLookupError",
-            "RecursionError", "ReferenceError", "ResourceWarning", "RuntimeError",
-            "RuntimeWarning", "StopAsyncIteration", "StopIteration", "SyntaxError",
-            "SyntaxWarning", "SystemError", "SystemExit", "TabError", "TimeoutError",
-            "TypeError", "UnboundLocalError", "UnicodeDecodeError",
-            "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError",
-            "UnicodeWarning", "UserWarning", "ValueError", "Warning",
+            "BaseException",
+            "Exception",
+            "ArithmeticError",
+            "AssertionError",
+            "AttributeError",
+            "BlockingIOError",
+            "BrokenPipeError",
+            "BufferError",
+            "BytesWarning",
+            "ChildProcessError",
+            "ConnectionAbortedError",
+            "ConnectionError",
+            "ConnectionRefusedError",
+            "ConnectionResetError",
+            "DeprecationWarning",
+            "EOFError",
+            "EnvironmentError",
+            "FileExistsError",
+            "FileNotFoundError",
+            "FloatingPointError",
+            "FutureWarning",
+            "GeneratorExit",
+            "IOError",
+            "ImportError",
+            "ImportWarning",
+            "IndentationError",
+            "IndexError",
+            "InterruptedError",
+            "IsADirectoryError",
+            "KeyError",
+            "KeyboardInterrupt",
+            "LookupError",
+            "MemoryError",
+            "ModuleNotFoundError",
+            "NameError",
+            "NotADirectoryError",
+            "NotImplemented",
+            "NotImplementedError",
+            "OSError",
+            "OverflowError",
+            "PendingDeprecationWarning",
+            "PermissionError",
+            "ProcessLookupError",
+            "RecursionError",
+            "ReferenceError",
+            "ResourceWarning",
+            "RuntimeError",
+            "RuntimeWarning",
+            "StopAsyncIteration",
+            "StopIteration",
+            "SyntaxError",
+            "SyntaxWarning",
+            "SystemError",
+            "SystemExit",
+            "TabError",
+            "TimeoutError",
+            "TypeError",
+            "UnboundLocalError",
+            "UnicodeDecodeError",
+            "UnicodeEncodeError",
+            "UnicodeError",
+            "UnicodeTranslateError",
+            "UnicodeWarning",
+            "UserWarning",
+            "ValueError",
+            "Warning",
             "ZeroDivisionError",
             // Constants
-            "True", "False", "None", "Ellipsis", "__debug__",
+            "True",
+            "False",
+            "None",
+            "Ellipsis",
+            "__debug__",
         ]
         .iter()
         .map(|s| s.to_string())
@@ -280,7 +390,13 @@ impl SymbolTable {
     /// Analyze a statement
     fn analyze_statement(&mut self, stmt: &Statement) -> Result<(), SymbolError> {
         match stmt {
-            Statement::FunctionDef { name, args, body, decorators, .. } => {
+            Statement::FunctionDef {
+                name,
+                args,
+                body,
+                decorators,
+                ..
+            } => {
                 // Function name is defined in current scope
                 self.current_scope_mut().unwrap().mark_assigned(name);
 
@@ -305,7 +421,14 @@ impl SymbolTable {
                 self.current_scope_mut().unwrap().children.push(func_scope);
             }
 
-            Statement::ClassDef { name, bases, keywords, body, decorators, .. } => {
+            Statement::ClassDef {
+                name,
+                bases,
+                keywords,
+                body,
+                decorators,
+                ..
+            } => {
                 // Class name is defined in current scope
                 self.current_scope_mut().unwrap().mark_assigned(name);
 
@@ -346,7 +469,12 @@ impl SymbolTable {
                 self.analyze_assignment_target(target)?;
             }
 
-            Statement::AnnAssign { target, annotation, value, .. } => {
+            Statement::AnnAssign {
+                target,
+                annotation,
+                value,
+                ..
+            } => {
                 self.analyze_expression(annotation)?;
                 if let Some(v) = value {
                     self.analyze_expression(v)?;
@@ -354,7 +482,13 @@ impl SymbolTable {
                 self.analyze_assignment_target(target)?;
             }
 
-            Statement::For { target, iter, body, orelse, .. } => {
+            Statement::For {
+                target,
+                iter,
+                body,
+                orelse,
+                ..
+            } => {
                 self.analyze_expression(iter)?;
                 self.analyze_assignment_target(target)?;
                 for s in body {
@@ -365,7 +499,9 @@ impl SymbolTable {
                 }
             }
 
-            Statement::While { test, body, orelse, .. } => {
+            Statement::While {
+                test, body, orelse, ..
+            } => {
                 self.analyze_expression(test)?;
                 for s in body {
                     self.analyze_statement(s)?;
@@ -375,7 +511,9 @@ impl SymbolTable {
                 }
             }
 
-            Statement::If { test, body, orelse, .. } => {
+            Statement::If {
+                test, body, orelse, ..
+            } => {
                 self.analyze_expression(test)?;
                 for s in body {
                     self.analyze_statement(s)?;
@@ -397,7 +535,13 @@ impl SymbolTable {
                 }
             }
 
-            Statement::Try { body, handlers, orelse, finalbody, .. } => {
+            Statement::Try {
+                body,
+                handlers,
+                orelse,
+                finalbody,
+                ..
+            } => {
                 for s in body {
                     self.analyze_statement(s)?;
                 }
@@ -564,7 +708,9 @@ impl SymbolTable {
                 self.current_scope_mut().unwrap().children.push(lambda_scope);
             }
 
-            Expression::IfExp { test, body, orelse, .. } => {
+            Expression::IfExp {
+                test, body, orelse, ..
+            } => {
                 self.analyze_expression(test)?;
                 self.analyze_expression(body)?;
                 self.analyze_expression(orelse)?;
@@ -579,21 +725,32 @@ impl SymbolTable {
                 }
             }
 
-            Expression::Set { elts, .. } | Expression::List { elts, .. } | Expression::Tuple { elts, .. } => {
+            Expression::Set { elts, .. }
+            | Expression::List { elts, .. }
+            | Expression::Tuple { elts, .. } => {
                 for e in elts {
                     self.analyze_expression(e)?;
                 }
             }
 
-            Expression::ListComp { elt, generators, .. } => {
+            Expression::ListComp {
+                elt, generators, ..
+            } => {
                 self.analyze_comprehension(elt, generators)?;
             }
 
-            Expression::SetComp { elt, generators, .. } => {
+            Expression::SetComp {
+                elt, generators, ..
+            } => {
                 self.analyze_comprehension(elt, generators)?;
             }
 
-            Expression::DictComp { key, value, generators, .. } => {
+            Expression::DictComp {
+                key,
+                value,
+                generators,
+                ..
+            } => {
                 // First generator's iter is in enclosing scope
                 if let Some(first) = generators.first() {
                     self.analyze_expression(&first.iter)?;
@@ -625,7 +782,9 @@ impl SymbolTable {
                 self.current_scope_mut().unwrap().children.push(comp_scope);
             }
 
-            Expression::GeneratorExp { elt, generators, .. } => {
+            Expression::GeneratorExp {
+                elt, generators, ..
+            } => {
                 self.analyze_comprehension(elt, generators)?;
             }
 
@@ -643,14 +802,21 @@ impl SymbolTable {
                 self.analyze_expression(value)?;
             }
 
-            Expression::Compare { left, comparators, .. } => {
+            Expression::Compare {
+                left, comparators, ..
+            } => {
                 self.analyze_expression(left)?;
                 for c in comparators {
                     self.analyze_expression(c)?;
                 }
             }
 
-            Expression::Call { func, args, keywords, .. } => {
+            Expression::Call {
+                func,
+                args,
+                keywords,
+                ..
+            } => {
                 self.analyze_expression(func)?;
                 for a in args {
                     self.analyze_expression(a)?;
@@ -660,7 +826,9 @@ impl SymbolTable {
                 }
             }
 
-            Expression::FormattedValue { value, format_spec, .. } => {
+            Expression::FormattedValue {
+                value, format_spec, ..
+            } => {
                 self.analyze_expression(value)?;
                 if let Some(spec) = format_spec {
                     self.analyze_expression(spec)?;
@@ -686,7 +854,9 @@ impl SymbolTable {
                 self.analyze_expression(value)?;
             }
 
-            Expression::Slice { lower, upper, step, .. } => {
+            Expression::Slice {
+                lower, upper, step, ..
+            } => {
                 if let Some(l) = lower {
                     self.analyze_expression(l)?;
                 }
@@ -704,7 +874,11 @@ impl SymbolTable {
     }
 
     /// Analyze a comprehension
-    fn analyze_comprehension(&mut self, elt: &Expression, generators: &[Comprehension]) -> Result<(), SymbolError> {
+    fn analyze_comprehension(
+        &mut self,
+        elt: &Expression,
+        generators: &[Comprehension],
+    ) -> Result<(), SymbolError> {
         // First generator's iter is evaluated in enclosing scope
         if let Some(first) = generators.first() {
             self.analyze_expression(&first.iter)?;
@@ -774,7 +948,12 @@ impl SymbolTable {
                     self.analyze_pattern(p)?;
                 }
             }
-            Pattern::MatchMapping { keys, patterns, rest, .. } => {
+            Pattern::MatchMapping {
+                keys,
+                patterns,
+                rest,
+                ..
+            } => {
                 for k in keys {
                     self.analyze_expression(k)?;
                 }
@@ -785,7 +964,12 @@ impl SymbolTable {
                     self.current_scope_mut().unwrap().mark_assigned(name);
                 }
             }
-            Pattern::MatchClass { cls, patterns, kwd_patterns, .. } => {
+            Pattern::MatchClass {
+                cls,
+                patterns,
+                kwd_patterns,
+                ..
+            } => {
                 self.analyze_expression(cls)?;
                 for p in patterns {
                     self.analyze_pattern(p)?;
@@ -826,7 +1010,11 @@ impl SymbolTable {
     }
 
     /// Recursively resolve variables for a scope
-    fn resolve_scope_variables(scope: &mut Scope, enclosing_locals: &[&HashSet<String>], builtins: &HashSet<String>) {
+    fn resolve_scope_variables(
+        scope: &mut Scope,
+        enclosing_locals: &[&HashSet<String>],
+        _builtins: &HashSet<String>,
+    ) {
         // Build set of local names
         let mut local_names: HashSet<String> = HashSet::new();
         for (name, flags) in &scope.symbols {
@@ -874,7 +1062,7 @@ impl SymbolTable {
         // Process children and collect their free vars
         let mut child_free: HashSet<String> = HashSet::new();
         for child in &mut scope.children {
-            Self::resolve_scope_variables(child, &child_enclosing, builtins);
+            Self::resolve_scope_variables(child, &child_enclosing, _builtins);
             for name in &child.free_vars {
                 if local_names.contains(name) {
                     child_free.insert(name.clone());
@@ -892,7 +1080,9 @@ impl SymbolTable {
 
         // Check explicit global
         if scope.explicit_globals.contains(name) {
-            return Some(Symbol::Global { name: name.to_string() });
+            return Some(Symbol::Global {
+                name: name.to_string(),
+            });
         }
 
         // Check cell var
@@ -912,11 +1102,15 @@ impl SymbolTable {
 
         // Check builtin
         if self.is_builtin(name) {
-            return Some(Symbol::Builtin { name: name.to_string() });
+            return Some(Symbol::Builtin {
+                name: name.to_string(),
+            });
         }
 
         // Default to global
-        Some(Symbol::Global { name: name.to_string() })
+        Some(Symbol::Global {
+            name: name.to_string(),
+        })
     }
 }
 

@@ -48,7 +48,12 @@ impl CodeStorage {
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, PccError> {
         let path = path.as_ref();
 
-        let file = OpenOptions::new().read(true).write(true).create(true).open(path)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)?;
 
         let metadata = file.metadata()?;
         let size = if metadata.len() == 0 {

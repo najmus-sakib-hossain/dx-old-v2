@@ -63,12 +63,8 @@ impl StoredResult {
     /// Create a new stored result with a generated ID
     pub fn new(results: BenchmarkResults, config: BenchmarkConfig) -> Self {
         let timestamp = Utc::now();
-        let id = format!(
-            "{}_{}_{}",
-            results.suite,
-            timestamp.format("%Y%m%d_%H%M%S"),
-            &uuid_simple()
-        );
+        let id =
+            format!("{}_{}_{}", results.suite, timestamp.format("%Y%m%d_%H%M%S"), &uuid_simple());
 
         Self {
             id,
@@ -92,9 +88,7 @@ impl StoredResult {
 /// Generate a simple UUID-like string for result IDs
 fn uuid_simple() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
-    let duration = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
+    let duration = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     format!("{:x}{:x}", duration.as_secs(), duration.subsec_nanos())
 }
 
@@ -154,10 +148,7 @@ impl ResultStore {
 
     /// List recent stored results
     pub fn list_recent(&self, count: usize) -> Vec<StoredResult> {
-        self.list_all()
-            .into_iter()
-            .take(count)
-            .collect()
+        self.list_all().into_iter().take(count).collect()
     }
 
     /// List all stored results, sorted by timestamp (newest first)
@@ -171,9 +162,7 @@ impl ResultStore {
             .map(|entries| {
                 entries
                     .filter_map(|entry| entry.ok())
-                    .filter(|entry| {
-                        entry.path().extension().map(|e| e == "json").unwrap_or(false)
-                    })
+                    .filter(|entry| entry.path().extension().map(|e| e == "json").unwrap_or(false))
                     .filter_map(|entry| {
                         let json = fs::read_to_string(entry.path()).ok()?;
                         serde_json::from_str(&json).ok()

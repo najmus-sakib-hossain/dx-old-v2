@@ -4,17 +4,12 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Output format for benchmark results
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum OutputFormat {
     Markdown,
     Json,
+    #[default]
     Both,
-}
-
-impl Default for OutputFormat {
-    fn default() -> Self {
-        OutputFormat::Both
-    }
 }
 
 /// Configuration for benchmark execution

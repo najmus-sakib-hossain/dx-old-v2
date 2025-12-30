@@ -95,14 +95,14 @@ impl DpbModule {
 
         // Skip to the requested index
         for _ in 0..index {
-            offset = self.skip_constant(data, offset)?;
+            offset = Self::skip_constant(data, offset)?;
         }
 
-        self.parse_constant(data, offset).map(|(c, _)| c)
+        Self::parse_constant(data, offset).map(|(c, _)| c)
     }
 
     /// Skip over a constant and return the new offset
-    fn skip_constant(&self, data: &[u8], offset: usize) -> Option<usize> {
+    fn skip_constant(data: &[u8], offset: usize) -> Option<usize> {
         if offset >= data.len() {
             return None;
         }
@@ -138,7 +138,7 @@ impl DpbModule {
                     u32::from_le_bytes(data[offset + 1..offset + 5].try_into().ok()?) as usize;
                 let mut pos = offset + 5;
                 for _ in 0..count {
-                    pos = self.skip_constant(data, pos)?;
+                    pos = Self::skip_constant(data, pos)?;
                 }
                 Some(pos)
             }
@@ -150,7 +150,7 @@ impl DpbModule {
     }
 
     /// Parse a constant at the given offset
-    fn parse_constant(&self, data: &[u8], offset: usize) -> Option<(Constant, usize)> {
+    fn parse_constant(data: &[u8], offset: usize) -> Option<(Constant, usize)> {
         if offset >= data.len() {
             return None;
         }
@@ -200,7 +200,7 @@ impl DpbModule {
                 let mut items = Vec::with_capacity(count);
                 let mut pos = offset + 5;
                 for _ in 0..count {
-                    let (item, new_pos) = self.parse_constant(data, pos)?;
+                    let (item, new_pos) = Self::parse_constant(data, pos)?;
                     items.push(item);
                     pos = new_pos;
                 }
@@ -212,7 +212,7 @@ impl DpbModule {
                 let mut items = Vec::with_capacity(count);
                 let mut pos = offset + 5;
                 for _ in 0..count {
-                    let (item, new_pos) = self.parse_constant(data, pos)?;
+                    let (item, new_pos) = Self::parse_constant(data, pos)?;
                     items.push(item);
                     pos = new_pos;
                 }

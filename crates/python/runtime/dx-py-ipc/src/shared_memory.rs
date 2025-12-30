@@ -298,8 +298,8 @@ impl SharedArrayHandle {
         pos += 1;
 
         let mut shape = [0u64; 8];
-        for i in 0..8 {
-            shape[i] = u64::from_le_bytes([
+        for item in &mut shape {
+            *item = u64::from_le_bytes([
                 bytes[pos],
                 bytes[pos + 1],
                 bytes[pos + 2],
@@ -313,8 +313,8 @@ impl SharedArrayHandle {
         }
 
         let mut strides = [0i64; 8];
-        for i in 0..8 {
-            strides[i] = i64::from_le_bytes([
+        for item in &mut strides {
+            *item = i64::from_le_bytes([
                 bytes[pos],
                 bytes[pos + 1],
                 bytes[pos + 2],

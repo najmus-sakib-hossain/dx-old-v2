@@ -18,17 +18,17 @@ pub enum TestPattern {
 /// Size category for generated data
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DataSize {
-    Small,   // ~1KB
-    Medium,  // ~100KB
-    Large,   // ~10MB
+    Small,  // ~1KB
+    Medium, // ~100KB
+    Large,  // ~10MB
 }
 
 impl DataSize {
     /// Get the target size in bytes for this data size category
     pub fn target_bytes(&self) -> usize {
         match self {
-            DataSize::Small => 1024,           // 1KB
-            DataSize::Medium => 100 * 1024,    // 100KB
+            DataSize::Small => 1024,             // 1KB
+            DataSize::Medium => 100 * 1024,      // 100KB
             DataSize::Large => 10 * 1024 * 1024, // 10MB
         }
     }
@@ -107,28 +107,27 @@ impl TestDataGenerator {
     }
 }
 
-
 impl TestDataGenerator {
     /// Generate JSON data of the specified size
     pub fn generate_json_data(&mut self, size: DataSize) -> String {
         let target_size = size.target_bytes();
         let mut json = String::with_capacity(target_size);
-        
+
         json.push_str("{\n");
-        
+
         let mut current_size = 2; // Opening brace and newline
         let mut first = true;
-        
+
         while current_size < target_size {
             if !first {
                 json.push_str(",\n");
                 current_size += 2;
             }
             first = false;
-            
+
             let key = self.random_identifier(8);
             let value_type = self.rng.gen_range(0..4);
-            
+
             let entry = match value_type {
                 0 => {
                     // String value
@@ -148,17 +147,16 @@ impl TestDataGenerator {
                 _ => {
                     // Array of numbers
                     let count = self.rng.gen_range(3..10);
-                    let nums: Vec<String> = (0..count)
-                        .map(|_| format!("{}", self.rng.gen_range(0..100)))
-                        .collect();
+                    let nums: Vec<String> =
+                        (0..count).map(|_| format!("{}", self.rng.gen_range(0..100))).collect();
                     format!("  \"{}\": [{}]", key, nums.join(", "))
                 }
             };
-            
+
             current_size += entry.len();
             json.push_str(&entry);
         }
-        
+
         json.push_str("\n}");
         json
     }
@@ -167,12 +165,12 @@ impl TestDataGenerator {
     pub fn generate_string_data(&mut self, size: DataSize) -> String {
         let target_size = size.target_bytes();
         let mut result = String::with_capacity(target_size);
-        
+
         while result.len() < target_size {
             // Generate words of varying lengths
             let word_len = self.rng.gen_range(3..12);
             let word = self.random_string(word_len);
-            
+
             if !result.is_empty() {
                 // Add space or newline
                 if self.rng.gen_bool(0.1) {
@@ -181,10 +179,10 @@ impl TestDataGenerator {
                     result.push(' ');
                 }
             }
-            
+
             result.push_str(&word);
         }
-        
+
         result
     }
 
@@ -214,7 +212,7 @@ impl TestDataGenerator {
     fn generate_simple_functions_test(&mut self, _index: usize) -> String {
         let mut content = String::new();
         let num_tests = self.rng.gen_range(3..8);
-        
+
         for i in 0..num_tests {
             let func_name = self.random_identifier(10);
             content.push_str(&format!(
@@ -225,14 +223,14 @@ impl TestDataGenerator {
                 i + i + 1
             ));
         }
-        
+
         content
     }
 
     fn generate_class_test(&mut self, _index: usize) -> String {
         let class_name = format!("Test{}", self.random_identifier(8));
         let mut content = format!("class {}:\n", class_name);
-        
+
         let num_methods = self.rng.gen_range(2..5);
         for i in 0..num_methods {
             let method_name = self.random_identifier(8);
@@ -243,21 +241,21 @@ impl TestDataGenerator {
                 i * 2
             ));
         }
-        
+
         content
     }
 
     fn generate_fixtures_test(&mut self, _index: usize) -> String {
         let fixture_name = self.random_identifier(8);
         let mut content = String::new();
-        
+
         content.push_str("import pytest\n\n");
         content.push_str(&format!(
             "@pytest.fixture\ndef {}():\n    return {}\n\n",
             fixture_name,
             self.rng.gen_range(1..100)
         ));
-        
+
         let num_tests = self.rng.gen_range(2..4);
         for _ in 0..num_tests {
             let test_name = self.random_identifier(10);
@@ -266,14 +264,14 @@ impl TestDataGenerator {
                 test_name, fixture_name, fixture_name
             ));
         }
-        
+
         content
     }
 
     fn generate_async_test(&mut self, _index: usize) -> String {
         let mut content = String::new();
         content.push_str("import pytest\nimport asyncio\n\n");
-        
+
         let num_tests = self.rng.gen_range(2..5);
         for _ in 0..num_tests {
             let test_name = self.random_identifier(10);
@@ -283,20 +281,18 @@ impl TestDataGenerator {
                 test_name, delay
             ));
         }
-        
+
         content
     }
 
     fn generate_parametrized_test(&mut self, _index: usize) -> String {
         let mut content = String::new();
         content.push_str("import pytest\n\n");
-        
+
         let test_name = self.random_identifier(10);
         let num_params = self.rng.gen_range(3..8);
-        let params: Vec<String> = (0..num_params)
-            .map(|i| format!("({}, {})", i, i * 2))
-            .collect();
-        
+        let params: Vec<String> = (0..num_params).map(|i| format!("({}, {})", i, i * 2)).collect();
+
         content.push_str(&format!(
             "@pytest.mark.parametrize(\"input,expected\", [{}])\n",
             params.join(", ")
@@ -305,7 +301,7 @@ impl TestDataGenerator {
             "def test_{}(input, expected):\n    assert input * 2 == expected\n",
             test_name
         ));
-        
+
         content
     }
 
@@ -324,13 +320,27 @@ impl TestDataGenerator {
     /// Generate a test project with the specified number of dependencies
     pub fn generate_project(&mut self, deps: usize) -> TestProject {
         let name = format!("test_project_{}", self.random_identifier(6));
-        
+
         let common_deps = [
-            "requests", "flask", "django", "numpy", "pandas", "pytest",
-            "click", "pydantic", "fastapi", "sqlalchemy", "aiohttp",
-            "httpx", "rich", "typer", "black", "ruff", "mypy",
+            "requests",
+            "flask",
+            "django",
+            "numpy",
+            "pandas",
+            "pytest",
+            "click",
+            "pydantic",
+            "fastapi",
+            "sqlalchemy",
+            "aiohttp",
+            "httpx",
+            "rich",
+            "typer",
+            "black",
+            "ruff",
+            "mypy",
         ];
-        
+
         let mut dependencies = Vec::new();
         for _ in 0..deps.min(common_deps.len()) {
             let idx = self.rng.gen_range(0..common_deps.len());
@@ -339,15 +349,15 @@ impl TestDataGenerator {
                 dependencies.push(dep);
             }
         }
-        
+
         // Add more synthetic deps if needed
         while dependencies.len() < deps {
             let dep_name = format!("dep_{}", self.random_identifier(6));
             dependencies.push(Box::leak(dep_name.into_boxed_str()));
         }
-        
+
         let deps_str: Vec<String> = dependencies.iter().map(|d| format!("\"{}\"", d)).collect();
-        
+
         let pyproject_toml = format!(
             r#"[project]
 name = "{}"
@@ -363,7 +373,7 @@ build-backend = "setuptools.build_meta"
             name,
             deps_str.join(",\n    ")
         );
-        
+
         TestProject {
             name,
             pyproject_toml,

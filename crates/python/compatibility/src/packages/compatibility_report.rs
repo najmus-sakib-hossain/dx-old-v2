@@ -262,7 +262,7 @@ impl CompatibilityReport {
 
         json.push_str("  \"packages\": [\n");
         for (i, pkg) in self.packages.iter().enumerate() {
-            json.push_str(&format!("    {{\n"));
+            json.push_str("    {\n");
             json.push_str(&format!("      \"name\": \"{}\",\n", pkg.name));
             json.push_str(&format!("      \"level\": \"{:?}\",\n", pkg.level));
             json.push_str(&format!("      \"import_ok\": {},\n", pkg.import_ok));

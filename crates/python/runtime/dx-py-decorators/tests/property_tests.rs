@@ -43,7 +43,7 @@ mod inlining_tests {
         ) {
             let builtin_names = ["staticmethod", "classmethod", "property", "jit", "parallel"];
 
-            let test_name = if is_builtin && !builtin_names.is_empty() {
+            let test_name = if is_builtin {
                 builtin_names[name.len() % builtin_names.len()]
             } else {
                 &name

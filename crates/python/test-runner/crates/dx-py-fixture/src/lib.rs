@@ -252,7 +252,7 @@ impl FixtureManager {
                 sorted_dependents.sort_by_key(|dep| {
                     names.iter().position(|n| n.as_str() == *dep).unwrap_or(usize::MAX)
                 });
-                
+
                 for dependent in sorted_dependents {
                     if let Some(deg) = in_degree.get_mut(dependent) {
                         *deg -= 1;

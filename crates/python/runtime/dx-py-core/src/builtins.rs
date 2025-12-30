@@ -218,16 +218,16 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Exception(e) => format!("{}: {}", e.exc_type, e.message),
         PyValue::Type(t) => format!("<class '{}'>", t.name),
         PyValue::Instance(inst) => format!("<{} object>", inst.class.name),
-        PyValue::BoundMethod(method) => {
-            match method {
-                crate::types::BoundMethod::Instance { .. } => "<bound method>".to_string(),
-                crate::types::BoundMethod::Class { .. } => "<bound class method>".to_string(),
-                crate::types::BoundMethod::Static { .. } => "<static method>".to_string(),
-                crate::types::BoundMethod::Unbound { .. } => "<unbound method>".to_string(),
-            }
-        }
+        PyValue::BoundMethod(method) => match method {
+            crate::types::BoundMethod::Instance { .. } => "<bound method>".to_string(),
+            crate::types::BoundMethod::Class { .. } => "<bound class method>".to_string(),
+            crate::types::BoundMethod::Static { .. } => "<static method>".to_string(),
+            crate::types::BoundMethod::Unbound { .. } => "<unbound method>".to_string(),
+        },
         PyValue::Generator(gen) => format!("<generator object {} at {:p}>", gen.name, gen.as_ref()),
-        PyValue::Coroutine(coro) => format!("<coroutine object {} at {:p}>", coro.name, coro.as_ref()),
+        PyValue::Coroutine(coro) => {
+            format!("<coroutine object {} at {:p}>", coro.name, coro.as_ref())
+        }
     }
 }
 
@@ -263,9 +263,12 @@ fn compare_values(a: &PyValue, b: &PyValue) -> RuntimeResult<i32> {
 pub fn builtin_list() -> PyBuiltinFunction {
     PyBuiltinFunction::new("list", |args| match args.first() {
         Some(PyValue::List(l)) => Ok(PyValue::List(Arc::clone(l))),
-        Some(PyValue::Tuple(t)) => Ok(PyValue::List(Arc::new(crate::PyList::from_values(t.to_vec())))),
+        Some(PyValue::Tuple(t)) => {
+            Ok(PyValue::List(Arc::new(crate::PyList::from_values(t.to_vec()))))
+        }
         Some(PyValue::Str(s)) => {
-            let chars: Vec<PyValue> = s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
+            let chars: Vec<PyValue> =
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(chars))))
         }
         Some(v) => Err(RuntimeError::type_error("iterable", v.type_name())),
@@ -318,9 +321,12 @@ pub fn builtin_set() -> PyBuiltinFunction {
 pub fn builtin_tuple() -> PyBuiltinFunction {
     PyBuiltinFunction::new("tuple", |args| match args.first() {
         Some(PyValue::Tuple(t)) => Ok(PyValue::Tuple(Arc::clone(t))),
-        Some(PyValue::List(l)) => Ok(PyValue::Tuple(Arc::new(crate::PyTuple::from_values(l.to_vec())))),
+        Some(PyValue::List(l)) => {
+            Ok(PyValue::Tuple(Arc::new(crate::PyTuple::from_values(l.to_vec()))))
+        }
         Some(PyValue::Str(s)) => {
-            let chars: Vec<PyValue> = s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
+            let chars: Vec<PyValue> =
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
             Ok(PyValue::Tuple(Arc::new(crate::PyTuple::from_values(chars))))
         }
         Some(v) => Err(RuntimeError::type_error("iterable", v.type_name())),
@@ -333,7 +339,8 @@ pub fn builtin_bytes() -> PyBuiltinFunction {
     PyBuiltinFunction::new("bytes", |args| match args.first() {
         Some(PyValue::Str(s)) => {
             // Convert string to list of byte values
-            let bytes: Vec<PyValue> = s.as_bytes().iter().map(|b| PyValue::Int(*b as i64)).collect();
+            let bytes: Vec<PyValue> =
+                s.as_bytes().iter().map(|b| PyValue::Int(*b as i64)).collect();
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(bytes))))
         }
         Some(PyValue::Int(n)) => {
@@ -372,7 +379,9 @@ pub fn builtin_enumerate() -> PyBuiltinFunction {
         let iterable = match args.first() {
             Some(PyValue::List(l)) => l.to_vec(),
             Some(PyValue::Tuple(t)) => t.to_vec(),
-            Some(PyValue::Str(s)) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+            Some(PyValue::Str(s)) => {
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+            }
             Some(v) => return Err(RuntimeError::type_error("iterable", v.type_name())),
             None => return Err(RuntimeError::type_error("1 argument", "0 arguments")),
         };
@@ -411,7 +420,9 @@ pub fn builtin_zip() -> PyBuiltinFunction {
             .map(|arg| match arg {
                 PyValue::List(l) => Ok(l.to_vec()),
                 PyValue::Tuple(t) => Ok(t.to_vec()),
-                PyValue::Str(s) => Ok(s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()),
+                PyValue::Str(s) => {
+                    Ok(s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect())
+                }
                 v => Err(RuntimeError::type_error("iterable", v.type_name())),
             })
             .collect();
@@ -459,12 +470,10 @@ pub fn builtin_sorted() -> PyBuiltinFunction {
         };
 
         let mut result = iterable;
-        result.sort_by(|a, b| {
-            match compare_values(a, b) {
-                Ok(c) if c < 0 => std::cmp::Ordering::Less,
-                Ok(c) if c > 0 => std::cmp::Ordering::Greater,
-                _ => std::cmp::Ordering::Equal,
-            }
+        result.sort_by(|a, b| match compare_values(a, b) {
+            Ok(c) if c < 0 => std::cmp::Ordering::Less,
+            Ok(c) if c > 0 => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
         });
 
         Ok(PyValue::List(Arc::new(crate::PyList::from_values(result))))
@@ -477,7 +486,9 @@ pub fn builtin_reversed() -> PyBuiltinFunction {
         let iterable = match args.first() {
             Some(PyValue::List(l)) => l.to_vec(),
             Some(PyValue::Tuple(t)) => t.to_vec(),
-            Some(PyValue::Str(s)) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+            Some(PyValue::Str(s)) => {
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+            }
             Some(v) => return Err(RuntimeError::type_error("sequence", v.type_name())),
             None => return Err(RuntimeError::type_error("1 argument", "0 arguments")),
         };
@@ -493,9 +504,12 @@ pub fn builtin_reversed() -> PyBuiltinFunction {
 pub fn builtin_iter() -> PyBuiltinFunction {
     PyBuiltinFunction::new("iter", |args| match args.first() {
         Some(PyValue::List(l)) => Ok(PyValue::List(Arc::clone(l))),
-        Some(PyValue::Tuple(t)) => Ok(PyValue::List(Arc::new(crate::PyList::from_values(t.to_vec())))),
+        Some(PyValue::Tuple(t)) => {
+            Ok(PyValue::List(Arc::new(crate::PyList::from_values(t.to_vec()))))
+        }
         Some(PyValue::Str(s)) => {
-            let chars: Vec<PyValue> = s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
+            let chars: Vec<PyValue> =
+                s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect();
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(chars))))
         }
         Some(v) => Err(RuntimeError::type_error("iterable", v.type_name())),
@@ -569,7 +583,10 @@ pub fn builtin_any() -> PyBuiltinFunction {
 pub fn builtin_isinstance() -> PyBuiltinFunction {
     PyBuiltinFunction::new("isinstance", |args| {
         if args.len() < 2 {
-            return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
 
         let obj = &args[0];
@@ -587,7 +604,10 @@ pub fn builtin_isinstance() -> PyBuiltinFunction {
 pub fn builtin_hasattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("hasattr", |args| {
         if args.len() < 2 {
-            return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
         // Simplified - always returns False for now
         Ok(PyValue::Bool(false))
@@ -598,7 +618,10 @@ pub fn builtin_hasattr() -> PyBuiltinFunction {
 pub fn builtin_getattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("getattr", |args| {
         if args.len() < 2 {
-            return Err(RuntimeError::type_error("2-3 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2-3 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
         // Return default if provided, otherwise error
         match args.get(2) {
@@ -669,7 +692,10 @@ pub fn builtin_ord() -> PyBuiltinFunction {
         Some(PyValue::Str(s)) => {
             let chars: Vec<char> = s.chars().collect();
             if chars.len() != 1 {
-                return Err(RuntimeError::type_error("string of length 1", format!("string of length {}", chars.len())));
+                return Err(RuntimeError::type_error(
+                    "string of length 1",
+                    format!("string of length {}", chars.len()),
+                ));
             }
             Ok(PyValue::Int(chars[0] as i64))
         }
@@ -744,7 +770,10 @@ pub fn builtin_oct() -> PyBuiltinFunction {
 pub fn builtin_pow() -> PyBuiltinFunction {
     PyBuiltinFunction::new("pow", |args| {
         if args.len() < 2 {
-            return Err(RuntimeError::type_error("2-3 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2-3 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
 
         let (base, exp) = match (&args[0], &args[1]) {
@@ -818,7 +847,10 @@ pub fn builtin_round() -> PyBuiltinFunction {
 pub fn builtin_divmod() -> PyBuiltinFunction {
     PyBuiltinFunction::new("divmod", |args| {
         if args.len() != 2 {
-            return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
 
         match (&args[0], &args[1]) {
@@ -849,7 +881,7 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
 pub fn builtin_property() -> PyBuiltinFunction {
     PyBuiltinFunction::new("property", |args| {
         use crate::types::PropertyDescriptor;
-        
+
         let fget = args.get(0).cloned();
         let fset = args.get(1).cloned();
         let fdel = args.get(2).cloned();
@@ -865,8 +897,10 @@ pub fn builtin_property() -> PyBuiltinFunction {
 
         // Return the property descriptor as a special value
         // In a full implementation, this would be a proper PyValue::Property variant
-        Ok(PyValue::Str(Arc::from(format!("<property object: {}>", 
-            prop.get_doc().unwrap_or("no doc")))))
+        Ok(PyValue::Str(Arc::from(format!(
+            "<property object: {}>",
+            prop.get_doc().unwrap_or("no doc")
+        ))))
     })
 }
 
@@ -882,9 +916,9 @@ pub fn builtin_input() -> PyBuiltinFunction {
 
         // Read line from stdin
         let mut input = String::new();
-        std::io::stdin()
-            .read_line(&mut input)
-            .map_err(|e| RuntimeError::OsError { message: e.to_string() })?;
+        std::io::stdin().read_line(&mut input).map_err(|e| RuntimeError::OsError {
+            message: e.to_string(),
+        })?;
 
         // Remove trailing newline
         if input.ends_with('\n') {
@@ -934,10 +968,8 @@ pub fn builtin_open() -> PyBuiltinFunction {
         options.truncate(truncate);
 
         // Open the file
-        let file = options.open(&path).map_err(|e| {
-            RuntimeError::OsError {
-                message: format!("Cannot open '{}': {}", path, e),
-            }
+        let file = options.open(&path).map_err(|e| RuntimeError::OsError {
+            message: format!("Cannot open '{}': {}", path, e),
         })?;
 
         // Return a file handle representation
@@ -947,10 +979,13 @@ pub fn builtin_open() -> PyBuiltinFunction {
         file_dict.setitem(PyKey::Str(Arc::from("path")), PyValue::Str(Arc::from(path)));
         file_dict.setitem(PyKey::Str(Arc::from("mode")), PyValue::Str(Arc::from(mode)));
         file_dict.setitem(PyKey::Str(Arc::from("binary")), PyValue::Bool(binary));
-        file_dict.setitem(PyKey::Str(Arc::from("encoding")), match encoding {
-            Some(enc) => PyValue::Str(Arc::from(enc)),
-            None => PyValue::Str(Arc::from("utf-8")),
-        });
+        file_dict.setitem(
+            PyKey::Str(Arc::from("encoding")),
+            match encoding {
+                Some(enc) => PyValue::Str(Arc::from(enc)),
+                None => PyValue::Str(Arc::from("utf-8")),
+            },
+        );
         file_dict.setitem(PyKey::Str(Arc::from("closed")), PyValue::Bool(false));
 
         // Store file handle (simplified - in real impl would store actual handle)
@@ -991,12 +1026,7 @@ fn parse_file_mode(mode: &str) -> RuntimeResult<(bool, bool, bool, bool, bool, b
                 read = true;
                 write = true;
             }
-            _ => {
-                return Err(RuntimeError::value_error(format!(
-                    "invalid mode: '{}'",
-                    mode
-                )))
-            }
+            _ => return Err(RuntimeError::value_error(format!("invalid mode: '{}'", mode))),
         }
     }
 
@@ -1124,7 +1154,7 @@ pub fn builtin_print_enhanced() -> PyBuiltinFunction {
 
         // For now, just print all args with default sep/end
         let output: Vec<String> = args.iter().map(format_value).collect();
-        
+
         match file_output {
             Some(path) => {
                 use std::io::Write;
@@ -1136,10 +1166,8 @@ pub fn builtin_print_enhanced() -> PyBuiltinFunction {
                     .map_err(|e| RuntimeError::OsError {
                         message: format!("Cannot write to '{}': {}", path, e),
                     })?;
-                write!(file, "{}{}", output.join(sep), end).map_err(|e| {
-                    RuntimeError::OsError {
-                        message: e.to_string(),
-                    }
+                write!(file, "{}{}", output.join(sep), end).map_err(|e| RuntimeError::OsError {
+                    message: e.to_string(),
                 })?;
                 if flush {
                     file.flush().ok();
@@ -1222,8 +1250,13 @@ fn format_float(value: f64, spec: &str) -> RuntimeResult<String> {
 /// Format a string with format spec
 fn format_string(value: &str, spec: &str) -> RuntimeResult<String> {
     // Parse width and alignment
-    let width: usize = spec.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0);
-    
+    let width: usize = spec
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or(0);
+
     if width == 0 || value.len() >= width {
         return Ok(value.to_string());
     }
@@ -1324,8 +1357,10 @@ pub fn builtin_vars() -> PyBuiltinFunction {
 pub fn builtin_dir() -> PyBuiltinFunction {
     PyBuiltinFunction::new("dir", |args| match args.first() {
         Some(PyValue::Dict(d)) => {
-            let keys: Vec<PyValue> = d.keys().iter().map(|k| {
-                match k {
+            let keys: Vec<PyValue> = d
+                .keys()
+                .iter()
+                .map(|k| match k {
                     crate::pydict::PyKey::Str(s) => PyValue::Str(Arc::clone(s)),
                     crate::pydict::PyKey::Int(i) => PyValue::Int(*i),
                     crate::pydict::PyKey::Bool(b) => PyValue::Bool(*b),
@@ -1334,8 +1369,8 @@ pub fn builtin_dir() -> PyBuiltinFunction {
                         let values: Vec<PyValue> = t.iter().map(|k| k.to_value()).collect();
                         PyValue::Tuple(Arc::new(crate::PyTuple::from_values(values)))
                     }
-                }
-            }).collect();
+                })
+                .collect();
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(keys))))
         }
         Some(_) => {
@@ -1353,7 +1388,10 @@ pub fn builtin_dir() -> PyBuiltinFunction {
 pub fn builtin_setattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("setattr", |args| {
         if args.len() != 3 {
-            return Err(RuntimeError::type_error("3 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "3 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
         // Simplified - would set attribute on object
         Ok(PyValue::None)
@@ -1364,7 +1402,10 @@ pub fn builtin_setattr() -> PyBuiltinFunction {
 pub fn builtin_delattr() -> PyBuiltinFunction {
     PyBuiltinFunction::new("delattr", |args| {
         if args.len() != 2 {
-            return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+            return Err(RuntimeError::type_error(
+                "2 arguments",
+                format!("{} arguments", args.len()),
+            ));
         }
         // Simplified - would delete attribute from object
         Ok(PyValue::None)
@@ -1493,7 +1534,10 @@ mod tests {
         // Test float literal
         let result = eval_fn.call(&[PyValue::Str(Arc::from("3.14"))]).unwrap();
         if let PyValue::Float(f) = result {
-            assert!((f - 3.14).abs() < 0.001);
+            // Compare against the expected value (not std::f64::consts::PI)
+            #[allow(clippy::approx_constant)]
+            let expected = 3.14_f64;
+            assert!((f - expected).abs() < 0.001);
         } else {
             panic!("Expected float");
         }
@@ -1522,11 +1566,13 @@ mod tests {
     fn test_builtin_compile() {
         let compile_fn = builtin_compile();
 
-        let result = compile_fn.call(&[
-            PyValue::Str(Arc::from("x = 1")),
-            PyValue::Str(Arc::from("<string>")),
-            PyValue::Str(Arc::from("exec")),
-        ]).unwrap();
+        let result = compile_fn
+            .call(&[
+                PyValue::Str(Arc::from("x = 1")),
+                PyValue::Str(Arc::from("<string>")),
+                PyValue::Str(Arc::from("exec")),
+            ])
+            .unwrap();
 
         if let PyValue::Dict(d) = result {
             use crate::pydict::PyKey;

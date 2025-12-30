@@ -255,12 +255,10 @@ fn parse_uv_package(value: &toml::Value) -> Option<LockedPackage> {
             Some(PackageSource::Path {
                 path: path.to_string(),
             })
-        } else if let Some(url) = s.get("url").and_then(|u| u.as_str()) {
-            Some(PackageSource::Url {
+        } else {
+            s.get("url").and_then(|u| u.as_str()).map(|url| PackageSource::Url {
                 url: url.to_string(),
             })
-        } else {
-            None
         }
     });
 
@@ -766,8 +764,7 @@ fn parse_requirement_spec(spec: &str) -> Option<(String, String, Vec<String>)> {
         (name, (rest, extras))
     } else {
         // Find version specifier
-        let version_start =
-            spec.find(|c| c == '=' || c == '>' || c == '<' || c == '~' || c == '!')?;
+        let version_start = spec.find(['=', '>', '<', '~', '!'])?;
         let name = spec[..version_start].to_string();
         let rest = &spec[version_start..];
         (name, (rest, Vec::new()))
@@ -776,10 +773,7 @@ fn parse_requirement_spec(spec: &str) -> Option<(String, String, Vec<String>)> {
     let (version_spec, extras) = rest;
 
     // Extract version from specifier
-    let version = version_spec
-        .trim_start_matches(|c| c == '=' || c == '>' || c == '<' || c == '~' || c == '!')
-        .trim()
-        .to_string();
+    let version = version_spec.trim_start_matches(['=', '>', '<', '~', '!']).trim().to_string();
 
     if name_part.is_empty() || version.is_empty() {
         return None;

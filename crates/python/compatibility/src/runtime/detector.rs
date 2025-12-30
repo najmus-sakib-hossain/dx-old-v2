@@ -2,7 +2,7 @@
 //!
 //! Detects Python installations across the system.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{InstallationSource, PythonRuntime, PythonVersion, RuntimeCapabilities};
@@ -140,7 +140,7 @@ impl RuntimeDetector {
     }
 
     /// Detect Python installations in a specific path
-    fn detect_in_path(&self, path: &PathBuf) -> Result<Vec<PythonRuntime>, DetectionError> {
+    fn detect_in_path(&self, path: &Path) -> Result<Vec<PythonRuntime>, DetectionError> {
         let mut runtimes = Vec::new();
 
         if !path.exists() {
@@ -269,7 +269,7 @@ impl RuntimeDetector {
     }
 
     /// Determine installation source from path
-    fn determine_source(&self, exe_path: &PathBuf) -> InstallationSource {
+    fn determine_source(&self, exe_path: &Path) -> InstallationSource {
         let path_str = exe_path.to_string_lossy().to_lowercase();
 
         if path_str.contains("pyenv") {
@@ -301,7 +301,7 @@ impl RuntimeDetector {
         }
 
         let arch_str = String::from_utf8_lossy(&output.stdout);
-        Ok(Architecture::from_str(arch_str.trim()))
+        Ok(Architecture::parse(arch_str.trim()))
     }
 
     /// Get capabilities from Python

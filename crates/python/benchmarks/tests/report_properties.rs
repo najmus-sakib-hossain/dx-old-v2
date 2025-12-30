@@ -4,7 +4,7 @@
 
 use dx_py_benchmarks::core::{BenchmarkConfig, BenchmarkResult};
 use dx_py_benchmarks::data::BenchmarkResults;
-use dx_py_benchmarks::report::{ComparisonReport, BenchmarkComparison, ReportGenerator};
+use dx_py_benchmarks::report::{BenchmarkComparison, ComparisonReport, ReportGenerator};
 use proptest::prelude::*;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -16,9 +16,7 @@ fn create_test_results(suite: &str, bench_names: &[&str]) -> BenchmarkResults {
 
     for name in bench_names {
         let mut bench = BenchmarkResult::new(*name);
-        bench.timings = (0..30)
-            .map(|i| Duration::from_micros((i as u64 + 1) * 100))
-            .collect();
+        bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
         bench.warmup_completed = true;
         results.add_result(bench);
     }
@@ -50,7 +48,7 @@ proptest! {
         has_slower in any::<bool>()
     ) {
         let generator = ReportGenerator::new(PathBuf::from("test_output"));
-        
+
         // Create test results
         let bench_names: Vec<String> = (0..bench_count)
             .map(|i| format!("bench_{}", i))
@@ -176,7 +174,7 @@ proptest! {
         bench_count in 1usize..5
     ) {
         let generator = ReportGenerator::new(PathBuf::from("test_output"));
-        
+
         let bench_names: Vec<String> = (0..bench_count)
             .map(|i| format!("bench_{}", i))
             .collect();
@@ -212,8 +210,9 @@ fn test_slowdown_indication() {
     let generator = ReportGenerator::new(PathBuf::from("test_output"));
     let results = create_test_results("test_suite", &["slow_bench"]);
 
-    let comparison = create_test_comparison("test_suite", vec![
-        BenchmarkComparison {
+    let comparison = create_test_comparison(
+        "test_suite",
+        vec![BenchmarkComparison {
             name: "slow_bench".to_string(),
             baseline_mean_ms: 100.0,
             subject_mean_ms: 150.0,
@@ -222,13 +221,15 @@ fn test_slowdown_indication() {
             is_significant: true,
             p_value: 0.01,
             is_slower: true,
-        }
-    ]);
+        }],
+    );
 
     let markdown = generator.generate_markdown(&results, &comparison);
 
-    assert!(markdown.contains("⚠️ Slower") || markdown.contains("Slower"),
-        "Report should indicate slowdown");
+    assert!(
+        markdown.contains("⚠️ Slower") || markdown.contains("Slower"),
+        "Report should indicate slowdown"
+    );
 }
 
 /// Test methodology section is present
@@ -237,8 +238,9 @@ fn test_methodology_section() {
     let generator = ReportGenerator::new(PathBuf::from("test_output"));
     let results = create_test_results("test_suite", &["bench_1"]);
 
-    let comparison = create_test_comparison("test_suite", vec![
-        BenchmarkComparison {
+    let comparison = create_test_comparison(
+        "test_suite",
+        vec![BenchmarkComparison {
             name: "bench_1".to_string(),
             baseline_mean_ms: 100.0,
             subject_mean_ms: 50.0,
@@ -247,19 +249,18 @@ fn test_methodology_section() {
             is_significant: true,
             p_value: 0.01,
             is_slower: false,
-        }
-    ]);
+        }],
+    );
 
     let markdown = generator.generate_markdown(&results, &comparison);
 
-    assert!(markdown.contains("## Methodology") || markdown.contains("### Methodology"),
-        "Report should contain methodology section");
-    assert!(markdown.contains("Warmup"),
-        "Methodology should mention warmup");
-    assert!(markdown.contains("Measurement"),
-        "Methodology should mention measurement");
+    assert!(
+        markdown.contains("## Methodology") || markdown.contains("### Methodology"),
+        "Report should contain methodology section"
+    );
+    assert!(markdown.contains("Warmup"), "Methodology should mention warmup");
+    assert!(markdown.contains("Measurement"), "Methodology should mention measurement");
 }
-
 
 use dx_py_benchmarks::data::StoredResult;
 
@@ -270,14 +271,14 @@ use dx_py_benchmarks::data::StoredResult;
 #[test]
 fn test_historical_comparison_generation() {
     let generator = ReportGenerator::new(PathBuf::from("test_output"));
-    
+
     // Create current results
     let current = create_test_results("test_suite", &["bench_1", "bench_2"]);
 
     // Create previous results
     let prev_config = BenchmarkConfig::default();
     let mut prev_results = BenchmarkResults::new("test_suite", prev_config.clone());
-    
+
     let mut bench1 = BenchmarkResult::new("bench_1");
     bench1.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 120)).collect();
     bench1.warmup_completed = true;
@@ -294,14 +295,16 @@ fn test_historical_comparison_generation() {
     let historical = generator.generate_historical_comparison(&current, &[stored]);
 
     // Verify historical comparison content
-    assert!(historical.contains("Historical Comparison"),
-        "Should contain historical comparison header");
-    assert!(historical.contains("Performance Trends"),
-        "Should contain performance trends section");
-    assert!(historical.contains("bench_1"),
-        "Should contain benchmark names");
-    assert!(historical.contains("bench_2"),
-        "Should contain benchmark names");
+    assert!(
+        historical.contains("Historical Comparison"),
+        "Should contain historical comparison header"
+    );
+    assert!(
+        historical.contains("Performance Trends"),
+        "Should contain performance trends section"
+    );
+    assert!(historical.contains("bench_1"), "Should contain benchmark names");
+    assert!(historical.contains("bench_2"), "Should contain benchmark names");
 }
 
 /// Test historical comparison with no previous results
@@ -312,8 +315,10 @@ fn test_historical_comparison_no_previous() {
 
     let historical = generator.generate_historical_comparison(&current, &[]);
 
-    assert!(historical.contains("No previous results"),
-        "Should indicate no previous results available");
+    assert!(
+        historical.contains("No previous results"),
+        "Should indicate no previous results available"
+    );
 }
 
 proptest! {
@@ -326,7 +331,7 @@ proptest! {
         prev_count in 1usize..3
     ) {
         let generator = ReportGenerator::new(PathBuf::from("test_output"));
-        
+
         // Create current results
         let bench_names: Vec<String> = (0..bench_count)
             .map(|i| format!("bench_{}", i))
@@ -339,7 +344,7 @@ proptest! {
         for _ in 0..prev_count {
             let prev_config = BenchmarkConfig::default();
             let mut prev_results = BenchmarkResults::new("test_suite", prev_config.clone());
-            
+
             for name in &bench_names {
                 let mut bench = BenchmarkResult::new(name.as_str());
                 bench.timings = (0..30).map(|i| Duration::from_micros((i as u64 + 1) * 100)).collect();
@@ -358,7 +363,7 @@ proptest! {
             "Should contain historical comparison header");
         prop_assert!(historical.contains("Performance Trends"),
             "Should contain performance trends section");
-        
+
         // All benchmarks should be mentioned
         for name in &bench_names {
             prop_assert!(historical.contains(name),

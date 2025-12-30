@@ -6,11 +6,14 @@
 //! Property 14: Exception Chaining
 //! Validates: Requirements 6.1, 6.2, 6.4, 6.5, 6.6
 
+#![allow(dead_code)]
+#![allow(clippy::vec_init_then_push)]
+
 use proptest::prelude::*;
 use std::sync::Arc;
 
 use dx_py_core::debug::{Traceback, TracebackFrame};
-use dx_py_core::pyexception::{PyException, exceptions};
+use dx_py_core::pyexception::{exceptions, PyException};
 
 // ===== Generators for property tests =====
 
@@ -52,9 +55,8 @@ fn arb_exc_message() -> impl Strategy<Value = String> {
 
 /// Generate a traceback frame
 fn arb_traceback_frame() -> impl Strategy<Value = TracebackFrame> {
-    (arb_func_name(), arb_filename(), arb_lineno()).prop_map(|(func, file, line)| {
-        TracebackFrame::new(func, Some(file), line)
-    })
+    (arb_func_name(), arb_filename(), arb_lineno())
+        .prop_map(|(func, file, line)| TracebackFrame::new(func, Some(file), line))
 }
 
 /// Generate a traceback with multiple frames
@@ -70,9 +72,8 @@ fn arb_traceback() -> impl Strategy<Value = Traceback> {
 
 /// Generate an exception with traceback
 fn arb_exception_with_traceback() -> impl Strategy<Value = PyException> {
-    (arb_exc_type(), arb_exc_message(), arb_traceback()).prop_map(|(exc_type, msg, tb)| {
-        PyException::new(exc_type, msg).with_traceback(tb)
-    })
+    (arb_exc_type(), arb_exc_message(), arb_traceback())
+        .prop_map(|(exc_type, msg, tb)| PyException::new(exc_type, msg).with_traceback(tb))
 }
 
 // ===== Property Tests =====
@@ -95,29 +96,29 @@ proptest! {
         for (func, file, line) in &frames {
             tb.push(TracebackFrame::new(func.clone(), Some(file.clone()), *line));
         }
-        
+
         let exc = PyException::new("TestError", "test message").with_traceback(tb);
-        
+
         // Verify traceback exists
         let traceback = exc.get_traceback().expect("Exception should have traceback");
-        
+
         // Verify all frames are present
         prop_assert_eq!(traceback.depth(), frames.len());
-        
+
         // Verify each frame has required info
         for (i, frame) in traceback.frames().iter().enumerate() {
             let (expected_func, expected_file, expected_line) = &frames[i];
-            
+
             // Function name must be present
             prop_assert_eq!(&frame.func_name, expected_func,
                 "Frame {} should have correct function name", i);
-            
+
             // Filename must be present
             prop_assert!(frame.filename.is_some(),
                 "Frame {} should have filename", i);
             prop_assert_eq!(frame.filename.as_ref().unwrap(), expected_file,
                 "Frame {} should have correct filename", i);
-            
+
             // Line number must be present and correct
             prop_assert_eq!(frame.lineno, *expected_line,
                 "Frame {} should have correct line number", i);
@@ -130,28 +131,28 @@ proptest! {
     #[test]
     fn prop_traceback_format_includes_all_info(exc in arb_exception_with_traceback()) {
         let formatted = exc.format();
-        
+
         // Should contain "Traceback" header
         prop_assert!(formatted.contains("Traceback"),
             "Formatted exception should contain 'Traceback'");
-        
+
         // Should contain exception type
         prop_assert!(formatted.contains(&exc.exc_type),
             "Formatted exception should contain exception type");
-        
+
         // Should contain each frame's info
         if let Some(tb) = exc.get_traceback() {
             for frame in tb.frames() {
                 // Should contain function name
                 prop_assert!(formatted.contains(&frame.func_name),
                     "Formatted traceback should contain function name: {}", frame.func_name);
-                
+
                 // Should contain filename
                 if let Some(ref filename) = frame.filename {
                     prop_assert!(formatted.contains(filename),
                         "Formatted traceback should contain filename: {}", filename);
                 }
-                
+
                 // Should contain line number
                 prop_assert!(formatted.contains(&frame.lineno.to_string()),
                     "Formatted traceback should contain line number: {}", frame.lineno);
@@ -171,14 +172,14 @@ proptest! {
     ) {
         let cause = Arc::new(PyException::new(cause_type.clone(), cause_msg.clone()));
         let exc = PyException::new(exc_type, exc_msg).with_cause(Arc::clone(&cause));
-        
+
         // __cause__ should be set
         let retrieved_cause = exc.get_cause().expect("Exception should have __cause__");
-        
+
         // __cause__ should match the original cause
         prop_assert_eq!(&retrieved_cause.exc_type, &cause_type);
         prop_assert_eq!(&retrieved_cause.message, &cause_msg);
-        
+
         // __suppress_context__ should be True when __cause__ is set
         prop_assert!(exc.get_suppress_context(),
             "__suppress_context__ should be True when __cause__ is set");
@@ -196,14 +197,14 @@ proptest! {
     ) {
         let context = Arc::new(PyException::new(context_type.clone(), context_msg.clone()));
         let exc = PyException::new(exc_type, exc_msg).with_context(Arc::clone(&context));
-        
+
         // __context__ should be set
         let retrieved_context = exc.get_context().expect("Exception should have __context__");
-        
+
         // __context__ should match the original context
         prop_assert_eq!(&retrieved_context.exc_type, &context_type);
         prop_assert_eq!(&retrieved_context.message, &context_msg);
-        
+
         // __suppress_context__ should be False by default
         prop_assert!(!exc.get_suppress_context(),
             "__suppress_context__ should be False by default");
@@ -221,15 +222,15 @@ proptest! {
     ) {
         let cause = Arc::new(PyException::new(cause_type.clone(), cause_msg.clone()));
         let exc = PyException::new(exc_type.clone(), exc_msg.clone()).with_cause(cause);
-        
+
         let formatted = exc.format();
-        
+
         // Should contain both exception types
         prop_assert!(formatted.contains(&cause_type),
             "Formatted output should contain cause type: {}", cause_type);
         prop_assert!(formatted.contains(&exc_type),
             "Formatted output should contain exception type: {}", exc_type);
-        
+
         // Should contain chaining message
         prop_assert!(formatted.contains("direct cause"),
             "Formatted output should contain 'direct cause' for explicit chaining");
@@ -243,12 +244,12 @@ proptest! {
         frames in prop::collection::vec(arb_traceback_frame(), 2..10)
     ) {
         let mut tb = Traceback::new();
-        
+
         // Push frames in reverse order using push_front
         for frame in frames.iter().rev() {
             tb.push_front(frame.clone());
         }
-        
+
         // Verify order matches original
         prop_assert_eq!(tb.depth(), frames.len());
         for (i, frame) in tb.frames().iter().enumerate() {
@@ -269,12 +270,12 @@ proptest! {
         for frame in &frames {
             tb.push(frame.clone());
         }
-        
+
         tb.limit(limit);
-        
+
         // Should have at most `limit` frames
         prop_assert!(tb.depth() <= limit);
-        
+
         // Should keep the most recent (last) frames
         if frames.len() > limit {
             let expected_start = frames.len() - limit;
@@ -291,17 +292,17 @@ proptest! {
     #[test]
     fn prop_exception_is_instance_hierarchy(exc_type in arb_exc_type()) {
         let exc = PyException::new(exc_type.clone(), "test");
-        
+
         // Should be instance of itself
         prop_assert!(exc.is_instance(&exc_type),
             "Exception should be instance of its own type");
-        
+
         // Should be instance of Exception (for most types)
         if exc_type != "SystemExit" && exc_type != "KeyboardInterrupt" && exc_type != "GeneratorExit" {
             prop_assert!(exc.is_instance("Exception"),
                 "{} should be instance of Exception", exc_type);
         }
-        
+
         // Should be instance of BaseException
         prop_assert!(exc.is_instance("BaseException"),
             "{} should be instance of BaseException", exc_type);
@@ -317,14 +318,14 @@ proptest! {
         notes in prop::collection::vec("[a-zA-Z0-9 ]{1,50}".prop_map(|s| s), 0..5)
     ) {
         let mut exc = PyException::new(exc_type, exc_msg);
-        
+
         for note in &notes {
             exc.add_note(note.clone());
         }
-        
+
         // Notes should be preserved
         prop_assert_eq!(exc.notes.len(), notes.len());
-        
+
         // Notes should appear in formatted output
         let formatted = exc.format();
         for note in &notes {
@@ -365,7 +366,10 @@ enum TryScenario {
     /// Normal execution (no exception)
     Normal { return_value: i64 },
     /// Exception raised and caught
-    ExceptionCaught { exc_type: String, handler_value: i64 },
+    ExceptionCaught {
+        exc_type: String,
+        handler_value: i64,
+    },
     /// Exception raised and not caught (propagates)
     ExceptionUncaught { exc_type: String },
     /// Return from try block
@@ -397,7 +401,10 @@ fn arb_try_scenario() -> impl Strategy<Value = TryScenario> {
 }
 
 /// Simulates executing a try/finally block and returns whether finally was executed
-fn simulate_try_finally(scenario: &TryScenario, finally_value: i64) -> (FinallyTracker, Option<PyException>) {
+fn simulate_try_finally(
+    scenario: &TryScenario,
+    finally_value: i64,
+) -> (FinallyTracker, Option<PyException>) {
     let mut tracker = FinallyTracker::new();
     let mut propagated_exception: Option<PyException> = None;
 
@@ -452,11 +459,11 @@ proptest! {
         finally_value in any::<i64>()
     ) {
         let (tracker, _) = simulate_try_finally(&scenario, finally_value);
-        
+
         // Finally MUST always execute
         prop_assert!(tracker.executed,
             "Finally block must execute for scenario: {:?}", scenario);
-        
+
         // Finally must capture the correct value
         prop_assert_eq!(tracker.captured_value, Some(finally_value),
             "Finally block must capture correct value");
@@ -472,7 +479,7 @@ proptest! {
         _raise_in_inner in any::<bool>()
     ) {
         let mut execution_order: Vec<i64> = Vec::new();
-        
+
         // Simulate nested try/finally
         // try:
         //     try:
@@ -481,12 +488,12 @@ proptest! {
         //         execution_order.append(inner_value)
         // finally:
         //     execution_order.append(outer_value)
-        
+
         // Inner finally always executes first
         execution_order.push(inner_value);
         // Outer finally always executes second
         execution_order.push(outer_value);
-        
+
         // Verify order
         prop_assert_eq!(execution_order.len(), 2);
         prop_assert_eq!(execution_order[0], inner_value, "Inner finally should execute first");
@@ -503,7 +510,7 @@ proptest! {
         finally_value in any::<i64>()
     ) {
         let mut tracker = FinallyTracker::new();
-        
+
         // Simulate:
         // try:
         //     raise original_exc
@@ -511,14 +518,14 @@ proptest! {
         //     raise handler_exc
         // finally:
         //     tracker.execute(finally_value)
-        
+
         // Original exception raised
         let _original = PyException::new(original_exc, "original");
         // Handler raises new exception
         let _handler = PyException::new(handler_exc, "handler");
         // Finally MUST still execute
         tracker.execute(finally_value);
-        
+
         prop_assert!(tracker.executed, "Finally must execute even when except raises");
     }
 
@@ -535,10 +542,10 @@ proptest! {
         //     raise original_exc
         // finally:
         //     raise finally_exc  # This replaces original
-        
+
         let original = PyException::new(original_exc.clone(), "original");
         let finally = PyException::new(finally_exc.clone(), "finally");
-        
+
         // The finally exception should be the one that propagates
         // (original is lost unless explicitly chained)
         prop_assert_eq!(&finally.exc_type, &finally_exc);
@@ -557,7 +564,7 @@ fn test_exception_hierarchy_lookup_error() {
     assert!(index_err.is_instance("IndexError"));
     assert!(index_err.is_instance("LookupError"));
     assert!(index_err.is_instance("Exception"));
-    
+
     let key_err = exceptions::key_error("missing key");
     assert!(key_err.is_instance("KeyError"));
     assert!(key_err.is_instance("LookupError"));
@@ -569,7 +576,7 @@ fn test_exception_hierarchy_arithmetic_error() {
     assert!(zero_div.is_instance("ZeroDivisionError"));
     assert!(zero_div.is_instance("ArithmeticError"));
     assert!(zero_div.is_instance("Exception"));
-    
+
     let overflow = exceptions::overflow_error("too large");
     assert!(overflow.is_instance("OverflowError"));
     assert!(overflow.is_instance("ArithmeticError"));
@@ -581,7 +588,7 @@ fn test_exception_hierarchy_os_error() {
     assert!(fnf.is_instance("FileNotFoundError"));
     assert!(fnf.is_instance("OSError"));
     assert!(fnf.is_instance("Exception"));
-    
+
     let perm = exceptions::permission_error("access denied");
     assert!(perm.is_instance("PermissionError"));
     assert!(perm.is_instance("OSError"));
@@ -608,9 +615,9 @@ fn test_traceback_from_frame_with_source() {
     let mut tb = Traceback::new();
     tb.push(
         TracebackFrame::new("test_func", Some("test.py".to_string()), 10)
-            .with_source_line("    x = 1 + 2")
+            .with_source_line("    x = 1 + 2"),
     );
-    
+
     let formatted = format!("{}", tb);
     assert!(formatted.contains("test.py"));
     assert!(formatted.contains("10"));
@@ -622,12 +629,12 @@ fn test_traceback_from_frame_with_source() {
 fn test_exception_suppress_context() {
     let context = Arc::new(PyException::new("KeyError", "key"));
     let mut exc = PyException::new("ValueError", "value").with_context(context);
-    
+
     // Context should be shown by default
     let formatted = exc.format();
     assert!(formatted.contains("KeyError"));
     assert!(formatted.contains("another exception occurred"));
-    
+
     // Suppress context
     exc.set_suppress_context(true);
     let formatted = exc.format();

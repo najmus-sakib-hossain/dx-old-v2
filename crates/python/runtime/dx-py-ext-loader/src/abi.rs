@@ -1,0 +1,251 @@
+//! ABI version detection and compatibility checking
+//!
+//! Handles CPython ABI version compatibility for C extensions.
+
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// ABI version information for CPython extensions
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AbiVersion {
+    /// Python major version (e.g., 3)
+    pub major: u32,
+    /// Python minor version (e.g., 11, 12)
+    pub minor: u32,
+    /// ABI flags (debug, pymalloc, etc.)
+    pub abi_flags: u32,
+}
+
+impl AbiVersion {
+    /// Create a new ABI version
+    pub const fn new(major: u32, minor: u32, abi_flags: u32) -> Self {
+        Self {
+            major,
+            minor,
+            abi_flags,
+        }
+    }
+
+    /// DX-Py's supported ABI version (Python 3.11 compatible)
+    pub const fn dx_py_abi() -> Self {
+        Self::new(3, 11, 0)
+    }
+
+    /// Parse ABI version from extension filename
+    /// 
+    /// Extension filenames follow the pattern:
+    /// - Windows: `module.cp311-win_amd64.pyd`
+    /// - Linux: `module.cpython-311-x86_64-linux-gnu.so`
+    /// - macOS: `module.cpython-311-darwin.so`
+    pub fn from_filename(filename: &str) -> Option<Self> {
+        // Look for cpython version tag like "cp311" or "cpython-311"
+        let lower = filename.to_lowercase();
+        
+        // Try cp{major}{minor} format (e.g., cp311)
+        if let Some(pos) = lower.find("cp3") {
+            let version_part = &lower[pos + 2..];
+            if let Some(minor_str) = version_part.get(1..3) {
+                if let Ok(minor) = minor_str.parse::<u32>() {
+                    return Some(Self::new(3, minor, 0));
+                }
+            }
+            // Try single digit minor version
+            if let Some(minor_str) = version_part.get(1..2) {
+                if let Ok(minor) = minor_str.parse::<u32>() {
+                    return Some(Self::new(3, minor, 0));
+                }
+            }
+        }
+        
+        // Try cpython-{major}{minor} format (e.g., cpython-311)
+        if let Some(pos) = lower.find("cpython-3") {
+            let version_part = &lower[pos + 8..];
+            if let Some(minor_str) = version_part.get(1..3) {
+                if let Ok(minor) = minor_str.parse::<u32>() {
+                    return Some(Self::new(3, minor, 0));
+                }
+            }
+        }
+        
+        None
+    }
+
+    /// Check if this ABI version is compatible with another
+    pub fn is_compatible_with(&self, other: &AbiVersion) -> AbiCompatibility {
+        if self.major != other.major {
+            return AbiCompatibility::Incompatible {
+                reason: format!(
+                    "Major version mismatch: {} vs {}",
+                    self.major, other.major
+                ),
+            };
+        }
+
+        if self.minor != other.minor {
+            // Minor version differences may be compatible with stable ABI
+            if self.minor > other.minor {
+                return AbiCompatibility::Compatible {
+                    warnings: vec![format!(
+                        "Extension built for Python 3.{}, running on 3.{}",
+                        other.minor, self.minor
+                    )],
+                };
+            } else {
+                return AbiCompatibility::Incompatible {
+                    reason: format!(
+                        "Extension requires Python 3.{}, but runtime is 3.{}",
+                        other.minor, self.minor
+                    ),
+                };
+            }
+        }
+
+        // Check ABI flags
+        if self.abi_flags != other.abi_flags {
+            let mut warnings = Vec::new();
+            
+            // Debug flag mismatch
+            if (self.abi_flags & ABI_FLAG_DEBUG) != (other.abi_flags & ABI_FLAG_DEBUG) {
+                warnings.push("Debug flag mismatch".to_string());
+            }
+            
+            if !warnings.is_empty() {
+                return AbiCompatibility::Compatible { warnings };
+            }
+        }
+
+        AbiCompatibility::FullyCompatible
+    }
+
+    /// Get the expected extension suffix for this ABI version
+    pub fn extension_suffix(&self) -> String {
+        #[cfg(target_os = "windows")]
+        {
+            format!(".cp{}{}-win_amd64.pyd", self.major, self.minor)
+        }
+        #[cfg(target_os = "linux")]
+        {
+            format!(
+                ".cpython-{}{}-x86_64-linux-gnu.so",
+                self.major, self.minor
+            )
+        }
+        #[cfg(target_os = "macos")]
+        {
+            format!(".cpython-{}{}-darwin.so", self.major, self.minor)
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        {
+            format!(".cpython-{}{}.so", self.major, self.minor)
+        }
+    }
+}
+
+impl fmt::Display for AbiVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Python {}.{} (ABI flags: 0x{:x})",
+            self.major, self.minor, self.abi_flags
+        )
+    }
+}
+
+impl Default for AbiVersion {
+    fn default() -> Self {
+        Self::dx_py_abi()
+    }
+}
+
+/// ABI flag constants
+pub const ABI_FLAG_DEBUG: u32 = 0x01;
+pub const ABI_FLAG_PYMALLOC: u32 = 0x02;
+pub const ABI_FLAG_WITH_TRACE: u32 = 0x04;
+
+/// Result of ABI compatibility check
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AbiCompatibility {
+    /// Fully compatible, no issues
+    FullyCompatible,
+    /// Compatible but with warnings
+    Compatible { warnings: Vec<String> },
+    /// Not compatible
+    Incompatible { reason: String },
+}
+
+impl AbiCompatibility {
+    /// Check if the extension can be loaded
+    pub fn can_load(&self) -> bool {
+        !matches!(self, AbiCompatibility::Incompatible { .. })
+    }
+
+    /// Get incompatibility reason if any
+    pub fn incompatibility_reason(&self) -> Option<&str> {
+        match self {
+            AbiCompatibility::Incompatible { reason } => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Get warnings if any
+    pub fn warnings(&self) -> &[String] {
+        match self {
+            AbiCompatibility::Compatible { warnings } => warnings,
+            _ => &[],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_abi_version_from_filename_windows() {
+        let abi = AbiVersion::from_filename("numpy.core._multiarray_umath.cp311-win_amd64.pyd");
+        assert_eq!(abi, Some(AbiVersion::new(3, 11, 0)));
+    }
+
+    #[test]
+    fn test_abi_version_from_filename_linux() {
+        let abi = AbiVersion::from_filename("numpy.core._multiarray_umath.cpython-311-x86_64-linux-gnu.so");
+        assert_eq!(abi, Some(AbiVersion::new(3, 11, 0)));
+    }
+
+    #[test]
+    fn test_abi_version_from_filename_macos() {
+        let abi = AbiVersion::from_filename("numpy.core._multiarray_umath.cpython-311-darwin.so");
+        assert_eq!(abi, Some(AbiVersion::new(3, 11, 0)));
+    }
+
+    #[test]
+    fn test_abi_compatibility_same_version() {
+        let v1 = AbiVersion::new(3, 11, 0);
+        let v2 = AbiVersion::new(3, 11, 0);
+        assert_eq!(v1.is_compatible_with(&v2), AbiCompatibility::FullyCompatible);
+    }
+
+    #[test]
+    fn test_abi_compatibility_newer_runtime() {
+        let runtime = AbiVersion::new(3, 12, 0);
+        let extension = AbiVersion::new(3, 11, 0);
+        let compat = runtime.is_compatible_with(&extension);
+        assert!(compat.can_load());
+    }
+
+    #[test]
+    fn test_abi_compatibility_older_runtime() {
+        let runtime = AbiVersion::new(3, 10, 0);
+        let extension = AbiVersion::new(3, 11, 0);
+        let compat = runtime.is_compatible_with(&extension);
+        assert!(!compat.can_load());
+    }
+
+    #[test]
+    fn test_abi_compatibility_major_mismatch() {
+        let v1 = AbiVersion::new(3, 11, 0);
+        let v2 = AbiVersion::new(2, 7, 0);
+        let compat = v1.is_compatible_with(&v2);
+        assert!(!compat.can_load());
+    }
+}

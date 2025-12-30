@@ -4,8 +4,8 @@
 //! type feedback to generate specialized code without type checks for
 //! monomorphic sites.
 
-use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, MemFlags, UserFuncName, Value};
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
+use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, MemFlags, UserFuncName, Value};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
@@ -124,6 +124,7 @@ pub struct OptimizingTranslationState {
     /// Local variable slots (Cranelift Variables)
     locals: Vec<Variable>,
     /// Current basic block
+    #[allow(dead_code)]
     current_block: Block,
     /// Block map for jump targets (bytecode offset -> Block)
     block_map: std::collections::HashMap<usize, Block>,
@@ -181,15 +182,8 @@ impl OptimizingTranslationState {
     }
 
     /// Get or create a block for a bytecode offset
-    pub fn get_or_create_block(
-        &mut self,
-        offset: usize,
-        builder: &mut FunctionBuilder,
-    ) -> Block {
-        *self
-            .block_map
-            .entry(offset)
-            .or_insert_with(|| builder.create_block())
+    pub fn get_or_create_block(&mut self, offset: usize, builder: &mut FunctionBuilder) -> Block {
+        *self.block_map.entry(offset).or_insert_with(|| builder.create_block())
     }
 
     /// Record a deoptimization point
@@ -216,6 +210,7 @@ pub struct OptimizingCompiler {
     /// Compiled function cache
     cache: DashMap<FunctionId, Arc<OptimizedCode>>,
     /// Maximum code size (default 2MB for optimized code)
+    #[allow(dead_code)]
     max_code_size: usize,
 }
 
@@ -224,12 +219,12 @@ impl OptimizingCompiler {
     pub fn new() -> Result<Self, JitError> {
         // Configure Cranelift for the host architecture with aggressive optimizations
         let mut flag_builder = settings::builder();
-        flag_builder.set("opt_level", "speed_and_size").map_err(|e| {
-            JitError::CraneliftError(format!("Failed to set opt_level: {}", e))
-        })?;
-        flag_builder.set("is_pic", "false").map_err(|e| {
-            JitError::CraneliftError(format!("Failed to set is_pic: {}", e))
-        })?;
+        flag_builder
+            .set("opt_level", "speed_and_size")
+            .map_err(|e| JitError::CraneliftError(format!("Failed to set opt_level: {}", e)))?;
+        flag_builder
+            .set("is_pic", "false")
+            .map_err(|e| JitError::CraneliftError(format!("Failed to set is_pic: {}", e)))?;
 
         let isa_builder = cranelift_native::builder().map_err(|e| {
             JitError::CraneliftError(format!("Failed to create ISA builder: {}", e))
@@ -237,9 +232,7 @@ impl OptimizingCompiler {
 
         let isa = isa_builder
             .finish(settings::Flags::new(flag_builder))
-            .map_err(|e| {
-                JitError::CraneliftError(format!("Failed to create ISA: {}", e))
-            })?;
+            .map_err(|e| JitError::CraneliftError(format!("Failed to create ISA: {}", e)))?;
 
         // Create JIT module
         let builder = JITBuilder::with_isa(isa, cranelift_module::default_libcall_names());
@@ -304,12 +297,10 @@ impl OptimizingCompiler {
         };
 
         // Compile the function
-        self.module
-            .define_function(clif_func_id, &mut ctx)
-            .map_err(|e| {
-                self.module.clear_context(&mut ctx);
-                JitError::CompilationFailed(e.to_string())
-            })?;
+        self.module.define_function(clif_func_id, &mut ctx).map_err(|e| {
+            self.module.clear_context(&mut ctx);
+            JitError::CompilationFailed(e.to_string())
+        })?;
 
         self.module.clear_context(&mut ctx);
 
@@ -377,12 +368,11 @@ impl OptimizingCompiler {
             state.set_bc_offset(offset as u32);
 
             let opcode_byte = bytecode[offset];
-            let opcode = DpbOpcode::from_u8(opcode_byte).ok_or_else(|| {
-                JitError::InvalidBytecode {
+            let opcode =
+                DpbOpcode::from_u8(opcode_byte).ok_or_else(|| JitError::InvalidBytecode {
                     offset,
                     message: format!("Invalid opcode: 0x{:02X}", opcode_byte),
-                }
-            })?;
+                })?;
 
             let arg_size = opcode.arg_size();
             let arg = if arg_size > 0 && offset + 1 + arg_size <= bytecode.len() {
@@ -399,7 +389,7 @@ impl OptimizingCompiler {
             let specialization = profile
                 .type_feedback
                 .get(offset)
-                .map(|f| Specialization::from_feedback(f))
+                .map(Specialization::from_feedback)
                 .unwrap_or(Specialization::Generic);
 
             Self::translate_instruction_optimized_impl(
@@ -582,11 +572,7 @@ impl OptimizingCompiler {
             DpbOpcode::UnaryNot => {
                 if let Some(a) = state.pop() {
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let is_zero = builder.ins().icmp(
-                        IntCC::Equal,
-                        a,
-                        zero,
-                    );
+                    let is_zero = builder.ins().icmp(IntCC::Equal, a, zero);
                     let result = builder.ins().uextend(types::I64, is_zero);
                     state.push(result);
                 }
@@ -661,9 +647,7 @@ impl OptimizingCompiler {
 
             // ===== Return =====
             DpbOpcode::Return => {
-                let ret_val = state.pop().unwrap_or_else(|| {
-                    builder.ins().iconst(types::I64, 0)
-                });
+                let ret_val = state.pop().unwrap_or_else(|| builder.ins().iconst(types::I64, 0));
                 builder.ins().return_(&[ret_val]);
                 let next_block = builder.create_block();
                 builder.switch_to_block(next_block);
@@ -688,13 +672,9 @@ impl OptimizingCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let is_true = builder.ins().icmp(
-                        IntCC::NotEqual,
-                        cond,
-                        zero,
-                    );
+                    let is_true = builder.ins().icmp(IntCC::NotEqual, cond, zero);
                     builder.ins().brif(is_true, target_block, &[], fallthrough_block, &[]);
                     builder.switch_to_block(fallthrough_block);
                     builder.seal_block(fallthrough_block);
@@ -706,13 +686,9 @@ impl OptimizingCompiler {
                     let target_offset = arg as usize;
                     let target_block = state.get_or_create_block(target_offset, builder);
                     let fallthrough_block = builder.create_block();
-                    
+
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let is_false = builder.ins().icmp(
-                        IntCC::Equal,
-                        cond,
-                        zero,
-                    );
+                    let is_false = builder.ins().icmp(IntCC::Equal, cond, zero);
                     builder.ins().brif(is_false, target_block, &[], fallthrough_block, &[]);
                     builder.switch_to_block(fallthrough_block);
                     builder.seal_block(fallthrough_block);
@@ -783,11 +759,7 @@ impl OptimizingCompiler {
             DpbOpcode::CompareIs => {
                 // Identity comparison - always use pointer equality
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        IntCC::Equal,
-                        a,
-                        b,
-                    );
+                    let cmp = builder.ins().icmp(IntCC::Equal, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -796,11 +768,7 @@ impl OptimizingCompiler {
             DpbOpcode::CompareIsNot => {
                 // Identity comparison - always use pointer inequality
                 if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
-                    let cmp = builder.ins().icmp(
-                        IntCC::NotEqual,
-                        a,
-                        b,
-                    );
+                    let cmp = builder.ins().icmp(IntCC::NotEqual, a, b);
                     let result = builder.ins().uextend(types::I64, cmp);
                     state.push(result);
                 }
@@ -871,23 +839,13 @@ impl OptimizingCompiler {
     }
 
     /// Emit integer comparison
-    fn emit_int_compare(
-        builder: &mut FunctionBuilder,
-        a: Value,
-        b: Value,
-        cc: IntCC,
-    ) -> Value {
+    fn emit_int_compare(builder: &mut FunctionBuilder, a: Value, b: Value, cc: IntCC) -> Value {
         let cmp = builder.ins().icmp(cc, a, b);
         builder.ins().uextend(types::I64, cmp)
     }
 
     /// Emit float comparison
-    fn emit_float_compare(
-        builder: &mut FunctionBuilder,
-        a: Value,
-        b: Value,
-        cc: FloatCC,
-    ) -> Value {
+    fn emit_float_compare(builder: &mut FunctionBuilder, a: Value, b: Value, cc: FloatCC) -> Value {
         let a_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), a);
         let b_f64 = builder.ins().bitcast(types::F64, MemFlags::new(), b);
         let cmp = builder.ins().fcmp(cc, a_f64, b_f64);
@@ -996,18 +954,12 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_sub(builder, a, b)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_sub(builder, a, b)
-                }
+                Specialization::IntSpecialized => Self::emit_int_sub(builder, a, b),
+                Specialization::FloatSpecialized => Self::emit_float_sub(builder, a, b),
                 Specialization::InlineCache { types } => {
                     Self::emit_inline_cache_sub(builder, state, a, b, types)
                 }
-                _ => {
-                    builder.ins().isub(a, b)
-                }
+                _ => builder.ins().isub(a, b),
             };
             state.push(result);
         }
@@ -1041,21 +993,13 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_mul(builder, a, b)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_mul(builder, a, b)
-                }
-                Specialization::StringSpecialized => {
-                    Self::emit_string_repeat(builder, a, b)
-                }
+                Specialization::IntSpecialized => Self::emit_int_mul(builder, a, b),
+                Specialization::FloatSpecialized => Self::emit_float_mul(builder, a, b),
+                Specialization::StringSpecialized => Self::emit_string_repeat(builder, a, b),
                 Specialization::InlineCache { types } => {
                     Self::emit_inline_cache_mul(builder, state, a, b, types)
                 }
-                _ => {
-                    builder.ins().imul(a, b)
-                }
+                _ => builder.ins().imul(a, b),
             };
             state.push(result);
         }
@@ -1087,18 +1031,12 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_div(builder, a, b)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_div(builder, a, b)
-                }
+                Specialization::IntSpecialized => Self::emit_int_div(builder, a, b),
+                Specialization::FloatSpecialized => Self::emit_float_div(builder, a, b),
                 Specialization::InlineCache { types } => {
                     Self::emit_inline_cache_div(builder, state, a, b, types)
                 }
-                _ => {
-                    builder.ins().sdiv(a, b)
-                }
+                _ => builder.ins().sdiv(a, b),
             };
             state.push(result);
         }
@@ -1127,15 +1065,9 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_floordiv(builder, a, b)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_floordiv(builder, a, b)
-                }
-                _ => {
-                    builder.ins().sdiv(a, b)
-                }
+                Specialization::IntSpecialized => Self::emit_int_floordiv(builder, a, b),
+                Specialization::FloatSpecialized => Self::emit_float_floordiv(builder, a, b),
+                _ => builder.ins().sdiv(a, b),
             };
             state.push(result);
         }
@@ -1167,15 +1099,9 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let (Some(b), Some(a)) = (state.pop(), state.pop()) {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_mod(builder, a, b)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_mod(builder, a, b)
-                }
-                _ => {
-                    builder.ins().srem(a, b)
-                }
+                Specialization::IntSpecialized => Self::emit_int_mod(builder, a, b),
+                Specialization::FloatSpecialized => Self::emit_float_mod(builder, a, b),
+                _ => builder.ins().srem(a, b),
             };
             state.push(result);
         }
@@ -1202,15 +1128,9 @@ impl OptimizingCompiler {
     ) -> Result<(), JitError> {
         if let Some(a) = state.pop() {
             let result = match specialization {
-                Specialization::IntSpecialized => {
-                    Self::emit_int_neg(builder, a)
-                }
-                Specialization::FloatSpecialized => {
-                    Self::emit_float_neg(builder, a)
-                }
-                _ => {
-                    builder.ins().ineg(a)
-                }
+                Specialization::IntSpecialized => Self::emit_int_neg(builder, a),
+                Specialization::FloatSpecialized => Self::emit_float_neg(builder, a),
+                _ => builder.ins().ineg(a),
             };
             state.push(result);
         }
@@ -1222,8 +1142,11 @@ impl OptimizingCompiler {
     /// Type tag constants for runtime type checking
     /// These match the PyType enum values
     const TYPE_TAG_INT: i64 = 3;
+    #[allow(dead_code)]
     const TYPE_TAG_FLOAT: i64 = 4;
+    #[allow(dead_code)]
     const TYPE_TAG_STR: i64 = 5;
+    #[allow(dead_code)]
     const TYPE_TAG_LIST: i64 = 7;
 
     /// Emit a type guard that checks if a value has the expected type tag
@@ -1254,7 +1177,7 @@ impl OptimizingCompiler {
     ) -> Value {
         // For polymorphic sites, we generate a chain of type checks
         // with specialized code for each observed type
-        
+
         // Analyze observed types
         let has_int = types.iter().any(|t| matches!(t, PyType::Int | PyType::Bool));
         let has_float = types.iter().any(|t| matches!(t, PyType::Float));
@@ -1267,37 +1190,37 @@ impl OptimizingCompiler {
             let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
             let zero = builder.ins().iconst(types::I64, 0);
             let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
-            
+
             // Create blocks for the inline cache
             let int_block = builder.create_block();
             let float_block = builder.create_block();
             let merge_block = builder.create_block();
-            
+
             // Add block parameter for the result
             builder.append_block_param(merge_block, types::I64);
-            
+
             // Branch based on type check
             builder.ins().brif(is_int, int_block, &[], float_block, &[]);
-            
+
             // Int path
             builder.switch_to_block(int_block);
             builder.seal_block(int_block);
             let int_result = Self::emit_int_add(builder, a, b);
             builder.ins().jump(merge_block, &[int_result]);
-            
+
             // Float path
             builder.switch_to_block(float_block);
             builder.seal_block(float_block);
             let float_result = Self::emit_float_add(builder, a, b);
             builder.ins().jump(merge_block, &[float_result]);
-            
+
             // Merge block
             builder.switch_to_block(merge_block);
             builder.seal_block(merge_block);
-            
+
             // Record deopt point for type guard failure
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
-            
+
             builder.block_params(merge_block)[0]
         } else if has_int && has_str {
             // Int + Str is an error in Python, but we might see it in polymorphic code
@@ -1332,27 +1255,27 @@ impl OptimizingCompiler {
             let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
             let zero = builder.ins().iconst(types::I64, 0);
             let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
-            
+
             let int_block = builder.create_block();
             let float_block = builder.create_block();
             let merge_block = builder.create_block();
             builder.append_block_param(merge_block, types::I64);
-            
+
             builder.ins().brif(is_int, int_block, &[], float_block, &[]);
-            
+
             builder.switch_to_block(int_block);
             builder.seal_block(int_block);
             let int_result = Self::emit_int_sub(builder, a, b);
             builder.ins().jump(merge_block, &[int_result]);
-            
+
             builder.switch_to_block(float_block);
             builder.seal_block(float_block);
             let float_result = Self::emit_float_sub(builder, a, b);
             builder.ins().jump(merge_block, &[float_result]);
-            
+
             builder.switch_to_block(merge_block);
             builder.seal_block(merge_block);
-            
+
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
             builder.block_params(merge_block)[0]
         } else if has_int {
@@ -1381,27 +1304,27 @@ impl OptimizingCompiler {
             let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
             let zero = builder.ins().iconst(types::I64, 0);
             let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
-            
+
             let int_block = builder.create_block();
             let float_block = builder.create_block();
             let merge_block = builder.create_block();
             builder.append_block_param(merge_block, types::I64);
-            
+
             builder.ins().brif(is_int, int_block, &[], float_block, &[]);
-            
+
             builder.switch_to_block(int_block);
             builder.seal_block(int_block);
             let int_result = Self::emit_int_mul(builder, a, b);
             builder.ins().jump(merge_block, &[int_result]);
-            
+
             builder.switch_to_block(float_block);
             builder.seal_block(float_block);
             let float_result = Self::emit_float_mul(builder, a, b);
             builder.ins().jump(merge_block, &[float_result]);
-            
+
             builder.switch_to_block(merge_block);
             builder.seal_block(merge_block);
-            
+
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
             builder.block_params(merge_block)[0]
         } else if has_str && has_int {
@@ -1433,27 +1356,27 @@ impl OptimizingCompiler {
             let int_check = Self::emit_type_guard(builder, a, Self::TYPE_TAG_INT);
             let zero = builder.ins().iconst(types::I64, 0);
             let is_int = builder.ins().icmp(IntCC::NotEqual, int_check, zero);
-            
+
             let int_block = builder.create_block();
             let float_block = builder.create_block();
             let merge_block = builder.create_block();
             builder.append_block_param(merge_block, types::I64);
-            
+
             builder.ins().brif(is_int, int_block, &[], float_block, &[]);
-            
+
             builder.switch_to_block(int_block);
             builder.seal_block(int_block);
             let int_result = Self::emit_int_div(builder, a, b);
             builder.ins().jump(merge_block, &[int_result]);
-            
+
             builder.switch_to_block(float_block);
             builder.seal_block(float_block);
             let float_result = Self::emit_float_div(builder, a, b);
             builder.ins().jump(merge_block, &[float_result]);
-            
+
             builder.switch_to_block(merge_block);
             builder.seal_block(merge_block);
-            
+
             state.record_deopt_point(DeoptReason::TypeGuardFailed);
             builder.block_params(merge_block)[0]
         } else if has_int {
@@ -1466,7 +1389,7 @@ impl OptimizingCompiler {
     }
 
     /// Load a constant value
-    fn load_constant_optimized( builder: &mut FunctionBuilder, constant: &Constant) -> Value {
+    fn load_constant_optimized(builder: &mut FunctionBuilder, constant: &Constant) -> Value {
         match constant {
             Constant::None => builder.ins().iconst(types::I64, 0),
             Constant::Bool(b) => builder.ins().iconst(types::I64, if *b { 1 } else { 0 }),
@@ -1527,7 +1450,6 @@ impl Default for OptimizingCompiler {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1535,12 +1457,9 @@ mod tests {
     #[test]
     fn test_specialization_from_feedback() {
         let feedback = TypeFeedback::new();
-        
+
         // Uninitialized -> Generic
-        assert!(matches!(
-            Specialization::from_feedback(&feedback),
-            Specialization::Generic
-        ));
+        assert!(matches!(Specialization::from_feedback(&feedback), Specialization::Generic));
 
         // Single int -> IntSpecialized
         feedback.record(PyType::Int);
@@ -1561,7 +1480,7 @@ mod tests {
     fn test_specialization_float() {
         let feedback = TypeFeedback::new();
         feedback.record(PyType::Float);
-        
+
         assert!(matches!(
             Specialization::from_feedback(&feedback),
             Specialization::FloatSpecialized
@@ -1572,7 +1491,7 @@ mod tests {
     fn test_specialization_string() {
         let feedback = TypeFeedback::new();
         feedback.record(PyType::Str);
-        
+
         assert!(matches!(
             Specialization::from_feedback(&feedback),
             Specialization::StringSpecialized
@@ -1604,7 +1523,7 @@ mod tests {
             bytecode_offset: 50,
             reason: DeoptReason::TypeGuardFailed,
         };
-        
+
         assert_eq!(deopt.native_offset, 100);
         assert_eq!(deopt.bytecode_offset, 50);
         assert_eq!(deopt.reason, DeoptReason::TypeGuardFailed);
@@ -1612,28 +1531,28 @@ mod tests {
 
     #[test]
     fn test_translation_state() {
-        use cranelift_frontend::FunctionBuilderContext;
         use cranelift_codegen::ir::Function;
-        
+        use cranelift_frontend::FunctionBuilderContext;
+
         // Create a minimal function builder context for testing
         let mut ctx = FunctionBuilderContext::new();
         let mut func = Function::new();
         let mut builder = FunctionBuilder::new(&mut func, &mut ctx);
-        
+
         let entry = builder.create_block();
         builder.switch_to_block(entry);
-        
+
         let mut state = OptimizingTranslationState::new(entry, 5);
-        
+
         // Test variable allocation
         let var1 = state.new_variable();
         let var2 = state.new_variable();
         assert_ne!(var1, var2);
-        
+
         // Test bytecode offset tracking
         state.set_bc_offset(42);
         assert_eq!(state.current_bc_offset, 42);
-        
+
         // Test deopt point recording
         state.record_deopt_point(DeoptReason::IntegerOverflow);
         assert_eq!(state.deopt_points.len(), 1);
@@ -1645,7 +1564,7 @@ mod tests {
     fn test_optimizing_compiler_creation() {
         let compiler = OptimizingCompiler::new();
         assert!(compiler.is_ok());
-        
+
         let compiler = compiler.unwrap();
         assert_eq!(compiler.cache_size(), 0);
         assert_eq!(compiler.max_code_size, 2 * 1024 * 1024);
@@ -1656,7 +1575,7 @@ mod tests {
         let feedback = TypeFeedback::new();
         feedback.record(PyType::Int);
         feedback.record(PyType::Float);
-        
+
         let spec = Specialization::from_feedback(&feedback);
         if let Specialization::InlineCache { types } = spec {
             assert!(types.contains(&PyType::Int));
@@ -1675,7 +1594,7 @@ mod tests {
         feedback.record(PyType::Str);
         feedback.record(PyType::List);
         feedback.record(PyType::Dict); // This won't be stored (max 4)
-        
+
         // With 4 types stored, it's still polymorphic
         // The megamorphic state is tracked by type_count > 4
         // which happens when we try to add a 5th unique type

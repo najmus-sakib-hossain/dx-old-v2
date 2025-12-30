@@ -4,7 +4,6 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use bytemuck;
 use dx_py_core::fnv1a_hash;
 use memmap2::Mmap;
 

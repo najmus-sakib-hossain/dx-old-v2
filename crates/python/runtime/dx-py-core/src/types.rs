@@ -196,36 +196,42 @@ pub enum BoundMethod {
         class: Arc<PyType>,
     },
     /// Static method (not bound)
-    Static {
-        method: Box<PyValue>,
-    },
+    Static { method: Box<PyValue> },
     /// Unbound method (function)
-    Unbound {
-        method: Box<PyValue>,
-    },
+    Unbound { method: Box<PyValue> },
 }
 
 impl BoundMethod {
     /// Create an instance method binding
     pub fn bind_instance(method: PyValue, instance: Arc<PyInstance>) -> Self {
-        Self::Instance { method: Box::new(method), instance }
+        Self::Instance {
+            method: Box::new(method),
+            instance,
+        }
     }
-    
+
     /// Create a class method binding
     pub fn bind_class(method: PyValue, class: Arc<PyType>) -> Self {
-        Self::Class { method: Box::new(method), class }
+        Self::Class {
+            method: Box::new(method),
+            class,
+        }
     }
-    
+
     /// Create a static method (no binding)
     pub fn static_method(method: PyValue) -> Self {
-        Self::Static { method: Box::new(method) }
+        Self::Static {
+            method: Box::new(method),
+        }
     }
-    
+
     /// Create an unbound method
     pub fn unbound(method: PyValue) -> Self {
-        Self::Unbound { method: Box::new(method) }
+        Self::Unbound {
+            method: Box::new(method),
+        }
     }
-    
+
     /// Get the underlying method
     pub fn method(&self) -> &PyValue {
         match self {
@@ -235,7 +241,7 @@ impl BoundMethod {
             Self::Unbound { method } => method,
         }
     }
-    
+
     /// Get the bound object (instance or class)
     pub fn bound_object(&self) -> Option<PyValue> {
         match self {
@@ -254,7 +260,9 @@ pub struct MethodDescriptor {
 
 impl MethodDescriptor {
     pub fn new(function: PyValue) -> Self {
-        Self { function: Box::new(function) }
+        Self {
+            function: Box::new(function),
+        }
     }
 }
 
@@ -275,7 +283,7 @@ impl Descriptor for MethodDescriptor {
             _ => Some(*self.function.clone()),
         }
     }
-    
+
     fn is_data_descriptor(&self) -> bool {
         false // Methods are non-data descriptors
     }
@@ -289,7 +297,9 @@ pub struct ClassMethodDescriptor {
 
 impl ClassMethodDescriptor {
     pub fn new(function: PyValue) -> Self {
-        Self { function: Box::new(function) }
+        Self {
+            function: Box::new(function),
+        }
     }
 }
 
@@ -305,7 +315,7 @@ impl Descriptor for ClassMethodDescriptor {
             Some(*self.function.clone())
         }
     }
-    
+
     fn is_data_descriptor(&self) -> bool {
         false // Class methods are non-data descriptors
     }
@@ -319,7 +329,9 @@ pub struct StaticMethodDescriptor {
 
 impl StaticMethodDescriptor {
     pub fn new(function: PyValue) -> Self {
-        Self { function: Box::new(function) }
+        Self {
+            function: Box::new(function),
+        }
     }
 }
 
@@ -328,7 +340,7 @@ impl Descriptor for StaticMethodDescriptor {
         // Static methods are never bound
         Some(PyValue::BoundMethod(BoundMethod::static_method(*self.function.clone())))
     }
-    
+
     fn is_data_descriptor(&self) -> bool {
         false // Static methods are non-data descriptors
     }
@@ -482,7 +494,7 @@ impl PyInstance {
                 // For now, we'll just ignore the assignment
                 return;
             }
-            
+
             // If the attribute is in __slots__, store it in slot storage
             if let Some(_slot_index) = slots.iter().position(|s| s == &name) {
                 // We need mutable access to slots_storage, but we can't get it through &self
@@ -970,7 +982,10 @@ impl PyType {
     }
 
     /// Create an instance of this type using __new__ and __init__ protocol
-    pub fn create_instance_with_protocol(self: &Arc<Self>, _args: &[PyValue]) -> crate::RuntimeResult<PyValue> {
+    pub fn create_instance_with_protocol(
+        self: &Arc<Self>,
+        _args: &[PyValue],
+    ) -> crate::RuntimeResult<PyValue> {
         // Step 1: Call __new__ to create the instance
         let instance = if let Some(_new_method) = self.get_new() {
             // Call __new__(cls, *args)
@@ -1001,7 +1016,11 @@ impl PyType {
 
     /// Handle __new__ returning different type
     /// This is used when __new__ returns an instance of a different class
-    pub fn handle_new_different_type(new_result: PyValue, expected_type: &Arc<PyType>, _args: &[PyValue]) -> crate::RuntimeResult<PyValue> {
+    pub fn handle_new_different_type(
+        new_result: PyValue,
+        expected_type: &Arc<PyType>,
+        _args: &[PyValue],
+    ) -> crate::RuntimeResult<PyValue> {
         match &new_result {
             PyValue::Instance(instance) => {
                 // Check if the instance is of the expected type
@@ -1054,7 +1073,11 @@ impl PySuper {
     }
 
     /// Create a super object with explicit type and object type (for super(type, obj) form)
-    pub fn new_with_types(type_: Arc<PyType>, obj: Option<Arc<PyInstance>>, obj_type: Option<Arc<PyType>>) -> Self {
+    pub fn new_with_types(
+        type_: Arc<PyType>,
+        obj: Option<Arc<PyInstance>>,
+        obj_type: Option<Arc<PyType>>,
+    ) -> Self {
         Self {
             type_,
             obj,
@@ -1125,7 +1148,7 @@ impl PySuper {
     /// Get the next class in the MRO after the current type
     pub fn get_next_class(&self) -> Option<Arc<PyType>> {
         let obj_type = self.obj_type.as_ref()?;
-        
+
         // Build the complete MRO including obj_type itself
         let mut complete_mro = vec![Arc::clone(obj_type)];
         complete_mro.extend(obj_type.mro.iter().cloned());
@@ -1274,7 +1297,7 @@ mod tests {
     #[test]
     fn test_new_init_protocol() {
         let class = Arc::new(PyType::new("TestClass"));
-        
+
         // Test basic instance creation
         let result = class.create_instance_with_protocol(&[]).unwrap();
         match result {
@@ -1288,7 +1311,7 @@ mod tests {
     #[test]
     fn test_new_init_with_args() {
         let class = Arc::new(PyType::new("TestClass"));
-        
+
         // Test instance creation with arguments
         let args = vec![PyValue::Int(42), PyValue::Str(Arc::from("test"))];
         let result = class.create_instance_with_protocol(&args).unwrap();
@@ -1305,14 +1328,12 @@ mod tests {
         let class = Arc::new(PyType::new("TestClass"));
         let other_class = Arc::new(PyType::new("OtherClass"));
         let other_instance = Arc::new(PyInstance::new(Arc::clone(&other_class)));
-        
+
         // Test when __new__ returns different type
-        let result = PyType::handle_new_different_type(
-            PyValue::Instance(other_instance),
-            &class,
-            &[]
-        ).unwrap();
-        
+        let result =
+            PyType::handle_new_different_type(PyValue::Instance(other_instance), &class, &[])
+                .unwrap();
+
         match result {
             PyValue::Instance(instance) => {
                 assert_eq!(instance.class.name, "OtherClass");
@@ -1393,14 +1414,14 @@ mod tests {
         let a = Arc::new(PyType::new("A"));
         let b = Arc::new(PyType::with_bases("B", vec![Arc::clone(&a)]));
         let c = Arc::new(PyType::with_bases("C", vec![Arc::clone(&b)]));
-        
+
         let instance = Arc::new(PyInstance::new(Arc::clone(&c)));
         let super_obj = PySuper::new(Arc::clone(&c), Some(Arc::clone(&instance)));
-        
+
         // Next class after C should be B
         let next = super_obj.get_next_class().unwrap();
         assert_eq!(next.name, "B");
-        
+
         // Test super from B
         let super_b = PySuper::new(Arc::clone(&b), Some(Arc::clone(&instance)));
         let next_b = super_b.get_next_class().unwrap();
@@ -1410,27 +1431,27 @@ mod tests {
     #[test]
     fn test_property_descriptor() {
         use crate::types::PropertyDescriptor;
-        
+
         // Create a getter function
         let getter = PyValue::Str(Arc::from("getter_function"));
         let setter = PyValue::Str(Arc::from("setter_function"));
         let deleter = PyValue::Str(Arc::from("deleter_function"));
-        
+
         // Test property creation
         let prop = PropertyDescriptor::new(Some(getter.clone()), None, None);
         assert!(prop.is_readonly());
         assert!(!prop.is_writeonly());
-        assert!(prop.is_data_descriptor() == false); // No setter or deleter
-        
+        assert!(!prop.is_data_descriptor()); // No setter or deleter
+
         // Test property with setter
         let prop_with_setter = prop.setter(setter.clone());
         assert!(!prop_with_setter.is_readonly());
         assert!(prop_with_setter.is_data_descriptor()); // Has setter
-        
+
         // Test property with deleter
         let prop_with_deleter = prop_with_setter.deleter(deleter.clone());
         assert!(prop_with_deleter.is_data_descriptor()); // Has setter and deleter
-        
+
         // Test docstring
         let prop_with_doc = prop.with_doc("Test property".to_string());
         assert_eq!(prop_with_doc.get_doc(), Some("Test property"));
@@ -1439,10 +1460,10 @@ mod tests {
     #[test]
     fn test_property_getter_only() {
         use crate::types::PropertyDescriptor;
-        
+
         let getter = PyValue::Str(Arc::from("getter"));
         let prop = PropertyDescriptor::getter(getter.clone());
-        
+
         assert!(prop.is_readonly());
         assert!(prop.fget.is_some());
         assert!(prop.fset.is_none());
@@ -1451,25 +1472,25 @@ mod tests {
 
     #[test]
     fn test_property_descriptor_protocol() {
-        use crate::types::{PropertyDescriptor, Descriptor};
-        
+        use crate::types::{Descriptor, PropertyDescriptor};
+
         let getter = PyValue::Str(Arc::from("getter"));
         let setter = PyValue::Str(Arc::from("setter"));
-        
+
         let prop = PropertyDescriptor::new(Some(getter.clone()), Some(setter.clone()), None);
-        
+
         // Test descriptor protocol
         let class = Arc::new(PyType::new("TestClass"));
         let instance = Arc::new(PyInstance::new(Arc::clone(&class)));
-        
+
         // Test get
         let result = prop.get(Some(&PyValue::Instance(instance.clone())), Some(&class));
         assert!(result.is_some());
-        
+
         // Test set
         let set_result = prop.set(&PyValue::Instance(instance), PyValue::Int(42));
         assert_eq!(set_result, Some(true)); // Has setter
-        
+
         // Test is_data_descriptor
         assert!(prop.is_data_descriptor()); // Has setter
     }
@@ -1479,11 +1500,11 @@ mod tests {
         let slots = vec!["x".to_string(), "y".to_string()];
         let class = Arc::new(PyType::new("Point").with_slots(slots));
         let instance = PyInstance::new(Arc::clone(&class));
-        
+
         // Test that instance has slots
         assert!(instance.has_slots());
         assert_eq!(instance.get_slot_names().unwrap().len(), 2);
-        
+
         // Test slot attribute access
         assert!(instance.is_slot_allowed("x"));
         assert!(instance.is_slot_allowed("y"));
@@ -1495,17 +1516,17 @@ mod tests {
         let slots = vec!["allowed".to_string()];
         let class = Arc::new(PyType::new("RestrictedClass").with_slots(slots));
         let instance = PyInstance::new(Arc::clone(&class));
-        
+
         // Setting allowed attribute should work
         instance.set_attr("allowed", PyValue::Int(42));
-        
+
         // Setting disallowed attribute should be ignored (in real Python, this would raise AttributeError)
         instance.set_attr("disallowed", PyValue::Int(99));
-        
+
         // Check that allowed attribute was set
         let allowed_value = instance.get_attr("allowed");
         assert!(allowed_value.is_some());
-        
+
         // Check that disallowed attribute was not set
         let disallowed_value = instance.get_attr("disallowed");
         assert!(disallowed_value.is_none());
@@ -1516,14 +1537,14 @@ mod tests {
         // Class without __slots__ (uses __dict__)
         let normal_class = Arc::new(PyType::new("NormalClass"));
         let normal_instance = PyInstance::new(Arc::clone(&normal_class));
-        
+
         assert!(!normal_instance.has_slots());
         assert!(normal_instance.is_slot_allowed("any_name"));
-        
+
         // Class with __slots__
         let slots_class = Arc::new(PyType::new("SlotsClass").with_slots(vec!["x".to_string()]));
         let slots_instance = PyInstance::new(Arc::clone(&slots_class));
-        
+
         assert!(slots_instance.has_slots());
         assert!(slots_instance.is_slot_allowed("x"));
         assert!(!slots_instance.is_slot_allowed("y"));
@@ -1534,18 +1555,18 @@ mod tests {
         let slots = vec!["x".to_string(), "y".to_string()];
         let class = Arc::new(PyType::new("Point").with_slots(slots));
         let mut instance = PyInstance::new(Arc::clone(&class));
-        
+
         // Test setting slot attributes
         assert!(instance.set_slot_attr("x", PyValue::Int(10)).is_ok());
         assert!(instance.set_slot_attr("y", PyValue::Int(20)).is_ok());
-        
+
         // Test getting slot attributes
         let x_value = instance.get_slot_attr("x");
         assert!(x_value.is_some());
         if let Some(PyValue::Int(x)) = x_value {
             assert_eq!(x, 10);
         }
-        
+
         // Test setting invalid slot
         assert!(instance.set_slot_attr("z", PyValue::Int(30)).is_err());
     }

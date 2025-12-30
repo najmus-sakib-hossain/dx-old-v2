@@ -11,10 +11,9 @@
 //! 4. Execution resumes in the interpreter at the correct bytecode offset
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
-use crate::FunctionId;
 use crate::optimizing::DeoptReason;
+use crate::FunctionId;
 
 /// Value location in the deoptimization frame
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +99,6 @@ impl DeoptValue {
         self
     }
 }
-
 
 /// Frame state at a deoptimization point
 #[derive(Debug, Clone)]
@@ -430,7 +428,7 @@ mod tests {
     #[test]
     fn test_deopt_frame_state() {
         let mut frame = DeoptFrameState::new(100, DeoptReason::TypeGuardFailed);
-        
+
         frame.push_stack(DeoptValue::from_register(0));
         frame.push_stack(DeoptValue::from_register(1));
         frame.set_local(0, DeoptValue::from_local(0));

@@ -1,5 +1,7 @@
 //! Standard library compatibility modules
 
+#![allow(clippy::cloned_ref_to_slice_refs)]
+
 use crate::pydict::PyKey;
 use crate::pyfunction::PyBuiltinFunction;
 use crate::pylist::PyValue;
@@ -11,82 +13,109 @@ use std::sync::Arc;
 /// Get the sys module as a dict
 pub fn sys_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Version info
-    dict.setitem(PyKey::Str(Arc::from("version")), PyValue::Str(Arc::from("3.12.0 (dx-py 0.1.0)")));
-    dict.setitem(PyKey::Str(Arc::from("version_info")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
-        PyValue::Int(3),
-        PyValue::Int(12),
-        PyValue::Int(0),
-        PyValue::Str(Arc::from("final")),
-        PyValue::Int(0),
-    ]))));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("version")),
+        PyValue::Str(Arc::from("3.12.0 (dx-py 0.1.0)")),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("version_info")),
+        PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+            PyValue::Int(3),
+            PyValue::Int(12),
+            PyValue::Int(0),
+            PyValue::Str(Arc::from("final")),
+            PyValue::Int(0),
+        ]))),
+    );
+
     // Platform info
     dict.setitem(PyKey::Str(Arc::from("platform")), PyValue::Str(Arc::from(get_platform())));
-    dict.setitem(PyKey::Str(Arc::from("executable")), PyValue::Str(Arc::from(
-        std::env::current_exe()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default()
-    )));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("executable")),
+        PyValue::Str(Arc::from(
+            std::env::current_exe()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        )),
+    );
+
     // Path and argv (will be populated at runtime)
-    dict.setitem(PyKey::Str(Arc::from("path")), PyValue::List(Arc::new(PyList::from_values(vec![
-        PyValue::Str(Arc::from(".")),
-    ]))));
+    dict.setitem(
+        PyKey::Str(Arc::from("path")),
+        PyValue::List(Arc::new(PyList::from_values(vec![PyValue::Str(Arc::from("."))]))),
+    );
     dict.setitem(PyKey::Str(Arc::from("argv")), PyValue::List(Arc::new(PyList::new())));
-    
+
     // Modules dict (will be populated at runtime)
     dict.setitem(PyKey::Str(Arc::from("modules")), PyValue::Dict(Arc::new(PyDict::new())));
-    
+
     // Recursion limit
     dict.setitem(PyKey::Str(Arc::from("_recursion_limit")), PyValue::Int(1000));
-    
+
     // Standard streams (simplified - just markers for now)
     dict.setitem(PyKey::Str(Arc::from("stdin")), PyValue::Str(Arc::from("<stdin>")));
     dict.setitem(PyKey::Str(Arc::from("stdout")), PyValue::Str(Arc::from("<stdout>")));
     dict.setitem(PyKey::Str(Arc::from("stderr")), PyValue::Str(Arc::from("<stderr>")));
-    
+
     // Implementation info
-    dict.setitem(PyKey::Str(Arc::from("implementation")), PyValue::Dict(Arc::new({
-        let impl_dict = PyDict::new();
-        impl_dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from("dx-py")));
-        impl_dict.setitem(PyKey::Str(Arc::from("version")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
-            PyValue::Int(0),
-            PyValue::Int(1),
-            PyValue::Int(0),
-            PyValue::Str(Arc::from("alpha")),
-            PyValue::Int(0),
-        ]))));
-        impl_dict
-    })));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("implementation")),
+        PyValue::Dict(Arc::new({
+            let impl_dict = PyDict::new();
+            impl_dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from("dx-py")));
+            impl_dict.setitem(
+                PyKey::Str(Arc::from("version")),
+                PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                    PyValue::Int(0),
+                    PyValue::Int(1),
+                    PyValue::Int(0),
+                    PyValue::Str(Arc::from("alpha")),
+                    PyValue::Int(0),
+                ]))),
+            );
+            impl_dict
+        })),
+    );
+
     // Byte order
-    dict.setitem(PyKey::Str(Arc::from("byteorder")), PyValue::Str(Arc::from(
-        if cfg!(target_endian = "little") { "little" } else { "big" }
-    )));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("byteorder")),
+        PyValue::Str(Arc::from(if cfg!(target_endian = "little") {
+            "little"
+        } else {
+            "big"
+        })),
+    );
+
     // Max sizes
     dict.setitem(PyKey::Str(Arc::from("maxsize")), PyValue::Int(i64::MAX));
     dict.setitem(PyKey::Str(Arc::from("maxunicode")), PyValue::Int(0x10FFFF));
-    
+
     // Float info (simplified)
-    dict.setitem(PyKey::Str(Arc::from("float_info")), PyValue::Dict(Arc::new({
-        let float_dict = PyDict::new();
-        float_dict.setitem(PyKey::Str(Arc::from("max")), PyValue::Float(f64::MAX));
-        float_dict.setitem(PyKey::Str(Arc::from("min")), PyValue::Float(f64::MIN_POSITIVE));
-        float_dict.setitem(PyKey::Str(Arc::from("epsilon")), PyValue::Float(f64::EPSILON));
-        float_dict
-    })));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("float_info")),
+        PyValue::Dict(Arc::new({
+            let float_dict = PyDict::new();
+            float_dict.setitem(PyKey::Str(Arc::from("max")), PyValue::Float(f64::MAX));
+            float_dict.setitem(PyKey::Str(Arc::from("min")), PyValue::Float(f64::MIN_POSITIVE));
+            float_dict.setitem(PyKey::Str(Arc::from("epsilon")), PyValue::Float(f64::EPSILON));
+            float_dict
+        })),
+    );
+
     // Int info (simplified)
-    dict.setitem(PyKey::Str(Arc::from("int_info")), PyValue::Dict(Arc::new({
-        let int_dict = PyDict::new();
-        int_dict.setitem(PyKey::Str(Arc::from("bits_per_digit")), PyValue::Int(30));
-        int_dict.setitem(PyKey::Str(Arc::from("sizeof_digit")), PyValue::Int(4));
-        int_dict
-    })));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("int_info")),
+        PyValue::Dict(Arc::new({
+            let int_dict = PyDict::new();
+            int_dict.setitem(PyKey::Str(Arc::from("bits_per_digit")), PyValue::Int(30));
+            int_dict.setitem(PyKey::Str(Arc::from("sizeof_digit")), PyValue::Int(4));
+            int_dict
+        })),
+    );
+
     Arc::new(dict)
 }
 
@@ -126,9 +155,7 @@ pub fn sys_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::None,
             ]))))
         }),
-        PyBuiltinFunction::new("getrecursionlimit", |_args| {
-            Ok(PyValue::Int(1000))
-        }),
+        PyBuiltinFunction::new("getrecursionlimit", |_args| Ok(PyValue::Int(1000))),
         PyBuiltinFunction::new("setrecursionlimit", |args| {
             match args.first() {
                 Some(PyValue::Int(limit)) => {
@@ -138,7 +165,10 @@ pub fn sys_builtins() -> Vec<PyBuiltinFunction> {
                     // In a real implementation, this would update a global
                     Ok(PyValue::None)
                 }
-                _ => Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "int",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
         PyBuiltinFunction::new("getsizeof", |args| {
@@ -155,9 +185,7 @@ pub fn sys_builtins() -> Vec<PyBuiltinFunction> {
                 _ => Ok(PyValue::Int(0)),
             }
         }),
-        PyBuiltinFunction::new("getdefaultencoding", |_args| {
-            Ok(PyValue::Str(Arc::from("utf-8")))
-        }),
+        PyBuiltinFunction::new("getdefaultencoding", |_args| Ok(PyValue::Str(Arc::from("utf-8")))),
         PyBuiltinFunction::new("getfilesystemencoding", |_args| {
             Ok(PyValue::Str(Arc::from("utf-8")))
         }),
@@ -165,7 +193,10 @@ pub fn sys_builtins() -> Vec<PyBuiltinFunction> {
             // Return the string as-is (interning is an optimization)
             match args.first() {
                 Some(PyValue::Str(s)) => Ok(PyValue::Str(Arc::clone(s))),
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "str",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
     ]
@@ -176,45 +207,67 @@ pub fn sys_builtins() -> Vec<PyBuiltinFunction> {
 /// Get the os module as a dict
 pub fn os_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // OS name
-    dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from(
-        if cfg!(target_os = "windows") { "nt" } else { "posix" }
-    )));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("name")),
+        PyValue::Str(Arc::from(if cfg!(target_os = "windows") {
+            "nt"
+        } else {
+            "posix"
+        })),
+    );
+
     // Path separator
-    dict.setitem(PyKey::Str(Arc::from("sep")), PyValue::Str(Arc::from(
-        std::path::MAIN_SEPARATOR.to_string()
-    )));
-    dict.setitem(PyKey::Str(Arc::from("altsep")), 
-        if cfg!(target_os = "windows") { 
-            PyValue::Str(Arc::from("/")) 
-        } else { 
-            PyValue::None 
-        }
+    dict.setitem(
+        PyKey::Str(Arc::from("sep")),
+        PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("altsep")),
+        if cfg!(target_os = "windows") {
+            PyValue::Str(Arc::from("/"))
+        } else {
+            PyValue::None
+        },
     );
     dict.setitem(PyKey::Str(Arc::from("extsep")), PyValue::Str(Arc::from(".")));
-    dict.setitem(PyKey::Str(Arc::from("pathsep")), PyValue::Str(Arc::from(
-        if cfg!(target_os = "windows") { ";" } else { ":" }
-    )));
-    dict.setitem(PyKey::Str(Arc::from("linesep")), PyValue::Str(Arc::from(
-        if cfg!(target_os = "windows") { "\r\n" } else { "\n" }
-    )));
-    dict.setitem(PyKey::Str(Arc::from("devnull")), PyValue::Str(Arc::from(
-        if cfg!(target_os = "windows") { "nul" } else { "/dev/null" }
-    )));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("pathsep")),
+        PyValue::Str(Arc::from(if cfg!(target_os = "windows") {
+            ";"
+        } else {
+            ":"
+        })),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("linesep")),
+        PyValue::Str(Arc::from(if cfg!(target_os = "windows") {
+            "\r\n"
+        } else {
+            "\n"
+        })),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("devnull")),
+        PyValue::Str(Arc::from(if cfg!(target_os = "windows") {
+            "nul"
+        } else {
+            "/dev/null"
+        })),
+    );
+
     // Current directory
     dict.setitem(PyKey::Str(Arc::from("curdir")), PyValue::Str(Arc::from(".")));
     dict.setitem(PyKey::Str(Arc::from("pardir")), PyValue::Str(Arc::from("..")));
-    
+
     // Environment variables
     let environ = PyDict::new();
     for (key, value) in std::env::vars() {
         environ.setitem(PyKey::Str(Arc::from(key)), PyValue::Str(Arc::from(value)));
     }
     dict.setitem(PyKey::Str(Arc::from("environ")), PyValue::Dict(Arc::new(environ)));
-    
+
     Arc::new(dict)
 }
 
@@ -228,17 +281,16 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
                     message: e.to_string(),
                 })
         }),
-        PyBuiltinFunction::new("chdir", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    std::env::set_current_dir(path.as_ref())
-                        .map(|_| PyValue::None)
-                        .map_err(|e| RuntimeError::OsError {
-                            message: format!("Cannot change directory to '{}': {}", path, e),
-                        })
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
+        PyBuiltinFunction::new("chdir", |args| match args.first() {
+            Some(PyValue::Str(path)) => std::env::set_current_dir(path.as_ref())
+                .map(|_| PyValue::None)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot change directory to '{}': {}", path, e),
+                }),
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
         PyBuiltinFunction::new("listdir", |args| {
             let path = match args.first() {
@@ -267,7 +319,12 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("mkdir", |args| {
             let path = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::fs::create_dir(&path)
@@ -279,7 +336,12 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("makedirs", |args| {
             let path = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             let exist_ok = match args.get(1) {
@@ -291,16 +353,21 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
                 return Ok(PyValue::None);
             }
 
-            std::fs::create_dir_all(&path)
-                .map(|_| PyValue::None)
-                .map_err(|e| RuntimeError::OsError {
+            std::fs::create_dir_all(&path).map(|_| PyValue::None).map_err(|e| {
+                RuntimeError::OsError {
                     message: format!("Cannot create directories '{}': {}", path, e),
-                })
+                }
+            })
         }),
         PyBuiltinFunction::new("remove", |args| {
             let path = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::fs::remove_file(&path)
@@ -312,7 +379,12 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("rmdir", |args| {
             let path = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::fs::remove_dir(&path)
@@ -324,11 +396,21 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("rename", |args| {
             let src = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let dst = match args.get(1) {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::fs::rename(&src, &dst)
@@ -340,26 +422,35 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("stat", |args| {
             let path = match args.first() {
                 Some(PyValue::Str(p)) => p.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
-            let metadata = std::fs::metadata(&path)
-                .map_err(|e| RuntimeError::OsError {
-                    message: format!("Cannot stat '{}': {}", path, e),
-                })?;
+            let metadata = std::fs::metadata(&path).map_err(|e| RuntimeError::OsError {
+                message: format!("Cannot stat '{}': {}", path, e),
+            })?;
 
             let stat_dict = PyDict::new();
-            stat_dict.setitem(PyKey::Str(Arc::from("st_size")), PyValue::Int(metadata.len() as i64));
-            stat_dict.setitem(PyKey::Str(Arc::from("st_mode")), PyValue::Int(
-                if metadata.is_dir() { 0o40755 } else { 0o100644 }
-            ));
+            stat_dict
+                .setitem(PyKey::Str(Arc::from("st_size")), PyValue::Int(metadata.len() as i64));
+            stat_dict.setitem(
+                PyKey::Str(Arc::from("st_mode")),
+                PyValue::Int(if metadata.is_dir() { 0o40755 } else { 0o100644 }),
+            );
             stat_dict.setitem(PyKey::Str(Arc::from("st_nlink")), PyValue::Int(1));
             stat_dict.setitem(PyKey::Str(Arc::from("st_uid")), PyValue::Int(0));
             stat_dict.setitem(PyKey::Str(Arc::from("st_gid")), PyValue::Int(0));
-            
+
             // Time fields (simplified)
-            let mtime = metadata.modified()
-                .map(|t| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64)
+            let mtime = metadata
+                .modified()
+                .map(|t| {
+                    t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64
+                })
                 .unwrap_or(0);
             stat_dict.setitem(PyKey::Str(Arc::from("st_mtime")), PyValue::Int(mtime));
             stat_dict.setitem(PyKey::Str(Arc::from("st_atime")), PyValue::Int(mtime));
@@ -381,17 +472,30 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
                         }
                     }
                 }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "str",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
         PyBuiltinFunction::new("putenv", |args| {
             let name = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let value = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::env::set_var(&name, &value);
@@ -400,31 +504,41 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("unsetenv", |args| {
             let name = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             std::env::remove_var(&name);
             Ok(PyValue::None)
         }),
-        PyBuiltinFunction::new("getpid", |_args| {
-            Ok(PyValue::Int(std::process::id() as i64))
-        }),
+        PyBuiltinFunction::new("getpid", |_args| Ok(PyValue::Int(std::process::id() as i64))),
         PyBuiltinFunction::new("cpu_count", |_args| {
-            Ok(PyValue::Int(std::thread::available_parallelism()
-                .map(|n| n.get() as i64)
-                .unwrap_or(1)))
+            Ok(PyValue::Int(
+                std::thread::available_parallelism().map(|n| n.get() as i64).unwrap_or(1),
+            ))
         }),
         PyBuiltinFunction::new("urandom", |args| {
             let n = match args.first() {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("negative argument not allowed")),
-                _ => return Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("negative argument not allowed"))
+                }
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
 
             // Generate random bytes
             use std::collections::hash_map::RandomState;
             use std::hash::{BuildHasher, Hasher};
-            
+
             let mut bytes = Vec::with_capacity(n);
             let state = RandomState::new();
             for i in 0..n {
@@ -432,7 +546,7 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
                 hasher.write_usize(i);
                 bytes.push(PyValue::Int((hasher.finish() % 256) as i64));
             }
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(bytes))))
         }),
     ]
@@ -441,12 +555,13 @@ pub fn os_builtins() -> Vec<PyBuiltinFunction> {
 /// Get the os.path module as a dict
 pub fn os_path_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Path separator
-    dict.setitem(PyKey::Str(Arc::from("sep")), PyValue::Str(Arc::from(
-        std::path::MAIN_SEPARATOR.to_string()
-    )));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("sep")),
+        PyValue::Str(Arc::from(std::path::MAIN_SEPARATOR.to_string())),
+    );
+
     Arc::new(dict)
 }
 
@@ -462,8 +577,11 @@ pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
             for arg in args {
                 match arg {
                     PyValue::Str(s) => {
-                        if s.starts_with(std::path::MAIN_SEPARATOR) || 
-                           (cfg!(target_os = "windows") && s.len() >= 2 && s.chars().nth(1) == Some(':')) {
+                        if s.starts_with(std::path::MAIN_SEPARATOR)
+                            || (cfg!(target_os = "windows")
+                                && s.len() >= 2
+                                && s.chars().nth(1) == Some(':'))
+                        {
                             // Absolute path - start fresh
                             path = std::path::PathBuf::from(s.as_ref());
                         } else {
@@ -476,119 +594,129 @@ pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
 
             Ok(PyValue::Str(Arc::from(path.to_string_lossy().to_string())))
         }),
-        PyBuiltinFunction::new("exists", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).exists())),
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("exists", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).exists()))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("isfile", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_file())),
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("isfile", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_file()))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("isdir", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_dir())),
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("isdir", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_dir()))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("isabs", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_absolute())),
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("isabs", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                Ok(PyValue::Bool(std::path::Path::new(path.as_ref()).is_absolute()))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("dirname", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    let p = std::path::Path::new(path.as_ref());
-                    Ok(PyValue::Str(Arc::from(
-                        p.parent()
-                            .map(|p| p.to_string_lossy().to_string())
-                            .unwrap_or_default()
-                    )))
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("dirname", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                let p = std::path::Path::new(path.as_ref());
+                Ok(PyValue::Str(Arc::from(
+                    p.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+                )))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("basename", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    let p = std::path::Path::new(path.as_ref());
-                    Ok(PyValue::Str(Arc::from(
-                        p.file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default()
-                    )))
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("basename", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                let p = std::path::Path::new(path.as_ref());
+                Ok(PyValue::Str(Arc::from(
+                    p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                )))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        PyBuiltinFunction::new("split", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    let p = std::path::Path::new(path.as_ref());
-                    let dirname = p.parent()
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    let basename = p.file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    
-                    Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
-                        PyValue::Str(Arc::from(dirname)),
-                        PyValue::Str(Arc::from(basename)),
-                    ]))))
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("split", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                let p = std::path::Path::new(path.as_ref());
+                let dirname =
+                    p.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                let basename =
+                    p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+
+                Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                    PyValue::Str(Arc::from(dirname)),
+                    PyValue::Str(Arc::from(basename)),
+                ]))))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
         PyBuiltinFunction::new("splitext", |args| {
             match args.first() {
                 Some(PyValue::Str(path)) => {
                     let p = std::path::Path::new(path.as_ref());
-                    let stem = p.file_stem()
-                        .map(|s| s.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    let ext = p.extension()
+                    let stem =
+                        p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    let ext = p
+                        .extension()
                         .map(|e| format!(".{}", e.to_string_lossy()))
                         .unwrap_or_default();
-                    
+
                     // Reconstruct the path without extension
-                    let parent = p.parent()
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_default();
+                    let parent =
+                        p.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
                     let root = if parent.is_empty() {
                         stem
                     } else {
                         format!("{}{}{}", parent, std::path::MAIN_SEPARATOR, stem)
                     };
-                    
+
                     Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
                         PyValue::Str(Arc::from(root)),
                         PyValue::Str(Arc::from(ext)),
                     ]))))
                 }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "str",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
-        PyBuiltinFunction::new("abspath", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    let p = std::path::Path::new(path.as_ref());
-                    let abs = if p.is_absolute() {
-                        p.to_path_buf()
-                    } else {
-                        std::env::current_dir()
-                            .unwrap_or_default()
-                            .join(p)
-                    };
-                    Ok(PyValue::Str(Arc::from(abs.to_string_lossy().to_string())))
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("abspath", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                let p = std::path::Path::new(path.as_ref());
+                let abs = if p.is_absolute() {
+                    p.to_path_buf()
+                } else {
+                    std::env::current_dir().unwrap_or_default().join(p)
+                };
+                Ok(PyValue::Str(Arc::from(abs.to_string_lossy().to_string())))
             }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
         PyBuiltinFunction::new("normpath", |args| {
             match args.first() {
@@ -598,7 +726,10 @@ pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
                     let normalized = p.to_string_lossy().to_string();
                     Ok(PyValue::Str(Arc::from(normalized)))
                 }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "str",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
         PyBuiltinFunction::new("expanduser", |args| {
@@ -612,7 +743,7 @@ pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
                         } else {
                             std::env::var("HOME").ok()
                         };
-                        
+
                         if let Some(home_dir) = home {
                             let expanded = path_str.replacen('~', &home_dir, 1);
                             return Ok(PyValue::Str(Arc::from(expanded)));
@@ -620,38 +751,40 @@ pub fn os_path_builtins() -> Vec<PyBuiltinFunction> {
                     }
                     Ok(PyValue::Str(Arc::clone(path)))
                 }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
-        }),
-        PyBuiltinFunction::new("getsize", |args| {
-            match args.first() {
-                Some(PyValue::Str(path)) => {
-                    let metadata = std::fs::metadata(path.as_ref())
-                        .map_err(|e| RuntimeError::OsError {
-                            message: format!("Cannot get size of '{}': {}", path, e),
-                        })?;
-                    Ok(PyValue::Int(metadata.len() as i64))
-                }
-                _ => Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
-        }),
-    ]
-}
-
-/// Create io module builtins
-pub fn io_builtins() -> Vec<PyBuiltinFunction> {
-    vec![
-        PyBuiltinFunction::new("open", |args| {
-            // Simplified open - just returns the filename for now
-            match args.first() {
-                Some(PyValue::Str(path)) => Ok(PyValue::Str(Arc::clone(path))),
                 _ => Err(RuntimeError::type_error(
                     "str",
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"),
                 )),
             }
         }),
+        PyBuiltinFunction::new("getsize", |args| match args.first() {
+            Some(PyValue::Str(path)) => {
+                let metadata =
+                    std::fs::metadata(path.as_ref()).map_err(|e| RuntimeError::OsError {
+                        message: format!("Cannot get size of '{}': {}", path, e),
+                    })?;
+                Ok(PyValue::Int(metadata.len() as i64))
+            }
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
+        }),
     ]
+}
+
+/// Create io module builtins
+pub fn io_builtins() -> Vec<PyBuiltinFunction> {
+    vec![PyBuiltinFunction::new("open", |args| {
+        // Simplified open - just returns the filename for now
+        match args.first() {
+            Some(PyValue::Str(path)) => Ok(PyValue::Str(Arc::clone(path))),
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
+        }
+    })]
 }
 
 // ===== io module (Task 7.9) =====
@@ -659,16 +792,25 @@ pub fn io_builtins() -> Vec<PyBuiltinFunction> {
 /// Get the io module as a dict
 pub fn io_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Default buffer size
     dict.setitem(PyKey::Str(Arc::from("DEFAULT_BUFFER_SIZE")), PyValue::Int(8192));
-    
+
     // IO base classes (represented as strings for now)
     dict.setitem(PyKey::Str(Arc::from("IOBase")), PyValue::Str(Arc::from("<class 'io.IOBase'>")));
-    dict.setitem(PyKey::Str(Arc::from("RawIOBase")), PyValue::Str(Arc::from("<class 'io.RawIOBase'>")));
-    dict.setitem(PyKey::Str(Arc::from("BufferedIOBase")), PyValue::Str(Arc::from("<class 'io.BufferedIOBase'>")));
-    dict.setitem(PyKey::Str(Arc::from("TextIOBase")), PyValue::Str(Arc::from("<class 'io.TextIOBase'>")));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("RawIOBase")),
+        PyValue::Str(Arc::from("<class 'io.RawIOBase'>")),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("BufferedIOBase")),
+        PyValue::Str(Arc::from("<class 'io.BufferedIOBase'>")),
+    );
+    dict.setitem(
+        PyKey::Str(Arc::from("TextIOBase")),
+        PyValue::Str(Arc::from("<class 'io.TextIOBase'>")),
+    );
+
     Arc::new(dict)
 }
 
@@ -682,16 +824,16 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 Some(v) => return Err(RuntimeError::type_error("str or None", v.type_name())),
                 None => String::new(),
             };
-            
+
             let io_dict = PyDict::new();
-            io_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("StringIO")));
+            io_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("StringIO")));
             io_dict.setitem(PyKey::Str(Arc::from("_buffer")), PyValue::Str(Arc::from(initial)));
             io_dict.setitem(PyKey::Str(Arc::from("_pos")), PyValue::Int(0));
             io_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
-            
+
             Ok(PyValue::Dict(Arc::new(io_dict)))
         }),
-        
         // BytesIO - in-memory binary stream
         PyBuiltinFunction::new("BytesIO", |args| {
             let initial = match args.first() {
@@ -699,41 +841,49 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 Some(v) => return Err(RuntimeError::type_error("bytes or None", v.type_name())),
                 None => Vec::new(),
             };
-            
+
             let io_dict = PyDict::new();
             io_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("BytesIO")));
-            io_dict.setitem(PyKey::Str(Arc::from("_buffer")), PyValue::List(Arc::new(PyList::from_values(initial))));
+            io_dict.setitem(
+                PyKey::Str(Arc::from("_buffer")),
+                PyValue::List(Arc::new(PyList::from_values(initial))),
+            );
             io_dict.setitem(PyKey::Str(Arc::from("_pos")), PyValue::Int(0));
             io_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
-            
+
             Ok(PyValue::Dict(Arc::new(io_dict)))
         }),
-        
         // StringIO.getvalue - get the entire contents
-        PyBuiltinFunction::new("StringIO_getvalue", |args| {
-            match args.first() {
-                Some(PyValue::Dict(d)) => {
-                    d.getitem(&PyKey::Str(Arc::from("_buffer")))
-                        .map_err(|_| RuntimeError::attribute_error("StringIO", "_buffer"))
-                }
-                _ => Err(RuntimeError::type_error("StringIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
+        PyBuiltinFunction::new("StringIO_getvalue", |args| match args.first() {
+            Some(PyValue::Dict(d)) => d
+                .getitem(&PyKey::Str(Arc::from("_buffer")))
+                .map_err(|_| RuntimeError::attribute_error("StringIO", "_buffer")),
+            _ => Err(RuntimeError::type_error(
+                "StringIO",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // StringIO.write - write string to buffer
         PyBuiltinFunction::new("StringIO_write", |args| {
             if args.len() < 2 {
-                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+                return Err(RuntimeError::type_error(
+                    "2 arguments",
+                    format!("{} arguments", args.len()),
+                ));
             }
-            
+
             match (&args[0], &args[1]) {
                 (PyValue::Dict(d), PyValue::Str(s)) => {
-                    let current = d.getitem(&PyKey::Str(Arc::from("_buffer")))
+                    let current = d
+                        .getitem(&PyKey::Str(Arc::from("_buffer")))
                         .map_err(|_| RuntimeError::attribute_error("StringIO", "_buffer"))?;
-                    
+
                     if let PyValue::Str(current_str) = current {
                         let new_buffer = format!("{}{}", current_str, s);
-                        d.setitem(PyKey::Str(Arc::from("_buffer")), PyValue::Str(Arc::from(new_buffer)));
+                        d.setitem(
+                            PyKey::Str(Arc::from("_buffer")),
+                            PyValue::Str(Arc::from(new_buffer)),
+                        );
                         Ok(PyValue::Int(s.len() as i64))
                     } else {
                         Err(RuntimeError::internal_error("Invalid StringIO buffer"))
@@ -742,48 +892,56 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 _ => Err(RuntimeError::type_error("StringIO and str", "other")),
             }
         }),
-        
         // StringIO.read - read from buffer
         PyBuiltinFunction::new("StringIO_read", |args| {
             match args.first() {
                 Some(PyValue::Dict(d)) => {
-                    let buffer = d.getitem(&PyKey::Str(Arc::from("_buffer")))
+                    let buffer = d
+                        .getitem(&PyKey::Str(Arc::from("_buffer")))
                         .map_err(|_| RuntimeError::attribute_error("StringIO", "_buffer"))?;
-                    let pos = d.getitem(&PyKey::Str(Arc::from("_pos")))
+                    let pos = d
+                        .getitem(&PyKey::Str(Arc::from("_pos")))
                         .map_err(|_| RuntimeError::attribute_error("StringIO", "_pos"))?;
-                    
+
                     if let (PyValue::Str(buf), PyValue::Int(p)) = (buffer, pos) {
                         let size = match args.get(1) {
                             Some(PyValue::Int(n)) if *n >= 0 => Some(*n as usize),
                             Some(PyValue::Int(_)) | None => None, // Read all
-                            Some(v) => return Err(RuntimeError::type_error("int or None", v.type_name())),
+                            Some(v) => {
+                                return Err(RuntimeError::type_error("int or None", v.type_name()))
+                            }
                         };
-                        
+
                         let start = p as usize;
                         let content = &buf[start..];
                         let result = match size {
                             Some(n) => content.chars().take(n).collect::<String>(),
                             None => content.to_string(),
                         };
-                        
+
                         let new_pos = start + result.len();
                         d.setitem(PyKey::Str(Arc::from("_pos")), PyValue::Int(new_pos as i64));
-                        
+
                         Ok(PyValue::Str(Arc::from(result)))
                     } else {
                         Err(RuntimeError::internal_error("Invalid StringIO state"))
                     }
                 }
-                _ => Err(RuntimeError::type_error("StringIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "StringIO",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
-        
         // StringIO.seek - move position
         PyBuiltinFunction::new("StringIO_seek", |args| {
             if args.len() < 2 {
-                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+                return Err(RuntimeError::type_error(
+                    "2 arguments",
+                    format!("{} arguments", args.len()),
+                ));
             }
-            
+
             match (&args[0], &args[1]) {
                 (PyValue::Dict(d), PyValue::Int(pos)) => {
                     let whence = match args.get(2) {
@@ -791,23 +949,25 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                         None => 0,
                         Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
                     };
-                    
-                    let buffer = d.getitem(&PyKey::Str(Arc::from("_buffer")))
+
+                    let buffer = d
+                        .getitem(&PyKey::Str(Arc::from("_buffer")))
                         .map_err(|_| RuntimeError::attribute_error("StringIO", "_buffer"))?;
-                    let current_pos = d.getitem(&PyKey::Str(Arc::from("_pos")))
+                    let current_pos = d
+                        .getitem(&PyKey::Str(Arc::from("_pos")))
                         .map_err(|_| RuntimeError::attribute_error("StringIO", "_pos"))?;
-                    
+
                     if let (PyValue::Str(buf), PyValue::Int(cur)) = (buffer, current_pos) {
                         let new_pos = match whence {
-                            0 => *pos, // SEEK_SET
-                            1 => cur + pos, // SEEK_CUR
+                            0 => *pos,                   // SEEK_SET
+                            1 => cur + pos,              // SEEK_CUR
                             2 => buf.len() as i64 + pos, // SEEK_END
                             _ => return Err(RuntimeError::value_error("invalid whence value")),
                         };
-                        
+
                         let clamped_pos = new_pos.max(0).min(buf.len() as i64);
                         d.setitem(PyKey::Str(Arc::from("_pos")), PyValue::Int(clamped_pos));
-                        
+
                         Ok(PyValue::Int(clamped_pos))
                     } else {
                         Err(RuntimeError::internal_error("Invalid StringIO state"))
@@ -816,55 +976,59 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 _ => Err(RuntimeError::type_error("StringIO and int", "other")),
             }
         }),
-        
         // StringIO.tell - get current position
-        PyBuiltinFunction::new("StringIO_tell", |args| {
-            match args.first() {
-                Some(PyValue::Dict(d)) => {
-                    d.getitem(&PyKey::Str(Arc::from("_pos")))
-                        .map_err(|_| RuntimeError::attribute_error("StringIO", "_pos"))
-                }
-                _ => Err(RuntimeError::type_error("StringIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
+        PyBuiltinFunction::new("StringIO_tell", |args| match args.first() {
+            Some(PyValue::Dict(d)) => d
+                .getitem(&PyKey::Str(Arc::from("_pos")))
+                .map_err(|_| RuntimeError::attribute_error("StringIO", "_pos")),
+            _ => Err(RuntimeError::type_error(
+                "StringIO",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // StringIO.close - close the stream
-        PyBuiltinFunction::new("StringIO_close", |args| {
-            match args.first() {
-                Some(PyValue::Dict(d)) => {
-                    d.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(true));
-                    Ok(PyValue::None)
-                }
-                _ => Err(RuntimeError::type_error("StringIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+        PyBuiltinFunction::new("StringIO_close", |args| match args.first() {
+            Some(PyValue::Dict(d)) => {
+                d.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(true));
+                Ok(PyValue::None)
             }
+            _ => Err(RuntimeError::type_error(
+                "StringIO",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // BytesIO.getvalue - get the entire contents
-        PyBuiltinFunction::new("BytesIO_getvalue", |args| {
-            match args.first() {
-                Some(PyValue::Dict(d)) => {
-                    d.getitem(&PyKey::Str(Arc::from("_buffer")))
-                        .map_err(|_| RuntimeError::attribute_error("BytesIO", "_buffer"))
-                }
-                _ => Err(RuntimeError::type_error("BytesIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
-            }
+        PyBuiltinFunction::new("BytesIO_getvalue", |args| match args.first() {
+            Some(PyValue::Dict(d)) => d
+                .getitem(&PyKey::Str(Arc::from("_buffer")))
+                .map_err(|_| RuntimeError::attribute_error("BytesIO", "_buffer")),
+            _ => Err(RuntimeError::type_error(
+                "BytesIO",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // BytesIO.write - write bytes to buffer
         PyBuiltinFunction::new("BytesIO_write", |args| {
             if args.len() < 2 {
-                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+                return Err(RuntimeError::type_error(
+                    "2 arguments",
+                    format!("{} arguments", args.len()),
+                ));
             }
-            
+
             match (&args[0], &args[1]) {
                 (PyValue::Dict(d), PyValue::List(bytes)) => {
-                    let current = d.getitem(&PyKey::Str(Arc::from("_buffer")))
+                    let current = d
+                        .getitem(&PyKey::Str(Arc::from("_buffer")))
                         .map_err(|_| RuntimeError::attribute_error("BytesIO", "_buffer"))?;
-                    
+
                     if let PyValue::List(current_list) = current {
                         let mut new_buffer = current_list.to_vec();
                         new_buffer.extend(bytes.to_vec());
-                        d.setitem(PyKey::Str(Arc::from("_buffer")), PyValue::List(Arc::new(PyList::from_values(new_buffer))));
+                        d.setitem(
+                            PyKey::Str(Arc::from("_buffer")),
+                            PyValue::List(Arc::new(PyList::from_values(new_buffer))),
+                        );
                         Ok(PyValue::Int(bytes.len() as i64))
                     } else {
                         Err(RuntimeError::internal_error("Invalid BytesIO buffer"))
@@ -873,23 +1037,26 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 _ => Err(RuntimeError::type_error("BytesIO and bytes", "other")),
             }
         }),
-        
         // BytesIO.read - read from buffer
         PyBuiltinFunction::new("BytesIO_read", |args| {
             match args.first() {
                 Some(PyValue::Dict(d)) => {
-                    let buffer = d.getitem(&PyKey::Str(Arc::from("_buffer")))
+                    let buffer = d
+                        .getitem(&PyKey::Str(Arc::from("_buffer")))
                         .map_err(|_| RuntimeError::attribute_error("BytesIO", "_buffer"))?;
-                    let pos = d.getitem(&PyKey::Str(Arc::from("_pos")))
+                    let pos = d
+                        .getitem(&PyKey::Str(Arc::from("_pos")))
                         .map_err(|_| RuntimeError::attribute_error("BytesIO", "_pos"))?;
-                    
+
                     if let (PyValue::List(buf), PyValue::Int(p)) = (buffer, pos) {
                         let size = match args.get(1) {
                             Some(PyValue::Int(n)) if *n >= 0 => Some(*n as usize),
                             Some(PyValue::Int(_)) | None => None, // Read all
-                            Some(v) => return Err(RuntimeError::type_error("int or None", v.type_name())),
+                            Some(v) => {
+                                return Err(RuntimeError::type_error("int or None", v.type_name()))
+                            }
                         };
-                        
+
                         let start = p as usize;
                         let content = buf.to_vec();
                         let remaining = &content[start.min(content.len())..];
@@ -897,83 +1064,93 @@ pub fn io_builtins_expanded() -> Vec<PyBuiltinFunction> {
                             Some(n) => remaining.iter().take(n).cloned().collect(),
                             None => remaining.to_vec(),
                         };
-                        
+
                         let new_pos = start + result.len();
                         d.setitem(PyKey::Str(Arc::from("_pos")), PyValue::Int(new_pos as i64));
-                        
+
                         Ok(PyValue::List(Arc::new(PyList::from_values(result))))
                     } else {
                         Err(RuntimeError::internal_error("Invalid BytesIO state"))
                     }
                 }
-                _ => Err(RuntimeError::type_error("BytesIO", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => Err(RuntimeError::type_error(
+                    "BytesIO",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
             }
         }),
-        
         // TextIOWrapper - wrap a binary stream with text encoding
         PyBuiltinFunction::new("TextIOWrapper", |args| {
             let buffer = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("buffer", "nothing")),
             };
-            
+
             let encoding = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::None) | None => "utf-8".to_string(),
                 Some(v) => return Err(RuntimeError::type_error("str or None", v.type_name())),
             };
-            
+
             let io_dict = PyDict::new();
-            io_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("TextIOWrapper")));
+            io_dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("TextIOWrapper")),
+            );
             io_dict.setitem(PyKey::Str(Arc::from("_buffer")), buffer);
             io_dict.setitem(PyKey::Str(Arc::from("_encoding")), PyValue::Str(Arc::from(encoding)));
             io_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
-            
+
             Ok(PyValue::Dict(Arc::new(io_dict)))
         }),
-        
         // BufferedReader - buffered binary reader
         PyBuiltinFunction::new("BufferedReader", |args| {
             let raw = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("raw stream", "nothing")),
             };
-            
+
             let buffer_size = match args.get(1) {
                 Some(PyValue::Int(n)) => *n,
                 None => 8192,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let io_dict = PyDict::new();
-            io_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("BufferedReader")));
+            io_dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("BufferedReader")),
+            );
             io_dict.setitem(PyKey::Str(Arc::from("_raw")), raw);
             io_dict.setitem(PyKey::Str(Arc::from("_buffer_size")), PyValue::Int(buffer_size));
             io_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
-            
+
             Ok(PyValue::Dict(Arc::new(io_dict)))
         }),
-        
         // BufferedWriter - buffered binary writer
         PyBuiltinFunction::new("BufferedWriter", |args| {
             let raw = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("raw stream", "nothing")),
             };
-            
+
             let buffer_size = match args.get(1) {
                 Some(PyValue::Int(n)) => *n,
                 None => 8192,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let io_dict = PyDict::new();
-            io_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("BufferedWriter")));
+            io_dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("BufferedWriter")),
+            );
             io_dict.setitem(PyKey::Str(Arc::from("_raw")), raw);
             io_dict.setitem(PyKey::Str(Arc::from("_buffer_size")), PyValue::Int(buffer_size));
-            io_dict.setitem(PyKey::Str(Arc::from("_buffer")), PyValue::List(Arc::new(PyList::new())));
+            io_dict
+                .setitem(PyKey::Str(Arc::from("_buffer")), PyValue::List(Arc::new(PyList::new())));
             io_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
-            
+
             Ok(PyValue::Dict(Arc::new(io_dict)))
         }),
     ]
@@ -1373,12 +1550,14 @@ mod tests {
         let builtins = os_path_builtins();
         let join = builtins.iter().find(|f| f.name == "join").unwrap();
 
-        let result = join.call(&[
-            PyValue::Str(Arc::from("a")),
-            PyValue::Str(Arc::from("b")),
-            PyValue::Str(Arc::from("c")),
-        ]).unwrap();
-        
+        let result = join
+            .call(&[
+                PyValue::Str(Arc::from("a")),
+                PyValue::Str(Arc::from("b")),
+                PyValue::Str(Arc::from("c")),
+            ])
+            .unwrap();
+
         if let PyValue::Str(s) = result {
             assert!(s.contains("a"));
             assert!(s.contains("b"));
@@ -1497,7 +1676,7 @@ mod tests {
     #[test]
     fn test_io_module_attributes() {
         let io = io_module();
-        
+
         let buffer_size = io.getitem(&PyKey::Str(Arc::from("DEFAULT_BUFFER_SIZE"))).unwrap();
         if let PyValue::Int(size) = buffer_size {
             assert_eq!(size, 8192);
@@ -1645,7 +1824,7 @@ mod tests {
 
         // Wrap with TextIOWrapper
         let result = textiowrapper.call(&[buffer, PyValue::Str(Arc::from("utf-8"))]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let class = d.getitem(&PyKey::Str(Arc::from("__class__"))).unwrap();
             if let PyValue::Str(s) = class {
@@ -1665,7 +1844,7 @@ mod tests {
 
         // Create BufferedReader
         let result = buffered_reader.call(&[raw]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let class = d.getitem(&PyKey::Str(Arc::from("__class__"))).unwrap();
             if let PyValue::Str(s) = class {
@@ -1685,7 +1864,7 @@ mod tests {
 
         // Create BufferedWriter with custom buffer size
         let result = buffered_writer.call(&[raw, PyValue::Int(4096)]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let buffer_size = d.getitem(&PyKey::Str(Arc::from("_buffer_size"))).unwrap();
             if let PyValue::Int(size) = buffer_size {
@@ -1695,16 +1874,15 @@ mod tests {
     }
 }
 
-
 // ===== collections module (Task 7.10) =====
 
 /// Get the collections module as a dict
 pub fn collections_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("collections")));
-    
+
     Arc::new(dict)
 }
 
@@ -1716,58 +1894,72 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
         // but OrderedDict has additional methods like move_to_end
         PyBuiltinFunction::new("OrderedDict", |args| {
             let dict = PyDict::new();
-            dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("OrderedDict")));
+            dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("OrderedDict")),
+            );
             dict.setitem(PyKey::Str(Arc::from("_data")), PyValue::Dict(Arc::new(PyDict::new())));
             dict.setitem(PyKey::Str(Arc::from("_order")), PyValue::List(Arc::new(PyList::new())));
-            
+
             // Initialize from iterable if provided
             if let Some(PyValue::Dict(init_dict)) = args.first() {
                 for (k, v) in init_dict.items() {
-                    if let PyValue::Dict(d) = dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                    if let PyValue::Dict(d) = dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap()
+                    {
                         d.setitem(k.clone(), v);
                     }
-                    if let PyValue::List(order) = dict.getitem(&PyKey::Str(Arc::from("_order"))).unwrap() {
+                    if let PyValue::List(order) =
+                        dict.getitem(&PyKey::Str(Arc::from("_order"))).unwrap()
+                    {
                         // Add key to order list
                         let mut items = order.to_vec();
                         items.push(k.to_value());
-                        dict.setitem(PyKey::Str(Arc::from("_order")), PyValue::List(Arc::new(PyList::from_values(items))));
+                        dict.setitem(
+                            PyKey::Str(Arc::from("_order")),
+                            PyValue::List(Arc::new(PyList::from_values(items))),
+                        );
                     }
                 }
             }
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // defaultdict - dict with default factory
         PyBuiltinFunction::new("defaultdict", |args| {
             let default_factory = match args.first() {
                 Some(v) => v.clone(),
                 None => PyValue::None,
             };
-            
+
             let dict = PyDict::new();
-            dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("defaultdict")));
+            dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("defaultdict")),
+            );
             dict.setitem(PyKey::Str(Arc::from("_data")), PyValue::Dict(Arc::new(PyDict::new())));
             dict.setitem(PyKey::Str(Arc::from("default_factory")), default_factory);
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // Counter - dict subclass for counting hashable objects
         PyBuiltinFunction::new("Counter", |args| {
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Counter")));
             dict.setitem(PyKey::Str(Arc::from("_data")), PyValue::Dict(Arc::new(PyDict::new())));
-            
+
             // Initialize from iterable if provided
             if let Some(iterable) = args.first() {
                 let items = match iterable {
                     PyValue::List(l) => l.to_vec(),
                     PyValue::Tuple(t) => t.to_vec(),
-                    PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                    PyValue::Str(s) => {
+                        s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                    }
                     PyValue::Dict(d) => {
                         // Copy counts from dict
-                        if let PyValue::Dict(data) = dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                        if let PyValue::Dict(data) =
+                            dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap()
+                        {
                             for (k, v) in d.items() {
                                 data.setitem(k, v);
                             }
@@ -1776,9 +1968,10 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
                     }
                     _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
                 };
-                
+
                 // Count items
-                if let PyValue::Dict(data) = dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
+                if let PyValue::Dict(data) = dict.getitem(&PyKey::Str(Arc::from("_data"))).unwrap()
+                {
                     for item in items {
                         let key = PyKey::from_value(&item)?;
                         let current = data.get(&key, PyValue::Int(0));
@@ -1788,28 +1981,34 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
                     }
                 }
             }
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // Counter.most_common - return list of (elem, count) pairs
         PyBuiltinFunction::new("Counter_most_common", |args| {
             let counter = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Counter", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Counter",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let n = match args.get(1) {
                 Some(PyValue::Int(n)) => Some(*n as usize),
                 Some(PyValue::None) | None => None,
                 Some(v) => return Err(RuntimeError::type_error("int or None", v.type_name())),
             };
-            
-            let data = counter.getitem(&PyKey::Str(Arc::from("_data")))
+
+            let data = counter
+                .getitem(&PyKey::Str(Arc::from("_data")))
                 .map_err(|_| RuntimeError::attribute_error("Counter", "_data"))?;
-            
+
             if let PyValue::Dict(d) = data {
-                let mut items: Vec<(PyKey, i64)> = d.items()
+                let mut items: Vec<(PyKey, i64)> = d
+                    .items()
                     .into_iter()
                     .filter_map(|(k, v)| {
                         if let PyValue::Int(count) = v {
@@ -1819,10 +2018,10 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
                         }
                     })
                     .collect();
-                
+
                 // Sort by count descending
                 items.sort_by(|a, b| b.1.cmp(&a.1));
-                
+
                 // Take n items if specified
                 let result_items: Vec<PyValue> = items
                     .into_iter()
@@ -1834,193 +2033,240 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
                         ])))
                     })
                     .collect();
-                
+
                 Ok(PyValue::List(Arc::new(PyList::from_values(result_items))))
             } else {
                 Err(RuntimeError::internal_error("Invalid Counter data"))
             }
         }),
-        
         // deque - double-ended queue
         PyBuiltinFunction::new("deque", |args| {
             let maxlen = match args.get(1) {
                 Some(PyValue::Int(n)) if *n >= 0 => Some(*n as usize),
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("maxlen must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("maxlen must be non-negative"))
+                }
                 Some(PyValue::None) | None => None,
                 Some(v) => return Err(RuntimeError::type_error("int or None", v.type_name())),
             };
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("deque")));
             dict.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::new())));
-            dict.setitem(PyKey::Str(Arc::from("maxlen")), match maxlen {
-                Some(n) => PyValue::Int(n as i64),
-                None => PyValue::None,
-            });
-            
+            dict.setitem(
+                PyKey::Str(Arc::from("maxlen")),
+                match maxlen {
+                    Some(n) => PyValue::Int(n as i64),
+                    None => PyValue::None,
+                },
+            );
+
             // Initialize from iterable if provided
             if let Some(iterable) = args.first() {
                 let items = match iterable {
                     PyValue::List(l) => l.to_vec(),
                     PyValue::Tuple(t) => t.to_vec(),
-                    PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                    PyValue::Str(s) => {
+                        s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                    }
                     _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
                 };
-                
+
                 // Apply maxlen if set
                 let final_items = match maxlen {
                     Some(n) if items.len() > n => items[items.len() - n..].to_vec(),
                     _ => items,
                 };
-                
-                dict.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(final_items))));
+
+                dict.setitem(
+                    PyKey::Str(Arc::from("_data")),
+                    PyValue::List(Arc::new(PyList::from_values(final_items))),
+                );
             }
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // deque.append - add to right end
         PyBuiltinFunction::new("deque_append", |args| {
             if args.len() < 2 {
-                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+                return Err(RuntimeError::type_error(
+                    "2 arguments",
+                    format!("{} arguments", args.len()),
+                ));
             }
-            
+
             let deque = match &args[0] {
                 PyValue::Dict(d) => d,
                 _ => return Err(RuntimeError::type_error("deque", args[0].type_name())),
             };
-            
+
             let item = args[1].clone();
-            
-            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+
+            let data = deque
+                .getitem(&PyKey::Str(Arc::from("_data")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
-            let maxlen = deque.getitem(&PyKey::Str(Arc::from("maxlen")))
+            let maxlen = deque
+                .getitem(&PyKey::Str(Arc::from("maxlen")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "maxlen"))?;
-            
+
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 items.push(item);
-                
+
                 // Enforce maxlen
                 if let PyValue::Int(max) = maxlen {
                     while items.len() > max as usize {
                         items.remove(0);
                     }
                 }
-                
-                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+
+                deque.setitem(
+                    PyKey::Str(Arc::from("_data")),
+                    PyValue::List(Arc::new(PyList::from_values(items))),
+                );
             }
-            
+
             Ok(PyValue::None)
         }),
-        
         // deque.appendleft - add to left end
         PyBuiltinFunction::new("deque_appendleft", |args| {
             if args.len() < 2 {
-                return Err(RuntimeError::type_error("2 arguments", format!("{} arguments", args.len())));
+                return Err(RuntimeError::type_error(
+                    "2 arguments",
+                    format!("{} arguments", args.len()),
+                ));
             }
-            
+
             let deque = match &args[0] {
                 PyValue::Dict(d) => d,
                 _ => return Err(RuntimeError::type_error("deque", args[0].type_name())),
             };
-            
+
             let item = args[1].clone();
-            
-            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+
+            let data = deque
+                .getitem(&PyKey::Str(Arc::from("_data")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
-            let maxlen = deque.getitem(&PyKey::Str(Arc::from("maxlen")))
+            let maxlen = deque
+                .getitem(&PyKey::Str(Arc::from("maxlen")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "maxlen"))?;
-            
+
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 items.insert(0, item);
-                
+
                 // Enforce maxlen
                 if let PyValue::Int(max) = maxlen {
                     while items.len() > max as usize {
                         items.pop();
                     }
                 }
-                
-                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+
+                deque.setitem(
+                    PyKey::Str(Arc::from("_data")),
+                    PyValue::List(Arc::new(PyList::from_values(items))),
+                );
             }
-            
+
             Ok(PyValue::None)
         }),
-        
         // deque.pop - remove and return from right end
         PyBuiltinFunction::new("deque_pop", |args| {
             let deque = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("deque", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "deque",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
-            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+
+            let data = deque
+                .getitem(&PyKey::Str(Arc::from("_data")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
-            
+
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 if items.is_empty() {
                     return Err(RuntimeError::value_error("pop from an empty deque"));
                 }
                 let item = items.pop().unwrap();
-                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+                deque.setitem(
+                    PyKey::Str(Arc::from("_data")),
+                    PyValue::List(Arc::new(PyList::from_values(items))),
+                );
                 Ok(item)
             } else {
                 Err(RuntimeError::internal_error("Invalid deque data"))
             }
         }),
-        
         // deque.popleft - remove and return from left end
         PyBuiltinFunction::new("deque_popleft", |args| {
             let deque = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("deque", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "deque",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
-            let data = deque.getitem(&PyKey::Str(Arc::from("_data")))
+
+            let data = deque
+                .getitem(&PyKey::Str(Arc::from("_data")))
                 .map_err(|_| RuntimeError::attribute_error("deque", "_data"))?;
-            
+
             if let PyValue::List(l) = data {
                 let mut items = l.to_vec();
                 if items.is_empty() {
                     return Err(RuntimeError::value_error("pop from an empty deque"));
                 }
                 let item = items.remove(0);
-                deque.setitem(PyKey::Str(Arc::from("_data")), PyValue::List(Arc::new(PyList::from_values(items))));
+                deque.setitem(
+                    PyKey::Str(Arc::from("_data")),
+                    PyValue::List(Arc::new(PyList::from_values(items))),
+                );
                 Ok(item)
             } else {
                 Err(RuntimeError::internal_error("Invalid deque data"))
             }
         }),
-        
         // namedtuple - factory function for creating tuple subclasses
         PyBuiltinFunction::new("namedtuple", |args| {
             let typename = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let field_names: Vec<String> = match args.get(1) {
-                Some(PyValue::List(l)) => {
-                    l.to_vec().into_iter().filter_map(|v| {
+                Some(PyValue::List(l)) => l
+                    .to_vec()
+                    .into_iter()
+                    .filter_map(|v| {
                         if let PyValue::Str(s) = v {
                             Some(s.to_string())
                         } else {
                             None
                         }
-                    }).collect()
-                }
-                Some(PyValue::Tuple(t)) => {
-                    t.to_vec().into_iter().filter_map(|v| {
+                    })
+                    .collect(),
+                Some(PyValue::Tuple(t)) => t
+                    .to_vec()
+                    .into_iter()
+                    .filter_map(|v| {
                         if let PyValue::Str(s) = v {
                             Some(s.to_string())
                         } else {
                             None
                         }
-                    }).collect()
-                }
+                    })
+                    .collect(),
                 Some(PyValue::Str(s)) => {
                     // Split by comma or whitespace
                     s.split(|c: char| c == ',' || c.is_whitespace())
@@ -2028,61 +2274,83 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
                         .map(|s| s.trim().to_string())
                         .collect()
                 }
-                _ => return Err(RuntimeError::type_error("sequence of field names", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "sequence of field names",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Return a "type" dict that can be used to create instances
             let type_dict = PyDict::new();
-            type_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("namedtuple_type")));
+            type_dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("namedtuple_type")),
+            );
             type_dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from(typename)));
-            type_dict.setitem(PyKey::Str(Arc::from("_fields")), PyValue::Tuple(Arc::new(PyTuple::from_values(
-                field_names.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
-            ))));
-            
+            type_dict.setitem(
+                PyKey::Str(Arc::from("_fields")),
+                PyValue::Tuple(Arc::new(PyTuple::from_values(
+                    field_names.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect(),
+                ))),
+            );
+
             Ok(PyValue::Dict(Arc::new(type_dict)))
         }),
-        
         // ChainMap - dict-like class for creating a single view of multiple mappings
         PyBuiltinFunction::new("ChainMap", |args| {
             let maps: Vec<PyValue> = args.iter().cloned().collect();
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("ChainMap")));
-            dict.setitem(PyKey::Str(Arc::from("maps")), PyValue::List(Arc::new(PyList::from_values(
-                if maps.is_empty() {
+            dict.setitem(
+                PyKey::Str(Arc::from("maps")),
+                PyValue::List(Arc::new(PyList::from_values(if maps.is_empty() {
                     vec![PyValue::Dict(Arc::new(PyDict::new()))]
                 } else {
                     maps
-                }
-            ))));
-            
+                }))),
+            );
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // ChainMap.new_child - create new ChainMap with new map followed by all previous maps
         PyBuiltinFunction::new("ChainMap_new_child", |args| {
             let chainmap = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("ChainMap", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "ChainMap",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let new_map = match args.get(1) {
                 Some(PyValue::Dict(d)) => PyValue::Dict(Arc::clone(d)),
                 Some(PyValue::None) | None => PyValue::Dict(Arc::new(PyDict::new())),
                 Some(v) => return Err(RuntimeError::type_error("dict or None", v.type_name())),
             };
-            
-            let maps = chainmap.getitem(&PyKey::Str(Arc::from("maps")))
+
+            let maps = chainmap
+                .getitem(&PyKey::Str(Arc::from("maps")))
                 .map_err(|_| RuntimeError::attribute_error("ChainMap", "maps"))?;
-            
+
             if let PyValue::List(l) = maps {
                 let mut new_maps = vec![new_map];
                 new_maps.extend(l.to_vec());
-                
+
                 let new_chainmap = PyDict::new();
-                new_chainmap.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("ChainMap")));
-                new_chainmap.setitem(PyKey::Str(Arc::from("maps")), PyValue::List(Arc::new(PyList::from_values(new_maps))));
-                
+                new_chainmap.setitem(
+                    PyKey::Str(Arc::from("__class__")),
+                    PyValue::Str(Arc::from("ChainMap")),
+                );
+                new_chainmap.setitem(
+                    PyKey::Str(Arc::from("maps")),
+                    PyValue::List(Arc::new(PyList::from_values(new_maps))),
+                );
+
                 Ok(PyValue::Dict(Arc::new(new_chainmap)))
             } else {
                 Err(RuntimeError::internal_error("Invalid ChainMap maps"))
@@ -2091,16 +2359,15 @@ pub fn collections_builtins() -> Vec<PyBuiltinFunction> {
     ]
 }
 
-
 // ===== itertools module (Task 8.1) =====
 
 /// Get the itertools module as a dict
 pub fn itertools_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("itertools")));
-    
+
     Arc::new(dict)
 }
 
@@ -2110,7 +2377,7 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
         // chain - chain multiple iterables together
         PyBuiltinFunction::new("chain", |args| {
             let mut result = Vec::new();
-            
+
             for arg in args {
                 match arg {
                     PyValue::List(l) => result.extend(l.to_vec()),
@@ -2121,10 +2388,9 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                     _ => return Err(RuntimeError::type_error("iterable", arg.type_name())),
                 }
             }
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // cycle - cycle through an iterable infinitely (returns first n items)
         // Note: Since we can't return infinite iterators, we take a count parameter
         PyBuiltinFunction::new("cycle", |args| {
@@ -2132,51 +2398,55 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let count = match args.get(1) {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("count must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("count must be non-negative"))
+                }
                 None => 100, // Default to 100 items
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             if items.is_empty() {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             let mut result = Vec::with_capacity(count);
             for i in 0..count {
                 result.push(items[i % items.len()].clone());
             }
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // repeat - repeat a value n times
         PyBuiltinFunction::new("repeat", |args| {
             let value = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("value", "nothing")),
             };
-            
+
             let times = match args.get(1) {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("times must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("times must be non-negative"))
+                }
                 None => 1, // Default to 1
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let result: Vec<PyValue> = (0..times).map(|_| value.clone()).collect();
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // count - generate consecutive integers starting from start
         PyBuiltinFunction::new("count", |args| {
             let start = match args.first() {
@@ -2184,69 +2454,73 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 None => 0,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let step = match args.get(1) {
                 Some(PyValue::Int(n)) => *n,
                 None => 1,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let count = match args.get(2) {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("count must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("count must be non-negative"))
+                }
                 None => 100, // Default to 100 items
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
-            let result: Vec<PyValue> = (0..count)
-                .map(|i| PyValue::Int(start + (i as i64) * step))
-                .collect();
-            
+
+            let result: Vec<PyValue> =
+                (0..count).map(|i| PyValue::Int(start + (i as i64) * step)).collect();
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // combinations - return r-length combinations of elements
         PyBuiltinFunction::new("combinations", |args| {
             let iterable = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let r = match args.get(1) {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("r must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("r must be non-negative"))
+                }
                 None => return Err(RuntimeError::type_error("int", "nothing")),
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             let n = items.len();
-            
+
             // Handle edge cases
             if r == 0 {
                 // C(n, 0) = 1 (empty tuple)
-                return Ok(PyValue::List(Arc::new(PyList::from_values(vec![
-                    PyValue::Tuple(Arc::new(PyTuple::from_values(vec![])))
-                ]))));
+                return Ok(PyValue::List(Arc::new(PyList::from_values(vec![PyValue::Tuple(
+                    Arc::new(PyTuple::from_values(vec![])),
+                )]))));
             }
-            
+
             if r > n {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             let mut result = Vec::new();
             let mut indices: Vec<usize> = (0..r).collect();
-            
+
             // Generate first combination
             let combo: Vec<PyValue> = indices.iter().map(|&i| items[i].clone()).collect();
             result.push(PyValue::Tuple(Arc::new(PyTuple::from_values(combo))));
-            
+
             // Generate remaining combinations
             loop {
                 // Find rightmost index that can be incremented
@@ -2261,58 +2535,62 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                         return Ok(PyValue::List(Arc::new(PyList::from_values(result))));
                     }
                 }
-                
+
                 // Increment this index and reset all following indices
                 indices[i] += 1;
                 for j in (i + 1)..r {
                     indices[j] = indices[j - 1] + 1;
                 }
-                
+
                 let combo: Vec<PyValue> = indices.iter().map(|&idx| items[idx].clone()).collect();
                 result.push(PyValue::Tuple(Arc::new(PyTuple::from_values(combo))));
             }
         }),
-        
         // permutations - return r-length permutations of elements
         PyBuiltinFunction::new("permutations", |args| {
             let iterable = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             let n = items.len();
             let r = match args.get(1) {
                 Some(PyValue::Int(r)) if *r >= 0 => (*r as usize).min(n),
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("r must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("r must be non-negative"))
+                }
                 None => n,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             if r > n || n == 0 {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             // Simple implementation for small inputs
             fn generate_permutations(items: &[PyValue], r: usize) -> Vec<Vec<PyValue>> {
                 if r == 0 {
                     return vec![vec![]];
                 }
-                
+
                 let mut result = Vec::new();
                 for (i, item) in items.iter().enumerate() {
-                    let remaining: Vec<PyValue> = items.iter()
+                    let remaining: Vec<PyValue> = items
+                        .iter()
                         .enumerate()
                         .filter(|(j, _)| *j != i)
                         .map(|(_, v)| v.clone())
                         .collect();
-                    
+
                     for mut perm in generate_permutations(&remaining, r - 1) {
                         perm.insert(0, item.clone());
                         result.push(perm);
@@ -2320,49 +2598,51 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 }
                 result
             }
-            
+
             let perms = generate_permutations(&items, r);
-            let result: Vec<PyValue> = perms.into_iter()
+            let result: Vec<PyValue> = perms
+                .into_iter()
                 .map(|p| PyValue::Tuple(Arc::new(PyTuple::from_values(p))))
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // product - cartesian product of input iterables
         PyBuiltinFunction::new("product", |args| {
             if args.is_empty() {
-                return Ok(PyValue::List(Arc::new(PyList::from_values(vec![
-                    PyValue::Tuple(Arc::new(PyTuple::from_values(vec![])))
-                ]))));
+                return Ok(PyValue::List(Arc::new(PyList::from_values(vec![PyValue::Tuple(
+                    Arc::new(PyTuple::from_values(vec![])),
+                )]))));
             }
-            
+
             let mut iterables: Vec<Vec<PyValue>> = Vec::new();
-            
+
             for arg in args {
                 let items: Vec<PyValue> = match arg {
                     PyValue::List(l) => l.to_vec(),
                     PyValue::Tuple(t) => t.to_vec(),
-                    PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                    PyValue::Str(s) => {
+                        s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                    }
                     _ => return Err(RuntimeError::type_error("iterable", arg.type_name())),
                 };
                 iterables.push(items);
             }
-            
+
             // Check for empty iterables
             if iterables.iter().any(|it| it.is_empty()) {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             // Generate cartesian product
             fn cartesian_product(iterables: &[Vec<PyValue>]) -> Vec<Vec<PyValue>> {
                 if iterables.is_empty() {
                     return vec![vec![]];
                 }
-                
+
                 let first = &iterables[0];
                 let rest = cartesian_product(&iterables[1..]);
-                
+
                 let mut result = Vec::new();
                 for item in first {
                     for r in &rest {
@@ -2373,15 +2653,15 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 }
                 result
             }
-            
+
             let products = cartesian_product(&iterables);
-            let result: Vec<PyValue> = products.into_iter()
+            let result: Vec<PyValue> = products
+                .into_iter()
                 .map(|p| PyValue::Tuple(Arc::new(PyTuple::from_values(p))))
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // groupby - group consecutive elements by key
         // Note: Simplified version that groups by value equality
         PyBuiltinFunction::new("groupby", |args| {
@@ -2389,17 +2669,17 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             if items.is_empty() {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             // Helper function to compare PyValues
             fn values_equal(a: &PyValue, b: &PyValue) -> bool {
                 match (a, b) {
@@ -2411,11 +2691,11 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                     _ => false,
                 }
             }
-            
+
             let mut result = Vec::new();
             let mut current_key = items[0].clone();
             let mut current_group = vec![items[0].clone()];
-            
+
             for item in items.into_iter().skip(1) {
                 if values_equal(&item, &current_key) {
                     current_group.push(item);
@@ -2428,36 +2708,39 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                     current_group = vec![item];
                 }
             }
-            
+
             // Add last group
             result.push(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
                 current_key,
                 PyValue::List(Arc::new(PyList::from_values(current_group))),
             ]))));
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // islice - slice an iterable
         PyBuiltinFunction::new("islice", |args| {
             let iterable = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Parse arguments: islice(iterable, stop) or islice(iterable, start, stop[, step])
             let (start, stop, step) = match args.len() {
                 2 => {
                     let stop = match &args[1] {
                         PyValue::Int(n) if *n >= 0 => *n as usize,
-                        PyValue::Int(_) => return Err(RuntimeError::value_error("stop must be non-negative")),
+                        PyValue::Int(_) => {
+                            return Err(RuntimeError::value_error("stop must be non-negative"))
+                        }
                         PyValue::None => items.len(),
                         v => return Err(RuntimeError::type_error("int or None", v.type_name())),
                     };
@@ -2466,40 +2749,53 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 3 | 4 => {
                     let start = match &args[1] {
                         PyValue::Int(n) if *n >= 0 => *n as usize,
-                        PyValue::Int(_) => return Err(RuntimeError::value_error("start must be non-negative")),
+                        PyValue::Int(_) => {
+                            return Err(RuntimeError::value_error("start must be non-negative"))
+                        }
                         PyValue::None => 0,
                         v => return Err(RuntimeError::type_error("int or None", v.type_name())),
                     };
                     let stop = match &args[2] {
                         PyValue::Int(n) if *n >= 0 => *n as usize,
-                        PyValue::Int(_) => return Err(RuntimeError::value_error("stop must be non-negative")),
+                        PyValue::Int(_) => {
+                            return Err(RuntimeError::value_error("stop must be non-negative"))
+                        }
                         PyValue::None => items.len(),
                         v => return Err(RuntimeError::type_error("int or None", v.type_name())),
                     };
                     let step = if args.len() == 4 {
                         match &args[3] {
                             PyValue::Int(n) if *n > 0 => *n as usize,
-                            PyValue::Int(_) => return Err(RuntimeError::value_error("step must be positive")),
+                            PyValue::Int(_) => {
+                                return Err(RuntimeError::value_error("step must be positive"))
+                            }
                             PyValue::None => 1,
-                            v => return Err(RuntimeError::type_error("int or None", v.type_name())),
+                            v => {
+                                return Err(RuntimeError::type_error("int or None", v.type_name()))
+                            }
                         }
                     } else {
                         1
                     };
                     (start, stop, step)
                 }
-                _ => return Err(RuntimeError::type_error("2-4 arguments", format!("{} arguments", args.len()))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "2-4 arguments",
+                        format!("{} arguments", args.len()),
+                    ))
+                }
             };
-            
-            let result: Vec<PyValue> = items.into_iter()
+
+            let result: Vec<PyValue> = items
+                .into_iter()
                 .skip(start)
                 .take(stop.saturating_sub(start))
                 .step_by(step)
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // takewhile - take items while predicate is true
         // Note: Simplified version that takes while items are truthy
         PyBuiltinFunction::new("takewhile", |args| {
@@ -2507,32 +2803,30 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Take while items are truthy (simplified - no predicate function)
-            let result: Vec<PyValue> = items.into_iter()
-                .take_while(|item| {
-                    match item {
-                        PyValue::Bool(b) => *b,
-                        PyValue::Int(n) => *n != 0,
-                        PyValue::Float(f) => *f != 0.0,
-                        PyValue::Str(s) => !s.is_empty(),
-                        PyValue::List(l) => !l.is_empty(),
-                        PyValue::Dict(d) => !d.is_empty(),
-                        PyValue::None => false,
-                        _ => true,
-                    }
+            let result: Vec<PyValue> = items
+                .into_iter()
+                .take_while(|item| match item {
+                    PyValue::Bool(b) => *b,
+                    PyValue::Int(n) => *n != 0,
+                    PyValue::Float(f) => *f != 0.0,
+                    PyValue::Str(s) => !s.is_empty(),
+                    PyValue::List(l) => !l.is_empty(),
+                    PyValue::Dict(d) => !d.is_empty(),
+                    PyValue::None => false,
+                    _ => true,
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // dropwhile - drop items while predicate is true
         // Note: Simplified version that drops while items are truthy
         PyBuiltinFunction::new("dropwhile", |args| {
@@ -2540,53 +2834,51 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Drop while items are truthy (simplified - no predicate function)
-            let result: Vec<PyValue> = items.into_iter()
-                .skip_while(|item| {
-                    match item {
-                        PyValue::Bool(b) => *b,
-                        PyValue::Int(n) => *n != 0,
-                        PyValue::Float(f) => *f != 0.0,
-                        PyValue::Str(s) => !s.is_empty(),
-                        PyValue::List(l) => !l.is_empty(),
-                        PyValue::Dict(d) => !d.is_empty(),
-                        PyValue::None => false,
-                        _ => true,
-                    }
+            let result: Vec<PyValue> = items
+                .into_iter()
+                .skip_while(|item| match item {
+                    PyValue::Bool(b) => *b,
+                    PyValue::Int(n) => *n != 0,
+                    PyValue::Float(f) => *f != 0.0,
+                    PyValue::Str(s) => !s.is_empty(),
+                    PyValue::List(l) => !l.is_empty(),
+                    PyValue::Dict(d) => !d.is_empty(),
+                    PyValue::None => false,
+                    _ => true,
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // accumulate - make an iterator that returns accumulated sums
         PyBuiltinFunction::new("accumulate", |args| {
             let iterable = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             if items.is_empty() {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             let mut result = Vec::with_capacity(items.len());
             let mut acc = items[0].clone();
             result.push(acc.clone());
-            
+
             for item in items.into_iter().skip(1) {
                 // Try to add (only works for ints and floats)
                 acc = match (&acc, &item) {
@@ -2594,41 +2886,45 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                     (PyValue::Float(a), PyValue::Float(b)) => PyValue::Float(a + b),
                     (PyValue::Int(a), PyValue::Float(b)) => PyValue::Float(*a as f64 + b),
                     (PyValue::Float(a), PyValue::Int(b)) => PyValue::Float(a + *b as f64),
-                    (PyValue::Str(a), PyValue::Str(b)) => PyValue::Str(Arc::from(format!("{}{}", a, b))),
+                    (PyValue::Str(a), PyValue::Str(b)) => {
+                        PyValue::Str(Arc::from(format!("{}{}", a, b)))
+                    }
                     _ => item.clone(), // Can't accumulate, just use the item
                 };
                 result.push(acc.clone());
             }
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // compress - filter elements based on selectors
         PyBuiltinFunction::new("compress", |args| {
             let data = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("data", "nothing")),
             };
-            
+
             let selectors = match args.get(1) {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("selectors", "nothing")),
             };
-            
+
             let data_items: Vec<PyValue> = match data {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", data.type_name())),
             };
-            
+
             let selector_items: Vec<PyValue> = match selectors {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", selectors.type_name())),
             };
-            
-            let result: Vec<PyValue> = data_items.into_iter()
+
+            let result: Vec<PyValue> = data_items
+                .into_iter()
                 .zip(selector_items.into_iter())
                 .filter_map(|(d, s)| {
                     let is_truthy = match s {
@@ -2639,13 +2935,16 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                         PyValue::None => false,
                         _ => true,
                     };
-                    if is_truthy { Some(d) } else { None }
+                    if is_truthy {
+                        Some(d)
+                    } else {
+                        None
+                    }
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // filterfalse - filter elements where predicate is false
         // Note: Simplified version that filters falsy items
         PyBuiltinFunction::new("filterfalse", |args| {
@@ -2653,32 +2952,30 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Filter items that are falsy
-            let result: Vec<PyValue> = items.into_iter()
-                .filter(|item| {
-                    match item {
-                        PyValue::Bool(b) => !*b,
-                        PyValue::Int(n) => *n == 0,
-                        PyValue::Float(f) => *f == 0.0,
-                        PyValue::Str(s) => s.is_empty(),
-                        PyValue::List(l) => l.is_empty(),
-                        PyValue::Dict(d) => d.is_empty(),
-                        PyValue::None => true,
-                        _ => false,
-                    }
+            let result: Vec<PyValue> = items
+                .into_iter()
+                .filter(|item| match item {
+                    PyValue::Bool(b) => !*b,
+                    PyValue::Int(n) => *n == 0,
+                    PyValue::Float(f) => *f == 0.0,
+                    PyValue::Str(s) => s.is_empty(),
+                    PyValue::List(l) => l.is_empty(),
+                    PyValue::Dict(d) => d.is_empty(),
+                    PyValue::None => true,
+                    _ => false,
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // starmap - apply function to arguments from iterable
         // Note: Simplified version that just unpacks tuples
         PyBuiltinFunction::new("starmap", |args| {
@@ -2686,109 +2983,117 @@ pub fn itertools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Just return the items as-is (simplified - no function application)
             Ok(PyValue::List(Arc::new(PyList::from_values(items))))
         }),
-        
         // zip_longest - zip iterables, filling missing values with fillvalue
         PyBuiltinFunction::new("zip_longest", |args| {
             if args.is_empty() {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             // Find fillvalue (last arg if it's not an iterable)
             let fillvalue = PyValue::None;
-            
+
             let mut iterables: Vec<Vec<PyValue>> = Vec::new();
-            
+
             for arg in args {
                 let items: Vec<PyValue> = match arg {
                     PyValue::List(l) => l.to_vec(),
                     PyValue::Tuple(t) => t.to_vec(),
-                    PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                    PyValue::Str(s) => {
+                        s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                    }
                     _ => return Err(RuntimeError::type_error("iterable", arg.type_name())),
                 };
                 iterables.push(items);
             }
-            
+
             if iterables.is_empty() {
                 return Ok(PyValue::List(Arc::new(PyList::new())));
             }
-            
+
             let max_len = iterables.iter().map(|it| it.len()).max().unwrap_or(0);
-            
+
             let mut result = Vec::with_capacity(max_len);
             for i in 0..max_len {
-                let tuple_items: Vec<PyValue> = iterables.iter()
+                let tuple_items: Vec<PyValue> = iterables
+                    .iter()
                     .map(|it| it.get(i).cloned().unwrap_or_else(|| fillvalue.clone()))
                     .collect();
                 result.push(PyValue::Tuple(Arc::new(PyTuple::from_values(tuple_items))));
             }
-            
+
             Ok(PyValue::List(Arc::new(PyList::from_values(result))))
         }),
-        
         // tee - return n independent iterators from a single iterable
         PyBuiltinFunction::new("tee", |args| {
             let iterable = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let n = match args.get(1) {
                 Some(PyValue::Int(n)) if *n >= 0 => *n as usize,
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("n must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("n must be non-negative"))
+                }
                 None => 2,
                 Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
-                PyValue::Str(s) => s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect(),
+                PyValue::Str(s) => {
+                    s.chars().map(|c| PyValue::Str(Arc::from(c.to_string()))).collect()
+                }
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Return n copies of the list
             let result: Vec<PyValue> = (0..n)
                 .map(|_| PyValue::List(Arc::new(PyList::from_values(items.clone()))))
                 .collect();
-            
+
             Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(result))))
         }),
     ]
 }
-
 
 // ===== functools module (Task 8.2) =====
 
 /// Get the functools module as a dict
 pub fn functools_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("functools")));
-    
+
     // WRAPPER_ASSIGNMENTS and WRAPPER_UPDATES constants
-    dict.setitem(PyKey::Str(Arc::from("WRAPPER_ASSIGNMENTS")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
-        PyValue::Str(Arc::from("__module__")),
-        PyValue::Str(Arc::from("__name__")),
-        PyValue::Str(Arc::from("__qualname__")),
-        PyValue::Str(Arc::from("__annotations__")),
-        PyValue::Str(Arc::from("__doc__")),
-    ]))));
-    
-    dict.setitem(PyKey::Str(Arc::from("WRAPPER_UPDATES")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
-        PyValue::Str(Arc::from("__dict__")),
-    ]))));
-    
+    dict.setitem(
+        PyKey::Str(Arc::from("WRAPPER_ASSIGNMENTS")),
+        PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+            PyValue::Str(Arc::from("__module__")),
+            PyValue::Str(Arc::from("__name__")),
+            PyValue::Str(Arc::from("__qualname__")),
+            PyValue::Str(Arc::from("__annotations__")),
+            PyValue::Str(Arc::from("__doc__")),
+        ]))),
+    );
+
+    dict.setitem(
+        PyKey::Str(Arc::from("WRAPPER_UPDATES")),
+        PyValue::Tuple(Arc::new(PyTuple::from_values(vec![PyValue::Str(Arc::from("__dict__"))]))),
+    );
+
     Arc::new(dict)
 }
 
@@ -2800,19 +3105,21 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
             if args.is_empty() {
                 return Err(RuntimeError::type_error("callable", "nothing"));
             }
-            
+
             let func = args[0].clone();
             let partial_args: Vec<PyValue> = args[1..].to_vec();
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("partial")));
             dict.setitem(PyKey::Str(Arc::from("func")), func);
-            dict.setitem(PyKey::Str(Arc::from("args")), PyValue::Tuple(Arc::new(PyTuple::from_values(partial_args))));
+            dict.setitem(
+                PyKey::Str(Arc::from("args")),
+                PyValue::Tuple(Arc::new(PyTuple::from_values(partial_args))),
+            );
             dict.setitem(PyKey::Str(Arc::from("keywords")), PyValue::Dict(Arc::new(PyDict::new())));
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // reduce - apply function cumulatively to items
         PyBuiltinFunction::new("reduce", |args| {
             // Note: This is a simplified version that works with specific operations
@@ -2820,24 +3127,27 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("iterable", "nothing")),
             };
-            
+
             let items: Vec<PyValue> = match iterable {
                 PyValue::List(l) => l.to_vec(),
                 PyValue::Tuple(t) => t.to_vec(),
                 _ => return Err(RuntimeError::type_error("iterable", iterable.type_name())),
             };
-            
+
             // Get initial value if provided
             let (start_idx, mut accumulator) = match args.get(2) {
                 Some(initial) => (0, initial.clone()),
                 None => {
                     if items.is_empty() {
-                        return Err(RuntimeError::type_error("reduce() of empty sequence with no initial value", "empty"));
+                        return Err(RuntimeError::type_error(
+                            "reduce() of empty sequence with no initial value",
+                            "empty",
+                        ));
                     }
                     (1, items[0].clone())
                 }
             };
-            
+
             // Apply reduction (simplified - just accumulates for numeric types)
             for item in items.into_iter().skip(start_idx) {
                 accumulator = match (&accumulator, &item) {
@@ -2845,86 +3155,97 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
                     (PyValue::Float(a), PyValue::Float(b)) => PyValue::Float(a + b),
                     (PyValue::Int(a), PyValue::Float(b)) => PyValue::Float(*a as f64 + b),
                     (PyValue::Float(a), PyValue::Int(b)) => PyValue::Float(a + *b as f64),
-                    (PyValue::Str(a), PyValue::Str(b)) => PyValue::Str(Arc::from(format!("{}{}", a, b))),
+                    (PyValue::Str(a), PyValue::Str(b)) => {
+                        PyValue::Str(Arc::from(format!("{}{}", a, b)))
+                    }
                     _ => item, // Can't reduce, just use the item
                 };
             }
-            
+
             Ok(accumulator)
         }),
-        
         // lru_cache - decorator that caches function results
         // Note: Returns a dict representing the cached function
         PyBuiltinFunction::new("lru_cache", |args| {
             let maxsize = match args.first() {
                 Some(PyValue::Int(n)) if *n >= 0 => Some(*n as usize),
-                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("maxsize must be non-negative")),
+                Some(PyValue::Int(_)) => {
+                    return Err(RuntimeError::value_error("maxsize must be non-negative"))
+                }
                 Some(PyValue::None) | None => None, // Unbounded cache
                 Some(v) => return Err(RuntimeError::type_error("int or None", v.type_name())),
             };
-            
+
             let typed = match args.get(1) {
                 Some(PyValue::Bool(b)) => *b,
                 None => false,
                 Some(v) => return Err(RuntimeError::type_error("bool", v.type_name())),
             };
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("lru_cache")));
-            dict.setitem(PyKey::Str(Arc::from("maxsize")), match maxsize {
-                Some(n) => PyValue::Int(n as i64),
-                None => PyValue::None,
-            });
+            dict.setitem(
+                PyKey::Str(Arc::from("maxsize")),
+                match maxsize {
+                    Some(n) => PyValue::Int(n as i64),
+                    None => PyValue::None,
+                },
+            );
             dict.setitem(PyKey::Str(Arc::from("typed")), PyValue::Bool(typed));
             dict.setitem(PyKey::Str(Arc::from("_cache")), PyValue::Dict(Arc::new(PyDict::new())));
             dict.setitem(PyKey::Str(Arc::from("_hits")), PyValue::Int(0));
             dict.setitem(PyKey::Str(Arc::from("_misses")), PyValue::Int(0));
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // cache_info - get cache statistics
         PyBuiltinFunction::new("lru_cache_info", |args| {
             let cache = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("lru_cache", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "lru_cache",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
-            let hits = cache.getitem(&PyKey::Str(Arc::from("_hits")))
-                .unwrap_or(PyValue::Int(0));
-            let misses = cache.getitem(&PyKey::Str(Arc::from("_misses")))
-                .unwrap_or(PyValue::Int(0));
-            let maxsize = cache.getitem(&PyKey::Str(Arc::from("maxsize")))
-                .unwrap_or(PyValue::None);
+
+            let hits = cache.getitem(&PyKey::Str(Arc::from("_hits"))).unwrap_or(PyValue::Int(0));
+            let misses =
+                cache.getitem(&PyKey::Str(Arc::from("_misses"))).unwrap_or(PyValue::Int(0));
+            let maxsize = cache.getitem(&PyKey::Str(Arc::from("maxsize"))).unwrap_or(PyValue::None);
             let currsize = match cache.getitem(&PyKey::Str(Arc::from("_cache"))) {
                 Ok(PyValue::Dict(d)) => PyValue::Int(d.len() as i64),
                 _ => PyValue::Int(0),
             };
-            
+
             // Return named tuple-like dict
             let info = PyDict::new();
             info.setitem(PyKey::Str(Arc::from("hits")), hits);
             info.setitem(PyKey::Str(Arc::from("misses")), misses);
             info.setitem(PyKey::Str(Arc::from("maxsize")), maxsize);
             info.setitem(PyKey::Str(Arc::from("currsize")), currsize);
-            
+
             Ok(PyValue::Dict(Arc::new(info)))
         }),
-        
         // cache_clear - clear the cache
         PyBuiltinFunction::new("lru_cache_clear", |args| {
             let cache = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("lru_cache", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "lru_cache",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             cache.setitem(PyKey::Str(Arc::from("_cache")), PyValue::Dict(Arc::new(PyDict::new())));
             cache.setitem(PyKey::Str(Arc::from("_hits")), PyValue::Int(0));
             cache.setitem(PyKey::Str(Arc::from("_misses")), PyValue::Int(0));
-            
+
             Ok(PyValue::None)
         }),
-        
         // wraps - decorator to copy function metadata
         // Note: Returns a dict representing the wrapper
         PyBuiltinFunction::new("wraps", |args| {
@@ -2932,14 +3253,13 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("callable", "nothing")),
             };
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("wraps")));
             dict.setitem(PyKey::Str(Arc::from("__wrapped__")), wrapped);
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // update_wrapper - update wrapper function to look like wrapped function
         PyBuiltinFunction::new("update_wrapper", |args| {
             let wrapper = match args.first() {
@@ -2947,57 +3267,63 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => return Err(RuntimeError::type_error("dict", v.type_name())),
                 None => return Err(RuntimeError::type_error("wrapper", "nothing")),
             };
-            
+
             let wrapped = match args.get(1) {
                 Some(PyValue::Dict(d)) => d.clone(),
                 Some(v) => return Err(RuntimeError::type_error("dict", v.type_name())),
                 None => return Err(RuntimeError::type_error("wrapped", "nothing")),
             };
-            
+
             // Copy attributes from wrapped to wrapper
-            let attrs_to_copy = ["__module__", "__name__", "__qualname__", "__doc__", "__annotations__"];
+            let attrs_to_copy = [
+                "__module__",
+                "__name__",
+                "__qualname__",
+                "__doc__",
+                "__annotations__",
+            ];
             for attr in attrs_to_copy {
                 if let Ok(value) = wrapped.getitem(&PyKey::Str(Arc::from(attr))) {
                     wrapper.setitem(PyKey::Str(Arc::from(attr)), value);
                 }
             }
-            
+
             // Set __wrapped__
             wrapper.setitem(PyKey::Str(Arc::from("__wrapped__")), PyValue::Dict(wrapped));
-            
+
             Ok(PyValue::Dict(wrapper))
         }),
-        
         // cached_property - decorator that converts a method into a cached property
         PyBuiltinFunction::new("cached_property", |args| {
             let func = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("callable", "nothing")),
             };
-            
+
             let dict = PyDict::new();
-            dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("cached_property")));
+            dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("cached_property")),
+            );
             dict.setitem(PyKey::Str(Arc::from("func")), func);
             dict.setitem(PyKey::Str(Arc::from("attrname")), PyValue::None);
             dict.setitem(PyKey::Str(Arc::from("__doc__")), PyValue::None);
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // cmp_to_key - convert a cmp function to a key function
         PyBuiltinFunction::new("cmp_to_key", |args| {
             let cmp_func = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("callable", "nothing")),
             };
-            
+
             let dict = PyDict::new();
             dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("cmp_to_key")));
             dict.setitem(PyKey::Str(Arc::from("cmp")), cmp_func);
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
-        
         // total_ordering - class decorator that fills in missing ordering methods
         // Note: Returns a marker dict
         PyBuiltinFunction::new("total_ordering", |args| {
@@ -3005,38 +3331,39 @@ pub fn functools_builtins() -> Vec<PyBuiltinFunction> {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("class", "nothing")),
             };
-            
+
             // Just return the class as-is (simplified)
             Ok(cls)
         }),
-        
         // singledispatch - single-dispatch generic function decorator
         PyBuiltinFunction::new("singledispatch", |args| {
             let func = match args.first() {
                 Some(v) => v.clone(),
                 None => return Err(RuntimeError::type_error("callable", "nothing")),
             };
-            
+
             let dict = PyDict::new();
-            dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("singledispatch")));
+            dict.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("singledispatch")),
+            );
             dict.setitem(PyKey::Str(Arc::from("func")), func);
             dict.setitem(PyKey::Str(Arc::from("registry")), PyValue::Dict(Arc::new(PyDict::new())));
-            
+
             Ok(PyValue::Dict(Arc::new(dict)))
         }),
     ]
 }
-
 
 // ===== json module expansion (Task 9.1) =====
 
 /// Get the json module as a dict
 pub fn json_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("json")));
-    
+
     Arc::new(dict)
 }
 
@@ -3061,19 +3388,22 @@ impl Default for JsonEncodeOptions {
 }
 
 /// Convert PyValue to JSON string with options
-fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, depth: usize) -> RuntimeResult<String> {
-    let (item_sep, key_sep) = options.separators.clone()
-        .unwrap_or_else(|| {
-            if options.indent.is_some() {
-                (", ".to_string(), ": ".to_string())
-            } else {
-                (",".to_string(), ":".to_string())
-            }
-        });
-    
+fn value_to_json_with_options(
+    value: &PyValue,
+    options: &JsonEncodeOptions,
+    depth: usize,
+) -> RuntimeResult<String> {
+    let (item_sep, key_sep) = options.separators.clone().unwrap_or_else(|| {
+        if options.indent.is_some() {
+            (", ".to_string(), ": ".to_string())
+        } else {
+            (",".to_string(), ":".to_string())
+        }
+    });
+
     let indent_str = options.indent.map(|n| " ".repeat(n));
     let newline = if options.indent.is_some() { "\n" } else { "" };
-    
+
     match value {
         PyValue::None => Ok("null".to_string()),
         PyValue::Bool(b) => Ok(if *b { "true" } else { "false" }.to_string()),
@@ -3081,7 +3411,7 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
         PyValue::Float(f) => {
             if f.is_nan() || f.is_infinite() {
                 return Err(RuntimeError::value_error(
-                    "Out of range float values are not JSON compliant"
+                    "Out of range float values are not JSON compliant",
                 ));
             }
             Ok(f.to_string())
@@ -3098,12 +3428,13 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
             if items.is_empty() {
                 return Ok("[]".to_string());
             }
-            
-            let inner: RuntimeResult<Vec<String>> = items.iter()
+
+            let inner: RuntimeResult<Vec<String>> = items
+                .iter()
                 .map(|v| value_to_json_with_options(v, options, depth + 1))
                 .collect();
             let inner = inner?;
-            
+
             if let Some(ref indent) = indent_str {
                 let inner_indent = indent.repeat(depth + 1);
                 let outer_indent = indent.repeat(depth);
@@ -3124,7 +3455,7 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
             if items.is_empty() {
                 return Ok("{}".to_string());
             }
-            
+
             // Optionally sort keys
             let mut pairs: Vec<_> = items.iter().collect();
             if options.sort_keys {
@@ -3142,8 +3473,9 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
                     s1.cmp(&s2)
                 });
             }
-            
-            let inner: RuntimeResult<Vec<String>> = pairs.iter()
+
+            let inner: RuntimeResult<Vec<String>> = pairs
+                .iter()
                 .map(|(k, v)| {
                     let key_str = match k {
                         crate::pydict::PyKey::Str(s) => {
@@ -3161,7 +3493,7 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
                 })
                 .collect();
             let inner = inner?;
-            
+
             if let Some(ref indent) = indent_str {
                 let inner_indent = indent.repeat(depth + 1);
                 let outer_indent = indent.repeat(depth);
@@ -3183,12 +3515,13 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
             if items.is_empty() {
                 return Ok("[]".to_string());
             }
-            
-            let inner: RuntimeResult<Vec<String>> = items.iter()
+
+            let inner: RuntimeResult<Vec<String>> = items
+                .iter()
                 .map(|v| value_to_json_with_options(v, options, depth + 1))
                 .collect();
             let inner = inner?;
-            
+
             if let Some(ref indent) = indent_str {
                 let inner_indent = indent.repeat(depth + 1);
                 let outer_indent = indent.repeat(depth);
@@ -3299,7 +3632,7 @@ fn escape_json_string_ascii(s: &str) -> String {
 /// Parse JSON string to PyValue with proper nested structure handling
 fn json_to_value_nested(s: &str) -> RuntimeResult<PyValue> {
     let s = s.trim();
-    
+
     if s.is_empty() {
         return Err(RuntimeError::value_error("Expecting value"));
     }
@@ -3345,10 +3678,10 @@ fn parse_json_string(s: &str) -> RuntimeResult<PyValue> {
     if !s.starts_with('"') {
         return Err(RuntimeError::value_error("Expected string"));
     }
-    
+
     let mut chars = s[1..].chars().peekable();
     let mut result = String::new();
-    
+
     while let Some(c) = chars.next() {
         if c == '"' {
             return Ok(PyValue::Str(Arc::from(result)));
@@ -3370,7 +3703,7 @@ fn parse_json_string(s: &str) -> RuntimeResult<PyValue> {
                     }
                     let code = u16::from_str_radix(&hex, 16)
                         .map_err(|_| RuntimeError::value_error("Invalid unicode escape"))?;
-                    
+
                     // Handle surrogate pairs
                     if (0xD800..=0xDBFF).contains(&code) {
                         // High surrogate - expect low surrogate
@@ -3383,7 +3716,8 @@ fn parse_json_string(s: &str) -> RuntimeResult<PyValue> {
                         if !(0xDC00..=0xDFFF).contains(&low) {
                             return Err(RuntimeError::value_error("Invalid surrogate pair"));
                         }
-                        let code_point = 0x10000 + ((code as u32 - 0xD800) << 10) + (low as u32 - 0xDC00);
+                        let code_point =
+                            0x10000 + ((code as u32 - 0xD800) << 10) + (low as u32 - 0xDC00);
                         if let Some(c) = char::from_u32(code_point) {
                             result.push(c);
                         }
@@ -3401,7 +3735,7 @@ fn parse_json_string(s: &str) -> RuntimeResult<PyValue> {
             result.push(c);
         }
     }
-    
+
     Err(RuntimeError::value_error("Unterminated string"))
 }
 
@@ -3410,17 +3744,16 @@ fn parse_json_array(s: &str) -> RuntimeResult<PyValue> {
     if !s.starts_with('[') || !s.ends_with(']') {
         return Err(RuntimeError::value_error("Invalid array"));
     }
-    
-    let inner = &s[1..s.len()-1].trim();
+
+    let inner = &s[1..s.len() - 1].trim();
     if inner.is_empty() {
         return Ok(PyValue::List(Arc::new(crate::PyList::new())));
     }
-    
+
     let items = split_json_values(inner)?;
-    let values: RuntimeResult<Vec<PyValue>> = items.iter()
-        .map(|item| json_to_value_nested(item.trim()))
-        .collect();
-    
+    let values: RuntimeResult<Vec<PyValue>> =
+        items.iter().map(|item| json_to_value_nested(item.trim())).collect();
+
     Ok(PyValue::List(Arc::new(crate::PyList::from_values(values?))))
 }
 
@@ -3429,34 +3762,34 @@ fn parse_json_object(s: &str) -> RuntimeResult<PyValue> {
     if !s.starts_with('{') || !s.ends_with('}') {
         return Err(RuntimeError::value_error("Invalid object"));
     }
-    
-    let inner = &s[1..s.len()-1].trim();
+
+    let inner = &s[1..s.len() - 1].trim();
     if inner.is_empty() {
         return Ok(PyValue::Dict(Arc::new(PyDict::new())));
     }
-    
+
     let dict = PyDict::new();
     let pairs = split_json_values(inner)?;
-    
+
     for pair in pairs {
         let pair = pair.trim();
         // Find the colon separating key and value
         let colon_pos = find_json_colon(pair)?;
         let key_str = pair[..colon_pos].trim();
-        let val_str = pair[colon_pos+1..].trim();
-        
+        let val_str = pair[colon_pos + 1..].trim();
+
         // Parse key (must be a string)
         let key = match parse_json_string(key_str)? {
             PyValue::Str(s) => s,
             _ => return Err(RuntimeError::value_error("Object keys must be strings")),
         };
-        
+
         // Parse value
         let value = json_to_value_nested(val_str)?;
-        
+
         dict.setitem(PyKey::Str(key), value);
     }
-    
+
     Ok(PyValue::Dict(Arc::new(dict)))
 }
 
@@ -3467,31 +3800,31 @@ fn split_json_values(s: &str) -> RuntimeResult<Vec<String>> {
     let mut depth = 0;
     let mut in_string = false;
     let mut escape = false;
-    
+
     for c in s.chars() {
         if escape {
             current.push(c);
             escape = false;
             continue;
         }
-        
+
         if c == '\\' && in_string {
             current.push(c);
             escape = true;
             continue;
         }
-        
+
         if c == '"' {
             in_string = !in_string;
             current.push(c);
             continue;
         }
-        
+
         if in_string {
             current.push(c);
             continue;
         }
-        
+
         match c {
             '[' | '{' => {
                 depth += 1;
@@ -3508,11 +3841,11 @@ fn split_json_values(s: &str) -> RuntimeResult<Vec<String>> {
             _ => current.push(c),
         }
     }
-    
+
     if !current.trim().is_empty() {
         result.push(current.trim().to_string());
     }
-    
+
     Ok(result)
 }
 
@@ -3520,28 +3853,28 @@ fn split_json_values(s: &str) -> RuntimeResult<Vec<String>> {
 fn find_json_colon(s: &str) -> RuntimeResult<usize> {
     let mut in_string = false;
     let mut escape = false;
-    
+
     for (i, c) in s.chars().enumerate() {
         if escape {
             escape = false;
             continue;
         }
-        
+
         if c == '\\' && in_string {
             escape = true;
             continue;
         }
-        
+
         if c == '"' {
             in_string = !in_string;
             continue;
         }
-        
+
         if !in_string && c == ':' {
             return Ok(i);
         }
     }
-    
+
     Err(RuntimeError::value_error("Invalid object pair: missing colon"))
 }
 
@@ -3554,9 +3887,9 @@ pub fn json_builtins_expanded() -> Vec<PyBuiltinFunction> {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("1 argument", "0 arguments")),
             };
-            
+
             let mut options = JsonEncodeOptions::default();
-            
+
             // Parse optional arguments (simplified - in real impl would use kwargs)
             // args[1] = indent, args[2] = separators, args[3] = sort_keys, args[4] = ensure_ascii
             if let Some(PyValue::Int(indent)) = args.get(1) {
@@ -3564,78 +3897,75 @@ pub fn json_builtins_expanded() -> Vec<PyBuiltinFunction> {
                     options.indent = Some(*indent as usize);
                 }
             }
-            
+
             if let Some(PyValue::Tuple(seps)) = args.get(2) {
                 let sep_vec = seps.to_vec();
                 if sep_vec.len() == 2 {
-                    if let (PyValue::Str(item_sep), PyValue::Str(key_sep)) = (&sep_vec[0], &sep_vec[1]) {
+                    if let (PyValue::Str(item_sep), PyValue::Str(key_sep)) =
+                        (&sep_vec[0], &sep_vec[1])
+                    {
                         options.separators = Some((item_sep.to_string(), key_sep.to_string()));
                     }
                 }
             }
-            
+
             if let Some(PyValue::Bool(sort)) = args.get(3) {
                 options.sort_keys = *sort;
             }
-            
+
             if let Some(PyValue::Bool(ascii)) = args.get(4) {
                 options.ensure_ascii = *ascii;
             }
-            
+
             let json = value_to_json_with_options(value, &options, 0)?;
             Ok(PyValue::Str(Arc::from(json)))
         }),
-        
         // loads - parse JSON string to object
-        PyBuiltinFunction::new("loads", |args| {
-            match args.first() {
-                Some(PyValue::Str(s)) => json_to_value_nested(s),
-                _ => Err(RuntimeError::type_error(
-                    "str",
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
-                )),
-            }
+        PyBuiltinFunction::new("loads", |args| match args.first() {
+            Some(PyValue::Str(s)) => json_to_value_nested(s),
+            _ => Err(RuntimeError::type_error(
+                "str",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // dump - serialize object to file
         PyBuiltinFunction::new("dump", |args| {
             let value = match args.first() {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("2 arguments", "0 arguments")),
             };
-            
+
             let _file = match args.get(1) {
                 Some(f) => f,
                 None => return Err(RuntimeError::type_error("2 arguments", "1 argument")),
             };
-            
+
             // For now, just return the JSON string (file writing would need file object support)
             let json = value_to_json_with_options(value, &JsonEncodeOptions::default(), 0)?;
             Ok(PyValue::Str(Arc::from(json)))
         }),
-        
         // load - parse JSON from file
-        PyBuiltinFunction::new("load", |args| {
-            match args.first() {
-                Some(PyValue::Str(s)) => json_to_value_nested(s),
-                _ => Err(RuntimeError::type_error(
-                    "file",
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
-                )),
-            }
+        PyBuiltinFunction::new("load", |args| match args.first() {
+            Some(PyValue::Str(s)) => json_to_value_nested(s),
+            _ => Err(RuntimeError::type_error(
+                "file",
+                args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+            )),
         }),
-        
         // JSONEncoder - encoder class
         PyBuiltinFunction::new("JSONEncoder", |args| {
             let encoder = PyDict::new();
-            encoder.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("JSONEncoder")));
-            
+            encoder.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("JSONEncoder")),
+            );
+
             // Parse options
             let mut indent = PyValue::None;
             let mut separators = PyValue::None;
             let mut sort_keys = PyValue::Bool(false);
             let mut ensure_ascii = PyValue::Bool(true);
-            
+
             if let Some(PyValue::Int(i)) = args.first() {
                 indent = PyValue::Int(*i);
             }
@@ -3648,94 +3978,109 @@ pub fn json_builtins_expanded() -> Vec<PyBuiltinFunction> {
             if let Some(PyValue::Bool(b)) = args.get(3) {
                 ensure_ascii = PyValue::Bool(*b);
             }
-            
+
             encoder.setitem(PyKey::Str(Arc::from("indent")), indent);
             encoder.setitem(PyKey::Str(Arc::from("separators")), separators);
             encoder.setitem(PyKey::Str(Arc::from("sort_keys")), sort_keys);
             encoder.setitem(PyKey::Str(Arc::from("ensure_ascii")), ensure_ascii);
-            
+
             Ok(PyValue::Dict(Arc::new(encoder)))
         }),
-        
         // JSONEncoder.encode - encode a value
         PyBuiltinFunction::new("JSONEncoder_encode", |args| {
             let encoder = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("JSONEncoder", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "JSONEncoder",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let value = match args.get(1) {
                 Some(v) => v,
                 None => return Err(RuntimeError::type_error("2 arguments", "1 argument")),
             };
-            
+
             let mut options = JsonEncodeOptions::default();
-            
+
             if let PyValue::Int(i) = encoder.get(&PyKey::Str(Arc::from("indent")), PyValue::None) {
                 if i >= 0 {
                     options.indent = Some(i as usize);
                 }
             }
-            
-            if let PyValue::Bool(b) = encoder.get(&PyKey::Str(Arc::from("sort_keys")), PyValue::Bool(false)) {
+
+            if let PyValue::Bool(b) =
+                encoder.get(&PyKey::Str(Arc::from("sort_keys")), PyValue::Bool(false))
+            {
                 options.sort_keys = b;
             }
-            
-            if let PyValue::Bool(b) = encoder.get(&PyKey::Str(Arc::from("ensure_ascii")), PyValue::Bool(true)) {
+
+            if let PyValue::Bool(b) =
+                encoder.get(&PyKey::Str(Arc::from("ensure_ascii")), PyValue::Bool(true))
+            {
                 options.ensure_ascii = b;
             }
-            
+
             let json = value_to_json_with_options(value, &options, 0)?;
             Ok(PyValue::Str(Arc::from(json)))
         }),
-        
         // JSONDecoder - decoder class
         PyBuiltinFunction::new("JSONDecoder", |args| {
             let decoder = PyDict::new();
-            decoder.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("JSONDecoder")));
-            
+            decoder.setitem(
+                PyKey::Str(Arc::from("__class__")),
+                PyValue::Str(Arc::from("JSONDecoder")),
+            );
+
             // object_hook is a callable that transforms decoded objects
             let object_hook = args.first().cloned().unwrap_or(PyValue::None);
             decoder.setitem(PyKey::Str(Arc::from("object_hook")), object_hook);
-            
+
             // object_pairs_hook receives list of pairs instead of dict
             let object_pairs_hook = args.get(1).cloned().unwrap_or(PyValue::None);
             decoder.setitem(PyKey::Str(Arc::from("object_pairs_hook")), object_pairs_hook);
-            
+
             Ok(PyValue::Dict(Arc::new(decoder)))
         }),
-        
         // JSONDecoder.decode - decode a string
         PyBuiltinFunction::new("JSONDecoder_decode", |args| {
             let _decoder = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("JSONDecoder", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "JSONDecoder",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let s = match args.get(1) {
                 Some(PyValue::Str(s)) => s,
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Note: object_hook would need callable support to fully implement
             json_to_value_nested(s)
         }),
     ]
 }
 
-
 // ===== re module (Task 9.3) =====
 
 /// Get the re module as a dict
 pub fn re_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("re")));
-    
+
     // Regex flags
     dict.setitem(PyKey::Str(Arc::from("IGNORECASE")), PyValue::Int(2));
     dict.setitem(PyKey::Str(Arc::from("I")), PyValue::Int(2));
@@ -3747,26 +4092,34 @@ pub fn re_module() -> Arc<PyDict> {
     dict.setitem(PyKey::Str(Arc::from("X")), PyValue::Int(64));
     dict.setitem(PyKey::Str(Arc::from("ASCII")), PyValue::Int(256));
     dict.setitem(PyKey::Str(Arc::from("A")), PyValue::Int(256));
-    
+
     Arc::new(dict)
 }
 
 /// Build regex from pattern and flags
 fn build_regex(pattern: &str, flags: i64) -> RuntimeResult<regex::Regex> {
     let mut regex_pattern = String::new();
-    
+
     // Handle flags
     if flags != 0 {
         regex_pattern.push_str("(?");
-        if flags & 2 != 0 { regex_pattern.push('i'); }  // IGNORECASE
-        if flags & 8 != 0 { regex_pattern.push('m'); }  // MULTILINE
-        if flags & 16 != 0 { regex_pattern.push('s'); } // DOTALL
-        if flags & 64 != 0 { regex_pattern.push('x'); } // VERBOSE
+        if flags & 2 != 0 {
+            regex_pattern.push('i');
+        } // IGNORECASE
+        if flags & 8 != 0 {
+            regex_pattern.push('m');
+        } // MULTILINE
+        if flags & 16 != 0 {
+            regex_pattern.push('s');
+        } // DOTALL
+        if flags & 64 != 0 {
+            regex_pattern.push('x');
+        } // VERBOSE
         regex_pattern.push(')');
     }
-    
+
     regex_pattern.push_str(pattern);
-    
+
     regex::Regex::new(&regex_pattern)
         .map_err(|e| RuntimeError::value_error(format!("Invalid regex pattern: {}", e)))
 }
@@ -3785,7 +4138,7 @@ fn create_match_object(
     match_dict.setitem(PyKey::Str(Arc::from("_start")), PyValue::Int(m.start() as i64));
     match_dict.setitem(PyKey::Str(Arc::from("_end")), PyValue::Int(m.end() as i64));
     match_dict.setitem(PyKey::Str(Arc::from("_match")), PyValue::Str(Arc::from(m.as_str())));
-    
+
     // Store groups
     let groups = if let Some(caps) = captures {
         let mut group_list = Vec::new();
@@ -3801,7 +4154,7 @@ fn create_match_object(
         PyValue::Tuple(Arc::new(PyTuple::from_values(vec![PyValue::Str(Arc::from(m.as_str()))])))
     };
     match_dict.setitem(PyKey::Str(Arc::from("_groups")), groups);
-    
+
     PyValue::Dict(Arc::new(match_dict))
 }
 
@@ -3812,27 +4165,32 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("compile", |args| {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let flags = match args.get(1) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             // Validate the pattern compiles
             let _ = build_regex(&pattern, flags)?;
-            
+
             // Return a Pattern object
             let pattern_dict = PyDict::new();
-            pattern_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Pattern")));
-            pattern_dict.setitem(PyKey::Str(Arc::from("pattern")), PyValue::Str(Arc::from(pattern)));
+            pattern_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Pattern")));
+            pattern_dict
+                .setitem(PyKey::Str(Arc::from("pattern")), PyValue::Str(Arc::from(pattern)));
             pattern_dict.setitem(PyKey::Str(Arc::from("flags")), PyValue::Int(flags));
-            
+
             Ok(PyValue::Dict(Arc::new(pattern_dict)))
         }),
-        
         // match - match at the beginning of string
         PyBuiltinFunction::new("match", |args| {
             let pattern = match args.first() {
@@ -3841,28 +4199,41 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     // Pattern object
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let flags = match args.get(2) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             // Build regex with ^ anchor for match behavior
             let anchored_pattern = format!("^(?:{})", pattern);
             let re = build_regex(&anchored_pattern, flags)?;
-            
+
             match re.captures(&string) {
                 Some(caps) => {
                     if let Some(m) = caps.get(0) {
@@ -3874,7 +4245,6 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 None => Ok(PyValue::None),
             }
         }),
-        
         // search - search for pattern anywhere in string
         PyBuiltinFunction::new("search", |args| {
             let pattern = match args.first() {
@@ -3882,26 +4252,39 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let flags = match args.get(2) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
+
             match re.captures(&string) {
                 Some(caps) => {
                     if let Some(m) = caps.get(0) {
@@ -3913,7 +4296,6 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 None => Ok(PyValue::None),
             }
         }),
-        
         // findall - find all non-overlapping matches
         PyBuiltinFunction::new("findall", |args| {
             let pattern = match args.first() {
@@ -3921,27 +4303,41 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let flags = match args.get(2) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
-            let matches: Vec<PyValue> = re.captures_iter(&string)
+
+            let matches: Vec<PyValue> = re
+                .captures_iter(&string)
                 .map(|caps| {
                     if caps.len() > 1 {
                         // Has groups - return tuple of groups (excluding group 0)
@@ -3965,10 +4361,9 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     }
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(matches))))
         }),
-        
         // finditer - return iterator of match objects
         PyBuiltinFunction::new("finditer", |args| {
             let pattern = match args.first() {
@@ -3976,36 +4371,49 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let flags = match args.get(2) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
+
             // Return list of match objects (simplified - real impl would be iterator)
-            let matches: Vec<PyValue> = re.captures_iter(&string)
+            let matches: Vec<PyValue> = re
+                .captures_iter(&string)
                 .filter_map(|caps| {
                     caps.get(0).map(|m| create_match_object(m, &string, &pattern, Some(&caps)))
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(matches))))
         }),
-        
         // sub - replace pattern with replacement
         PyBuiltinFunction::new("sub", |args| {
             let pattern = match args.first() {
@@ -4013,37 +4421,54 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let repl = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(2) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(2).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let count = match args.get(3) {
                 Some(PyValue::Int(n)) => *n as usize,
                 _ => 0, // 0 means replace all
             };
-            
+
             let flags = match args.get(4) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
+
             // Convert Python-style backreferences (\1, \2) to Rust-style ($1, $2)
             let rust_repl = repl
                 .replace("\\1", "$1")
@@ -4057,16 +4482,15 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 .replace("\\9", "$9")
                 .replace("\\g<", "${")
                 .replace(">", "}");
-            
+
             let result = if count == 0 {
                 re.replace_all(&string, rust_repl.as_str()).to_string()
             } else {
                 re.replacen(&string, count, rust_repl.as_str()).to_string()
             };
-            
+
             Ok(PyValue::Str(Arc::from(result)))
         }),
-        
         // subn - replace pattern and return (new_string, count)
         PyBuiltinFunction::new("subn", |args| {
             let pattern = match args.first() {
@@ -4074,37 +4498,54 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let repl = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(2) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(2).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let max_count = match args.get(3) {
                 Some(PyValue::Int(n)) => *n as usize,
                 _ => 0,
             };
-            
+
             let flags = match args.get(4) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
+
             // Convert backreferences
             let rust_repl = repl
                 .replace("\\1", "$1")
@@ -4116,23 +4557,26 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 .replace("\\7", "$7")
                 .replace("\\8", "$8")
                 .replace("\\9", "$9");
-            
+
             // Count matches
             let match_count = re.find_iter(&string).count();
-            let actual_count = if max_count == 0 { match_count } else { match_count.min(max_count) };
-            
+            let actual_count = if max_count == 0 {
+                match_count
+            } else {
+                match_count.min(max_count)
+            };
+
             let result = if max_count == 0 {
                 re.replace_all(&string, rust_repl.as_str()).to_string()
             } else {
                 re.replacen(&string, max_count, rust_repl.as_str()).to_string()
             };
-            
+
             Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
                 PyValue::Str(Arc::from(result)),
                 PyValue::Int(actual_count as i64),
             ]))))
         }),
-        
         // split - split string by pattern
         PyBuiltinFunction::new("split", |args| {
             let pattern = match args.first() {
@@ -4140,156 +4584,194 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Dict(d)) => {
                     match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
                         PyValue::Str(s) => s.to_string(),
-                        _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
+                        _ => {
+                            return Err(RuntimeError::type_error(
+                                "str or Pattern",
+                                "invalid Pattern",
+                            ))
+                        }
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Pattern", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Pattern",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let string = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let maxsplit = match args.get(2) {
                 Some(PyValue::Int(n)) => *n as usize,
                 _ => 0,
             };
-            
+
             let flags = match args.get(3) {
                 Some(PyValue::Int(f)) => *f,
                 _ => 0,
             };
-            
+
             let re = build_regex(&pattern, flags)?;
-            
+
             let parts: Vec<PyValue> = if maxsplit == 0 {
-                re.split(&string)
-                    .map(|s| PyValue::Str(Arc::from(s)))
-                    .collect()
+                re.split(&string).map(|s| PyValue::Str(Arc::from(s))).collect()
             } else {
-                re.splitn(&string, maxsplit + 1)
-                    .map(|s| PyValue::Str(Arc::from(s)))
-                    .collect()
+                re.splitn(&string, maxsplit + 1).map(|s| PyValue::Str(Arc::from(s))).collect()
             };
-            
+
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(parts))))
         }),
-        
         // escape - escape special regex characters
         PyBuiltinFunction::new("escape", |args| {
             let string = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             Ok(PyValue::Str(Arc::from(regex::escape(&string))))
         }),
-        
         // Match object methods
         PyBuiltinFunction::new("Match_group", |args| {
             let match_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Match", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Match",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let groups = match match_obj.get(&PyKey::Str(Arc::from("_groups")), PyValue::None) {
                 PyValue::Tuple(t) => t,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
-            
+
             let group_num = match args.get(1) {
                 Some(PyValue::Int(n)) => *n as usize,
                 None => 0,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let group_vec = groups.to_vec();
             if group_num >= group_vec.len() {
                 return Err(RuntimeError::index_error(group_num as i64, group_vec.len()));
             }
-            
+
             Ok(group_vec[group_num].clone())
         }),
-        
         PyBuiltinFunction::new("Match_groups", |args| {
             let match_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Match", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Match",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let groups = match match_obj.get(&PyKey::Str(Arc::from("_groups")), PyValue::None) {
                 PyValue::Tuple(t) => t,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
-            
+
             // Return all groups except group 0
             let group_vec = groups.to_vec();
             if group_vec.len() <= 1 {
                 return Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![]))));
             }
-            
+
             let default = match args.get(1) {
                 Some(v) => v.clone(),
                 None => PyValue::None,
             };
-            
-            let result: Vec<PyValue> = group_vec[1..].iter()
-                .map(|g| if matches!(g, PyValue::None) { default.clone() } else { g.clone() })
+
+            let result: Vec<PyValue> = group_vec[1..]
+                .iter()
+                .map(|g| {
+                    if matches!(g, PyValue::None) {
+                        default.clone()
+                    } else {
+                        g.clone()
+                    }
+                })
                 .collect();
-            
+
             Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(result))))
         }),
-        
         PyBuiltinFunction::new("Match_span", |args| {
             let match_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Match", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Match",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let start = match match_obj.get(&PyKey::Str(Arc::from("_start")), PyValue::None) {
                 PyValue::Int(n) => n,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
-            
+
             let end = match match_obj.get(&PyKey::Str(Arc::from("_end")), PyValue::None) {
                 PyValue::Int(n) => n,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
-            
+
             Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
                 PyValue::Int(start),
                 PyValue::Int(end),
             ]))))
         }),
-        
         PyBuiltinFunction::new("Match_start", |args| {
             let match_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Match", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Match",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             match match_obj.get(&PyKey::Str(Arc::from("_start")), PyValue::None) {
                 PyValue::Int(n) => Ok(PyValue::Int(n)),
                 _ => Err(RuntimeError::internal_error("Invalid Match object")),
             }
         }),
-        
         PyBuiltinFunction::new("Match_end", |args| {
             let match_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Match", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Match",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             match match_obj.get(&PyKey::Str(Arc::from("_end")), PyValue::None) {
                 PyValue::Int(n) => Ok(PyValue::Int(n)),
                 _ => Err(RuntimeError::internal_error("Invalid Match object")),
@@ -4303,39 +4785,37 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
 /// Get the datetime module as a dict
 pub fn datetime_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("datetime")));
-    
+
     // Constants
     dict.setitem(PyKey::Str(Arc::from("MINYEAR")), PyValue::Int(1));
     dict.setitem(PyKey::Str(Arc::from("MAXYEAR")), PyValue::Int(9999));
-    
+
     Arc::new(dict)
 }
 
 /// Helper to get current time components
 fn get_current_time() -> (i64, i64, i64, i64, i64, i64, i64) {
     use std::time::{SystemTime, UNIX_EPOCH};
-    
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    
+
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+
     let total_secs = now.as_secs() as i64;
     let micros = now.subsec_micros() as i64;
-    
+
     // Calculate date/time components (simplified - doesn't handle leap seconds)
     let days_since_epoch = total_secs / 86400;
     let secs_today = total_secs % 86400;
-    
+
     let hour = secs_today / 3600;
     let minute = (secs_today % 3600) / 60;
     let second = secs_today % 60;
-    
+
     // Calculate year, month, day from days since epoch (1970-01-01)
     let (year, month, day) = days_to_ymd(days_since_epoch + 719468); // Days since year 0
-    
+
     (year, month, day, hour, minute, second, micros)
 }
 
@@ -4375,7 +4855,13 @@ fn days_in_month(year: i64, month: i64) -> i64 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if is_leap_year(year) { 29 } else { 28 },
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
         _ => 0,
     }
 }
@@ -4387,20 +4873,32 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
         PyBuiltinFunction::new("date", |args| {
             let year = match args.first() {
                 Some(PyValue::Int(y)) => *y,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let month = match args.get(1) {
                 Some(PyValue::Int(m)) => *m,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let day = match args.get(2) {
                 Some(PyValue::Int(d)) => *d,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.get(2).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Validate
             if year < 1 || year > 9999 {
                 return Err(RuntimeError::value_error("year is out of range"));
@@ -4410,53 +4908,53 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             }
             let max_day = days_in_month(year, month);
             if day < 1 || day > max_day {
-                return Err(RuntimeError::value_error(format!(
-                    "day is out of range for month")));
+                return Err(RuntimeError::value_error(format!("day is out of range for month")));
             }
-            
+
             let date_dict = PyDict::new();
             date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
             date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
-            
+
             Ok(PyValue::Dict(Arc::new(date_dict)))
         }),
-
         // date.today() - class method
         PyBuiltinFunction::new("date_today", |_args| {
             let (year, month, day, _, _, _, _) = get_current_time();
-            
+
             let date_dict = PyDict::new();
             date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
             date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
-            
+
             Ok(PyValue::Dict(Arc::new(date_dict)))
         }),
-        
         // date.fromtimestamp(timestamp)
         PyBuiltinFunction::new("date_fromtimestamp", |args| {
             let timestamp = match args.first() {
                 Some(PyValue::Int(t)) => *t,
                 Some(PyValue::Float(t)) => *t as i64,
-                _ => return Err(RuntimeError::type_error("int or float", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int or float",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let days = timestamp / 86400 + 719468;
             let (year, month, day) = days_to_ymd(days);
-            
+
             let date_dict = PyDict::new();
             date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
             date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
-            
+
             Ok(PyValue::Dict(Arc::new(date_dict)))
         }),
-
         // time class constructor
         PyBuiltinFunction::new("time", |args| {
             let hour = match args.first() {
@@ -4479,7 +4977,7 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 None => 0,
                 _ => return Err(RuntimeError::type_error("int", args[3].type_name())),
             };
-            
+
             // Validate
             if hour < 0 || hour > 23 {
                 return Err(RuntimeError::value_error("hour must be in 0..23"));
@@ -4493,33 +4991,44 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             if microsecond < 0 || microsecond > 999999 {
                 return Err(RuntimeError::value_error("microsecond must be in 0..999999"));
             }
-            
+
             let time_dict = PyDict::new();
             time_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("time")));
             time_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
             time_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             time_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             time_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
-            
+
             Ok(PyValue::Dict(Arc::new(time_dict)))
         }),
-
         // datetime class constructor
         PyBuiltinFunction::new("datetime", |args| {
             let year = match args.first() {
                 Some(PyValue::Int(y)) => *y,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let month = match args.get(1) {
                 Some(PyValue::Int(m)) => *m,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let day = match args.get(2) {
                 Some(PyValue::Int(d)) => *d,
-                _ => return Err(RuntimeError::type_error("int", 
-                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int",
+                        args.get(2).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
             let hour = match args.get(3) {
                 Some(PyValue::Int(h)) => *h,
@@ -4541,7 +5050,7 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 None => 0,
                 _ => return Err(RuntimeError::type_error("int", args[6].type_name())),
             };
-            
+
             // Validate date
             if year < 1 || year > 9999 {
                 return Err(RuntimeError::value_error("year is out of range"));
@@ -4567,9 +5076,10 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             if microsecond < 0 || microsecond > 999999 {
                 return Err(RuntimeError::value_error("microsecond must be in 0..999999"));
             }
-            
+
             let dt_dict = PyDict::new();
-            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
             dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
@@ -4577,16 +5087,16 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
-            
+
             Ok(PyValue::Dict(Arc::new(dt_dict)))
         }),
-        
         // datetime.now()
         PyBuiltinFunction::new("datetime_now", |_args| {
             let (year, month, day, hour, minute, second, microsecond) = get_current_time();
-            
+
             let dt_dict = PyDict::new();
-            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
             dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
@@ -4594,16 +5104,16 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
-            
+
             Ok(PyValue::Dict(Arc::new(dt_dict)))
         }),
-
         // datetime.utcnow()
         PyBuiltinFunction::new("datetime_utcnow", |_args| {
             let (year, month, day, hour, minute, second, microsecond) = get_current_time();
-            
+
             let dt_dict = PyDict::new();
-            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
             dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
@@ -4611,32 +5121,36 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
-            
+
             Ok(PyValue::Dict(Arc::new(dt_dict)))
         }),
-        
         // datetime.fromtimestamp(timestamp)
         PyBuiltinFunction::new("datetime_fromtimestamp", |args| {
             let timestamp = match args.first() {
                 Some(PyValue::Int(t)) => *t as f64,
                 Some(PyValue::Float(t)) => *t,
-                _ => return Err(RuntimeError::type_error("int or float", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "int or float",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let total_secs = timestamp as i64;
             let micros = ((timestamp - total_secs as f64) * 1_000_000.0) as i64;
-            
+
             let days = total_secs / 86400 + 719468;
             let secs_today = total_secs % 86400;
-            
+
             let (year, month, day) = days_to_ymd(days);
             let hour = secs_today / 3600;
             let minute = (secs_today % 3600) / 60;
             let second = secs_today % 60;
-            
+
             let dt_dict = PyDict::new();
-            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
             dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
@@ -4644,10 +5158,9 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(micros.abs()));
-            
+
             Ok(PyValue::Dict(Arc::new(dt_dict)))
         }),
-
         // timedelta constructor
         PyBuiltinFunction::new("timedelta", |args| {
             let days = match args.first() {
@@ -4685,31 +5198,35 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 None => 0,
                 _ => return Err(RuntimeError::type_error("int", args[6].type_name())),
             };
-            
+
             // Normalize to days, seconds, microseconds
             let total_us = microseconds + milliseconds * 1000;
             let total_secs = seconds + minutes * 60 + hours * 3600 + (total_us / 1_000_000);
             let final_us = total_us % 1_000_000;
             let total_days = days + weeks * 7 + (total_secs / 86400);
             let final_secs = total_secs % 86400;
-            
+
             let td_dict = PyDict::new();
-            td_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("timedelta")));
+            td_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("timedelta")));
             td_dict.setitem(PyKey::Str(Arc::from("days")), PyValue::Int(total_days));
             td_dict.setitem(PyKey::Str(Arc::from("seconds")), PyValue::Int(final_secs));
             td_dict.setitem(PyKey::Str(Arc::from("microseconds")), PyValue::Int(final_us));
-            
+
             Ok(PyValue::Dict(Arc::new(td_dict)))
         }),
-
         // timedelta.total_seconds()
         PyBuiltinFunction::new("timedelta_total_seconds", |args| {
             let td = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("timedelta", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "timedelta",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let days = match td.get(&PyKey::Str(Arc::from("days")), PyValue::Int(0)) {
                 PyValue::Int(d) => d,
                 _ => 0,
@@ -4718,23 +5235,27 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(s) => s,
                 _ => 0,
             };
-            let microseconds = match td.get(&PyKey::Str(Arc::from("microseconds")), PyValue::Int(0)) {
+            let microseconds = match td.get(&PyKey::Str(Arc::from("microseconds")), PyValue::Int(0))
+            {
                 PyValue::Int(us) => us,
                 _ => 0,
             };
-            
+
             let total = days as f64 * 86400.0 + seconds as f64 + microseconds as f64 / 1_000_000.0;
             Ok(PyValue::Float(total))
         }),
-        
         // date/datetime.isoformat()
         PyBuiltinFunction::new("date_isoformat", |args| {
             let obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("date or datetime", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "date or datetime",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
                 PyValue::Int(y) => y,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
@@ -4747,18 +5268,21 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(d) => d,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
             };
-            
+
             Ok(PyValue::Str(Arc::from(format!("{:04}-{:02}-{:02}", year, month, day))))
         }),
-
         // datetime.isoformat()
         PyBuiltinFunction::new("datetime_isoformat", |args| {
             let obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("datetime", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "datetime",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
                 PyValue::Int(y) => y,
                 _ => return Err(RuntimeError::internal_error("Invalid datetime object")),
@@ -4783,41 +5307,53 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(s) => s,
                 _ => 0,
             };
-            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0)) {
+            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0))
+            {
                 PyValue::Int(us) => us,
                 _ => 0,
             };
-            
+
             let sep = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
                 _ => "T".to_string(),
             };
-            
+
             let iso = if microsecond > 0 {
-                format!("{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}.{:06}", 
-                    year, month, day, sep, hour, minute, second, microsecond)
+                format!(
+                    "{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}.{:06}",
+                    year, month, day, sep, hour, minute, second, microsecond
+                )
             } else {
-                format!("{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}", 
-                    year, month, day, sep, hour, minute, second)
+                format!(
+                    "{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}",
+                    year, month, day, sep, hour, minute, second
+                )
             };
-            
+
             Ok(PyValue::Str(Arc::from(iso)))
         }),
-
         // date/datetime.strftime(format)
         PyBuiltinFunction::new("strftime", |args| {
             let obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("date or datetime", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "date or datetime",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let format = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
                 PyValue::Int(y) => y,
                 _ => 0,
@@ -4842,27 +5378,51 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(s) => s,
                 _ => 0,
             };
-            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0)) {
+            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0))
+            {
                 PyValue::Int(us) => us,
                 _ => 0,
             };
-            
+
             // Calculate weekday (0=Monday, 6=Sunday)
             let days = ymd_to_days(year, month, day);
             let weekday = ((days + 3) % 7) as i64; // 1970-01-01 was Thursday (3)
-            
+
             // Day names
-            let day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+            let day_names = [
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
+            ];
             let day_abbrs = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-            let month_names = ["", "January", "February", "March", "April", "May", "June",
-                             "July", "August", "September", "October", "November", "December"];
-            let month_abbrs = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            let month_names = [
+                "",
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ];
+            let month_abbrs = [
+                "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                "Dec",
+            ];
 
             // Process format string
             let mut result = String::new();
             let mut chars = format.chars().peekable();
-            
+
             while let Some(c) = chars.next() {
                 if c == '%' {
                     if let Some(&spec) = chars.peek() {
@@ -4889,7 +5449,16 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                                 }
                                 result.push_str(&format!("{:03}", doy));
                             }
-                            'I' => result.push_str(&format!("{:02}", if hour == 0 { 12 } else if hour > 12 { hour - 12 } else { hour })),
+                            'I' => result.push_str(&format!(
+                                "{:02}",
+                                if hour == 0 {
+                                    12
+                                } else if hour > 12 {
+                                    hour - 12
+                                } else {
+                                    hour
+                                }
+                            )),
                             'p' => result.push_str(if hour < 12 { "AM" } else { "PM" }),
                             '%' => result.push('%'),
                             _ => {
@@ -4904,24 +5473,31 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                     result.push(c);
                 }
             }
-            
+
             Ok(PyValue::Str(Arc::from(result)))
         }),
-
         // datetime.strptime(string, format)
         PyBuiltinFunction::new("datetime_strptime", |args| {
             let date_string = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let format = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Simple parser for common formats
             let mut year = 1900i64;
             let mut month = 1i64;
@@ -4930,10 +5506,10 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             let mut minute = 0i64;
             let mut second = 0i64;
             let mut microsecond = 0i64;
-            
+
             let mut date_chars = date_string.chars().peekable();
             let mut format_chars = format.chars().peekable();
-            
+
             while let Some(fc) = format_chars.next() {
                 if fc == '%' {
                     if let Some(&spec) = format_chars.peek() {
@@ -4972,8 +5548,12 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                                 let s: String = date_chars.by_ref().take(6).collect();
                                 microsecond = s.parse().unwrap_or(0);
                             }
-                            '%' => { date_chars.next(); }
-                            _ => { date_chars.next(); }
+                            '%' => {
+                                date_chars.next();
+                            }
+                            _ => {
+                                date_chars.next();
+                            }
                         }
                     }
                 } else {
@@ -4982,7 +5562,8 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             }
 
             let dt_dict = PyDict::new();
-            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict
+                .setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
             dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
             dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
             dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
@@ -4990,18 +5571,21 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
             dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
             dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
             dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
-            
+
             Ok(PyValue::Dict(Arc::new(dt_dict)))
         }),
-        
         // date.weekday() - Monday=0, Sunday=6
         PyBuiltinFunction::new("date_weekday", |args| {
             let obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("date or datetime", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "date or datetime",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
                 PyValue::Int(y) => y,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
@@ -5014,21 +5598,24 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(d) => d,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
             };
-            
+
             let days = ymd_to_days(year, month, day);
             let weekday = ((days + 3) % 7) as i64;
-            
+
             Ok(PyValue::Int(weekday))
         }),
-        
         // date.isoweekday() - Monday=1, Sunday=7
         PyBuiltinFunction::new("date_isoweekday", |args| {
             let obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("date or datetime", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "date or datetime",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
                 PyValue::Int(y) => y,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
@@ -5041,25 +5628,24 @@ pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
                 PyValue::Int(d) => d,
                 _ => return Err(RuntimeError::internal_error("Invalid date object")),
             };
-            
+
             let days = ymd_to_days(year, month, day);
             let weekday = ((days + 3) % 7) as i64 + 1;
-            
+
             Ok(PyValue::Int(weekday))
         }),
     ]
 }
-
 
 // ===== pathlib module (Task 10.2) =====
 
 /// Get the pathlib module as a dict
 pub fn pathlib_module() -> Arc<PyDict> {
     let dict = PyDict::new();
-    
+
     // Module info
     dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("pathlib")));
-    
+
     Arc::new(dict)
 }
 
@@ -5068,35 +5654,32 @@ fn create_path_object(path: &str) -> PyValue {
     let path_dict = PyDict::new();
     path_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Path")));
     path_dict.setitem(PyKey::Str(Arc::from("_path")), PyValue::Str(Arc::from(path)));
-    
+
     // Parse path components
     let p = std::path::Path::new(path);
-    
+
     // Store parts
-    let parts: Vec<PyValue> = p.components()
+    let parts: Vec<PyValue> = p
+        .components()
         .map(|c| PyValue::Str(Arc::from(c.as_os_str().to_string_lossy().to_string())))
         .collect();
-    path_dict.setitem(PyKey::Str(Arc::from("parts")), 
-        PyValue::Tuple(Arc::new(PyTuple::from_values(parts))));
-    
+    path_dict.setitem(
+        PyKey::Str(Arc::from("parts")),
+        PyValue::Tuple(Arc::new(PyTuple::from_values(parts))),
+    );
+
     // Store name (final component)
-    let name = p.file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
+    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     path_dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from(name)));
-    
+
     // Store suffix (extension with dot)
-    let suffix = p.extension()
-        .map(|e| format!(".{}", e.to_string_lossy()))
-        .unwrap_or_default();
+    let suffix = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     path_dict.setitem(PyKey::Str(Arc::from("suffix")), PyValue::Str(Arc::from(suffix)));
-    
+
     // Store stem (name without suffix)
-    let stem = p.file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
+    let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     path_dict.setitem(PyKey::Str(Arc::from("stem")), PyValue::Str(Arc::from(stem)));
-    
+
     PyValue::Dict(Arc::new(path_dict))
 }
 
@@ -5115,27 +5698,32 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
                     }
                 }
                 None => ".".to_string(),
-                _ => return Err(RuntimeError::type_error("str or Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Join additional path components
             let mut full_path = std::path::PathBuf::from(&path);
             for arg in args.iter().skip(1) {
                 match arg {
                     PyValue::Str(s) => full_path.push(s.as_ref()),
                     PyValue::Dict(d) => {
-                        if let PyValue::Str(s) = d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                        if let PyValue::Str(s) =
+                            d.get(&PyKey::Str(Arc::from("_path")), PyValue::None)
+                        {
                             full_path.push(s.as_ref());
                         }
                     }
                     _ => {}
                 }
             }
-            
+
             Ok(create_path_object(&full_path.to_string_lossy()))
         }),
-        
         // Path.cwd() - class method
         PyBuiltinFunction::new("Path_cwd", |_args| {
             let cwd = std::env::current_dir()
@@ -5143,7 +5731,6 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
                 .unwrap_or_else(|_| ".".to_string());
             Ok(create_path_object(&cwd))
         }),
-        
         // Path.home() - class method
         PyBuiltinFunction::new("Path_home", |_args| {
             let home = if cfg!(target_os = "windows") {
@@ -5151,139 +5738,163 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
             } else {
                 std::env::var("HOME").ok()
             };
-            
+
             let home_path = home.unwrap_or_else(|| ".".to_string());
             Ok(create_path_object(&home_path))
         }),
-
         // Path.__truediv__ (/ operator) - joinpath
         PyBuiltinFunction::new("Path_joinpath", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let base_path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let mut full_path = std::path::PathBuf::from(&base_path);
-            
+
             for arg in args.iter().skip(1) {
                 match arg {
                     PyValue::Str(s) => full_path.push(s.as_ref()),
                     PyValue::Dict(d) => {
-                        if let PyValue::Str(s) = d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                        if let PyValue::Str(s) =
+                            d.get(&PyKey::Str(Arc::from("_path")), PyValue::None)
+                        {
                             full_path.push(s.as_ref());
                         }
                     }
                     _ => {}
                 }
             }
-            
+
             Ok(create_path_object(&full_path.to_string_lossy()))
         }),
-        
         // Path.parent property
         PyBuiltinFunction::new("Path_parent", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let p = std::path::Path::new(&path);
-            let parent = p.parent()
+            let parent = p
+                .parent()
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_else(|| ".".to_string());
-            
+
             Ok(create_path_object(&parent))
         }),
-
         // Path.exists()
         PyBuiltinFunction::new("Path_exists", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             Ok(PyValue::Bool(std::path::Path::new(&path).exists()))
         }),
-        
         // Path.is_file()
         PyBuiltinFunction::new("Path_is_file", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             Ok(PyValue::Bool(std::path::Path::new(&path).is_file()))
         }),
-        
         // Path.is_dir()
         PyBuiltinFunction::new("Path_is_dir", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             Ok(PyValue::Bool(std::path::Path::new(&path).is_dir()))
         }),
-
         // Path.is_absolute()
         PyBuiltinFunction::new("Path_is_absolute", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             Ok(PyValue::Bool(std::path::Path::new(&path).is_absolute()))
         }),
-        
         // Path.resolve()
         PyBuiltinFunction::new("Path_resolve", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let resolved = std::fs::canonicalize(&path)
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_else(|_| {
@@ -5297,62 +5908,72 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
                             .unwrap_or(path.clone())
                     }
                 });
-            
+
             Ok(create_path_object(&resolved))
         }),
-
         // Path.iterdir()
         PyBuiltinFunction::new("Path_iterdir", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let entries: RuntimeResult<Vec<PyValue>> = std::fs::read_dir(&path)
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot iterate directory '{}': {}", path, e),
                 })?
                 .map(|entry| {
-                    entry
-                        .map(|e| create_path_object(&e.path().to_string_lossy()))
-                        .map_err(|e| RuntimeError::OsError {
+                    entry.map(|e| create_path_object(&e.path().to_string_lossy())).map_err(|e| {
+                        RuntimeError::OsError {
                             message: e.to_string(),
-                        })
+                        }
+                    })
                 })
                 .collect();
-            
+
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(entries?))))
         }),
-        
         // Path.glob(pattern)
         PyBuiltinFunction::new("Path_glob", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let base_path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let pattern = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             // Simple glob implementation - just handle * and **
             let full_pattern = std::path::Path::new(&base_path).join(&pattern);
             let pattern_str = full_pattern.to_string_lossy();
-            
+
             // For now, just list directory if pattern is simple
             if pattern == "*" {
                 let entries: RuntimeResult<Vec<PyValue>> = std::fs::read_dir(&base_path)
@@ -5364,114 +5985,125 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
                     .collect();
                 return Ok(PyValue::List(Arc::new(crate::PyList::from_values(entries?))));
             }
-            
+
             // For other patterns, return empty list (simplified)
             Ok(PyValue::List(Arc::new(crate::PyList::new())))
         }),
-
         // Path.mkdir(parents=False, exist_ok=False)
         PyBuiltinFunction::new("Path_mkdir", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let parents = match args.get(1) {
                 Some(PyValue::Bool(b)) => *b,
                 _ => false,
             };
-            
+
             let exist_ok = match args.get(2) {
                 Some(PyValue::Bool(b)) => *b,
                 _ => false,
             };
-            
+
             let p = std::path::Path::new(&path);
-            
+
             if exist_ok && p.exists() {
                 return Ok(PyValue::None);
             }
-            
+
             let result = if parents {
                 std::fs::create_dir_all(&path)
             } else {
                 std::fs::create_dir(&path)
             };
-            
-            result.map(|_| PyValue::None)
-                .map_err(|e| RuntimeError::OsError {
-                    message: format!("Cannot create directory '{}': {}", path, e),
-                })
+
+            result.map(|_| PyValue::None).map_err(|e| RuntimeError::OsError {
+                message: format!("Cannot create directory '{}': {}", path, e),
+            })
         }),
-        
         // Path.rmdir()
         PyBuiltinFunction::new("Path_rmdir", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             std::fs::remove_dir(&path)
                 .map(|_| PyValue::None)
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot remove directory '{}': {}", path, e),
                 })
         }),
-
         // Path.unlink(missing_ok=False)
         PyBuiltinFunction::new("Path_unlink", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let missing_ok = match args.get(1) {
                 Some(PyValue::Bool(b)) => *b,
                 _ => false,
             };
-            
+
             if missing_ok && !std::path::Path::new(&path).exists() {
                 return Ok(PyValue::None);
             }
-            
+
             std::fs::remove_file(&path)
                 .map(|_| PyValue::None)
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot remove file '{}': {}", path, e),
                 })
         }),
-        
         // Path.rename(target)
         PyBuiltinFunction::new("Path_rename", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let target = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
@@ -5480,211 +6112,263 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
                         _ => return Err(RuntimeError::type_error("str or Path", "invalid Path")),
                     }
                 }
-                _ => return Err(RuntimeError::type_error("str or Path", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str or Path",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             std::fs::rename(&path, &target)
                 .map(|_| create_path_object(&target))
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot rename '{}' to '{}': {}", path, target, e),
                 })
         }),
-
         // Path.read_text(encoding='utf-8')
         PyBuiltinFunction::new("Path_read_text", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
-            std::fs::read_to_string(&path)
-                .map(|s| PyValue::Str(Arc::from(s)))
-                .map_err(|e| RuntimeError::OsError {
+
+            std::fs::read_to_string(&path).map(|s| PyValue::Str(Arc::from(s))).map_err(|e| {
+                RuntimeError::OsError {
                     message: format!("Cannot read file '{}': {}", path, e),
-                })
+                }
+            })
         }),
-        
         // Path.read_bytes()
         PyBuiltinFunction::new("Path_read_bytes", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
-            let bytes = std::fs::read(&path)
-                .map_err(|e| RuntimeError::OsError {
-                    message: format!("Cannot read file '{}': {}", path, e),
-                })?;
-            
-            let byte_values: Vec<PyValue> = bytes.into_iter()
-                .map(|b| PyValue::Int(b as i64))
-                .collect();
-            
+
+            let bytes = std::fs::read(&path).map_err(|e| RuntimeError::OsError {
+                message: format!("Cannot read file '{}': {}", path, e),
+            })?;
+
+            let byte_values: Vec<PyValue> =
+                bytes.into_iter().map(|b| PyValue::Int(b as i64)).collect();
+
             Ok(PyValue::List(Arc::new(crate::PyList::from_values(byte_values))))
         }),
-        
         // Path.write_text(data, encoding='utf-8')
         PyBuiltinFunction::new("Path_write_text", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let data = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             std::fs::write(&path, &data)
                 .map(|_| PyValue::Int(data.len() as i64))
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot write file '{}': {}", path, e),
                 })
         }),
-
         // Path.write_bytes(data)
         PyBuiltinFunction::new("Path_write_bytes", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let data = match args.get(1) {
-                Some(PyValue::List(l)) => {
-                    l.to_vec().into_iter()
-                        .filter_map(|v| if let PyValue::Int(i) = v { Some(i as u8) } else { None })
-                        .collect::<Vec<u8>>()
+                Some(PyValue::List(l)) => l
+                    .to_vec()
+                    .into_iter()
+                    .filter_map(|v| {
+                        if let PyValue::Int(i) = v {
+                            Some(i as u8)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect::<Vec<u8>>(),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "bytes",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
                 }
-                _ => return Err(RuntimeError::type_error("bytes", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
             };
-            
+
             std::fs::write(&path, &data)
                 .map(|_| PyValue::Int(data.len() as i64))
                 .map_err(|e| RuntimeError::OsError {
                     message: format!("Cannot write file '{}': {}", path, e),
                 })
         }),
-        
         // Path.stat()
         PyBuiltinFunction::new("Path_stat", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
-            let metadata = std::fs::metadata(&path)
-                .map_err(|e| RuntimeError::OsError {
-                    message: format!("Cannot stat '{}': {}", path, e),
-                })?;
-            
+
+            let metadata = std::fs::metadata(&path).map_err(|e| RuntimeError::OsError {
+                message: format!("Cannot stat '{}': {}", path, e),
+            })?;
+
             let stat_dict = PyDict::new();
-            stat_dict.setitem(PyKey::Str(Arc::from("st_size")), PyValue::Int(metadata.len() as i64));
-            stat_dict.setitem(PyKey::Str(Arc::from("st_mode")), PyValue::Int(
-                if metadata.is_dir() { 0o40755 } else { 0o100644 }
-            ));
-            
-            let mtime = metadata.modified()
-                .map(|t| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64)
+            stat_dict
+                .setitem(PyKey::Str(Arc::from("st_size")), PyValue::Int(metadata.len() as i64));
+            stat_dict.setitem(
+                PyKey::Str(Arc::from("st_mode")),
+                PyValue::Int(if metadata.is_dir() { 0o40755 } else { 0o100644 }),
+            );
+
+            let mtime = metadata
+                .modified()
+                .map(|t| {
+                    t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64
+                })
                 .unwrap_or(0);
             stat_dict.setitem(PyKey::Str(Arc::from("st_mtime")), PyValue::Int(mtime));
-            
+
             Ok(PyValue::Dict(Arc::new(stat_dict)))
         }),
-        
         // Path.__str__()
         PyBuiltinFunction::new("Path_str", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => Ok(PyValue::Str(s)),
                 _ => Err(RuntimeError::internal_error("Invalid Path object")),
             }
         }),
-        
         // Path.with_suffix(suffix)
         PyBuiltinFunction::new("Path_with_suffix", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let suffix = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let p = std::path::Path::new(&path);
             let new_path = p.with_extension(suffix.trim_start_matches('.'));
-            
+
             Ok(create_path_object(&new_path.to_string_lossy()))
         }),
-        
         // Path.with_name(name)
         PyBuiltinFunction::new("Path_with_name", |args| {
             let path_obj = match args.first() {
                 Some(PyValue::Dict(d)) => d,
-                _ => return Err(RuntimeError::type_error("Path", 
-                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "Path",
+                        args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
                 PyValue::Str(s) => s.to_string(),
                 _ => return Err(RuntimeError::internal_error("Invalid Path object")),
             };
-            
+
             let name = match args.get(1) {
                 Some(PyValue::Str(s)) => s.to_string(),
-                _ => return Err(RuntimeError::type_error("str", 
-                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+                _ => {
+                    return Err(RuntimeError::type_error(
+                        "str",
+                        args.get(1).map(|v| v.type_name()).unwrap_or("nothing"),
+                    ))
+                }
             };
-            
+
             let p = std::path::Path::new(&path);
             let new_path = p.with_file_name(&name);
-            
+
             Ok(create_path_object(&new_path.to_string_lossy()))
         }),
     ]

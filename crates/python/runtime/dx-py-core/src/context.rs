@@ -2,8 +2,8 @@
 //!
 //! Ensures that __exit__ is always called, even when exceptions are raised.
 
-use crate::pylist::PyValue;
 use crate::pyexception::PyException;
+use crate::pylist::PyValue;
 use std::sync::Arc;
 
 /// Context manager state
@@ -75,7 +75,12 @@ impl ContextManager {
 
     /// Exit the context manager by calling __exit__
     /// This method guarantees that __exit__ is called exactly once
-    pub fn exit(&mut self, exc_type: Option<&str>, exc_value: Option<&PyException>, traceback: Option<&str>) -> ExitResult {
+    pub fn exit(
+        &mut self,
+        exc_type: Option<&str>,
+        exc_value: Option<&PyException>,
+        traceback: Option<&str>,
+    ) -> ExitResult {
         if self.exited {
             // Already exited - this is a no-op
             return ExitResult::Success(false);
@@ -99,12 +104,8 @@ impl ContextManager {
     /// Check if the object has an __enter__ method
     fn has_enter_method(&self) -> bool {
         match &self.obj {
-            PyValue::Instance(instance) => {
-                instance.class.get_enter().is_some()
-            }
-            PyValue::Type(type_obj) => {
-                type_obj.get_enter().is_some()
-            }
+            PyValue::Instance(instance) => instance.class.get_enter().is_some(),
+            PyValue::Type(type_obj) => type_obj.get_enter().is_some(),
             _ => false,
         }
     }
@@ -112,12 +113,8 @@ impl ContextManager {
     /// Check if the object has an __exit__ method
     fn has_exit_method(&self) -> bool {
         match &self.obj {
-            PyValue::Instance(instance) => {
-                instance.class.get_exit().is_some()
-            }
-            PyValue::Type(type_obj) => {
-                type_obj.get_exit().is_some()
-            }
+            PyValue::Instance(instance) => instance.class.get_exit().is_some(),
+            PyValue::Type(type_obj) => type_obj.get_exit().is_some(),
             _ => false,
         }
     }
@@ -128,18 +125,23 @@ impl ContextManager {
         // 1. Get the __enter__ method from the object
         // 2. Call it with the object as self
         // 3. Return the result
-        
+
         // For now, we'll return the object itself (common behavior)
         Ok(self.obj.clone())
     }
 
     /// Call the __exit__ method
-    fn call_exit(&self, exc_type: Option<&str>, _exc_value: Option<&PyException>, _traceback: Option<&str>) -> Result<bool, PyException> {
+    fn call_exit(
+        &self,
+        exc_type: Option<&str>,
+        _exc_value: Option<&PyException>,
+        _traceback: Option<&str>,
+    ) -> Result<bool, PyException> {
         // In a full implementation, this would:
         // 1. Get the __exit__ method from the object
         // 2. Call it with (self, exc_type, exc_value, traceback)
         // 3. Return whether the exception was suppressed (truthy return value)
-        
+
         // For now, we'll simulate successful exit without suppression
         match exc_type {
             Some(_) => Ok(false), // Don't suppress exceptions by default
@@ -193,9 +195,8 @@ where
     };
 
     // Execute the block and handle any exceptions
-    let block_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        block(&enter_value)
-    }));
+    let block_result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| block(&enter_value)));
 
     let (exc_type, exc_value) = match block_result {
         Ok(Ok(result)) => {
@@ -205,7 +206,8 @@ where
                 ExitResult::NoExitMethod => {
                     return Err(PyException::new(
                         "AttributeError".to_string(),
-                        "Object does not support context manager protocol (__exit__ missing)".to_string(),
+                        "Object does not support context manager protocol (__exit__ missing)"
+                            .to_string(),
                     ));
                 }
                 ExitResult::Exception(exc) => return Err(exc),
@@ -240,12 +242,10 @@ where
                 Err(exc_value.unwrap())
             }
         }
-        ExitResult::NoExitMethod => {
-            Err(PyException::new(
-                "AttributeError".to_string(),
-                "Object does not support context manager protocol (__exit__ missing)".to_string(),
-            ))
-        }
+        ExitResult::NoExitMethod => Err(PyException::new(
+            "AttributeError".to_string(),
+            "Object does not support context manager protocol (__exit__ missing)".to_string(),
+        )),
         ExitResult::Exception(exit_exc) => {
             // __exit__ raised an exception - this takes precedence
             Err(exit_exc)
@@ -272,7 +272,7 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let cm = ContextManager::new(instance);
-        
+
         assert!(!cm.is_entered());
         assert!(!cm.is_exited());
     }
@@ -282,7 +282,7 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let mut cm = ContextManager::new(instance);
-        
+
         let result = cm.enter();
         match result {
             EnterResult::Success(_) => {
@@ -298,10 +298,10 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let mut cm = ContextManager::new(instance);
-        
+
         // Enter first
         let _ = cm.enter();
-        
+
         // Then exit
         let result = cm.exit(None, None, None);
         match result {
@@ -318,13 +318,13 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let mut cm = ContextManager::new(instance);
-        
+
         let _ = cm.enter();
-        
+
         // First exit
         let result1 = cm.exit(None, None, None);
         assert!(matches!(result1, ExitResult::Success(_)));
-        
+
         // Second exit should be a no-op
         let result2 = cm.exit(None, None, None);
         assert!(matches!(result2, ExitResult::Success(_)));
@@ -335,11 +335,11 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let mut cm = ContextManager::new(instance);
-        
+
         let _ = cm.enter();
         assert!(cm.is_entered());
         assert!(!cm.is_exited());
-        
+
         // Drop should call exit
         drop(cm);
         // Can't test the state after drop, but the Drop impl should have run
@@ -350,7 +350,7 @@ mod tests {
         let class = Arc::new(PyType::new("NoEnterClass"));
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let mut cm = ContextManager::new(instance);
-        
+
         let result = cm.enter();
         assert!(matches!(result, EnterResult::NoEnterMethod));
     }
@@ -360,11 +360,9 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let cm = ContextManager::new(instance);
-        
-        let result = with_context(cm, |_value| {
-            Ok(42)
-        });
-        
+
+        let result = with_context(cm, |_value| Ok(42));
+
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 42);
     }
@@ -374,11 +372,11 @@ mod tests {
         let class = create_context_manager_class();
         let instance = PyValue::Instance(Arc::new(PyInstance::new(class)));
         let cm = ContextManager::new(instance);
-        
+
         let result: Result<i32, PyException> = with_context(cm, |_value| {
             Err(PyException::new("TestError".to_string(), "Test exception".to_string()))
         });
-        
+
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert_eq!(err.exc_type, "TestError");

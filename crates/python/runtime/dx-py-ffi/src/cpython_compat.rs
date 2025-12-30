@@ -232,6 +232,10 @@ impl Py_buffer {
     }
 
     /// Get buffer as a slice (unsafe - caller must ensure validity)
+    ///
+    /// # Safety
+    /// Caller must ensure the buffer is valid and properly aligned for type T.
+    /// The buffer must remain valid for the lifetime of the returned slice.
     pub unsafe fn as_slice<T>(&self) -> Option<&[T]> {
         if self.buf.is_null() || self.len <= 0 {
             return None;
@@ -241,6 +245,11 @@ impl Py_buffer {
     }
 
     /// Get buffer as a mutable slice (unsafe - caller must ensure validity)
+    ///
+    /// # Safety
+    /// Caller must ensure the buffer is valid, properly aligned for type T,
+    /// and not read-only. The buffer must remain valid for the lifetime of
+    /// the returned slice.
     pub unsafe fn as_mut_slice<T>(&mut self) -> Option<&mut [T]> {
         if self.buf.is_null() || self.len <= 0 || self.readonly != 0 {
             return None;
@@ -431,6 +440,9 @@ impl Drop for AllowThreads {
 // =============================================================================
 
 /// Increment reference count
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn Py_IncRef(obj: *mut PyObject) {
     if !obj.is_null() {
@@ -439,6 +451,9 @@ pub unsafe extern "C" fn Py_IncRef(obj: *mut PyObject) {
 }
 
 /// Decrement reference count
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject with refcnt > 0.
 #[no_mangle]
 pub unsafe extern "C" fn Py_DecRef(obj: *mut PyObject) {
     if !obj.is_null() {
@@ -454,6 +469,9 @@ pub unsafe extern "C" fn Py_DecRef(obj: *mut PyObject) {
 }
 
 /// Get reference count
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn Py_REFCNT(obj: *const PyObject) -> isize {
     if obj.is_null() {
@@ -464,6 +482,9 @@ pub unsafe extern "C" fn Py_REFCNT(obj: *const PyObject) -> isize {
 }
 
 /// Get type object
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn Py_TYPE(obj: *const PyObject) -> *mut PyTypeObject {
     if obj.is_null() {
@@ -474,6 +495,10 @@ pub unsafe extern "C" fn Py_TYPE(obj: *const PyObject) -> *mut PyTypeObject {
 }
 
 /// Get attribute by name (string)
+///
+/// # Safety
+/// All pointers must be null or point to valid objects. The name must be a
+/// valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_GetAttrString(
     obj: *mut PyObject,
@@ -498,6 +523,10 @@ pub unsafe extern "C" fn PyObject_GetAttrString(
 }
 
 /// Set attribute by name (string)
+///
+/// # Safety
+/// All pointers must be null or point to valid objects. The name must be a
+/// valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_SetAttrString(
     obj: *mut PyObject,
@@ -522,6 +551,10 @@ pub unsafe extern "C" fn PyObject_SetAttrString(
 }
 
 /// Check if object has attribute
+///
+/// # Safety
+/// All pointers must be null or point to valid objects. The name must be a
+/// valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_HasAttrString(obj: *mut PyObject, name: *const c_char) -> c_int {
     let attr = PyObject_GetAttrString(obj, name);
@@ -534,6 +567,9 @@ pub unsafe extern "C" fn PyObject_HasAttrString(obj: *mut PyObject, name: *const
 }
 
 /// Get attribute by PyObject name
+///
+/// # Safety
+/// All pointers must be null or point to valid PyObjects.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_GetAttr(
     obj: *mut PyObject,
@@ -556,6 +592,9 @@ pub unsafe extern "C" fn PyObject_GetAttr(
 }
 
 /// Set attribute by PyObject name
+///
+/// # Safety
+/// All pointers must be null or point to valid PyObjects.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_SetAttr(
     obj: *mut PyObject,
@@ -579,6 +618,9 @@ pub unsafe extern "C" fn PyObject_SetAttr(
 }
 
 /// Call object with args and kwargs
+///
+/// # Safety
+/// All pointers must be null or point to valid PyObjects.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_Call(
     callable: *mut PyObject,
@@ -602,6 +644,9 @@ pub unsafe extern "C" fn PyObject_Call(
 }
 
 /// Get string representation
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_Repr(obj: *mut PyObject) -> *mut PyObject {
     if obj.is_null() {
@@ -621,6 +666,9 @@ pub unsafe extern "C" fn PyObject_Repr(obj: *mut PyObject) -> *mut PyObject {
 }
 
 /// Get string representation (str)
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_Str(obj: *mut PyObject) -> *mut PyObject {
     if obj.is_null() {
@@ -641,6 +689,9 @@ pub unsafe extern "C" fn PyObject_Str(obj: *mut PyObject) -> *mut PyObject {
 }
 
 /// Get hash value
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_Hash(obj: *mut PyObject) -> isize {
     if obj.is_null() {
@@ -661,6 +712,9 @@ pub unsafe extern "C" fn PyObject_Hash(obj: *mut PyObject) -> isize {
 }
 
 /// Check if object is true
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_IsTrue(obj: *mut PyObject) -> c_int {
     if obj.is_null() {
@@ -672,6 +726,9 @@ pub unsafe extern "C" fn PyObject_IsTrue(obj: *mut PyObject) -> c_int {
 }
 
 /// Rich comparison
+///
+/// # Safety
+/// All pointers must be null or point to valid PyObjects.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_RichCompare(
     obj1: *mut PyObject,
@@ -711,6 +768,10 @@ pub mod compare_ops {
 // =============================================================================
 
 /// Get buffer from object
+///
+/// # Safety
+/// All pointers must be null or point to valid objects. The view pointer
+/// must point to a valid Py_buffer struct that can be written to.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_GetBuffer(
     obj: *mut PyObject,
@@ -745,6 +806,10 @@ pub unsafe extern "C" fn PyObject_GetBuffer(
 }
 
 /// Release buffer
+///
+/// # Safety
+/// The pointer must be null or point to a valid Py_buffer that was
+/// previously obtained via PyObject_GetBuffer.
 #[no_mangle]
 pub unsafe extern "C" fn PyBuffer_Release(view: *mut Py_buffer) {
     if view.is_null() {
@@ -771,6 +836,9 @@ pub unsafe extern "C" fn PyBuffer_Release(view: *mut Py_buffer) {
 }
 
 /// Check if object supports buffer protocol
+///
+/// # Safety
+/// The pointer must be null or point to a valid PyObject.
 #[no_mangle]
 pub unsafe extern "C" fn PyObject_CheckBuffer(obj: *mut PyObject) -> c_int {
     if obj.is_null() {
@@ -795,6 +863,9 @@ pub unsafe extern "C" fn PyObject_CheckBuffer(obj: *mut PyObject) -> c_int {
 }
 
 /// Check if buffer is contiguous
+///
+/// # Safety
+/// The pointer must be null or point to a valid Py_buffer.
 #[no_mangle]
 pub unsafe extern "C" fn PyBuffer_IsContiguous(view: *const Py_buffer, order: c_char) -> c_int {
     if view.is_null() {
@@ -862,7 +933,9 @@ pub unsafe extern "C" fn PyBuffer_IsContiguous(view: *const Py_buffer, order: c_
 pub extern "C" fn PyGILState_Ensure() -> PyGILState_STATE {
     let state = GilState::ensure();
     let prev = state.prev_state();
-    std::mem::forget(state); // Don't release on drop
+    // Note: GilState doesn't implement Drop, so we just let it go out of scope
+    // without releasing. The caller is responsible for calling PyGILState_Release.
+    let _ = state;
     prev
 }
 

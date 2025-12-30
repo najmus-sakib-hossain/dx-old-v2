@@ -143,7 +143,8 @@ impl OptimizationPipeline {
 
                         // Class-related instructions that define locals
                         TypedInstruction::CreateClass { dest, .. }
-                        | TypedInstruction::GetPrototype { dest, .. } => used_locals.contains(dest),
+                        | TypedInstruction::GetPrototype { dest, .. }
+                        | TypedInstruction::DynamicImport { dest, .. } => used_locals.contains(dest),
                     }
                 });
             }

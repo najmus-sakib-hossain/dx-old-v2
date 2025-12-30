@@ -79,47 +79,28 @@ impl DataclassInfo {
     /// Generate __repr__ bytecode
     pub fn generate_repr(&self) -> Vec<u8> {
         // Simplified: return f"{ClassName}(field1={self.field1}, ...)"
-        let mut bytecode = Vec::new();
-
         // BUILD_STRING with format
         // For simplicity, just return a placeholder
-
-        // LOAD_CONST format_string
-        bytecode.push(0x14);
-        bytecode.push(0x00);
-
-        // RETURN_VALUE
-        bytecode.push(0x56);
-
-        bytecode
+        vec![
+            // LOAD_CONST format_string
+            0x14, 0x00, // RETURN_VALUE
+            0x56,
+        ]
     }
 
     /// Generate __eq__ bytecode
     pub fn generate_eq(&self) -> Vec<u8> {
-        let mut bytecode = Vec::new();
-
         // Check type first
-        // LOAD_FAST self
-        bytecode.push(0x00);
-        bytecode.push(0x00);
-        bytecode.push(0x00);
-
-        // LOAD_GLOBAL type
-        bytecode.push(0x03);
-        bytecode.push(0x00);
-        bytecode.push(0x00);
-
-        // For each field, compare self.field == other.field
-        // Simplified: just return True for now
-
-        // LOAD_CONST True
-        bytecode.push(0x14);
-        bytecode.push(0x01);
-
-        // RETURN_VALUE
-        bytecode.push(0x56);
-
-        bytecode
+        vec![
+            // LOAD_FAST self
+            0x00, 0x00, 0x00, // LOAD_GLOBAL type
+            0x03, 0x00, 0x00,
+            // For each field, compare self.field == other.field
+            // Simplified: just return True for now
+            // LOAD_CONST True
+            0x14, 0x01, // RETURN_VALUE
+            0x56,
+        ]
     }
 
     /// Generate __hash__ bytecode

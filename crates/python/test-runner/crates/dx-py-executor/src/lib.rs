@@ -226,6 +226,7 @@ impl WorkStealingExecutor {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn worker_loop(
     id: usize,
     local: Worker<TestCase>,

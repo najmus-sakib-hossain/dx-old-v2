@@ -4,20 +4,22 @@
 //! Property 9: Stdlib Function Equivalence
 //! Validates: Requirements 4.3, 4.4, 4.13
 
+#![allow(clippy::cloned_ref_to_slice_refs)]
+#![allow(clippy::manual_range_contains)]
+
 use proptest::prelude::*;
 use std::sync::Arc;
 
 // Import the stdlib module
 use dx_py_core::pylist::PyValue;
-use dx_py_core::stdlib::{os_builtins, os_path_builtins, os_module, os_path_module};
+use dx_py_core::stdlib::{os_builtins, os_module, os_path_builtins, os_path_module};
 
 // ===== os.path property tests =====
 
 /// Generate valid path components (no path separators, null bytes, or special dirs)
 fn arb_path_component() -> impl Strategy<Value = String> {
-    "[a-zA-Z0-9_-]{1,20}".prop_filter("no empty or special", |s| {
-        !s.is_empty() && s != "." && s != ".."
-    })
+    "[a-zA-Z0-9_-]{1,20}"
+        .prop_filter("no empty or special", |s| !s.is_empty() && s != "." && s != "..")
 }
 
 /// Generate a list of path components
@@ -41,12 +43,12 @@ proptest! {
         let args: Vec<PyValue> = components.iter()
             .map(|s| PyValue::Str(Arc::from(s.clone())))
             .collect();
-        
+
         let joined = join.call(&args).unwrap();
-        
+
         // Get basename
         let basename_result = basename_fn.call(&[joined.clone()]).unwrap();
-        
+
         // The basename should be the last component
         if let PyValue::Str(basename) = basename_result {
             prop_assert_eq!(basename.as_ref(), components.last().unwrap().as_str());
@@ -67,19 +69,19 @@ proptest! {
         let args: Vec<PyValue> = components.iter()
             .map(|s| PyValue::Str(Arc::from(s.clone())))
             .collect();
-        
+
         let joined = join.call(&args).unwrap();
-        
+
         // Split the path
         let split_result = split.call(&[joined.clone()]).unwrap();
-        
+
         if let PyValue::Tuple(t) = split_result {
             let parts = t.to_vec();
             prop_assert_eq!(parts.len(), 2);
-            
+
             // Join the split parts back together
             let rejoined = join.call(&parts).unwrap();
-            
+
             // Should be equivalent to original
             if let (PyValue::Str(orig), PyValue::Str(new)) = (&joined, &rejoined) {
                 prop_assert_eq!(orig.as_ref(), new.as_ref());
@@ -101,11 +103,11 @@ proptest! {
 
         let filename = format!("{}.{}", name, ext);
         let result = splitext.call(&[PyValue::Str(Arc::from(filename.clone()))]).unwrap();
-        
+
         if let PyValue::Tuple(t) = result {
             let parts = t.to_vec();
             prop_assert_eq!(parts.len(), 2);
-            
+
             if let (PyValue::Str(root), PyValue::Str(extension)) = (&parts[0], &parts[1]) {
                 // Joining root + extension should give back the original
                 let reconstructed = format!("{}{}", root, extension);
@@ -133,16 +135,16 @@ proptest! {
         let args: Vec<PyValue> = components.iter()
             .map(|s| PyValue::Str(Arc::from(s.clone())))
             .collect();
-        
+
         let joined = join.call(&args).unwrap();
-        
+
         // Get dirname and basename
         let dir_result = dirname.call(&[joined.clone()]).unwrap();
         let base_result = basename_fn.call(&[joined.clone()]).unwrap();
-        
+
         // Join them back
         let reconstructed = join.call(&[dir_result, base_result]).unwrap();
-        
+
         // Should be equivalent to original
         if let (PyValue::Str(orig), PyValue::Str(new)) = (&joined, &reconstructed) {
             prop_assert_eq!(orig.as_ref(), new.as_ref());
@@ -155,7 +157,7 @@ proptest! {
     #[test]
     fn prop_os_path_exists_returns_bool(path in "[a-zA-Z0-9_./\\\\-]{1,50}") {
         let exists = os_path_builtins().into_iter().find(|f| f.name == "exists").unwrap();
-        
+
         let result = exists.call(&[PyValue::Str(Arc::from(path))]).unwrap();
         prop_assert!(matches!(result, PyValue::Bool(_)));
     }
@@ -168,19 +170,19 @@ proptest! {
         let exists = os_path_builtins().into_iter().find(|f| f.name == "exists").unwrap();
         let isfile = os_path_builtins().into_iter().find(|f| f.name == "isfile").unwrap();
         let isdir = os_path_builtins().into_iter().find(|f| f.name == "isdir").unwrap();
-        
+
         let path_val = PyValue::Str(Arc::from(path));
-        
+
         let exists_result = exists.call(&[path_val.clone()]).unwrap();
         let isfile_result = isfile.call(&[path_val.clone()]).unwrap();
         let isdir_result = isdir.call(&[path_val]).unwrap();
-        
-        if let (PyValue::Bool(e), PyValue::Bool(f), PyValue::Bool(d)) = 
+
+        if let (PyValue::Bool(e), PyValue::Bool(f), PyValue::Bool(d)) =
             (exists_result, isfile_result, isdir_result) {
             // If path exists, it should be either file or directory (or neither for special files)
             // But it cannot be both file AND directory
             prop_assert!(!(f && d), "Path cannot be both file and directory");
-            
+
             // If it's a file or directory, it must exist
             if f || d {
                 prop_assert!(e, "File or directory must exist");
@@ -200,9 +202,9 @@ proptest! {
         let args: Vec<PyValue> = components.iter()
             .map(|s| PyValue::Str(Arc::from(s.clone())))
             .collect();
-        
+
         let joined = join.call(&args).unwrap();
-        
+
         // Relative path should not be absolute
         let result = isabs.call(&[joined]).unwrap();
         if let PyValue::Bool(is_absolute) = result {
@@ -225,12 +227,12 @@ proptest! {
         default in "[a-zA-Z0-9]{1,20}"
     ) {
         let getenv = os_builtins().into_iter().find(|f| f.name == "getenv").unwrap();
-        
+
         let result = getenv.call(&[
             PyValue::Str(Arc::from(var_name)),
             PyValue::Str(Arc::from(default.clone())),
         ]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             prop_assert_eq!(s.as_ref(), default.as_str());
         } else {
@@ -248,23 +250,23 @@ proptest! {
     ) {
         let putenv = os_builtins().into_iter().find(|f| f.name == "putenv").unwrap();
         let getenv = os_builtins().into_iter().find(|f| f.name == "getenv").unwrap();
-        
+
         // Use a unique variable name to avoid conflicts
         let var_name = format!("DX_PY_TEST_{}", var_suffix);
-        
+
         // Set the variable
         putenv.call(&[
             PyValue::Str(Arc::from(var_name.clone())),
             PyValue::Str(Arc::from(value.clone())),
         ]).unwrap();
-        
+
         // Get it back
         let result = getenv.call(&[PyValue::Str(Arc::from(var_name.clone()))]).unwrap();
-        
+
         // Clean up
         let unsetenv = os_builtins().into_iter().find(|f| f.name == "unsetenv").unwrap();
         unsetenv.call(&[PyValue::Str(Arc::from(var_name))]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             prop_assert_eq!(s.as_ref(), value.as_str());
         } else {
@@ -278,9 +280,9 @@ proptest! {
     #[test]
     fn prop_os_getcwd_nonempty(_dummy in 0..10i32) {
         let getcwd = os_builtins().into_iter().find(|f| f.name == "getcwd").unwrap();
-        
+
         let result = getcwd.call(&[]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             prop_assert!(!s.is_empty(), "getcwd should return non-empty string");
         } else {
@@ -294,9 +296,9 @@ proptest! {
     #[test]
     fn prop_os_getpid_positive(_dummy in 0..10i32) {
         let getpid = os_builtins().into_iter().find(|f| f.name == "getpid").unwrap();
-        
+
         let result = getpid.call(&[]).unwrap();
-        
+
         if let PyValue::Int(pid) = result {
             prop_assert!(pid > 0, "getpid should return positive integer");
         } else {
@@ -310,9 +312,9 @@ proptest! {
     #[test]
     fn prop_os_cpu_count_positive(_dummy in 0..10i32) {
         let cpu_count = os_builtins().into_iter().find(|f| f.name == "cpu_count").unwrap();
-        
+
         let result = cpu_count.call(&[]).unwrap();
-        
+
         if let PyValue::Int(count) = result {
             prop_assert!(count >= 1, "cpu_count should return at least 1");
         } else {
@@ -326,12 +328,12 @@ proptest! {
     #[test]
     fn prop_os_urandom_length(n in 0..100usize) {
         let urandom = os_builtins().into_iter().find(|f| f.name == "urandom").unwrap();
-        
+
         let result = urandom.call(&[PyValue::Int(n as i64)]).unwrap();
-        
+
         if let PyValue::List(bytes) = result {
             prop_assert_eq!(bytes.len(), n, "urandom should return exactly n bytes");
-            
+
             // All values should be in range 0-255
             for byte in bytes.to_vec() {
                 if let PyValue::Int(b) = byte {
@@ -349,10 +351,10 @@ proptest! {
 #[test]
 fn test_os_module_has_required_attributes() {
     let os = os_module();
-    
+
     // Check required attributes exist
     use dx_py_core::pydict::PyKey;
-    
+
     assert!(os.contains(&PyKey::Str(Arc::from("name"))));
     assert!(os.contains(&PyKey::Str(Arc::from("sep"))));
     assert!(os.contains(&PyKey::Str(Arc::from("pathsep"))));
@@ -365,18 +367,17 @@ fn test_os_module_has_required_attributes() {
 #[test]
 fn test_os_path_module_has_required_attributes() {
     let os_path = os_path_module();
-    
+
     use dx_py_core::pydict::PyKey;
-    
+
     assert!(os_path.contains(&PyKey::Str(Arc::from("sep"))));
 }
-
 
 // ===== iteration builtins property tests (Task 7.3) =====
 
 use dx_py_core::builtins::{
-    builtin_enumerate, builtin_zip, builtin_sorted, builtin_reversed, 
-    builtin_iter, builtin_next, builtin_all, builtin_any
+    builtin_all, builtin_any, builtin_enumerate, builtin_iter, builtin_next, builtin_reversed,
+    builtin_sorted, builtin_zip,
 };
 
 /// Generate arbitrary lists of integers for iteration tests
@@ -403,26 +404,26 @@ proptest! {
     #[test]
     fn prop_enumerate_produces_indexed_pairs(items in arb_string_list()) {
         let enumerate_fn = builtin_enumerate();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let result = enumerate_fn.call(&[item_list]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), items.len());
-            
+
             for (i, pair) in l.to_vec().into_iter().enumerate() {
                 if let PyValue::Tuple(t) = pair {
                     let tuple_items = t.to_vec();
                     prop_assert_eq!(tuple_items.len(), 2);
-                    
+
                     // Check index
                     if let PyValue::Int(idx) = &tuple_items[0] {
                         prop_assert_eq!(*idx, i as i64);
                     }
-                    
+
                     // Check value
                     if let PyValue::Str(s) = &tuple_items[1] {
                         prop_assert_eq!(s.as_ref(), items[i].as_str());
@@ -441,13 +442,13 @@ proptest! {
         start in -10..10i64
     ) {
         let enumerate_fn = builtin_enumerate();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let result = enumerate_fn.call(&[item_list, PyValue::Int(start)]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             for (i, pair) in l.to_vec().into_iter().enumerate() {
                 if let PyValue::Tuple(t) = pair {
@@ -469,25 +470,25 @@ proptest! {
         list2 in arb_string_list()
     ) {
         let zip_fn = builtin_zip();
-        
+
         let l1 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list1.iter().map(|i| PyValue::Int(*i)).collect()
         )));
         let l2 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list2.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let result = zip_fn.call(&[l1, l2]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             let expected_len = list1.len().min(list2.len());
             prop_assert_eq!(l.len(), expected_len);
-            
+
             for (i, pair) in l.to_vec().into_iter().enumerate() {
                 if let PyValue::Tuple(t) = pair {
                     let tuple_items = t.to_vec();
                     prop_assert_eq!(tuple_items.len(), 2);
-                    
+
                     if let PyValue::Int(val1) = &tuple_items[0] {
                         prop_assert_eq!(*val1, list1[i]);
                     }
@@ -505,14 +506,14 @@ proptest! {
     #[test]
     fn prop_zip_with_empty(items in arb_int_list()) {
         let zip_fn = builtin_zip();
-        
+
         let non_empty = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
         let empty = PyValue::List(Arc::new(dx_py_core::PyList::new()));
-        
+
         let result = zip_fn.call(&[non_empty, empty]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), 0);
         }
@@ -524,37 +525,37 @@ proptest! {
     #[test]
     fn prop_sorted_preserves_elements(items in arb_int_list()) {
         let sorted_fn = builtin_sorted();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = sorted_fn.call(&[item_list]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), items.len());
-            
+
             let sorted_items: Vec<i64> = l.to_vec().into_iter()
                 .filter_map(|v| if let PyValue::Int(i) = v { Some(i) } else { None })
                 .collect();
-            
+
             // Should be sorted
             for i in 1..sorted_items.len() {
-                prop_assert!(sorted_items[i-1] <= sorted_items[i], 
+                prop_assert!(sorted_items[i-1] <= sorted_items[i],
                     "Items should be sorted: {} <= {}", sorted_items[i-1], sorted_items[i]);
             }
-            
+
             // Should contain same elements (count each)
             let mut original_counts = std::collections::HashMap::new();
             for item in &items {
                 *original_counts.entry(*item).or_insert(0) += 1;
             }
-            
+
             let mut sorted_counts = std::collections::HashMap::new();
             for item in &sorted_items {
                 *sorted_counts.entry(*item).or_insert(0) += 1;
             }
-            
+
             prop_assert_eq!(original_counts, sorted_counts);
         }
     }
@@ -565,20 +566,20 @@ proptest! {
     #[test]
     fn prop_reversed_reverses_order(items in arb_string_list()) {
         let reversed_fn = builtin_reversed();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let result = reversed_fn.call(&[item_list]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), items.len());
-            
+
             let reversed_items: Vec<String> = l.to_vec().into_iter()
                 .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
                 .collect();
-            
+
             // Should be in reverse order
             for (i, item) in reversed_items.iter().enumerate() {
                 let original_index = items.len() - 1 - i;
@@ -593,20 +594,20 @@ proptest! {
     #[test]
     fn prop_reversed_twice_is_identity(items in arb_int_list()) {
         let reversed_fn = builtin_reversed();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let reversed_once = reversed_fn.call(&[item_list.clone()]).unwrap();
         let reversed_twice = reversed_fn.call(&[reversed_once]).unwrap();
-        
+
         if let (PyValue::List(original), PyValue::List(final_result)) = (&item_list, &reversed_twice) {
             prop_assert_eq!(original.len(), final_result.len());
-            
+
             let orig_items = original.to_vec();
             let final_items = final_result.to_vec();
-            
+
             for (orig, final_val) in orig_items.iter().zip(final_items.iter()) {
                 if let (PyValue::Int(o), PyValue::Int(f)) = (orig, final_val) {
                     prop_assert_eq!(*o, *f);
@@ -621,20 +622,20 @@ proptest! {
     #[test]
     fn prop_iter_preserves_content(items in arb_string_list()) {
         let iter_fn = builtin_iter();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let result = iter_fn.call(&[item_list.clone()]).unwrap();
-        
+
         // iter returns a list representation for now
         if let (PyValue::List(original), PyValue::List(iterable)) = (&item_list, &result) {
             prop_assert_eq!(original.len(), iterable.len());
-            
+
             let orig_items = original.to_vec();
             let iter_items = iterable.to_vec();
-            
+
             for (orig, iter_val) in orig_items.iter().zip(iter_items.iter()) {
                 if let (PyValue::Str(o), PyValue::Str(i)) = (orig, iter_val) {
                     prop_assert_eq!(o.as_ref(), i.as_ref());
@@ -649,13 +650,13 @@ proptest! {
     #[test]
     fn prop_all_checks_all_elements(bools in arb_bool_list()) {
         let all_fn = builtin_all();
-        
+
         let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             bools.iter().map(|b| PyValue::Bool(*b)).collect()
         )));
-        
+
         let result = all_fn.call(&[bool_list]).unwrap();
-        
+
         if let PyValue::Bool(all_result) = result {
             let expected = bools.iter().all(|&b| b);
             prop_assert_eq!(all_result, expected);
@@ -668,10 +669,10 @@ proptest! {
     #[test]
     fn prop_all_empty_is_true(_dummy in 0..10i32) {
         let all_fn = builtin_all();
-        
+
         let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
         let result = all_fn.call(&[empty_list]).unwrap();
-        
+
         prop_assert!(matches!(result, PyValue::Bool(true)));
     }
 
@@ -681,13 +682,13 @@ proptest! {
     #[test]
     fn prop_any_checks_any_element(bools in arb_bool_list()) {
         let any_fn = builtin_any();
-        
+
         let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             bools.iter().map(|b| PyValue::Bool(*b)).collect()
         )));
-        
+
         let result = any_fn.call(&[bool_list]).unwrap();
-        
+
         if let PyValue::Bool(any_result) = result {
             let expected = bools.iter().any(|&b| b);
             prop_assert_eq!(any_result, expected);
@@ -700,10 +701,10 @@ proptest! {
     #[test]
     fn prop_any_empty_is_false(_dummy in 0..10i32) {
         let any_fn = builtin_any();
-        
+
         let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
         let result = any_fn.call(&[empty_list]).unwrap();
-        
+
         prop_assert!(matches!(result, PyValue::Bool(false)));
     }
 
@@ -715,23 +716,23 @@ proptest! {
         if bools.is_empty() {
             return Ok(()); // Skip empty case as it's handled separately
         }
-        
+
         let all_fn = builtin_all();
         let any_fn = builtin_any();
-        
+
         let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             bools.iter().map(|b| PyValue::Bool(*b)).collect()
         )));
-        
+
         let all_result = all_fn.call(&[bool_list.clone()]).unwrap();
         let any_result = any_fn.call(&[bool_list]).unwrap();
-        
+
         if let (PyValue::Bool(all_val), PyValue::Bool(any_val)) = (all_result, any_result) {
             // If all are true, any must be true
             if all_val {
                 prop_assert!(any_val, "If all() is true, any() must be true");
             }
-            
+
             // If any is false, all must be false
             if !any_val {
                 prop_assert!(!all_val, "If any() is false, all() must be false");
@@ -745,13 +746,13 @@ proptest! {
     #[test]
     fn prop_next_returns_first(items in prop::collection::vec(any::<i64>(), 1..20)) {
         let next_fn = builtin_next();
-        
+
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = next_fn.call(&[item_list]).unwrap();
-        
+
         if let PyValue::Int(first) = result {
             prop_assert_eq!(first, items[0]);
         }
@@ -763,10 +764,10 @@ proptest! {
     #[test]
     fn prop_next_default_on_empty(default in any::<i64>()) {
         let next_fn = builtin_next();
-        
+
         let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
         let result = next_fn.call(&[empty_list, PyValue::Int(default)]).unwrap();
-        
+
         if let PyValue::Int(val) = result {
             prop_assert_eq!(val, default);
         }
@@ -775,15 +776,12 @@ proptest! {
 
 // ===== collections module property tests (Task 7.11) =====
 
-use dx_py_core::stdlib::{collections_builtins, collections_module};
 use dx_py_core::pydict::PyKey;
+use dx_py_core::stdlib::{collections_builtins, collections_module};
 
 /// Generate arbitrary key-value pairs for dict-like collections
 fn arb_key_value_pairs() -> impl Strategy<Value = Vec<(String, i64)>> {
-    prop::collection::vec(
-        ("[a-z]{1,10}".prop_map(|s| s), any::<i64>()),
-        0..10
-    )
+    prop::collection::vec(("[a-z]{1,10}".prop_map(|s| s), any::<i64>()), 0..10)
 }
 
 /// Generate arbitrary items for counting
@@ -801,16 +799,16 @@ proptest! {
     fn prop_ordereddict_preserves_order(pairs in arb_key_value_pairs()) {
         let ordered_dict_fn = collections_builtins().into_iter()
             .find(|f| f.name == "OrderedDict").unwrap();
-        
+
         // Create OrderedDict
         let od = ordered_dict_fn.call(&[]).unwrap();
-        
+
         // Build expected final values (last value for each key wins)
         let mut expected: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
         for (key, value) in &pairs {
             expected.insert(key.clone(), *value);
         }
-        
+
         if let PyValue::Dict(d) = &od {
             // Insert items in order
             if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
@@ -818,7 +816,7 @@ proptest! {
                     data.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(*value));
                 }
             }
-            
+
             // Verify data was stored with correct final values
             if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
                 for (key, expected_value) in &expected {
@@ -838,14 +836,14 @@ proptest! {
     fn prop_counter_counts_correctly(items in arb_countable_items()) {
         let counter_fn = collections_builtins().into_iter()
             .find(|f| f.name == "Counter").unwrap();
-        
+
         // Create Counter from list
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let counter = counter_fn.call(&[item_list]).unwrap();
-        
+
         if let PyValue::Dict(d) = counter {
             if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
                 // Verify counts match expected
@@ -853,7 +851,7 @@ proptest! {
                 for item in &items {
                     *expected_counts.entry(item.clone()).or_insert(0) += 1;
                 }
-                
+
                 for (key, expected_count) in expected_counts {
                     let actual = data.get(&PyKey::Str(Arc::from(key.clone())), PyValue::Int(0));
                     if let PyValue::Int(count) = actual {
@@ -872,25 +870,25 @@ proptest! {
         if items.is_empty() {
             return Ok(());
         }
-        
+
         let counter_fn = collections_builtins().into_iter()
             .find(|f| f.name == "Counter").unwrap();
         let most_common_fn = collections_builtins().into_iter()
             .find(|f| f.name == "Counter_most_common").unwrap();
-        
+
         // Create Counter from list
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let counter = counter_fn.call(&[item_list]).unwrap();
-        
+
         // Get most_common
         let result = most_common_fn.call(&[counter]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             let pairs = l.to_vec();
-            
+
             // Verify sorted by count descending
             let mut prev_count = i64::MAX;
             for pair in pairs {
@@ -915,19 +913,19 @@ proptest! {
     ) {
         let deque_fn = collections_builtins().into_iter()
             .find(|f| f.name == "deque").unwrap();
-        
+
         // Create deque with maxlen
         let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let deque = deque_fn.call(&[item_list, PyValue::Int(maxlen as i64)]).unwrap();
-        
+
         if let PyValue::Dict(d) = deque {
             if let PyValue::List(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
                 // Length should not exceed maxlen
                 prop_assert!(data.len() <= maxlen, "deque length {} exceeds maxlen {}", data.len(), maxlen);
-                
+
                 // If items > maxlen, should have last maxlen items
                 if items.len() > maxlen {
                     let expected: Vec<i64> = items[items.len() - maxlen..].to_vec();
@@ -951,16 +949,16 @@ proptest! {
             .find(|f| f.name == "deque_append").unwrap();
         let pop_fn = collections_builtins().into_iter()
             .find(|f| f.name == "deque_pop").unwrap();
-        
+
         // Create empty deque
         let deque = deque_fn.call(&[]).unwrap();
-        
+
         // Append value
         append_fn.call(&[deque.clone(), PyValue::Int(value)]).unwrap();
-        
+
         // Pop should return the same value
         let popped = pop_fn.call(&[deque]).unwrap();
-        
+
         if let PyValue::Int(v) = popped {
             prop_assert_eq!(v, value);
         } else {
@@ -979,16 +977,16 @@ proptest! {
             .find(|f| f.name == "deque_appendleft").unwrap();
         let popleft_fn = collections_builtins().into_iter()
             .find(|f| f.name == "deque_popleft").unwrap();
-        
+
         // Create empty deque
         let deque = deque_fn.call(&[]).unwrap();
-        
+
         // Appendleft value
         appendleft_fn.call(&[deque.clone(), PyValue::Int(value)]).unwrap();
-        
+
         // Popleft should return the same value
         let popped = popleft_fn.call(&[deque]).unwrap();
-        
+
         if let PyValue::Int(v) = popped {
             prop_assert_eq!(v, value);
         } else {
@@ -1007,15 +1005,15 @@ proptest! {
             .find(|f| f.name == "deque_append").unwrap();
         let popleft_fn = collections_builtins().into_iter()
             .find(|f| f.name == "deque_popleft").unwrap();
-        
+
         // Create empty deque
         let deque = deque_fn.call(&[]).unwrap();
-        
+
         // Append all values
         for value in &values {
             append_fn.call(&[deque.clone(), PyValue::Int(*value)]).unwrap();
         }
-        
+
         // Popleft should return values in FIFO order
         for expected in &values {
             let popped = popleft_fn.call(&[deque.clone()]).unwrap();
@@ -1035,30 +1033,30 @@ proptest! {
     ) {
         let namedtuple_fn = collections_builtins().into_iter()
             .find(|f| f.name == "namedtuple").unwrap();
-        
+
         // Create namedtuple type
         let field_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             fields.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
         )));
-        
+
         let nt_type = namedtuple_fn.call(&[
             PyValue::Str(Arc::from(typename.clone())),
             field_list,
         ]).unwrap();
-        
+
         if let PyValue::Dict(d) = nt_type {
             // Check typename
             let name = d.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
             if let PyValue::Str(s) = name {
                 prop_assert_eq!(s.as_ref(), typename.as_str());
             }
-            
+
             // Check fields
             let stored_fields = d.getitem(&PyKey::Str(Arc::from("_fields"))).unwrap();
             if let PyValue::Tuple(t) = stored_fields {
                 let field_vec = t.to_vec();
                 prop_assert_eq!(field_vec.len(), fields.len());
-                
+
                 for (i, field) in fields.iter().enumerate() {
                     if let PyValue::Str(s) = &field_vec[i] {
                         prop_assert_eq!(s.as_ref(), field.as_str());
@@ -1079,20 +1077,20 @@ proptest! {
     ) {
         let chainmap_fn = collections_builtins().into_iter()
             .find(|f| f.name == "ChainMap").unwrap();
-        
+
         // Create two dicts with same key but different values
         let dict1 = dx_py_core::PyDict::new();
         dict1.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value1));
-        
+
         let dict2 = dx_py_core::PyDict::new();
         dict2.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value2));
-        
+
         // Create ChainMap with dict1 first
         let chainmap = chainmap_fn.call(&[
             PyValue::Dict(Arc::new(dict1)),
             PyValue::Dict(Arc::new(dict2)),
         ]).unwrap();
-        
+
         if let PyValue::Dict(d) = chainmap {
             let maps = d.getitem(&PyKey::Str(Arc::from("maps"))).unwrap();
             if let PyValue::List(l) = maps {
@@ -1120,19 +1118,19 @@ proptest! {
             .find(|f| f.name == "ChainMap").unwrap();
         let new_child_fn = collections_builtins().into_iter()
             .find(|f| f.name == "ChainMap_new_child").unwrap();
-        
+
         // Create initial ChainMap
         let chainmap = chainmap_fn.call(&[]).unwrap();
-        
+
         // Create new child with a value
         let child_dict = dx_py_core::PyDict::new();
         child_dict.setitem(PyKey::Str(Arc::from(key.clone())), PyValue::Int(value));
-        
+
         let new_chainmap = new_child_fn.call(&[
             chainmap,
             PyValue::Dict(Arc::new(child_dict)),
         ]).unwrap();
-        
+
         if let PyValue::Dict(d) = new_chainmap {
             let maps = d.getitem(&PyKey::Str(Arc::from("maps"))).unwrap();
             if let PyValue::List(l) = maps {
@@ -1155,10 +1153,10 @@ proptest! {
     fn prop_defaultdict_has_factory(_dummy in 0..10i32) {
         let defaultdict_fn = collections_builtins().into_iter()
             .find(|f| f.name == "defaultdict").unwrap();
-        
+
         // Create defaultdict with list factory (represented as string for now)
         let dd = defaultdict_fn.call(&[PyValue::Str(Arc::from("list"))]).unwrap();
-        
+
         if let PyValue::Dict(d) = dd {
             let factory = d.getitem(&PyKey::Str(Arc::from("default_factory"))).unwrap();
             if let PyValue::Str(s) = factory {
@@ -1173,7 +1171,7 @@ proptest! {
 #[test]
 fn test_collections_module_exists() {
     let collections = collections_module();
-    
+
     let name = collections.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
     if let PyValue::Str(s) = name {
         assert_eq!(s.as_ref(), "collections");
@@ -1184,26 +1182,24 @@ fn test_collections_module_exists() {
 
 #[test]
 fn test_counter_empty() {
-    let counter_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "Counter").unwrap();
-    
+    let counter_fn = collections_builtins().into_iter().find(|f| f.name == "Counter").unwrap();
+
     let counter = counter_fn.call(&[]).unwrap();
     assert!(matches!(counter, PyValue::Dict(_)));
 }
 
 #[test]
 fn test_counter_from_string() {
-    let counter_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "Counter").unwrap();
-    
+    let counter_fn = collections_builtins().into_iter().find(|f| f.name == "Counter").unwrap();
+
     let counter = counter_fn.call(&[PyValue::Str(Arc::from("aabbc"))]).unwrap();
-    
+
     if let PyValue::Dict(d) = counter {
         if let PyValue::Dict(data) = d.getitem(&PyKey::Str(Arc::from("_data"))).unwrap() {
             let a_count = data.get(&PyKey::Str(Arc::from("a")), PyValue::Int(0));
             let b_count = data.get(&PyKey::Str(Arc::from("b")), PyValue::Int(0));
             let c_count = data.get(&PyKey::Str(Arc::from("c")), PyValue::Int(0));
-            
+
             assert!(matches!(a_count, PyValue::Int(2)));
             assert!(matches!(b_count, PyValue::Int(2)));
             assert!(matches!(c_count, PyValue::Int(1)));
@@ -1213,41 +1209,40 @@ fn test_counter_from_string() {
 
 #[test]
 fn test_deque_empty_pop_error() {
-    let deque_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "deque").unwrap();
-    let pop_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "deque_pop").unwrap();
-    
+    let deque_fn = collections_builtins().into_iter().find(|f| f.name == "deque").unwrap();
+    let pop_fn = collections_builtins().into_iter().find(|f| f.name == "deque_pop").unwrap();
+
     let deque = deque_fn.call(&[]).unwrap();
     let result = pop_fn.call(&[deque]);
-    
+
     assert!(result.is_err(), "pop from empty deque should error");
 }
 
 #[test]
 fn test_deque_empty_popleft_error() {
-    let deque_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "deque").unwrap();
-    let popleft_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "deque_popleft").unwrap();
-    
+    let deque_fn = collections_builtins().into_iter().find(|f| f.name == "deque").unwrap();
+    let popleft_fn =
+        collections_builtins().into_iter().find(|f| f.name == "deque_popleft").unwrap();
+
     let deque = deque_fn.call(&[]).unwrap();
     let result = popleft_fn.call(&[deque]);
-    
+
     assert!(result.is_err(), "popleft from empty deque should error");
 }
 
 #[test]
 fn test_namedtuple_from_string_fields() {
-    let namedtuple_fn = collections_builtins().into_iter()
-        .find(|f| f.name == "namedtuple").unwrap();
-    
+    let namedtuple_fn =
+        collections_builtins().into_iter().find(|f| f.name == "namedtuple").unwrap();
+
     // Create namedtuple with space-separated field names
-    let nt_type = namedtuple_fn.call(&[
-        PyValue::Str(Arc::from("Point")),
-        PyValue::Str(Arc::from("x y z")),
-    ]).unwrap();
-    
+    let nt_type = namedtuple_fn
+        .call(&[
+            PyValue::Str(Arc::from("Point")),
+            PyValue::Str(Arc::from("x y z")),
+        ])
+        .unwrap();
+
     if let PyValue::Dict(d) = nt_type {
         let fields = d.getitem(&PyKey::Str(Arc::from("_fields"))).unwrap();
         if let PyValue::Tuple(t) = fields {
@@ -1256,10 +1251,11 @@ fn test_namedtuple_from_string_fields() {
     }
 }
 
-
 // ===== functools module property tests (Task 8.3) =====
 
-use dx_py_core::stdlib::{functools_builtins, functools_module, itertools_builtins, itertools_module};
+use dx_py_core::stdlib::{
+    functools_builtins, functools_module, itertools_builtins, itertools_module,
+};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -1271,20 +1267,20 @@ proptest! {
     fn prop_partial_stores_args(args in prop::collection::vec(any::<i64>(), 0..5)) {
         let partial_fn = functools_builtins().into_iter()
             .find(|f| f.name == "partial").unwrap();
-        
+
         // Create partial with a "function" (represented as string) and args
         let mut call_args = vec![PyValue::Str(Arc::from("test_func"))];
         call_args.extend(args.iter().map(|i| PyValue::Int(*i)));
-        
+
         let partial = partial_fn.call(&call_args).unwrap();
-        
+
         if let PyValue::Dict(d) = partial {
             // Check func is stored
             let func = d.getitem(&PyKey::Str(Arc::from("func"))).unwrap();
             if let PyValue::Str(s) = func {
                 prop_assert_eq!(s.as_ref(), "test_func");
             }
-            
+
             // Check args are stored
             let stored_args = d.getitem(&PyKey::Str(Arc::from("args"))).unwrap();
             if let PyValue::Tuple(t) = stored_args {
@@ -1305,19 +1301,19 @@ proptest! {
     fn prop_reduce_sum_integers(values in prop::collection::vec(any::<i64>().prop_map(|x| x % 1000), 1..10)) {
         let reduce_fn = functools_builtins().into_iter()
             .find(|f| f.name == "reduce").unwrap();
-        
+
         let value_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             values.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         // reduce with add function (simplified - our reduce does addition by default)
         let result = reduce_fn.call(&[
             PyValue::Str(Arc::from("add")), // Placeholder for function
             value_list,
         ]).unwrap();
-        
+
         let expected_sum: i64 = values.iter().sum();
-        
+
         if let PyValue::Int(actual) = result {
             prop_assert_eq!(actual, expected_sum);
         }
@@ -1333,19 +1329,19 @@ proptest! {
     ) {
         let reduce_fn = functools_builtins().into_iter()
             .find(|f| f.name == "reduce").unwrap();
-        
+
         let value_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             values.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = reduce_fn.call(&[
             PyValue::Str(Arc::from("add")),
             value_list,
             PyValue::Int(initial),
         ]).unwrap();
-        
+
         let expected_sum: i64 = initial + values.iter().sum::<i64>();
-        
+
         if let PyValue::Int(actual) = result {
             prop_assert_eq!(actual, expected_sum);
         }
@@ -1358,9 +1354,9 @@ proptest! {
     fn prop_lru_cache_stores_maxsize(maxsize in 1..1000i64) {
         let lru_cache_fn = functools_builtins().into_iter()
             .find(|f| f.name == "lru_cache").unwrap();
-        
+
         let cache = lru_cache_fn.call(&[PyValue::Int(maxsize)]).unwrap();
-        
+
         if let PyValue::Dict(d) = cache {
             let stored_maxsize = d.getitem(&PyKey::Str(Arc::from("maxsize"))).unwrap();
             if let PyValue::Int(actual) = stored_maxsize {
@@ -1380,21 +1376,21 @@ proptest! {
             .find(|f| f.name == "lru_cache_clear").unwrap();
         let cache_info_fn = functools_builtins().into_iter()
             .find(|f| f.name == "lru_cache_info").unwrap();
-        
+
         // Create cache
         let cache = lru_cache_fn.call(&[PyValue::Int(100)]).unwrap();
-        
+
         // Clear it
         cache_clear_fn.call(&[cache.clone()]).unwrap();
-        
+
         // Check info
         let info = cache_info_fn.call(&[cache]).unwrap();
-        
+
         if let PyValue::Dict(d) = info {
             let hits = d.getitem(&PyKey::Str(Arc::from("hits"))).unwrap();
             let misses = d.getitem(&PyKey::Str(Arc::from("misses"))).unwrap();
             let currsize = d.getitem(&PyKey::Str(Arc::from("currsize"))).unwrap();
-            
+
             prop_assert!(matches!(hits, PyValue::Int(0)));
             prop_assert!(matches!(misses, PyValue::Int(0)));
             prop_assert!(matches!(currsize, PyValue::Int(0)));
@@ -1408,10 +1404,10 @@ proptest! {
     fn prop_wraps_stores_wrapped(name in "[a-z]{1,10}") {
         let wraps_fn = functools_builtins().into_iter()
             .find(|f| f.name == "wraps").unwrap();
-        
+
         let wrapped = PyValue::Str(Arc::from(name.clone()));
         let result = wraps_fn.call(&[wrapped]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let stored = d.getitem(&PyKey::Str(Arc::from("__wrapped__"))).unwrap();
             if let PyValue::Str(s) = stored {
@@ -1427,16 +1423,16 @@ proptest! {
     fn prop_cached_property_stores_func(name in "[a-z]{1,10}") {
         let cached_property_fn = functools_builtins().into_iter()
             .find(|f| f.name == "cached_property").unwrap();
-        
+
         let func = PyValue::Str(Arc::from(name.clone()));
         let result = cached_property_fn.call(&[func]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let stored = d.getitem(&PyKey::Str(Arc::from("func"))).unwrap();
             if let PyValue::Str(s) = stored {
                 prop_assert_eq!(s.as_ref(), name.as_str());
             }
-            
+
             // Check class
             let class = d.getitem(&PyKey::Str(Arc::from("__class__"))).unwrap();
             if let PyValue::Str(s) = class {
@@ -1461,26 +1457,26 @@ proptest! {
     ) {
         let chain_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "chain").unwrap();
-        
+
         let l1 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list1.iter().map(|i| PyValue::Int(*i)).collect()
         )));
         let l2 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list2.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = chain_fn.call(&[l1, l2]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), list1.len() + list2.len());
-            
+
             // Check first part
             for (i, expected) in list1.iter().enumerate() {
                 if let PyValue::Int(actual) = &l.to_vec()[i] {
                     prop_assert_eq!(*actual, *expected);
                 }
             }
-            
+
             // Check second part
             for (i, expected) in list2.iter().enumerate() {
                 if let PyValue::Int(actual) = &l.to_vec()[list1.len() + i] {
@@ -1497,12 +1493,12 @@ proptest! {
     fn prop_repeat_produces_copies(value in any::<i64>(), times in 0..20usize) {
         let repeat_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "repeat").unwrap();
-        
+
         let result = repeat_fn.call(&[PyValue::Int(value), PyValue::Int(times as i64)]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), times);
-            
+
             for item in l.to_vec() {
                 if let PyValue::Int(actual) = item {
                     prop_assert_eq!(actual, value);
@@ -1522,16 +1518,16 @@ proptest! {
     ) {
         let count_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "count").unwrap();
-        
+
         let result = count_fn.call(&[
             PyValue::Int(start),
             PyValue::Int(step),
             PyValue::Int(n as i64),
         ]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), n);
-            
+
             for (i, item) in l.to_vec().into_iter().enumerate() {
                 if let PyValue::Int(actual) = item {
                     let expected = start + (i as i64) * step;
@@ -1549,15 +1545,15 @@ proptest! {
         if r > n {
             return Ok(());
         }
-        
+
         let combinations_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "combinations").unwrap();
-        
+
         let items: Vec<PyValue> = (0..n).map(|i| PyValue::Int(i as i64)).collect();
         let list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(items)));
-        
+
         let result = combinations_fn.call(&[list, PyValue::Int(r as i64)]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             // C(n, r) = n! / (r! * (n-r)!)
             fn factorial(n: usize) -> usize {
@@ -1576,15 +1572,15 @@ proptest! {
         if r > n {
             return Ok(());
         }
-        
+
         let permutations_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "permutations").unwrap();
-        
+
         let items: Vec<PyValue> = (0..n).map(|i| PyValue::Int(i as i64)).collect();
         let list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(items)));
-        
+
         let result = permutations_fn.call(&[list, PyValue::Int(r as i64)]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             // P(n, r) = n! / (n-r)!
             fn factorial(n: usize) -> usize {
@@ -1605,15 +1601,15 @@ proptest! {
     ) {
         let product_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "product").unwrap();
-        
+
         let list1: Vec<PyValue> = (0..n1).map(|i| PyValue::Int(i as i64)).collect();
         let list2: Vec<PyValue> = (0..n2).map(|i| PyValue::Int(i as i64)).collect();
-        
+
         let result = product_fn.call(&[
             PyValue::List(Arc::new(dx_py_core::PyList::from_values(list1))),
             PyValue::List(Arc::new(dx_py_core::PyList::from_values(list2))),
         ]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), n1 * n2);
         }
@@ -1630,17 +1626,17 @@ proptest! {
     ) {
         let islice_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "islice").unwrap();
-        
+
         let list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = islice_fn.call(&[
             list,
             PyValue::Int(start as i64),
             PyValue::Int(stop as i64),
         ]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             let expected_len = stop.saturating_sub(start).min(items.len().saturating_sub(start));
             prop_assert_eq!(l.len(), expected_len);
@@ -1654,16 +1650,16 @@ proptest! {
     fn prop_accumulate_running_total(values in prop::collection::vec(any::<i64>().prop_map(|x| x % 100), 1..10)) {
         let accumulate_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "accumulate").unwrap();
-        
+
         let list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             values.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = accumulate_fn.call(&[list]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             prop_assert_eq!(l.len(), values.len());
-            
+
             let mut running_total = 0i64;
             for (i, item) in l.to_vec().into_iter().enumerate() {
                 running_total += values[i];
@@ -1684,16 +1680,16 @@ proptest! {
     ) {
         let compress_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "compress").unwrap();
-        
+
         let data_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             data.iter().map(|i| PyValue::Int(*i)).collect()
         )));
         let selector_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             selectors.iter().map(|b| PyValue::Bool(*b)).collect()
         )));
-        
+
         let result = compress_fn.call(&[data_list, selector_list]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             let expected_count = data.iter()
                 .zip(selectors.iter())
@@ -1713,16 +1709,16 @@ proptest! {
     ) {
         let zip_longest_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "zip_longest").unwrap();
-        
+
         let l1 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list1.iter().map(|i| PyValue::Int(*i)).collect()
         )));
         let l2 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             list2.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = zip_longest_fn.call(&[l1, l2]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             let expected_len = list1.len().max(list2.len());
             prop_assert_eq!(l.len(), expected_len);
@@ -1739,16 +1735,16 @@ proptest! {
     ) {
         let tee_fn = itertools_builtins().into_iter()
             .find(|f| f.name == "tee").unwrap();
-        
+
         let list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
             items.iter().map(|i| PyValue::Int(*i)).collect()
         )));
-        
+
         let result = tee_fn.call(&[list, PyValue::Int(n as i64)]).unwrap();
-        
+
         if let PyValue::Tuple(t) = result {
             prop_assert_eq!(t.len(), n);
-            
+
             // Each copy should have the same length
             for copy in t.to_vec() {
                 if let PyValue::List(l) = copy {
@@ -1764,7 +1760,7 @@ proptest! {
 #[test]
 fn test_functools_module_exists() {
     let functools = functools_module();
-    
+
     let name = functools.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
     if let PyValue::Str(s) = name {
         assert_eq!(s.as_ref(), "functools");
@@ -1774,7 +1770,7 @@ fn test_functools_module_exists() {
 #[test]
 fn test_itertools_module_exists() {
     let itertools = itertools_module();
-    
+
     let name = itertools.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
     if let PyValue::Str(s) = name {
         assert_eq!(s.as_ref(), "itertools");
@@ -1783,32 +1779,25 @@ fn test_itertools_module_exists() {
 
 #[test]
 fn test_reduce_empty_with_initial() {
-    let reduce_fn = functools_builtins().into_iter()
-        .find(|f| f.name == "reduce").unwrap();
-    
+    let reduce_fn = functools_builtins().into_iter().find(|f| f.name == "reduce").unwrap();
+
     let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
-    
-    let result = reduce_fn.call(&[
-        PyValue::Str(Arc::from("add")),
-        empty_list,
-        PyValue::Int(42),
-    ]).unwrap();
-    
+
+    let result = reduce_fn
+        .call(&[PyValue::Str(Arc::from("add")), empty_list, PyValue::Int(42)])
+        .unwrap();
+
     assert!(matches!(result, PyValue::Int(42)));
 }
 
 #[test]
 fn test_reduce_empty_without_initial_errors() {
-    let reduce_fn = functools_builtins().into_iter()
-        .find(|f| f.name == "reduce").unwrap();
-    
+    let reduce_fn = functools_builtins().into_iter().find(|f| f.name == "reduce").unwrap();
+
     let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
-    
-    let result = reduce_fn.call(&[
-        PyValue::Str(Arc::from("add")),
-        empty_list,
-    ]);
-    
+
+    let result = reduce_fn.call(&[PyValue::Str(Arc::from("add")), empty_list]);
+
     assert!(result.is_err());
 }
 
@@ -1826,7 +1815,7 @@ fn arb_json_value() -> impl Strategy<Value = PyValue> {
         (-1e10..1e10f64).prop_map(PyValue::Float),
         "[a-zA-Z0-9_ ]{0,20}".prop_map(|s| PyValue::Str(Arc::from(s))),
     ];
-    
+
     leaf.prop_recursive(
         3,  // depth
         64, // max nodes
@@ -1840,7 +1829,8 @@ fn arb_json_value() -> impl Strategy<Value = PyValue> {
                 prop::collection::vec(
                     ("[a-zA-Z_][a-zA-Z0-9_]{0,10}".prop_map(|s| s), inner.clone()),
                     0..5
-                ).prop_map(|pairs| {
+                )
+                .prop_map(|pairs| {
                     let dict = dx_py_core::PyDict::new();
                     for (k, v) in pairs {
                         dict.setitem(PyKey::Str(Arc::from(k)), v);
@@ -1877,8 +1867,8 @@ fn json_values_equal(a: &PyValue, b: &PyValue) -> bool {
         (PyValue::List(a), PyValue::List(b)) => {
             let a_vec = a.to_vec();
             let b_vec = b.to_vec();
-            a_vec.len() == b_vec.len() && 
-                a_vec.iter().zip(b_vec.iter()).all(|(x, y)| json_values_equal(x, y))
+            a_vec.len() == b_vec.len()
+                && a_vec.iter().zip(b_vec.iter()).all(|(x, y)| json_values_equal(x, y))
         }
         (PyValue::Dict(a), PyValue::Dict(b)) => {
             let a_items = a.items();
@@ -1913,15 +1903,15 @@ proptest! {
             .find(|f| f.name == "dumps").unwrap();
         let loads = json_builtins_expanded().into_iter()
             .find(|f| f.name == "loads").unwrap();
-        
+
         // Serialize
         let json_str = dumps.call(&[value.clone()]).unwrap();
-        
+
         // Deserialize
         let parsed = loads.call(&[json_str]).unwrap();
-        
+
         // Should be equivalent
-        prop_assert!(json_values_equal(&value, &parsed), 
+        prop_assert!(json_values_equal(&value, &parsed),
             "Round-trip failed: {:?} -> {:?}", value, parsed);
     }
 
@@ -1934,18 +1924,18 @@ proptest! {
             .find(|f| f.name == "dumps").unwrap();
         let loads = json_builtins_expanded().into_iter()
             .find(|f| f.name == "loads").unwrap();
-        
+
         // Serialize
         let json_str = dumps.call(&[value.clone()]).unwrap();
-        
+
         // Should be a string
         prop_assert!(matches!(json_str, PyValue::Str(_)));
-        
+
         // Deserialize
         let parsed = loads.call(&[json_str]).unwrap();
-        
+
         // Should be equivalent
-        prop_assert!(json_values_equal(&value, &parsed), 
+        prop_assert!(json_values_equal(&value, &parsed),
             "Nested round-trip failed: {:?} -> {:?}", value, parsed);
     }
 
@@ -1961,18 +1951,18 @@ proptest! {
             .find(|f| f.name == "dumps").unwrap();
         let loads = json_builtins_expanded().into_iter()
             .find(|f| f.name == "loads").unwrap();
-        
+
         // Serialize with indent
         let json_str = dumps.call(&[value.clone(), PyValue::Int(indent)]).unwrap();
-        
+
         // Should be a string
         prop_assert!(matches!(json_str, PyValue::Str(_)));
-        
+
         // Deserialize
         let parsed = loads.call(&[json_str]).unwrap();
-        
+
         // Should be equivalent
-        prop_assert!(json_values_equal(&value, &parsed), 
+        prop_assert!(json_values_equal(&value, &parsed),
             "Indented round-trip failed: {:?} -> {:?}", value, parsed);
     }
 
@@ -1988,13 +1978,13 @@ proptest! {
     ) {
         let dumps = json_builtins_expanded().into_iter()
             .find(|f| f.name == "dumps").unwrap();
-        
+
         // Create dict
         let dict = dx_py_core::PyDict::new();
         for (k, v) in &pairs {
             dict.setitem(PyKey::Str(Arc::from(k.clone())), PyValue::Int(*v));
         }
-        
+
         // Serialize with sort_keys=True (args: value, indent, separators, sort_keys)
         let json_str = dumps.call(&[
             PyValue::Dict(Arc::new(dict)),
@@ -2002,14 +1992,14 @@ proptest! {
             PyValue::None,  // separators
             PyValue::Bool(true),  // sort_keys
         ]).unwrap();
-        
+
         if let PyValue::Str(s) = json_str {
             // Extract keys from JSON string
             let json = s.as_ref();
             let mut keys: Vec<String> = Vec::new();
             let mut in_key = false;
             let mut current_key = String::new();
-            
+
             for c in json.chars() {
                 if c == '"' {
                     if in_key {
@@ -2023,10 +2013,10 @@ proptest! {
                     in_key = false;
                 }
             }
-            
+
             // Filter to only actual keys (every other string is a key)
             let actual_keys: Vec<_> = keys.iter().step_by(2).cloned().collect();
-            
+
             // Should be sorted
             let mut sorted_keys = actual_keys.clone();
             sorted_keys.sort();
@@ -2045,16 +2035,16 @@ proptest! {
             .find(|f| f.name == "JSONEncoder").unwrap();
         let encode_fn = json_builtins_expanded().into_iter()
             .find(|f| f.name == "JSONEncoder_encode").unwrap();
-        
+
         // Create encoder
         let encoder = encoder_fn.call(&[]).unwrap();
-        
+
         // Encode with encoder
         let encoded = encode_fn.call(&[encoder, value.clone()]).unwrap();
-        
+
         // Encode with dumps
         let dumped = dumps.call(&[value]).unwrap();
-        
+
         // Should be the same
         if let (PyValue::Str(a), PyValue::Str(b)) = (&encoded, &dumped) {
             prop_assert_eq!(a.as_ref(), b.as_ref());
@@ -2074,19 +2064,19 @@ proptest! {
             .find(|f| f.name == "JSONDecoder").unwrap();
         let decode_fn = json_builtins_expanded().into_iter()
             .find(|f| f.name == "JSONDecoder_decode").unwrap();
-        
+
         // Serialize first
         let json_str = dumps.call(&[value]).unwrap();
-        
+
         // Create decoder
         let decoder = decoder_fn.call(&[]).unwrap();
-        
+
         // Decode with decoder
         let decoded = decode_fn.call(&[decoder, json_str.clone()]).unwrap();
-        
+
         // Decode with loads
         let loaded = loads.call(&[json_str]).unwrap();
-        
+
         // Should be equivalent
         prop_assert!(json_values_equal(&decoded, &loaded));
     }
@@ -2097,7 +2087,7 @@ proptest! {
 #[test]
 fn test_json_module_exists() {
     let json = json_module();
-    
+
     let name = json.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
     if let PyValue::Str(s) = name {
         assert_eq!(s.as_ref(), "json");
@@ -2106,17 +2096,18 @@ fn test_json_module_exists() {
 
 #[test]
 fn test_json_dumps_with_indent() {
-    let dumps = json_builtins_expanded().into_iter()
-        .find(|f| f.name == "dumps").unwrap();
-    
+    let dumps = json_builtins_expanded().into_iter().find(|f| f.name == "dumps").unwrap();
+
     let dict = dx_py_core::PyDict::new();
     dict.setitem(PyKey::Str(Arc::from("a")), PyValue::Int(1));
-    
-    let result = dumps.call(&[
-        PyValue::Dict(Arc::new(dict)),
-        PyValue::Int(2),  // indent
-    ]).unwrap();
-    
+
+    let result = dumps
+        .call(&[
+            PyValue::Dict(Arc::new(dict)),
+            PyValue::Int(2), // indent
+        ])
+        .unwrap();
+
     if let PyValue::Str(s) = result {
         assert!(s.contains('\n'), "Indented JSON should contain newlines");
     }
@@ -2124,12 +2115,11 @@ fn test_json_dumps_with_indent() {
 
 #[test]
 fn test_json_loads_nested_object() {
-    let loads = json_builtins_expanded().into_iter()
-        .find(|f| f.name == "loads").unwrap();
-    
+    let loads = json_builtins_expanded().into_iter().find(|f| f.name == "loads").unwrap();
+
     let json = r#"{"outer": {"inner": 42}}"#;
     let result = loads.call(&[PyValue::Str(Arc::from(json))]).unwrap();
-    
+
     if let PyValue::Dict(d) = result {
         let outer = d.getitem(&PyKey::Str(Arc::from("outer"))).unwrap();
         if let PyValue::Dict(inner_dict) = outer {
@@ -2145,12 +2135,11 @@ fn test_json_loads_nested_object() {
 
 #[test]
 fn test_json_loads_nested_array() {
-    let loads = json_builtins_expanded().into_iter()
-        .find(|f| f.name == "loads").unwrap();
-    
+    let loads = json_builtins_expanded().into_iter().find(|f| f.name == "loads").unwrap();
+
     let json = r#"[[1, 2], [3, 4]]"#;
     let result = loads.call(&[PyValue::Str(Arc::from(json))]).unwrap();
-    
+
     if let PyValue::List(l) = result {
         assert_eq!(l.len(), 2);
         if let PyValue::List(inner) = &l.to_vec()[0] {
@@ -2165,23 +2154,20 @@ fn test_json_loads_nested_array() {
 
 #[test]
 fn test_json_unicode_escape() {
-    let dumps = json_builtins_expanded().into_iter()
-        .find(|f| f.name == "dumps").unwrap();
-    let loads = json_builtins_expanded().into_iter()
-        .find(|f| f.name == "loads").unwrap();
-    
+    let dumps = json_builtins_expanded().into_iter().find(|f| f.name == "dumps").unwrap();
+    let loads = json_builtins_expanded().into_iter().find(|f| f.name == "loads").unwrap();
+
     // Test with unicode characters
     let value = PyValue::Str(Arc::from("Hello, 世界!"));
-    
+
     // Round-trip
     let json_str = dumps.call(&[value.clone()]).unwrap();
     let parsed = loads.call(&[json_str]).unwrap();
-    
+
     if let (PyValue::Str(orig), PyValue::Str(parsed)) = (&value, &parsed) {
         assert_eq!(orig.as_ref(), parsed.as_ref());
     }
 }
-
 
 // ===== re module property tests (Task 9.4) =====
 
@@ -2190,7 +2176,7 @@ use dx_py_core::stdlib::{re_builtins, re_module};
 /// Generate valid regex patterns (simple patterns that won't cause regex errors)
 fn arb_simple_pattern() -> impl Strategy<Value = String> {
     prop_oneof![
-        "[a-z]+".prop_map(|s| s),  // Literal strings
+        "[a-z]+".prop_map(|s| s),    // Literal strings
         Just("[a-z]+".to_string()),  // Character class
         Just("\\d+".to_string()),    // Digit class
         Just("\\w+".to_string()),    // Word class
@@ -2220,9 +2206,9 @@ proptest! {
     #[test]
     fn prop_re_compile_stores_pattern(pattern in arb_simple_pattern()) {
         let compile = re_builtins().into_iter().find(|f| f.name == "compile").unwrap();
-        
+
         let result = compile.call(&[PyValue::Str(Arc::from(pattern.clone()))]).unwrap();
-        
+
         if let PyValue::Dict(d) = result {
             let stored_pattern = d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None);
             if let PyValue::Str(s) = stored_pattern {
@@ -2241,21 +2227,21 @@ proptest! {
     #[test]
     fn prop_re_match_at_start(text in arb_matchable_string()) {
         let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
-        
+
         // Pattern that matches lowercase letters
         let pattern = "[a-z]+";
-        
+
         let result = match_fn.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text.clone())),
         ]).unwrap();
-        
+
         // Should match since text is all lowercase letters
         if let PyValue::Dict(d) = result {
             let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
             if let PyValue::Str(s) = matched {
                 // Match should be a prefix of the text
-                prop_assert!(text.starts_with(s.as_ref()), 
+                prop_assert!(text.starts_with(s.as_ref()),
                     "Match '{}' should be prefix of '{}'", s, text);
             }
         } else {
@@ -2269,15 +2255,15 @@ proptest! {
     #[test]
     fn prop_re_match_no_match_at_start(text in arb_matchable_string()) {
         let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
-        
+
         // Pattern that matches digits - won't match lowercase text at start
         let pattern = "\\d+";
-        
+
         let result = match_fn.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         // Should not match since text is all lowercase letters
         prop_assert!(matches!(result, PyValue::None), "Expected None for non-matching text");
     }
@@ -2292,20 +2278,20 @@ proptest! {
         suffix in "[A-Z]{0,5}"
     ) {
         let search = re_builtins().into_iter().find(|f| f.name == "search").unwrap();
-        
+
         let text = format!("{}{}{}", prefix, middle, suffix);
         let pattern = "\\d+";
-        
+
         let result = search.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text.clone())),
         ]).unwrap();
-        
+
         // Should find the digits in the middle
         if let PyValue::Dict(d) = result {
             let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
             if let PyValue::Str(s) = matched {
-                prop_assert_eq!(s.as_ref(), middle.as_str(), 
+                prop_assert_eq!(s.as_ref(), middle.as_str(),
                     "Should find digits '{}' in '{}'", middle, text);
             }
         } else {
@@ -2321,28 +2307,28 @@ proptest! {
         words in prop::collection::vec(arb_matchable_string(), 1..5)
     ) {
         let findall = re_builtins().into_iter().find(|f| f.name == "findall").unwrap();
-        
+
         // Join words with spaces
         let text = words.join(" ");
         let pattern = "[a-z]+";
-        
+
         let result = findall.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             // Should find at least as many matches as words
-            prop_assert!(l.len() >= words.len(), 
+            prop_assert!(l.len() >= words.len(),
                 "Should find at least {} matches, found {}", words.len(), l.len());
-            
+
             // Each word should be in the results
             let results: Vec<String> = l.to_vec().into_iter()
                 .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
                 .collect();
-            
+
             for word in &words {
-                prop_assert!(results.contains(word), 
+                prop_assert!(results.contains(word),
                     "Word '{}' should be in results {:?}", word, results);
             }
         } else {
@@ -2359,24 +2345,24 @@ proptest! {
         replacement in "[A-Z]{1,3}"
     ) {
         let sub = re_builtins().into_iter().find(|f| f.name == "sub").unwrap();
-        
+
         let text = words.join(" ");
         let pattern = "[a-z]+";
-        
+
         let result = sub.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(replacement.clone())),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             // Result should not contain any lowercase letters (all replaced)
             let has_lowercase = s.chars().any(|c| c.is_ascii_lowercase());
-            prop_assert!(!has_lowercase, 
+            prop_assert!(!has_lowercase,
                 "Result '{}' should not contain lowercase letters", s);
-            
+
             // Result should contain the replacement
-            prop_assert!(s.contains(&replacement), 
+            prop_assert!(s.contains(&replacement),
                 "Result '{}' should contain replacement '{}'", s, replacement);
         } else {
             prop_assert!(false, "Expected string from sub");
@@ -2391,23 +2377,23 @@ proptest! {
         words in prop::collection::vec("[a-z]{2,5}".prop_map(|s| s), 1..5)
     ) {
         let subn = re_builtins().into_iter().find(|f| f.name == "subn").unwrap();
-        
+
         let text = words.join(" ");
         let pattern = "[a-z]+";
-        
+
         let result = subn.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from("X")),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         if let PyValue::Tuple(t) = result {
             let parts = t.to_vec();
             prop_assert_eq!(parts.len(), 2, "subn should return tuple of 2 elements");
-            
+
             if let PyValue::Int(count) = &parts[1] {
                 // Count should be at least the number of words
-                prop_assert!(*count >= words.len() as i64, 
+                prop_assert!(*count >= words.len() as i64,
                     "Count {} should be >= {}", count, words.len());
             }
         } else {
@@ -2423,26 +2409,26 @@ proptest! {
         words in prop::collection::vec("[a-z]{2,5}".prop_map(|s| s), 2..5)
     ) {
         let split = re_builtins().into_iter().find(|f| f.name == "split").unwrap();
-        
+
         // Join with digits as separators
         let text = words.join("123");
         let pattern = "\\d+";
-        
+
         let result = split.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         if let PyValue::List(l) = result {
             // Should have same number of parts as words
-            prop_assert_eq!(l.len(), words.len(), 
+            prop_assert_eq!(l.len(), words.len(),
                 "Split should produce {} parts, got {}", words.len(), l.len());
-            
+
             // Parts should match original words
             let parts: Vec<String> = l.to_vec().into_iter()
                 .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
                 .collect();
-            
+
             prop_assert_eq!(parts, words);
         } else {
             prop_assert!(false, "Expected list from split");
@@ -2456,17 +2442,17 @@ proptest! {
     fn prop_re_escape_makes_literal(special in "[.+*?^${}()\\[\\]|\\\\]{1,5}") {
         let escape = re_builtins().into_iter().find(|f| f.name == "escape").unwrap();
         let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
-        
+
         // Escape the special characters
         let escaped = escape.call(&[PyValue::Str(Arc::from(special.clone()))]).unwrap();
-        
+
         if let PyValue::Str(escaped_pattern) = escaped {
             // Using escaped pattern should match the literal string
             let result = match_fn.call(&[
                 PyValue::Str(escaped_pattern),
                 PyValue::Str(Arc::from(special.clone())),
             ]).unwrap();
-            
+
             // Should match the literal special characters
             if let PyValue::Dict(d) = result {
                 let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
@@ -2489,18 +2475,18 @@ proptest! {
     ) {
         let search = re_builtins().into_iter().find(|f| f.name == "search").unwrap();
         let span_fn = re_builtins().into_iter().find(|f| f.name == "Match_span").unwrap();
-        
+
         let text = format!("{}{}", prefix, match_text);
         let pattern = "[a-z]+";
-        
+
         let result = search.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text)),
         ]).unwrap();
-        
+
         if let PyValue::Dict(d) = &result {
             let span = span_fn.call(&[result.clone()]).unwrap();
-            
+
             if let PyValue::Tuple(t) = span {
                 let parts = t.to_vec();
                 if let (PyValue::Int(start), PyValue::Int(end)) = (&parts[0], &parts[1]) {
@@ -2522,18 +2508,18 @@ proptest! {
     fn prop_re_match_group_zero(text in arb_matchable_string()) {
         let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
         let group_fn = re_builtins().into_iter().find(|f| f.name == "Match_group").unwrap();
-        
+
         let pattern = "[a-z]+";
-        
+
         let result = match_fn.call(&[
             PyValue::Str(Arc::from(pattern)),
             PyValue::Str(Arc::from(text.clone())),
         ]).unwrap();
-        
+
         if let PyValue::Dict(d) = &result {
             let group0 = group_fn.call(&[result.clone(), PyValue::Int(0)]).unwrap();
             let stored_match = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
-            
+
             // group(0) should equal the stored match
             if let (PyValue::Str(g), PyValue::Str(m)) = (&group0, &stored_match) {
                 prop_assert_eq!(g.as_ref(), m.as_ref());
@@ -2547,7 +2533,7 @@ proptest! {
 #[test]
 fn test_re_module_has_required_attributes() {
     let re = re_module();
-    
+
     // Check required flags exist
     assert!(re.contains(&PyKey::Str(Arc::from("IGNORECASE"))));
     assert!(re.contains(&PyKey::Str(Arc::from("I"))));
@@ -2562,9 +2548,9 @@ fn test_re_module_has_required_attributes() {
 #[test]
 fn test_re_compile_basic() {
     let compile = re_builtins().into_iter().find(|f| f.name == "compile").unwrap();
-    
+
     let result = compile.call(&[PyValue::Str(Arc::from("[a-z]+"))]).unwrap();
-    
+
     if let PyValue::Dict(d) = result {
         let class = d.get(&PyKey::Str(Arc::from("__class__")), PyValue::None);
         assert!(matches!(class, PyValue::Str(s) if s.as_ref() == "Pattern"));
@@ -2577,15 +2563,17 @@ fn test_re_compile_basic() {
 fn test_re_match_with_groups() {
     let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
     let groups_fn = re_builtins().into_iter().find(|f| f.name == "Match_groups").unwrap();
-    
-    let result = match_fn.call(&[
-        PyValue::Str(Arc::from("(\\w+)@(\\w+)")),
-        PyValue::Str(Arc::from("user@domain")),
-    ]).unwrap();
-    
+
+    let result = match_fn
+        .call(&[
+            PyValue::Str(Arc::from("(\\w+)@(\\w+)")),
+            PyValue::Str(Arc::from("user@domain")),
+        ])
+        .unwrap();
+
     if let PyValue::Dict(_) = &result {
         let groups = groups_fn.call(&[result]).unwrap();
-        
+
         if let PyValue::Tuple(t) = groups {
             let parts = t.to_vec();
             assert_eq!(parts.len(), 2);
@@ -2602,15 +2590,17 @@ fn test_re_match_with_groups() {
 #[test]
 fn test_re_findall_with_groups() {
     let findall = re_builtins().into_iter().find(|f| f.name == "findall").unwrap();
-    
-    let result = findall.call(&[
-        PyValue::Str(Arc::from("(\\d+)-(\\d+)")),
-        PyValue::Str(Arc::from("1-2 3-4 5-6")),
-    ]).unwrap();
-    
+
+    let result = findall
+        .call(&[
+            PyValue::Str(Arc::from("(\\d+)-(\\d+)")),
+            PyValue::Str(Arc::from("1-2 3-4 5-6")),
+        ])
+        .unwrap();
+
     if let PyValue::List(l) = result {
         assert_eq!(l.len(), 3);
-        
+
         // Each match should be a tuple of the two groups
         for item in l.to_vec() {
             if let PyValue::Tuple(t) = item {
@@ -2627,13 +2617,15 @@ fn test_re_findall_with_groups() {
 #[test]
 fn test_re_sub_with_backreference() {
     let sub = re_builtins().into_iter().find(|f| f.name == "sub").unwrap();
-    
-    let result = sub.call(&[
-        PyValue::Str(Arc::from("(\\w+)")),
-        PyValue::Str(Arc::from("[$1]")),
-        PyValue::Str(Arc::from("hello world")),
-    ]).unwrap();
-    
+
+    let result = sub
+        .call(&[
+            PyValue::Str(Arc::from("(\\w+)")),
+            PyValue::Str(Arc::from("[$1]")),
+            PyValue::Str(Arc::from("hello world")),
+        ])
+        .unwrap();
+
     if let PyValue::Str(s) = result {
         assert_eq!(s.as_ref(), "[hello] [world]");
     } else {
@@ -2644,20 +2636,30 @@ fn test_re_sub_with_backreference() {
 #[test]
 fn test_re_split_with_maxsplit() {
     let split = re_builtins().into_iter().find(|f| f.name == "split").unwrap();
-    
-    let result = split.call(&[
-        PyValue::Str(Arc::from("\\s+")),
-        PyValue::Str(Arc::from("a b c d e")),
-        PyValue::Int(2),  // maxsplit
-    ]).unwrap();
-    
+
+    let result = split
+        .call(&[
+            PyValue::Str(Arc::from("\\s+")),
+            PyValue::Str(Arc::from("a b c d e")),
+            PyValue::Int(2), // maxsplit
+        ])
+        .unwrap();
+
     if let PyValue::List(l) = result {
-        assert_eq!(l.len(), 3);  // 2 splits = 3 parts
-        
-        let parts: Vec<String> = l.to_vec().into_iter()
-            .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
+        assert_eq!(l.len(), 3); // 2 splits = 3 parts
+
+        let parts: Vec<String> = l
+            .to_vec()
+            .into_iter()
+            .filter_map(|v| {
+                if let PyValue::Str(s) = v {
+                    Some(s.to_string())
+                } else {
+                    None
+                }
+            })
             .collect();
-        
+
         assert_eq!(parts, vec!["a", "b", "c d e"]);
     } else {
         panic!("Expected list from split");
@@ -2667,23 +2669,26 @@ fn test_re_split_with_maxsplit() {
 #[test]
 fn test_re_ignorecase_flag() {
     let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
-    
+
     // Without flag - should not match
-    let result1 = match_fn.call(&[
-        PyValue::Str(Arc::from("hello")),
-        PyValue::Str(Arc::from("HELLO")),
-    ]).unwrap();
+    let result1 = match_fn
+        .call(&[
+            PyValue::Str(Arc::from("hello")),
+            PyValue::Str(Arc::from("HELLO")),
+        ])
+        .unwrap();
     assert!(matches!(result1, PyValue::None));
-    
+
     // With IGNORECASE flag (2) - should match
-    let result2 = match_fn.call(&[
-        PyValue::Str(Arc::from("hello")),
-        PyValue::Str(Arc::from("HELLO")),
-        PyValue::Int(2),  // IGNORECASE
-    ]).unwrap();
+    let result2 = match_fn
+        .call(&[
+            PyValue::Str(Arc::from("hello")),
+            PyValue::Str(Arc::from("HELLO")),
+            PyValue::Int(2), // IGNORECASE
+        ])
+        .unwrap();
     assert!(matches!(result2, PyValue::Dict(_)));
 }
-
 
 // ===== pathlib module property tests (Task 10.3) =====
 
@@ -2709,10 +2714,10 @@ proptest! {
     fn prop_pathlib_path_stores_path(path in arb_pathlib_component()) {
         let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
         let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-        
+
         let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path.clone()))]).unwrap();
         let result = str_fn.call(&[path_obj]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             prop_assert_eq!(s.as_ref(), path.as_str());
         } else {
@@ -2731,11 +2736,11 @@ proptest! {
         let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
         let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
         let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-        
+
         let base_path = path_fn.call(&[PyValue::Str(Arc::from(base.clone()))]).unwrap();
         let joined = joinpath_fn.call(&[base_path, PyValue::Str(Arc::from(child.clone()))]).unwrap();
         let result = str_fn.call(&[joined]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             // Result should contain both base and child
             prop_assert!(s.contains(&base), "Joined path should contain base");
@@ -2757,19 +2762,19 @@ proptest! {
         let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
         let parent_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_parent").unwrap();
         let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-        
+
         // Create path: parent/name
         let base = path_fn.call(&[PyValue::Str(Arc::from(parent.clone()))]).unwrap();
         let full_path = joinpath_fn.call(&[base, PyValue::Str(Arc::from(name.clone()))]).unwrap();
         let original = str_fn.call(&[full_path.clone()]).unwrap();
-        
+
         // Get parent
         let parent_path = parent_fn.call(&[full_path]).unwrap();
-        
+
         // Rejoin with name
         let reconstructed = joinpath_fn.call(&[parent_path, PyValue::Str(Arc::from(name))]).unwrap();
         let result = str_fn.call(&[reconstructed]).unwrap();
-        
+
         if let (PyValue::Str(orig), PyValue::Str(recon)) = (&original, &result) {
             prop_assert_eq!(orig.as_ref(), recon.as_ref());
         }
@@ -2787,14 +2792,14 @@ proptest! {
         let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
         let with_suffix_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_with_suffix").unwrap();
         let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-        
+
         let filename = format!("{}.{}", stem, old_ext);
         let path_obj = path_fn.call(&[PyValue::Str(Arc::from(filename))]).unwrap();
-        
+
         let new_suffix = format!(".{}", new_ext);
         let new_path = with_suffix_fn.call(&[path_obj, PyValue::Str(Arc::from(new_suffix.clone()))]).unwrap();
         let result = str_fn.call(&[new_path]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             // Should contain stem
             prop_assert!(s.contains(&stem), "New path should contain stem");
@@ -2816,15 +2821,15 @@ proptest! {
         let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
         let with_name_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_with_name").unwrap();
         let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-        
+
         // Create path: parent/old_name
         let base = path_fn.call(&[PyValue::Str(Arc::from(parent.clone()))]).unwrap();
         let full_path = joinpath_fn.call(&[base, PyValue::Str(Arc::from(old_name))]).unwrap();
-        
+
         // Change name
         let new_path = with_name_fn.call(&[full_path, PyValue::Str(Arc::from(new_name.clone()))]).unwrap();
         let result = str_fn.call(&[new_path]).unwrap();
-        
+
         if let PyValue::Str(s) = result {
             // Should contain parent
             prop_assert!(s.contains(&parent), "New path should contain parent");
@@ -2840,10 +2845,10 @@ proptest! {
     fn prop_pathlib_exists_returns_bool(path in arb_pathlib_component()) {
         let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
         let exists_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_exists").unwrap();
-        
+
         let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path))]).unwrap();
         let result = exists_fn.call(&[path_obj]).unwrap();
-        
+
         prop_assert!(matches!(result, PyValue::Bool(_)));
     }
 
@@ -2855,12 +2860,12 @@ proptest! {
         let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
         let is_file_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_file").unwrap();
         let is_dir_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_dir").unwrap();
-        
+
         let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path))]).unwrap();
-        
+
         let is_file = is_file_fn.call(&[path_obj.clone()]).unwrap();
         let is_dir = is_dir_fn.call(&[path_obj]).unwrap();
-        
+
         if let (PyValue::Bool(f), PyValue::Bool(d)) = (is_file, is_dir) {
             // Cannot be both file and directory
             prop_assert!(!(f && d), "Path cannot be both file and directory");
@@ -2875,12 +2880,12 @@ proptest! {
         let cwd_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_cwd").unwrap();
         let exists_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_exists").unwrap();
         let is_dir_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_dir").unwrap();
-        
+
         let cwd = cwd_fn.call(&[]).unwrap();
-        
+
         let exists = exists_fn.call(&[cwd.clone()]).unwrap();
         let is_dir = is_dir_fn.call(&[cwd]).unwrap();
-        
+
         prop_assert!(matches!(exists, PyValue::Bool(true)), "cwd should exist");
         prop_assert!(matches!(is_dir, PyValue::Bool(true)), "cwd should be a directory");
     }
@@ -2891,7 +2896,7 @@ proptest! {
 #[test]
 fn test_pathlib_module_has_required_attributes() {
     let pathlib = pathlib_module();
-    
+
     let name = pathlib.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
     if let PyValue::Str(s) = name {
         assert_eq!(s.as_ref(), "pathlib");
@@ -2901,9 +2906,9 @@ fn test_pathlib_module_has_required_attributes() {
 #[test]
 fn test_pathlib_path_parts() {
     let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
-    
+
     let path_obj = path_fn.call(&[PyValue::Str(Arc::from("a/b/c"))]).unwrap();
-    
+
     if let PyValue::Dict(d) = path_obj {
         let name = d.get(&PyKey::Str(Arc::from("name")), PyValue::None);
         assert!(matches!(name, PyValue::Str(s) if s.as_ref() == "c"));
@@ -2913,13 +2918,13 @@ fn test_pathlib_path_parts() {
 #[test]
 fn test_pathlib_path_suffix() {
     let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
-    
+
     let path_obj = path_fn.call(&[PyValue::Str(Arc::from("file.txt"))]).unwrap();
-    
+
     if let PyValue::Dict(d) = path_obj {
         let suffix = d.get(&PyKey::Str(Arc::from("suffix")), PyValue::None);
         assert!(matches!(suffix, PyValue::Str(s) if s.as_ref() == ".txt"));
-        
+
         let stem = d.get(&PyKey::Str(Arc::from("stem")), PyValue::None);
         assert!(matches!(stem, PyValue::Str(s) if s.as_ref() == "file"));
     }
@@ -2930,16 +2935,18 @@ fn test_pathlib_joinpath_multiple() {
     let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
     let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
     let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
-    
+
     let base = path_fn.call(&[PyValue::Str(Arc::from("a"))]).unwrap();
-    let joined = joinpath_fn.call(&[
-        base,
-        PyValue::Str(Arc::from("b")),
-        PyValue::Str(Arc::from("c")),
-    ]).unwrap();
-    
+    let joined = joinpath_fn
+        .call(&[
+            base,
+            PyValue::Str(Arc::from("b")),
+            PyValue::Str(Arc::from("c")),
+        ])
+        .unwrap();
+
     let result = str_fn.call(&[joined]).unwrap();
-    
+
     if let PyValue::Str(s) = result {
         assert!(s.contains("a"));
         assert!(s.contains("b"));

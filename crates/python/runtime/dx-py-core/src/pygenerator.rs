@@ -665,44 +665,40 @@ mod property_tests {
 
     /// Generate a test generator function
     fn arb_generator_function() -> impl Strategy<Value = Arc<PyFunction>> {
-        prop::string::string_regex("[a-zA-Z_][a-zA-Z0-9_]*")
-            .unwrap()
-            .prop_map(|name| {
-                let mut func = PyFunction::new(
-                    name,
-                    CodeRef {
-                        bytecode_offset: 0,
-                        num_locals: 2,
-                        stack_size: 4,
-                        num_args: 0,
-                        num_kwonly_args: 0,
-                    },
-                    vec![],
-                );
-                func.flags.is_generator = true;
-                Arc::new(func)
-            })
+        prop::string::string_regex("[a-zA-Z_][a-zA-Z0-9_]*").unwrap().prop_map(|name| {
+            let mut func = PyFunction::new(
+                name,
+                CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: 2,
+                    stack_size: 4,
+                    num_args: 0,
+                    num_kwonly_args: 0,
+                },
+                vec![],
+            );
+            func.flags.is_generator = true;
+            Arc::new(func)
+        })
     }
 
     /// Generate a test coroutine function
     fn arb_coroutine_function() -> impl Strategy<Value = Arc<PyFunction>> {
-        prop::string::string_regex("[a-zA-Z_][a-zA-Z0-9_]*")
-            .unwrap()
-            .prop_map(|name| {
-                let mut func = PyFunction::new(
-                    name,
-                    CodeRef {
-                        bytecode_offset: 0,
-                        num_locals: 2,
-                        stack_size: 4,
-                        num_args: 0,
-                        num_kwonly_args: 0,
-                    },
-                    vec![],
-                );
-                func.flags.is_coroutine = true;
-                Arc::new(func)
-            })
+        prop::string::string_regex("[a-zA-Z_][a-zA-Z0-9_]*").unwrap().prop_map(|name| {
+            let mut func = PyFunction::new(
+                name,
+                CodeRef {
+                    bytecode_offset: 0,
+                    num_locals: 2,
+                    stack_size: 4,
+                    num_args: 0,
+                    num_kwonly_args: 0,
+                },
+                vec![],
+            );
+            func.flags.is_coroutine = true;
+            Arc::new(func)
+        })
     }
 
     /// Generate a PyValue for testing
@@ -712,7 +708,9 @@ mod property_tests {
             any::<bool>().prop_map(PyValue::Bool),
             any::<i64>().prop_map(PyValue::Int),
             any::<f64>().prop_map(PyValue::Float),
-            prop::string::string_regex(".*").unwrap().prop_map(|s| PyValue::Str(Arc::from(s))),
+            prop::string::string_regex(".*")
+                .unwrap()
+                .prop_map(|s| PyValue::Str(Arc::from(s))),
         ]
     }
 

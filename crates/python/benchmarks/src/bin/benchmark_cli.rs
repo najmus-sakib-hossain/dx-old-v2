@@ -115,6 +115,7 @@ fn main() -> ExitCode {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_benchmarks(
     suite: Option<Vec<String>>,
     warmup: u32,
@@ -188,10 +189,7 @@ fn run_benchmarks(
                         } else {
                             "➖ SAME"
                         };
-                        println!(
-                            "    {} - {:.2}x {}",
-                            comp.name, comp.speedup, status
-                        );
+                        println!("    {} - {:.2}x {}", comp.name, comp.speedup, status);
                     }
                 }
                 println!();
@@ -325,9 +323,7 @@ fn compare_benchmarks(baseline_id: &str, subject_id: &str, output: PathBuf) -> E
     };
 
     // Create comparison
-    let comparison = framework
-        .reporter
-        .create_comparison(&baseline.results, &subject.results);
+    let comparison = framework.reporter.create_comparison(&baseline.results, &subject.results);
 
     // Print comparison
     println!("Comparison Results:");
@@ -356,9 +352,7 @@ fn compare_benchmarks(baseline_id: &str, subject_id: &str, output: PathBuf) -> E
     println!();
 
     // Generate and save comparison report
-    let markdown = framework
-        .reporter
-        .generate_markdown(&subject.results, &comparison);
+    let markdown = framework.reporter.generate_markdown(&subject.results, &comparison);
 
     let report_path = output.join(format!("comparison_{}_{}.md", baseline_id, subject_id));
     if let Err(e) = std::fs::write(&report_path, &markdown) {

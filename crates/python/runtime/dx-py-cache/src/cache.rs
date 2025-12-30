@@ -56,7 +56,12 @@ impl ReactiveCache {
     pub fn open<P: AsRef<Path>>(path: P, max_size: u64) -> Result<Self, CacheError> {
         let path = path.as_ref().to_path_buf();
 
-        let file = OpenOptions::new().read(true).write(true).create(true).open(&path)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)?;
 
         let metadata = file.metadata()?;
         let file_size = metadata.len();

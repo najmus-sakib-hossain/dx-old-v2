@@ -21,12 +21,12 @@
 //! let code = compiler.compile_module_source(source)?;
 //! ```
 
-pub mod symbol_table;
-pub mod emitter;
 pub mod compiler;
+pub mod emitter;
 pub mod error;
+pub mod symbol_table;
 
-pub use symbol_table::{SymbolTable, Scope, ScopeType, Symbol};
-pub use emitter::BytecodeEmitter;
 pub use compiler::SourceCompiler;
+pub use emitter::BytecodeEmitter;
 pub use error::{CompileError, CompileResult};
+pub use symbol_table::{Scope, ScopeType, Symbol, SymbolTable};

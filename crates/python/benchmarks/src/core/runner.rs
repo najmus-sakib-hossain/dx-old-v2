@@ -16,21 +16,11 @@ pub enum PythonRuntime {
 }
 
 /// Metadata associated with a benchmark result
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct BenchmarkMetadata {
     pub runtime: Option<PythonRuntime>,
     pub description: String,
     pub tags: Vec<String>,
-}
-
-impl Default for BenchmarkMetadata {
-    fn default() -> Self {
-        Self {
-            runtime: None,
-            description: String::new(),
-            tags: vec![],
-        }
-    }
 }
 
 /// Result of a single benchmark execution
@@ -60,18 +50,20 @@ impl BenchmarkResult {
 /// Errors that can occur during benchmark execution
 #[derive(Debug, Error)]
 pub enum BenchmarkError {
-    #[error("Invalid iteration count: measurement iterations must be >= {MIN_MEASUREMENT_ITERATIONS}")]
+    #[error(
+        "Invalid iteration count: measurement iterations must be >= {MIN_MEASUREMENT_ITERATIONS}"
+    )]
     InvalidIterationCount,
-    
+
     #[error("Invalid timeout: timeout must be > 0")]
     InvalidTimeout,
-    
+
     #[error("Benchmark timed out after {0:?}")]
     Timeout(Duration),
-    
+
     #[error("External command failed: {0}")]
     CommandFailed(String),
-    
+
     #[error("External tool not found: {0}")]
     ToolNotFound(String),
 }
@@ -161,7 +153,11 @@ impl BenchmarkRunner {
     }
 
     /// Run an external command and measure its execution time
-    pub fn run_external_command(&self, name: &str, cmd: &[&str]) -> Result<BenchmarkResult, BenchmarkError> {
+    pub fn run_external_command(
+        &self,
+        name: &str,
+        cmd: &[&str],
+    ) -> Result<BenchmarkResult, BenchmarkError> {
         if cmd.is_empty() {
             return Err(BenchmarkError::CommandFailed("Empty command".to_string()));
         }
@@ -197,16 +193,13 @@ impl BenchmarkRunner {
 
     /// Execute a command and return its output
     fn execute_command(&self, cmd: &[&str]) -> Result<Output, BenchmarkError> {
-        let output = Command::new(cmd[0])
-            .args(&cmd[1..])
-            .output()
-            .map_err(|e| {
-                if e.kind() == std::io::ErrorKind::NotFound {
-                    BenchmarkError::ToolNotFound(cmd[0].to_string())
-                } else {
-                    BenchmarkError::CommandFailed(e.to_string())
-                }
-            })?;
+        let output = Command::new(cmd[0]).args(&cmd[1..]).output().map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                BenchmarkError::ToolNotFound(cmd[0].to_string())
+            } else {
+                BenchmarkError::CommandFailed(e.to_string())
+            }
+        })?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);

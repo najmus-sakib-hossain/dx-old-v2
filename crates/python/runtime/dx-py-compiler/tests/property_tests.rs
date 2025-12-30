@@ -2,9 +2,9 @@
 //!
 //! These tests verify correctness properties using proptest.
 
-use proptest::prelude::*;
-use dx_py_compiler::{SymbolTable, ScopeType};
+use dx_py_compiler::{ScopeType, SymbolTable};
 use dx_py_parser::parse_module;
+use proptest::prelude::*;
 
 /// **Feature: dx-py-production-ready, Property 3: Bytecode Validity**
 /// Verify that local variable indices are correct and consistent.
@@ -24,11 +24,41 @@ mod symbol_resolution_properties {
     fn is_python_keyword(s: &str) -> bool {
         matches!(
             s,
-            "False" | "None" | "True" | "and" | "as" | "assert" | "async" | "await"
-            | "break" | "class" | "continue" | "def" | "del" | "elif" | "else"
-            | "except" | "finally" | "for" | "from" | "global" | "if" | "import"
-            | "in" | "is" | "lambda" | "nonlocal" | "not" | "or" | "pass" | "raise"
-            | "return" | "try" | "while" | "with" | "yield"
+            "False"
+                | "None"
+                | "True"
+                | "and"
+                | "as"
+                | "assert"
+                | "async"
+                | "await"
+                | "break"
+                | "class"
+                | "continue"
+                | "def"
+                | "del"
+                | "elif"
+                | "else"
+                | "except"
+                | "finally"
+                | "for"
+                | "from"
+                | "global"
+                | "if"
+                | "import"
+                | "in"
+                | "is"
+                | "lambda"
+                | "nonlocal"
+                | "not"
+                | "or"
+                | "pass"
+                | "raise"
+                | "return"
+                | "try"
+                | "while"
+                | "with"
+                | "yield"
         )
     }
 
@@ -76,7 +106,7 @@ mod symbol_resolution_properties {
             prop_assert_eq!(indices.len(), names.len(), "Not all names got indices");
 
             // Check indices are sequential starting from 0
-            for (i, idx) in indices.iter().enumerate() {
+            for idx in indices.iter() {
                 prop_assert!(*idx < names.len() as u16, "Index {} out of range", idx);
             }
         }
@@ -268,14 +298,13 @@ def outer():
     }
 }
 
-
 /// **Feature: dx-py-production-ready, Property 1: Compilation Round-Trip**
 /// Verify that expressions compile to valid bytecode that produces correct results.
 /// **Validates: Requirements 1.3, 1.4**
 mod expression_compilation_properties {
-    use proptest::prelude::*;
-    use dx_py_compiler::SourceCompiler;
     use dx_py_bytecode::DpbOpcode;
+    use dx_py_compiler::SourceCompiler;
+    use proptest::prelude::*;
 
     /// Generate a simple integer literal
     fn arb_int_literal() -> impl Strategy<Value = String> {
@@ -365,7 +394,7 @@ mod expression_compilation_properties {
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile: {}", source);
-            
+
             let code = result.unwrap();
             prop_assert!(!code.code.is_empty(), "Empty bytecode for: {}", source);
         }
@@ -400,9 +429,9 @@ mod expression_compilation_properties {
             let source = format!("x = {} + {}", left, right);
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             // Check that BinaryAdd opcode is present
-            let has_add = code.code.iter().any(|&b| b == DpbOpcode::BinaryAdd as u8);
+            let has_add = code.code.contains(&(DpbOpcode::BinaryAdd as u8));
             prop_assert!(has_add, "Missing BinaryAdd opcode in: {:?}", code.code);
         }
 
@@ -412,10 +441,10 @@ mod expression_compilation_properties {
         fn prop_list_literal_correct_size(count in 0usize..10) {
             let elements: Vec<String> = (0..count).map(|i| i.to_string()).collect();
             let source = format!("x = [{}]", elements.join(", "));
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             // Find BuildList opcode and check its argument
             let mut found = false;
             for i in 0..code.code.len() {
@@ -438,20 +467,20 @@ mod expression_compilation_properties {
         fn prop_tuple_literal_correct_size(count in 2usize..10) {
             let elements: Vec<String> = (0..count).map(|i| i.to_string()).collect();
             let source = format!("x = ({})", elements.join(", "));
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             // Find BuildTuple opcode and check its argument
             let mut found = false;
             for i in 0..code.code.len() {
-                if code.code[i] == DpbOpcode::BuildTuple as u8 {
-                    if i + 1 < code.code.len() {
-                        let arg = code.code[i + 1] as usize;
-                        prop_assert_eq!(arg, count, "BuildTuple has wrong count");
-                        found = true;
-                        break;
-                    }
+                if code.code[i] == DpbOpcode::BuildTuple as u8
+                    && i + 1 < code.code.len()
+                {
+                    let arg = code.code[i + 1] as usize;
+                    prop_assert_eq!(arg, count, "BuildTuple has wrong count");
+                    found = true;
+                    break;
                 }
             }
             prop_assert!(found, "BuildTuple opcode not found");
@@ -465,12 +494,12 @@ mod expression_compilation_properties {
             let source = format!("x = {}\ny = {}\nz = {}", value, value, value);
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             // Count how many times this value appears in constants
             let count = code.constants.iter()
                 .filter(|c| matches!(c, dx_py_bytecode::Constant::Int(v) if *v == value))
                 .count();
-            
+
             prop_assert_eq!(count, 1, "Constant {} should appear exactly once", value);
         }
     }
@@ -530,14 +559,13 @@ mod expression_compilation_properties {
     }
 }
 
-
 /// **Feature: dx-py-production-ready, Property 3: Bytecode Validity**
 /// Verify that control flow statements produce valid jump targets.
 /// **Validates: Requirements 1.3, 1.7**
 mod statement_compilation_properties {
-    use proptest::prelude::*;
-    use dx_py_compiler::SourceCompiler;
     use dx_py_bytecode::DpbOpcode;
+    use dx_py_compiler::SourceCompiler;
+    use proptest::prelude::*;
 
     /// Generate a valid Python identifier
     fn arb_identifier() -> impl Strategy<Value = String> {
@@ -550,11 +578,41 @@ mod statement_compilation_properties {
     fn is_python_keyword(s: &str) -> bool {
         matches!(
             s,
-            "False" | "None" | "True" | "and" | "as" | "assert" | "async" | "await"
-            | "break" | "class" | "continue" | "def" | "del" | "elif" | "else"
-            | "except" | "finally" | "for" | "from" | "global" | "if" | "import"
-            | "in" | "is" | "lambda" | "nonlocal" | "not" | "or" | "pass" | "raise"
-            | "return" | "try" | "while" | "with" | "yield"
+            "False"
+                | "None"
+                | "True"
+                | "and"
+                | "as"
+                | "assert"
+                | "async"
+                | "await"
+                | "break"
+                | "class"
+                | "continue"
+                | "def"
+                | "del"
+                | "elif"
+                | "else"
+                | "except"
+                | "finally"
+                | "for"
+                | "from"
+                | "global"
+                | "if"
+                | "import"
+                | "in"
+                | "is"
+                | "lambda"
+                | "nonlocal"
+                | "not"
+                | "or"
+                | "pass"
+                | "raise"
+                | "return"
+                | "try"
+                | "while"
+                | "with"
+                | "yield"
         )
     }
 
@@ -568,19 +626,19 @@ mod statement_compilation_properties {
         let mut i = 0;
         while i < code.len() {
             let opcode = code[i];
-            
+
             // Check if this is a jump opcode
             let is_jump = matches!(
                 DpbOpcode::from_u8(opcode),
-                Some(DpbOpcode::Jump) |
-                Some(DpbOpcode::JumpIfTrue) |
-                Some(DpbOpcode::JumpIfFalse) |
-                Some(DpbOpcode::JumpIfTrueOrPop) |
-                Some(DpbOpcode::JumpIfFalseOrPop) |
-                Some(DpbOpcode::PopJumpIfTrue) |
-                Some(DpbOpcode::PopJumpIfFalse) |
-                Some(DpbOpcode::ForIter) |
-                Some(DpbOpcode::SetupTry)
+                Some(DpbOpcode::Jump)
+                    | Some(DpbOpcode::JumpIfTrue)
+                    | Some(DpbOpcode::JumpIfFalse)
+                    | Some(DpbOpcode::JumpIfTrueOrPop)
+                    | Some(DpbOpcode::JumpIfFalseOrPop)
+                    | Some(DpbOpcode::PopJumpIfTrue)
+                    | Some(DpbOpcode::PopJumpIfFalse)
+                    | Some(DpbOpcode::ForIter)
+                    | Some(DpbOpcode::SetupTry)
             );
 
             if is_jump {
@@ -590,11 +648,14 @@ mod statement_compilation_properties {
                 }
                 let offset = i16::from_le_bytes([code[i + 1], code[i + 2]]);
                 let target = (i as i32 + 3 + offset as i32) as usize;
-                
+
                 if target > code.len() {
                     return Err(format!(
                         "Jump at {} with offset {} targets {} which is beyond code length {}",
-                        i, offset, target, code.len()
+                        i,
+                        offset,
+                        target,
+                        code.len()
                     ));
                 }
             }
@@ -624,10 +685,10 @@ mod statement_compilation_properties {
                 "if {}:\n    x = {}\nelse:\n    x = {}",
                 cond, then_val, else_val
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -643,10 +704,10 @@ mod statement_compilation_properties {
                 "while {}:\n    x = {}",
                 cond, body_val
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -662,10 +723,10 @@ mod statement_compilation_properties {
                 "for {} in range({}):\n    x = {}",
                 var, count, var
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -681,10 +742,10 @@ mod statement_compilation_properties {
                 "if {}:\n    while {}:\n        x = 1\n    y = 2\nelse:\n    z = 3",
                 outer_cond, inner_cond
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -700,10 +761,10 @@ mod statement_compilation_properties {
                 "try:\n    x = {}\nexcept:\n    x = {}",
                 try_val, except_val
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -717,10 +778,10 @@ mod statement_compilation_properties {
             c in arb_int_literal()
         ) {
             let source = format!("x = {} and {} or {}", a, b, c);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -734,10 +795,10 @@ mod statement_compilation_properties {
             else_val in arb_int_literal()
         ) {
             let source = format!("x = {} if {} else {}", then_val, cond, else_val);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let code = compiler.compile_module_source(&source).unwrap();
-            
+
             let result = validate_jump_targets(&code.code);
             prop_assert!(result.is_ok(), "Invalid jumps: {:?}", result.err());
         }
@@ -753,12 +814,12 @@ mod statement_compilation_properties {
             if name == param {
                 return Ok(());
             }
-            
+
             let source = format!(
                 "def {}({}):\n    return {} + 1",
                 name, param, param
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile function: {}", source);
@@ -772,7 +833,7 @@ mod statement_compilation_properties {
                 "class {}:\n    def __init__(self):\n        self.x = 1",
                 name
             );
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile class: {}", source);
@@ -783,7 +844,7 @@ mod statement_compilation_properties {
         #[test]
         fn prop_import_compiles(module in arb_identifier()) {
             let source = format!("import {}", module);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile import: {}", source);
@@ -797,7 +858,7 @@ mod statement_compilation_properties {
             name in arb_identifier()
         ) {
             let source = format!("from {} import {}", module, name);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile from import: {}", source);
@@ -808,7 +869,7 @@ mod statement_compilation_properties {
         #[test]
         fn prop_assert_compiles(cond in arb_int_literal()) {
             let source = format!("assert {}", cond);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile assert: {}", source);
@@ -819,7 +880,7 @@ mod statement_compilation_properties {
         #[test]
         fn prop_raise_compiles(msg in "[a-zA-Z0-9 ]{1,20}") {
             let source = format!("raise ValueError(\"{}\")", msg);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile raise: {}", source);
@@ -830,7 +891,7 @@ mod statement_compilation_properties {
         #[test]
         fn prop_delete_compiles(name in arb_identifier()) {
             let source = format!("{} = 1\ndel {}", name, name);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile delete: {}", source);
@@ -844,7 +905,7 @@ mod statement_compilation_properties {
             val in arb_int_literal()
         ) {
             let source = format!("{} = 1\n{} += {}", name, name, val);
-            
+
             let mut compiler = SourceCompiler::new("<test>".into());
             let result = compiler.compile_module_source(&source);
             prop_assert!(result.is_ok(), "Failed to compile augassign: {}", source);
@@ -871,7 +932,7 @@ def foo(x):
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
         assert!(result.is_ok(), "Failed to compile complex nested control flow");
-        
+
         let code = result.unwrap();
         let jump_result = validate_jump_targets(&code.code);
         assert!(jump_result.is_ok(), "Invalid jumps in complex control flow");
@@ -966,7 +1027,6 @@ class Child(Parent):
     }
 }
 
-
 /// **Feature: dx-py-production-ready, Property 4: Error Reporting Completeness**
 /// Verify that compiler errors contain line numbers and useful information.
 /// **Validates: Requirements 1.5**
@@ -983,11 +1043,11 @@ z = 3
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         assert!(result.is_err(), "Expected syntax error");
         let err = result.unwrap_err();
         let err_str = format!("{:?}", err);
-        
+
         // Error should mention line number (line 3 where the incomplete expression is)
         assert!(
             err_str.contains("line") || err_str.contains("3") || err_str.contains("Location"),
@@ -1006,7 +1066,7 @@ def foo():
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should either error or compile (depending on strictness)
         // The important thing is it doesn't panic
         let _ = result;
@@ -1022,7 +1082,7 @@ def foo():
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should either error or compile (depending on strictness)
         // The important thing is it doesn't panic
         let _ = result;
@@ -1034,7 +1094,7 @@ def foo():
         let source = "1 + 2 = 3";
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should be a parse error
         assert!(result.is_err(), "Expected error for invalid assignment target");
     }
@@ -1047,7 +1107,7 @@ break  # Not inside a loop
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This compiles but produces invalid bytecode (break with no loop context)
         // A stricter compiler would reject this
         let _ = result;
@@ -1061,7 +1121,7 @@ continue  # Not inside a loop
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This compiles but produces invalid bytecode
         let _ = result;
     }
@@ -1074,7 +1134,7 @@ return 1  # Not inside a function
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // At module level, return is valid (returns from module execution)
         // This should compile successfully
         assert!(result.is_ok(), "Return at module level should compile");
@@ -1088,7 +1148,7 @@ yield 1  # Not inside a function
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should compile (creates a module-level generator)
         // or error depending on strictness
         let _ = result;
@@ -1103,7 +1163,7 @@ def foo(x, x):  # Duplicate parameter name
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should be a parse error or compile error
         // The important thing is it doesn't panic
         let _ = result;
@@ -1117,7 +1177,7 @@ x = *y  # Starred not in tuple/list context
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should be a parse error
         assert!(result.is_err(), "Expected error for starred in wrong context");
     }
@@ -1130,7 +1190,7 @@ def foo():
 "#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This should be a parse error (missing body)
         assert!(result.is_err(), "Expected error for empty function body");
     }
@@ -1141,7 +1201,7 @@ def foo():
         let source = "x = (1 + 2";
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         assert!(result.is_err(), "Expected error for mismatched parentheses");
     }
 
@@ -1151,7 +1211,7 @@ def foo():
         let source = "x = [1, 2, 3";
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         assert!(result.is_err(), "Expected error for mismatched brackets");
     }
 
@@ -1161,7 +1221,7 @@ def foo():
         let source = "x = {1: 2";
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         assert!(result.is_err(), "Expected error for mismatched braces");
     }
 
@@ -1169,10 +1229,10 @@ def foo():
     #[test]
     fn test_invalid_string_escape() {
         // Note: This depends on how the parser handles escapes
-        let source = r#"x = "\z""#;  // \z is not a valid escape
+        let source = r#"x = "\z""#; // \z is not a valid escape
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         // This might compile (treating \z as literal) or error
         let _ = result;
     }
@@ -1183,7 +1243,7 @@ def foo():
         let source = r#"x = "hello"#;
         let mut compiler = SourceCompiler::new("<test>".into());
         let result = compiler.compile_module_source(source);
-        
+
         assert!(result.is_err(), "Expected error for unterminated string");
     }
 }

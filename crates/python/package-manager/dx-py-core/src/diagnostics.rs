@@ -362,11 +362,11 @@ impl ConflictTree {
         )
         .unwrap();
         writeln!(output).unwrap();
-        self.format_node(&self.root, &mut output, 0);
+        Self::format_node(&self.root, &mut output, 0);
         output
     }
 
-    fn format_node(&self, node: &ConflictNode, output: &mut String, depth: usize) {
+    fn format_node(node: &ConflictNode, output: &mut String, depth: usize) {
         let indent = "  ".repeat(depth);
 
         match node {
@@ -412,8 +412,8 @@ impl ConflictTree {
                 }
             }
             ConflictNode::Derived { cause1, cause2 } => {
-                self.format_node(cause1, output, depth);
-                self.format_node(cause2, output, depth);
+                Self::format_node(cause1, output, depth);
+                Self::format_node(cause2, output, depth);
             }
         }
     }
@@ -533,13 +533,13 @@ impl DiagnosticsBuilder {
         let current_line = lines.get(line.saturating_sub(1)).unwrap_or(&"");
 
         // Check for common mistakes
-        if message.contains("expected ':'") {
-            if current_line.contains("def ") || current_line.contains("class ") {
-                diag = diag.with_fix(
-                    "Add a colon after the function/class definition",
-                    format!("{}:", current_line.trim_end()),
-                );
-            }
+        if message.contains("expected ':'")
+            && (current_line.contains("def ") || current_line.contains("class "))
+        {
+            diag = diag.with_fix(
+                "Add a colon after the function/class definition",
+                format!("{}:", current_line.trim_end()),
+            );
         }
 
         if message.contains("expected ')'") {
@@ -628,11 +628,11 @@ impl DiagnosticsBuilder {
 
         let mut matrix = vec![vec![0usize; b_len + 1]; a_len + 1];
 
-        for i in 0..=a_len {
-            matrix[i][0] = i;
+        for (i, row) in matrix.iter_mut().enumerate().take(a_len + 1) {
+            row[0] = i;
         }
-        for j in 0..=b_len {
-            matrix[0][j] = j;
+        for (j, val) in matrix[0].iter_mut().enumerate().take(b_len + 1) {
+            *val = j;
         }
 
         for i in 1..=a_len {

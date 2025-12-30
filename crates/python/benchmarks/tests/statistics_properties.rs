@@ -78,12 +78,12 @@ proptest! {
     #[test]
     fn property_statistics_from_duration(values in positive_f64_vec(1, 100)) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Convert to Duration
         let durations: Vec<Duration> = values.iter()
             .map(|&v| Duration::from_secs_f64(v))
             .collect();
-        
+
         let stats_from_duration = analyzer.compute_statistics(&durations);
         let stats_from_f64 = analyzer.compute_statistics_from_f64(&values);
 
@@ -146,7 +146,6 @@ fn test_statistics_single_value() {
     assert_eq!(stats.p99, 42.0);
 }
 
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -178,7 +177,7 @@ proptest! {
         extra_values in positive_f64_vec(50, 100)
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Compute CI for smaller sample
         let small_stats = analyzer.compute_statistics_from_f64(&base_values);
         let small_width = small_stats.confidence_interval_95.1 - small_stats.confidence_interval_95.0;
@@ -205,7 +204,7 @@ proptest! {
     fn property_confidence_interval_direct(values in positive_f64_vec(30, 100)) {
         let analyzer = StatisticalAnalyzer::new();
         let (lower, upper) = analyzer.compute_confidence_interval(&values);
-        
+
         let mean = values.iter().sum::<f64>() / values.len() as f64;
 
         // lower <= mean <= upper
@@ -215,7 +214,6 @@ proptest! {
             "mean ({}) should be <= CI upper bound ({})", mean, upper);
     }
 }
-
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -260,11 +258,11 @@ proptest! {
         outlier_factor in 5.0f64..10.0
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Create values with known outliers
         let mut values = base_values.clone();
         let mean = values.iter().sum::<f64>() / values.len() as f64;
-        
+
         // Add extreme outliers
         let high_outlier = mean * outlier_factor;
         let low_outlier = mean / outlier_factor;
@@ -307,7 +305,6 @@ proptest! {
     }
 }
 
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -324,7 +321,7 @@ proptest! {
         let (t_stat, p_value) = analyzer.welch_t_test(&a, &b);
 
         // p-value should be between 0 and 1
-        prop_assert!(p_value >= 0.0 && p_value <= 1.0,
+        prop_assert!((0.0..=1.0).contains(&p_value),
             "p-value ({}) should be between 0 and 1", p_value);
 
         // t-statistic should be finite
@@ -333,7 +330,7 @@ proptest! {
 
         // Test compare method consistency
         let comparison = analyzer.compare(&a, &b);
-        
+
         // is_significant should be true iff p_value < 0.05
         let expected_significant = comparison.p_value < 0.05;
         prop_assert_eq!(comparison.is_significant, expected_significant,
@@ -360,7 +357,7 @@ proptest! {
         count in 30usize..50
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Create two clearly different distributions
         let a: Vec<f64> = (0..count).map(|i| base + (i as f64 * 0.01)).collect();
         let b: Vec<f64> = (0..count).map(|i| base * multiplier + (i as f64 * 0.01)).collect();
@@ -379,7 +376,7 @@ proptest! {
         b in positive_f64_vec(10, 50)
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         let (t1, p1) = analyzer.welch_t_test(&a, &b);
         let (t2, p2) = analyzer.welch_t_test(&b, &a);
 
@@ -392,7 +389,6 @@ proptest! {
             "p-values should be equal: p1={}, p2={}", p1, p2);
     }
 }
-
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
@@ -421,14 +417,14 @@ proptest! {
         count in 30usize..50
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Create values with very low variance (all within 1% of base)
         let values: Vec<f64> = (0..count)
             .map(|i| base * (1.0 + (i as f64 * 0.0001)))
             .collect();
 
         let stats = analyzer.compute_statistics_from_f64(&values);
-        
+
         // Low variance should not trigger warning
         prop_assert!(!analyzer.has_high_variance(&stats),
             "Low variance values should not trigger warning (CV = {})",
@@ -443,14 +439,14 @@ proptest! {
         count in 30usize..50
     ) {
         let analyzer = StatisticalAnalyzer::new();
-        
+
         // Create values with high variance (spread across wide range)
         let values: Vec<f64> = (0..count)
             .map(|i| base * (1.0 + spread * (i as f64 / count as f64)))
             .collect();
 
         let stats = analyzer.compute_statistics_from_f64(&values);
-        
+
         // If CV > 10%, should trigger warning
         if stats.coefficient_of_variation > 0.10 {
             prop_assert!(analyzer.has_high_variance(&stats),

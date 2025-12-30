@@ -120,10 +120,7 @@ impl BenchmarkFramework {
     /// Run all configured benchmark suites
     pub fn run_all(&mut self) -> Result<Vec<SuiteRunResult>, FrameworkError> {
         let suites = if self.config.suites.is_empty() {
-            Self::available_suites()
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
+            Self::available_suites().iter().map(|s| s.to_string()).collect()
         } else {
             self.config.suites.clone()
         };
@@ -168,9 +165,7 @@ impl BenchmarkFramework {
             .load(previous_id)
             .map_err(|e| FrameworkError::Store(e.to_string()))?;
 
-        Ok(self
-            .reporter
-            .create_comparison(&previous.results, current))
+        Ok(self.reporter.create_comparison(&previous.results, current))
     }
 
     /// Get historical results for a suite
@@ -364,7 +359,10 @@ impl BenchmarkFramework {
         }
     }
 
-    fn create_comparison_if_available(&self, results: &BenchmarkResults) -> Option<ComparisonReport> {
+    fn create_comparison_if_available(
+        &self,
+        results: &BenchmarkResults,
+    ) -> Option<ComparisonReport> {
         // Try to find matching baseline/subject pairs
         let mut baseline_results = BenchmarkResults::new(&results.suite, self.config.clone());
         let mut subject_results = BenchmarkResults::new(&results.suite, self.config.clone());
@@ -398,10 +396,7 @@ impl BenchmarkFramework {
                 bench.name = bench.name.trim_end_matches("_dxpy").to_string();
             }
 
-            Some(
-                self.reporter
-                    .create_comparison(&normalized_baseline, &normalized_subject),
-            )
+            Some(self.reporter.create_comparison(&normalized_baseline, &normalized_subject))
         } else {
             None
         }

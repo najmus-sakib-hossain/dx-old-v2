@@ -3,9 +3,9 @@
 //! Provides weak references that don't prevent objects from being garbage collected.
 
 use crate::pylist::PyValue;
-use std::sync::{Arc, Weak};
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::sync::{Arc, Weak};
 
 /// Weak reference to a PyValue object
 pub struct PyWeakRef {
@@ -40,7 +40,7 @@ enum WeakTarget {
 }
 
 /// Global registry for weak references
-static WEAK_REF_REGISTRY: once_cell::sync::Lazy<Mutex<HashMap<usize, Vec<usize>>>> = 
+static WEAK_REF_REGISTRY: once_cell::sync::Lazy<Mutex<HashMap<usize, Vec<usize>>>> =
     once_cell::sync::Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// Counter for generating unique weak reference IDs
@@ -62,7 +62,7 @@ impl PyWeakRef {
         };
 
         let id = WEAK_REF_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        
+
         // Register this weak reference
         if let Some(target_addr) = Self::get_target_address(target) {
             let mut registry = WEAK_REF_REGISTRY.lock().unwrap();
@@ -157,9 +157,7 @@ impl PyWeakProxy {
 
     /// Get the underlying object, or return an error if it's been deallocated
     pub fn get(&self) -> Result<PyValue, String> {
-        self.weak_ref.upgrade().ok_or_else(|| {
-            "weak object has gone away".to_string()
-        })
+        self.weak_ref.upgrade().ok_or_else(|| "weak object has gone away".to_string())
     }
 
     /// Check if the proxy is still alive
@@ -192,7 +190,7 @@ pub fn get_weak_ref_count(target: &PyValue) -> usize {
 }
 
 /// Clear all weak references (for testing only)
-/// 
+///
 /// # Warning
 /// This function is intended for testing purposes only and should not be used in production code.
 pub fn clear_all_weak_references() {
@@ -203,14 +201,14 @@ pub fn clear_all_weak_references() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{PyList, PyInstance, PyType};
+    use crate::{PyInstance, PyList, PyType};
     use std::sync::Arc;
 
     #[test]
     fn test_weak_ref_creation() {
         let list = PyValue::List(Arc::new(PyList::new()));
         let weak_ref = PyWeakRef::new(&list);
-        
+
         assert!(weak_ref.is_some());
         let weak_ref = weak_ref.unwrap();
         assert!(weak_ref.is_alive());
@@ -221,14 +219,14 @@ mod tests {
     fn test_weak_ref_upgrade() {
         let list = PyValue::List(Arc::new(PyList::new()));
         let weak_ref = PyWeakRef::new(&list).unwrap();
-        
+
         // Should be able to upgrade while object is alive
         let upgraded = weak_ref.upgrade();
         assert!(upgraded.is_some());
-        
+
         // Drop the original reference
         drop(list);
-        
+
         // Should not be able to upgrade after object is dropped
         // Note: This test might not work as expected due to Arc semantics
         // In a real implementation, we'd need more sophisticated tracking
@@ -238,7 +236,7 @@ mod tests {
     fn test_weak_ref_primitive_types() {
         let int_val = PyValue::Int(42);
         let weak_ref = PyWeakRef::new(&int_val);
-        
+
         // Primitive types can't have weak references
         assert!(weak_ref.is_none());
     }
@@ -247,7 +245,7 @@ mod tests {
     fn test_weak_proxy() {
         let list = PyValue::List(Arc::new(PyList::new()));
         let proxy = PyWeakProxy::new(&list);
-        
+
         assert!(proxy.is_some());
         let proxy = proxy.unwrap();
         assert!(proxy.is_alive());
@@ -258,15 +256,15 @@ mod tests {
     fn test_weak_ref_with_callback() {
         use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::Arc as StdArc;
-        
+
         let callback_called = StdArc::new(AtomicBool::new(false));
         let callback_called_clone = StdArc::clone(&callback_called);
-        
+
         let list = PyValue::List(Arc::new(PyList::new()));
         let _weak_ref = PyWeakRef::new_with_callback(&list, move || {
             callback_called_clone.store(true, Ordering::Relaxed);
         });
-        
+
         // Callback should not be called while object is alive
         assert!(!callback_called.load(Ordering::Relaxed));
     }
@@ -274,12 +272,12 @@ mod tests {
     #[test]
     fn test_weak_ref_count() {
         let list = PyValue::List(Arc::new(PyList::new()));
-        
+
         assert_eq!(get_weak_ref_count(&list), 0);
-        
+
         let _weak_ref1 = PyWeakRef::new(&list);
         assert_eq!(get_weak_ref_count(&list), 1);
-        
+
         let _weak_ref2 = PyWeakRef::new(&list);
         assert_eq!(get_weak_ref_count(&list), 2);
     }
@@ -288,9 +286,9 @@ mod tests {
     fn test_clear_weak_references() {
         let list = PyValue::List(Arc::new(PyList::new()));
         let _weak_ref = PyWeakRef::new(&list);
-        
+
         assert_eq!(get_weak_ref_count(&list), 1);
-        
+
         clear_weak_references(&list);
         assert_eq!(get_weak_ref_count(&list), 0);
     }

@@ -79,6 +79,7 @@ pub struct JitIntegration {
 
 impl JitIntegration {
     /// Create a new JIT integration
+    #[allow(clippy::arc_with_non_send_sync)]
     pub fn new() -> Self {
         Self {
             jit: Arc::new(TieredJit::new()),
@@ -93,6 +94,7 @@ impl JitIntegration {
     }
 
     /// Create with custom thresholds
+    #[allow(clippy::arc_with_non_send_sync)]
     pub fn with_thresholds(tier1: u64, tier2: u64, tier3: u64) -> Self {
         Self {
             jit: Arc::new(TieredJit::new()),

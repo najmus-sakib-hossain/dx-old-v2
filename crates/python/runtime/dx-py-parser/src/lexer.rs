@@ -788,9 +788,12 @@ mod tests {
         let mut lexer = Lexer::new("42 3.14 0xff 0o77 0b1010");
 
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(42)));
-        assert!(
-            matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14_f64).abs() < 0.001)
-        );
+        #[allow(clippy::approx_constant)]
+        {
+            assert!(
+                matches!(lexer.next_token().unwrap().kind, TokenKind::Float(f) if (f - 3.14).abs() < 0.001)
+            );
+        }
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(255)));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(63)));
         assert!(matches!(lexer.next_token().unwrap().kind, TokenKind::Integer(10)));

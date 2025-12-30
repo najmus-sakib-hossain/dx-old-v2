@@ -11,8 +11,6 @@
 //! - `AcceptEx` for async socket accepts
 //! - `ConnectEx` for async socket connects
 
-#![cfg(target_os = "windows")]
-
 use crate::completion::Completion;
 use crate::error::{ReactorError, Result};
 use crate::io_buffer::IoBuffer;

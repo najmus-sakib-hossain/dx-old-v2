@@ -5,14 +5,14 @@
 
 use crate::cleanup::CleanupManager;
 use crate::pylist::PyValue;
-use dx_py_gc::{CycleDetector};
 use dx_py_gc::cycle::{CycleMarker, Traceable};
+use dx_py_gc::CycleDetector;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Global cycle detector instance
-static CYCLE_DETECTOR: once_cell::sync::Lazy<CycleDetector> = 
+static CYCLE_DETECTOR: once_cell::sync::Lazy<CycleDetector> =
     once_cell::sync::Lazy::new(|| CycleDetector::new());
 
 /// Statistics for cycle collection
@@ -79,7 +79,7 @@ impl PyGc {
         // Simplified cycle detection:
         // In a full implementation, this would use tri-color marking
         // For now, we'll use a simple heuristic based on reference counts
-        
+
         match obj {
             PyValue::List(list) => {
                 // If reference count is 1 and it contains references to itself or other
@@ -139,8 +139,7 @@ impl PyGc {
 }
 
 /// Global garbage collector instance
-static PY_GC: once_cell::sync::Lazy<PyGc> = 
-    once_cell::sync::Lazy::new(|| PyGc::new());
+static PY_GC: once_cell::sync::Lazy<PyGc> = once_cell::sync::Lazy::new(|| PyGc::new());
 
 /// Add an object as a potential cycle root
 pub fn add_potential_cycle(obj: &PyValue) {
@@ -199,7 +198,7 @@ impl Traceable for PyValue {
     fn get_marker(&self) -> &CycleMarker {
         // For now, we'll use a dummy marker
         // In a full implementation, each object would have its own marker
-        static DUMMY_MARKER: once_cell::sync::Lazy<CycleMarker> = 
+        static DUMMY_MARKER: once_cell::sync::Lazy<CycleMarker> =
             once_cell::sync::Lazy::new(|| CycleMarker::new());
         &DUMMY_MARKER
     }
@@ -221,7 +220,7 @@ mod tests {
     fn test_add_potential_cycle() {
         let gc = PyGc::new();
         let list = PyValue::List(Arc::new(PyList::new()));
-        
+
         gc.add_potential_cycle(&list);
         // Should not panic
     }
@@ -237,7 +236,7 @@ mod tests {
     fn test_is_garbage_simple() {
         let gc = PyGc::new();
         let list = PyValue::List(Arc::new(PyList::new()));
-        
+
         // A simple empty list should not be considered garbage
         assert!(!gc.is_garbage(&list));
     }
@@ -247,20 +246,20 @@ mod tests {
         // Test global GC functions
         let collected = collect();
         assert_eq!(collected, 0);
-        
-        let stats = stats();
-        assert!(stats.objects_collected >= 0);
+
+        let _stats = stats();
+        // Stats are valid (objects_collected is usize, always >= 0)
     }
 
     #[test]
     fn test_traceable_implementation() {
         let list = PyValue::List(Arc::new(PyList::new()));
         let mut traced_addresses = Vec::new();
-        
+
         list.trace(&mut |addr| {
             traced_addresses.push(addr);
         });
-        
+
         // Empty list should trace no addresses
         assert_eq!(traced_addresses.len(), 0);
     }

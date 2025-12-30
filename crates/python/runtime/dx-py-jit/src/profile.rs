@@ -88,10 +88,7 @@ impl PyType {
 
     /// Check if this type is callable
     pub fn is_callable(&self) -> bool {
-        matches!(
-            self,
-            Self::Function | Self::Class | Self::NativeFunction | Self::BoundMethod
-        )
+        matches!(self, Self::Function | Self::Class | Self::NativeFunction | Self::BoundMethod)
     }
 }
 
@@ -479,8 +476,7 @@ impl TypeFeedback {
             return false;
         }
 
-        self.observed_types[0].load(Ordering::Relaxed)
-            == self.rhs_types[0].load(Ordering::Relaxed)
+        self.observed_types[0].load(Ordering::Relaxed) == self.rhs_types[0].load(Ordering::Relaxed)
     }
 
     /// Check if this binary operation is suitable for fast integer path

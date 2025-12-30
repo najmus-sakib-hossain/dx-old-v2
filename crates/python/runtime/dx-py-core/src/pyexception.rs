@@ -143,15 +143,37 @@ impl PyException {
             ("IndexError" | "KeyError", "LookupError") => true,
             // OSError hierarchy (includes EnvironmentError and IOError as aliases)
             (
-                "FileNotFoundError" | "PermissionError" | "FileExistsError" | "IsADirectoryError"
-                | "NotADirectoryError" | "ConnectionError" | "BrokenPipeError" | "ConnectionAbortedError"
-                | "ConnectionRefusedError" | "ConnectionResetError" | "TimeoutError" | "BlockingIOError"
-                | "ChildProcessError" | "InterruptedError" | "ProcessLookupError" | "IOError" | "EnvironmentError",
+                "FileNotFoundError"
+                | "PermissionError"
+                | "FileExistsError"
+                | "IsADirectoryError"
+                | "NotADirectoryError"
+                | "ConnectionError"
+                | "BrokenPipeError"
+                | "ConnectionAbortedError"
+                | "ConnectionRefusedError"
+                | "ConnectionResetError"
+                | "TimeoutError"
+                | "BlockingIOError"
+                | "ChildProcessError"
+                | "InterruptedError"
+                | "ProcessLookupError"
+                | "IOError"
+                | "EnvironmentError",
                 "OSError",
             ) => true,
             // ValueError hierarchy
-            ("UnicodeError" | "UnicodeDecodeError" | "UnicodeEncodeError" | "UnicodeTranslateError", "ValueError") => true,
-            ("UnicodeDecodeError" | "UnicodeEncodeError" | "UnicodeTranslateError", "UnicodeError") => true,
+            (
+                "UnicodeError"
+                | "UnicodeDecodeError"
+                | "UnicodeEncodeError"
+                | "UnicodeTranslateError",
+                "ValueError",
+            ) => true,
+            (
+                "UnicodeDecodeError" | "UnicodeEncodeError" | "UnicodeTranslateError",
+                "UnicodeError",
+            ) => true,
             // ImportError hierarchy
             ("ModuleNotFoundError", "ImportError") => true,
             // SyntaxError hierarchy
@@ -160,11 +182,27 @@ impl PyException {
             // RuntimeError hierarchy
             ("RecursionError" | "NotImplementedError", "RuntimeError") => true,
             // Warning hierarchy
-            ("DeprecationWarning" | "PendingDeprecationWarning" | "RuntimeWarning" 
-             | "SyntaxWarning" | "UserWarning" | "FutureWarning" | "ImportWarning"
-             | "UnicodeWarning" | "BytesWarning" | "ResourceWarning", "Warning") => true,
+            (
+                "DeprecationWarning"
+                | "PendingDeprecationWarning"
+                | "RuntimeWarning"
+                | "SyntaxWarning"
+                | "UserWarning"
+                | "FutureWarning"
+                | "ImportWarning"
+                | "UnicodeWarning"
+                | "BytesWarning"
+                | "ResourceWarning",
+                "Warning",
+            ) => true,
             // ConnectionError hierarchy
-            ("BrokenPipeError" | "ConnectionAbortedError" | "ConnectionRefusedError" | "ConnectionResetError", "ConnectionError") => true,
+            (
+                "BrokenPipeError"
+                | "ConnectionAbortedError"
+                | "ConnectionRefusedError"
+                | "ConnectionResetError",
+                "ConnectionError",
+            ) => true,
             _ => false,
         }
     }
@@ -176,11 +214,15 @@ impl PyException {
         // Format chained exceptions first (cause or context)
         if let Some(ref cause) = self.cause {
             result.push_str(&cause.format());
-            result.push_str("\nThe above exception was the direct cause of the following exception:\n\n");
+            result.push_str(
+                "\nThe above exception was the direct cause of the following exception:\n\n",
+            );
         } else if !self.suppress_context {
             if let Some(ref context) = self.context {
                 result.push_str(&context.format());
-                result.push_str("\nDuring handling of the above exception, another exception occurred:\n\n");
+                result.push_str(
+                    "\nDuring handling of the above exception, another exception occurred:\n\n",
+                );
             }
         }
 
@@ -434,7 +476,10 @@ pub mod exceptions {
     }
 
     pub fn unbound_local_error(name: &str) -> PyException {
-        PyException::new("UnboundLocalError", format!("local variable '{}' referenced before assignment", name))
+        PyException::new(
+            "UnboundLocalError",
+            format!("local variable '{}' referenced before assignment", name),
+        )
     }
 
     // Unicode errors
@@ -576,28 +621,28 @@ mod tests {
         assert!(fnf.is_instance("FileNotFoundError"));
         assert!(fnf.is_instance("OSError"));
         assert!(fnf.is_instance("Exception"));
-        
+
         let blocking = exceptions::block_io_error("would block");
         assert!(blocking.is_instance("BlockingIOError"));
         assert!(blocking.is_instance("OSError"));
-        
+
         // Test ConnectionError hierarchy
         let broken_pipe = exceptions::broken_pipe_error();
         assert!(broken_pipe.is_instance("BrokenPipeError"));
         assert!(broken_pipe.is_instance("ConnectionError"));
         assert!(broken_pipe.is_instance("OSError"));
-        
+
         // Test UnicodeError hierarchy
         let unicode_decode = exceptions::unicode_decode_error("invalid utf-8");
         assert!(unicode_decode.is_instance("UnicodeDecodeError"));
         assert!(unicode_decode.is_instance("UnicodeError"));
         assert!(unicode_decode.is_instance("ValueError"));
-        
+
         // Test Warning hierarchy
         let dep_warn = exceptions::deprecation_warning("deprecated");
         assert!(dep_warn.is_instance("DeprecationWarning"));
         assert!(dep_warn.is_instance("Warning"));
-        
+
         // Test SyntaxError hierarchy
         let tab_err = exceptions::tab_error("mixed tabs and spaces");
         assert!(tab_err.is_instance("TabError"));
@@ -701,7 +746,11 @@ mod tests {
     fn test_traceback_frame_front() {
         let mut exc = PyException::new("ValueError", "test");
         exc.add_traceback_frame(TracebackFrame::new("inner", Some("test.py".to_string()), 20));
-        exc.add_traceback_frame_front(TracebackFrame::new("outer", Some("test.py".to_string()), 10));
+        exc.add_traceback_frame_front(TracebackFrame::new(
+            "outer",
+            Some("test.py".to_string()),
+            10,
+        ));
 
         let tb = exc.get_traceback().unwrap();
         assert_eq!(tb.frames()[0].func_name, "outer");
@@ -712,7 +761,7 @@ mod tests {
     fn test_suppress_context() {
         let context = Arc::new(PyException::new("KeyError", "key error"));
         let mut exc = PyException::new("ValueError", "value error").with_context(context);
-        
+
         // Context should be shown by default
         let formatted = exc.format();
         assert!(formatted.contains("KeyError"));

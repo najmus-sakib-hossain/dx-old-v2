@@ -15,20 +15,15 @@ use std::path::PathBuf;
 use crate::{Error, Result};
 
 /// Project template type
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProjectTemplate {
     /// Library project (for distribution on PyPI)
+    #[default]
     Library,
     /// Application project (standalone application)
     Application,
     /// CLI project (command-line interface tool)
     Cli,
-}
-
-impl Default for ProjectTemplate {
-    fn default() -> Self {
-        Self::Library
-    }
 }
 
 impl std::str::FromStr for ProjectTemplate {
@@ -48,18 +43,13 @@ impl std::str::FromStr for ProjectTemplate {
 }
 
 /// Project layout type
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProjectLayout {
     /// src-layout: code in src/<package_name>/
+    #[default]
     Src,
     /// flat-layout: code in <package_name>/
     Flat,
-}
-
-impl Default for ProjectLayout {
-    fn default() -> Self {
-        Self::Src
-    }
 }
 
 /// Project initialization options

@@ -112,7 +112,7 @@ impl PyValue {
                 if list.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if list.header.decref_with_cleanup(|| {
                     // Clear weak references first
                     crate::weakref::clear_weak_references(self);
@@ -128,7 +128,7 @@ impl PyValue {
                 if tuple.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if tuple.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -142,7 +142,7 @@ impl PyValue {
                 if dict.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if dict.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -156,7 +156,7 @@ impl PyValue {
                 if instance.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if instance.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -170,7 +170,7 @@ impl PyValue {
                 if type_obj.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if type_obj.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -184,7 +184,7 @@ impl PyValue {
                 if gen.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if gen.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -198,7 +198,7 @@ impl PyValue {
                 if coro.header.refcount() > 1 {
                     crate::gc::add_potential_cycle(self);
                 }
-                
+
                 if coro.header.decref_with_cleanup(|| {
                     crate::weakref::clear_weak_references(self);
                     if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
@@ -209,7 +209,11 @@ impl PyValue {
                 }
             }
             // Primitive types don't need cleanup
-            PyValue::None | PyValue::Bool(_) | PyValue::Int(_) | PyValue::Float(_) | PyValue::Str(_) => {}
+            PyValue::None
+            | PyValue::Bool(_)
+            | PyValue::Int(_)
+            | PyValue::Float(_)
+            | PyValue::Str(_) => {}
             // Exception and BoundMethod don't have headers in current implementation
             PyValue::Exception(_) | PyValue::BoundMethod(_) => {}
         }
