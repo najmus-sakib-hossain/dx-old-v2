@@ -91,6 +91,7 @@ criterion = { version = "0.5", features = ["html_reports"] }
 tokio = { version = "1.41", features = ["rt-multi-thread", "macros"] }
 tempfile = "3.14"
 bytes = "1.5"
+futures = "0.3"
 dx-compat-compile = { path = "crates/dx-compat-compile" }
 dx-compat-macro = { path = "crates/dx-compat-macro" }
 dx-compat-hmr = { path = "crates/dx-compat-hmr" }

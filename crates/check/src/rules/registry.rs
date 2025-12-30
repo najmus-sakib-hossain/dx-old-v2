@@ -53,7 +53,7 @@ impl RuleRegistry {
         // Apply individual rule configurations
         for (name, rule_config) in &config.rules {
             if let Some(&id) = registry.rules_by_name.get(name) {
-                match rule_config.severity {
+                match rule_config.severity() {
                     RuleSeverity::Off => {
                         registry.enabled.remove(&id);
                     }

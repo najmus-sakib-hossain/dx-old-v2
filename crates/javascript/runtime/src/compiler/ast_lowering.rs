@@ -66,6 +66,7 @@ impl<'a> AstLowering<'a> {
             globals: std::mem::take(&mut self.globals),
             entry_point: Some(main_id),
             type_layouts: std::mem::take(&mut self.type_layouts),
+            source_file: self.filename.to_string(),
         })
     }
 

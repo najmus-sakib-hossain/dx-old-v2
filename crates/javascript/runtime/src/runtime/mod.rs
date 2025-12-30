@@ -15,6 +15,7 @@ pub mod memory;
 pub mod nodejs;
 pub mod regexp;
 pub mod streams;
+pub mod unhandled_rejection;
 pub mod url;
 pub mod util;
 

@@ -14,10 +14,10 @@ mod output;
 mod sample_cache;
 
 use commands::{
-    branch::BranchCommands, cache::CacheCommands, config::ConfigCommands, dcp::DcpCommands,
-    driven::DrivenCommands, dxm::DxmCommands, font::FontCommands, forge::ForgeCommands,
-    generate::GenCommands, icon::IconCommands, media::MediaCommands, tools::ToolsCommands,
-    www::WwwCommands,
+    branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
+    dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands, font::FontCommands,
+    forge::ForgeCommands, generate::GenCommands, icon::IconCommands, media::MediaCommands,
+    tools::ToolsCommands, www::WwwCommands,
 };
 
 // Internal crate imports
@@ -43,7 +43,7 @@ enum Commands {
     #[command(subcommand)]
     Tools(ToolsCommands),
 
-    /// Traffic branch control (status, approve, reject)
+    /// Branch control (status, approve, reject)
     #[command(subcommand)]
     Branch(BranchCommands),
 
@@ -54,6 +54,10 @@ enum Commands {
     /// Cache directory management (.dx folder)
     #[command(subcommand)]
     Cache(CacheCommands),
+
+    /// Lint and check code for issues
+    #[command(subcommand)]
+    Check(CheckCommands),
 
     /// DX Markdown commands (convert, render, validate, tokens, optimize)
     #[command(subcommand)]
@@ -155,6 +159,7 @@ async fn main() -> Result<()> {
         Commands::Branch(cmd) => cmd.execute().await,
         Commands::Config(cmd) => cmd.execute().await,
         Commands::Cache(cmd) => cmd.execute().await,
+        Commands::Check(cmd) => cmd.execute().await,
         Commands::Dxm(cmd) => cmd.execute().await,
         Commands::Icon(cmd) => cmd.execute().await,
         Commands::Font(cmd) => cmd.execute().await,

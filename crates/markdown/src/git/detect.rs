@@ -89,17 +89,17 @@ fn is_dxm_format(content: &str) -> bool {
     }
 
     // Check for N| header pattern (1|, 2|, etc.)
-    if let Some(first_char) = content.chars().next()
-        && first_char.is_ascii_digit()
-    {
-        // Look for digit followed by |
-        let chars = content.chars();
-        for c in chars {
-            if c == '|' {
-                return true;
-            }
-            if !c.is_ascii_digit() {
-                break;
+    if let Some(first_char) = content.chars().next() {
+        if first_char.is_ascii_digit() {
+            // Look for digit followed by |
+            let chars = content.chars();
+            for c in chars {
+                if c == '|' {
+                    return true;
+                }
+                if !c.is_ascii_digit() {
+                    break;
+                }
             }
         }
     }

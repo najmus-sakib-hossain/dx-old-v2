@@ -1,9 +1,36 @@
 //! Streaming data with backpressure support.
+//!
+//! This module provides Node.js-compatible stream implementations including:
+//! - `ReadableStream` and `WritableStream` for basic streaming
+//! - `DuplexStream` for bidirectional streaming
+//! - `TransformStream` for data transformation
+//! - `pipeline` for connecting streams with error handling
+//! - `finished` for detecting stream completion
+//! - Backpressure utilities for flow control
 
 use bytes::Bytes;
 use futures::Stream;
 use std::pin::Pin;
 use std::task::{Context, Poll};
+
+pub mod duplex;
+pub mod finished;
+pub mod pipeline;
+pub mod transform;
+
+pub use duplex::{DuplexStream, ReadableHalf, WritableHalf};
+pub use finished::{
+    finished, on_finished, pipe_with_backpressure, BackpressureController,
+    BackpressuredStream, BackpressuredWriter, Finished, FinishedCallback,
+    FinishedOptions, StreamState,
+};
+pub use pipeline::{
+    collect, collect_bytes, from, pipeline, pipeline_callback, pipeline_many,
+    pipeline_with_options, AbortController, AbortSignal, BoxedPipelineStream,
+    PipelineBuilder, PipelineError, PipelineOptions, PipelineResult,
+    PipelineStream, PipelineTransform,
+};
+pub use transform::{TransformFn, TransformStream, TransformStreamBuilder};
 
 /// Stream error type.
 #[derive(Debug, thiserror::Error)]

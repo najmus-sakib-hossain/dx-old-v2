@@ -204,14 +204,14 @@ impl<'a> DxmParser<'a> {
     /// Try to parse a header level marker (1| to 6|).
     fn try_parse_header_level(&mut self) -> Option<u8> {
         let start = self.pos;
-        if let Some(b) = self.peek()
-            && (b'1'..=b'6').contains(&b)
-        {
-            let level = b - b'0';
-            self.advance();
-            if self.peek() == Some(b'|') {
+        if let Some(b) = self.peek() {
+            if (b'1'..=b'6').contains(&b) {
+                let level = b - b'0';
                 self.advance();
-                return Some(level);
+                if self.peek() == Some(b'|') {
+                    self.advance();
+                    return Some(level);
+                }
             }
         }
         self.pos = start;
@@ -726,10 +726,10 @@ impl<'a> DxmParser<'a> {
     fn read_until_any(&mut self, delimiters: &[u8]) -> String {
         let start = self.pos;
         while !self.is_eof() {
-            if let Some(b) = self.peek()
-                && delimiters.contains(&b)
-            {
-                break;
+            if let Some(b) = self.peek() {
+                if delimiters.contains(&b) {
+                    break;
+                }
             }
             self.advance();
         }

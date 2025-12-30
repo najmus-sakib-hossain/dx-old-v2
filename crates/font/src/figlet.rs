@@ -44,11 +44,12 @@ pub fn list_fonts() -> io::Result<Vec<String>> {
         for entry in fs::read_dir(&dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().is_some_and(|ext| ext == "dx")
-                && let Some(stem) = path.file_stem()
-                && let Some(name) = stem.to_str()
-            {
-                fonts.push(name.to_string());
+            if path.extension().is_some_and(|ext| ext == "dx") {
+                if let Some(stem) = path.file_stem() {
+                    if let Some(name) = stem.to_str() {
+                        fonts.push(name.to_string());
+                    }
+                }
             }
         }
     }

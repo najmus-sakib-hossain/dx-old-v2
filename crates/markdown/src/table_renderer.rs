@@ -269,13 +269,13 @@ impl TableRenderer {
     /// Determine cell alignment based on content type.
     pub fn get_cell_alignment(&self, cell: &CellValue, col_def: Option<&ColumnDef>) -> Alignment {
         // Check type hint first
-        if let Some(col) = col_def
-            && let Some(hint) = &col.type_hint
-        {
-            return match hint {
-                TypeHint::Integer | TypeHint::Float => Alignment::Right,
-                TypeHint::String | TypeHint::Boolean | TypeHint::Date => Alignment::Left,
-            };
+        if let Some(col) = col_def {
+            if let Some(hint) = &col.type_hint {
+                return match hint {
+                    TypeHint::Integer | TypeHint::Float => Alignment::Right,
+                    TypeHint::String | TypeHint::Boolean | TypeHint::Date => Alignment::Left,
+                };
+            }
         }
 
         // Fall back to cell value type

@@ -31,6 +31,11 @@ members = [
     "crates/dx/crate-lint",
 
     # =========================================================================
+    # DX CHECK (linting and formatting)
+    # =========================================================================
+    "crates/check",
+
+    # =========================================================================
     # DX STACK - JavaScript/TypeScript (in javascript/ folder)
     # =========================================================================
     # "crates/javascript/runtime",  # Has own workspace, excluded
@@ -92,7 +97,6 @@ exclude = [
     "crates/javascript/package-manager", # Has 12 internal crates
     "crates/javascript/compatibility",   # Has 12 internal sub-crates
     "crates/javascript/runtime",         # Has own workspace
-    "crates/check",                      # Has own workspace with submodules
     "crates/dcp",                        # Has own workspace
     "playground",                        # Experiments
     "benchmarks",                        # Performance tests
@@ -100,7 +104,7 @@ exclude = [
 
 [workspace.package]
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 authors = ["dx-www Runtime Team <team@dx-www.dev>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/dx-www/dx-www-runtime"
@@ -214,6 +218,7 @@ dx-www-error = { path = "crates/www/error" }
 dx-i18n = { path = "crates/i18n" }
 dx-serializer = { path = "crates/serializer" }
 dx-markdown = { path = "crates/markdown" }
+dx-check = { path = "crates/check" }
 
 # =========================================================================
 # DX WWW

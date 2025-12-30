@@ -190,10 +190,10 @@ pub fn detect_capability(request: &Request) -> ClientCapability {
     }
 
     // Check Accept header for WASM support
-    if let Some(accept) = &request.accept
-        && accept.contains("application/wasm")
-    {
-        return ClientCapability::FullWASM;
+    if let Some(accept) = &request.accept {
+        if accept.contains("application/wasm") {
+            return ClientCapability::FullWASM;
+        }
     }
 
     // Check User-Agent for known patterns

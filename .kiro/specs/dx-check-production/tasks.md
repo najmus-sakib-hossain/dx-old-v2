@@ -6,193 +6,193 @@ This implementation plan transforms dx-check from an isolated prototype into a p
 
 ## Tasks
 
-- [ ] 1. Fix Workspace Integration (Foundation)
-  - [ ] 1.1 Fix Cargo.toml edition and remove standalone workspace
+- [x] 1. Fix Workspace Integration (Foundation)
+  - [x] 1.1 Fix Cargo.toml edition and remove standalone workspace
     - Change `edition = "2024"` to `edition = "2021"`
     - Remove `[workspace]` section from crates/check/Cargo.toml
     - _Requirements: 1.1, 1.2_
-  - [ ] 1.2 Add workspace inheritance to dx-check
+  - [x] 1.2 Add workspace inheritance to dx-check
     - Add `version.workspace = true`, `edition.workspace = true`, etc.
     - Update dependencies to use `workspace = true` where applicable
     - _Requirements: 1.4, 1.6_
-  - [ ] 1.3 Add dx-check to root workspace
+  - [x] 1.3 Add dx-check to root workspace
     - Add `"crates/check"` to workspace members in root Cargo.toml
     - _Requirements: 1.3_
-  - [ ] 1.4 Verify workspace build
+  - [x] 1.4 Verify workspace build
     - Run `cargo build -p dx-check` from root
     - Fix any dependency conflicts
     - _Requirements: 1.5_
 
-- [ ] 2. Implement Configuration System
-  - [ ] 2.1 Create configuration data structures
+- [x] 2. Implement Configuration System
+  - [x] 2.1 Create configuration data structures
     - Define CheckerConfig, RuleConfig, FormatConfig, IgnoreConfig structs
     - Implement serde Serialize/Deserialize
     - _Requirements: 6.1_
-  - [ ] 2.2 Implement dx.toml parser
+  - [x] 2.2 Implement dx.toml parser
     - Parse [check] section from dx.toml
     - Support nested rule configuration
     - _Requirements: 6.1_
-  - [ ] 2.3 Write property test for configuration round-trip
+  - [x] 2.3 Write property test for configuration round-trip
     - **Property 10: Configuration Parsing Round-Trip**
     - **Validates: Requirements 6.1, 6.5**
-  - [ ] 2.4 Implement configuration validation
+  - [x] 2.4 Implement configuration validation
     - Validate against schema
     - Report specific validation errors
     - _Requirements: 6.5, 6.6_
-  - [ ] 2.5 Write property test for config validation errors
+  - [x] 2.5 Write property test for config validation errors
     - **Property 13: Config Validation Errors**
     - **Validates: Requirements 6.6**
-  - [ ] 2.6 Implement glob pattern overrides
+  - [x] 2.6 Implement glob pattern overrides
     - Parse override patterns
     - Apply overrides to matching files
     - _Requirements: 6.4_
-  - [ ] 2.7 Write property test for glob pattern overrides
+  - [x] 2.7 Write property test for glob pattern overrides
     - **Property 12: Glob Pattern Overrides**
     - **Validates: Requirements 6.4**
-  - [ ] 2.8 Implement environment variable substitution
+  - [x] 2.8 Implement environment variable substitution
     - Substitute $VAR and ${VAR} in paths
     - _Requirements: 6.7_
-  - [ ] 2.9 Write property test for env var substitution
+  - [x] 2.9 Write property test for env var substitution
     - **Property 14: Environment Variable Substitution**
     - **Validates: Requirements 6.7**
-  - [ ] 2.10 Implement Biome config compatibility
+  - [x] 2.10 Implement Biome config compatibility
     - Parse biome.json format
     - Convert to CheckerConfig
     - _Requirements: 6.2_
-  - [ ] 2.11 Write property test for Biome config compatibility
+  - [x] 2.11 Write property test for Biome config compatibility
     - **Property 11: Biome Config Compatibility**
     - **Validates: Requirements 6.2**
 
-- [ ] 3. Checkpoint - Configuration System Complete
+- [x] 3. Checkpoint - Configuration System Complete
   - Ensure all configuration tests pass
   - Ask the user if questions arise
 
-- [ ] 4. Implement Rule System with Serializer Integration
-  - [ ] 4.1 Define binary rule format schema
+- [x] 4. Implement Rule System with Serializer Integration
+  - [x] 4.1 Define binary rule format schema
     - Create RuleDefinition struct with all fields
     - Define binary header format
     - _Requirements: 3.1_
-  - [ ] 4.2 Implement rule serialization using dx-serializer
+  - [x] 4.2 Implement rule serialization using dx-serializer
     - Serialize RuleDefinition to .dxm format
     - Include rule index for fast lookup
     - _Requirements: 3.1, 3.7_
-  - [ ] 4.3 Implement rule deserialization
+  - [x] 4.3 Implement rule deserialization
     - Load rules from .dxm files
     - Use zero-copy access where possible
     - _Requirements: 3.1_
-  - [ ] 4.4 Write property test for rule serialization round-trip
+  - [x] 4.4 Write property test for rule serialization round-trip
     - **Property 1: Rule Serialization Round-Trip**
     - **Validates: Requirements 3.1, 3.7**
-  - [ ] 4.5 Implement RuleRegistry
+  - [x] 4.5 Implement RuleRegistry
     - Store rules in HashMap by ID
     - Support get_enabled_rules() based on config
     - _Requirements: 3.5_
-  - [ ] 4.6 Implement rule severity configuration
+  - [x] 4.6 Implement rule severity configuration
     - Support off/warn/error per rule
     - Apply severity from config
     - _Requirements: 3.5_
-  - [ ] 4.7 Write property test for rule severity configuration
+  - [x] 4.7 Write property test for rule severity configuration
     - **Property 3: Rule Severity Configuration**
     - **Validates: Requirements 3.5**
-  - [ ] 4.8 Implement rule options configuration
+  - [x] 4.8 Implement rule options configuration
     - Parse rule-specific options from config
     - Pass options to rule check() method
     - _Requirements: 3.6_
-  - [ ] 4.9 Write property test for rule options configuration
+  - [x] 4.9 Write property test for rule options configuration
     - **Property 4: Rule Options Configuration**
     - **Validates: Requirements 3.6**
-  - [ ] 4.10 Implement rule compiler with validation
+  - [x] 4.10 Implement rule compiler with validation
     - Validate rule definitions against schema
     - Reject invalid rules with specific errors
     - _Requirements: 3.8_
-  - [ ] 4.11 Write property test for rule validation
+  - [x] 4.11 Write property test for rule validation
     - **Property 5: Rule Validation**
     - **Validates: Requirements 3.8**
 
-- [ ] 5. Checkpoint - Rule System Complete
+- [x] 5. Checkpoint - Rule System Complete
   - Ensure all rule system tests pass
   - Ask the user if questions arise
 
-- [ ] 6. Implement Checker Engine
-  - [ ] 6.1 Create CheckerEngine structure
+- [x] 6. Implement Checker Engine
+  - [x] 6.1 Create CheckerEngine structure
     - Initialize with RuleRegistry and config
     - Set up AST cache
     - _Requirements: 3.3_
-  - [ ] 6.2 Implement single file checking
+  - [x] 6.2 Implement single file checking
     - Parse file to AST
     - Execute all enabled rules
     - Collect diagnostics
     - _Requirements: 2.2_
-  - [ ] 6.3 Implement AST caching
+  - [x] 6.3 Implement AST caching
     - Cache parsed ASTs by file path and modification time
     - Return cached AST for unchanged files
     - _Requirements: 7.3, 7.4_
-  - [ ] 6.4 Write property test for AST caching
+  - [x] 6.4 Write property test for AST caching
     - **Property 15: AST Caching**
     - **Validates: Requirements 7.3, 7.4**
-  - [ ] 6.5 Implement parallel file processing
+  - [x] 6.5 Implement parallel file processing
     - Use rayon for parallel iteration
     - Collect results from all files
     - _Requirements: 7.2_
-  - [ ] 6.6 Implement error resilience for file processing
+  - [x] 6.6 Implement error resilience for file processing
     - Continue processing other files on parse error
     - Log errors and include in results
     - _Requirements: 8.4_
-  - [ ] 6.7 Write property test for file processing error resilience
+  - [x] 6.7 Write property test for file processing error resilience
     - **Property 18: Error Resilience - File Processing**
     - **Validates: Requirements 8.4**
-  - [ ] 6.8 Implement error resilience for rule execution
+  - [x] 6.8 Implement error resilience for rule execution
     - Catch rule exceptions
     - Log error and continue with other rules
     - _Requirements: 8.5_
-  - [ ] 6.9 Write property test for rule execution error resilience
+  - [x] 6.9 Write property test for rule execution error resilience
     - **Property 19: Error Resilience - Rule Execution**
     - **Validates: Requirements 8.5**
-  - [ ] 6.10 Implement parse error reporting
+  - [x] 6.10 Implement parse error reporting
     - Include file path, line, column in errors
     - Format errors clearly
     - _Requirements: 8.1_
-  - [ ] 6.11 Write property test for parse error reporting
+  - [x] 6.11 Write property test for parse error reporting
     - **Property 16: Parse Error Reporting**
     - **Validates: Requirements 8.1**
 
-- [ ] 7. Implement Diagnostic and Fix System
-  - [ ] 7.1 Create Diagnostic data structure
+- [x] 7. Implement Diagnostic and Fix System
+  - [x] 7.1 Create Diagnostic data structure
     - Include all required fields: path, span, severity, rule_id, message
     - Add optional suggestion and fix fields
     - _Requirements: 8.2_
-  - [ ] 7.2 Implement diagnostic builder
+  - [x] 7.2 Implement diagnostic builder
     - Fluent API for constructing diagnostics
     - Validate required fields
     - _Requirements: 8.2_
-  - [ ] 7.3 Write property test for diagnostic format completeness
+  - [x] 7.3 Write property test for diagnostic format completeness
     - **Property 17: Diagnostic Format Completeness**
     - **Validates: Requirements 8.2, 8.3**
-  - [ ] 7.4 Implement Fix data structure
+  - [x] 7.4 Implement Fix data structure
     - Include description and text edits
     - Support multiple edits per fix
     - _Requirements: 8.3_
-  - [ ] 7.5 Implement fix application
+  - [x] 7.5 Implement fix application
     - Apply text edits to file content
     - Handle overlapping edits
     - _Requirements: 2.3_
-  - [ ] 7.6 Write property test for fix application correctness
+  - [x] 7.6 Write property test for fix application correctness
     - **Property 2: Fix Application Correctness**
     - **Validates: Requirements 2.3, 3.4**
 
-- [ ] 8. Checkpoint - Core Engine Complete
+- [x] 8. Checkpoint - Core Engine Complete
   - Ensure all engine tests pass
   - Ask the user if questions arise
 
-- [ ] 9. Implement CLI Integration
-  - [ ] 9.1 Add dx-check dependency to dx-cli
+- [-] 9. Implement CLI Integration
+  - [x] 9.1 Add dx-check dependency to dx-cli
     - Add `dx-check = { path = "../check" }` to Cargo.toml
     - _Requirements: 2.1_
-  - [ ] 9.2 Create check commands module
+  - [x] 9.2 Create check commands module
     - Define CheckCommands enum with subcommands
     - Register in main CLI
     - _Requirements: 2.1_
-  - [ ] 9.3 Implement `dx check [paths]` command
+  - [x] 9.3 Implement `dx check [paths]` command
     - Parse paths argument
     - Invoke CheckerEngine
     - Output results

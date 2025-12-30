@@ -254,10 +254,10 @@ pub fn render_template(template: &str, params: &TemplateParams) -> Result<String
     let mut output = template.to_string();
 
     // Skip frontmatter (everything between {{!-- and --}})
-    if output.contains("{{!--")
-        && let Some(end) = output.find("--}}")
-    {
-        output = output[end + 4..].to_string();
+    if output.contains("{{!--") {
+        if let Some(end) = output.find("--}}") {
+            output = output[end + 4..].to_string();
+        }
     }
 
     // Process conditional blocks first

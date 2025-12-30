@@ -184,10 +184,10 @@ impl FormatDetector {
                 return true;
             }
             // Check if it's a Markdown header (not #!, #?, etc.)
-            if let Some(c) = rest.chars().next()
-                && c.is_alphanumeric()
-            {
-                return true;
+            if let Some(c) = rest.chars().next() {
+                if c.is_alphanumeric() {
+                    return true;
+                }
             }
         }
 

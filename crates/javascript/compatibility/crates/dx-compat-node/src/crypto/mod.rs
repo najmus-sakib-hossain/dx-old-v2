@@ -1,4 +1,31 @@
 //! Cryptographic operations.
+//!
+//! This module provides Node.js-compatible crypto APIs including:
+//! - Hashing (MD5, SHA-1, SHA-256, SHA-512)
+//! - HMAC
+//! - Key derivation (PBKDF2, scrypt)
+//! - Key generation (RSA, EC P-256, EC P-384)
+//! - Digital signatures (RSA, ECDSA)
+//! - Encryption/decryption (AES-CBC, AES-CTR, ChaCha20-Poly1305)
+
+pub mod cipher;
+pub mod kdf;
+pub mod keygen;
+pub mod sign;
+
+pub use cipher::{decrypt, encrypt, CipherAlgorithm, CipherError};
+pub use kdf::{
+    pbkdf2_async, pbkdf2_sync, scrypt_async, scrypt_sync, KdfError, Pbkdf2Digest, ScryptOptions,
+};
+pub use keygen::{
+    generate_ec_p256_key_pair, generate_ec_p384_key_pair, generate_key_pair_async,
+    generate_key_pair_sync, generate_rsa_key_pair, EcCurve, EcKeyGenOptions, EcP256KeyPair,
+    EcP384KeyPair, KeyAlgorithm, KeyGenError, KeyPair, RsaKeyGenOptions, RsaKeyPair,
+};
+pub use sign::{
+    sign_ec_p256, sign_ec_p384, sign_rsa, sign_rsa_key_pair, verify_ec_p256, verify_ec_p384,
+    verify_rsa, verify_rsa_key_pair, SignDigest, SignError,
+};
 
 use hmac::{Hmac, Mac};
 use md5::Md5; // md-5 crate re-exports as md5

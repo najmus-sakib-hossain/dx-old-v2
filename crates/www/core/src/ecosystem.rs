@@ -362,10 +362,10 @@ pub fn generate_icon_sprite(icons: &[ResolvedIcon]) -> String {
 /// Extract inner content from SVG element
 fn extract_svg_inner(svg: &str) -> String {
     // Find the content between <svg ...> and </svg>
-    if let Some(start) = svg.find('>')
-        && let Some(end) = svg.rfind("</svg>")
-    {
-        return svg[start + 1..end].to_string();
+    if let Some(start) = svg.find('>') {
+        if let Some(end) = svg.rfind("</svg>") {
+            return svg[start + 1..end].to_string();
+        }
     }
     svg.to_string()
 }
@@ -891,10 +891,10 @@ pub fn process_media_with_options(
     // Generate responsive variants
     for &width in &options.breakpoints {
         // Skip breakpoints larger than original
-        if let Some((orig_w, _)) = original_dimensions
-            && width > orig_w
-        {
-            continue;
+        if let Some((orig_w, _)) = original_dimensions {
+            if width > orig_w {
+                continue;
+            }
         }
         
         let height = (width as f64 / aspect_ratio).round() as u32;
@@ -1114,12 +1114,13 @@ pub fn optimize_media_directory(
             let entry = entry?;
             let path = entry.path();
             
-            if path.is_file()
-                && let Some(ext) = path.extension().and_then(|e| e.to_str())
-                && extensions.contains(&ext.to_lowercase().as_str())
-            {
-                let processed = process_media(&path, config)?;
-                results.push(processed);
+            if path.is_file() {
+                if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+                    if extensions.contains(&ext.to_lowercase().as_str()) {
+                        let processed = process_media(&path, config)?;
+                        results.push(processed);
+                    }
+                }
             }
         }
     }
@@ -1181,24 +1182,24 @@ fn parse_frontmatter(content: &str) -> (ContentFrontmatter, String) {
     let mut body = content.to_string();
 
     // Check for YAML frontmatter (--- ... ---)
-    if let Some(after_start) = content.strip_prefix("---")
-        && let Some(end) = after_start.find("---")
-    {
-        let fm_content = &after_start[..end];
-        body = after_start[end + 3..].trim().to_string();
+    if let Some(after_start) = content.strip_prefix("---") {
+        if let Some(end) = after_start.find("---") {
+            let fm_content = &after_start[..end];
+            body = after_start[end + 3..].trim().to_string();
 
-        // Parse simple key: value pairs
-        for line in fm_content.lines() {
-            let line = line.trim();
-            if let Some(colon_pos) = line.find(':') {
-                let key = line[..colon_pos].trim();
-                let value = line[colon_pos + 1..].trim().trim_matches('"');
+            // Parse simple key: value pairs
+            for line in fm_content.lines() {
+                let line = line.trim();
+                if let Some(colon_pos) = line.find(':') {
+                    let key = line[..colon_pos].trim();
+                    let value = line[colon_pos + 1..].trim().trim_matches('"');
 
-                match key {
-                    "title" => frontmatter.title = Some(value.to_string()),
-                    "description" => frontmatter.description = Some(value.to_string()),
-                    "layout" => frontmatter.layout = Some(value.to_string()),
-                    _ => {}
+                    match key {
+                        "title" => frontmatter.title = Some(value.to_string()),
+                        "description" => frontmatter.description = Some(value.to_string()),
+                        "layout" => frontmatter.layout = Some(value.to_string()),
+                        _ => {}
+                    }
                 }
             }
         }

@@ -80,12 +80,17 @@ pub mod rules;
 pub mod scanner;
 pub mod watch;
 
+#[cfg(test)]
+mod config_tests;
+#[cfg(test)]
+mod engine_tests;
+
 // Re-exports
 pub use cache::AstCache;
 pub use ci::{CiConfigGenerator, CiContext, CiFormatter, CiPlatform};
 pub use cloud::{CloudClient, CloudConfig, SyncStatusInfo, TeamConfig};
 pub use config::CheckerConfig;
-pub use diagnostics::{Diagnostic, DiagnosticSeverity, Fix, Span};
+pub use diagnostics::{Diagnostic, DiagnosticBuilder, DiagnosticBuilderError, DiagnosticSeverity, Fix, Span};
 pub use engine::{Checker, CheckResult};
 pub use fix::FixEngine;
 #[cfg(feature = "lsp")]

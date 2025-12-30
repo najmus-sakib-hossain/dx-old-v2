@@ -35,6 +35,7 @@ dx-font = { path = "../font" }
 dx-media = { path = "../media" }
 dx-generator = { path = "../generator", features = ["serde-compat"] }
 dx-driven = { path = "../driven" }
+dx-check = { path = "../check" }
 dcp = { path = "../dcp" }
 
 [dev-dependencies]

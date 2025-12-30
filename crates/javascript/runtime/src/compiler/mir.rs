@@ -5,6 +5,39 @@ use crate::error::DxResult;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+/// Source span for tracking source locations with fine granularity
+/// 
+/// This tracks the exact position in source code including line and column
+/// information for accurate error reporting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SourceSpan {
+    /// Start byte offset in source
+    pub start: u32,
+    /// End byte offset in source
+    pub end: u32,
+    /// Line number (1-indexed)
+    pub line: u32,
+    /// Column number (1-indexed)
+    pub column: u32,
+}
+
+impl SourceSpan {
+    /// Create a new source span
+    pub fn new(start: u32, end: u32, line: u32, column: u32) -> Self {
+        Self { start, end, line, column }
+    }
+    
+    /// Create an empty/unknown span
+    pub fn unknown() -> Self {
+        Self { start: 0, end: 0, line: 0, column: 0 }
+    }
+    
+    /// Check if this span has valid location information
+    pub fn is_valid(&self) -> bool {
+        self.line > 0 && self.column > 0
+    }
+}
+
 /// A complete typed MIR program
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypedMIR {
@@ -12,6 +45,9 @@ pub struct TypedMIR {
     pub globals: Vec<TypedGlobal>,
     pub entry_point: Option<FunctionId>,
     pub type_layouts: HashMap<TypeId, TypeLayout>,
+    /// Source file name for this MIR
+    #[serde(default)]
+    pub source_file: String,
 }
 
 /// A function with all types resolved
@@ -24,6 +60,9 @@ pub struct TypedFunction {
     pub blocks: Vec<TypedBlock>,
     pub locals: Vec<TypedLocal>,
     pub is_pure: bool,
+    /// Source span for the function definition
+    #[serde(default)]
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +85,12 @@ pub struct TypedBlock {
     pub id: BlockId,
     pub instructions: Vec<TypedInstruction>,
     pub terminator: Terminator,
+    /// Source spans for each instruction (parallel to instructions vec)
+    #[serde(default)]
+    pub instruction_spans: Vec<SourceSpan>,
+    /// Source span for the terminator
+    #[serde(default)]
+    pub terminator_span: SourceSpan,
 }
 
 /// A typed instruction
@@ -529,6 +574,8 @@ impl FunctionBuilder {
                 id: BlockId(0),
                 instructions: Vec::new(),
                 terminator: Terminator::Return(None),
+                instruction_spans: Vec::new(),
+                terminator_span: SourceSpan::unknown(),
             }],
             locals: Vec::new(),
             current_block: BlockId(0),
@@ -577,6 +624,8 @@ impl FunctionBuilder {
             id,
             instructions: Vec::new(),
             terminator: Terminator::Unreachable,
+            instruction_spans: Vec::new(),
+            terminator_span: SourceSpan::unknown(),
         });
         id
     }
@@ -600,6 +649,7 @@ impl FunctionBuilder {
             blocks: self.blocks,
             locals: self.locals,
             is_pure: false,
+            span: SourceSpan::unknown(),
         }
     }
 }
@@ -616,9 +666,12 @@ pub fn lower_to_mir(_typed_ast: &TypedAST) -> DxResult<TypedMIR> {
             id: BlockId(0),
             instructions: vec![],
             terminator: Terminator::Return(None),
+            instruction_spans: Vec::new(),
+            terminator_span: SourceSpan::unknown(),
         }],
         locals: vec![],
         is_pure: true,
+        span: SourceSpan::unknown(),
     };
 
     Ok(TypedMIR {
@@ -626,5 +679,6 @@ pub fn lower_to_mir(_typed_ast: &TypedAST) -> DxResult<TypedMIR> {
         globals: vec![],
         entry_point: Some(FunctionId(0)),
         type_layouts: HashMap::new(),
+        source_file: String::new(),
     })
 }

@@ -124,17 +124,17 @@ fn parse_config(source: &str, verbose: bool) -> Result<DxConfig> {
         }
 
         // Parse project name: project "name"
-        if line.starts_with("project")
-            && let Some(name) = extract_quoted_value(line)
-        {
-            config.name = name;
+        if line.starts_with("project") {
+            if let Some(name) = extract_quoted_value(line) {
+                config.name = name;
+            }
         }
 
         // Parse version: version "1.0.0"
-        if line.starts_with("version")
-            && let Some(version) = extract_quoted_value(line)
-        {
-            config.version = version;
+        if line.starts_with("version") {
+            if let Some(version) = extract_quoted_value(line) {
+                config.version = version;
+            }
         }
 
         // Parse net capability: net: ["domain1", "domain2"]
@@ -222,15 +222,15 @@ pub fn enforce_capabilities(
         // Check for fetch() calls
         if line.contains("fetch(") {
             // Extract the URL being fetched
-            if let Some(url) = extract_fetch_url(line)
-                && !is_allowed_domain(&url, &config.capabilities.net)
-            {
-                violations.push(CapabilityViolation {
-                    capability: "net".to_string(),
-                    attempted: url,
-                    file: file_path.to_string(),
-                    line: line_num + 1,
-                });
+            if let Some(url) = extract_fetch_url(line) {
+                if !is_allowed_domain(&url, &config.capabilities.net) {
+                    violations.push(CapabilityViolation {
+                        capability: "net".to_string(),
+                        attempted: url,
+                        file: file_path.to_string(),
+                        line: line_num + 1,
+                    });
+                }
             }
         }
 

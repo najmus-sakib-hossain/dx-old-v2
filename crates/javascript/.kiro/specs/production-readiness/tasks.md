@@ -181,99 +181,99 @@ This implementation plan breaks down the production readiness work into discrete
     - **Property 15: HTTP request body streaming**
     - **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 4.6**
 
-- [ ] 8. Checkpoint - HTTP Server Complete
+- [x] 8. Checkpoint - HTTP Server Complete
   - Ensure all HTTP server tests pass, ask the user if questions arise.
 
-- [ ] 9. Implement Stream API Completion
-  - [ ] 9.1 Implement Duplex stream
+- [x] 9. Implement Stream API Completion
+  - [x] 9.1 Implement Duplex stream
     - Create `compatibility/crates/dx-compat-node/src/stream/duplex.rs`
     - Implement DuplexStream with readable and writable halves
     - Implement AsyncRead and AsyncWrite traits
     - _Requirements: 5.1_
 
-  - [ ] 9.2 Implement Transform stream
+  - [x] 9.2 Implement Transform stream
     - Create `compatibility/crates/dx-compat-node/src/stream/transform.rs`
     - Implement TransformStream with transformation function
     - Connect readable output to writable input through transform
     - _Requirements: 5.2_
 
-  - [ ] 9.3 Implement stream.pipeline()
+  - [x] 9.3 Implement stream.pipeline()
     - Create pipeline function connecting multiple streams
     - Implement error propagation through pipeline
     - Implement cleanup on completion or error
     - _Requirements: 5.3, 5.6, 5.7_
 
-  - [ ] 9.4 Implement stream.finished() and backpressure
+  - [x] 9.4 Implement stream.finished() and backpressure
     - Implement finished() callback for stream completion
     - Implement backpressure handling in pipeline
     - Pause source when destination is not ready
     - _Requirements: 5.4, 5.5_
 
-  - [ ] 9.5 Write property tests for streams
+  - [x] 9.5 Write property tests for streams
     - **Property 16: Duplex stream bidirectionality**
     - **Property 17: Transform stream transformation**
     - **Property 18: Pipeline correctness**
     - **Property 19: Backpressure handling**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.5, 5.6, 5.7**
 
-- [ ] 10. Checkpoint - Streams Complete
+- [x] 10. Checkpoint - Streams Complete
   - Ensure all stream tests pass, ask the user if questions arise.
 
-- [ ] 11. Implement Crypto API Completion
-  - [ ] 11.1 Add crypto dependencies
+- [x] 11. Implement Crypto API Completion ✓
+  - [x] 11.1 Add crypto dependencies
     - Add `ring = "0.17"` for key derivation and hashing
     - Add `rsa = "0.9"` for RSA key generation
     - Add `p256 = "0.13"` and `p384 = "0.13"` for EC keys
     - _Requirements: 6.1, 6.2, 6.3_
 
-  - [ ] 11.2 Implement key derivation functions
+  - [x] 11.2 Implement key derivation functions
     - Implement crypto.pbkdf2() using ring
     - Implement crypto.scrypt() using ring or scrypt crate
     - Support async and sync variants
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 11.3 Implement key generation
+  - [x] 11.3 Implement key generation
     - Implement crypto.generateKeyPair() for RSA
     - Implement crypto.generateKeyPair() for EC (P-256, P-384)
     - Return KeyPair with public and private keys
     - _Requirements: 6.3_
 
-  - [ ] 11.4 Implement signing and verification
+  - [x] 11.4 Implement signing and verification
     - Implement crypto.sign() for RSA and EC
     - Implement crypto.verify() for RSA and EC
     - Support multiple digest algorithms
     - _Requirements: 6.4, 6.5_
 
-  - [ ] 11.5 Complete cipher support
+  - [x] 11.5 Complete cipher support
     - Extend createCipheriv() beyond AES
     - Add support for ChaCha20-Poly1305
     - Ensure createDecipheriv() matches
     - _Requirements: 6.6, 6.7_
 
-  - [ ] 11.6 Write property tests for crypto
+  - [x] 11.6 Write property tests for crypto ✓
     - **Property 20: Key derivation correctness**
     - **Property 21: Sign/verify round-trip**
     - **Property 22: Encrypt/decrypt round-trip**
     - **Property 23: Key pair validity**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7**
 
-- [ ] 12. Checkpoint - Crypto Complete
-  - Ensure all crypto tests pass, ask the user if questions arise.
+- [x] 12. Checkpoint - Crypto Complete ✓
+  - All 16 crypto tests pass (PBKDF2, scrypt, EC P-256/P-384, RSA, AES-CBC, AES-CTR, ChaCha20-Poly1305)
 
-- [ ] 13. Implement Error Handling Improvements
-  - [ ] 13.1 Improve source location accuracy
+- [-] 13. Implement Error Handling Improvements
+  - [x] 13.1 Improve source location accuracy
     - Enhance ModuleSourceMap with finer granularity
     - Map JIT addresses to source positions accurately
     - Include column information in error locations
     - _Requirements: 10.1, 10.2_
 
-  - [ ] 13.2 Implement source map support
+  - [x] 13.2 Implement source map support
     - Parse source maps from .map files
     - Apply source map transformations to error locations
     - Support inline source maps
     - _Requirements: 10.3_
 
-  - [ ] 13.3 Implement unhandled rejection tracking
+  - [x] 13.3 Implement unhandled rejection tracking
     - Track pending Promise rejections
     - Report unhandled rejections with full context
     - Include rejection reason and stack trace

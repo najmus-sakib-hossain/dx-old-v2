@@ -1,13 +1,11 @@
-[workspace]
-# Standalone workspace - excluded from parent dx workspace
-
 [package]
 name = "dx-check"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Binary-first code linter and formatter - 10x faster than Biome"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/nicholasoxford/dx"
 keywords = ["linter", "formatter", "typescript", "javascript", "wasm"]
 categories = ["development-tools", "command-line-utilities"]
 
@@ -32,31 +30,35 @@ oxc_syntax = "0.52"
 rayon = "1.10"
 crossbeam-deque = "0.8"
 crossbeam-channel = "0.5"
-parking_lot = "0.12"
+parking_lot = { workspace = true }
 
 # Memory
 memmap2 = "0.9"
-bumpalo = { version = "3.16", features = ["collections"] }
-bytemuck = { version = "1.18", features = ["derive"] }
+bumpalo = { workspace = true }
+bytemuck = { workspace = true }
 
 # Hashing
 blake3 = "1.5"
-xxhash-rust = { version = "0.8", features = ["xxh3"] }
+xxhash-rust = { workspace = true }
+crc32fast = "1.4"
+
+# Regex
+regex-automata = { workspace = true }
 
 # Serialization
-bincode = "2.0.0-rc.3"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+bincode = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 toml = "0.8"
 
 # DX Serializer - World's fastest serializer for binary rule loading
-dx-serializer = { path = "../serializer", features = [
+dx-serializer = { workspace = true, features = [
     "converters",
     "compression",
 ] }
 
 # Compression
-lz4_flex = { version = "0.11", optional = true }
+lz4_flex = { workspace = true, optional = true }
 
 # CLI
 clap = { version = "4.5", features = ["derive", "env"] }
@@ -75,12 +77,12 @@ num_cpus = "1.16"
 tokio = { version = "1.43", features = ["full"] }
 
 # Error handling
-thiserror = "2.0"
-anyhow = "1.0"
-miette = { version = "7.4", features = ["fancy"] }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+miette = { workspace = true, features = ["fancy"] }
 
 # Timestamps
-chrono = "0.4"
+chrono = { workspace = true }
 
 # Directory paths
 dirs = "5.0"
@@ -104,6 +106,7 @@ lsp-types = { version = "0.95", optional = true }
 criterion = { version = "0.5", features = ["html_reports"] }
 insta = "1.41"
 tempfile = "3.14"
+proptest = "1.4"
 
 [[bench]]
 name = "lint_benchmark"
@@ -115,12 +118,5 @@ simd = []
 lsp = ["tower-lsp", "lsp-types"]
 compression = ["dx-serializer/compression", "lz4_flex"]
 
-[profile.release]
-lto = "fat"
-codegen-units = 1
-panic = "abort"
-strip = true
-
-[profile.bench]
-lto = "thin"
-debug = true
+[lints]
+workspace = true

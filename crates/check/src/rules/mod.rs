@@ -3,6 +3,7 @@
 //! Binary-first rule engine with fused execution.
 //! All rules compile to binary opcodes and execute in a single AST traversal.
 
+pub mod binary;
 pub mod builtin;
 pub mod compiler;
 pub mod dxs_generator;
@@ -10,6 +11,9 @@ pub mod dxs_parser;
 pub mod extractor;
 pub mod registry;
 pub mod schema;
+
+#[cfg(test)]
+mod binary_tests;
 
 use crate::diagnostics::{Diagnostic, Span};
 use oxc_ast::AstKind;

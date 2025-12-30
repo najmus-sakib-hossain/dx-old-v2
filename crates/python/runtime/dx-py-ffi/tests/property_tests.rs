@@ -577,6 +577,533 @@ proptest! {
     }
 }
 
+// =============================================================================
+// Property 4: NumPy Array Operation Correctness
+// **Validates: Requirements 2.2, 2.3, 2.4**
+//
+// For any valid array operations (add, sub, mul, div), the results should
+// match the expected mathematical behavior. Broadcasting should follow
+// NumPy semantics. Slicing and indexing should preserve data integrity.
+// =============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Element-wise addition should be commutative: a + b == b + a
+    #[test]
+    fn prop_array_add_commutative(
+        data_a in prop::collection::vec(-1000.0f64..1000.0, 1..50),
+    ) {
+        let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.5 + 1.0).collect();
+        let len = data_a.len();
+        
+        let a = TeleportedArray::from_vec(data_a, vec![len]);
+        let b = TeleportedArray::from_vec(data_b, vec![len]);
+        
+        let ab = a.add(&b);
+        let ba = b.add(&a);
+        
+        prop_assert!(ab.is_some(), "a + b should succeed");
+        prop_assert!(ba.is_some(), "b + a should succeed");
+        
+        let ab = ab.unwrap();
+        let ba = ba.unwrap();
+        
+        unsafe {
+            let ab_slice: &[f64] = ab.as_slice();
+            let ba_slice: &[f64] = ba.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (ab_slice[i] - ba_slice[i]).abs() < 1e-10,
+                    "Addition should be commutative at index {}: {} != {}",
+                    i, ab_slice[i], ba_slice[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Element-wise multiplication should be commutative: a * b == b * a
+    #[test]
+    fn prop_array_mul_commutative(
+        data_a in prop::collection::vec(-100.0f64..100.0, 1..50),
+    ) {
+        let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.1 + 0.5).collect();
+        let len = data_a.len();
+        
+        let a = TeleportedArray::from_vec(data_a, vec![len]);
+        let b = TeleportedArray::from_vec(data_b, vec![len]);
+        
+        let ab = a.mul(&b);
+        let ba = b.mul(&a);
+        
+        prop_assert!(ab.is_some(), "a * b should succeed");
+        prop_assert!(ba.is_some(), "b * a should succeed");
+        
+        let ab = ab.unwrap();
+        let ba = ba.unwrap();
+        
+        unsafe {
+            let ab_slice: &[f64] = ab.as_slice();
+            let ba_slice: &[f64] = ba.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (ab_slice[i] - ba_slice[i]).abs() < 1e-10,
+                    "Multiplication should be commutative at index {}: {} != {}",
+                    i, ab_slice[i], ba_slice[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Subtraction inverse: (a - b) + b == a
+    #[test]
+    fn prop_array_sub_inverse(
+        data_a in prop::collection::vec(-1000.0f64..1000.0, 1..50),
+    ) {
+        let data_b: Vec<f64> = data_a.iter().map(|x| x * 0.3 + 2.0).collect();
+        let len = data_a.len();
+        
+        let a = TeleportedArray::from_vec(data_a.clone(), vec![len]);
+        let b = TeleportedArray::from_vec(data_b, vec![len]);
+        
+        let diff = a.sub(&b);
+        prop_assert!(diff.is_some(), "a - b should succeed");
+        
+        let diff = diff.unwrap();
+        let restored = diff.add(&b);
+        prop_assert!(restored.is_some(), "(a - b) + b should succeed");
+        
+        let restored = restored.unwrap();
+        
+        unsafe {
+            let restored_slice: &[f64] = restored.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (restored_slice[i] - data_a[i]).abs() < 1e-10,
+                    "(a - b) + b should equal a at index {}: {} != {}",
+                    i, restored_slice[i], data_a[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Division inverse: (a / b) * b == a (for non-zero b)
+    #[test]
+    fn prop_array_div_inverse(
+        data_a in prop::collection::vec(-1000.0f64..1000.0, 1..50),
+    ) {
+        // Ensure b values are non-zero and not too small
+        let data_b: Vec<f64> = data_a.iter().map(|x| {
+            let v = x.abs() + 1.0;
+            if *x >= 0.0 { v } else { -v }
+        }).collect();
+        let len = data_a.len();
+        
+        let a = TeleportedArray::from_vec(data_a.clone(), vec![len]);
+        let b = TeleportedArray::from_vec(data_b, vec![len]);
+        
+        let quotient = a.div(&b);
+        prop_assert!(quotient.is_some(), "a / b should succeed");
+        
+        let quotient = quotient.unwrap();
+        let restored = quotient.mul(&b);
+        prop_assert!(restored.is_some(), "(a / b) * b should succeed");
+        
+        let restored = restored.unwrap();
+        
+        unsafe {
+            let restored_slice: &[f64] = restored.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (restored_slice[i] - data_a[i]).abs() < 1e-8,
+                    "(a / b) * b should equal a at index {}: {} != {}",
+                    i, restored_slice[i], data_a[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Scalar operations: add_scalar and sub_scalar are inverses
+    #[test]
+    fn prop_scalar_add_sub_inverse(
+        data in prop::collection::vec(-1000.0f64..1000.0, 1..100),
+        scalar in -100.0f64..100.0
+    ) {
+        let original = data.clone();
+        let len = data.len();
+        let mut array = TeleportedArray::from_vec(data, vec![len]);
+        
+        // Add then subtract should restore original
+        array.add_scalar_f64(scalar);
+        array.sub_scalar_f64(scalar);
+        
+        unsafe {
+            let result: &[f64] = array.as_slice();
+            for i in 0..len {
+                prop_assert!(
+                    (result[i] - original[i]).abs() < 1e-10,
+                    "add then sub should restore original at index {}: {} != {}",
+                    i, result[i], original[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Scalar operations: mul_scalar and div_scalar are inverses (for non-zero scalar)
+    #[test]
+    fn prop_scalar_mul_div_inverse(
+        data in prop::collection::vec(-1000.0f64..1000.0, 1..100),
+        scalar in -100.0f64..100.0
+    ) {
+        // Skip scalars too close to zero to avoid numerical instability
+        prop_assume!(scalar.abs() > 0.01);
+        
+        let original = data.clone();
+        let len = data.len();
+        let mut array = TeleportedArray::from_vec(data, vec![len]);
+        
+        // Multiply then divide should restore original
+        array.mul_scalar_f64(scalar);
+        array.div_scalar_f64(scalar);
+        
+        unsafe {
+            let result: &[f64] = array.as_slice();
+            for i in 0..len {
+                prop_assert!(
+                    (result[i] - original[i]).abs() < 1e-8,
+                    "mul then div should restore original at index {}: {} != {}",
+                    i, result[i], original[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Broadcasting: shapes_broadcastable should be symmetric
+    #[test]
+    fn prop_broadcast_symmetric(
+        shape1 in prop::collection::vec(1usize..10, 1..4),
+        shape2 in prop::collection::vec(1usize..10, 1..4)
+    ) {
+        let forward = TeleportedArray::shapes_broadcastable(&shape1, &shape2);
+        let backward = TeleportedArray::shapes_broadcastable(&shape2, &shape1);
+        
+        prop_assert_eq!(
+            forward, backward,
+            "Broadcasting should be symmetric: {:?} vs {:?}",
+            shape1, shape2
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Broadcasting: broadcast_shape should be commutative
+    #[test]
+    fn prop_broadcast_shape_commutative(
+        shape1 in prop::collection::vec(1usize..10, 1..4),
+        shape2 in prop::collection::vec(1usize..10, 1..4)
+    ) {
+        let forward = TeleportedArray::broadcast_shape(&shape1, &shape2);
+        let backward = TeleportedArray::broadcast_shape(&shape2, &shape1);
+        
+        prop_assert_eq!(
+            forward, backward,
+            "Broadcast shape should be commutative: {:?} vs {:?}",
+            shape1, shape2
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Broadcasting: same shape is always broadcastable
+    #[test]
+    fn prop_same_shape_broadcastable(
+        shape in prop::collection::vec(1usize..20, 1..5)
+    ) {
+        prop_assert!(
+            TeleportedArray::shapes_broadcastable(&shape, &shape),
+            "Same shape should always be broadcastable: {:?}",
+            shape
+        );
+        
+        let result = TeleportedArray::broadcast_shape(&shape, &shape);
+        prop_assert!(result.is_some(), "Same shape broadcast should succeed");
+        prop_assert_eq!(result.unwrap(), shape, "Broadcast of same shape should be same shape");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Slicing: slice_axis0 preserves data integrity
+    #[test]
+    fn prop_slice_preserves_data(
+        rows in 2usize..20,
+        cols in 1usize..10,
+        start in 0usize..10,
+    ) {
+        let start = start % rows;
+        let end = (start + 1).min(rows);
+        
+        let data: Vec<f64> = (0..(rows * cols)).map(|i| i as f64).collect();
+        let array = TeleportedArray::from_vec(data.clone(), vec![rows, cols]);
+        
+        let slice = array.slice_axis0(start, end);
+        prop_assert!(slice.is_some(), "Slice should succeed");
+        
+        let slice = slice.unwrap();
+        prop_assert_eq!(slice.shape()[0], end - start, "Slice should have correct rows");
+        prop_assert_eq!(slice.shape()[1], cols, "Slice should preserve cols");
+        
+        // Verify data integrity
+        unsafe {
+            let slice_data: &[f64] = slice.as_slice();
+            for row in 0..(end - start) {
+                for col in 0..cols {
+                    let expected = ((start + row) * cols + col) as f64;
+                    let actual = slice_data[row * cols + col];
+                    prop_assert!(
+                        (actual - expected).abs() < 1e-10,
+                        "Slice data mismatch at [{}, {}]: {} != {}",
+                        row, col, actual, expected
+                    );
+                }
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Indexing: get_at and set_at are consistent
+    #[test]
+    fn prop_get_set_at_consistent(
+        rows in 1usize..10,
+        cols in 1usize..10,
+        value in -1000.0f64..1000.0
+    ) {
+        let data: Vec<f64> = vec![0.0; rows * cols];
+        let mut array = TeleportedArray::from_vec(data, vec![rows, cols]);
+        
+        // Set and get at each position
+        for r in 0..rows {
+            for c in 0..cols {
+                let indices = vec![r, c];
+                let set_value = value + (r * cols + c) as f64;
+                
+                unsafe {
+                    let success = array.set_at(&indices, set_value);
+                    prop_assert!(success, "set_at should succeed at [{}, {}]", r, c);
+                    
+                    let got: Option<f64> = array.get_at(&indices);
+                    prop_assert!(got.is_some(), "get_at should succeed at [{}, {}]", r, c);
+                    prop_assert!(
+                        (got.unwrap() - set_value).abs() < 1e-10,
+                        "get_at should return set value at [{}, {}]: {} != {}",
+                        r, c, got.unwrap(), set_value
+                    );
+                }
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Copy: copy creates independent array with same data
+    #[test]
+    fn prop_copy_independent(
+        data in prop::collection::vec(-1000.0f64..1000.0, 1..100)
+    ) {
+        let len = data.len();
+        let original = TeleportedArray::from_vec(data.clone(), vec![len]);
+        let mut copy = original.copy();
+        
+        // Verify copy has same data
+        unsafe {
+            let orig_slice: &[f64] = original.as_slice();
+            let copy_slice: &[f64] = copy.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (orig_slice[i] - copy_slice[i]).abs() < 1e-10,
+                    "Copy should have same data at index {}: {} != {}",
+                    i, orig_slice[i], copy_slice[i]
+                );
+            }
+        }
+        
+        // Modify copy and verify original unchanged
+        copy.add_scalar_f64(100.0);
+        
+        unsafe {
+            let orig_slice: &[f64] = original.as_slice();
+            
+            for i in 0..len {
+                prop_assert!(
+                    (orig_slice[i] - data[i]).abs() < 1e-10,
+                    "Original should be unchanged at index {}: {} != {}",
+                    i, orig_slice[i], data[i]
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Reshape: reshape preserves total elements and data
+    #[test]
+    fn prop_reshape_preserves_data(
+        total in 1usize..100
+    ) {
+        let data: Vec<f64> = (0..total).map(|i| i as f64).collect();
+        let array = TeleportedArray::from_vec(data.clone(), vec![total]);
+        
+        // Find valid reshape dimensions
+        let mut new_shape = None;
+        for rows in 1..=total {
+            if total % rows == 0 {
+                let cols = total / rows;
+                new_shape = Some(vec![rows, cols]);
+                break;
+            }
+        }
+        
+        if let Some(shape) = new_shape {
+            let reshaped = array.reshape(shape.clone());
+            prop_assert!(reshaped.is_some(), "Reshape should succeed");
+            
+            let reshaped = reshaped.unwrap();
+            prop_assert_eq!(reshaped.len(), total, "Reshape should preserve total elements");
+            
+            // Verify data preserved
+            unsafe {
+                let reshaped_slice: &[f64] = reshaped.as_slice();
+                for i in 0..total {
+                    prop_assert!(
+                        (reshaped_slice[i] - data[i]).abs() < 1e-10,
+                        "Reshape should preserve data at index {}: {} != {}",
+                        i, reshaped_slice[i], data[i]
+                    );
+                }
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Transpose: double transpose returns to original shape
+    #[test]
+    fn prop_double_transpose_identity(
+        rows in 1usize..20,
+        cols in 1usize..20
+    ) {
+        let data: Vec<f64> = (0..(rows * cols)).map(|i| i as f64).collect();
+        let array = TeleportedArray::from_vec(data, vec![rows, cols]);
+        
+        let transposed = array.transpose();
+        prop_assert_eq!(transposed.shape(), &[cols, rows], "Transpose should swap dimensions");
+        
+        let double_transposed = transposed.transpose();
+        prop_assert_eq!(double_transposed.shape(), &[rows, cols], "Double transpose should restore shape");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Zeros: zeros array should contain all zeros
+    #[test]
+    fn prop_zeros_all_zero(
+        shape in prop::collection::vec(1usize..10, 1..4)
+    ) {
+        let array = TeleportedArray::zeros(shape.clone(), DType::Float64);
+        
+        prop_assert_eq!(array.shape(), shape.as_slice(), "Zeros should have correct shape");
+        
+        unsafe {
+            let slice: &[f64] = array.as_slice();
+            for (i, &val) in slice.iter().enumerate() {
+                prop_assert!(
+                    val == 0.0,
+                    "Zeros array should contain 0.0 at index {}: got {}",
+                    i, val
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.4**
+    ///
+    /// Ones: ones array should contain all ones
+    #[test]
+    fn prop_ones_all_one(
+        shape in prop::collection::vec(1usize..10, 1..4)
+    ) {
+        let array = TeleportedArray::ones(shape.clone(), DType::Float64);
+        
+        prop_assert_eq!(array.shape(), shape.as_slice(), "Ones should have correct shape");
+        
+        unsafe {
+            let slice: &[f64] = array.as_slice();
+            for (i, &val) in slice.iter().enumerate() {
+                prop_assert!(
+                    (val - 1.0).abs() < 1e-10,
+                    "Ones array should contain 1.0 at index {}: got {}",
+                    i, val
+                );
+            }
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 4: NumPy Array Operation Correctness**
+    /// **Validates: Requirements 2.2, 2.3**
+    ///
+    /// Operations on mismatched shapes should fail gracefully
+    #[test]
+    fn prop_shape_mismatch_fails(
+        len1 in 2usize..50,
+        len2 in 2usize..50
+    ) {
+        prop_assume!(len1 != len2);
+        
+        let a = TeleportedArray::from_vec(vec![1.0f64; len1], vec![len1]);
+        let b = TeleportedArray::from_vec(vec![1.0f64; len2], vec![len2]);
+        
+        prop_assert!(a.add(&b).is_none(), "Add with mismatched shapes should fail");
+        prop_assert!(a.sub(&b).is_none(), "Sub with mismatched shapes should fail");
+        prop_assert!(a.mul(&b).is_none(), "Mul with mismatched shapes should fail");
+        prop_assert!(a.div(&b).is_none(), "Div with mismatched shapes should fail");
+    }
+}
+
 #[cfg(test)]
 mod unit_tests {
     use super::*;

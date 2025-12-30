@@ -1031,6 +1031,10 @@ pub struct SourceMapEntry {
     pub column: u32,
     /// Function name (if known)
     pub function_name: Option<String>,
+    /// End column for the expression (for highlighting)
+    pub end_column: Option<u32>,
+    /// Expression type (for better error messages)
+    pub expression_type: Option<String>,
 }
 
 impl SourceMapEntry {
@@ -1047,12 +1051,26 @@ impl SourceMapEntry {
             line,
             column,
             function_name: None,
+            end_column: None,
+            expression_type: None,
         }
     }
 
     /// Set the function name
     pub fn with_function_name(mut self, name: impl Into<String>) -> Self {
         self.function_name = Some(name.into());
+        self
+    }
+    
+    /// Set the end column for expression highlighting
+    pub fn with_end_column(mut self, end_column: u32) -> Self {
+        self.end_column = Some(end_column);
+        self
+    }
+    
+    /// Set the expression type for better error messages
+    pub fn with_expression_type(mut self, expr_type: impl Into<String>) -> Self {
+        self.expression_type = Some(expr_type.into());
         self
     }
 }
@@ -1066,6 +1084,226 @@ pub struct ModuleSourceMap {
     entries: Vec<SourceMapEntry>,
     /// Original source code (for snippet generation)
     pub source_code: Option<String>,
+    /// External source map (from .map file or inline)
+    external_source_map: Option<ExternalSourceMap>,
+    /// Line offset table for fast line/column lookup
+    line_offsets: Vec<usize>,
+}
+
+/// External source map data (from .map files or inline sourceMappingURL)
+#[derive(Debug, Clone)]
+pub struct ExternalSourceMap {
+    /// Source map version (should be 3)
+    pub version: u32,
+    /// Original source files
+    pub sources: Vec<String>,
+    /// Source contents (if embedded)
+    pub sources_content: Vec<Option<String>>,
+    /// VLQ-encoded mappings
+    pub mappings: String,
+    /// Symbol names
+    pub names: Vec<String>,
+    /// Decoded mappings cache: (gen_line, gen_col) -> (source_idx, orig_line, orig_col, name_idx)
+    decoded_mappings: Vec<DecodedMapping>,
+}
+
+/// A decoded source map mapping
+#[derive(Debug, Clone)]
+struct DecodedMapping {
+    /// Generated line (0-indexed)
+    generated_line: u32,
+    /// Generated column (0-indexed)
+    generated_column: u32,
+    /// Source file index
+    source_index: u32,
+    /// Original line (0-indexed)
+    original_line: u32,
+    /// Original column (0-indexed)
+    original_column: u32,
+    /// Name index (if any)
+    name_index: Option<u32>,
+}
+
+impl ExternalSourceMap {
+    /// Parse a source map from JSON
+    pub fn from_json(json: &str) -> Option<Self> {
+        let parsed: serde_json::Value = serde_json::from_str(json).ok()?;
+        
+        let version = parsed.get("version")?.as_u64()? as u32;
+        if version != 3 {
+            return None;
+        }
+        
+        let sources: Vec<String> = parsed.get("sources")?
+            .as_array()?
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+            
+        let sources_content: Vec<Option<String>> = parsed.get("sourcesContent")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().map(|v| v.as_str().map(String::from)).collect())
+            .unwrap_or_else(|| vec![None; sources.len()]);
+            
+        let mappings = parsed.get("mappings")?.as_str()?.to_string();
+        
+        let names: Vec<String> = parsed.get("names")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .unwrap_or_default();
+        
+        let mut source_map = Self {
+            version,
+            sources,
+            sources_content,
+            mappings,
+            names,
+            decoded_mappings: Vec::new(),
+        };
+        
+        source_map.decode_mappings();
+        Some(source_map)
+    }
+    
+    /// Decode VLQ mappings
+    fn decode_mappings(&mut self) {
+        let mut mappings = Vec::new();
+        let mut generated_line = 0u32;
+        let mut source_index = 0u32;
+        let mut original_line = 0u32;
+        let mut original_column = 0u32;
+        let mut name_index = 0u32;
+        
+        for line in self.mappings.split(';') {
+            // Column resets to 0 at the start of each line
+            let mut generated_column = 0u32;
+            
+            for segment in line.split(',') {
+                if segment.is_empty() {
+                    continue;
+                }
+                
+                let values = decode_vlq(segment);
+                if values.is_empty() {
+                    continue;
+                }
+                
+                generated_column = (generated_column as i32 + values[0]) as u32;
+                
+                let mut mapping = DecodedMapping {
+                    generated_line,
+                    generated_column,
+                    source_index: 0,
+                    original_line: 0,
+                    original_column: 0,
+                    name_index: None,
+                };
+                
+                if values.len() >= 4 {
+                    source_index = (source_index as i32 + values[1]) as u32;
+                    original_line = (original_line as i32 + values[2]) as u32;
+                    original_column = (original_column as i32 + values[3]) as u32;
+                    
+                    mapping.source_index = source_index;
+                    mapping.original_line = original_line;
+                    mapping.original_column = original_column;
+                    
+                    if values.len() >= 5 {
+                        name_index = (name_index as i32 + values[4]) as u32;
+                        mapping.name_index = Some(name_index);
+                    }
+                }
+                
+                mappings.push(mapping);
+            }
+            
+            generated_line += 1;
+        }
+        
+        self.decoded_mappings = mappings;
+    }
+    
+    /// Look up original location for a generated position
+    pub fn lookup(&self, generated_line: u32, generated_column: u32) -> Option<OriginalLocation> {
+        // Binary search for the closest mapping
+        let mut best_match: Option<&DecodedMapping> = None;
+        
+        for mapping in &self.decoded_mappings {
+            if mapping.generated_line == generated_line {
+                if mapping.generated_column <= generated_column {
+                    match best_match {
+                        None => best_match = Some(mapping),
+                        Some(prev) if mapping.generated_column > prev.generated_column => {
+                            best_match = Some(mapping);
+                        }
+                        _ => {}
+                    }
+                }
+            } else if mapping.generated_line > generated_line {
+                break;
+            }
+        }
+        
+        best_match.map(|m| OriginalLocation {
+            source: self.sources.get(m.source_index as usize).cloned().unwrap_or_default(),
+            line: m.original_line + 1, // Convert to 1-indexed
+            column: m.original_column + 1, // Convert to 1-indexed
+            name: m.name_index.and_then(|idx| self.names.get(idx as usize).cloned()),
+        })
+    }
+}
+
+/// Original source location from source map lookup
+#[derive(Debug, Clone)]
+pub struct OriginalLocation {
+    /// Source file path
+    pub source: String,
+    /// Line number (1-indexed)
+    pub line: u32,
+    /// Column number (1-indexed)
+    pub column: u32,
+    /// Symbol name (if available)
+    pub name: Option<String>,
+}
+
+/// Decode a VLQ-encoded segment
+fn decode_vlq(segment: &str) -> Vec<i32> {
+    const VLQ_BASE: i32 = 32;
+    const VLQ_CONTINUATION_BIT: i32 = 32;
+    
+    let mut values = Vec::new();
+    let mut shift = 0;
+    let mut value = 0;
+    
+    for ch in segment.chars() {
+        let digit = match ch {
+            'A'..='Z' => ch as i32 - 'A' as i32,
+            'a'..='z' => ch as i32 - 'a' as i32 + 26,
+            '0'..='9' => ch as i32 - '0' as i32 + 52,
+            '+' => 62,
+            '/' => 63,
+            _ => continue,
+        };
+        
+        let continuation = digit & VLQ_CONTINUATION_BIT;
+        value += (digit & (VLQ_BASE - 1)) << shift;
+        
+        if continuation == 0 {
+            // Decode sign
+            let is_negative = (value & 1) == 1;
+            value >>= 1;
+            if is_negative {
+                value = -value;
+            }
+            values.push(value);
+            value = 0;
+            shift = 0;
+        } else {
+            shift += 5;
+        }
+    }
+    
+    values
 }
 
 impl ModuleSourceMap {
@@ -1075,16 +1313,57 @@ impl ModuleSourceMap {
             module_id: module_id.into(),
             entries: Vec::new(),
             source_code: None,
+            external_source_map: None,
+            line_offsets: Vec::new(),
         }
     }
 
     /// Create a source map with source code for snippet generation
     pub fn with_source(module_id: impl Into<String>, source: impl Into<String>) -> Self {
+        let source_str = source.into();
+        let line_offsets = compute_line_offsets(&source_str);
         Self {
             module_id: module_id.into(),
             entries: Vec::new(),
-            source_code: Some(source.into()),
+            source_code: Some(source_str),
+            external_source_map: None,
+            line_offsets,
         }
+    }
+    
+    /// Load an external source map from JSON
+    pub fn with_external_source_map(mut self, json: &str) -> Self {
+        self.external_source_map = ExternalSourceMap::from_json(json);
+        self
+    }
+    
+    /// Load source map from a .map file path
+    pub fn load_source_map_file(&mut self, map_path: &str) -> bool {
+        if let Ok(content) = std::fs::read_to_string(map_path) {
+            self.external_source_map = ExternalSourceMap::from_json(&content);
+            return self.external_source_map.is_some();
+        }
+        false
+    }
+    
+    /// Extract and load inline source map from source code
+    pub fn load_inline_source_map(&mut self) -> bool {
+        if let Some(source) = &self.source_code {
+            // Look for //# sourceMappingURL=data:application/json;base64,
+            if let Some(pos) = source.find("//# sourceMappingURL=data:application/json;base64,") {
+                let start = pos + "//# sourceMappingURL=data:application/json;base64,".len();
+                if let Some(end) = source[start..].find('\n') {
+                    let base64_data = &source[start..start + end];
+                    if let Ok(decoded) = base64_decode(base64_data) {
+                        if let Ok(json) = String::from_utf8(decoded) {
+                            self.external_source_map = ExternalSourceMap::from_json(&json);
+                            return self.external_source_map.is_some();
+                        }
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// Add a source map entry
@@ -1106,6 +1385,27 @@ impl ModuleSourceMap {
         }
         self.entries.push(entry);
     }
+    
+    /// Add a detailed mapping with expression information
+    pub fn add_detailed_mapping(
+        &mut self,
+        native_offset: usize,
+        line: u32,
+        column: u32,
+        end_column: u32,
+        function_name: Option<&str>,
+        expression_type: Option<&str>,
+    ) {
+        let mut entry = SourceMapEntry::new(native_offset, &self.module_id, line, column)
+            .with_end_column(end_column);
+        if let Some(name) = function_name {
+            entry = entry.with_function_name(name);
+        }
+        if let Some(expr_type) = expression_type {
+            entry = entry.with_expression_type(expr_type);
+        }
+        self.entries.push(entry);
+    }
 
     /// Sort entries by native offset (call after all entries are added)
     pub fn finalize(&mut self) {
@@ -1124,6 +1424,43 @@ impl ModuleSourceMap {
             Err(idx) if idx > 0 => Some(&self.entries[idx - 1]),
             _ => None,
         }
+    }
+    
+    /// Look up original source location, applying external source map if available
+    pub fn lookup_original(&self, native_offset: usize) -> Option<OriginalLocation> {
+        let entry = self.lookup(native_offset)?;
+        
+        // If we have an external source map, use it to get the original location
+        if let Some(ext_map) = &self.external_source_map {
+            return ext_map.lookup(entry.line - 1, entry.column - 1);
+        }
+        
+        // Otherwise, return the entry's location directly
+        Some(OriginalLocation {
+            source: entry.source_file.clone(),
+            line: entry.line,
+            column: entry.column,
+            name: entry.function_name.clone(),
+        })
+    }
+    
+    /// Convert byte offset to line and column
+    pub fn offset_to_line_column(&self, offset: usize) -> (u32, u32) {
+        if self.line_offsets.is_empty() {
+            return (1, 1);
+        }
+        
+        // Binary search for the line
+        let line_idx = match self.line_offsets.binary_search(&offset) {
+            Ok(idx) => idx,
+            Err(idx) if idx > 0 => idx - 1,
+            _ => 0,
+        };
+        
+        let line = (line_idx + 1) as u32;
+        let column = (offset - self.line_offsets[line_idx] + 1) as u32;
+        
+        (line, column)
     }
 
     /// Get all entries
@@ -1149,6 +1486,44 @@ impl ModuleSourceMap {
             )
         })
     }
+}
+
+/// Compute line offset table for fast line/column lookup
+fn compute_line_offsets(source: &str) -> Vec<usize> {
+    let mut offsets = vec![0];
+    for (i, ch) in source.char_indices() {
+        if ch == '\n' {
+            offsets.push(i + 1);
+        }
+    }
+    offsets
+}
+
+/// Simple base64 decoder
+fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    
+    let mut output = Vec::new();
+    let mut buffer = 0u32;
+    let mut bits = 0;
+    
+    for ch in input.bytes() {
+        if ch == b'=' {
+            break;
+        }
+        
+        let value = ALPHABET.iter().position(|&c| c == ch).ok_or(())? as u32;
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        
+        if bits >= 8 {
+            bits -= 8;
+            output.push((buffer >> bits) as u8);
+            buffer &= (1 << bits) - 1;
+        }
+    }
+    
+    Ok(output)
 }
 
 // ============================================================================

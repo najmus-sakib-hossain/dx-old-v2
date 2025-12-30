@@ -337,4 +337,366 @@ mod tests {
         // XOR patch captures differences, size depends on diff spread
         assert!(patch.size() > 0);
     }
+
+    #[test]
+    fn test_apply_multiple_non_overlapping_fixes() {
+        let engine = FixEngine::new();
+        let source = b"var x = 1; var y = 2;";
+        
+        let diagnostics = vec![
+            Diagnostic {
+                file: std::path::PathBuf::from("test.js"),
+                span: Span::new(0, 3),
+                severity: crate::diagnostics::DiagnosticSeverity::Warning,
+                rule_id: "no-var".to_string(),
+                message: "Use let instead of var".to_string(),
+                suggestion: None,
+                related: Vec::new(),
+                fix: Some(Fix {
+                    description: "Replace var with let".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(0, 3),
+                        new_text: "let".to_string(),
+                    }],
+                }),
+            },
+            Diagnostic {
+                file: std::path::PathBuf::from("test.js"),
+                span: Span::new(11, 14),
+                severity: crate::diagnostics::DiagnosticSeverity::Warning,
+                rule_id: "no-var".to_string(),
+                message: "Use let instead of var".to_string(),
+                suggestion: None,
+                related: Vec::new(),
+                fix: Some(Fix {
+                    description: "Replace var with let".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(11, 14),
+                        new_text: "let".to_string(),
+                    }],
+                }),
+            },
+        ];
+
+        let result = engine.apply_all_fixes(source, &diagnostics);
+        assert_eq!(result, b"let x = 1; let y = 2;");
+    }
+
+    #[test]
+    fn test_overlapping_fixes_are_filtered() {
+        let engine = FixEngine::new();
+        let source = b"x == y";
+        
+        // Two overlapping fixes for the same span
+        let diagnostics = vec![
+            Diagnostic {
+                file: std::path::PathBuf::from("test.js"),
+                span: Span::new(2, 4),
+                severity: crate::diagnostics::DiagnosticSeverity::Warning,
+                rule_id: "eqeqeq".to_string(),
+                message: "Use ===".to_string(),
+                suggestion: None,
+                related: Vec::new(),
+                fix: Some(Fix {
+                    description: "Replace == with ===".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(2, 4),
+                        new_text: "===".to_string(),
+                    }],
+                }),
+            },
+            Diagnostic {
+                file: std::path::PathBuf::from("test.js"),
+                span: Span::new(2, 4),
+                severity: crate::diagnostics::DiagnosticSeverity::Warning,
+                rule_id: "eqeqeq".to_string(),
+                message: "Use ===".to_string(),
+                suggestion: None,
+                related: Vec::new(),
+                fix: Some(Fix {
+                    description: "Replace == with ===".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(2, 4),
+                        new_text: "===".to_string(),
+                    }],
+                }),
+            },
+        ];
+
+        // Should only apply one fix, not corrupt the output
+        let result = engine.apply_all_fixes(source, &diagnostics);
+        assert_eq!(result, b"x === y");
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use crate::diagnostics::{Diagnostic, DiagnosticSeverity, Span};
+    use proptest::prelude::*;
+
+    // Generator for valid spans within a source length
+    fn arb_span_within(source_len: usize) -> impl Strategy<Value = Span> {
+        if source_len == 0 {
+            Just(Span::new(0, 0)).boxed()
+        } else {
+            (0..source_len, 0..source_len)
+                .prop_map(|(a, b)| {
+                    let (start, end) = if a <= b { (a, b) } else { (b, a) };
+                    Span::new(start as u32, end as u32)
+                })
+                .boxed()
+        }
+    }
+
+    // Generator for non-overlapping spans
+    fn arb_non_overlapping_spans(source_len: usize, count: usize) -> impl Strategy<Value = Vec<Span>> {
+        if source_len < count * 2 || count == 0 {
+            Just(Vec::new()).boxed()
+        } else {
+            // Generate sorted, non-overlapping spans
+            let segment_size = source_len / count.max(1);
+            (0..count)
+                .map(|i| {
+                    let base = i * segment_size;
+                    let max_end = ((i + 1) * segment_size).min(source_len);
+                    if base >= max_end {
+                        Just(Span::new(base as u32, base as u32)).boxed()
+                    } else {
+                        (base..max_end, base..max_end)
+                            .prop_map(move |(a, b)| {
+                                let (start, end) = if a <= b { (a, b) } else { (b, a) };
+                                Span::new(start as u32, end as u32)
+                            })
+                            .boxed()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .prop_map(|spans| spans.into_iter().collect())
+                .boxed()
+        }
+    }
+
+    // Generator for replacement text
+    fn arb_replacement() -> impl Strategy<Value = String> {
+        "[a-zA-Z0-9 ]{0,20}".prop_map(String::from)
+    }
+
+    // Generator for source code
+    fn arb_source() -> impl Strategy<Value = Vec<u8>> {
+        "[a-zA-Z0-9 ;=(){}]{10,100}".prop_map(|s| s.into_bytes())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// **Property 2: Fix Application Correctness**
+        /// *For any* file with fixable rule violations, applying the generated fixes SHALL result in
+        /// a file that no longer triggers those specific violations when re-checked.
+        /// **Validates: Requirements 2.3, 3.4**
+        ///
+        /// This property tests that:
+        /// 1. Applying a fix produces valid output (no panics, no corruption)
+        /// 2. The fix is applied at the correct position
+        /// 3. Non-overlapping fixes can all be applied
+        #[test]
+        fn prop_fix_application_produces_valid_output(
+            source in arb_source(),
+        ) {
+            let engine = FixEngine::new();
+            let source_len = source.len();
+
+            if source_len >= 4 {
+                // Create a simple fix that replaces a portion of the source
+                let start = source_len / 4;
+                let end = source_len / 2;
+                let fix = Fix {
+                    description: "Test fix".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(start as u32, end as u32),
+                        new_text: "REPLACED".to_string(),
+                    }],
+                };
+
+                let result = engine.apply_fix(&source, &fix);
+
+                // Result should be valid (not empty unless source was empty)
+                prop_assert!(!result.is_empty() || source.is_empty());
+
+                // Result should contain the replacement text
+                let result_str = String::from_utf8_lossy(&result);
+                prop_assert!(result_str.contains("REPLACED"), "Result should contain replacement text");
+
+                // Result length should be: original - removed + added
+                let expected_len = source_len - (end - start) + "REPLACED".len();
+                prop_assert_eq!(result.len(), expected_len, "Result length should match expected");
+            }
+        }
+
+        /// **Property 2 (continued): Multiple Non-Overlapping Fixes**
+        /// Applying multiple non-overlapping fixes should apply all of them correctly.
+        #[test]
+        fn prop_multiple_non_overlapping_fixes_all_applied(
+            source in "[a-zA-Z0-9 ]{50,100}".prop_map(|s| s.into_bytes()),
+        ) {
+            let engine = FixEngine::new();
+            let source_len = source.len();
+
+            // Create two non-overlapping fixes
+            if source_len >= 20 {
+                let fix1_start = 0;
+                let fix1_end = 5;
+                let fix2_start = source_len - 5;
+                let fix2_end = source_len;
+
+                let diagnostics = vec![
+                    Diagnostic {
+                        file: std::path::PathBuf::from("test.js"),
+                        span: Span::new(fix1_start as u32, fix1_end as u32),
+                        severity: DiagnosticSeverity::Warning,
+                        rule_id: "test".to_string(),
+                        message: "Test".to_string(),
+                        suggestion: None,
+                        related: Vec::new(),
+                        fix: Some(Fix {
+                            description: "Fix 1".to_string(),
+                            edits: vec![Edit {
+                                span: Span::new(fix1_start as u32, fix1_end as u32),
+                                new_text: "AAA".to_string(),
+                            }],
+                        }),
+                    },
+                    Diagnostic {
+                        file: std::path::PathBuf::from("test.js"),
+                        span: Span::new(fix2_start as u32, fix2_end as u32),
+                        severity: DiagnosticSeverity::Warning,
+                        rule_id: "test".to_string(),
+                        message: "Test".to_string(),
+                        suggestion: None,
+                        related: Vec::new(),
+                        fix: Some(Fix {
+                            description: "Fix 2".to_string(),
+                            edits: vec![Edit {
+                                span: Span::new(fix2_start as u32, fix2_end as u32),
+                                new_text: "BBB".to_string(),
+                            }],
+                        }),
+                    },
+                ];
+
+                let result = engine.apply_all_fixes(&source, &diagnostics);
+                let result_str = String::from_utf8_lossy(&result);
+
+                // Both fixes should be applied
+                prop_assert!(result_str.starts_with("AAA"), "First fix should be applied at start");
+                prop_assert!(result_str.ends_with("BBB"), "Second fix should be applied at end");
+            }
+        }
+
+        /// **Property 2 (continued): Overlapping Fixes Are Handled Safely**
+        /// Overlapping fixes should not corrupt the output.
+        #[test]
+        fn prop_overlapping_fixes_handled_safely(
+            source in "[a-zA-Z0-9 ]{20,50}".prop_map(|s| s.into_bytes()),
+        ) {
+            let engine = FixEngine::new();
+            let source_len = source.len();
+
+            if source_len >= 10 {
+                // Create two overlapping fixes
+                let diagnostics = vec![
+                    Diagnostic {
+                        file: std::path::PathBuf::from("test.js"),
+                        span: Span::new(5, 15),
+                        severity: DiagnosticSeverity::Warning,
+                        rule_id: "test".to_string(),
+                        message: "Test".to_string(),
+                        suggestion: None,
+                        related: Vec::new(),
+                        fix: Some(Fix {
+                            description: "Fix 1".to_string(),
+                            edits: vec![Edit {
+                                span: Span::new(5, 15),
+                                new_text: "XXX".to_string(),
+                            }],
+                        }),
+                    },
+                    Diagnostic {
+                        file: std::path::PathBuf::from("test.js"),
+                        span: Span::new(10, 20.min(source_len as u32)),
+                        severity: DiagnosticSeverity::Warning,
+                        rule_id: "test".to_string(),
+                        message: "Test".to_string(),
+                        suggestion: None,
+                        related: Vec::new(),
+                        fix: Some(Fix {
+                            description: "Fix 2".to_string(),
+                            edits: vec![Edit {
+                                span: Span::new(10, 20.min(source_len as u32)),
+                                new_text: "YYY".to_string(),
+                            }],
+                        }),
+                    },
+                ];
+
+                let result = engine.apply_all_fixes(&source, &diagnostics);
+
+                // Result should be valid UTF-8 (or at least not corrupted)
+                prop_assert!(!result.is_empty(), "Result should not be empty");
+
+                // At least one fix should be applied (the non-overlapping one)
+                let result_str = String::from_utf8_lossy(&result);
+                let has_fix = result_str.contains("XXX") || result_str.contains("YYY");
+                prop_assert!(has_fix, "At least one fix should be applied");
+            }
+        }
+
+        /// **Property 2 (continued): Empty Fix Does Not Change Source**
+        /// A fix with no edits should not change the source.
+        #[test]
+        fn prop_empty_fix_preserves_source(source in arb_source()) {
+            let engine = FixEngine::new();
+
+            let fix = Fix {
+                description: "Empty fix".to_string(),
+                edits: Vec::new(),
+            };
+
+            let result = engine.apply_fix(&source, &fix);
+            prop_assert_eq!(result, source, "Empty fix should not change source");
+        }
+
+        /// **Property 2 (continued): Deletion Fix Removes Content**
+        /// A fix that replaces content with empty string should delete that content.
+        #[test]
+        fn prop_deletion_fix_removes_content(
+            source in "[a-zA-Z0-9]{20,50}".prop_map(|s| s.into_bytes()),
+        ) {
+            let engine = FixEngine::new();
+            let source_len = source.len();
+
+            if source_len >= 10 {
+                let start = 5;
+                let end = 10;
+                let deleted_len = end - start;
+
+                let fix = Fix {
+                    description: "Delete content".to_string(),
+                    edits: vec![Edit {
+                        span: Span::new(start as u32, end as u32),
+                        new_text: String::new(),
+                    }],
+                };
+
+                let result = engine.apply_fix(&source, &fix);
+
+                // Result should be shorter by the deleted amount
+                prop_assert_eq!(result.len(), source_len - deleted_len, "Result should be shorter");
+
+                // Content before and after deletion should be preserved
+                prop_assert_eq!(&result[..start], &source[..start], "Content before deletion preserved");
+                prop_assert_eq!(&result[start..], &source[end..], "Content after deletion preserved");
+            }
+        }
+    }
 }

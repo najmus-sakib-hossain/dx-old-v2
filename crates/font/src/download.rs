@@ -330,19 +330,19 @@ impl FontDownloader {
 
     fn get_extension_from_response(&self, response: &reqwest::Response, url: &str) -> String {
         // Try to get from content-type
-        if let Some(content_type) = response.headers().get("content-type")
-            && let Ok(ct) = content_type.to_str()
-        {
-            if ct.contains("zip") {
-                return "zip".to_string();
-            } else if ct.contains("woff2") {
-                return "woff2".to_string();
-            } else if ct.contains("woff") {
-                return "woff".to_string();
-            } else if ct.contains("ttf") || ct.contains("truetype") {
-                return "ttf".to_string();
-            } else if ct.contains("otf") || ct.contains("opentype") {
-                return "otf".to_string();
+        if let Some(content_type) = response.headers().get("content-type") {
+            if let Ok(ct) = content_type.to_str() {
+                if ct.contains("zip") {
+                    return "zip".to_string();
+                } else if ct.contains("woff2") {
+                    return "woff2".to_string();
+                } else if ct.contains("woff") {
+                    return "woff".to_string();
+                } else if ct.contains("ttf") || ct.contains("truetype") {
+                    return "ttf".to_string();
+                } else if ct.contains("otf") || ct.contains("opentype") {
+                    return "otf".to_string();
+                }
             }
         }
 

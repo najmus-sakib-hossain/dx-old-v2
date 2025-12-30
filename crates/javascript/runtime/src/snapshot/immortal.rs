@@ -357,7 +357,7 @@ impl ImmortalCache {
 mod tests {
     use super::*;
     use crate::compiler::mir::{
-        BlockId, FunctionId, PrimitiveType, Terminator, Type, TypedBlock, TypedFunction,
+        BlockId, FunctionId, PrimitiveType, SourceSpan, Terminator, Type, TypedBlock, TypedFunction,
     };
     use tempfile::TempDir;
 
@@ -372,13 +372,17 @@ mod tests {
                     id: BlockId(0),
                     instructions: vec![],
                     terminator: Terminator::Return(None),
+                    instruction_spans: vec![],
+                    terminator_span: SourceSpan::unknown(),
                 }],
                 locals: vec![],
                 is_pure: true,
+                span: SourceSpan::unknown(),
             }],
             globals: vec![],
             entry_point: Some(FunctionId(0)),
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         }
     }
 

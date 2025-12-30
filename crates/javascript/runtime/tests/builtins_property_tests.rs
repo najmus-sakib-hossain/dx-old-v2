@@ -1455,9 +1455,12 @@ mod cache_tests {
                         id: BlockId(0),
                         instructions,
                         terminator: Terminator::Return(None),
+                        instruction_spans: vec![],
+                        terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                     }],
                     locals,
                     is_pure: true,
+                    span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }
             })
     }
@@ -1469,6 +1472,7 @@ mod cache_tests {
             globals: vec![],
             entry_point: Some(FunctionId(0)),
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         })
     }
 
@@ -1549,6 +1553,8 @@ mod cache_tests {
                             value: Constant::F64(original_value as f64),
                         }],
                         terminator: Terminator::Return(Some(LocalId(0))),
+                        instruction_spans: vec![],
+                        terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                     }],
                     locals: vec![dx_js_runtime::compiler::mir::TypedLocal {
                         name: "result".to_string(),
@@ -1556,10 +1562,12 @@ mod cache_tests {
                         index: 0,
                     }],
                     is_pure: true,
+                    span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 globals: vec![],
                 entry_point: Some(FunctionId(0)),
                 type_layouts: HashMap::new(),
+                source_file: String::new(),
             };
 
             let source1 = format!("const x = {};", original_value);
@@ -1604,13 +1612,17 @@ mod cache_tests {
                     id: BlockId(0),
                     instructions: vec![],
                     terminator: Terminator::Return(None),
+                    instruction_spans: vec![],
+                    terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 locals: vec![],
                 is_pure: true,
+                span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
             }],
             globals: vec![],
             entry_point: Some(FunctionId(0)),
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         };
 
         let source = "const x = 42;";
@@ -1641,6 +1653,7 @@ mod cache_tests {
             globals: vec![],
             entry_point: None,
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         };
 
         let source1 = "const a = 1;";
@@ -1718,6 +1731,8 @@ mod optimization_tests {
                             },
                         ],
                         terminator: Terminator::Return(Some(LocalId(2))),
+                        instruction_spans: vec![],
+                        terminator_span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                     }],
                     locals: vec![
                         TypedLocal {
@@ -1737,10 +1752,12 @@ mod optimization_tests {
                         },
                     ],
                     is_pure: true,
+                    span: dx_js_runtime::compiler::mir::SourceSpan::unknown(),
                 }],
                 globals: vec![],
                 entry_point: Some(FunctionId(0)),
                 type_layouts: HashMap::new(),
+                source_file: String::new(),
             })
     }
 

@@ -264,36 +264,36 @@ impl FieldValidator {
         }
 
         // Length validations
-        if let Some(min) = self.min_length
-            && !validators::min_length(value, min)
-        {
-            errors |= ValidationErrors::MIN_LENGTH;
+        if let Some(min) = self.min_length {
+            if !validators::min_length(value, min) {
+                errors |= ValidationErrors::MIN_LENGTH;
+            }
         }
 
-        if let Some(max) = self.max_length
-            && !validators::max_length(value, max)
-        {
-            errors |= ValidationErrors::MAX_LENGTH;
+        if let Some(max) = self.max_length {
+            if !validators::max_length(value, max) {
+                errors |= ValidationErrors::MAX_LENGTH;
+            }
         }
 
         // Numeric value validations
-        if let Some(min) = self.min_value
-            && !validators::min_value(value, min)
-        {
-            errors |= ValidationErrors::MIN_VALUE;
+        if let Some(min) = self.min_value {
+            if !validators::min_value(value, min) {
+                errors |= ValidationErrors::MIN_VALUE;
+            }
         }
 
-        if let Some(max) = self.max_value
-            && !validators::max_value(value, max)
-        {
-            errors |= ValidationErrors::MAX_VALUE;
+        if let Some(max) = self.max_value {
+            if !validators::max_value(value, max) {
+                errors |= ValidationErrors::MAX_VALUE;
+            }
         }
 
         // Pattern validation
-        if let Some(ref regex) = self.pattern
-            && !validators::pattern(value, regex)
-        {
-            errors |= ValidationErrors::PATTERN_MISMATCH;
+        if let Some(ref regex) = self.pattern {
+            if !validators::pattern(value, regex) {
+                errors |= ValidationErrors::PATTERN_MISMATCH;
+            }
         }
 
         if errors.is_empty() {

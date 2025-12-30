@@ -923,9 +923,12 @@ mod tests {
                 id: BlockId(0),
                 instructions: vec![],
                 terminator: Terminator::Return(None),
+                instruction_spans: vec![],
+                terminator_span: crate::compiler::mir::SourceSpan::unknown(),
             }],
             locals: vec![],
             is_pure: true,
+            span: crate::compiler::mir::SourceSpan::unknown(),
         }
     }
 
@@ -959,6 +962,8 @@ mod tests {
                         },
                     ],
                     terminator: Terminator::Return(Some(LocalId(2))),
+                    instruction_spans: vec![],
+                    terminator_span: crate::compiler::mir::SourceSpan::unknown(),
                 }],
                 locals: vec![
                     TypedLocal {
@@ -978,10 +983,12 @@ mod tests {
                     },
                 ],
                 is_pure: true,
+                span: crate::compiler::mir::SourceSpan::unknown(),
             }],
             globals: vec![],
             entry_point: Some(FunctionId(0)),
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         };
 
         let optimized = folder.fold(mir).unwrap();
@@ -1027,6 +1034,8 @@ mod tests {
                         },
                     ],
                     terminator: Terminator::Return(Some(LocalId(0))),
+                    instruction_spans: vec![],
+                    terminator_span: crate::compiler::mir::SourceSpan::unknown(),
                 }],
                 locals: vec![
                     TypedLocal {
@@ -1041,10 +1050,12 @@ mod tests {
                     },
                 ],
                 is_pure: true,
+                span: crate::compiler::mir::SourceSpan::unknown(),
             }],
             globals: vec![],
             entry_point: Some(FunctionId(0)),
             type_layouts: HashMap::new(),
+            source_file: String::new(),
         };
 
         let optimized = pipeline.eliminate_dead_code(mir).unwrap();
@@ -1083,6 +1094,8 @@ mod tests {
                     properties: vec![],
                 }],
                 terminator: Terminator::Return(Some(LocalId(0))),
+                instruction_spans: vec![],
+                terminator_span: crate::compiler::mir::SourceSpan::unknown(),
             }],
             locals: vec![TypedLocal {
                 name: "obj".to_string(),
@@ -1090,6 +1103,7 @@ mod tests {
                 index: 0,
             }],
             is_pure: false,
+            span: crate::compiler::mir::SourceSpan::unknown(),
         };
 
         analyzer.analyze_function(&mut func);
@@ -1122,6 +1136,8 @@ mod tests {
                     },
                 ],
                 terminator: Terminator::Return(Some(LocalId(1))), // Return primitive, not object
+                instruction_spans: vec![],
+                terminator_span: crate::compiler::mir::SourceSpan::unknown(),
             }],
             locals: vec![
                 TypedLocal {
@@ -1136,6 +1152,7 @@ mod tests {
                 },
             ],
             is_pure: false,
+            span: crate::compiler::mir::SourceSpan::unknown(),
         };
 
         analyzer.analyze_function(&mut func);

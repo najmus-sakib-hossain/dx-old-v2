@@ -23,6 +23,8 @@ members = [
     "dx-py-parser",
     "dx-py-compiler",
     "dx-py-ext-loader",
+    "dx-py-validator",
+    "dx-py-django",
 ]
 
 [workspace.package]

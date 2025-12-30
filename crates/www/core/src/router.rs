@@ -226,9 +226,11 @@ impl BinaryRouter {
                 }
             }
 
-            if found && let Some(child) = current.find_child(b'/') {
-                node = child;
-                continue;
+            if found {
+                if let Some(child) = current.find_child(b'/') {
+                    node = child;
+                    continue;
+                }
             }
 
             // Try parameter match

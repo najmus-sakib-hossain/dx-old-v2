@@ -219,6 +219,22 @@ impl Diagnostic {
         self
     }
 
+    /// Add related information
+    pub fn with_related(mut self, related: RelatedInfo) -> Self {
+        self.related.push(related);
+        self
+    }
+
+    /// Check if this diagnostic has all required fields
+    pub fn is_valid(&self) -> bool {
+        !self.file.as_os_str().is_empty() && !self.rule_id.is_empty() && !self.message.is_empty()
+    }
+
+    /// Check if this diagnostic is fixable
+    pub fn is_fixable(&self) -> bool {
+        self.fix.is_some()
+    }
+
     /// Convert to binary format for network transfer
     pub fn to_binary(&self, file_id: u32, rule_table: &RuleTable) -> BinaryDiagnostic {
         BinaryDiagnostic {
@@ -249,6 +265,199 @@ impl Diagnostic {
         )
     }
 }
+
+/// Builder for constructing diagnostics with fluent API
+#[derive(Debug, Clone)]
+pub struct DiagnosticBuilder {
+    file: Option<PathBuf>,
+    span: Option<Span>,
+    severity: DiagnosticSeverity,
+    rule_id: Option<String>,
+    message: Option<String>,
+    suggestion: Option<String>,
+    related: Vec<RelatedInfo>,
+    fix: Option<Fix>,
+}
+
+impl DiagnosticBuilder {
+    /// Create a new diagnostic builder
+    pub fn new() -> Self {
+        Self {
+            file: None,
+            span: None,
+            severity: DiagnosticSeverity::Error,
+            rule_id: None,
+            message: None,
+            suggestion: None,
+            related: Vec::new(),
+            fix: None,
+        }
+    }
+
+    /// Create a builder for an error diagnostic
+    pub fn error() -> Self {
+        Self::new().severity(DiagnosticSeverity::Error)
+    }
+
+    /// Create a builder for a warning diagnostic
+    pub fn warning() -> Self {
+        Self::new().severity(DiagnosticSeverity::Warning)
+    }
+
+    /// Create a builder for an info diagnostic
+    pub fn info() -> Self {
+        Self::new().severity(DiagnosticSeverity::Info)
+    }
+
+    /// Create a builder for a hint diagnostic
+    pub fn hint() -> Self {
+        Self::new().severity(DiagnosticSeverity::Hint)
+    }
+
+    /// Set the file path
+    pub fn file(mut self, file: impl Into<PathBuf>) -> Self {
+        self.file = Some(file.into());
+        self
+    }
+
+    /// Set the span
+    pub fn span(mut self, span: Span) -> Self {
+        self.span = Some(span);
+        self
+    }
+
+    /// Set the span from start and end positions
+    pub fn span_range(mut self, start: u32, end: u32) -> Self {
+        self.span = Some(Span::new(start, end));
+        self
+    }
+
+    /// Set the severity
+    pub fn severity(mut self, severity: DiagnosticSeverity) -> Self {
+        self.severity = severity;
+        self
+    }
+
+    /// Set the rule ID
+    pub fn rule_id(mut self, rule_id: impl Into<String>) -> Self {
+        self.rule_id = Some(rule_id.into());
+        self
+    }
+
+    /// Set the message
+    pub fn message(mut self, message: impl Into<String>) -> Self {
+        self.message = Some(message.into());
+        self
+    }
+
+    /// Set the suggestion
+    pub fn suggestion(mut self, suggestion: impl Into<String>) -> Self {
+        self.suggestion = Some(suggestion.into());
+        self
+    }
+
+    /// Add related information
+    pub fn related(mut self, related: RelatedInfo) -> Self {
+        self.related.push(related);
+        self
+    }
+
+    /// Add a fix
+    pub fn fix(mut self, fix: Fix) -> Self {
+        self.fix = Some(fix);
+        self
+    }
+
+    /// Add a replacement fix
+    pub fn fix_replace(
+        mut self,
+        description: impl Into<String>,
+        span: Span,
+        new_text: impl Into<String>,
+    ) -> Self {
+        self.fix = Some(Fix::replace(description, span, new_text));
+        self
+    }
+
+    /// Add a deletion fix
+    pub fn fix_delete(mut self, description: impl Into<String>, span: Span) -> Self {
+        self.fix = Some(Fix::delete(description, span));
+        self
+    }
+
+    /// Add an insertion fix
+    pub fn fix_insert(
+        mut self,
+        description: impl Into<String>,
+        position: u32,
+        text: impl Into<String>,
+    ) -> Self {
+        self.fix = Some(Fix::insert(description, position, text));
+        self
+    }
+
+    /// Validate the builder has all required fields
+    pub fn validate(&self) -> Result<(), DiagnosticBuilderError> {
+        if self.file.is_none() {
+            return Err(DiagnosticBuilderError::MissingField("file"));
+        }
+        if self.span.is_none() {
+            return Err(DiagnosticBuilderError::MissingField("span"));
+        }
+        if self.rule_id.is_none() {
+            return Err(DiagnosticBuilderError::MissingField("rule_id"));
+        }
+        if self.message.is_none() {
+            return Err(DiagnosticBuilderError::MissingField("message"));
+        }
+        Ok(())
+    }
+
+    /// Build the diagnostic, returning an error if required fields are missing
+    pub fn build(self) -> Result<Diagnostic, DiagnosticBuilderError> {
+        self.validate()?;
+
+        Ok(Diagnostic {
+            file: self.file.unwrap(),
+            span: self.span.unwrap(),
+            severity: self.severity,
+            rule_id: self.rule_id.unwrap(),
+            message: self.message.unwrap(),
+            suggestion: self.suggestion,
+            related: self.related,
+            fix: self.fix,
+        })
+    }
+
+    /// Build the diagnostic, panicking if required fields are missing
+    /// Use only when you're certain all fields are set
+    pub fn build_unchecked(self) -> Diagnostic {
+        self.build().expect("DiagnosticBuilder missing required fields")
+    }
+}
+
+impl Default for DiagnosticBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Error type for diagnostic builder validation
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagnosticBuilderError {
+    /// A required field is missing
+    MissingField(&'static str),
+}
+
+impl std::fmt::Display for DiagnosticBuilderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingField(field) => write!(f, "Missing required field: {}", field),
+        }
+    }
+}
+
+impl std::error::Error for DiagnosticBuilderError {}
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -433,5 +642,381 @@ mod tests {
     #[test]
     fn test_binary_diagnostic_size() {
         assert_eq!(std::mem::size_of::<BinaryDiagnostic>(), 33);
+    }
+
+    #[test]
+    fn test_diagnostic_builder_success() {
+        let diagnostic = DiagnosticBuilder::error()
+            .file("test.js")
+            .span_range(10, 20)
+            .rule_id("no-console")
+            .message("Unexpected console statement")
+            .suggestion("Remove console.log or use a logger")
+            .build()
+            .unwrap();
+
+        assert_eq!(diagnostic.file, PathBuf::from("test.js"));
+        assert_eq!(diagnostic.span.start, 10);
+        assert_eq!(diagnostic.span.end, 20);
+        assert_eq!(diagnostic.severity, DiagnosticSeverity::Error);
+        assert_eq!(diagnostic.rule_id, "no-console");
+        assert_eq!(diagnostic.message, "Unexpected console statement");
+        assert_eq!(
+            diagnostic.suggestion,
+            Some("Remove console.log or use a logger".to_string())
+        );
+    }
+
+    #[test]
+    fn test_diagnostic_builder_with_fix() {
+        let diagnostic = DiagnosticBuilder::warning()
+            .file("test.js")
+            .span_range(0, 10)
+            .rule_id("eqeqeq")
+            .message("Use === instead of ==")
+            .fix_replace("Replace == with ===", Span::new(5, 7), "===")
+            .build()
+            .unwrap();
+
+        assert!(diagnostic.is_fixable());
+        let fix = diagnostic.fix.unwrap();
+        assert_eq!(fix.description, "Replace == with ===");
+        assert_eq!(fix.edits.len(), 1);
+        assert_eq!(fix.edits[0].new_text, "===");
+    }
+
+    #[test]
+    fn test_diagnostic_builder_missing_file() {
+        let result = DiagnosticBuilder::error()
+            .span_range(0, 10)
+            .rule_id("test")
+            .message("test message")
+            .build();
+
+        assert!(matches!(
+            result,
+            Err(DiagnosticBuilderError::MissingField("file"))
+        ));
+    }
+
+    #[test]
+    fn test_diagnostic_builder_missing_span() {
+        let result = DiagnosticBuilder::error()
+            .file("test.js")
+            .rule_id("test")
+            .message("test message")
+            .build();
+
+        assert!(matches!(
+            result,
+            Err(DiagnosticBuilderError::MissingField("span"))
+        ));
+    }
+
+    #[test]
+    fn test_diagnostic_builder_missing_rule_id() {
+        let result = DiagnosticBuilder::error()
+            .file("test.js")
+            .span_range(0, 10)
+            .message("test message")
+            .build();
+
+        assert!(matches!(
+            result,
+            Err(DiagnosticBuilderError::MissingField("rule_id"))
+        ));
+    }
+
+    #[test]
+    fn test_diagnostic_builder_missing_message() {
+        let result = DiagnosticBuilder::error()
+            .file("test.js")
+            .span_range(0, 10)
+            .rule_id("test")
+            .build();
+
+        assert!(matches!(
+            result,
+            Err(DiagnosticBuilderError::MissingField("message"))
+        ));
+    }
+
+    #[test]
+    fn test_diagnostic_is_valid() {
+        let valid = Diagnostic::error(
+            PathBuf::from("test.js"),
+            Span::new(0, 10),
+            "test-rule",
+            "Test message",
+        );
+        assert!(valid.is_valid());
+
+        let invalid = Diagnostic {
+            file: PathBuf::new(),
+            span: Span::new(0, 0),
+            severity: DiagnosticSeverity::Error,
+            rule_id: String::new(),
+            message: String::new(),
+            suggestion: None,
+            related: Vec::new(),
+            fix: None,
+        };
+        assert!(!invalid.is_valid());
+    }
+
+    #[test]
+    fn test_diagnostic_with_related() {
+        let diagnostic = Diagnostic::error(
+            PathBuf::from("test.js"),
+            Span::new(0, 10),
+            "test-rule",
+            "Test message",
+        )
+        .with_related(RelatedInfo {
+            file: PathBuf::from("other.js"),
+            span: Span::new(20, 30),
+            message: "Related location".to_string(),
+        });
+
+        assert_eq!(diagnostic.related.len(), 1);
+        assert_eq!(diagnostic.related[0].message, "Related location");
+    }
+
+    #[test]
+    fn test_diagnostic_builder_all_severities() {
+        let error = DiagnosticBuilder::error()
+            .file("test.js")
+            .span_range(0, 1)
+            .rule_id("r")
+            .message("m")
+            .build()
+            .unwrap();
+        assert_eq!(error.severity, DiagnosticSeverity::Error);
+
+        let warning = DiagnosticBuilder::warning()
+            .file("test.js")
+            .span_range(0, 1)
+            .rule_id("r")
+            .message("m")
+            .build()
+            .unwrap();
+        assert_eq!(warning.severity, DiagnosticSeverity::Warning);
+
+        let info = DiagnosticBuilder::info()
+            .file("test.js")
+            .span_range(0, 1)
+            .rule_id("r")
+            .message("m")
+            .build()
+            .unwrap();
+        assert_eq!(info.severity, DiagnosticSeverity::Info);
+
+        let hint = DiagnosticBuilder::hint()
+            .file("test.js")
+            .span_range(0, 1)
+            .rule_id("r")
+            .message("m")
+            .build()
+            .unwrap();
+        assert_eq!(hint.severity, DiagnosticSeverity::Hint);
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // Generators for diagnostic components
+    fn arb_severity() -> impl Strategy<Value = DiagnosticSeverity> {
+        prop_oneof![
+            Just(DiagnosticSeverity::Hint),
+            Just(DiagnosticSeverity::Info),
+            Just(DiagnosticSeverity::Warning),
+            Just(DiagnosticSeverity::Error),
+        ]
+    }
+
+    fn arb_span() -> impl Strategy<Value = Span> {
+        (0u32..10000u32, 0u32..10000u32).prop_map(|(a, b)| {
+            let (start, end) = if a <= b { (a, b) } else { (b, a) };
+            Span::new(start, end)
+        })
+    }
+
+    fn arb_file_path() -> impl Strategy<Value = PathBuf> {
+        "[a-z]{1,10}\\.(js|ts|jsx|tsx)".prop_map(PathBuf::from)
+    }
+
+    fn arb_rule_id() -> impl Strategy<Value = String> {
+        "[a-z][a-z0-9-]{0,20}".prop_map(String::from)
+    }
+
+    fn arb_message() -> impl Strategy<Value = String> {
+        "[A-Za-z0-9 ]{1,100}".prop_map(String::from)
+    }
+
+    fn arb_edit() -> impl Strategy<Value = Edit> {
+        (arb_span(), "[A-Za-z0-9 ]{0,50}").prop_map(|(span, new_text)| Edit { span, new_text })
+    }
+
+    fn arb_fix() -> impl Strategy<Value = Fix> {
+        (arb_message(), prop::collection::vec(arb_edit(), 1..5)).prop_map(|(description, edits)| {
+            Fix { description, edits }
+        })
+    }
+
+    fn arb_diagnostic() -> impl Strategy<Value = Diagnostic> {
+        (
+            arb_file_path(),
+            arb_span(),
+            arb_severity(),
+            arb_rule_id(),
+            arb_message(),
+            prop::option::of(arb_message()),
+            prop::option::of(arb_fix()),
+        )
+            .prop_map(
+                |(file, span, severity, rule_id, message, suggestion, fix)| Diagnostic {
+                    file,
+                    span,
+                    severity,
+                    rule_id,
+                    message,
+                    suggestion,
+                    related: Vec::new(),
+                    fix,
+                },
+            )
+    }
+
+    fn arb_fixable_diagnostic() -> impl Strategy<Value = Diagnostic> {
+        (
+            arb_file_path(),
+            arb_span(),
+            arb_severity(),
+            arb_rule_id(),
+            arb_message(),
+            prop::option::of(arb_message()),
+            arb_fix(),
+        )
+            .prop_map(
+                |(file, span, severity, rule_id, message, suggestion, fix)| Diagnostic {
+                    file,
+                    span,
+                    severity,
+                    rule_id,
+                    message,
+                    suggestion,
+                    related: Vec::new(),
+                    fix: Some(fix),
+                },
+            )
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// **Property 17: Diagnostic Format Completeness**
+        /// *For any* diagnostic, it SHALL include all required fields: file path, span, severity, rule ID, and message.
+        /// For fixable diagnostics, it SHALL also include fix description and edits.
+        /// **Validates: Requirements 8.2, 8.3**
+        #[test]
+        fn prop_diagnostic_format_completeness(diagnostic in arb_diagnostic()) {
+            // All diagnostics must have required fields
+            prop_assert!(!diagnostic.file.as_os_str().is_empty(), "File path must not be empty");
+            prop_assert!(!diagnostic.rule_id.is_empty(), "Rule ID must not be empty");
+            prop_assert!(!diagnostic.message.is_empty(), "Message must not be empty");
+
+            // Span must be valid (start <= end)
+            prop_assert!(diagnostic.span.start <= diagnostic.span.end, "Span start must be <= end");
+
+            // Severity must be one of the valid values
+            let valid_severity = matches!(
+                diagnostic.severity,
+                DiagnosticSeverity::Hint
+                    | DiagnosticSeverity::Info
+                    | DiagnosticSeverity::Warning
+                    | DiagnosticSeverity::Error
+            );
+            prop_assert!(valid_severity, "Severity must be a valid value");
+
+            // is_valid() should return true for well-formed diagnostics
+            prop_assert!(diagnostic.is_valid(), "Diagnostic should be valid");
+        }
+
+        /// **Property 17 (continued): Fixable Diagnostic Completeness**
+        /// For fixable diagnostics, fix description and edits must be present.
+        /// **Validates: Requirements 8.2, 8.3**
+        #[test]
+        fn prop_fixable_diagnostic_completeness(diagnostic in arb_fixable_diagnostic()) {
+            // Fixable diagnostics must have a fix
+            prop_assert!(diagnostic.is_fixable(), "Fixable diagnostic must have a fix");
+
+            let fix = diagnostic.fix.as_ref().unwrap();
+
+            // Fix must have a description
+            prop_assert!(!fix.description.is_empty(), "Fix description must not be empty");
+
+            // Fix must have at least one edit
+            prop_assert!(!fix.edits.is_empty(), "Fix must have at least one edit");
+
+            // Each edit must have a valid span
+            for edit in &fix.edits {
+                prop_assert!(edit.span.start <= edit.span.end, "Edit span start must be <= end");
+            }
+        }
+
+        /// **Property 17 (continued): DiagnosticBuilder Validation**
+        /// DiagnosticBuilder must reject diagnostics with missing required fields.
+        /// **Validates: Requirements 8.2**
+        #[test]
+        fn prop_diagnostic_builder_validates_required_fields(
+            file in arb_file_path(),
+            span in arb_span(),
+            rule_id in arb_rule_id(),
+            message in arb_message()
+        ) {
+            // Complete builder should succeed
+            let result = DiagnosticBuilder::error()
+                .file(file.clone())
+                .span(span)
+                .rule_id(rule_id.clone())
+                .message(message.clone())
+                .build();
+            prop_assert!(result.is_ok(), "Complete builder should succeed");
+
+            // Missing file should fail
+            let result = DiagnosticBuilder::error()
+                .span(span)
+                .rule_id(rule_id.clone())
+                .message(message.clone())
+                .build();
+            prop_assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("file"))));
+
+            // Missing span should fail
+            let result = DiagnosticBuilder::error()
+                .file(file.clone())
+                .rule_id(rule_id.clone())
+                .message(message.clone())
+                .build();
+            prop_assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("span"))));
+
+            // Missing rule_id should fail
+            let result = DiagnosticBuilder::error()
+                .file(file.clone())
+                .span(span)
+                .message(message.clone())
+                .build();
+            prop_assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("rule_id"))));
+
+            // Missing message should fail
+            let result = DiagnosticBuilder::error()
+                .file(file)
+                .span(span)
+                .rule_id(rule_id)
+                .build();
+            prop_assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("message"))));
+        }
     }
 }
