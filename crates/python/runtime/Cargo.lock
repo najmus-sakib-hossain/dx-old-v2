@@ -811,6 +811,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "dx-py-fastapi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures",
+ "once_cell",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "dx-py-ffi"
 version = "0.1.0"
 dependencies = [
