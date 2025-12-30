@@ -200,7 +200,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 24. Initialize DCP integration (Requirements: 11.1-11.10)
         await initializeDcp(context);
 
-        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator + Driven + DCP)');
+        // 25. Initialize WWW integration (Requirements: 8.1-8.5)
+        await initializeWww(context);
+
+        console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator + Driven + DCP + WWW)');
 
     } catch (error) {
         console.error('DX Serializer: Activation failed:', error);
@@ -1094,5 +1097,37 @@ async function initializeDcp(context: vscode.ExtensionContext): Promise<void> {
         console.log('DX: DCP integration initialized');
     } catch (error) {
         console.error('DX: Failed to initialize DCP:', error);
+    }
+}
+
+/**
+ * Initialize WWW integration
+ * 
+ * Sets up:
+ * - WwwTreeDataProvider: Tree view for WWW panel
+ * - Commands for www operations
+ * - Context menu contributions
+ * 
+ * Requirements: 8.1-8.5
+ */
+async function initializeWww(context: vscode.ExtensionContext): Promise<void> {
+    try {
+        // 1. Register WWW commands
+        registerWwwCommands(context);
+
+        // 2. Register context menu contributions
+        registerWwwContextMenus(context);
+
+        // 3. Initialize TreeDataProvider and panel
+        const treeDataProvider = registerWwwPanel(context);
+
+        // Store in extension context
+        if (extensionContext) {
+            extensionContext.wwwTreeDataProvider = treeDataProvider;
+        }
+
+        console.log('DX: WWW integration initialized');
+    } catch (error) {
+        console.error('DX: Failed to initialize WWW:', error);
     }
 }

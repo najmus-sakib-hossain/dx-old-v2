@@ -1396,4 +1396,4 @@ Please study the crates www folder now please tell me is that codebase folder pr
 At this rust codebase please run rust formatter and cargo clippy auto fix - and in the crates style, forge and icons has some warnings - so please fix all of the warnings!!!
 
 
-Please study the crates check folder and tell me is it that folder production ready professional codebase or not? Give me brutal truth and in there we are using dx-tools like dx-serilizer for making list of lint rules and formatter rules 
+Please study the crates check folder and tell me is it that folder production ready professional codebase or not? Give me brutal truth and in there we are using dx-tools like dx-serilizer for making list of lint rules and formatter rules

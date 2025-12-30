@@ -208,7 +208,7 @@ This implementation plan transforms dx-www into a production-ready framework by 
   - [x] All feature_tree_shaking tests pass (14 tests)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 16. Implement VS Code extension integration
+- [x] 16. Implement VS Code extension integration
   - [x] 16.1 Add www commands to extension
     - Register dx.www.newProject command
     - Register dx.www.newComponent command
@@ -220,13 +220,13 @@ This implementation plan transforms dx-www into a production-ready framework by 
     - Add "New Route" to pages folder context menu
     - Add "New API" to api folder context menu
     - _Requirements: 8.3_
-  - [-] 16.3 Create DX-WWW panel
+  - [x] 16.3 Create DX-WWW panel
     - Show project structure tree
     - Display routes and components
     - _Requirements: 8.4_
 
-- [ ] 17. Implement additional CLI commands
-  - [ ] 17.1 Implement `dx www content` command
+- [-] 17. Implement additional CLI commands
+  - [-] 17.1 Implement `dx www content` command
     - Generate DXM content file
     - Support frontmatter template
     - _Requirements: 3.4_
