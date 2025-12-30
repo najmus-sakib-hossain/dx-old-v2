@@ -1572,14 +1572,9 @@ extern "C" fn builtin_call_function(
     arg6: f64,
     arg7: f64,
 ) -> f64 {
-    // DEBUG: Print call info
-    eprintln!("DEBUG call_function: closure_id={}, arg_count={}, arg0={}", closure_id, arg_count, arg0);
-    eprintln!("DEBUG is_bigint_method_id={}", is_bigint_method_id(closure_id));
-    
     // Check if this is a BigInt method call
     if is_bigint_method_id(closure_id) {
         let method_id = decode_bigint_method_id(closure_id);
-        eprintln!("DEBUG BigInt method call: method_id={}, this_val={}", method_id, arg0);
         // arg0 should be the BigInt value (this)
         return call_bigint_method(method_id, arg0);
     }
@@ -1917,31 +1912,24 @@ extern "C" fn builtin_set_property(object_id: f64, offset: f64, value: f64) -> f
 }
 
 extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64 {
-    eprintln!("DEBUG get_property_dynamic: object_id={}, key_hash={}", object_id, key_hash);
-    eprintln!("DEBUG is_bigint_id={}", is_bigint_id(object_id));
-    
     // Check if this is a BigInt value - BigInts have special method handling
     if is_bigint_id(object_id) {
         // BigInt methods are handled specially
         // The key_hash represents the method name
         // For toString, we return a special function ID that will be handled at call time
-        let key_hash_u64 = key_hash as u64;
-        let tostring_hash = hash_string("toString") as u64;
-        eprintln!("DEBUG key_hash_u64={}, tostring_hash={}", key_hash_u64, tostring_hash);
+        let key_hash_u32 = key_hash as u32;
         
         // For BigInt.toString(), return a special marker that indicates this is a BigInt method
         // We encode this as a special function reference
-        if key_hash_u64 == hash_string("toString") as u64 {
+        if key_hash_u32 == hash_string("toString") {
             // Return a special marker for BigInt.toString
             // This will be handled by the call mechanism
-            let marker = encode_bigint_method_id(0);
-            eprintln!("DEBUG returning BigInt method marker: {}", marker);
-            return marker; // 0 = toString
+            return encode_bigint_method_id(0); // 0 = toString
         }
-        if key_hash_u64 == hash_string("valueOf") as u64 {
+        if key_hash_u32 == hash_string("valueOf") {
             return encode_bigint_method_id(1); // 1 = valueOf
         }
-        if key_hash_u64 == hash_string("toLocaleString") as u64 {
+        if key_hash_u32 == hash_string("toLocaleString") {
             return encode_bigint_method_id(2); // 2 = toLocaleString
         }
         

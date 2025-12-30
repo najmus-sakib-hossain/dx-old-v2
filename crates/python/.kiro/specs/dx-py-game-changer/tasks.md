@@ -186,11 +186,11 @@ This implementation plan transforms DX-Py into a production-ready Python toolcha
   - Ensure all tests pass, ask the user if questions arise.
 
 - [-] 13. Implement API Coverage Tracking
-  - [-] 13.1 Create API function registry
+  - [x] 13.1 Create API function registry
     - List all CPython API functions
     - Categorize by priority (critical, important, optional)
     - _Requirements: 8.4_
-  - [ ] 13.2 Implement coverage tracking
+  - [-] 13.2 Implement coverage tracking
     - Track implemented vs missing functions
     - Record which extensions use which functions
     - _Requirements: 8.3_
