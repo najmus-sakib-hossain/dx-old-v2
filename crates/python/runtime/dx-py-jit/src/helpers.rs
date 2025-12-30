@@ -118,11 +118,11 @@ pub extern "C" fn rt_string_concat(a: PyObjectPtr, b: PyObjectPtr) -> PyObjectPt
     //
     // For now, we implement a simplified version that works with raw string data
     // encoded in the pointer value for testing purposes.
-    
+
     if a.is_null() || b.is_null() {
         return std::ptr::null_mut();
     }
-    
+
     // Placeholder implementation - in production this would use PyStr
     // For now, return null to indicate the operation needs runtime support
     std::ptr::null_mut()
@@ -141,7 +141,7 @@ pub extern "C" fn rt_string_repeat(s: PyObjectPtr, n: PyObjectPtr) -> PyObjectPt
     if s.is_null() || n.is_null() {
         return std::ptr::null_mut();
     }
-    
+
     // Placeholder implementation
     std::ptr::null_mut()
 }
@@ -164,7 +164,7 @@ pub extern "C" fn rt_string_compare(a: PyObjectPtr, b: PyObjectPtr) -> i64 {
     if b.is_null() {
         return 1;
     }
-    
+
     // Placeholder implementation
     0
 }
@@ -191,7 +191,7 @@ pub extern "C" fn rt_power(base: PyObjectPtr, exp: PyObjectPtr) -> PyObjectPtr {
     if base.is_null() || exp.is_null() {
         return std::ptr::null_mut();
     }
-    
+
     // Placeholder implementation
     std::ptr::null_mut()
 }
@@ -216,7 +216,7 @@ pub extern "C" fn rt_contains_list(container: PyObjectPtr, _item: PyObjectPtr) -
     if container.is_null() {
         return 0;
     }
-    
+
     // Placeholder implementation
     0
 }
@@ -237,7 +237,7 @@ pub extern "C" fn rt_contains_dict(container: PyObjectPtr, _key: PyObjectPtr) ->
     if container.is_null() {
         return 0;
     }
-    
+
     // Placeholder implementation
     0
 }
@@ -257,7 +257,7 @@ pub extern "C" fn rt_contains_string(haystack: PyObjectPtr, needle: PyObjectPtr)
     if haystack.is_null() || needle.is_null() {
         return 0;
     }
-    
+
     // Placeholder implementation
     0
 }
@@ -277,12 +277,12 @@ pub extern "C" fn rt_contains(container: PyObjectPtr, _item: PyObjectPtr) -> i64
     if container.is_null() {
         return 0;
     }
-    
+
     // In production, this would:
     // 1. Check the type tag of the container
     // 2. Dispatch to the appropriate specialized helper
     // 3. Or call __contains__ if it's a custom type
-    
+
     // Placeholder implementation
     0
 }
@@ -307,11 +307,11 @@ pub fn int_power(base: i64, exp: u64) -> (i64, bool) {
     if base == -1 {
         return (if exp % 2 == 0 { 1 } else { -1 }, false);
     }
-    
+
     let mut result: i64 = 1;
     let mut b = base;
     let mut e = exp;
-    
+
     while e > 0 {
         if e & 1 == 1 {
             match result.checked_mul(b) {
@@ -327,7 +327,7 @@ pub fn int_power(base: i64, exp: u64) -> (i64, bool) {
             }
         }
     }
-    
+
     (result, false)
 }
 
@@ -354,6 +354,10 @@ pub fn string_repeat_internal(s: &str, n: usize) -> String {
     s.repeat(n)
 }
 
+/// Internal: Check if a string contains a substring
+pub fn string_contains_internal(haystack: &str, needle: &str) -> bool {
+    haystack.contains(needle)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

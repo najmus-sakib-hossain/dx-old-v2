@@ -2276,6 +2276,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "dx-security"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "criterion",
+ "dx-markdown",
+ "dx-serializer",
+ "ed25519-dalek",
+ "memmap2",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.17",
+]
+
+[[package]]
 name = "dx-serializer"
 version = "0.1.0"
 dependencies = [

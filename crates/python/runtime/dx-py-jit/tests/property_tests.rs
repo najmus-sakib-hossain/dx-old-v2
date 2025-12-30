@@ -1055,18 +1055,18 @@ proptest! {
         b in "[a-zA-Z0-9 ]{0,100}"
     ) {
         use dx_py_jit::helpers::string_concat_internal;
-        
+
         // Test internal function
         let internal_result = string_concat_internal(&a, &b);
         let expected = format!("{}{}", a, b);
-        
+
         // Verify length invariant first
         prop_assert_eq!(
             internal_result.len(),
             a.len() + b.len(),
             "Length invariant violated for '{}' + '{}'", a, b
         );
-        
+
         // Verify content
         prop_assert_eq!(internal_result, expected, "Internal concat failed for '{}' + '{}'", a, b);
     }
@@ -1081,18 +1081,18 @@ proptest! {
         n in 0usize..10
     ) {
         use dx_py_jit::helpers::string_repeat_internal;
-        
+
         // Test internal function
         let internal_result = string_repeat_internal(&s, n);
         let expected = s.repeat(n);
-        
+
         // Verify length invariant first
         prop_assert_eq!(
             internal_result.len(),
             s.len() * n,
             "Length invariant violated for '{}' * {}", s, n
         );
-        
+
         // Verify content
         prop_assert_eq!(internal_result, expected, "Internal repeat failed for '{}' * {}", s, n);
     }
@@ -1108,15 +1108,15 @@ proptest! {
     ) {
         use dx_py_jit::helpers::string_compare_internal;
         use std::cmp::Ordering;
-        
+
         // Test internal function
         let internal_result = string_compare_internal(&a, &b);
         let expected = a.cmp(&b);
         prop_assert_eq!(internal_result, expected, "Internal compare failed for '{}' vs '{}'", a, b);
-        
+
         // Verify reflexivity: a == a
         prop_assert_eq!(string_compare_internal(&a, &a), Ordering::Equal);
-        
+
         // Verify antisymmetry: if a < b then b > a
         if internal_result == Ordering::Less {
             prop_assert_eq!(string_compare_internal(&b, &a), Ordering::Greater);
@@ -1132,11 +1132,11 @@ proptest! {
     #[test]
     fn prop_string_concat_empty_identity(s in "[a-zA-Z0-9]{0,100}") {
         use dx_py_jit::helpers::string_concat_internal;
-        
+
         // s + "" == s
         let result1 = string_concat_internal(&s, "");
         prop_assert_eq!(result1.as_str(), s.as_str(), "s + '' != s for '{}'", s);
-        
+
         // "" + s == s
         let result2 = string_concat_internal("", &s);
         prop_assert_eq!(result2.as_str(), s.as_str(), "'' + s != s for '{}'", s);
@@ -1149,11 +1149,11 @@ proptest! {
     #[test]
     fn prop_string_repeat_zero_one(s in "[a-zA-Z0-9]{0,50}") {
         use dx_py_jit::helpers::string_repeat_internal;
-        
+
         // s * 0 == ""
         let result0 = string_repeat_internal(&s, 0);
         prop_assert_eq!(result0.as_str(), "", "s * 0 != '' for '{}'", s);
-        
+
         // s * 1 == s
         let result1 = string_repeat_internal(&s, 1);
         prop_assert_eq!(result1.as_str(), s.as_str(), "s * 1 != s for '{}'", s);
@@ -1172,19 +1172,19 @@ proptest! {
     #[test]
     fn prop_int_power_correctness(base in -10i64..10, exp in 0u64..10) {
         use dx_py_jit::helpers::int_power;
-        
+
         let (result, overflowed) = int_power(base, exp);
-        
+
         if !overflowed {
             // Verify against standard library pow for small values
             let expected = (base as f64).powi(exp as i32) as i64;
-            
+
             // For small values, result should match exactly
             if base.abs() <= 10 && exp <= 8 {
                 prop_assert_eq!(result, expected, "int_power({}, {}) = {} but expected {}", base, exp, result, expected);
             }
         }
-        
+
         // Verify special cases
         if exp == 0 {
             prop_assert_eq!(result, 1, "{}^0 should be 1", base);
@@ -1207,7 +1207,7 @@ proptest! {
     #[test]
     fn prop_float_power_correctness(base in -10.0f64..10.0, exp in -5.0f64..5.0) {
         use dx_py_jit::helpers::float_power;
-        
+
         // Skip cases that would produce NaN or infinity
         if base == 0.0 && exp < 0.0 {
             return Ok(());
@@ -1215,10 +1215,10 @@ proptest! {
         if base < 0.0 && exp.fract() != 0.0 {
             return Ok(());
         }
-        
+
         let result = float_power(base, exp);
         let expected = base.powf(exp);
-        
+
         // Results should match (allowing for floating point precision)
         if result.is_finite() && expected.is_finite() {
             let diff = (result - expected).abs();
@@ -1234,19 +1234,19 @@ proptest! {
     #[test]
     fn prop_power_edge_cases(base in -100i64..100) {
         use dx_py_jit::helpers::int_power;
-        
+
         // 0^0 = 1 (mathematical convention)
         let (result, _) = int_power(0, 0);
         prop_assert_eq!(result, 1, "0^0 should be 1");
-        
+
         // base^0 = 1 for any base
         let (result, _) = int_power(base, 0);
         prop_assert_eq!(result, 1, "{}^0 should be 1", base);
-        
+
         // (-1)^even = 1, (-1)^odd = -1
         let (result_even, _) = int_power(-1, 2);
         prop_assert_eq!(result_even, 1, "(-1)^2 should be 1");
-        
+
         let (result_odd, _) = int_power(-1, 3);
         prop_assert_eq!(result_odd, -1, "(-1)^3 should be -1");
     }
@@ -1256,13 +1256,106 @@ proptest! {
     /// **Feature: dx-py-production-ready, Property 2: Power Operation Correctness**
     /// **Validates: Requirements 2.4**
     #[test]
-    fn prop_power_overflow_detection(base in 2i64..10, exp in 60u64..70) {
+    fn prop_power_overflow_detection(base in 2i64..10, exp in 63u64..70) {
         use dx_py_jit::helpers::int_power;
-        
+
         let (_, overflowed) = int_power(base, exp);
-        
-        // For base >= 2 and exp >= 60, should overflow
+
+        // For base >= 2 and exp >= 63, should overflow
         prop_assert!(overflowed, "{}^{} should overflow", base, exp);
+    }
+
+    // =============================================================================
+    // Property 3: Membership Test Correctness
+    // **Feature: dx-py-production-ready, Property 3: Membership Test Correctness**
+    // Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
+    // =============================================================================
+
+    /// Property 3: String Membership Test Correctness
+    /// For any haystack and needle, string contains returns correct result
+    /// **Feature: dx-py-production-ready, Property 3: Membership Test Correctness**
+    /// **Validates: Requirements 3.3, 3.5**
+    #[test]
+    fn prop_string_contains_correctness(
+        haystack in "[a-zA-Z0-9]{0,50}",
+        needle in "[a-zA-Z0-9]{0,10}"
+    ) {
+        use dx_py_jit::helpers::string_contains_internal;
+
+        let result = string_contains_internal(&haystack, &needle);
+        let expected = haystack.contains(&needle);
+
+        prop_assert_eq!(result, expected, "'{}' in '{}' should be {}", needle, haystack, expected);
+    }
+
+    /// Property 3: Empty String Membership
+    /// Empty string is always contained in any string
+    /// **Feature: dx-py-production-ready, Property 3: Membership Test Correctness**
+    /// **Validates: Requirements 3.3, 3.5**
+    #[test]
+    fn prop_empty_string_membership(s in "[a-zA-Z0-9]{0,50}") {
+        use dx_py_jit::helpers::string_contains_internal;
+
+        // Empty string is always contained
+        prop_assert!(string_contains_internal(&s, ""), "'' should be in '{}'", s);
+
+        // String contains itself
+        prop_assert!(string_contains_internal(&s, &s), "'{}' should be in itself", s);
+    }
+
+    /// Property 3: Substring Membership
+    /// If a string is a substring, it should be found
+    /// **Feature: dx-py-production-ready, Property 3: Membership Test Correctness**
+    /// **Validates: Requirements 3.3, 3.5**
+    #[test]
+    fn prop_substring_membership(
+        prefix in "[a-zA-Z]{0,10}",
+        middle in "[a-zA-Z]{1,10}",
+        suffix in "[a-zA-Z]{0,10}"
+    ) {
+        use dx_py_jit::helpers::string_contains_internal;
+
+        let haystack = format!("{}{}{}", prefix, middle, suffix);
+
+        // Middle should be found in the combined string
+        prop_assert!(
+            string_contains_internal(&haystack, &middle),
+            "'{}' should be in '{}'", middle, haystack
+        );
+
+        // Prefix should be found
+        if !prefix.is_empty() {
+            prop_assert!(
+                string_contains_internal(&haystack, &prefix),
+                "'{}' should be in '{}'", prefix, haystack
+            );
+        }
+
+        // Suffix should be found
+        if !suffix.is_empty() {
+            prop_assert!(
+                string_contains_internal(&haystack, &suffix),
+                "'{}' should be in '{}'", suffix, haystack
+            );
+        }
+    }
+
+    /// Property 3: Non-Membership Correctness
+    /// If a string is not a substring, it should not be found
+    /// **Feature: dx-py-production-ready, Property 3: Membership Test Correctness**
+    /// **Validates: Requirements 3.3, 3.6**
+    #[test]
+    fn prop_non_membership_correctness(
+        haystack in "[a-z]{5,20}",
+        needle in "[A-Z]{3,10}"
+    ) {
+        use dx_py_jit::helpers::string_contains_internal;
+
+        // Uppercase needle should not be in lowercase haystack
+        let result = string_contains_internal(&haystack, &needle);
+        let expected = haystack.contains(&needle);
+
+        prop_assert_eq!(result, expected, "'{}' in '{}' should be {}", needle, haystack, expected);
     }
 }
 

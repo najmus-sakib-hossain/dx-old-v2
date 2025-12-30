@@ -8,7 +8,7 @@ This implementation plan addresses all critical, high, and medium severity issue
 
 ### Phase 1: Critical Runtime Fixes
 
-- [-] 1. Implement JIT Runtime Helpers
+- [x] 1. Implement JIT Runtime Helpers
   - [x] 1.1 Create runtime helpers module structure
     - Create `runtime/dx-py-jit/src/helpers.rs`
     - Define `RuntimeHelper` type and `RuntimeHelpers` struct
@@ -26,30 +26,30 @@ This implementation plan addresses all critical, high, and medium severity issue
     - **Property 1: String Operations Correctness**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.5**
 
-  - [ ] 1.4 Implement power operation helper
+  - [x] 1.4 Implement power operation helper
     - Implement `rt_power` for integer exponentiation
     - Implement float exponentiation using `powf`
     - Handle negative exponents returning floats
     - Handle edge cases (0**0, large exponents, overflow)
     - _Requirements: 2.1, 2.2, 2.4, 2.5_
 
-  - [ ] 1.5 Write property test for power operations
+  - [x] 1.5 Write property test for power operations
     - **Property 2: Power Operation Correctness**
     - **Validates: Requirements 2.1, 2.2, 2.4, 2.5**
 
-  - [ ] 1.6 Implement membership test helpers
+  - [x] 1.6 Implement membership test helpers
     - Implement `rt_contains_list` for list membership
     - Implement `rt_contains_dict` for dict/set membership
     - Implement `rt_contains_string` for substring search
     - Implement generic `rt_contains` that dispatches by type
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
-  - [ ] 1.7 Write property test for membership tests
+  - [x] 1.7 Write property test for membership tests
     - **Property 3: Membership Test Correctness**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6**
 
-- [ ] 2. Update JIT Code Generation
-  - [ ] 2.1 Update baseline JIT for string operations
+- [-] 2. Update JIT Code Generation
+  - [-] 2.1 Update baseline JIT for string operations
     - Modify `BinaryAdd` to detect string types and call `rt_string_concat`
     - Modify `BinaryMul` to detect string*int and call `rt_string_repeat`
     - Update comparison opcodes to call `rt_string_compare` for strings

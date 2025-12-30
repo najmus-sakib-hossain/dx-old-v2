@@ -22,6 +22,7 @@ members = [
     "crates/i18n",
     "crates/serializer",
     "crates/markdown",
+    "crates/security",
 
     # =========================================================================
     # DX CLI (main entry points)
@@ -195,6 +196,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 anyhow = "1.0"
+blake3 = "1.5"
+memmap2 = "0.9"
 
 # Internal Workspace Crates
 # =========================================================================
@@ -218,6 +221,7 @@ dx-www-error = { path = "crates/www/error" }
 dx-i18n = { path = "crates/i18n" }
 dx-serializer = { path = "crates/serializer" }
 dx-markdown = { path = "crates/markdown" }
+dx-security = { path = "crates/security" }
 dx-check = { path = "crates/check" }
 
 # =========================================================================

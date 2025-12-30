@@ -6,8 +6,8 @@ This plan implements the dx-security crate following a bottom-up approach: core 
 
 ## Tasks
 
-- [ ] 1. Set up project structure and core types
-  - [ ] 1.1 Create crate structure with modules: score, index, scanner, mapper, rules, diff, graph, signer, stream, pool
+- [-] 1. Set up project structure and core types
+  - [-] 1.1 Create crate structure with modules: score, index, scanner, mapper, rules, diff, graph, signer, stream, pool
     - Define module hierarchy in lib.rs
     - Create placeholder files for each module
     - _Requirements: All_
