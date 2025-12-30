@@ -170,40 +170,42 @@ This implementation plan transforms dx-www into a production-ready framework by 
     - Show enabled features
     - _Requirements: 10.3_
 
-- [ ] 13. Implement feature flag system
-  - [ ] 13.1 Add feature flag parsing to configuration
+- [x] 13. Implement feature flag system
+  - [x] 13.1 Add feature flag parsing to configuration
     - Parse features from dx.config
     - Validate feature names
     - _Requirements: 10.1_
-  - [ ] 13.2 Implement feature tree-shaking in compiler
+  - [x] 13.2 Implement feature tree-shaking in compiler
     - Track feature usage during compilation
     - Exclude disabled feature code from output
     - _Requirements: 10.2_
-  - [ ] 13.3 Write property test for feature tree-shaking
+  - [x] 13.3 Write property test for feature tree-shaking
     - **Property 12: Feature Flag Tree-Shaking**
     - **Validates: Requirements 10.2**
-  - [ ] 13.4 Implement feature dependency validation
+  - [x] 13.4 Implement feature dependency validation
     - Define feature dependency graph
     - Warn on missing dependencies
     - _Requirements: 10.5_
-  - [ ] 13.5 Write property test for feature dependencies
+  - [x] 13.5 Write property test for feature dependencies
     - **Property 13: Feature Dependency Validation**
     - **Validates: Requirements 10.5**
 
-- [ ] 14. Implement environment configuration
-  - [ ] 14.1 Add environment override support
+- [x] 14. Implement environment configuration
+  - [x] 14.1 Add environment override support
     - Parse env section in dx.config
     - Implement config merging logic
     - _Requirements: 9.3_
-  - [ ] 14.2 Implement workspace configuration inheritance
+  - [x] 14.2 Implement workspace configuration inheritance
     - Find workspace-level dx.config
     - Merge with project config
     - _Requirements: 9.4_
-  - [ ] 14.3 Write property test for environment overrides
+  - [x] 14.3 Write property test for environment overrides
     - **Property 14: Environment Override Application**
     - **Validates: Requirements 9.3**
 
 - [ ] 15. Checkpoint - Ensure CLI commands work
+  - [x] All www_config tests pass (26 tests)
+  - [x] All feature_tree_shaking tests pass (14 tests)
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Implement VS Code extension integration
