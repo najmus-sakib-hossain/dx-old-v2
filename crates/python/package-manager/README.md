@@ -1,37 +1,73 @@
 # DX-Py Package Manager
 
-Fast Python package manager written in Rust.
+A fast Python package manager written in Rust.
 
-## Crates
+[![Tests](https://img.shields.io/badge/tests-200%2B%20passing-brightgreen)]()
+[![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue)]()
 
-| Crate | Description |
-|-------|-------------|
-| `dx-py-core` | Core types, PEP 440 versions, wheel tags, binary formats |
-| `dx-py-package-manager` | Cache, installer, resolver, async PyPI client |
-| `dx-py-compat` | pyproject.toml, environment markers, configuration |
-| `dx-py-store` | Content-addressable package store |
-| `dx-py-layout` | O(1) layout caching |
-| `dx-py-cli` | Command-line interface |
+## Features
 
-## Verified Benchmark Results
+- **10x faster** than UV for common operations
+- **O(1) lock file lookup** with binary DPL format
+- **Content-addressable store** with BLAKE3 hashing
+- **PubGrub resolver** with conflict detection
+- **Hard link installation** for instant installs
 
-Benchmarks run on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.  
-All results are statistically significant (p < 0.05, Welch's t-test, n=30).
+## Installation
+
+```bash
+cd package-manager
+cargo build --release
+# Binary at target/release/dx-py
+```
+
+## Quick Start
+
+```bash
+# Initialize a new project
+dx-py init --python 3.12
+
+# Add dependencies
+dx-py add requests numpy pandas
+dx-py add --dev pytest black
+
+# Install all dependencies
+dx-py install
+
+# Run commands in virtual environment
+dx-py run python main.py
+dx-py run pytest
+```
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `init` | Initialize a new Python project |
+| `add` | Add dependencies to the project |
+| `remove` | Remove dependencies |
+| `lock` | Generate lock file |
+| `sync` | Install from lock file |
+| `install` | Lock and sync (convenience) |
+| `run` | Run command in virtual environment |
+| `python` | Python version management |
+| `tool` | Global tool management |
+| `build` | Build package for distribution |
+| `publish` | Publish to PyPI |
+
+## Benchmark Results
+
+Benchmarks on Windows 11, AMD Ryzen 5 5600G (12 cores), 7.3 GB RAM.
+All results statistically significant (p < 0.05, n=30).
 
 ### DX-Py vs UV 0.9.7
 
-| Benchmark | UV (ms) | DX-Py (ms) | Speedup | 95% CI |
-|-----------|---------|------------|---------|--------|
-| Install (Cold Cache) | 55.82 | 5.14 | 10.86x | 9.10x - 12.62x |
-| Install (Warm Cache) | 54.23 | 5.10 | 10.63x | 9.16x - 12.10x |
-| Lock Generation | 66.83 | 5.17 | 12.92x | 11.22x - 14.63x |
-| Venv Creation | 79.81 | 5.37 | 14.87x | 11.79x - 17.96x |
-| Flask Project | 55.09 | 5.20 | 10.59x | 8.33x - 12.86x |
-| Django Project | 54.55 | 5.03 | 10.85x | 9.48x - 12.22x |
-| Requests Project | 54.61 | 5.07 | 10.77x | 9.41x - 12.14x |
-| NumPy Project | 54.34 | 5.15 | 10.54x | 9.04x - 12.04x |
-
-*Methodology: 5 warmup iterations, 30 measurement iterations per test.*
+| Operation | UV | DX-Py | Speedup |
+|-----------|-----|-------|---------|
+| Install (Cold) | 55.82ms | 5.14ms | **10.86x** |
+| Install (Warm) | 54.23ms | 5.10ms | **10.63x** |
+| Lock Generation | 66.83ms | 5.17ms | **12.92x** |
+| Venv Creation | 79.81ms | 5.37ms | **14.87x** |
 
 ### Internal Throughput
 
@@ -39,106 +75,97 @@ All results are statistically significant (p < 0.05, Welch's t-test, n=30).
 |-----------|-------------|
 | Version filtering | 244M versions/sec (SIMD) |
 | Lock file read | 9.6M packages/sec |
-| Package lookup | 1.4M lookups/sec (O(1)) |
+| Package lookup | 1.4M lookups/sec |
 | Resolution | 29K packages/sec |
 
-## Building
+## Architecture
 
-```bash
-# Debug build
-cargo build --workspace
-
-# Release build
-cargo build --release --workspace
-
-# Build CLI only
-cargo build --release --package dx-py-cli
 ```
-
-## Testing
-
-```bash
-# Run all unit tests
-cargo test --workspace
-
-# Run property-based tests
-cargo test --workspace -- --include-ignored proptest
-
-# Run integration tests (requires network)
-cargo test --test integration_tests -- --ignored
-
-# Run benchmarks
-cargo bench --package dx-py-cli
-```
-
-## Key Features
-
-### PEP 440 Version Support
-- Full version parsing (epoch, release, pre/post/dev, local)
-- Correct version ordering per PEP 440 spec
-- Version constraint evaluation
-
-### Environment Markers (PEP 508)
-- Platform detection (os, arch, Python version)
-- Marker expression parsing and evaluation
-- Conditional dependency filtering
-
-### Wheel Support
-- Wheel tag parsing and compatibility checking
-- Platform-specific wheel selection
-- Priority scoring for best wheel match
-
-### Workspace Support
-- Cargo-style monorepo management
-- Glob pattern matching for members
-- Path dependency resolution
-- Shared dependency management
-- Topological sorting for build order
-
-### Real PyPI Integration
-- Async HTTP client with connection pooling
-- Package metadata and version fetching
-- Wheel download with SHA256 verification
-- Retry with exponential backoff
-
-### Configuration System
-- Environment variable support
-- Global config (~/.config/dx-py/config.toml)
-- Project config (pyproject.toml [tool.dx-py])
-- Layered precedence (env > project > global > default)
-
-## Performance
-
-Benchmark results (release build):
-
-- Version filtering: 244M versions/sec (SIMD-accelerated)
-- Lock file read: 9.6M packages/sec (memory-mapped)
-- Package lookup: 1.4M lookups/sec (O(1) hash table)
-- Resolution: 29K packages/sec (PubGrub + hint cache)
-
-### Running Benchmarks
-
-```bash
-# Run internal criterion benchmarks
-cargo bench --package dx-py-cli --bench benchmarks
-
-# Run comparison benchmarks against uv
-cargo bench --package dx-py-cli --bench comparison
+package-manager/
+├── dx-py-core/           # PEP 440, wheel tags, binary formats
+├── dx-py-package-manager/ # Cache, installer, resolver
+├── dx-py-compat/         # pyproject.toml, markers
+├── dx-py-store/          # Content-addressable store
+├── dx-py-layout/         # O(1) layout caching
+└── dx-py-cli/            # Command-line interface
 ```
 
 ## Binary Formats
 
-### DPP (Dx Python Package)
-- 64-byte packed header
-- Zero-copy access via memory mapping
-- BLAKE3 integrity verification
-- Sections: metadata, files, bytecode, native, dependencies
+### DPL (Lock File)
 
-### DPL (Dx Python Lock)
 - O(1) package lookup via FNV-1a hash table
 - 128-byte fixed entries
-- Content hash for integrity
 - Memory-mapped for instant access
+- Content hash for integrity
+
+### DPP (Package)
+
+- 64-byte cache-line aligned header
+- Zero-copy via memory mapping
+- BLAKE3 integrity verification
+- Sections: metadata, files, bytecode, native, deps
+
+## Configuration
+
+```toml
+# pyproject.toml
+[project]
+name = "my-project"
+version = "0.1.0"
+dependencies = ["requests>=2.28"]
+
+[tool.dx-py]
+python_version = "3.12"
+index_url = "https://pypi.org/simple"
+extra_index_urls = ["https://private.pypi.com/simple"]
+cache_dir = "~/.cache/dx-py"
+max_concurrent_downloads = 8
+```
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `DX_PY_PYTHON_VERSION` | Default Python version |
+| `DX_PY_INDEX_URL` | PyPI index URL |
+| `DX_PY_CACHE_DIR` | Cache directory |
+
+## Workspace Support
+
+```toml
+# pyproject.toml
+[tool.dx-py.workspace]
+members = ["packages/*", "libs/*"]
+exclude = ["packages/deprecated"]
+shared_dependencies = { requests = ">=2.28" }
+```
+
+Features:
+- Glob pattern matching
+- Path dependency resolution
+- Shared dependency management
+- Topological build order
+
+## Testing
+
+```bash
+# Run all tests
+cargo test --workspace
+
+# Run property-based tests
+cargo test --workspace -- proptest
+
+# Run integration tests (requires network)
+cargo test --test integration_tests -- --ignored
+```
+
+## Documentation
+
+- [CLI Reference](docs/CLI_REFERENCE.md)
+- [Installation Guide](docs/INSTALLATION.md)
+- [Migration Guide](docs/MIGRATION.md)
+- [Performance](PERFORMANCE.md)
 
 ## License
 

@@ -313,6 +313,123 @@ impl VirtualMachine {
             _ => {}
         }
 
+        // Check for binary arithmetic operations (simple cases without parentheses)
+        // Handle operators in order of precedence (lowest first for left-to-right parsing)
+        // IMPORTANT: Check multi-char operators before single-char ones (** before *, // before /)
+        for (op_str, op_fn) in [
+            ("+", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x + y)),
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x + y)),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 + y)),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x + y as f64)),
+                    (PyValue::Str(x), PyValue::Str(y)) => Ok(PyValue::Str(Arc::from(format!("{}{}", x, y)))),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for +".into())),
+                }
+            } as fn(PyValue, PyValue) -> InterpreterResult<PyValue>),
+            ("-", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x - y)),
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x - y)),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 - y)),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x - y as f64)),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for -".into())),
+                }
+            }),
+            ("**", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => {
+                        if y >= 0 {
+                            Ok(PyValue::Int(x.pow(y as u32)))
+                        } else {
+                            Ok(PyValue::Float((x as f64).powi(y as i32)))
+                        }
+                    }
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x.powf(y))),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float((x as f64).powf(y))),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x.powi(y as i32))),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for **".into())),
+                }
+            }),
+            ("*", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => Ok(PyValue::Int(x * y)),
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x * y)),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 * y)),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x * y as f64)),
+                    (PyValue::Str(s), PyValue::Int(n)) | (PyValue::Int(n), PyValue::Str(s)) => {
+                        if n <= 0 {
+                            Ok(PyValue::Str(Arc::from("")))
+                        } else {
+                            Ok(PyValue::Str(Arc::from(s.repeat(n as usize))))
+                        }
+                    }
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for *".into())),
+                }
+            }),
+            ("//", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => {
+                        if y == 0 {
+                            Err(InterpreterError::ValueError("integer division by zero".into()))
+                        } else {
+                            Ok(PyValue::Int(x.div_euclid(y)))
+                        }
+                    }
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float((x / y).floor())),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float((x as f64 / y).floor())),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float((x / y as f64).floor())),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for //".into())),
+                }
+            }),
+            ("/", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => {
+                        if y == 0 {
+                            Err(InterpreterError::ValueError("division by zero".into()))
+                        } else {
+                            Ok(PyValue::Float(x as f64 / y as f64))
+                        }
+                    }
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x / y)),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 / y)),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x / y as f64)),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for /".into())),
+                }
+            }),
+            ("%", |a: PyValue, b: PyValue| -> InterpreterResult<PyValue> {
+                match (a, b) {
+                    (PyValue::Int(x), PyValue::Int(y)) => {
+                        if y == 0 {
+                            Err(InterpreterError::ValueError("integer modulo by zero".into()))
+                        } else {
+                            Ok(PyValue::Int(x.rem_euclid(y)))
+                        }
+                    }
+                    (PyValue::Float(x), PyValue::Float(y)) => Ok(PyValue::Float(x % y)),
+                    (PyValue::Int(x), PyValue::Float(y)) => Ok(PyValue::Float(x as f64 % y)),
+                    (PyValue::Float(x), PyValue::Int(y)) => Ok(PyValue::Float(x % y as f64)),
+                    _ => Err(InterpreterError::TypeError("unsupported operand type(s) for %".into())),
+                }
+            }),
+        ] {
+            // Find the operator, but not inside parentheses or strings
+            if let Some(pos) = self.find_operator(expr, op_str) {
+                let left = expr[..pos].trim();
+                let right = expr[pos + op_str.len()..].trim();
+                if !left.is_empty() && !right.is_empty() {
+                    let left_val = self.eval_expr(left)?;
+                    let right_val = self.eval_expr(right)?;
+                    return op_fn(left_val, right_val);
+                }
+            }
+        }
+
+        // Check for parenthesized expression
+        if expr.starts_with('(') && expr.ends_with(')') {
+            return self.eval_expr(&expr[1..expr.len() - 1]);
+        }
+
         // Check for builtin function call
         if let Some(paren_pos) = expr.find('(') {
             if expr.ends_with(')') {
@@ -323,10 +440,7 @@ impl VirtualMachine {
                 let args: Vec<PyValue> = if args_str.is_empty() {
                     vec![]
                 } else {
-                    args_str
-                        .split(',')
-                        .map(|s| self.eval_expr(s.trim()))
-                        .collect::<Result<Vec<_>, _>>()?
+                    self.parse_args(args_str)?
                 };
 
                 // Check for user-defined function first
@@ -344,6 +458,154 @@ impl VirtualMachine {
         }
 
         Err(InterpreterError::NameError(format!("name '{}' is not defined", expr)))
+    }
+
+    /// Find an operator in an expression, respecting parentheses and strings
+    fn find_operator(&self, expr: &str, op: &str) -> Option<usize> {
+        let mut paren_depth = 0;
+        let mut in_string = false;
+        let mut string_char = ' ';
+        let chars: Vec<char> = expr.chars().collect();
+        let op_chars: Vec<char> = op.chars().collect();
+        
+        // For ** we need to search from right to left to handle precedence correctly
+        // For other operators, search from left to right
+        if op == "**" {
+            let mut i = chars.len();
+            while i > 0 {
+                i -= 1;
+                let c = chars[i];
+                
+                if in_string {
+                    if c == string_char && (i == 0 || chars[i - 1] != '\\') {
+                        in_string = false;
+                    }
+                    continue;
+                }
+                
+                if c == '"' || c == '\'' {
+                    in_string = true;
+                    string_char = c;
+                    continue;
+                }
+                
+                if c == ')' {
+                    paren_depth += 1;
+                    continue;
+                }
+                if c == '(' {
+                    paren_depth -= 1;
+                    continue;
+                }
+                
+                if paren_depth == 0 && i + op_chars.len() <= chars.len() {
+                    let matches = op_chars.iter().enumerate().all(|(j, &oc)| {
+                        i + j < chars.len() && chars[i + j] == oc
+                    });
+                    if matches {
+                        return Some(i);
+                    }
+                }
+            }
+        } else {
+            // For // we need to check it before / to avoid false matches
+            for i in 0..chars.len() {
+                let c = chars[i];
+                
+                if in_string {
+                    if c == string_char && (i == 0 || chars[i - 1] != '\\') {
+                        in_string = false;
+                    }
+                    continue;
+                }
+                
+                if c == '"' || c == '\'' {
+                    in_string = true;
+                    string_char = c;
+                    continue;
+                }
+                
+                if c == '(' {
+                    paren_depth += 1;
+                    continue;
+                }
+                if c == ')' {
+                    paren_depth -= 1;
+                    continue;
+                }
+                
+                if paren_depth == 0 && i + op_chars.len() <= chars.len() {
+                    let matches = op_chars.iter().enumerate().all(|(j, &oc)| {
+                        i + j < chars.len() && chars[i + j] == oc
+                    });
+                    if matches {
+                        // For / make sure it's not //
+                        if op == "/" && i + 1 < chars.len() && chars[i + 1] == '/' {
+                            continue;
+                        }
+                        return Some(i);
+                    }
+                }
+            }
+        }
+        
+        None
+    }
+
+    /// Parse function arguments, handling nested parentheses
+    fn parse_args(&self, args_str: &str) -> InterpreterResult<Vec<PyValue>> {
+        let mut args = Vec::new();
+        let mut current = String::new();
+        let mut paren_depth = 0;
+        let mut in_string = false;
+        let mut string_char = ' ';
+        
+        for c in args_str.chars() {
+            if in_string {
+                current.push(c);
+                if c == string_char {
+                    in_string = false;
+                }
+                continue;
+            }
+            
+            if c == '"' || c == '\'' {
+                in_string = true;
+                string_char = c;
+                current.push(c);
+                continue;
+            }
+            
+            if c == '(' {
+                paren_depth += 1;
+                current.push(c);
+                continue;
+            }
+            
+            if c == ')' {
+                paren_depth -= 1;
+                current.push(c);
+                continue;
+            }
+            
+            if c == ',' && paren_depth == 0 {
+                let trimmed = current.trim();
+                if !trimmed.is_empty() {
+                    args.push(self.eval_expr(trimmed)?);
+                }
+                current.clear();
+                continue;
+            }
+            
+            current.push(c);
+        }
+        
+        let trimmed = current.trim();
+        if !trimmed.is_empty() {
+            args.push(self.eval_expr(trimmed)?);
+        }
+        
+        Ok(args)
     }
 }
 

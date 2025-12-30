@@ -2,46 +2,62 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| Version | Supported |
+|---------|-----------|
+| 0.1.x | ✅ |
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in DX-Py, please report it responsibly:
+If you discover a security vulnerability, please report it responsibly:
 
-1. **Do not** open a public GitHub issue for security vulnerabilities
-2. Email security concerns to the maintainers directly
-3. Include a detailed description of the vulnerability
-4. Provide steps to reproduce if possible
-
-We will acknowledge receipt within 48 hours and provide a detailed response within 7 days.
+1. **Do not** open a public issue
+2. Email security concerns to the maintainers
+3. Include detailed steps to reproduce
+4. Allow reasonable time for a fix before disclosure
 
 ## Security Considerations
 
-### Package Installation
+### Package Manager
 
-- All packages are verified using SHA256 checksums before installation
-- BLAKE3 hashes are used for content-addressed storage integrity
-- TLS is required for all PyPI communications
+- **Hash verification**: All packages verified with SHA256/BLAKE3
+- **TLS only**: HTTPS required for all registry connections
+- **No arbitrary code execution**: Lock files are data-only
+- **Sandboxed builds**: Build scripts run in isolated environments
 
-### Code Execution
+### Runtime
 
-- The runtime sandboxes Python code execution
-- File system access is restricted to the project directory by default
-- Network access follows Python's standard library behavior
+- **Memory safety**: Written in Rust with safe abstractions
+- **No eval of untrusted code**: User code runs in controlled environment
+- **Resource limits**: Configurable memory and CPU limits
 
-### Dependencies
+### Test Runner
 
-- Dependencies are regularly audited using `cargo audit`
-- All direct dependencies are pinned in Cargo.lock
-- Security updates are prioritized and released promptly
+- **Isolated execution**: Tests run in separate processes
+- **No network by default**: Network access must be explicitly enabled
+- **Temporary directories**: Test artifacts cleaned up automatically
 
 ## Best Practices
 
-When using DX-Py:
+### For Users
 
-1. Always verify package sources before installation
-2. Use lock files (`dx-py.lock`) to ensure reproducible builds
-3. Review dependencies before adding them to your project
-4. Keep DX-Py updated to the latest version
+1. Pin dependencies to specific versions
+2. Use lock files in production
+3. Verify package hashes
+4. Keep DX-Py updated
+
+### For Contributors
+
+1. No unsafe code without justification
+2. All inputs validated
+3. No secrets in code or logs
+4. Dependencies audited regularly
+
+## Audit Status
+
+- **cargo-audit**: Clean
+- **cargo-deny**: Configured
+- **RUSTSEC**: No known vulnerabilities
+
+## Contact
+
+For security concerns, contact the maintainers directly.

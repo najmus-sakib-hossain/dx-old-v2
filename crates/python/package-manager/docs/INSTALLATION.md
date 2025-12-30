@@ -1,267 +1,155 @@
-# DX-Py Installation Guide
+# Installation Guide
 
-This guide covers installing DX-Py on Windows, macOS, and Linux.
+## From Source
 
-## Quick Install
+### Prerequisites
 
-### Using Pre-built Binaries (Recommended)
+- Rust 1.70 or later
+- Git
 
-Download the latest release for your platform:
-
-```bash
-# Linux/macOS
-curl -LsSf https://github.com/dx-py/dx-py/releases/latest/download/dx-py-$(uname -s)-$(uname -m).tar.gz | tar xzf - -C ~/.local/bin
-
-# Windows (PowerShell)
-irm https://github.com/dx-py/dx-py/releases/latest/download/dx-py-windows-x64.zip -OutFile dx-py.zip
-Expand-Archive dx-py.zip -DestinationPath $env:LOCALAPPDATA\dx-py
-$env:PATH += ";$env:LOCALAPPDATA\dx-py"
-```
-
-### Using Cargo (From Source)
-
-If you have Rust installed:
+### Build Steps
 
 ```bash
-cargo install dx-py-cli
+# Clone repository
+git clone https://github.com/example/dx-py
+cd dx-py/package-manager
+
+# Build release binary
+cargo build --release
+
+# Binary location
+ls target/release/dx-py
 ```
 
-Or build from source:
+### Install to PATH
+
+**Linux/macOS:**
 
 ```bash
-git clone https://github.com/dx-py/dx-py.git
-cd dx-py/crates/package-manager
-cargo build --release --package dx-py-cli
+sudo cp target/release/dx-py /usr/local/bin/
 ```
 
-The binary will be at `target/release/dx-py` (or `dx-py.exe` on Windows).
-
-## Platform-Specific Instructions
-
-### Windows
-
-1. Download `dx-py-windows-x64.zip` from releases
-2. Extract to a directory (e.g., `C:\Program Files\dx-py`)
-3. Add to PATH:
-   - Open System Properties → Advanced → Environment Variables
-   - Add `C:\Program Files\dx-py` to your PATH
-
-Or using PowerShell:
+**Windows:**
 
 ```powershell
-# Add to user PATH
-$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-[Environment]::SetEnvironmentVariable("PATH", "$userPath;C:\Program Files\dx-py", "User")
-```
-
-### macOS
-
-Using Homebrew (coming soon):
-
-```bash
-brew install dx-py
-```
-
-Manual installation:
-
-```bash
-# Download and extract
-curl -LsSf https://github.com/dx-py/dx-py/releases/latest/download/dx-py-darwin-arm64.tar.gz | tar xzf -
-
-# Move to /usr/local/bin
-sudo mv dx-py /usr/local/bin/
-
-# Verify installation
-dx-py --version
-```
-
-### Linux
-
-Using the install script:
-
-```bash
-curl -LsSf https://dx-py.dev/install.sh | sh
-```
-
-Manual installation:
-
-```bash
-# Download for your architecture
-# x86_64
-curl -LsSf https://github.com/dx-py/dx-py/releases/latest/download/dx-py-linux-x64.tar.gz | tar xzf -
-
-# ARM64
-curl -LsSf https://github.com/dx-py/dx-py/releases/latest/download/dx-py-linux-arm64.tar.gz | tar xzf -
-
-# Move to ~/.local/bin (or /usr/local/bin)
-mkdir -p ~/.local/bin
-mv dx-py ~/.local/bin/
-
-# Add to PATH (add to ~/.bashrc or ~/.zshrc)
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-## Verifying Installation
-
-```bash
-# Check version
-dx-py --version
-
-# Check help
-dx-py --help
-
-# Test with a simple command
-dx-py pip --version
+Copy-Item target\release\dx-py.exe C:\Users\$env:USERNAME\.local\bin\
 ```
 
 ## Shell Completions
 
-Generate shell completions for your shell:
+### Bash
 
 ```bash
-# Bash
-dx-py completions bash > ~/.local/share/bash-completion/completions/dx-py
+dx-py completions bash > ~/.bash_completion.d/dx-py
+source ~/.bash_completion.d/dx-py
+```
 
-# Zsh
+### Zsh
+
+```bash
 dx-py completions zsh > ~/.zfunc/_dx-py
+# Add to .zshrc: fpath=(~/.zfunc $fpath)
+```
 
-# Fish
+### Fish
+
+```bash
 dx-py completions fish > ~/.config/fish/completions/dx-py.fish
+```
 
-# PowerShell
+### PowerShell
+
+```powershell
 dx-py completions powershell > $PROFILE.CurrentUserAllHosts
 ```
 
 ## Configuration
-
-DX-Py uses a layered configuration system:
-
-1. **Environment variables** (highest priority)
-2. **Project config** (`pyproject.toml [tool.dx-py]`)
-3. **Global config** (`~/.config/dx-py/config.toml`)
-4. **Defaults** (lowest priority)
 
 ### Global Configuration
 
 Create `~/.config/dx-py/config.toml`:
 
 ```toml
-[index]
-# Primary package index
-url = "https://pypi.org/simple/"
-
-# Additional indexes
-extra-urls = [
-    "https://download.pytorch.org/whl/cpu",
-]
-
-[cache]
-# Cache directory (default: ~/.cache/dx-py)
-dir = "~/.cache/dx-py"
-
-# Maximum cache size in GB
-max-size = 10
-
-[python]
-# Default Python version for new projects
-default-version = "3.12"
-
-# Where to install Python versions
-install-dir = "~/.local/share/dx-py/python"
+[tool.dx-py]
+python_version = "3.12"
+index_url = "https://pypi.org/simple"
+cache_dir = "~/.cache/dx-py"
 ```
 
 ### Project Configuration
 
-Add to your `pyproject.toml`:
+Add to `pyproject.toml`:
 
 ```toml
 [tool.dx-py]
-# Python version for this project
-python-version = "3.11"
-
-# Additional index URLs
-extra-index-urls = ["https://my-private-pypi.com/simple/"]
-
-# Trusted hosts (skip SSL verification)
-trusted-hosts = ["my-private-pypi.com"]
+python_version = "3.12"
 ```
 
-## Upgrading
+## Verification
 
 ```bash
-# Using cargo
-cargo install dx-py-cli --force
+# Check version
+dx-py --version
 
-# Using the install script
-curl -LsSf https://dx-py.dev/install.sh | sh
+# Show help
+dx-py --help
 
-# Manual: download new binary and replace
-```
-
-## Uninstalling
-
-```bash
-# Remove binary
-rm ~/.local/bin/dx-py  # Linux/macOS
-# or
-del "$env:LOCALAPPDATA\dx-py\dx-py.exe"  # Windows
-
-# Remove cache (optional)
-rm -rf ~/.cache/dx-py
-
-# Remove config (optional)
-rm -rf ~/.config/dx-py
+# Test installation
+dx-py init --python 3.12
+dx-py add requests
+dx-py install
 ```
 
 ## Troubleshooting
 
-### "command not found: dx-py"
+### Build Errors
 
-Make sure the installation directory is in your PATH:
-
-```bash
-# Check if dx-py is in PATH
-which dx-py  # Linux/macOS
-where dx-py  # Windows
-
-# Add to PATH if needed
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-### Permission denied
-
-On Linux/macOS, make sure the binary is executable:
+**Missing OpenSSL:**
 
 ```bash
-chmod +x ~/.local/bin/dx-py
+# Ubuntu/Debian
+sudo apt install libssl-dev pkg-config
+
+# macOS
+brew install openssl
 ```
 
-### SSL certificate errors
-
-If you're behind a corporate proxy:
+**Missing C compiler:**
 
 ```bash
-# Set trusted hosts
-dx-py config set trusted-hosts "pypi.org,files.pythonhosted.org"
+# Ubuntu/Debian
+sudo apt install build-essential
 
-# Or use environment variable
-export DX_PY_TRUSTED_HOSTS="pypi.org,files.pythonhosted.org"
+# macOS
+xcode-select --install
 ```
 
-### Slow downloads
+### Runtime Errors
 
-Try using a mirror:
+**Python not found:**
 
 ```bash
-# Use Tsinghua mirror (China)
-dx-py config set index-url "https://pypi.tuna.tsinghua.edu.cn/simple/"
-
-# Use Aliyun mirror (China)
-dx-py config set index-url "https://mirrors.aliyun.com/pypi/simple/"
+# Install Python
+dx-py python install 3.12.0
+dx-py python pin 3.12.0
 ```
 
-## Next Steps
+**Permission denied:**
 
-- Read the [Migration Guide](MIGRATION.md) if coming from pip/uv
-- Check the [CLI Reference](CLI_REFERENCE.md) for all commands
-- See [Performance](../PERFORMANCE.md) for benchmark results
+```bash
+# Fix permissions
+chmod +x /usr/local/bin/dx-py
+```
+
+## Uninstallation
+
+```bash
+# Remove binary
+rm /usr/local/bin/dx-py
+
+# Remove cache
+rm -rf ~/.cache/dx-py
+
+# Remove config
+rm -rf ~/.config/dx-py
+```
