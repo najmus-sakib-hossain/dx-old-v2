@@ -662,3 +662,318 @@ fn test_invalid_dx_toml_graceful_fallback() {
     // Should succeed (graceful fallback to defaults)
     assert!(result.is_ok());
 }
+
+
+// ============================================================================
+// CLI Integration Tests - Task 15.2
+// ============================================================================
+
+/// Test CLI output format - pretty
+#[test]
+fn test_cli_output_format_pretty() {
+    let temp_dir = TempDir::new().unwrap();
+    create_js_file(&temp_dir, "test.js", "debugger;");
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_path(temp_dir.path());
+
+    assert!(result.is_ok());
+    let check_result = result.unwrap();
+
+    // Verify diagnostics can be formatted
+    for diag in &check_result.diagnostics {
+        let formatted = format!("{}", diag);
+        assert!(!formatted.is_empty());
+    }
+}
+
+/// Test CLI handles multiple file types
+#[test]
+fn test_cli_multiple_file_types() {
+    let temp_dir = TempDir::new().unwrap();
+
+    // Create various file types
+    create_js_file(&temp_dir, "app.js", "const x = 1;");
+    create_ts_file(&temp_dir, "types.ts", "type X = number;");
+    create_js_file(&temp_dir, "component.jsx", "const el = <div/>;");
+    create_ts_file(&temp_dir, "component.tsx", "const el: JSX.Element = <div/>;");
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_path(temp_dir.path());
+
+    assert!(result.is_ok());
+    let check_result = result.unwrap();
+    assert_eq!(check_result.files_checked, 4);
+}
+
+/// Test CLI handles deeply nested directories
+#[test]
+fn test_cli_deep_nesting() {
+    let temp_dir = TempDir::new().unwrap();
+
+    // Create deeply nested structure
+    let deep_path = temp_dir.path()
+        .join("a").join("b").join("c").join("d").join("e");
+    std::fs::create_dir_all(&deep_path).unwrap();
+    std::fs::write(deep_path.join("deep.js"), "const x = 1;").unwrap();
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_path(temp_dir.path());
+
+    assert!(result.is_ok());
+    let check_result = result.unwrap();
+    assert!(check_result.files_checked >= 1);
+}
+
+/// Test CLI handles files with special characters in names
+#[test]
+fn test_cli_special_filename_characters() {
+    let temp_dir = TempDir::new().unwrap();
+
+    // Create files with special characters (that are valid on most filesystems)
+    create_js_file(&temp_dir, "file-with-dashes.js", "const x = 1;");
+    create_js_file(&temp_dir, "file_with_underscores.js", "const y = 2;");
+    create_js_file(&temp_dir, "file.multiple.dots.js", "const z = 3;");
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_path(temp_dir.path());
+
+    assert!(result.is_ok());
+    let check_result = result.unwrap();
+    assert_eq!(check_result.files_checked, 3);
+}
+
+/// Test CLI handles empty files
+#[test]
+fn test_cli_empty_file() {
+    let temp_dir = TempDir::new().unwrap();
+    create_js_file(&temp_dir, "empty.js", "");
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("empty.js"));
+
+    assert!(result.is_ok());
+}
+
+/// Test CLI handles files with only comments
+#[test]
+fn test_cli_comments_only() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+// This is a comment
+/* This is a block comment */
+/**
+ * This is a JSDoc comment
+ */
+"#;
+    create_js_file(&temp_dir, "comments.js", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("comments.js"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    // Comments-only file should not have parse errors
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI handles large files
+#[test]
+fn test_cli_large_file() {
+    let temp_dir = TempDir::new().unwrap();
+
+    // Generate a large file with many statements
+    let mut content = String::new();
+    for i in 0..1000 {
+        content.push_str(&format!("const var{} = {};\n", i, i));
+    }
+    create_js_file(&temp_dir, "large.js", &content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("large.js"));
+
+    assert!(result.is_ok());
+}
+
+/// Test CLI handles Unicode content
+#[test]
+fn test_cli_unicode_content() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+const greeting = "Hello, 世界! 🌍";
+const emoji = "🎉🎊🎈";
+const japanese = "こんにちは";
+const arabic = "مرحبا";
+"#;
+    create_js_file(&temp_dir, "unicode.js", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("unicode.js"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI handles ES modules
+#[test]
+fn test_cli_es_modules() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+import { foo } from './foo.js';
+import * as bar from './bar.js';
+import baz from './baz.js';
+
+export const x = 1;
+export default function() {}
+export { foo, bar };
+"#;
+    create_js_file(&temp_dir, "module.js", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("module.js"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI handles async/await
+#[test]
+fn test_cli_async_await() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+async function fetchData() {
+    const response = await fetch('/api/data');
+    const data = await response.json();
+    return data;
+}
+
+const asyncArrow = async () => {
+    await Promise.resolve();
+};
+"#;
+    create_js_file(&temp_dir, "async.js", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("async.js"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI handles class syntax
+#[test]
+fn test_cli_class_syntax() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+class Animal {
+    #privateField = 'private';
+    static staticField = 'static';
+
+    constructor(name) {
+        this.name = name;
+    }
+
+    speak() {
+        return `${this.name} makes a sound`;
+    }
+
+    static create(name) {
+        return new Animal(name);
+    }
+}
+
+class Dog extends Animal {
+    speak() {
+        return `${this.name} barks`;
+    }
+}
+"#;
+    create_js_file(&temp_dir, "class.js", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("class.js"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI handles decorators (TypeScript)
+#[test]
+fn test_cli_decorators() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+function log(target: any, key: string) {
+    console.log(`${key} was called`);
+}
+
+class Example {
+    @log
+    method() {}
+}
+"#;
+    create_ts_file(&temp_dir, "decorators.ts", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("decorators.ts"));
+
+    // Should parse without crashing (decorators may or may not be supported)
+    assert!(result.is_ok());
+}
+
+/// Test CLI handles generics (TypeScript)
+#[test]
+fn test_cli_generics() {
+    let temp_dir = TempDir::new().unwrap();
+    let content = r#"
+function identity<T>(arg: T): T {
+    return arg;
+}
+
+interface Container<T> {
+    value: T;
+}
+
+class Box<T> {
+    constructor(public value: T) {}
+}
+
+type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+"#;
+    create_ts_file(&temp_dir, "generics.ts", content);
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_file(&temp_dir.path().join("generics.ts"));
+
+    assert!(result.is_ok());
+    let diagnostics = result.unwrap();
+    assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
+}
+
+/// Test CLI performance metrics
+#[test]
+fn test_cli_performance_metrics() {
+    let temp_dir = TempDir::new().unwrap();
+
+    // Create multiple files
+    for i in 0..10 {
+        create_js_file(&temp_dir, &format!("file{}.js", i), "const x = 1;");
+    }
+
+    let checker = dx_check::Checker::with_auto_detect(temp_dir.path());
+    let result = checker.check_path(temp_dir.path());
+
+    assert!(result.is_ok());
+    let check_result = result.unwrap();
+
+    // Verify performance metrics are populated
+    assert!(check_result.files_checked > 0);
+    assert!(check_result.duration.as_nanos() > 0);
+    // files_per_second should be positive if files were checked
+    if check_result.files_checked > 0 {
+        assert!(check_result.files_per_second > 0.0);
+    }
+}

@@ -1191,3 +1191,589 @@ mod unit_tests {
         assert!(!array.add_scalar_f64(1.0));
     }
 }
+
+// =============================================================================
+// Property 8: Pandas DataFrame Operation Correctness
+// **Validates: Requirements 6.2, 6.3, 6.4**
+//
+// For any valid Pandas DataFrame and supported operation (groupby, merge,
+// pivot, I/O), the result produced by DX-Py should be equivalent to the
+// result produced by CPython.
+// =============================================================================
+
+use dx_py_ffi::pandas_compat::*;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    // =========================================================================
+    // DataFrame Creation and Structure Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.2**
+    ///
+    /// DataFrame shape should be consistent with columns and index.
+    #[test]
+    fn prop_dataframe_shape_consistent(
+        ncols in 1usize..20,
+        nrows in 1usize..100
+    ) {
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let index = Index::range(nrows);
+        let df = DataFrame::new(columns.clone(), index);
+        
+        prop_assert_eq!(df.shape(), (nrows, ncols), "Shape should match (nrows, ncols)");
+        prop_assert_eq!(df.nrows(), nrows, "nrows() should match");
+        prop_assert_eq!(df.ncols(), ncols, "ncols() should match");
+        prop_assert_eq!(df.columns().len(), ncols, "columns length should match");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.2**
+    ///
+    /// RangeIndex should produce correct values for any valid range.
+    #[test]
+    fn prop_range_index_values(
+        start in -100i64..100,
+        length in 1usize..100,
+        step in 1i64..5
+    ) {
+        let stop = start + (length as i64) * step;
+        let idx = RangeIndex::new(start, stop, step);
+        
+        prop_assert_eq!(idx.len(), length, "RangeIndex length should match");
+        
+        for i in 0..length {
+            let expected = start + (i as i64) * step;
+            let actual = idx.get(i);
+            prop_assert_eq!(actual, Some(expected), "RangeIndex value at {} should be {}", i, expected);
+        }
+        
+        // Out of bounds should return None
+        prop_assert_eq!(idx.get(length), None, "Out of bounds should return None");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.2**
+    ///
+    /// Int64Index should preserve all values.
+    #[test]
+    fn prop_int64_index_preserves_values(
+        values in prop::collection::vec(-1000i64..1000, 1..100)
+    ) {
+        let idx = Int64Index::new(values.clone());
+        
+        prop_assert_eq!(idx.len(), values.len(), "Int64Index length should match");
+        
+        for (i, &expected) in values.iter().enumerate() {
+            let actual = idx.get(i);
+            prop_assert_eq!(actual, Some(expected), "Int64Index value at {} should be {}", i, expected);
+        }
+    }
+
+    // =========================================================================
+    // GroupBy Operation Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// GroupBy should preserve the grouping columns.
+    #[test]
+    fn prop_groupby_preserves_columns(
+        ncols in 2usize..10,
+        nrows in 1usize..50,
+        group_col_idx in 0usize..10
+    ) {
+        let group_col_idx = group_col_idx % ncols;
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let index = Index::range(nrows);
+        let df = DataFrame::new(columns.clone(), index);
+        
+        let group_col = columns[group_col_idx].clone();
+        let mut groupby = df.groupby(vec![group_col.clone()]);
+        let result = groupby.sum();
+        
+        prop_assert_eq!(result.by_columns, vec![group_col], "GroupBy should preserve grouping column");
+        prop_assert_eq!(result.func, AggFunc::Sum, "Aggregation function should be Sum");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// GroupBy with multiple aggregations should produce correct number of results.
+    #[test]
+    fn prop_groupby_multiple_agg(
+        nrows in 1usize..50,
+        num_aggs in 1usize..5
+    ) {
+        let columns = vec!["category".to_string(), "value".to_string()];
+        let index = Index::range(nrows);
+        let df = DataFrame::new(columns, index);
+        
+        let agg_funcs: Vec<AggFunc> = vec![AggFunc::Sum, AggFunc::Mean, AggFunc::Min, AggFunc::Max, AggFunc::Count]
+            .into_iter()
+            .take(num_aggs)
+            .collect();
+        
+        let mut groupby = df.groupby(vec!["category".to_string()]);
+        let results = groupby.agg(agg_funcs.clone());
+        
+        prop_assert_eq!(results.len(), agg_funcs.len(), "Should have one result per aggregation");
+        
+        for (i, result) in results.iter().enumerate() {
+            prop_assert_eq!(result.func, agg_funcs[i], "Aggregation function should match at index {}", i);
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// GroupBy transform should preserve row count.
+    #[test]
+    fn prop_groupby_transform_preserves_rows(
+        nrows in 1usize..100
+    ) {
+        let columns = vec!["category".to_string(), "value".to_string()];
+        let index = Index::range(nrows);
+        let df = DataFrame::new(columns, index);
+        
+        let mut groupby = df.groupby(vec!["category".to_string()]);
+        let result = groupby.transform(AggFunc::Mean);
+        
+        prop_assert_eq!(result.nrows, nrows, "Transform should preserve row count");
+    }
+
+    // =========================================================================
+    // Merge Operation Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Merge should fail gracefully when join column doesn't exist.
+    #[test]
+    fn prop_merge_invalid_column_fails(
+        left_cols in 1usize..5,
+        right_cols in 1usize..5
+    ) {
+        let left_columns: Vec<String> = (0..left_cols).map(|i| format!("left_{}", i)).collect();
+        let right_columns: Vec<String> = (0..right_cols).map(|i| format!("right_{}", i)).collect();
+        
+        let left = DataFrame::new(left_columns, Index::range(5));
+        let right = DataFrame::new(right_columns, Index::range(3));
+        
+        let config = MergeConfig {
+            how: MergeHow::Inner,
+            left_on: vec!["nonexistent".to_string()],
+            right_on: vec!["right_0".to_string()],
+            ..Default::default()
+        };
+        
+        let result = left.merge(&right, config);
+        prop_assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))), 
+            "Merge with invalid column should fail");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Left merge should preserve left DataFrame row count.
+    #[test]
+    fn prop_merge_left_preserves_rows(
+        left_rows in 1usize..50,
+        right_rows in 1usize..50
+    ) {
+        let left = DataFrame::new(
+            vec!["key".to_string(), "left_val".to_string()],
+            Index::range(left_rows),
+        );
+        let right = DataFrame::new(
+            vec!["key".to_string(), "right_val".to_string()],
+            Index::range(right_rows),
+        );
+        
+        let config = MergeConfig {
+            how: MergeHow::Left,
+            left_on: vec!["key".to_string()],
+            right_on: vec!["key".to_string()],
+            ..Default::default()
+        };
+        
+        let result = left.merge(&right, config).unwrap();
+        prop_assert_eq!(result.nrows(), left_rows, "Left merge should preserve left row count");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Right merge should preserve right DataFrame row count.
+    #[test]
+    fn prop_merge_right_preserves_rows(
+        left_rows in 1usize..50,
+        right_rows in 1usize..50
+    ) {
+        let left = DataFrame::new(
+            vec!["key".to_string(), "left_val".to_string()],
+            Index::range(left_rows),
+        );
+        let right = DataFrame::new(
+            vec!["key".to_string(), "right_val".to_string()],
+            Index::range(right_rows),
+        );
+        
+        let config = MergeConfig {
+            how: MergeHow::Right,
+            left_on: vec!["key".to_string()],
+            right_on: vec!["key".to_string()],
+            ..Default::default()
+        };
+        
+        let result = left.merge(&right, config).unwrap();
+        prop_assert_eq!(result.nrows(), right_rows, "Right merge should preserve right row count");
+    }
+
+    // =========================================================================
+    // Pivot Operation Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Pivot should fail gracefully when columns don't exist.
+    #[test]
+    fn prop_pivot_invalid_column_fails(
+        ncols in 1usize..5
+    ) {
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let df = DataFrame::new(columns, Index::range(10));
+        
+        let config = PivotConfig {
+            index: vec!["nonexistent".to_string()],
+            columns: vec!["col_0".to_string()],
+            values: vec!["col_0".to_string()],
+            ..Default::default()
+        };
+        
+        let result = df.pivot(config);
+        prop_assert!(matches!(result, Err(DataFrameError::ColumnNotFound(_))),
+            "Pivot with invalid column should fail");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Melt should produce correct number of rows.
+    #[test]
+    fn prop_melt_row_count(
+        nrows in 1usize..20,
+        num_value_vars in 1usize..5
+    ) {
+        let mut columns = vec!["id".to_string()];
+        for i in 0..num_value_vars {
+            columns.push(format!("var_{}", i));
+        }
+        
+        let df = DataFrame::new(columns.clone(), Index::range(nrows));
+        
+        let value_vars: Vec<String> = (0..num_value_vars).map(|i| format!("var_{}", i)).collect();
+        
+        let config = MeltConfig {
+            id_vars: vec!["id".to_string()],
+            value_vars: value_vars.clone(),
+            var_name: "variable".to_string(),
+            value_name: "value".to_string(),
+            ignore_index: true,
+        };
+        
+        let result = df.melt(config).unwrap();
+        let expected_rows = nrows * num_value_vars;
+        prop_assert_eq!(result.nrows(), expected_rows, 
+            "Melt should produce nrows * num_value_vars rows");
+    }
+
+    // =========================================================================
+    // Concat Operation Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Concat axis=0 should sum row counts.
+    #[test]
+    fn prop_concat_axis0_row_count(
+        rows1 in 1usize..50,
+        rows2 in 1usize..50,
+        ncols in 1usize..10
+    ) {
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        
+        let df1 = DataFrame::new(columns.clone(), Index::range(rows1));
+        let df2 = DataFrame::new(columns.clone(), Index::range(rows2));
+        
+        let result = DataFrame::concat(vec![&df1, &df2], 0, true).unwrap();
+        
+        prop_assert_eq!(result.nrows(), rows1 + rows2, "Concat axis=0 should sum row counts");
+        prop_assert_eq!(result.ncols(), ncols, "Concat axis=0 should preserve column count");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Concat axis=1 should sum column counts.
+    #[test]
+    fn prop_concat_axis1_col_count(
+        nrows in 1usize..50,
+        cols1 in 1usize..10,
+        cols2 in 1usize..10
+    ) {
+        let columns1: Vec<String> = (0..cols1).map(|i| format!("a_{}", i)).collect();
+        let columns2: Vec<String> = (0..cols2).map(|i| format!("b_{}", i)).collect();
+        
+        let df1 = DataFrame::new(columns1, Index::range(nrows));
+        let df2 = DataFrame::new(columns2, Index::range(nrows));
+        
+        let result = DataFrame::concat(vec![&df1, &df2], 1, false).unwrap();
+        
+        prop_assert_eq!(result.nrows(), nrows, "Concat axis=1 should preserve row count");
+        prop_assert_eq!(result.ncols(), cols1 + cols2, "Concat axis=1 should sum column counts");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Concat with mismatched columns should fail for axis=0.
+    #[test]
+    fn prop_concat_mismatched_fails(
+        rows1 in 1usize..20,
+        rows2 in 1usize..20,
+        cols1 in 1usize..5,
+        cols2 in 1usize..5
+    ) {
+        prop_assume!(cols1 != cols2);
+        
+        let columns1: Vec<String> = (0..cols1).map(|i| format!("col_{}", i)).collect();
+        let columns2: Vec<String> = (0..cols2).map(|i| format!("col_{}", i)).collect();
+        
+        let df1 = DataFrame::new(columns1, Index::range(rows1));
+        let df2 = DataFrame::new(columns2, Index::range(rows2));
+        
+        let result = DataFrame::concat(vec![&df1, &df2], 0, true);
+        prop_assert!(matches!(result, Err(DataFrameError::InvalidOperation(_))),
+            "Concat with mismatched columns should fail");
+    }
+
+    // =========================================================================
+    // I/O Operation Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.4**
+    ///
+    /// CSV reader should parse header correctly.
+    #[test]
+    fn prop_csv_reader_header(
+        ncols in 1usize..10,
+        nrows in 0usize..20
+    ) {
+        let header: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let mut content = header.join(",");
+        content.push('\n');
+        
+        for _ in 0..nrows {
+            let row: Vec<String> = (0..ncols).map(|_| "value".to_string()).collect();
+            content.push_str(&row.join(","));
+            content.push('\n');
+        }
+        
+        let reader = CsvReader::new();
+        let df = reader.read_csv_str(&content).unwrap();
+        
+        prop_assert_eq!(df.ncols(), ncols, "CSV reader should parse correct number of columns");
+        prop_assert_eq!(df.nrows(), nrows, "CSV reader should parse correct number of rows");
+        prop_assert_eq!(df.columns(), header.as_slice(), "CSV reader should parse header correctly");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.4**
+    ///
+    /// CSV writer should produce valid output.
+    #[test]
+    fn prop_csv_writer_output(
+        ncols in 1usize..10,
+        nrows in 1usize..20
+    ) {
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let df = DataFrame::new(columns.clone(), Index::range(nrows));
+        
+        let writer = CsvWriter::new();
+        let csv = writer.to_csv_str(&df).unwrap();
+        
+        // Should contain header
+        for col in &columns {
+            prop_assert!(csv.contains(col), "CSV output should contain column name {}", col);
+        }
+        
+        // Should have correct number of lines (header + data rows)
+        let lines: Vec<&str> = csv.lines().collect();
+        prop_assert_eq!(lines.len(), nrows + 1, "CSV should have header + data rows");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.4**
+    ///
+    /// JSON writer should produce valid JSON structure.
+    #[test]
+    fn prop_json_writer_valid_structure(
+        ncols in 1usize..5,
+        nrows in 1usize..10
+    ) {
+        let columns: Vec<String> = (0..ncols).map(|i| format!("col_{}", i)).collect();
+        let df = DataFrame::new(columns.clone(), Index::range(nrows));
+        
+        // Test records orientation
+        let writer = JsonWriter::new().orient(JsonOrient::Records);
+        let json = writer.to_json_str(&df).unwrap();
+        prop_assert!(json.starts_with('['), "Records JSON should start with [");
+        prop_assert!(json.ends_with(']'), "Records JSON should end with ]");
+        
+        // Test columns orientation
+        let writer = JsonWriter::new().orient(JsonOrient::Columns);
+        let json = writer.to_json_str(&df).unwrap();
+        prop_assert!(json.starts_with('{'), "Columns JSON should start with {{");
+        prop_assert!(json.ends_with('}'), "Columns JSON should end with }}");
+        
+        // Test split orientation
+        let writer = JsonWriter::new().orient(JsonOrient::Split);
+        let json = writer.to_json_str(&df).unwrap();
+        prop_assert!(json.contains("\"columns\""), "Split JSON should contain columns");
+        prop_assert!(json.contains("\"index\""), "Split JSON should contain index");
+        prop_assert!(json.contains("\"data\""), "Split JSON should contain data");
+    }
+
+    // =========================================================================
+    // Aggregation Function Tests
+    // =========================================================================
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Sum aggregation should be correct for f64 values.
+    #[test]
+    fn prop_agg_sum_correct(
+        values in prop::collection::vec(-1000.0f64..1000.0, 1..100)
+    ) {
+        let expected: f64 = values.iter().filter(|v| !v.is_nan()).sum();
+        let actual = agg_sum_f64(&values);
+        
+        prop_assert!(
+            (actual - expected).abs() < 1e-10,
+            "Sum should be correct: {} != {}",
+            actual, expected
+        );
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Mean aggregation should be correct for f64 values.
+    #[test]
+    fn prop_agg_mean_correct(
+        values in prop::collection::vec(-1000.0f64..1000.0, 1..100)
+    ) {
+        let valid: Vec<f64> = values.iter().filter(|v| !v.is_nan()).copied().collect();
+        let expected = if valid.is_empty() {
+            f64::NAN
+        } else {
+            valid.iter().sum::<f64>() / valid.len() as f64
+        };
+        let actual = agg_mean_f64(&values);
+        
+        if expected.is_nan() {
+            prop_assert!(actual.is_nan(), "Mean of empty should be NaN");
+        } else {
+            prop_assert!(
+                (actual - expected).abs() < 1e-10,
+                "Mean should be correct: {} != {}",
+                actual, expected
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Min/Max aggregation should be correct for f64 values.
+    #[test]
+    fn prop_agg_min_max_correct(
+        values in prop::collection::vec(-1000.0f64..1000.0, 1..100)
+    ) {
+        let valid: Vec<f64> = values.iter().filter(|v| !v.is_nan()).copied().collect();
+        
+        if !valid.is_empty() {
+            let expected_min = valid.iter().copied().fold(f64::INFINITY, f64::min);
+            let expected_max = valid.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            
+            let actual_min = agg_min_f64(&values);
+            let actual_max = agg_max_f64(&values);
+            
+            prop_assert!(
+                (actual_min - expected_min).abs() < 1e-10,
+                "Min should be correct: {} != {}",
+                actual_min, expected_min
+            );
+            prop_assert!(
+                (actual_max - expected_max).abs() < 1e-10,
+                "Max should be correct: {} != {}",
+                actual_max, expected_max
+            );
+        }
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Count aggregation should count non-NaN values.
+    #[test]
+    fn prop_agg_count_correct(
+        values in prop::collection::vec(-1000.0f64..1000.0, 1..100)
+    ) {
+        let expected = values.iter().filter(|v| !v.is_nan()).count();
+        let actual = agg_count_f64(&values);
+        
+        prop_assert_eq!(actual, expected, "Count should match non-NaN count");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Sum aggregation for i64 should be correct.
+    #[test]
+    fn prop_agg_sum_i64_correct(
+        values in prop::collection::vec(-1000i64..1000, 1..100)
+    ) {
+        let expected: i64 = values.iter().sum();
+        let actual = agg_sum_i64(&values);
+        
+        prop_assert_eq!(actual, expected, "i64 sum should be correct");
+    }
+
+    /// **Feature: dx-py-game-changer, Property 8: Pandas DataFrame Operation Correctness**
+    /// **Validates: Requirements 6.3**
+    ///
+    /// Min/Max aggregation for i64 should be correct.
+    #[test]
+    fn prop_agg_min_max_i64_correct(
+        values in prop::collection::vec(-1000i64..1000, 1..100)
+    ) {
+        let expected_min = *values.iter().min().unwrap();
+        let expected_max = *values.iter().max().unwrap();
+        
+        let actual_min = agg_min_i64(&values);
+        let actual_max = agg_max_i64(&values);
+        
+        prop_assert_eq!(actual_min, expected_min, "i64 min should be correct");
+        prop_assert_eq!(actual_max, expected_max, "i64 max should be correct");
+    }
+}

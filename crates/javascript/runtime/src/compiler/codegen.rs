@@ -19,11 +19,13 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 /// Simple string hash function for property keys
-fn hash_string(s: &str) -> u64 {
-    use std::collections::hash_map::DefaultHasher;
-    let mut hasher = DefaultHasher::new();
-    s.hash(&mut hasher);
-    hasher.finish()
+/// Returns a 32-bit hash to avoid f64 precision issues
+fn hash_string(s: &str) -> u32 {
+    let mut hash = 5381u32;
+    for byte in s.bytes() {
+        hash = hash.wrapping_mul(33).wrapping_add(byte as u32);
+    }
+    hash
 }
 
 // Alias to avoid name collision with our mir::FunctionBuilder
@@ -109,7 +111,9 @@ fn encode_string_id(id: u64) -> f64 {
 
 /// Check if a value is a tagged BigInt ID
 fn is_bigint_id(value: f64) -> bool {
-    value < -BIGINT_TAG_OFFSET + 1.0 && value.fract() == 0.0
+    // BigInt IDs are in range [-2_999_999, -2_000_000]
+    // BigInt method IDs are in range [-3_000_099, -3_000_000]
+    value < -BIGINT_TAG_OFFSET + 1.0 && value >= -BIGINT_TAG_OFFSET - 999_999.0 && value.fract() == 0.0
 }
 
 /// Decode a BigInt ID from a tagged value
@@ -146,6 +150,13 @@ extern "C" fn builtin_console_log(value: f64) -> f64 {
         let heap = heap.lock().unwrap();
         if let Some(s) = heap.get_string(string_id) {
             println!("{}", s);
+        } else {
+            println!("undefined");
+        }
+    } else if is_bigint_id(value) {
+        // Handle BigInt values
+        if let Some(bigint) = get_bigint_from_value(value) {
+            println!("{}n", bigint);
         } else {
             println!("undefined");
         }
@@ -1561,9 +1572,14 @@ extern "C" fn builtin_call_function(
     arg6: f64,
     arg7: f64,
 ) -> f64 {
+    // DEBUG: Print call info
+    eprintln!("DEBUG call_function: closure_id={}, arg_count={}, arg0={}", closure_id, arg_count, arg0);
+    eprintln!("DEBUG is_bigint_method_id={}", is_bigint_method_id(closure_id));
+    
     // Check if this is a BigInt method call
     if is_bigint_method_id(closure_id) {
         let method_id = decode_bigint_method_id(closure_id);
+        eprintln!("DEBUG BigInt method call: method_id={}, this_val={}", method_id, arg0);
         // arg0 should be the BigInt value (this)
         return call_bigint_method(method_id, arg0);
     }
@@ -1901,19 +1917,26 @@ extern "C" fn builtin_set_property(object_id: f64, offset: f64, value: f64) -> f
 }
 
 extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64 {
+    eprintln!("DEBUG get_property_dynamic: object_id={}, key_hash={}", object_id, key_hash);
+    eprintln!("DEBUG is_bigint_id={}", is_bigint_id(object_id));
+    
     // Check if this is a BigInt value - BigInts have special method handling
     if is_bigint_id(object_id) {
         // BigInt methods are handled specially
         // The key_hash represents the method name
         // For toString, we return a special function ID that will be handled at call time
         let key_hash_u64 = key_hash as u64;
+        let tostring_hash = hash_string("toString") as u64;
+        eprintln!("DEBUG key_hash_u64={}, tostring_hash={}", key_hash_u64, tostring_hash);
         
         // For BigInt.toString(), return a special marker that indicates this is a BigInt method
         // We encode this as a special function reference
         if key_hash_u64 == hash_string("toString") as u64 {
             // Return a special marker for BigInt.toString
             // This will be handled by the call mechanism
-            return encode_bigint_method_id(0); // 0 = toString
+            let marker = encode_bigint_method_id(0);
+            eprintln!("DEBUG returning BigInt method marker: {}", marker);
+            return marker; // 0 = toString
         }
         if key_hash_u64 == hash_string("valueOf") as u64 {
             return encode_bigint_method_id(1); // 1 = valueOf
@@ -1946,7 +1969,11 @@ fn encode_bigint_method_id(method_id: u64) -> f64 {
 /// Check if a value is a BigInt method reference
 fn is_bigint_method_id(value: f64) -> bool {
     const BIGINT_METHOD_TAG: f64 = 3_000_000.0;
-    value < -BIGINT_METHOD_TAG + 1.0 && 
+    // BigInt method IDs are encoded as -(method_id + BIGINT_METHOD_TAG)
+    // So for method_id 0, value = -3_000_000
+    // For method_id 99, value = -3_000_099
+    // We check if value is in range [-3_000_099, -3_000_000]
+    value <= -BIGINT_METHOD_TAG && 
     value >= -BIGINT_METHOD_TAG - 100.0 &&
     value.fract() == 0.0
 }

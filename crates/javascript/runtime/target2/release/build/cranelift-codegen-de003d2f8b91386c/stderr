@@ -1,0 +1,18 @@
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\settings.rs
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\types.rs
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\opcodes.rs
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\inst_builder.rs
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\settings-x86.rs
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\clif_opt.isle
+Writing generated file: F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\clif_lower.isle
+Rebuilding F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_opt.rs
+Writing ISLE-generated Rust code to F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_opt.rs
+Rebuilding F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_x64.rs
+Writing ISLE-generated Rust code to F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_x64.rs
+Rebuilding F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_aarch64.rs
+Writing ISLE-generated Rust code to F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_aarch64.rs
+Rebuilding F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_s390x.rs
+Writing ISLE-generated Rust code to F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_s390x.rs
+Rebuilding F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_riscv64.rs
+Writing ISLE-generated Rust code to F:\Code\dx\crates\javascript\runtime/target2\release\build\cranelift-codegen-de003d2f8b91386c\out\isle_riscv64.rs
+fatal: not a git repository (or any of the parent directories): .git

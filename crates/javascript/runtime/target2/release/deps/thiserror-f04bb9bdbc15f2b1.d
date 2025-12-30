@@ -1,0 +1,14 @@
+F:\Code\dx\crates\javascript\runtime/target2\release\deps\thiserror-f04bb9bdbc15f2b1.d: C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\lib.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\aserror.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\display.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\var.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\private.rs F:\Code\dx\crates\javascript\runtime/target2\release\build\thiserror-eabd374827ae5f98\out/private.rs
+
+F:\Code\dx\crates\javascript\runtime/target2\release\deps\libthiserror-f04bb9bdbc15f2b1.rlib: C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\lib.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\aserror.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\display.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\var.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\private.rs F:\Code\dx\crates\javascript\runtime/target2\release\build\thiserror-eabd374827ae5f98\out/private.rs
+
+F:\Code\dx\crates\javascript\runtime/target2\release\deps\libthiserror-f04bb9bdbc15f2b1.rmeta: C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\lib.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\aserror.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\display.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\var.rs C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\private.rs F:\Code\dx\crates\javascript\runtime/target2\release\build\thiserror-eabd374827ae5f98\out/private.rs
+
+C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\lib.rs:
+C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\aserror.rs:
+C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\display.rs:
+C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\var.rs:
+C:\Users\Computer\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.17\src\private.rs:
+F:\Code\dx\crates\javascript\runtime/target2\release\build\thiserror-eabd374827ae5f98\out/private.rs:
+
+# env-dep:OUT_DIR=F:\\Code\\dx\\crates\\javascript\\runtime/target2\\release\\build\\thiserror-eabd374827ae5f98\\out

@@ -19,6 +19,9 @@
 #[cfg(feature = "lsp")]
 mod server;
 
+#[cfg(test)]
+mod tests;
+
 #[cfg(feature = "lsp")]
 pub use server::start_lsp_server;
 #[cfg(feature = "lsp")]
