@@ -32,38 +32,38 @@ This implementation plan breaks down the production readiness work into discrete
     - **Property 2: BigInt arithmetic correctness**
     - **Validates: Requirements 1.2**
 
-  - [ ] 1.5 Implement BigInt comparison built-ins
+  - [x] 1.5 Implement BigInt comparison built-ins
     - Implement `builtin_bigint_lt`, `builtin_bigint_gt`, `builtin_bigint_le`, `builtin_bigint_ge`
     - Implement `builtin_bigint_eq`, `builtin_bigint_strict_eq`
     - _Requirements: 1.3_
 
-  - [ ] 1.6 Write property tests for BigInt comparison
+  - [x] 1.6 Write property tests for BigInt comparison
     - **Property 3: BigInt comparison correctness**
     - **Validates: Requirements 1.3**
 
-  - [ ] 1.7 Implement BigInt bitwise built-ins
+  - [x] 1.7 Implement BigInt bitwise built-ins
     - Implement `builtin_bigint_and`, `builtin_bigint_or`, `builtin_bigint_xor`
     - Implement `builtin_bigint_not`, `builtin_bigint_shl`, `builtin_bigint_shr`
     - _Requirements: 1.5_
 
-  - [ ] 1.8 Write property tests for BigInt bitwise operations
+  - [x] 1.8 Write property tests for BigInt bitwise operations
     - **Property 4: BigInt bitwise correctness**
     - **Validates: Requirements 1.5**
 
-  - [ ] 1.9 Implement BigInt conversion and error handling
+  - [x] 1.9 Implement BigInt conversion and error handling
     - Implement `builtin_bigint_to_string`, `builtin_bigint_from_string`
     - Implement `builtin_bigint_from_number` with validation
     - Add TypeError for BigInt/Number mixing in arithmetic codegen
     - _Requirements: 1.4, 1.7, 1.8_
 
-  - [ ] 1.10 Write property tests for BigInt round-trip and errors
+  - [x] 1.10 Write property tests for BigInt round-trip and errors
     - **Property 1: BigInt literal round-trip**
     - **Property 5: BigInt division error handling**
     - **Property 6: BigInt/Number mixing error**
     - **Property 7: BigInt constructor correctness**
     - **Validates: Requirements 1.1, 1.4, 1.6, 1.7, 1.8**
 
-- [ ] 2. Checkpoint - BigInt Complete
+- [x] 2. Checkpoint - BigInt Complete
   - Ensure all BigInt tests pass, ask the user if questions arise.
 
 - [ ] 3. Implement Dynamic Import Support

@@ -591,6 +591,7 @@ dependencies = [
  "dx-py-simd",
  "parking_lot",
  "proptest",
+ "regex",
  "thiserror",
 ]
 

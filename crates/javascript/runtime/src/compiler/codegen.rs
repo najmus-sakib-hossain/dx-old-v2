@@ -436,6 +436,326 @@ extern "C" fn builtin_bigint_pow(a: f64, b: f64) -> f64 {
     }
 }
 
+// ============================================================================
+// BigInt Comparison Built-ins
+// ============================================================================
+
+/// BigInt less than: a < b
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_lt(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val < b_val { 1.0 } else { 0.0 }
+}
+
+/// BigInt greater than: a > b
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_gt(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val > b_val { 1.0 } else { 0.0 }
+}
+
+/// BigInt less than or equal: a <= b
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_le(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val <= b_val { 1.0 } else { 0.0 }
+}
+
+/// BigInt greater than or equal: a >= b
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_ge(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val >= b_val { 1.0 } else { 0.0 }
+}
+
+/// BigInt equality: a == b (abstract equality)
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_eq(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val == b_val { 1.0 } else { 0.0 }
+}
+
+/// BigInt strict equality: a === b
+/// Returns 1.0 for true, 0.0 for false, NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_strict_eq(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    if a_val == b_val { 1.0 } else { 0.0 }
+}
+
+// ============================================================================
+// BigInt Bitwise Built-ins
+// ============================================================================
+
+/// BigInt bitwise AND: a & b
+/// Returns NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_and(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    allocate_bigint_result(&a_val & &b_val)
+}
+
+/// BigInt bitwise OR: a | b
+/// Returns NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_or(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    allocate_bigint_result(&a_val | &b_val)
+}
+
+/// BigInt bitwise XOR: a ^ b
+/// Returns NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_xor(a: f64, b: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    allocate_bigint_result(&a_val ^ &b_val)
+}
+
+/// BigInt bitwise NOT: ~a
+/// Returns NaN if operand is not a BigInt
+/// Note: For BigInt, ~a is defined as -(a + 1) per ECMAScript spec
+extern "C" fn builtin_bigint_not(a: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    // ~a = -(a + 1) for BigInt (two's complement)
+    let one = num_bigint::BigInt::from(1);
+    allocate_bigint_result(-(&a_val + &one))
+}
+
+/// BigInt left shift: a << b
+/// Returns NaN if either operand is not a BigInt or if b is negative
+extern "C" fn builtin_bigint_shl(a: f64, b: f64) -> f64 {
+    use num_traits::ToPrimitive;
+    
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    
+    // Shift amount must be non-negative and fit in u64
+    if b_val < num_bigint::BigInt::from(0) {
+        // Negative shift - perform right shift instead
+        match (-&b_val).to_u64() {
+            Some(shift) => allocate_bigint_result(&a_val >> shift),
+            None => f64::NAN, // Shift amount too large
+        }
+    } else {
+        match b_val.to_u64() {
+            Some(shift) => allocate_bigint_result(&a_val << shift),
+            None => f64::NAN, // Shift amount too large
+        }
+    }
+}
+
+/// BigInt right shift: a >> b (sign-propagating)
+/// Returns NaN if either operand is not a BigInt
+extern "C" fn builtin_bigint_shr(a: f64, b: f64) -> f64 {
+    use num_traits::ToPrimitive;
+    
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    let b_val = match get_bigint_from_value(b) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    
+    // Shift amount must be non-negative and fit in u64
+    if b_val < num_bigint::BigInt::from(0) {
+        // Negative shift - perform left shift instead
+        match (-&b_val).to_u64() {
+            Some(shift) => allocate_bigint_result(&a_val << shift),
+            None => f64::NAN, // Shift amount too large
+        }
+    } else {
+        match b_val.to_u64() {
+            Some(shift) => allocate_bigint_result(&a_val >> shift),
+            None => f64::NAN, // Shift amount too large
+        }
+    }
+}
+
+// ============================================================================
+// BigInt Conversion Built-ins
+// ============================================================================
+
+/// BigInt to string conversion: bigint.toString()
+/// Returns a string ID representing the decimal string of the BigInt
+/// Returns NaN if operand is not a BigInt
+extern "C" fn builtin_bigint_to_string(a: f64) -> f64 {
+    let a_val = match get_bigint_from_value(a) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    
+    let string_repr = a_val.to_string();
+    let heap = get_runtime_heap_lock();
+    let mut heap = heap.lock().unwrap();
+    let string_id = heap.allocate_string(string_repr);
+    encode_string_id(string_id)
+}
+
+/// BigInt from string conversion: BigInt(string)
+/// Returns a BigInt ID if the string is a valid integer representation
+/// Returns NaN if the string is not a valid integer
+extern "C" fn builtin_bigint_from_string(s: f64) -> f64 {
+    // Get the string from the heap
+    if !is_string_id(s) {
+        return f64::NAN; // TypeError: not a string
+    }
+    
+    let string_id = decode_string_id(s);
+    let heap = get_runtime_heap_lock();
+    let heap_guard = heap.lock().unwrap();
+    
+    let string_val = match heap_guard.get_string(string_id) {
+        Some(s) => s.clone(),
+        None => return f64::NAN,
+    };
+    drop(heap_guard);
+    
+    // Trim whitespace and parse
+    let trimmed = string_val.trim();
+    
+    // Handle empty string
+    if trimmed.is_empty() {
+        return f64::NAN; // SyntaxError: Cannot convert empty string to BigInt
+    }
+    
+    // Parse the string as BigInt
+    match trimmed.parse::<num_bigint::BigInt>() {
+        Ok(bigint) => allocate_bigint_result(bigint),
+        Err(_) => f64::NAN, // SyntaxError: Cannot convert to BigInt
+    }
+}
+
+/// BigInt from number conversion: BigInt(number)
+/// Returns a BigInt ID if the number is a safe integer (no fractional part)
+/// Returns NaN if the number has a fractional part (RangeError in JS)
+extern "C" fn builtin_bigint_from_number(n: f64) -> f64 {
+    // Check if it's already a BigInt
+    if is_bigint_id(n) {
+        return n; // Already a BigInt, return as-is
+    }
+    
+    // Check for special values
+    if n.is_nan() || n.is_infinite() {
+        return f64::NAN; // RangeError: Cannot convert NaN/Infinity to BigInt
+    }
+    
+    // Check if the number has a fractional part
+    if n.fract() != 0.0 {
+        return f64::NAN; // RangeError: Cannot convert non-integer to BigInt
+    }
+    
+    // Convert to BigInt
+    // For large numbers, we need to handle them carefully
+    let bigint = if n >= i64::MIN as f64 && n <= i64::MAX as f64 {
+        num_bigint::BigInt::from(n as i64)
+    } else {
+        // For very large numbers, convert via string to preserve precision
+        let int_str = format!("{:.0}", n);
+        match int_str.parse::<num_bigint::BigInt>() {
+            Ok(bi) => bi,
+            Err(_) => return f64::NAN,
+        }
+    };
+    
+    allocate_bigint_result(bigint)
+}
+
+/// Check if a value is a BigInt (for type checking)
+/// Returns 1.0 if the value is a BigInt, 0.0 otherwise
+extern "C" fn builtin_is_bigint(a: f64) -> f64 {
+    if is_bigint_id(a) { 1.0 } else { 0.0 }
+}
+
+/// Check if mixing BigInt and Number in arithmetic (for error detection)
+/// Returns 1.0 if there's a type mismatch (one BigInt, one Number), 0.0 otherwise
+extern "C" fn builtin_bigint_type_check(a: f64, b: f64) -> f64 {
+    let a_is_bigint = is_bigint_id(a);
+    let b_is_bigint = is_bigint_id(b);
+    
+    // If one is BigInt and the other is not, check if the non-BigInt is a number
+    if a_is_bigint != b_is_bigint {
+        let non_bigint = if a_is_bigint { b } else { a };
+        
+        // If it's not a string (and not a BigInt), it's a regular number - type mismatch
+        if !is_string_id(non_bigint) && !is_bigint_id(non_bigint) {
+            // It's a regular f64 number - this is a type error when mixed with BigInt
+            return 1.0; // TypeError: Cannot mix BigInt and other types
+        }
+    }
+    
+    0.0 // No type error
+}
+
 /// JSON.parse - parse a JSON string and return a heap object/array/value
 extern "C" fn builtin_json_parse(json_str_id: f64) -> f64 {
     // Get the string from the heap
@@ -1666,6 +1986,30 @@ impl CodeGenerator {
         builder.symbol("__dx_bigint_div", builtin_bigint_div as *const u8);
         builder.symbol("__dx_bigint_mod", builtin_bigint_mod as *const u8);
         builder.symbol("__dx_bigint_pow", builtin_bigint_pow as *const u8);
+        
+        // BigInt comparison built-ins
+        builder.symbol("__dx_bigint_lt", builtin_bigint_lt as *const u8);
+        builder.symbol("__dx_bigint_gt", builtin_bigint_gt as *const u8);
+        builder.symbol("__dx_bigint_le", builtin_bigint_le as *const u8);
+        builder.symbol("__dx_bigint_ge", builtin_bigint_ge as *const u8);
+        builder.symbol("__dx_bigint_eq", builtin_bigint_eq as *const u8);
+        builder.symbol("__dx_bigint_strict_eq", builtin_bigint_strict_eq as *const u8);
+        
+        // BigInt bitwise built-ins
+        builder.symbol("__dx_bigint_and", builtin_bigint_and as *const u8);
+        builder.symbol("__dx_bigint_or", builtin_bigint_or as *const u8);
+        builder.symbol("__dx_bigint_xor", builtin_bigint_xor as *const u8);
+        builder.symbol("__dx_bigint_not", builtin_bigint_not as *const u8);
+        builder.symbol("__dx_bigint_shl", builtin_bigint_shl as *const u8);
+        builder.symbol("__dx_bigint_shr", builtin_bigint_shr as *const u8);
+        
+        // BigInt conversion built-ins
+        builder.symbol("__dx_bigint_to_string", builtin_bigint_to_string as *const u8);
+        builder.symbol("__dx_bigint_from_string", builtin_bigint_from_string as *const u8);
+        builder.symbol("__dx_bigint_from_number", builtin_bigint_from_number as *const u8);
+        builder.symbol("__dx_is_bigint", builtin_is_bigint as *const u8);
+        builder.symbol("__dx_bigint_type_check", builtin_bigint_type_check as *const u8);
+        
         builder.symbol("__dx_create_async_function", builtin_create_async_function as *const u8);
         builder.symbol("__dx_get_property", builtin_get_property as *const u8);
         builder.symbol("__dx_set_property", builtin_set_property as *const u8);

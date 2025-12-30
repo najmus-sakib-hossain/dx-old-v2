@@ -1147,4 +1147,252 @@ mod tests {
         assert_eq!(extract_page_name("/user-profile"), "UserProfilePage");
         assert_eq!(extract_page_name("/users/[id]"), "IdPage");
     }
+
+    #[test]
+    fn test_generate_component_content() {
+        let content = generate_component_content("Button");
+        
+        assert!(content.contains("function Button"));
+        assert!(content.contains("ButtonProps"));
+        assert!(content.contains("import { h } from 'dx'"));
+    }
+
+    #[test]
+    fn test_generate_component_test() {
+        let content = generate_component_test("Button");
+        
+        assert!(content.contains("describe('Button'"));
+        assert!(content.contains("import Button from './Button'"));
+        assert!(content.contains("render(<Button />)"));
+    }
+
+    #[test]
+    fn test_generate_config() {
+        let config = generate_config("my-app", "default", &["forms", "query"]);
+        
+        assert!(config.contains("name: \"my-app\""));
+        assert!(config.contains("forms: true"));
+        assert!(config.contains("query: true"));
+    }
+
+    #[test]
+    fn test_generate_index_page() {
+        let content = generate_index_page("my-app");
+        
+        assert!(content.contains("Welcome to my-app"));
+        assert!(content.contains("export default function Home"));
+    }
+
+    #[test]
+    fn test_generate_api_content() {
+        let content = generate_api_content("users", "GET", false);
+        
+        assert!(content.contains("export async function GET"));
+        assert!(content.contains("users API endpoint"));
+    }
+
+    #[test]
+    fn test_generate_api_content_with_schema() {
+        let content = generate_api_content("users", "POST", true);
+        
+        assert!(content.contains("import { z } from 'dx/schema'"));
+        assert!(content.contains("usersSchema"));
+        assert!(content.contains("export async function POST"));
+    }
+
+    #[test]
+    fn test_generate_dxm_content() {
+        let content = generate_dxm_content("getting-started");
+        
+        assert!(content.contains("title: Getting Started"));
+        assert!(content.contains("# Getting Started"));
+        assert!(content.contains("layout: default"));
+    }
+
+    #[test]
+    fn test_generate_page_content() {
+        let content = generate_page_content("Dashboard", None);
+        
+        assert!(content.contains("function Dashboard"));
+        assert!(content.contains("<h1>Dashboard</h1>"));
+    }
+
+    #[test]
+    fn test_generate_page_content_with_layout() {
+        let content = generate_page_content("Dashboard", Some("default"));
+        
+        assert!(content.contains("import Layout from '../layouts/default'"));
+        assert!(content.contains("<Layout>"));
+        assert!(content.contains("</Layout>"));
+    }
+}
+
+// ============================================================================
+// Property-Based Tests
+// ============================================================================
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 2: Component Generation Consistency
+        /// *For any* valid component name, running `dx www component` SHALL produce a file that:
+        /// - Contains a valid TSX component definition
+        /// - Exports a default function with the component name
+        /// - Follows the DX_Generator template structure
+        ///
+        /// **Validates: Requirements 1.3, 4.1**
+        #[test]
+        fn prop_component_generation_consistency(
+            name in "[A-Z][a-z]{2,15}",
+        ) {
+            let content = generate_component_content(&name);
+            
+            // Should contain function with component name
+            prop_assert!(content.contains(&format!("function {}", name)),
+                "Component should contain function named '{}'", name);
+            
+            // Should export default
+            prop_assert!(content.contains("export default"),
+                "Component should have default export");
+            
+            // Should have props interface
+            prop_assert!(content.contains(&format!("{}Props", name)),
+                "Component should have {}Props interface", name);
+            
+            // Should import from dx
+            prop_assert!(content.contains("import { h } from 'dx'"),
+                "Component should import from dx");
+            
+            // Should have className with lowercase name
+            prop_assert!(content.contains(&format!("className=\"{}\"", name.to_lowercase())),
+                "Component should have className with lowercase name");
+        }
+
+        /// Property 3: Route Path to File Mapping
+        /// *For any* valid route path, running `dx www route` SHALL create a file at the correct
+        /// filesystem location where the mapping is bijective (reversible).
+        ///
+        /// **Validates: Requirements 1.4**
+        #[test]
+        fn prop_route_path_to_file_mapping(
+            segments in prop::collection::vec("[a-z]{2,10}", 1..4),
+        ) {
+            let route = format!("/{}", segments.join("/"));
+            let file_path = route_to_file_path(&route, false);
+            
+            // File path should end with .tsx
+            prop_assert!(file_path.ends_with(".tsx"),
+                "File path should end with .tsx");
+            
+            // File path should contain all segments
+            for segment in &segments {
+                prop_assert!(file_path.contains(segment),
+                    "File path should contain segment '{}'", segment);
+            }
+            
+            // File path should not start with /
+            prop_assert!(!file_path.starts_with('/'),
+                "File path should not start with /");
+        }
+
+        /// Property 3b: Dynamic Route Mapping
+        /// *For any* route path with dynamic flag, the last segment SHALL be wrapped in brackets.
+        ///
+        /// **Validates: Requirements 1.4**
+        #[test]
+        fn prop_dynamic_route_mapping(
+            segments in prop::collection::vec("[a-z]{2,10}", 1..4),
+        ) {
+            let route = format!("/{}", segments.join("/"));
+            let file_path = route_to_file_path(&route, true);
+            
+            // Last segment should be wrapped in brackets
+            let last_segment = segments.last().unwrap();
+            prop_assert!(file_path.contains(&format!("[{}]", last_segment)),
+                "Dynamic route should have last segment '{}' wrapped in brackets", last_segment);
+        }
+
+        /// Property: Page Name Extraction
+        /// *For any* route path, extract_page_name SHALL return a valid PascalCase name
+        /// ending with "Page".
+        #[test]
+        fn prop_page_name_extraction(
+            segment in "[a-z]{2,15}",
+        ) {
+            let route = format!("/{}", segment);
+            let page_name = extract_page_name(&route);
+            
+            // Should end with Page
+            prop_assert!(page_name.ends_with("Page"),
+                "Page name should end with 'Page'");
+            
+            // Should start with uppercase
+            prop_assert!(page_name.chars().next().unwrap().is_uppercase(),
+                "Page name should start with uppercase");
+            
+            // Should not contain hyphens or underscores
+            prop_assert!(!page_name.contains('-') && !page_name.contains('_'),
+                "Page name should not contain hyphens or underscores");
+        }
+
+        /// Property: Config Generation Validity
+        /// *For any* valid project name and features, generate_config SHALL produce
+        /// valid configuration content.
+        #[test]
+        fn prop_config_generation_validity(
+            name in "[a-z][a-z0-9-]{2,15}",
+            template in prop::sample::select(vec!["minimal", "default", "full", "api-only"]),
+        ) {
+            let features: Vec<&str> = vec![];
+            let config = generate_config(&name, template, &features);
+            
+            // Should contain app name
+            prop_assert!(config.contains(&format!("name: \"{}\"", name)),
+                "Config should contain app name");
+            
+            // Should contain version
+            prop_assert!(config.contains("version:"),
+                "Config should contain version");
+            
+            // Should contain build section
+            prop_assert!(config.contains("build:"),
+                "Config should contain build section");
+            
+            // Should contain server section
+            prop_assert!(config.contains("server:"),
+                "Config should contain server section");
+        }
+
+        /// Property: API Route Generation
+        /// *For any* valid API name and method, generate_api_content SHALL produce
+        /// valid TypeScript code with the correct HTTP method handler.
+        #[test]
+        fn prop_api_route_generation(
+            name in "[a-z]{2,15}",
+            method in prop::sample::select(vec!["GET", "POST", "PUT", "DELETE"]),
+        ) {
+            let content = generate_api_content(&name, method, false);
+            
+            // Should export async function with method name
+            prop_assert!(content.contains(&format!("export async function {}", method)),
+                "API should export async function {}", method);
+            
+            // Should return Response
+            prop_assert!(content.contains("Promise<Response>"),
+                "API should return Promise<Response>");
+            
+            // Should have JSON content type
+            prop_assert!(content.contains("application/json"),
+                "API should set JSON content type");
+            
+            // Should mention API name in response
+            prop_assert!(content.contains(&format!("{} API endpoint", name)),
+                "API should mention endpoint name");
+        }
+    }
 }

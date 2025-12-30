@@ -2381,6 +2381,7 @@ dependencies = [
  "chrono",
  "clap",
  "console",
+ "dx-icon",
  "dx-www-a11y",
  "dx-www-db",
  "dx-www-db-teleport",

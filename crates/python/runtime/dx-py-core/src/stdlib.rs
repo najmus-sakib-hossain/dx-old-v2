@@ -3774,8 +3774,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
                     // Pattern object
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -3815,8 +3815,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -3854,8 +3854,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -3909,8 +3909,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -3946,8 +3946,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -4007,8 +4007,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
