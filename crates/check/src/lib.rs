@@ -81,6 +81,8 @@ pub mod scanner;
 pub mod watch;
 
 #[cfg(test)]
+mod api_tests;
+#[cfg(test)]
 mod config_tests;
 #[cfg(test)]
 mod engine_tests;

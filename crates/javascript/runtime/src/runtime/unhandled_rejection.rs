@@ -21,6 +21,13 @@ fn get_rejection_registry() -> &'static Mutex<RejectionRegistry> {
     REJECTION_REGISTRY.get_or_init(|| Mutex::new(RejectionRegistry::new()))
 }
 
+/// Clear the rejection registry (for testing purposes)
+pub fn clear_rejection_registry() {
+    let registry = get_rejection_registry();
+    let mut registry = registry.lock().unwrap();
+    registry.pending.clear();
+}
+
 /// A tracked promise rejection
 #[derive(Debug, Clone)]
 pub struct TrackedRejection {

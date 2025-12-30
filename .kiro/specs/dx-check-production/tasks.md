@@ -371,12 +371,12 @@ This implementation plan transforms dx-check from an isolated prototype into a p
   - Verify all commands work
   - Ask the user if questions arise
 
-- [ ] 15. Testing and Quality
-  - [ ] 15.1 Add unit tests for public APIs
+- [-] 15. Testing and Quality
+  - [x] 15.1 Add unit tests for public APIs
     - Test all public functions
     - Achieve 80% coverage target
     - _Requirements: 9.1, 9.4_
-  - [ ] 15.2 Add CLI integration tests
+  - [-] 15.2 Add CLI integration tests
     - Test all CLI commands
     - Test error cases
     - _Requirements: 9.2_

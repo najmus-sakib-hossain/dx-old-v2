@@ -17,7 +17,7 @@ use dx_js_runtime::error::{
 // Import unhandled rejection tracking
 use dx_js_runtime::runtime::unhandled_rejection::{
     TrackedRejection, track_rejection, mark_rejection_handled,
-    check_unhandled_rejections, get_pending_rejections,
+    check_unhandled_rejections, get_pending_rejections, clear_rejection_registry,
 };
 
 // Import Value type
@@ -293,6 +293,9 @@ proptest! {
         promise_id in 1000u64..2000u64,
         reason in arb_rejection_reason(),
     ) {
+        // Clear registry before test
+        clear_rejection_registry();
+        
         // Track the rejection
         let rejection_id = track_rejection(promise_id, reason.clone());
         prop_assert!(rejection_id > 0, "Should return a valid rejection ID");
@@ -314,6 +317,9 @@ proptest! {
         promise_id in 2000u64..3000u64,
         reason in arb_rejection_reason(),
     ) {
+        // Clear registry before test
+        clear_rejection_registry();
+        
         // Track the rejection
         track_rejection(promise_id, reason);
 
@@ -335,6 +341,9 @@ proptest! {
         promise_id in 3000u64..4000u64,
         reason in arb_rejection_reason(),
     ) {
+        // Clear registry before test
+        clear_rejection_registry();
+        
         // Track the rejection
         track_rejection(promise_id, reason.clone());
 
@@ -377,6 +386,9 @@ proptest! {
         base_id in 5000u64..6000u64,
         count in 2usize..5usize,
     ) {
+        // Clear registry before test
+        clear_rejection_registry();
+        
         let promise_ids: Vec<u64> = (0..count).map(|i| base_id + i as u64).collect();
 
         // Track multiple rejections

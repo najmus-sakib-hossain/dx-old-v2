@@ -1561,6 +1561,13 @@ extern "C" fn builtin_call_function(
     arg6: f64,
     arg7: f64,
 ) -> f64 {
+    // Check if this is a BigInt method call
+    if is_bigint_method_id(closure_id) {
+        let method_id = decode_bigint_method_id(closure_id);
+        // arg0 should be the BigInt value (this)
+        return call_bigint_method(method_id, arg0);
+    }
+    
     let heap = get_runtime_heap_lock().lock().unwrap();
     let id = closure_id as u64;
 
@@ -1634,6 +1641,39 @@ extern "C" fn builtin_call_function(
     });
 
     result
+}
+
+/// Call a BigInt method
+fn call_bigint_method(method_id: u64, this_val: f64) -> f64 {
+    // Get the BigInt value
+    let bigint = match get_bigint_from_value(this_val) {
+        Some(v) => v,
+        None => return f64::NAN,
+    };
+    
+    match method_id {
+        0 => {
+            // toString()
+            let string_repr = bigint.to_string();
+            let heap = get_runtime_heap_lock();
+            let mut heap = heap.lock().unwrap();
+            let string_id = heap.allocate_string(string_repr);
+            encode_string_id(string_id)
+        }
+        1 => {
+            // valueOf() - returns the BigInt itself
+            this_val
+        }
+        2 => {
+            // toLocaleString() - same as toString for now
+            let string_repr = bigint.to_string();
+            let heap = get_runtime_heap_lock();
+            let mut heap = heap.lock().unwrap();
+            let string_id = heap.allocate_string(string_repr);
+            encode_string_id(string_id)
+        }
+        _ => f64::NAN,
+    }
 }
 
 /// Get the current closure ID (for captured variable access)
@@ -1861,6 +1901,34 @@ extern "C" fn builtin_set_property(object_id: f64, offset: f64, value: f64) -> f
 }
 
 extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64 {
+    // Check if this is a BigInt value - BigInts have special method handling
+    if is_bigint_id(object_id) {
+        // BigInt methods are handled specially
+        // The key_hash represents the method name
+        // For toString, we return a special function ID that will be handled at call time
+        let key_hash_u64 = key_hash as u64;
+        
+        // Hash of "toString" - we need to check if this is the toString method
+        // The hash is computed the same way as in GetPropertyDynamic
+        const TOSTRING_HASH: u64 = 0x746f537472696e67; // "toString" hash approximation
+        
+        // For BigInt.toString(), return a special marker that indicates this is a BigInt method
+        // We encode this as a special function reference
+        if key_hash_u64 == hash_string("toString") as u64 {
+            // Return a special marker for BigInt.toString
+            // This will be handled by the call mechanism
+            return encode_bigint_method_id(0); // 0 = toString
+        }
+        if key_hash_u64 == hash_string("valueOf") as u64 {
+            return encode_bigint_method_id(1); // 1 = valueOf
+        }
+        if key_hash_u64 == hash_string("toLocaleString") as u64 {
+            return encode_bigint_method_id(2); // 2 = toLocaleString
+        }
+        
+        return f64::NAN;
+    }
+    
     let heap = get_runtime_heap_lock().lock().unwrap();
     let id = object_id as u64;
 
@@ -1870,6 +1938,27 @@ extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64
     }
 
     f64::NAN
+}
+
+/// Encode a BigInt method ID for later dispatch
+fn encode_bigint_method_id(method_id: u64) -> f64 {
+    // Use a special tag offset for BigInt methods
+    const BIGINT_METHOD_TAG: f64 = 3_000_000.0;
+    -(method_id as f64 + BIGINT_METHOD_TAG)
+}
+
+/// Check if a value is a BigInt method reference
+fn is_bigint_method_id(value: f64) -> bool {
+    const BIGINT_METHOD_TAG: f64 = 3_000_000.0;
+    value < -BIGINT_METHOD_TAG + 1.0 && 
+    value >= -BIGINT_METHOD_TAG - 100.0 &&
+    value.fract() == 0.0
+}
+
+/// Decode a BigInt method ID
+fn decode_bigint_method_id(value: f64) -> u64 {
+    const BIGINT_METHOD_TAG: f64 = 3_000_000.0;
+    (-(value + BIGINT_METHOD_TAG)) as u64
 }
 
 extern "C" fn builtin_set_property_dynamic(object_id: f64, key_hash: f64, value: f64) -> f64 {
@@ -2608,32 +2697,53 @@ impl CodeGenerator {
             }
 
             TypedInstruction::CallFunction {
-                dest, callee, args, ..
+                dest, callee, args, this_arg,
             } => {
                 // Call a function object using the runtime call_function builtin
                 let callee_val = locals[callee];
+                
+                // Get the this_arg value if present
+                let this_val = this_arg.map(|t| locals[&t]);
 
                 // Get the call_function builtin
                 if let Some(&call_func_ref) = func_refs.get(&(u32::MAX - 90)) {
                     // Prepare arguments (pad with NaN for unused slots)
                     let nan = builder.ins().f64const(f64::NAN);
-                    let arg_count = builder.ins().f64const(args.len() as f64);
-
-                    // Get argument values (up to 8)
-                    let arg0 = args.first().map(|a| locals[a]).unwrap_or(nan);
-                    let arg1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
-                    let arg2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
-                    let arg3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
-                    let arg4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
-                    let arg5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
-                    let arg6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
-                    let arg7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
+                    
+                    // For method calls, we pass this_val as arg0
+                    // The call_function will handle BigInt methods specially
+                    let (effective_arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7) = 
+                        if let Some(this_v) = this_val {
+                            // Method call - this goes as arg0, actual args shift
+                            let arg_count = builder.ins().f64const((args.len() + 1) as f64);
+                            let a0 = this_v;
+                            let a1 = args.first().map(|a| locals[a]).unwrap_or(nan);
+                            let a2 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
+                            let a3 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
+                            let a4 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
+                            let a5 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
+                            let a6 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
+                            let a7 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
+                            (arg_count, a0, a1, a2, a3, a4, a5, a6, a7)
+                        } else {
+                            // Regular function call
+                            let arg_count = builder.ins().f64const(args.len() as f64);
+                            let a0 = args.first().map(|a| locals[a]).unwrap_or(nan);
+                            let a1 = args.get(1).map(|a| locals[a]).unwrap_or(nan);
+                            let a2 = args.get(2).map(|a| locals[a]).unwrap_or(nan);
+                            let a3 = args.get(3).map(|a| locals[a]).unwrap_or(nan);
+                            let a4 = args.get(4).map(|a| locals[a]).unwrap_or(nan);
+                            let a5 = args.get(5).map(|a| locals[a]).unwrap_or(nan);
+                            let a6 = args.get(6).map(|a| locals[a]).unwrap_or(nan);
+                            let a7 = args.get(7).map(|a| locals[a]).unwrap_or(nan);
+                            (arg_count, a0, a1, a2, a3, a4, a5, a6, a7)
+                        };
 
                     // Call the function
                     let call = builder.ins().call(
                         call_func_ref,
                         &[
-                            callee_val, arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
+                            callee_val, effective_arg_count, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
                         ],
                     );
                     let results = builder.inst_results(call);

@@ -164,11 +164,11 @@ This implementation plan transforms DX-Py into a production-ready Python toolcha
     - DataFrame internal structures
     - Index operations
     - _Requirements: 6.1, 6.2_
-  - [-] 11.2 Implement DataFrame operations
+  - [x] 11.2 Implement DataFrame operations
     - groupby, merge, pivot
     - Aggregation functions
     - _Requirements: 6.3_
-  - [ ] 11.3 Implement I/O operations
+  - [-] 11.3 Implement I/O operations
     - CSV read/write
     - JSON read/write
     - Parquet support
