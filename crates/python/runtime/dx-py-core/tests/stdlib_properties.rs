@@ -372,6 +372,407 @@ fn test_os_path_module_has_required_attributes() {
 }
 
 
+// ===== iteration builtins property tests (Task 7.3) =====
+
+use dx_py_core::builtins::{
+    builtin_enumerate, builtin_zip, builtin_sorted, builtin_reversed, 
+    builtin_iter, builtin_next, builtin_all, builtin_any
+};
+
+/// Generate arbitrary lists of integers for iteration tests
+fn arb_int_list() -> impl Strategy<Value = Vec<i64>> {
+    prop::collection::vec(any::<i64>(), 0..20)
+}
+
+/// Generate arbitrary lists of strings for iteration tests
+fn arb_string_list() -> impl Strategy<Value = Vec<String>> {
+    prop::collection::vec("[a-z]{1,10}".prop_map(|s| s), 0..15)
+}
+
+/// Generate arbitrary boolean lists for all/any tests
+fn arb_bool_list() -> impl Strategy<Value = Vec<bool>> {
+    prop::collection::vec(any::<bool>(), 0..20)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// enumerate should produce (index, value) pairs in order
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_enumerate_produces_indexed_pairs(items in arb_string_list()) {
+        let enumerate_fn = builtin_enumerate();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let result = enumerate_fn.call(&[item_list]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            prop_assert_eq!(l.len(), items.len());
+            
+            for (i, pair) in l.to_vec().into_iter().enumerate() {
+                if let PyValue::Tuple(t) = pair {
+                    let tuple_items = t.to_vec();
+                    prop_assert_eq!(tuple_items.len(), 2);
+                    
+                    // Check index
+                    if let PyValue::Int(idx) = &tuple_items[0] {
+                        prop_assert_eq!(*idx, i as i64);
+                    }
+                    
+                    // Check value
+                    if let PyValue::Str(s) = &tuple_items[1] {
+                        prop_assert_eq!(s.as_ref(), items[i].as_str());
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// enumerate with start should offset indices correctly
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_enumerate_with_start(
+        items in arb_string_list(),
+        start in -10..10i64
+    ) {
+        let enumerate_fn = builtin_enumerate();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let result = enumerate_fn.call(&[item_list, PyValue::Int(start)]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            for (i, pair) in l.to_vec().into_iter().enumerate() {
+                if let PyValue::Tuple(t) = pair {
+                    let tuple_items = t.to_vec();
+                    if let PyValue::Int(idx) = &tuple_items[0] {
+                        prop_assert_eq!(*idx, start + i as i64);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// zip should pair elements from multiple iterables
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_zip_pairs_elements(
+        list1 in arb_int_list(),
+        list2 in arb_string_list()
+    ) {
+        let zip_fn = builtin_zip();
+        
+        let l1 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            list1.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        let l2 = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            list2.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let result = zip_fn.call(&[l1, l2]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            let expected_len = list1.len().min(list2.len());
+            prop_assert_eq!(l.len(), expected_len);
+            
+            for (i, pair) in l.to_vec().into_iter().enumerate() {
+                if let PyValue::Tuple(t) = pair {
+                    let tuple_items = t.to_vec();
+                    prop_assert_eq!(tuple_items.len(), 2);
+                    
+                    if let PyValue::Int(val1) = &tuple_items[0] {
+                        prop_assert_eq!(*val1, list1[i]);
+                    }
+                    if let PyValue::Str(val2) = &tuple_items[1] {
+                        prop_assert_eq!(val2.as_ref(), list2[i].as_str());
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// zip with empty iterable should produce empty result
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_zip_with_empty(items in arb_int_list()) {
+        let zip_fn = builtin_zip();
+        
+        let non_empty = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        let empty = PyValue::List(Arc::new(dx_py_core::PyList::new()));
+        
+        let result = zip_fn.call(&[non_empty, empty]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            prop_assert_eq!(l.len(), 0);
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// sorted should preserve all elements while ordering them
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_sorted_preserves_elements(items in arb_int_list()) {
+        let sorted_fn = builtin_sorted();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        
+        let result = sorted_fn.call(&[item_list]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            prop_assert_eq!(l.len(), items.len());
+            
+            let sorted_items: Vec<i64> = l.to_vec().into_iter()
+                .filter_map(|v| if let PyValue::Int(i) = v { Some(i) } else { None })
+                .collect();
+            
+            // Should be sorted
+            for i in 1..sorted_items.len() {
+                prop_assert!(sorted_items[i-1] <= sorted_items[i], 
+                    "Items should be sorted: {} <= {}", sorted_items[i-1], sorted_items[i]);
+            }
+            
+            // Should contain same elements (count each)
+            let mut original_counts = std::collections::HashMap::new();
+            for item in &items {
+                *original_counts.entry(*item).or_insert(0) += 1;
+            }
+            
+            let mut sorted_counts = std::collections::HashMap::new();
+            for item in &sorted_items {
+                *sorted_counts.entry(*item).or_insert(0) += 1;
+            }
+            
+            prop_assert_eq!(original_counts, sorted_counts);
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// reversed should reverse the order of elements
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_reversed_reverses_order(items in arb_string_list()) {
+        let reversed_fn = builtin_reversed();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let result = reversed_fn.call(&[item_list]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            prop_assert_eq!(l.len(), items.len());
+            
+            let reversed_items: Vec<String> = l.to_vec().into_iter()
+                .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
+                .collect();
+            
+            // Should be in reverse order
+            for (i, item) in reversed_items.iter().enumerate() {
+                let original_index = items.len() - 1 - i;
+                prop_assert_eq!(item.as_str(), items[original_index].as_str());
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// reversed then reversed should return to original order
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_reversed_twice_is_identity(items in arb_int_list()) {
+        let reversed_fn = builtin_reversed();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        
+        let reversed_once = reversed_fn.call(&[item_list.clone()]).unwrap();
+        let reversed_twice = reversed_fn.call(&[reversed_once]).unwrap();
+        
+        if let (PyValue::List(original), PyValue::List(final_result)) = (&item_list, &reversed_twice) {
+            prop_assert_eq!(original.len(), final_result.len());
+            
+            let orig_items = original.to_vec();
+            let final_items = final_result.to_vec();
+            
+            for (orig, final_val) in orig_items.iter().zip(final_items.iter()) {
+                if let (PyValue::Int(o), PyValue::Int(f)) = (orig, final_val) {
+                    prop_assert_eq!(*o, *f);
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// iter should return an iterable equivalent to the original
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_iter_preserves_content(items in arb_string_list()) {
+        let iter_fn = builtin_iter();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+        )));
+        
+        let result = iter_fn.call(&[item_list.clone()]).unwrap();
+        
+        // iter returns a list representation for now
+        if let (PyValue::List(original), PyValue::List(iterable)) = (&item_list, &result) {
+            prop_assert_eq!(original.len(), iterable.len());
+            
+            let orig_items = original.to_vec();
+            let iter_items = iterable.to_vec();
+            
+            for (orig, iter_val) in orig_items.iter().zip(iter_items.iter()) {
+                if let (PyValue::Str(o), PyValue::Str(i)) = (orig, iter_val) {
+                    prop_assert_eq!(o.as_ref(), i.as_ref());
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// all should return True only if all elements are truthy
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_all_checks_all_elements(bools in arb_bool_list()) {
+        let all_fn = builtin_all();
+        
+        let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            bools.iter().map(|b| PyValue::Bool(*b)).collect()
+        )));
+        
+        let result = all_fn.call(&[bool_list]).unwrap();
+        
+        if let PyValue::Bool(all_result) = result {
+            let expected = bools.iter().all(|&b| b);
+            prop_assert_eq!(all_result, expected);
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// all with empty iterable should return True
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_all_empty_is_true(_dummy in 0..10i32) {
+        let all_fn = builtin_all();
+        
+        let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
+        let result = all_fn.call(&[empty_list]).unwrap();
+        
+        prop_assert!(matches!(result, PyValue::Bool(true)));
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// any should return True if at least one element is truthy
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_any_checks_any_element(bools in arb_bool_list()) {
+        let any_fn = builtin_any();
+        
+        let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            bools.iter().map(|b| PyValue::Bool(*b)).collect()
+        )));
+        
+        let result = any_fn.call(&[bool_list]).unwrap();
+        
+        if let PyValue::Bool(any_result) = result {
+            let expected = bools.iter().any(|&b| b);
+            prop_assert_eq!(any_result, expected);
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// any with empty iterable should return False
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_any_empty_is_false(_dummy in 0..10i32) {
+        let any_fn = builtin_any();
+        
+        let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
+        let result = any_fn.call(&[empty_list]).unwrap();
+        
+        prop_assert!(matches!(result, PyValue::Bool(false)));
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// all and any should be logical opposites for boolean lists
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_all_any_complement(bools in arb_bool_list()) {
+        if bools.is_empty() {
+            return Ok(()); // Skip empty case as it's handled separately
+        }
+        
+        let all_fn = builtin_all();
+        let any_fn = builtin_any();
+        
+        let bool_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            bools.iter().map(|b| PyValue::Bool(*b)).collect()
+        )));
+        
+        let all_result = all_fn.call(&[bool_list.clone()]).unwrap();
+        let any_result = any_fn.call(&[bool_list]).unwrap();
+        
+        if let (PyValue::Bool(all_val), PyValue::Bool(any_val)) = (all_result, any_result) {
+            // If all are true, any must be true
+            if all_val {
+                prop_assert!(any_val, "If all() is true, any() must be true");
+            }
+            
+            // If any is false, all must be false
+            if !any_val {
+                prop_assert!(!all_val, "If any() is false, all() must be false");
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// next should return first element of non-empty iterable
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_next_returns_first(items in prop::collection::vec(any::<i64>(), 1..20)) {
+        let next_fn = builtin_next();
+        
+        let item_list = PyValue::List(Arc::new(dx_py_core::PyList::from_values(
+            items.iter().map(|i| PyValue::Int(*i)).collect()
+        )));
+        
+        let result = next_fn.call(&[item_list]).unwrap();
+        
+        if let PyValue::Int(first) = result {
+            prop_assert_eq!(first, items[0]);
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// next with default should return default for empty iterable
+    /// Validates: Requirements 4.1, 4.13
+    #[test]
+    fn prop_next_default_on_empty(default in any::<i64>()) {
+        let next_fn = builtin_next();
+        
+        let empty_list = PyValue::List(Arc::new(dx_py_core::PyList::new()));
+        let result = next_fn.call(&[empty_list, PyValue::Int(default)]).unwrap();
+        
+        if let PyValue::Int(val) = result {
+            prop_assert_eq!(val, default);
+        }
+    }
+}
+
 // ===== collections module property tests (Task 7.11) =====
 
 use dx_py_core::stdlib::{collections_builtins, collections_module};
@@ -1778,5 +2179,770 @@ fn test_json_unicode_escape() {
     
     if let (PyValue::Str(orig), PyValue::Str(parsed)) = (&value, &parsed) {
         assert_eq!(orig.as_ref(), parsed.as_ref());
+    }
+}
+
+
+// ===== re module property tests (Task 9.4) =====
+
+use dx_py_core::stdlib::{re_builtins, re_module};
+
+/// Generate valid regex patterns (simple patterns that won't cause regex errors)
+fn arb_simple_pattern() -> impl Strategy<Value = String> {
+    prop_oneof![
+        "[a-z]+".prop_map(|s| s),  // Literal strings
+        Just("[a-z]+".to_string()),  // Character class
+        Just("\\d+".to_string()),    // Digit class
+        Just("\\w+".to_string()),    // Word class
+        Just("\\s+".to_string()),    // Whitespace class
+        Just(".+".to_string()),      // Any character
+        Just("^[a-z]+".to_string()), // Anchored start
+        Just("[a-z]+$".to_string()), // Anchored end
+    ]
+}
+
+/// Generate strings that will match simple patterns
+fn arb_matchable_string() -> impl Strategy<Value = String> {
+    "[a-z]{1,20}".prop_map(|s| s)
+}
+
+/// Generate strings with digits
+fn arb_digit_string() -> impl Strategy<Value = String> {
+    "[0-9]{1,10}".prop_map(|s| s)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.compile should return a Pattern object with the pattern stored
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_compile_stores_pattern(pattern in arb_simple_pattern()) {
+        let compile = re_builtins().into_iter().find(|f| f.name == "compile").unwrap();
+        
+        let result = compile.call(&[PyValue::Str(Arc::from(pattern.clone()))]).unwrap();
+        
+        if let PyValue::Dict(d) = result {
+            let stored_pattern = d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None);
+            if let PyValue::Str(s) = stored_pattern {
+                prop_assert_eq!(s.as_ref(), pattern.as_str());
+            } else {
+                prop_assert!(false, "Expected pattern string in Pattern object");
+            }
+        } else {
+            prop_assert!(false, "Expected dict from compile");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.match should return Match object when pattern matches at start
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_match_at_start(text in arb_matchable_string()) {
+        let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+        
+        // Pattern that matches lowercase letters
+        let pattern = "[a-z]+";
+        
+        let result = match_fn.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text.clone())),
+        ]).unwrap();
+        
+        // Should match since text is all lowercase letters
+        if let PyValue::Dict(d) = result {
+            let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
+            if let PyValue::Str(s) = matched {
+                // Match should be a prefix of the text
+                prop_assert!(text.starts_with(s.as_ref()), 
+                    "Match '{}' should be prefix of '{}'", s, text);
+            }
+        } else {
+            prop_assert!(false, "Expected Match object for matching text");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.match should return None when pattern doesn't match at start
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_match_no_match_at_start(text in arb_matchable_string()) {
+        let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+        
+        // Pattern that matches digits - won't match lowercase text at start
+        let pattern = "\\d+";
+        
+        let result = match_fn.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        // Should not match since text is all lowercase letters
+        prop_assert!(matches!(result, PyValue::None), "Expected None for non-matching text");
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.search should find pattern anywhere in string
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_search_finds_anywhere(
+        prefix in "[A-Z]{0,5}",
+        middle in arb_digit_string(),
+        suffix in "[A-Z]{0,5}"
+    ) {
+        let search = re_builtins().into_iter().find(|f| f.name == "search").unwrap();
+        
+        let text = format!("{}{}{}", prefix, middle, suffix);
+        let pattern = "\\d+";
+        
+        let result = search.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text.clone())),
+        ]).unwrap();
+        
+        // Should find the digits in the middle
+        if let PyValue::Dict(d) = result {
+            let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
+            if let PyValue::Str(s) = matched {
+                prop_assert_eq!(s.as_ref(), middle.as_str(), 
+                    "Should find digits '{}' in '{}'", middle, text);
+            }
+        } else {
+            prop_assert!(false, "Expected Match object");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.findall should return all non-overlapping matches
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_findall_returns_all(
+        words in prop::collection::vec(arb_matchable_string(), 1..5)
+    ) {
+        let findall = re_builtins().into_iter().find(|f| f.name == "findall").unwrap();
+        
+        // Join words with spaces
+        let text = words.join(" ");
+        let pattern = "[a-z]+";
+        
+        let result = findall.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            // Should find at least as many matches as words
+            prop_assert!(l.len() >= words.len(), 
+                "Should find at least {} matches, found {}", words.len(), l.len());
+            
+            // Each word should be in the results
+            let results: Vec<String> = l.to_vec().into_iter()
+                .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
+                .collect();
+            
+            for word in &words {
+                prop_assert!(results.contains(word), 
+                    "Word '{}' should be in results {:?}", word, results);
+            }
+        } else {
+            prop_assert!(false, "Expected list from findall");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.sub should replace all occurrences
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_sub_replaces_all(
+        words in prop::collection::vec("[a-z]{2,5}".prop_map(|s| s), 1..5),
+        replacement in "[A-Z]{1,3}"
+    ) {
+        let sub = re_builtins().into_iter().find(|f| f.name == "sub").unwrap();
+        
+        let text = words.join(" ");
+        let pattern = "[a-z]+";
+        
+        let result = sub.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(replacement.clone())),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        if let PyValue::Str(s) = result {
+            // Result should not contain any lowercase letters (all replaced)
+            let has_lowercase = s.chars().any(|c| c.is_ascii_lowercase());
+            prop_assert!(!has_lowercase, 
+                "Result '{}' should not contain lowercase letters", s);
+            
+            // Result should contain the replacement
+            prop_assert!(s.contains(&replacement), 
+                "Result '{}' should contain replacement '{}'", s, replacement);
+        } else {
+            prop_assert!(false, "Expected string from sub");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.subn should return count of replacements
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_subn_returns_count(
+        words in prop::collection::vec("[a-z]{2,5}".prop_map(|s| s), 1..5)
+    ) {
+        let subn = re_builtins().into_iter().find(|f| f.name == "subn").unwrap();
+        
+        let text = words.join(" ");
+        let pattern = "[a-z]+";
+        
+        let result = subn.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from("X")),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        if let PyValue::Tuple(t) = result {
+            let parts = t.to_vec();
+            prop_assert_eq!(parts.len(), 2, "subn should return tuple of 2 elements");
+            
+            if let PyValue::Int(count) = &parts[1] {
+                // Count should be at least the number of words
+                prop_assert!(*count >= words.len() as i64, 
+                    "Count {} should be >= {}", count, words.len());
+            }
+        } else {
+            prop_assert!(false, "Expected tuple from subn");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.split should split string by pattern
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_split_by_pattern(
+        words in prop::collection::vec("[a-z]{2,5}".prop_map(|s| s), 2..5)
+    ) {
+        let split = re_builtins().into_iter().find(|f| f.name == "split").unwrap();
+        
+        // Join with digits as separators
+        let text = words.join("123");
+        let pattern = "\\d+";
+        
+        let result = split.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        if let PyValue::List(l) = result {
+            // Should have same number of parts as words
+            prop_assert_eq!(l.len(), words.len(), 
+                "Split should produce {} parts, got {}", words.len(), l.len());
+            
+            // Parts should match original words
+            let parts: Vec<String> = l.to_vec().into_iter()
+                .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
+                .collect();
+            
+            prop_assert_eq!(parts, words);
+        } else {
+            prop_assert!(false, "Expected list from split");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// re.escape should escape special regex characters
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_escape_makes_literal(special in "[.+*?^${}()\\[\\]|\\\\]{1,5}") {
+        let escape = re_builtins().into_iter().find(|f| f.name == "escape").unwrap();
+        let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+        
+        // Escape the special characters
+        let escaped = escape.call(&[PyValue::Str(Arc::from(special.clone()))]).unwrap();
+        
+        if let PyValue::Str(escaped_pattern) = escaped {
+            // Using escaped pattern should match the literal string
+            let result = match_fn.call(&[
+                PyValue::Str(escaped_pattern),
+                PyValue::Str(Arc::from(special.clone())),
+            ]).unwrap();
+            
+            // Should match the literal special characters
+            if let PyValue::Dict(d) = result {
+                let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
+                if let PyValue::Str(s) = matched {
+                    prop_assert_eq!(s.as_ref(), special.as_str());
+                }
+            } else {
+                prop_assert!(false, "Escaped pattern should match literal string");
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Match.span should return (start, end) where end - start = len(match)
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_match_span_consistency(
+        prefix in "[A-Z]{0,5}",
+        match_text in arb_matchable_string()
+    ) {
+        let search = re_builtins().into_iter().find(|f| f.name == "search").unwrap();
+        let span_fn = re_builtins().into_iter().find(|f| f.name == "Match_span").unwrap();
+        
+        let text = format!("{}{}", prefix, match_text);
+        let pattern = "[a-z]+";
+        
+        let result = search.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text)),
+        ]).unwrap();
+        
+        if let PyValue::Dict(d) = &result {
+            let span = span_fn.call(&[result.clone()]).unwrap();
+            
+            if let PyValue::Tuple(t) = span {
+                let parts = t.to_vec();
+                if let (PyValue::Int(start), PyValue::Int(end)) = (&parts[0], &parts[1]) {
+                    let matched = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
+                    if let PyValue::Str(s) = matched {
+                        // end - start should equal match length
+                        prop_assert_eq!((*end - *start) as usize, s.len(),
+                            "span ({}, {}) should have length {}", start, end, s.len());
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Match.group(0) should return the full match
+    /// Validates: Requirements 4.10, 4.13
+    #[test]
+    fn prop_re_match_group_zero(text in arb_matchable_string()) {
+        let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+        let group_fn = re_builtins().into_iter().find(|f| f.name == "Match_group").unwrap();
+        
+        let pattern = "[a-z]+";
+        
+        let result = match_fn.call(&[
+            PyValue::Str(Arc::from(pattern)),
+            PyValue::Str(Arc::from(text.clone())),
+        ]).unwrap();
+        
+        if let PyValue::Dict(d) = &result {
+            let group0 = group_fn.call(&[result.clone(), PyValue::Int(0)]).unwrap();
+            let stored_match = d.get(&PyKey::Str(Arc::from("_match")), PyValue::None);
+            
+            // group(0) should equal the stored match
+            if let (PyValue::Str(g), PyValue::Str(m)) = (&group0, &stored_match) {
+                prop_assert_eq!(g.as_ref(), m.as_ref());
+            }
+        }
+    }
+}
+
+// ===== re module unit tests =====
+
+#[test]
+fn test_re_module_has_required_attributes() {
+    let re = re_module();
+    
+    // Check required flags exist
+    assert!(re.contains(&PyKey::Str(Arc::from("IGNORECASE"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("I"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("MULTILINE"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("M"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("DOTALL"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("S"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("VERBOSE"))));
+    assert!(re.contains(&PyKey::Str(Arc::from("X"))));
+}
+
+#[test]
+fn test_re_compile_basic() {
+    let compile = re_builtins().into_iter().find(|f| f.name == "compile").unwrap();
+    
+    let result = compile.call(&[PyValue::Str(Arc::from("[a-z]+"))]).unwrap();
+    
+    if let PyValue::Dict(d) = result {
+        let class = d.get(&PyKey::Str(Arc::from("__class__")), PyValue::None);
+        assert!(matches!(class, PyValue::Str(s) if s.as_ref() == "Pattern"));
+    } else {
+        panic!("Expected Pattern object");
+    }
+}
+
+#[test]
+fn test_re_match_with_groups() {
+    let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+    let groups_fn = re_builtins().into_iter().find(|f| f.name == "Match_groups").unwrap();
+    
+    let result = match_fn.call(&[
+        PyValue::Str(Arc::from("(\\w+)@(\\w+)")),
+        PyValue::Str(Arc::from("user@domain")),
+    ]).unwrap();
+    
+    if let PyValue::Dict(_) = &result {
+        let groups = groups_fn.call(&[result]).unwrap();
+        
+        if let PyValue::Tuple(t) = groups {
+            let parts = t.to_vec();
+            assert_eq!(parts.len(), 2);
+            assert!(matches!(&parts[0], PyValue::Str(s) if s.as_ref() == "user"));
+            assert!(matches!(&parts[1], PyValue::Str(s) if s.as_ref() == "domain"));
+        } else {
+            panic!("Expected tuple from groups");
+        }
+    } else {
+        panic!("Expected Match object");
+    }
+}
+
+#[test]
+fn test_re_findall_with_groups() {
+    let findall = re_builtins().into_iter().find(|f| f.name == "findall").unwrap();
+    
+    let result = findall.call(&[
+        PyValue::Str(Arc::from("(\\d+)-(\\d+)")),
+        PyValue::Str(Arc::from("1-2 3-4 5-6")),
+    ]).unwrap();
+    
+    if let PyValue::List(l) = result {
+        assert_eq!(l.len(), 3);
+        
+        // Each match should be a tuple of the two groups
+        for item in l.to_vec() {
+            if let PyValue::Tuple(t) = item {
+                assert_eq!(t.len(), 2);
+            } else {
+                panic!("Expected tuple for grouped match");
+            }
+        }
+    } else {
+        panic!("Expected list from findall");
+    }
+}
+
+#[test]
+fn test_re_sub_with_backreference() {
+    let sub = re_builtins().into_iter().find(|f| f.name == "sub").unwrap();
+    
+    let result = sub.call(&[
+        PyValue::Str(Arc::from("(\\w+)")),
+        PyValue::Str(Arc::from("[$1]")),
+        PyValue::Str(Arc::from("hello world")),
+    ]).unwrap();
+    
+    if let PyValue::Str(s) = result {
+        assert_eq!(s.as_ref(), "[hello] [world]");
+    } else {
+        panic!("Expected string from sub");
+    }
+}
+
+#[test]
+fn test_re_split_with_maxsplit() {
+    let split = re_builtins().into_iter().find(|f| f.name == "split").unwrap();
+    
+    let result = split.call(&[
+        PyValue::Str(Arc::from("\\s+")),
+        PyValue::Str(Arc::from("a b c d e")),
+        PyValue::Int(2),  // maxsplit
+    ]).unwrap();
+    
+    if let PyValue::List(l) = result {
+        assert_eq!(l.len(), 3);  // 2 splits = 3 parts
+        
+        let parts: Vec<String> = l.to_vec().into_iter()
+            .filter_map(|v| if let PyValue::Str(s) = v { Some(s.to_string()) } else { None })
+            .collect();
+        
+        assert_eq!(parts, vec!["a", "b", "c d e"]);
+    } else {
+        panic!("Expected list from split");
+    }
+}
+
+#[test]
+fn test_re_ignorecase_flag() {
+    let match_fn = re_builtins().into_iter().find(|f| f.name == "match").unwrap();
+    
+    // Without flag - should not match
+    let result1 = match_fn.call(&[
+        PyValue::Str(Arc::from("hello")),
+        PyValue::Str(Arc::from("HELLO")),
+    ]).unwrap();
+    assert!(matches!(result1, PyValue::None));
+    
+    // With IGNORECASE flag (2) - should match
+    let result2 = match_fn.call(&[
+        PyValue::Str(Arc::from("hello")),
+        PyValue::Str(Arc::from("HELLO")),
+        PyValue::Int(2),  // IGNORECASE
+    ]).unwrap();
+    assert!(matches!(result2, PyValue::Dict(_)));
+}
+
+
+// ===== pathlib module property tests (Task 10.3) =====
+
+use dx_py_core::stdlib::{pathlib_builtins, pathlib_module};
+
+/// Generate valid path components for pathlib tests
+fn arb_pathlib_component() -> impl Strategy<Value = String> {
+    "[a-zA-Z0-9_-]{1,15}".prop_filter("non-empty", |s| !s.is_empty())
+}
+
+/// Generate file extensions
+fn arb_extension() -> impl Strategy<Value = String> {
+    "[a-z]{1,4}".prop_map(|s| s)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path constructor should store the path correctly
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_path_stores_path(path in arb_pathlib_component()) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+        
+        let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path.clone()))]).unwrap();
+        let result = str_fn.call(&[path_obj]).unwrap();
+        
+        if let PyValue::Str(s) = result {
+            prop_assert_eq!(s.as_ref(), path.as_str());
+        } else {
+            prop_assert!(false, "Expected string from Path_str");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.joinpath should combine paths correctly
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_joinpath_combines(
+        base in arb_pathlib_component(),
+        child in arb_pathlib_component()
+    ) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
+        let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+        
+        let base_path = path_fn.call(&[PyValue::Str(Arc::from(base.clone()))]).unwrap();
+        let joined = joinpath_fn.call(&[base_path, PyValue::Str(Arc::from(child.clone()))]).unwrap();
+        let result = str_fn.call(&[joined]).unwrap();
+        
+        if let PyValue::Str(s) = result {
+            // Result should contain both base and child
+            prop_assert!(s.contains(&base), "Joined path should contain base");
+            prop_assert!(s.contains(&child), "Joined path should contain child");
+        } else {
+            prop_assert!(false, "Expected string from Path_str");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.parent then joinpath with name should reconstruct path
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_parent_name_reconstruct(
+        parent in arb_pathlib_component(),
+        name in arb_pathlib_component()
+    ) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
+        let parent_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_parent").unwrap();
+        let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+        
+        // Create path: parent/name
+        let base = path_fn.call(&[PyValue::Str(Arc::from(parent.clone()))]).unwrap();
+        let full_path = joinpath_fn.call(&[base, PyValue::Str(Arc::from(name.clone()))]).unwrap();
+        let original = str_fn.call(&[full_path.clone()]).unwrap();
+        
+        // Get parent
+        let parent_path = parent_fn.call(&[full_path]).unwrap();
+        
+        // Rejoin with name
+        let reconstructed = joinpath_fn.call(&[parent_path, PyValue::Str(Arc::from(name))]).unwrap();
+        let result = str_fn.call(&[reconstructed]).unwrap();
+        
+        if let (PyValue::Str(orig), PyValue::Str(recon)) = (&original, &result) {
+            prop_assert_eq!(orig.as_ref(), recon.as_ref());
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.with_suffix should change only the suffix
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_with_suffix_changes_suffix(
+        stem in arb_pathlib_component(),
+        old_ext in arb_extension(),
+        new_ext in arb_extension()
+    ) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let with_suffix_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_with_suffix").unwrap();
+        let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+        
+        let filename = format!("{}.{}", stem, old_ext);
+        let path_obj = path_fn.call(&[PyValue::Str(Arc::from(filename))]).unwrap();
+        
+        let new_suffix = format!(".{}", new_ext);
+        let new_path = with_suffix_fn.call(&[path_obj, PyValue::Str(Arc::from(new_suffix.clone()))]).unwrap();
+        let result = str_fn.call(&[new_path]).unwrap();
+        
+        if let PyValue::Str(s) = result {
+            // Should contain stem
+            prop_assert!(s.contains(&stem), "New path should contain stem");
+            // Should end with new extension
+            prop_assert!(s.ends_with(&new_ext), "New path should end with new extension");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.with_name should change only the name
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_with_name_changes_name(
+        parent in arb_pathlib_component(),
+        old_name in arb_pathlib_component(),
+        new_name in arb_pathlib_component()
+    ) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
+        let with_name_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_with_name").unwrap();
+        let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+        
+        // Create path: parent/old_name
+        let base = path_fn.call(&[PyValue::Str(Arc::from(parent.clone()))]).unwrap();
+        let full_path = joinpath_fn.call(&[base, PyValue::Str(Arc::from(old_name))]).unwrap();
+        
+        // Change name
+        let new_path = with_name_fn.call(&[full_path, PyValue::Str(Arc::from(new_name.clone()))]).unwrap();
+        let result = str_fn.call(&[new_path]).unwrap();
+        
+        if let PyValue::Str(s) = result {
+            // Should contain parent
+            prop_assert!(s.contains(&parent), "New path should contain parent");
+            // Should contain new name
+            prop_assert!(s.contains(&new_name), "New path should contain new name");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.exists should return bool for any path
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_exists_returns_bool(path in arb_pathlib_component()) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let exists_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_exists").unwrap();
+        
+        let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path))]).unwrap();
+        let result = exists_fn.call(&[path_obj]).unwrap();
+        
+        prop_assert!(matches!(result, PyValue::Bool(_)));
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.is_file and is_dir should be mutually exclusive
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_isfile_isdir_exclusive(path in arb_pathlib_component()) {
+        let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+        let is_file_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_file").unwrap();
+        let is_dir_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_dir").unwrap();
+        
+        let path_obj = path_fn.call(&[PyValue::Str(Arc::from(path))]).unwrap();
+        
+        let is_file = is_file_fn.call(&[path_obj.clone()]).unwrap();
+        let is_dir = is_dir_fn.call(&[path_obj]).unwrap();
+        
+        if let (PyValue::Bool(f), PyValue::Bool(d)) = (is_file, is_dir) {
+            // Cannot be both file and directory
+            prop_assert!(!(f && d), "Path cannot be both file and directory");
+        }
+    }
+
+    /// Feature: dx-py-production-ready, Property 9: Stdlib Function Equivalence
+    /// Path.cwd should return a Path that exists and is a directory
+    /// Validates: Requirements 4.12, 4.13
+    #[test]
+    fn prop_pathlib_cwd_exists_and_is_dir(_dummy in 0..10i32) {
+        let cwd_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_cwd").unwrap();
+        let exists_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_exists").unwrap();
+        let is_dir_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_is_dir").unwrap();
+        
+        let cwd = cwd_fn.call(&[]).unwrap();
+        
+        let exists = exists_fn.call(&[cwd.clone()]).unwrap();
+        let is_dir = is_dir_fn.call(&[cwd]).unwrap();
+        
+        prop_assert!(matches!(exists, PyValue::Bool(true)), "cwd should exist");
+        prop_assert!(matches!(is_dir, PyValue::Bool(true)), "cwd should be a directory");
+    }
+}
+
+// ===== pathlib module unit tests =====
+
+#[test]
+fn test_pathlib_module_has_required_attributes() {
+    let pathlib = pathlib_module();
+    
+    let name = pathlib.getitem(&PyKey::Str(Arc::from("__name__"))).unwrap();
+    if let PyValue::Str(s) = name {
+        assert_eq!(s.as_ref(), "pathlib");
+    }
+}
+
+#[test]
+fn test_pathlib_path_parts() {
+    let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+    
+    let path_obj = path_fn.call(&[PyValue::Str(Arc::from("a/b/c"))]).unwrap();
+    
+    if let PyValue::Dict(d) = path_obj {
+        let name = d.get(&PyKey::Str(Arc::from("name")), PyValue::None);
+        assert!(matches!(name, PyValue::Str(s) if s.as_ref() == "c"));
+    }
+}
+
+#[test]
+fn test_pathlib_path_suffix() {
+    let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+    
+    let path_obj = path_fn.call(&[PyValue::Str(Arc::from("file.txt"))]).unwrap();
+    
+    if let PyValue::Dict(d) = path_obj {
+        let suffix = d.get(&PyKey::Str(Arc::from("suffix")), PyValue::None);
+        assert!(matches!(suffix, PyValue::Str(s) if s.as_ref() == ".txt"));
+        
+        let stem = d.get(&PyKey::Str(Arc::from("stem")), PyValue::None);
+        assert!(matches!(stem, PyValue::Str(s) if s.as_ref() == "file"));
+    }
+}
+
+#[test]
+fn test_pathlib_joinpath_multiple() {
+    let path_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path").unwrap();
+    let joinpath_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_joinpath").unwrap();
+    let str_fn = pathlib_builtins().into_iter().find(|f| f.name == "Path_str").unwrap();
+    
+    let base = path_fn.call(&[PyValue::Str(Arc::from("a"))]).unwrap();
+    let joined = joinpath_fn.call(&[
+        base,
+        PyValue::Str(Arc::from("b")),
+        PyValue::Str(Arc::from("c")),
+    ]).unwrap();
+    
+    let result = str_fn.call(&[joined]).unwrap();
+    
+    if let PyValue::Str(s) = result {
+        assert!(s.contains("a"));
+        assert!(s.contains("b"));
+        assert!(s.contains("c"));
     }
 }

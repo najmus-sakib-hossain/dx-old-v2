@@ -151,11 +151,7 @@ pub fn lower_expr(ctx: &mut ExprContext, expr: &Expression) -> DxResult<LocalId>
             "Class expressions (e.g., const MyClass = class { }) are not yet supported in DX-JS",
             "Use class declarations instead: class MyClass { }",
         )),
-        Expression::ImportExpression(_) => Err(unsupported_feature(
-            "dynamic import",
-            "Dynamic import() expressions are not yet supported in DX-JS",
-            "Use static import statements at the top of your module",
-        )),
+        Expression::ImportExpression(import_expr) => lower_import_expression(ctx, import_expr),
         Expression::TaggedTemplateExpression(_) => Err(unsupported_feature(
             "tagged template literals",
             "Tagged template literals (e.g., tag`string`) are not yet supported in DX-JS",
@@ -1893,6 +1889,44 @@ fn lower_this_expression(ctx: &mut ExprContext) -> DxResult<LocalId> {
     // this - get the current `this` binding
     let dest = ctx.builder.add_local("_this".to_string(), Type::Any);
     ctx.builder.emit(TypedInstruction::GetThis { dest });
+    Ok(dest)
+}
+
+/// Lower a dynamic import expression
+///
+/// import(specifier) returns a Promise that resolves to the module namespace:
+/// 1. Evaluate the specifier expression (should be a string)
+/// 2. Create a Promise for the import operation
+/// 3. Resolve the module specifier
+/// 4. Load and evaluate the module
+/// 5. Resolve the Promise with the module namespace
+///
+/// Requirements:
+/// - 2.1: WHEN `import(specifier)` is called with a valid module path, THE Runtime SHALL return a Promise
+/// - 2.2: WHEN `import(specifier)` is called with a relative path, THE Runtime SHALL resolve it relative to the importing module
+/// - 2.3: WHEN `import(specifier)` is called with a bare specifier, THE Runtime SHALL resolve it using Node.js module resolution
+fn lower_import_expression(
+    ctx: &mut ExprContext,
+    import_expr: &ImportExpression,
+) -> DxResult<LocalId> {
+    // Evaluate the specifier expression
+    let specifier = lower_expr(ctx, &import_expr.source)?;
+
+    // Create destination for the Promise
+    let dest = ctx.builder.add_local("_import_promise".to_string(), Type::Any);
+
+    // Emit the dynamic import instruction
+    // This will:
+    // 1. Get the specifier string
+    // 2. Resolve the module path
+    // 3. Create a Promise
+    // 4. Load and evaluate the module asynchronously
+    // 5. Resolve/reject the Promise based on the result
+    ctx.builder.emit(TypedInstruction::DynamicImport {
+        dest,
+        specifier,
+    });
+
     Ok(dest)
 }
 

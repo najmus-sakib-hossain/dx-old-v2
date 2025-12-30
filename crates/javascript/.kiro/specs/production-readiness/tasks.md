@@ -66,8 +66,8 @@ This implementation plan breaks down the production readiness work into discrete
 - [x] 2. Checkpoint - BigInt Complete
   - Ensure all BigInt tests pass, ask the user if questions arise.
 
-- [ ] 3. Implement Dynamic Import Support
-  - [ ] 3.1 Create DynamicImportLoader module
+- [-] 3. Implement Dynamic Import Support
+  - [x] 3.1 Create DynamicImportLoader module
     - Create `runtime/src/compiler/dynamic_import.rs`
     - Implement ModuleResolver for specifier resolution
     - Implement module cache with HashMap<String, ModuleNamespace>

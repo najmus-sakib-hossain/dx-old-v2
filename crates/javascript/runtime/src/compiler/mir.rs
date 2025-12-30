@@ -394,6 +394,13 @@ pub enum TypedInstruction {
         function_id: FunctionId,
         is_static: bool,
     },
+
+    /// Dynamic import expression - import(specifier)
+    /// Returns a Promise that resolves to the module namespace
+    DynamicImport {
+        dest: LocalId,
+        specifier: LocalId,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,6 +1,7 @@
 //! Debugging support for DX-Py runtime
 //!
 //! Provides line number tracking, stack traces, and debugger protocol support.
+//! Implements Python-compatible traceback capture and formatting.
 
 use crate::pyframe::PyFrame;
 use std::fmt;
@@ -84,6 +85,10 @@ pub struct TracebackFrame {
     pub lineno: u32,
     /// Instruction pointer
     pub ip: usize,
+    /// Source code line (if available)
+    pub source_line: Option<String>,
+    /// Column offset (if available)
+    pub col_offset: Option<u32>,
 }
 
 impl TracebackFrame {
@@ -95,6 +100,57 @@ impl TracebackFrame {
             filename: frame.function.filename.clone(),
             lineno: frame.lineno,
             ip: frame.ip,
+            source_line: None,
+            col_offset: None,
+        }
+    }
+
+    /// Create a new traceback frame with all fields
+    pub fn new(
+        func_name: impl Into<String>,
+        filename: Option<String>,
+        lineno: u32,
+    ) -> Self {
+        Self {
+            func_name: func_name.into(),
+            module: None,
+            filename,
+            lineno,
+            ip: 0,
+            source_line: None,
+            col_offset: None,
+        }
+    }
+
+    /// Set the source line
+    pub fn with_source_line(mut self, line: impl Into<String>) -> Self {
+        self.source_line = Some(line.into());
+        self
+    }
+
+    /// Set the module name
+    pub fn with_module(mut self, module: impl Into<String>) -> Self {
+        self.module = Some(module.into());
+        self
+    }
+
+    /// Set the column offset
+    pub fn with_col_offset(mut self, col: u32) -> Self {
+        self.col_offset = Some(col);
+        self
+    }
+
+    /// Try to load the source line from the file
+    pub fn load_source_line(&mut self) {
+        if self.source_line.is_some() {
+            return;
+        }
+        if let Some(ref filename) = self.filename {
+            if let Ok(content) = std::fs::read_to_string(filename) {
+                if let Some(line) = content.lines().nth(self.lineno.saturating_sub(1) as usize) {
+                    self.source_line = Some(line.to_string());
+                }
+            }
         }
     }
 }
@@ -102,7 +158,16 @@ impl TracebackFrame {
 impl fmt::Display for TracebackFrame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let filename = self.filename.as_deref().unwrap_or("<unknown>");
-        write!(f, "  File \"{}\", line {}, in {}", filename, self.lineno, self.func_name)
+        write!(f, "  File \"{}\", line {}, in {}", filename, self.lineno, self.func_name)?;
+        
+        // Include source line if available (Python-style formatting)
+        if let Some(ref source) = self.source_line {
+            let trimmed = source.trim();
+            if !trimmed.is_empty() {
+                write!(f, "\n    {}", trimmed)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -133,14 +198,33 @@ impl Traceback {
         tb
     }
 
+    /// Create traceback from a frame chain, capturing source lines
+    pub fn from_frame_with_source(frame: Arc<PyFrame>) -> Self {
+        let mut tb = Self::from_frame(frame);
+        for frame in &mut tb.frames {
+            frame.load_source_line();
+        }
+        tb
+    }
+
     /// Add a frame to the traceback
     pub fn push(&mut self, frame: TracebackFrame) {
         self.frames.push(frame);
     }
 
+    /// Add a frame at the beginning (for building traceback during unwinding)
+    pub fn push_front(&mut self, frame: TracebackFrame) {
+        self.frames.insert(0, frame);
+    }
+
     /// Get all frames
     pub fn frames(&self) -> &[TracebackFrame] {
         &self.frames
+    }
+
+    /// Get mutable access to frames
+    pub fn frames_mut(&mut self) -> &mut [TracebackFrame] {
+        &mut self.frames
     }
 
     /// Get the innermost (most recent) frame
@@ -156,6 +240,24 @@ impl Traceback {
     /// Get depth (number of frames)
     pub fn depth(&self) -> usize {
         self.frames.len()
+    }
+
+    /// Check if traceback is empty
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+
+    /// Extend this traceback with another
+    pub fn extend(&mut self, other: &Traceback) {
+        self.frames.extend(other.frames.iter().cloned());
+    }
+
+    /// Limit the traceback to a maximum number of frames
+    pub fn limit(&mut self, max_frames: usize) {
+        if self.frames.len() > max_frames {
+            let removed = self.frames.len() - max_frames;
+            self.frames.drain(0..removed);
+        }
     }
 }
 
@@ -418,13 +520,8 @@ mod tests {
 
     #[test]
     fn test_traceback_frame_display() {
-        let frame = TracebackFrame {
-            func_name: "test_func".to_string(),
-            module: Some("test_module".to_string()),
-            filename: Some("test.py".to_string()),
-            lineno: 42,
-            ip: 100,
-        };
+        let frame = TracebackFrame::new("test_func", Some("test.py".to_string()), 42)
+            .with_module("test_module");
 
         let display = format!("{}", frame);
         assert!(display.contains("test.py"));
@@ -433,27 +530,49 @@ mod tests {
     }
 
     #[test]
+    fn test_traceback_frame_with_source() {
+        let frame = TracebackFrame::new("test_func", Some("test.py".to_string()), 42)
+            .with_source_line("    x = 1 + 2");
+
+        let display = format!("{}", frame);
+        assert!(display.contains("test.py"));
+        assert!(display.contains("x = 1 + 2"));
+    }
+
+    #[test]
     fn test_traceback_display() {
         let mut tb = Traceback::new();
-        tb.push(TracebackFrame {
-            func_name: "outer".to_string(),
-            module: None,
-            filename: Some("test.py".to_string()),
-            lineno: 10,
-            ip: 0,
-        });
-        tb.push(TracebackFrame {
-            func_name: "inner".to_string(),
-            module: None,
-            filename: Some("test.py".to_string()),
-            lineno: 20,
-            ip: 50,
-        });
+        tb.push(TracebackFrame::new("outer", Some("test.py".to_string()), 10));
+        tb.push(TracebackFrame::new("inner", Some("test.py".to_string()), 20));
 
         let display = format!("{}", tb);
         assert!(display.contains("Traceback"));
         assert!(display.contains("outer"));
         assert!(display.contains("inner"));
+    }
+
+    #[test]
+    fn test_traceback_push_front() {
+        let mut tb = Traceback::new();
+        tb.push(TracebackFrame::new("inner", Some("test.py".to_string()), 20));
+        tb.push_front(TracebackFrame::new("outer", Some("test.py".to_string()), 10));
+
+        assert_eq!(tb.frames()[0].func_name, "outer");
+        assert_eq!(tb.frames()[1].func_name, "inner");
+    }
+
+    #[test]
+    fn test_traceback_limit() {
+        let mut tb = Traceback::new();
+        for i in 0..10 {
+            tb.push(TracebackFrame::new(format!("func_{}", i), Some("test.py".to_string()), i as u32));
+        }
+        
+        assert_eq!(tb.depth(), 10);
+        tb.limit(5);
+        assert_eq!(tb.depth(), 5);
+        // Should keep the most recent frames
+        assert_eq!(tb.frames()[0].func_name, "func_5");
     }
 
     #[test]

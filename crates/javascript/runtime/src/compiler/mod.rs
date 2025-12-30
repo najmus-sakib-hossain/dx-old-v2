@@ -3,6 +3,7 @@
 pub mod ast_lowering;
 pub mod builtins_registry;
 pub mod codegen;
+pub mod dynamic_import;
 pub mod expressions;
 pub mod functions;
 pub mod json_import;

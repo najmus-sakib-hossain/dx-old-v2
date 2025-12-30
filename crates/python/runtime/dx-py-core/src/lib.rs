@@ -16,8 +16,11 @@
 //! All operations return `RuntimeResult<T>` for graceful error handling.
 
 pub mod builtins;
+pub mod cleanup;
+pub mod context;
 pub mod debug;
 pub mod error;
+pub mod gc;
 pub mod header;
 pub mod pydict;
 pub mod pyexception;
@@ -30,6 +33,7 @@ pub mod pystr;
 pub mod pytuple;
 pub mod stdlib;
 pub mod types;
+pub mod weakref;
 
 pub use debug::{Debugger, ExceptionInfo, LineTable, Traceback, TracebackFrame};
 pub use error::{RuntimeError, RuntimeResult};
@@ -46,6 +50,10 @@ pub use pylist::PyList;
 pub use pystr::PyStr;
 pub use pytuple::PyTuple;
 pub use types::{PyInstance, PySuper, PyType, PyTypeSlot, TypeFlags};
+pub use cleanup::{CleanupManager, Finalizable};
+pub use gc::{collect, force_collect, stats, add_potential_cycle, GcStats};
+pub use weakref::{PyWeakRef, PyWeakProxy, clear_weak_references, get_weak_ref_count, clear_all_weak_references};
+pub use context::{ContextManager, EnterResult, ExitResult, with_context};
 
 /// Legacy error types module (deprecated, use RuntimeError instead)
 #[allow(deprecated)]

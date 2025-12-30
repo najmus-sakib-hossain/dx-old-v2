@@ -20,7 +20,7 @@ impl SteerCommand {
         }
 
         let rules: Vec<SteeringInfo> =
-            engine.list_rules().iter().map(|r| SteeringInfo::from(r)).collect();
+            engine.list_rules().iter().map(SteeringInfo::from).collect();
 
         Ok(rules)
     }

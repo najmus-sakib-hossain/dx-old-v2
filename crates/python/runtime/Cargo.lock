@@ -589,6 +589,7 @@ dependencies = [
  "dx-py-collections",
  "dx-py-gc",
  "dx-py-simd",
+ "once_cell",
  "parking_lot",
  "proptest",
  "regex",

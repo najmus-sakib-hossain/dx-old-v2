@@ -3374,6 +3374,45 @@ impl CodeGenerator {
                 // Define a setter on a prototype
                 let _ = (prototype, name, function_id, is_static);
             }
+
+            TypedInstruction::DynamicImport { dest, specifier } => {
+                // Dynamic import expression - import(specifier)
+                // Returns a Promise that resolves to the module namespace
+                //
+                // Requirements:
+                // - 2.1: Return a Promise that resolves to the module namespace
+                // - 2.2: Resolve relative paths relative to the importing module
+                // - 2.3: Resolve bare specifiers using Node.js module resolution
+                
+                let specifier_val = locals[specifier];
+                
+                // Call the builtin_dynamic_import function
+                // This function:
+                // 1. Gets the specifier string from the heap
+                // 2. Resolves the module path
+                // 3. Creates a Promise
+                // 4. Loads and evaluates the module asynchronously
+                // 5. Returns the Promise ID
+                if let Some(&func_ref) = func_refs.get(&(u32::MAX - 100)) {
+                    // Get the current module path for relative resolution
+                    // For now, use a placeholder (will be set by the runtime)
+                    let referrer = builder.ins().f64const(f64::NAN);
+                    
+                    let call = builder.ins().call(func_ref, &[specifier_val, referrer]);
+                    let results = builder.inst_results(call);
+                    
+                    if !results.is_empty() {
+                        locals.insert(*dest, results[0]);
+                    } else {
+                        let nan = builder.ins().f64const(f64::NAN);
+                        locals.insert(*dest, nan);
+                    }
+                } else {
+                    // Fallback: return NaN (undefined) if builtin not registered
+                    let nan = builder.ins().f64const(f64::NAN);
+                    locals.insert(*dest, nan);
+                }
+            }
         }
 
         Ok(())

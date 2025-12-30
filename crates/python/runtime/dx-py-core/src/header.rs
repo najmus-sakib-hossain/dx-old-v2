@@ -116,6 +116,7 @@ impl ObjectFlags {
 /// - flags: 1 byte
 /// - reserved: 6 bytes (for future use / alignment)
 #[repr(C)]
+#[derive(Debug)]
 pub struct PyObjectHeader {
     /// Reference count with lock-free operations
     pub refcount: LockFreeRefCount,
@@ -125,6 +126,17 @@ pub struct PyObjectHeader {
     flags: AtomicU8,
     /// Reserved for future use
     _reserved: [u8; 6],
+}
+
+impl Clone for PyObjectHeader {
+    fn clone(&self) -> Self {
+        Self {
+            refcount: LockFreeRefCount::new(),
+            type_tag: AtomicU8::new(self.type_tag.load(Ordering::Acquire)),
+            flags: AtomicU8::new(self.flags.load(Ordering::Acquire)),
+            _reserved: [0; 6],
+        }
+    }
 }
 
 impl PyObjectHeader {
@@ -178,6 +190,22 @@ impl PyObjectHeader {
     #[inline]
     pub fn decref(&self) -> bool {
         self.refcount.dec_strong()
+    }
+
+    /// Decrement reference count and handle cleanup if needed
+    /// This is the preferred method for decrementing references as it handles __del__ calls
+    #[inline]
+    pub fn decref_with_cleanup<F>(&self, cleanup_fn: F) -> bool 
+    where
+        F: FnOnce(),
+    {
+        if self.refcount.dec_strong() {
+            // Object should be deallocated - call cleanup first
+            cleanup_fn();
+            true
+        } else {
+            false
+        }
     }
 
     /// Get current reference count

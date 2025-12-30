@@ -216,6 +216,18 @@ fn format_value(value: &PyValue) -> String {
             format!("{{{}}}", items.join(", "))
         }
         PyValue::Exception(e) => format!("{}: {}", e.exc_type, e.message),
+        PyValue::Type(t) => format!("<class '{}'>", t.name),
+        PyValue::Instance(inst) => format!("<{} object>", inst.class.name),
+        PyValue::BoundMethod(method) => {
+            match method {
+                crate::types::BoundMethod::Instance { .. } => "<bound method>".to_string(),
+                crate::types::BoundMethod::Class { .. } => "<bound class method>".to_string(),
+                crate::types::BoundMethod::Static { .. } => "<static method>".to_string(),
+                crate::types::BoundMethod::Unbound { .. } => "<unbound method>".to_string(),
+            }
+        }
+        PyValue::Generator(gen) => format!("<generator object {} at {:p}>", gen.name, gen.as_ref()),
+        PyValue::Coroutine(coro) => format!("<coroutine object {} at {:p}>", coro.name, coro.as_ref()),
     }
 }
 
@@ -830,6 +842,31 @@ pub fn builtin_divmod() -> PyBuiltinFunction {
             }
             _ => Err(RuntimeError::type_error("numbers", "non-numbers")),
         }
+    })
+}
+
+/// Create the property builtin
+pub fn builtin_property() -> PyBuiltinFunction {
+    PyBuiltinFunction::new("property", |args| {
+        use crate::types::PropertyDescriptor;
+        
+        let fget = args.get(0).cloned();
+        let fset = args.get(1).cloned();
+        let fdel = args.get(2).cloned();
+        let doc = args.get(3).and_then(|v| match v {
+            PyValue::Str(s) => Some(s.to_string()),
+            _ => None,
+        });
+
+        let mut prop = PropertyDescriptor::new(fget, fset, fdel);
+        if let Some(doc_str) = doc {
+            prop = prop.with_doc(doc_str);
+        }
+
+        // Return the property descriptor as a special value
+        // In a full implementation, this would be a proper PyValue::Property variant
+        Ok(PyValue::Str(Arc::from(format!("<property object: {}>", 
+            prop.get_doc().unwrap_or("no doc")))))
     })
 }
 

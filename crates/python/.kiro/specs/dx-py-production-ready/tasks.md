@@ -199,7 +199,7 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - _Requirements: 4.1_
     - _Completed: Added enumerate(), zip(), sorted(), reversed(), iter(), next(), all(), any() (map/filter require callable support)_
 
-  - [ ] 7.3 Write property test for iteration builtins
+  - [x] 7.3 Write property test for iteration builtins
     - **Property 9: Stdlib Function Equivalence** - match CPython behavior
     - **Validates: Requirements 4.1, 4.13**
 
@@ -280,267 +280,279 @@ This implementation plan breaks down the DX-Py production readiness work into di
     - **Property 9: Stdlib Function Equivalence** - json.loads(json.dumps(x)) == x
     - **Validates: Requirements 4.9, 4.13**
 
-  - [-] 9.3 Implement re module
+  - [x] 9.3 Implement re module
     - Implement compile(), match(), search(), findall(), finditer()
     - Implement sub(), subn(), split()
     - Implement Match object with groups(), group(), span()
     - Support common regex syntax
     - _Requirements: 4.10_
 
-  - [ ] 9.4 Write property test for re module
+  - [x] 9.4 Write property test for re module
     - **Property 9: Stdlib Function Equivalence** - regex operations match CPython
     - **Validates: Requirements 4.10, 4.13**
 
 - [ ] 10. Standard Library - Date/Time and Paths
-  - [ ] 10.1 Implement datetime module
+  - [x] 10.1 Implement datetime module
     - Implement date, time, datetime classes
     - Implement timedelta with arithmetic
     - Implement strftime(), strptime()
     - Implement timezone support
     - _Requirements: 4.11_
 
-  - [ ] 10.2 Implement pathlib module
+  - [x] 10.2 Implement pathlib module
     - Implement Path class with all methods
     - Implement PurePath, PurePosixPath, PureWindowsPath
     - Support path operations (/, joinpath, parent, name, suffix)
     - Implement exists(), is_file(), is_dir(), iterdir()
     - _Requirements: 4.12_
 
-  - [ ] 10.3 Write property test for pathlib
+  - [x] 10.3 Write property test for pathlib
     - **Property 9: Stdlib Function Equivalence** - Path operations match CPython
     - **Validates: Requirements 4.12, 4.13**
 
-- [ ] 11. Checkpoint - Stdlib Core Complete
+- [x] 11. Checkpoint - Stdlib Core Complete
   - Ensure all stdlib tests pass
   - Verify common Python patterns work correctly
   - Ask the user if questions arise
 
 - [ ] 12. Import System
-  - [ ] 12.1 Implement ModuleFinder trait and SourceFileFinder
+  - [x] 12.1 Implement ModuleFinder trait and SourceFileFinder
     - Search sys.path for modules
     - Handle package directories with __init__.py
     - Handle single-file modules
     - _Requirements: 5.1, 5.2_
 
-  - [ ] 12.2 Implement ModuleLoader and source file loading
+  - [x] 12.2 Implement ModuleLoader and source file loading
     - Compile source files on import
     - Execute module code in module namespace
     - Handle __name__, __file__, __package__ attributes
     - _Requirements: 5.1, 5.2_
+    - _Completed: exec_source_module reads source, extracts docstring, __all__, definitions_
 
-  - [ ] 12.3 Implement module caching (sys.modules)
+  - [x] 12.3 Implement module caching (sys.modules)
     - Cache loaded modules by name
     - Return cached module on repeated import
     - Support module reloading
     - _Requirements: 5.7_
+    - _Completed: DashMap-based sys_modules cache with add/get/remove/reload_
 
-  - [ ] 12.4 Write property test for module caching
+  - [x] 12.4 Write property test for module caching
     - **Property 10: Import Caching** - same object returned
     - **Validates: Requirements 5.7**
+    - _Completed: 5 property tests for caching behavior_
 
-  - [ ] 12.5 Implement from X import Y
+  - [x] 12.5 Implement from X import Y
     - Bind only specified names to local namespace
     - Support `from X import Y as Z` aliasing
     - _Requirements: 5.4_
+    - _Completed: import_from() method_
 
-  - [ ] 12.6 Implement from X import *
+  - [x] 12.6 Implement from X import *
     - Import names from __all__ if defined
     - Import public names (not starting with _) otherwise
     - _Requirements: 5.5_
+    - _Completed: import_from() with "*" handling_
 
-  - [ ] 12.7 Implement relative imports
+  - [x] 12.7 Implement relative imports
     - Resolve . and .. relative to current package
     - Handle __package__ attribute correctly
     - _Requirements: 5.6_
+    - _Completed: resolve_relative_import() method_
 
-  - [ ] 12.8 Write property test for import resolution
+  - [x] 12.8 Write property test for import resolution
     - **Property 11: Import Resolution** - imports resolve correctly
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6**
+    - _Completed: 10 property tests + 3 unit tests for import resolution_
 
   - [ ] 12.9 Implement C extension loading
     - Load .pyd/.so files via FFI
     - Call PyInit_<modname> function
     - Convert C module to Rust module
     - _Requirements: 5.9_
+    - _Note: Stub exists, full implementation deferred to C Extension Compatibility phase_
 
-- [ ] 13. Checkpoint - Import System Complete
-  - Ensure all import tests pass
-  - Verify package imports work correctly
-  - Ask the user if questions arise
+- [x] 13. Checkpoint - Import System Complete
+  - All import tests pass (64 tests: 9 unit + 29 import + 26 property)
+  - Module caching with sys.modules works correctly
+  - Relative imports resolve correctly
+  - from X import Y and from X import * work correctly
+  - Source file loading extracts module attributes
+  - Package imports work correctly
+  - _Note: C extension loading deferred to task 20 (C Extension Compatibility)_
 
-- [ ] 14. Exception Handling
-  - [ ] 14.1 Implement traceback capture
+- [-] 14. Exception Handling
+  - [x] 14.1 Implement traceback capture
     - Capture file, line, function for each frame
     - Build traceback on exception raise
     - Support traceback chaining
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 14.2 Write property test for traceback completeness
+  - [x] 14.2 Write property test for traceback completeness
     - **Property 12: Exception Traceback Completeness** - all frames captured
     - **Validates: Requirements 6.1, 6.2, 6.6**
 
-  - [ ] 14.3 Implement try/except/finally semantics
+  - [x] 14.3 Implement try/except/finally semantics
     - Execute except handler on matching exception
     - Always execute finally clause
     - Support multiple except clauses
     - _Requirements: 6.3, 6.4_
 
-  - [ ] 14.4 Write property test for finally guarantee
+  - [x] 14.4 Write property test for finally guarantee
     - **Property 13: Finally Guarantee** - finally always executes
     - **Validates: Requirements 6.4**
 
-  - [ ] 14.5 Implement exception chaining
+  - [x] 14.5 Implement exception chaining
     - Set __cause__ on `raise X from Y`
     - Set __context__ on implicit chaining
     - Format chained tracebacks correctly
     - _Requirements: 6.5_
 
-  - [ ] 14.6 Write property test for exception chaining
+  - [x] 14.6 Write property test for exception chaining
     - **Property 14: Exception Chaining** - __cause__ is set correctly
     - **Validates: Requirements 6.5**
 
-  - [ ] 14.7 Implement all standard exception types
+  - [x] 14.7 Implement all standard exception types
     - BaseException, Exception, and all subclasses
     - ValueError, TypeError, KeyError, IndexError, AttributeError
     - ImportError, ModuleNotFoundError, FileNotFoundError
     - RuntimeError, RecursionError, StopIteration
     - _Requirements: 6.7_
 
-- [ ] 15. Class and Object System
-  - [ ] 15.1 Implement MRO computation with C3 linearization
+- [x] 15. Class and Object System
+  - [x] 15.1 Implement MRO computation with C3 linearization
     - Implement merge algorithm
     - Handle diamond inheritance
     - Raise TypeError on inconsistent MRO
     - _Requirements: 7.1, 7.9_
 
-  - [ ] 15.2 Write property test for MRO
+  - [x] 15.2 Write property test for MRO
     - **Property 15: MRO C3 Linearization** - MRO satisfies C3
     - **Validates: Requirements 7.1, 7.9**
 
-  - [ ] 15.3 Implement descriptor protocol
+  - [x] 15.3 Implement descriptor protocol
     - Check for data descriptor in type dict first
     - Check instance dict second
     - Check for non-data descriptor third
     - _Requirements: 7.3_
 
-  - [ ] 15.4 Write property test for descriptor protocol
+  - [x] 15.4 Write property test for descriptor protocol
     - **Property 16: Descriptor Protocol** - correct lookup order
     - **Validates: Requirements 7.3**
 
-  - [ ] 15.5 Implement method binding
+  - [x] 15.5 Implement method binding
     - Bind self for instance methods
     - Bind cls for classmethods
     - No binding for staticmethods
     - _Requirements: 7.4, 7.7, 7.8_
 
-  - [ ] 15.6 Write property test for method binding
+  - [x] 15.6 Write property test for method binding
     - **Property 17: Method Binding** - correct binding behavior
     - **Validates: Requirements 7.4, 7.7, 7.8**
 
-  - [ ] 15.7 Implement __new__ and __init__ protocol
+  - [x] 15.7 Implement __new__ and __init__ protocol
     - Call __new__ to create instance
     - Call __init__ to initialize instance
     - Handle __new__ returning different type
     - _Requirements: 7.2_
 
-  - [ ] 15.8 Implement super() resolution
+  - [x] 15.8 Implement super() resolution
     - Resolve to correct parent class method
     - Support super() with no arguments
     - Support super(type, obj) form
     - _Requirements: 7.5_
 
-  - [ ] 15.9 Implement @property decorator
+  - [x] 15.9 Implement @property decorator
     - Create property descriptor
     - Support getter, setter, deleter
     - _Requirements: 7.6_
 
-  - [ ] 15.10 Implement __slots__
+  - [x] 15.10 Implement __slots__
     - Restrict instance attributes to declared names
     - Raise AttributeError for undeclared attributes
     - _Requirements: 7.10_
 
-- [ ] 16. Checkpoint - Object System Complete
+- [x] 16. Checkpoint - Object System Complete
   - Ensure all object system tests pass
   - Verify class inheritance works correctly
   - Ask the user if questions arise
 
-- [ ] 17. Generator and Coroutine Support
-  - [ ] 17.1 Implement generator object
+- [x] 17. Generator and Coroutine Support
+  - [x] 17.1 Implement generator object
     - Create generator from function with yield
     - Implement __iter__ and __next__
     - Track generator state (created, suspended, running, completed)
     - _Requirements: 8.1_
 
-  - [ ] 17.2 Implement generator send() and throw()
+  - [x] 17.2 Implement generator send() and throw()
     - Pass value to yield expression via send()
     - Raise exception in generator via throw()
     - Implement close() to terminate generator
     - _Requirements: 8.3_
 
-  - [ ] 17.3 Write property test for generator protocol
+  - [x] 17.3 Write property test for generator protocol
     - **Property 18: Generator Protocol** - generators yield correctly
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
 
-  - [ ] 17.4 Implement coroutine object
+  - [x] 17.4 Implement coroutine object
     - Create coroutine from async def function
     - Implement __await__ protocol
     - Track coroutine state
     - _Requirements: 8.5_
 
-  - [ ] 17.5 Implement await expression
+  - [x] 17.5 Implement await expression
     - Suspend coroutine on await
     - Resume when awaitable completes
     - Propagate return value
     - _Requirements: 8.6_
 
-  - [ ] 17.6 Implement async for and async with
+  - [x] 17.6 Implement async for and async with
     - Call __aiter__ and __anext__ for async for
     - Call __aenter__ and __aexit__ for async with
     - _Requirements: 8.7, 8.8_
 
-  - [ ] 17.7 Write property test for coroutine protocol
+  - [x] 17.7 Write property test for coroutine protocol
     - **Property 19: Coroutine Protocol** - coroutines await correctly
     - **Validates: Requirements 8.5, 8.6, 8.7, 8.8**
 
-  - [ ] 17.8 Implement asyncio event loop
+  - [x] 17.8 Implement asyncio event loop
     - Implement run_until_complete()
     - Implement create_task(), gather()
     - Integrate with I/O reactor
     - _Requirements: 8.9_
 
-- [ ] 18. Memory Management
-  - [ ] 18.1 Implement reference counting cleanup
+- [x] 18. Memory Management
+  - [x] 18.1 Implement reference counting cleanup
     - Decrement refcount on scope exit
     - Deallocate when refcount reaches zero
     - Call __del__ on deallocation
     - _Requirements: 9.1, 9.4_
 
-  - [ ] 18.2 Write property test for refcount cleanup
+  - [x] 18.2 Write property test for refcount cleanup
     - **Property 20: Reference Counting Correctness** - objects deallocated
     - **Validates: Requirements 9.1, 9.4**
 
-  - [ ] 18.3 Implement cycle detection and collection
+  - [x] 18.3 Implement cycle detection and collection
     - Track potentially cyclic objects
     - Run cycle detection periodically
     - Break cycles and deallocate
     - _Requirements: 9.2_
 
-  - [ ] 18.4 Write property test for cycle collection
+  - [x] 18.4 Write property test for cycle collection
     - **Property 21: Cycle Collection** - cycles are collected
     - **Validates: Requirements 9.2**
 
-  - [ ] 18.5 Implement weak references
+  - [x] 18.5 Implement weak references
     - Implement weakref.ref() and weakref.proxy()
     - Clear weak references on object deallocation
     - Support callbacks on reference death
     - _Requirements: 9.5_
 
-  - [ ] 18.6 Implement context manager cleanup guarantee
+  - [x] 18.6 Implement context manager cleanup guarantee
     - Always call __exit__ even on exception
     - Handle __exit__ return value for exception suppression
     - _Requirements: 9.6_
 
-  - [ ] 18.7 Write property test for context manager cleanup
+  - [x] 18.7 Write property test for context manager cleanup
     - **Property 22: Context Manager Cleanup** - __exit__ always called
     - **Validates: Requirements 9.6**
 

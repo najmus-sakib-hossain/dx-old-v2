@@ -1041,6 +1041,26 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
                 escape_json_string(&e.message)
             ))
         }
+        PyValue::Type(t) => {
+            // Serialize type as a string representation
+            Ok(format!("\"<class '{}'>\"", escape_json_string(&t.name)))
+        }
+        PyValue::Instance(inst) => {
+            // Serialize instance as a string representation
+            Ok(format!("\"<{} object>\"", escape_json_string(&inst.class.name)))
+        }
+        PyValue::BoundMethod(_) => {
+            // Serialize bound method as a string representation
+            Ok("\"<bound method>\"".to_string())
+        }
+        PyValue::Generator(gen) => {
+            // Serialize generator as a string representation
+            Ok(format!("\"<generator object {}>\"", escape_json_string(&gen.name)))
+        }
+        PyValue::Coroutine(coro) => {
+            // Serialize coroutine as a string representation
+            Ok(format!("\"<coroutine object {}>\"", escape_json_string(&coro.name)))
+        }
     }
 }
 
@@ -3201,6 +3221,51 @@ fn value_to_json_with_options(value: &PyValue, options: &JsonEncodeOptions, dept
                 key_sep, type_str, item_sep, key_sep, msg_str
             ))
         }
+        PyValue::Type(t) => {
+            // Serialize type as a string representation
+            let type_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<class '{}'>", t.name))
+            } else {
+                escape_json_string(&format!("<class '{}'>", t.name))
+            };
+            Ok(format!("\"{}\"", type_str))
+        }
+        PyValue::Instance(inst) => {
+            // Serialize instance as a string representation
+            let inst_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<{} object>", inst.class.name))
+            } else {
+                escape_json_string(&format!("<{} object>", inst.class.name))
+            };
+            Ok(format!("\"{}\"", inst_str))
+        }
+        PyValue::BoundMethod(_) => {
+            // Serialize bound method as a string representation
+            let method_str = if options.ensure_ascii {
+                escape_json_string_ascii("<bound method>")
+            } else {
+                escape_json_string("<bound method>")
+            };
+            Ok(format!("\"{}\"", method_str))
+        }
+        PyValue::Generator(gen) => {
+            // Serialize generator as a string representation
+            let gen_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<generator object {}>", gen.name))
+            } else {
+                escape_json_string(&format!("<generator object {}>", gen.name))
+            };
+            Ok(format!("\"{}\"", gen_str))
+        }
+        PyValue::Coroutine(coro) => {
+            // Serialize coroutine as a string representation
+            let coro_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<coroutine object {}>", coro.name))
+            } else {
+                escape_json_string(&format!("<coroutine object {}>", coro.name))
+            };
+            Ok(format!("\"{}\"", coro_str))
+        }
     }
 }
 
@@ -4073,8 +4138,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             let pattern = match args.first() {
                 Some(PyValue::Str(s)) => s.to_string(),
                 Some(PyValue::Dict(d)) => {
-                    match d.getitem(&PyKey::Str(Arc::from("pattern"))) {
-                        Some(PyValue::Str(s)) => s.to_string(),
+                    match d.get(&PyKey::Str(Arc::from("pattern")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
                         _ => return Err(RuntimeError::type_error("str or Pattern", "invalid Pattern")),
                     }
                 }
@@ -4132,8 +4197,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
             };
             
-            let groups = match match_obj.getitem(&PyKey::Str(Arc::from("_groups"))) {
-                Some(PyValue::Tuple(t)) => t,
+            let groups = match match_obj.get(&PyKey::Str(Arc::from("_groups")), PyValue::None) {
+                PyValue::Tuple(t) => t,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
             
@@ -4146,9 +4211,7 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
             
             let group_vec = groups.to_vec();
             if group_num >= group_vec.len() {
-                return Err(RuntimeError::index_error(format!(
-                    "no such group: {}", group_num
-                )));
+                return Err(RuntimeError::index_error(group_num as i64, group_vec.len()));
             }
             
             Ok(group_vec[group_num].clone())
@@ -4161,8 +4224,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
             };
             
-            let groups = match match_obj.getitem(&PyKey::Str(Arc::from("_groups"))) {
-                Some(PyValue::Tuple(t)) => t,
+            let groups = match match_obj.get(&PyKey::Str(Arc::from("_groups")), PyValue::None) {
+                PyValue::Tuple(t) => t,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
             
@@ -4191,13 +4254,13 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
             };
             
-            let start = match match_obj.getitem(&PyKey::Str(Arc::from("_start"))) {
-                Some(PyValue::Int(n)) => n,
+            let start = match match_obj.get(&PyKey::Str(Arc::from("_start")), PyValue::None) {
+                PyValue::Int(n) => n,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
             
-            let end = match match_obj.getitem(&PyKey::Str(Arc::from("_end"))) {
-                Some(PyValue::Int(n)) => n,
+            let end = match match_obj.get(&PyKey::Str(Arc::from("_end")), PyValue::None) {
+                PyValue::Int(n) => n,
                 _ => return Err(RuntimeError::internal_error("Invalid Match object")),
             };
             
@@ -4214,8 +4277,8 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
             };
             
-            match match_obj.getitem(&PyKey::Str(Arc::from("_start"))) {
-                Some(PyValue::Int(n)) => Ok(PyValue::Int(n)),
+            match match_obj.get(&PyKey::Str(Arc::from("_start")), PyValue::None) {
+                PyValue::Int(n) => Ok(PyValue::Int(n)),
                 _ => Err(RuntimeError::internal_error("Invalid Match object")),
             }
         }),
@@ -4227,10 +4290,1402 @@ pub fn re_builtins() -> Vec<PyBuiltinFunction> {
                     args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
             };
             
-            match match_obj.getitem(&PyKey::Str(Arc::from("_end"))) {
-                Some(PyValue::Int(n)) => Ok(PyValue::Int(n)),
+            match match_obj.get(&PyKey::Str(Arc::from("_end")), PyValue::None) {
+                PyValue::Int(n) => Ok(PyValue::Int(n)),
                 _ => Err(RuntimeError::internal_error("Invalid Match object")),
             }
+        }),
+    ]
+}
+
+// ===== datetime module (Task 10.1) =====
+
+/// Get the datetime module as a dict
+pub fn datetime_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    
+    // Module info
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("datetime")));
+    
+    // Constants
+    dict.setitem(PyKey::Str(Arc::from("MINYEAR")), PyValue::Int(1));
+    dict.setitem(PyKey::Str(Arc::from("MAXYEAR")), PyValue::Int(9999));
+    
+    Arc::new(dict)
+}
+
+/// Helper to get current time components
+fn get_current_time() -> (i64, i64, i64, i64, i64, i64, i64) {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    
+    let total_secs = now.as_secs() as i64;
+    let micros = now.subsec_micros() as i64;
+    
+    // Calculate date/time components (simplified - doesn't handle leap seconds)
+    let days_since_epoch = total_secs / 86400;
+    let secs_today = total_secs % 86400;
+    
+    let hour = secs_today / 3600;
+    let minute = (secs_today % 3600) / 60;
+    let second = secs_today % 60;
+    
+    // Calculate year, month, day from days since epoch (1970-01-01)
+    let (year, month, day) = days_to_ymd(days_since_epoch + 719468); // Days since year 0
+    
+    (year, month, day, hour, minute, second, micros)
+}
+
+/// Convert days since year 0 to (year, month, day)
+fn days_to_ymd(days: i64) -> (i64, i64, i64) {
+    // Algorithm from Howard Hinnant's date algorithms
+    let era = if days >= 0 { days } else { days - 146096 } / 146097;
+    let doe = (days - era * 146097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    (year, m as i64, d as i64)
+}
+
+/// Convert (year, month, day) to days since year 0
+fn ymd_to_days(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u32;
+    let m = month as u32;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day as u32 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe as i64
+}
+
+/// Check if year is a leap year
+fn is_leap_year(year: i64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+}
+
+/// Get days in month
+fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if is_leap_year(year) { 29 } else { 28 },
+        _ => 0,
+    }
+}
+
+/// Create datetime module builtins
+pub fn datetime_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // date class constructor
+        PyBuiltinFunction::new("date", |args| {
+            let year = match args.first() {
+                Some(PyValue::Int(y)) => *y,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let month = match args.get(1) {
+                Some(PyValue::Int(m)) => *m,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let day = match args.get(2) {
+                Some(PyValue::Int(d)) => *d,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            // Validate
+            if year < 1 || year > 9999 {
+                return Err(RuntimeError::value_error("year is out of range"));
+            }
+            if month < 1 || month > 12 {
+                return Err(RuntimeError::value_error("month must be in 1..12"));
+            }
+            let max_day = days_in_month(year, month);
+            if day < 1 || day > max_day {
+                return Err(RuntimeError::value_error(format!(
+                    "day is out of range for month")));
+            }
+            
+            let date_dict = PyDict::new();
+            date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
+            date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            
+            Ok(PyValue::Dict(Arc::new(date_dict)))
+        }),
+
+        // date.today() - class method
+        PyBuiltinFunction::new("date_today", |_args| {
+            let (year, month, day, _, _, _, _) = get_current_time();
+            
+            let date_dict = PyDict::new();
+            date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
+            date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            
+            Ok(PyValue::Dict(Arc::new(date_dict)))
+        }),
+        
+        // date.fromtimestamp(timestamp)
+        PyBuiltinFunction::new("date_fromtimestamp", |args| {
+            let timestamp = match args.first() {
+                Some(PyValue::Int(t)) => *t,
+                Some(PyValue::Float(t)) => *t as i64,
+                _ => return Err(RuntimeError::type_error("int or float", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let days = timestamp / 86400 + 719468;
+            let (year, month, day) = days_to_ymd(days);
+            
+            let date_dict = PyDict::new();
+            date_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("date")));
+            date_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            date_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            date_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            
+            Ok(PyValue::Dict(Arc::new(date_dict)))
+        }),
+
+        // time class constructor
+        PyBuiltinFunction::new("time", |args| {
+            let hour = match args.first() {
+                Some(PyValue::Int(h)) => *h,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[0].type_name())),
+            };
+            let minute = match args.get(1) {
+                Some(PyValue::Int(m)) => *m,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[1].type_name())),
+            };
+            let second = match args.get(2) {
+                Some(PyValue::Int(s)) => *s,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[2].type_name())),
+            };
+            let microsecond = match args.get(3) {
+                Some(PyValue::Int(us)) => *us,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[3].type_name())),
+            };
+            
+            // Validate
+            if hour < 0 || hour > 23 {
+                return Err(RuntimeError::value_error("hour must be in 0..23"));
+            }
+            if minute < 0 || minute > 59 {
+                return Err(RuntimeError::value_error("minute must be in 0..59"));
+            }
+            if second < 0 || second > 59 {
+                return Err(RuntimeError::value_error("second must be in 0..59"));
+            }
+            if microsecond < 0 || microsecond > 999999 {
+                return Err(RuntimeError::value_error("microsecond must be in 0..999999"));
+            }
+            
+            let time_dict = PyDict::new();
+            time_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("time")));
+            time_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            time_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            time_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            time_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
+            
+            Ok(PyValue::Dict(Arc::new(time_dict)))
+        }),
+
+        // datetime class constructor
+        PyBuiltinFunction::new("datetime", |args| {
+            let year = match args.first() {
+                Some(PyValue::Int(y)) => *y,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let month = match args.get(1) {
+                Some(PyValue::Int(m)) => *m,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let day = match args.get(2) {
+                Some(PyValue::Int(d)) => *d,
+                _ => return Err(RuntimeError::type_error("int", 
+                    args.get(2).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let hour = match args.get(3) {
+                Some(PyValue::Int(h)) => *h,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[3].type_name())),
+            };
+            let minute = match args.get(4) {
+                Some(PyValue::Int(m)) => *m,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[4].type_name())),
+            };
+            let second = match args.get(5) {
+                Some(PyValue::Int(s)) => *s,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[5].type_name())),
+            };
+            let microsecond = match args.get(6) {
+                Some(PyValue::Int(us)) => *us,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[6].type_name())),
+            };
+            
+            // Validate date
+            if year < 1 || year > 9999 {
+                return Err(RuntimeError::value_error("year is out of range"));
+            }
+            if month < 1 || month > 12 {
+                return Err(RuntimeError::value_error("month must be in 1..12"));
+            }
+            let max_day = days_in_month(year, month);
+            if day < 1 || day > max_day {
+                return Err(RuntimeError::value_error("day is out of range for month"));
+            }
+
+            // Validate time
+            if hour < 0 || hour > 23 {
+                return Err(RuntimeError::value_error("hour must be in 0..23"));
+            }
+            if minute < 0 || minute > 59 {
+                return Err(RuntimeError::value_error("minute must be in 0..59"));
+            }
+            if second < 0 || second > 59 {
+                return Err(RuntimeError::value_error("second must be in 0..59"));
+            }
+            if microsecond < 0 || microsecond > 999999 {
+                return Err(RuntimeError::value_error("microsecond must be in 0..999999"));
+            }
+            
+            let dt_dict = PyDict::new();
+            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            dt_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
+            
+            Ok(PyValue::Dict(Arc::new(dt_dict)))
+        }),
+        
+        // datetime.now()
+        PyBuiltinFunction::new("datetime_now", |_args| {
+            let (year, month, day, hour, minute, second, microsecond) = get_current_time();
+            
+            let dt_dict = PyDict::new();
+            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            dt_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
+            
+            Ok(PyValue::Dict(Arc::new(dt_dict)))
+        }),
+
+        // datetime.utcnow()
+        PyBuiltinFunction::new("datetime_utcnow", |_args| {
+            let (year, month, day, hour, minute, second, microsecond) = get_current_time();
+            
+            let dt_dict = PyDict::new();
+            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            dt_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
+            
+            Ok(PyValue::Dict(Arc::new(dt_dict)))
+        }),
+        
+        // datetime.fromtimestamp(timestamp)
+        PyBuiltinFunction::new("datetime_fromtimestamp", |args| {
+            let timestamp = match args.first() {
+                Some(PyValue::Int(t)) => *t as f64,
+                Some(PyValue::Float(t)) => *t,
+                _ => return Err(RuntimeError::type_error("int or float", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let total_secs = timestamp as i64;
+            let micros = ((timestamp - total_secs as f64) * 1_000_000.0) as i64;
+            
+            let days = total_secs / 86400 + 719468;
+            let secs_today = total_secs % 86400;
+            
+            let (year, month, day) = days_to_ymd(days);
+            let hour = secs_today / 3600;
+            let minute = (secs_today % 3600) / 60;
+            let second = secs_today % 60;
+            
+            let dt_dict = PyDict::new();
+            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            dt_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(micros.abs()));
+            
+            Ok(PyValue::Dict(Arc::new(dt_dict)))
+        }),
+
+        // timedelta constructor
+        PyBuiltinFunction::new("timedelta", |args| {
+            let days = match args.first() {
+                Some(PyValue::Int(d)) => *d,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[0].type_name())),
+            };
+            let seconds = match args.get(1) {
+                Some(PyValue::Int(s)) => *s,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[1].type_name())),
+            };
+            let microseconds = match args.get(2) {
+                Some(PyValue::Int(us)) => *us,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[2].type_name())),
+            };
+            let milliseconds = match args.get(3) {
+                Some(PyValue::Int(ms)) => *ms,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[3].type_name())),
+            };
+            let minutes = match args.get(4) {
+                Some(PyValue::Int(m)) => *m,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[4].type_name())),
+            };
+            let hours = match args.get(5) {
+                Some(PyValue::Int(h)) => *h,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[5].type_name())),
+            };
+            let weeks = match args.get(6) {
+                Some(PyValue::Int(w)) => *w,
+                None => 0,
+                _ => return Err(RuntimeError::type_error("int", args[6].type_name())),
+            };
+            
+            // Normalize to days, seconds, microseconds
+            let total_us = microseconds + milliseconds * 1000;
+            let total_secs = seconds + minutes * 60 + hours * 3600 + (total_us / 1_000_000);
+            let final_us = total_us % 1_000_000;
+            let total_days = days + weeks * 7 + (total_secs / 86400);
+            let final_secs = total_secs % 86400;
+            
+            let td_dict = PyDict::new();
+            td_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("timedelta")));
+            td_dict.setitem(PyKey::Str(Arc::from("days")), PyValue::Int(total_days));
+            td_dict.setitem(PyKey::Str(Arc::from("seconds")), PyValue::Int(final_secs));
+            td_dict.setitem(PyKey::Str(Arc::from("microseconds")), PyValue::Int(final_us));
+            
+            Ok(PyValue::Dict(Arc::new(td_dict)))
+        }),
+
+        // timedelta.total_seconds()
+        PyBuiltinFunction::new("timedelta_total_seconds", |args| {
+            let td = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("timedelta", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let days = match td.get(&PyKey::Str(Arc::from("days")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => 0,
+            };
+            let seconds = match td.get(&PyKey::Str(Arc::from("seconds")), PyValue::Int(0)) {
+                PyValue::Int(s) => s,
+                _ => 0,
+            };
+            let microseconds = match td.get(&PyKey::Str(Arc::from("microseconds")), PyValue::Int(0)) {
+                PyValue::Int(us) => us,
+                _ => 0,
+            };
+            
+            let total = days as f64 * 86400.0 + seconds as f64 + microseconds as f64 / 1_000_000.0;
+            Ok(PyValue::Float(total))
+        }),
+        
+        // date/datetime.isoformat()
+        PyBuiltinFunction::new("date_isoformat", |args| {
+            let obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("date or datetime", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
+                PyValue::Int(y) => y,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let month = match obj.get(&PyKey::Str(Arc::from("month")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let day = match obj.get(&PyKey::Str(Arc::from("day")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            
+            Ok(PyValue::Str(Arc::from(format!("{:04}-{:02}-{:02}", year, month, day))))
+        }),
+
+        // datetime.isoformat()
+        PyBuiltinFunction::new("datetime_isoformat", |args| {
+            let obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("datetime", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
+                PyValue::Int(y) => y,
+                _ => return Err(RuntimeError::internal_error("Invalid datetime object")),
+            };
+            let month = match obj.get(&PyKey::Str(Arc::from("month")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => return Err(RuntimeError::internal_error("Invalid datetime object")),
+            };
+            let day = match obj.get(&PyKey::Str(Arc::from("day")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => return Err(RuntimeError::internal_error("Invalid datetime object")),
+            };
+            let hour = match obj.get(&PyKey::Str(Arc::from("hour")), PyValue::Int(0)) {
+                PyValue::Int(h) => h,
+                _ => 0,
+            };
+            let minute = match obj.get(&PyKey::Str(Arc::from("minute")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => 0,
+            };
+            let second = match obj.get(&PyKey::Str(Arc::from("second")), PyValue::Int(0)) {
+                PyValue::Int(s) => s,
+                _ => 0,
+            };
+            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0)) {
+                PyValue::Int(us) => us,
+                _ => 0,
+            };
+            
+            let sep = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => "T".to_string(),
+            };
+            
+            let iso = if microsecond > 0 {
+                format!("{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}.{:06}", 
+                    year, month, day, sep, hour, minute, second, microsecond)
+            } else {
+                format!("{:04}-{:02}-{:02}{}{:02}:{:02}:{:02}", 
+                    year, month, day, sep, hour, minute, second)
+            };
+            
+            Ok(PyValue::Str(Arc::from(iso)))
+        }),
+
+        // date/datetime.strftime(format)
+        PyBuiltinFunction::new("strftime", |args| {
+            let obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("date or datetime", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let format = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
+                PyValue::Int(y) => y,
+                _ => 0,
+            };
+            let month = match obj.get(&PyKey::Str(Arc::from("month")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => 0,
+            };
+            let day = match obj.get(&PyKey::Str(Arc::from("day")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => 0,
+            };
+            let hour = match obj.get(&PyKey::Str(Arc::from("hour")), PyValue::Int(0)) {
+                PyValue::Int(h) => h,
+                _ => 0,
+            };
+            let minute = match obj.get(&PyKey::Str(Arc::from("minute")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => 0,
+            };
+            let second = match obj.get(&PyKey::Str(Arc::from("second")), PyValue::Int(0)) {
+                PyValue::Int(s) => s,
+                _ => 0,
+            };
+            let microsecond = match obj.get(&PyKey::Str(Arc::from("microsecond")), PyValue::Int(0)) {
+                PyValue::Int(us) => us,
+                _ => 0,
+            };
+            
+            // Calculate weekday (0=Monday, 6=Sunday)
+            let days = ymd_to_days(year, month, day);
+            let weekday = ((days + 3) % 7) as i64; // 1970-01-01 was Thursday (3)
+            
+            // Day names
+            let day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+            let day_abbrs = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            let month_names = ["", "January", "February", "March", "April", "May", "June",
+                             "July", "August", "September", "October", "November", "December"];
+            let month_abbrs = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+            // Process format string
+            let mut result = String::new();
+            let mut chars = format.chars().peekable();
+            
+            while let Some(c) = chars.next() {
+                if c == '%' {
+                    if let Some(&spec) = chars.peek() {
+                        chars.next();
+                        match spec {
+                            'Y' => result.push_str(&format!("{:04}", year)),
+                            'y' => result.push_str(&format!("{:02}", year % 100)),
+                            'm' => result.push_str(&format!("{:02}", month)),
+                            'd' => result.push_str(&format!("{:02}", day)),
+                            'H' => result.push_str(&format!("{:02}", hour)),
+                            'M' => result.push_str(&format!("{:02}", minute)),
+                            'S' => result.push_str(&format!("{:02}", second)),
+                            'f' => result.push_str(&format!("{:06}", microsecond)),
+                            'A' => result.push_str(day_names[weekday as usize]),
+                            'a' => result.push_str(day_abbrs[weekday as usize]),
+                            'B' => result.push_str(month_names[month as usize]),
+                            'b' => result.push_str(month_abbrs[month as usize]),
+                            'w' => result.push_str(&format!("{}", (weekday + 1) % 7)), // Sunday=0
+                            'j' => {
+                                // Day of year
+                                let mut doy = day;
+                                for m in 1..month {
+                                    doy += days_in_month(year, m);
+                                }
+                                result.push_str(&format!("{:03}", doy));
+                            }
+                            'I' => result.push_str(&format!("{:02}", if hour == 0 { 12 } else if hour > 12 { hour - 12 } else { hour })),
+                            'p' => result.push_str(if hour < 12 { "AM" } else { "PM" }),
+                            '%' => result.push('%'),
+                            _ => {
+                                result.push('%');
+                                result.push(spec);
+                            }
+                        }
+                    } else {
+                        result.push('%');
+                    }
+                } else {
+                    result.push(c);
+                }
+            }
+            
+            Ok(PyValue::Str(Arc::from(result)))
+        }),
+
+        // datetime.strptime(string, format)
+        PyBuiltinFunction::new("datetime_strptime", |args| {
+            let date_string = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let format = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            // Simple parser for common formats
+            let mut year = 1900i64;
+            let mut month = 1i64;
+            let mut day = 1i64;
+            let mut hour = 0i64;
+            let mut minute = 0i64;
+            let mut second = 0i64;
+            let mut microsecond = 0i64;
+            
+            let mut date_chars = date_string.chars().peekable();
+            let mut format_chars = format.chars().peekable();
+            
+            while let Some(fc) = format_chars.next() {
+                if fc == '%' {
+                    if let Some(&spec) = format_chars.peek() {
+                        format_chars.next();
+                        match spec {
+                            'Y' => {
+                                let s: String = date_chars.by_ref().take(4).collect();
+                                year = s.parse().unwrap_or(1900);
+                            }
+                            'y' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                let y: i64 = s.parse().unwrap_or(0);
+                                year = if y >= 69 { 1900 + y } else { 2000 + y };
+                            }
+                            'm' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                month = s.parse().unwrap_or(1);
+                            }
+                            'd' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                day = s.parse().unwrap_or(1);
+                            }
+                            'H' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                hour = s.parse().unwrap_or(0);
+                            }
+                            'M' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                minute = s.parse().unwrap_or(0);
+                            }
+                            'S' => {
+                                let s: String = date_chars.by_ref().take(2).collect();
+                                second = s.parse().unwrap_or(0);
+                            }
+                            'f' => {
+                                let s: String = date_chars.by_ref().take(6).collect();
+                                microsecond = s.parse().unwrap_or(0);
+                            }
+                            '%' => { date_chars.next(); }
+                            _ => { date_chars.next(); }
+                        }
+                    }
+                } else {
+                    date_chars.next();
+                }
+            }
+
+            let dt_dict = PyDict::new();
+            dt_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("datetime")));
+            dt_dict.setitem(PyKey::Str(Arc::from("year")), PyValue::Int(year));
+            dt_dict.setitem(PyKey::Str(Arc::from("month")), PyValue::Int(month));
+            dt_dict.setitem(PyKey::Str(Arc::from("day")), PyValue::Int(day));
+            dt_dict.setitem(PyKey::Str(Arc::from("hour")), PyValue::Int(hour));
+            dt_dict.setitem(PyKey::Str(Arc::from("minute")), PyValue::Int(minute));
+            dt_dict.setitem(PyKey::Str(Arc::from("second")), PyValue::Int(second));
+            dt_dict.setitem(PyKey::Str(Arc::from("microsecond")), PyValue::Int(microsecond));
+            
+            Ok(PyValue::Dict(Arc::new(dt_dict)))
+        }),
+        
+        // date.weekday() - Monday=0, Sunday=6
+        PyBuiltinFunction::new("date_weekday", |args| {
+            let obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("date or datetime", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
+                PyValue::Int(y) => y,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let month = match obj.get(&PyKey::Str(Arc::from("month")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let day = match obj.get(&PyKey::Str(Arc::from("day")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            
+            let days = ymd_to_days(year, month, day);
+            let weekday = ((days + 3) % 7) as i64;
+            
+            Ok(PyValue::Int(weekday))
+        }),
+        
+        // date.isoweekday() - Monday=1, Sunday=7
+        PyBuiltinFunction::new("date_isoweekday", |args| {
+            let obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("date or datetime", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let year = match obj.get(&PyKey::Str(Arc::from("year")), PyValue::Int(0)) {
+                PyValue::Int(y) => y,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let month = match obj.get(&PyKey::Str(Arc::from("month")), PyValue::Int(0)) {
+                PyValue::Int(m) => m,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            let day = match obj.get(&PyKey::Str(Arc::from("day")), PyValue::Int(0)) {
+                PyValue::Int(d) => d,
+                _ => return Err(RuntimeError::internal_error("Invalid date object")),
+            };
+            
+            let days = ymd_to_days(year, month, day);
+            let weekday = ((days + 3) % 7) as i64 + 1;
+            
+            Ok(PyValue::Int(weekday))
+        }),
+    ]
+}
+
+
+// ===== pathlib module (Task 10.2) =====
+
+/// Get the pathlib module as a dict
+pub fn pathlib_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    
+    // Module info
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("pathlib")));
+    
+    Arc::new(dict)
+}
+
+/// Create a Path object from a string
+fn create_path_object(path: &str) -> PyValue {
+    let path_dict = PyDict::new();
+    path_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Path")));
+    path_dict.setitem(PyKey::Str(Arc::from("_path")), PyValue::Str(Arc::from(path)));
+    
+    // Parse path components
+    let p = std::path::Path::new(path);
+    
+    // Store parts
+    let parts: Vec<PyValue> = p.components()
+        .map(|c| PyValue::Str(Arc::from(c.as_os_str().to_string_lossy().to_string())))
+        .collect();
+    path_dict.setitem(PyKey::Str(Arc::from("parts")), 
+        PyValue::Tuple(Arc::new(PyTuple::from_values(parts))));
+    
+    // Store name (final component)
+    let name = p.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    path_dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from(name)));
+    
+    // Store suffix (extension with dot)
+    let suffix = p.extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    path_dict.setitem(PyKey::Str(Arc::from("suffix")), PyValue::Str(Arc::from(suffix)));
+    
+    // Store stem (name without suffix)
+    let stem = p.file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    path_dict.setitem(PyKey::Str(Arc::from("stem")), PyValue::Str(Arc::from(stem)));
+    
+    PyValue::Dict(Arc::new(path_dict))
+}
+
+/// Create pathlib module builtins
+pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Path constructor
+        PyBuiltinFunction::new("Path", |args| {
+            let path = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                Some(PyValue::Dict(d)) => {
+                    // If it's already a Path object, get its _path
+                    match d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
+                        _ => ".".to_string(),
+                    }
+                }
+                None => ".".to_string(),
+                _ => return Err(RuntimeError::type_error("str or Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            // Join additional path components
+            let mut full_path = std::path::PathBuf::from(&path);
+            for arg in args.iter().skip(1) {
+                match arg {
+                    PyValue::Str(s) => full_path.push(s.as_ref()),
+                    PyValue::Dict(d) => {
+                        if let PyValue::Str(s) = d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                            full_path.push(s.as_ref());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            
+            Ok(create_path_object(&full_path.to_string_lossy()))
+        }),
+        
+        // Path.cwd() - class method
+        PyBuiltinFunction::new("Path_cwd", |_args| {
+            let cwd = std::env::current_dir()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|_| ".".to_string());
+            Ok(create_path_object(&cwd))
+        }),
+        
+        // Path.home() - class method
+        PyBuiltinFunction::new("Path_home", |_args| {
+            let home = if cfg!(target_os = "windows") {
+                std::env::var("USERPROFILE").ok()
+            } else {
+                std::env::var("HOME").ok()
+            };
+            
+            let home_path = home.unwrap_or_else(|| ".".to_string());
+            Ok(create_path_object(&home_path))
+        }),
+
+        // Path.__truediv__ (/ operator) - joinpath
+        PyBuiltinFunction::new("Path_joinpath", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let base_path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let mut full_path = std::path::PathBuf::from(&base_path);
+            
+            for arg in args.iter().skip(1) {
+                match arg {
+                    PyValue::Str(s) => full_path.push(s.as_ref()),
+                    PyValue::Dict(d) => {
+                        if let PyValue::Str(s) = d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                            full_path.push(s.as_ref());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            
+            Ok(create_path_object(&full_path.to_string_lossy()))
+        }),
+        
+        // Path.parent property
+        PyBuiltinFunction::new("Path_parent", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let p = std::path::Path::new(&path);
+            let parent = p.parent()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|| ".".to_string());
+            
+            Ok(create_path_object(&parent))
+        }),
+
+        // Path.exists()
+        PyBuiltinFunction::new("Path_exists", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            Ok(PyValue::Bool(std::path::Path::new(&path).exists()))
+        }),
+        
+        // Path.is_file()
+        PyBuiltinFunction::new("Path_is_file", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            Ok(PyValue::Bool(std::path::Path::new(&path).is_file()))
+        }),
+        
+        // Path.is_dir()
+        PyBuiltinFunction::new("Path_is_dir", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            Ok(PyValue::Bool(std::path::Path::new(&path).is_dir()))
+        }),
+
+        // Path.is_absolute()
+        PyBuiltinFunction::new("Path_is_absolute", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            Ok(PyValue::Bool(std::path::Path::new(&path).is_absolute()))
+        }),
+        
+        // Path.resolve()
+        PyBuiltinFunction::new("Path_resolve", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let resolved = std::fs::canonicalize(&path)
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|_| {
+                    // If can't canonicalize, at least make it absolute
+                    let p = std::path::Path::new(&path);
+                    if p.is_absolute() {
+                        path.clone()
+                    } else {
+                        std::env::current_dir()
+                            .map(|cwd| cwd.join(p).to_string_lossy().to_string())
+                            .unwrap_or(path.clone())
+                    }
+                });
+            
+            Ok(create_path_object(&resolved))
+        }),
+
+        // Path.iterdir()
+        PyBuiltinFunction::new("Path_iterdir", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let entries: RuntimeResult<Vec<PyValue>> = std::fs::read_dir(&path)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot iterate directory '{}': {}", path, e),
+                })?
+                .map(|entry| {
+                    entry
+                        .map(|e| create_path_object(&e.path().to_string_lossy()))
+                        .map_err(|e| RuntimeError::OsError {
+                            message: e.to_string(),
+                        })
+                })
+                .collect();
+            
+            Ok(PyValue::List(Arc::new(crate::PyList::from_values(entries?))))
+        }),
+        
+        // Path.glob(pattern)
+        PyBuiltinFunction::new("Path_glob", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let base_path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let pattern = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            // Simple glob implementation - just handle * and **
+            let full_pattern = std::path::Path::new(&base_path).join(&pattern);
+            let pattern_str = full_pattern.to_string_lossy();
+            
+            // For now, just list directory if pattern is simple
+            if pattern == "*" {
+                let entries: RuntimeResult<Vec<PyValue>> = std::fs::read_dir(&base_path)
+                    .map_err(|e| RuntimeError::OsError {
+                        message: format!("Cannot glob '{}': {}", pattern_str, e),
+                    })?
+                    .filter_map(|entry| entry.ok())
+                    .map(|e| Ok(create_path_object(&e.path().to_string_lossy())))
+                    .collect();
+                return Ok(PyValue::List(Arc::new(crate::PyList::from_values(entries?))));
+            }
+            
+            // For other patterns, return empty list (simplified)
+            Ok(PyValue::List(Arc::new(crate::PyList::new())))
+        }),
+
+        // Path.mkdir(parents=False, exist_ok=False)
+        PyBuiltinFunction::new("Path_mkdir", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let parents = match args.get(1) {
+                Some(PyValue::Bool(b)) => *b,
+                _ => false,
+            };
+            
+            let exist_ok = match args.get(2) {
+                Some(PyValue::Bool(b)) => *b,
+                _ => false,
+            };
+            
+            let p = std::path::Path::new(&path);
+            
+            if exist_ok && p.exists() {
+                return Ok(PyValue::None);
+            }
+            
+            let result = if parents {
+                std::fs::create_dir_all(&path)
+            } else {
+                std::fs::create_dir(&path)
+            };
+            
+            result.map(|_| PyValue::None)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot create directory '{}': {}", path, e),
+                })
+        }),
+        
+        // Path.rmdir()
+        PyBuiltinFunction::new("Path_rmdir", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            std::fs::remove_dir(&path)
+                .map(|_| PyValue::None)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot remove directory '{}': {}", path, e),
+                })
+        }),
+
+        // Path.unlink(missing_ok=False)
+        PyBuiltinFunction::new("Path_unlink", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let missing_ok = match args.get(1) {
+                Some(PyValue::Bool(b)) => *b,
+                _ => false,
+            };
+            
+            if missing_ok && !std::path::Path::new(&path).exists() {
+                return Ok(PyValue::None);
+            }
+            
+            std::fs::remove_file(&path)
+                .map(|_| PyValue::None)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot remove file '{}': {}", path, e),
+                })
+        }),
+        
+        // Path.rename(target)
+        PyBuiltinFunction::new("Path_rename", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let target = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                Some(PyValue::Dict(d)) => {
+                    match d.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                        PyValue::Str(s) => s.to_string(),
+                        _ => return Err(RuntimeError::type_error("str or Path", "invalid Path")),
+                    }
+                }
+                _ => return Err(RuntimeError::type_error("str or Path", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            std::fs::rename(&path, &target)
+                .map(|_| create_path_object(&target))
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot rename '{}' to '{}': {}", path, target, e),
+                })
+        }),
+
+        // Path.read_text(encoding='utf-8')
+        PyBuiltinFunction::new("Path_read_text", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            std::fs::read_to_string(&path)
+                .map(|s| PyValue::Str(Arc::from(s)))
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot read file '{}': {}", path, e),
+                })
+        }),
+        
+        // Path.read_bytes()
+        PyBuiltinFunction::new("Path_read_bytes", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let bytes = std::fs::read(&path)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot read file '{}': {}", path, e),
+                })?;
+            
+            let byte_values: Vec<PyValue> = bytes.into_iter()
+                .map(|b| PyValue::Int(b as i64))
+                .collect();
+            
+            Ok(PyValue::List(Arc::new(crate::PyList::from_values(byte_values))))
+        }),
+        
+        // Path.write_text(data, encoding='utf-8')
+        PyBuiltinFunction::new("Path_write_text", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let data = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            std::fs::write(&path, &data)
+                .map(|_| PyValue::Int(data.len() as i64))
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot write file '{}': {}", path, e),
+                })
+        }),
+
+        // Path.write_bytes(data)
+        PyBuiltinFunction::new("Path_write_bytes", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let data = match args.get(1) {
+                Some(PyValue::List(l)) => {
+                    l.to_vec().into_iter()
+                        .filter_map(|v| if let PyValue::Int(i) = v { Some(i as u8) } else { None })
+                        .collect::<Vec<u8>>()
+                }
+                _ => return Err(RuntimeError::type_error("bytes", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            std::fs::write(&path, &data)
+                .map(|_| PyValue::Int(data.len() as i64))
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot write file '{}': {}", path, e),
+                })
+        }),
+        
+        // Path.stat()
+        PyBuiltinFunction::new("Path_stat", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let metadata = std::fs::metadata(&path)
+                .map_err(|e| RuntimeError::OsError {
+                    message: format!("Cannot stat '{}': {}", path, e),
+                })?;
+            
+            let stat_dict = PyDict::new();
+            stat_dict.setitem(PyKey::Str(Arc::from("st_size")), PyValue::Int(metadata.len() as i64));
+            stat_dict.setitem(PyKey::Str(Arc::from("st_mode")), PyValue::Int(
+                if metadata.is_dir() { 0o40755 } else { 0o100644 }
+            ));
+            
+            let mtime = metadata.modified()
+                .map(|t| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64)
+                .unwrap_or(0);
+            stat_dict.setitem(PyKey::Str(Arc::from("st_mtime")), PyValue::Int(mtime));
+            
+            Ok(PyValue::Dict(Arc::new(stat_dict)))
+        }),
+        
+        // Path.__str__()
+        PyBuiltinFunction::new("Path_str", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => Ok(PyValue::Str(s)),
+                _ => Err(RuntimeError::internal_error("Invalid Path object")),
+            }
+        }),
+        
+        // Path.with_suffix(suffix)
+        PyBuiltinFunction::new("Path_with_suffix", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let suffix = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let p = std::path::Path::new(&path);
+            let new_path = p.with_extension(suffix.trim_start_matches('.'));
+            
+            Ok(create_path_object(&new_path.to_string_lossy()))
+        }),
+        
+        // Path.with_name(name)
+        PyBuiltinFunction::new("Path_with_name", |args| {
+            let path_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("Path", 
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let path = match path_obj.get(&PyKey::Str(Arc::from("_path")), PyValue::None) {
+                PyValue::Str(s) => s.to_string(),
+                _ => return Err(RuntimeError::internal_error("Invalid Path object")),
+            };
+            
+            let name = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", 
+                    args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let p = std::path::Path::new(&path);
+            let new_path = p.with_file_name(&name);
+            
+            Ok(create_path_object(&new_path.to_string_lossy()))
         }),
     ]
 }

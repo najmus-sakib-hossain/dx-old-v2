@@ -17,10 +17,15 @@ pub enum PyValue {
     Tuple(Arc<crate::PyTuple>),
     Dict(Arc<crate::PyDict>),
     Exception(Arc<crate::pyexception::PyException>),
+    Type(Arc<crate::types::PyType>),
+    Instance(Arc<crate::types::PyInstance>),
+    BoundMethod(crate::types::BoundMethod),
+    Generator(Arc<crate::pygenerator::PyGenerator>),
+    Coroutine(Arc<crate::pygenerator::PyCoroutine>),
 }
 
 impl PyValue {
-    pub fn type_name(&self) -> &'static str {
+    pub fn type_name(&self) -> &str {
         match self {
             PyValue::None => "NoneType",
             PyValue::Bool(_) => "bool",
@@ -31,6 +36,11 @@ impl PyValue {
             PyValue::Tuple(_) => "tuple",
             PyValue::Dict(_) => "dict",
             PyValue::Exception(_) => "exception",
+            PyValue::Type(_) => "type",
+            PyValue::Instance(inst) => &inst.class.name,
+            PyValue::BoundMethod(_) => "method",
+            PyValue::Generator(_) => "generator",
+            PyValue::Coroutine(_) => "coroutine",
         }
     }
 
@@ -45,6 +55,163 @@ impl PyValue {
             PyValue::Tuple(t) => !t.is_empty(),
             PyValue::Dict(d) => !d.is_empty(),
             PyValue::Exception(_) => true,
+            PyValue::Type(_) => true,
+            PyValue::Instance(_) => true,
+            PyValue::BoundMethod(_) => true,
+            PyValue::Generator(_) => true,
+            PyValue::Coroutine(_) => true,
+        }
+    }
+
+    pub fn is_none(&self) -> bool {
+        matches!(self, PyValue::None)
+    }
+
+    pub fn as_instance(&self) -> Option<&Arc<crate::types::PyInstance>> {
+        match self {
+            PyValue::Instance(inst) => Some(inst),
+            _ => None,
+        }
+    }
+
+    pub fn as_type(&self) -> Option<&Arc<crate::types::PyType>> {
+        match self {
+            PyValue::Type(ty) => Some(ty),
+            _ => None,
+        }
+    }
+
+    pub fn as_generator(&self) -> Option<&Arc<crate::pygenerator::PyGenerator>> {
+        match self {
+            PyValue::Generator(gen) => Some(gen),
+            _ => None,
+        }
+    }
+
+    pub fn as_coroutine(&self) -> Option<&Arc<crate::pygenerator::PyCoroutine>> {
+        match self {
+            PyValue::Coroutine(coro) => Some(coro),
+            _ => None,
+        }
+    }
+
+    pub fn as_bound_method(&self) -> Option<&crate::types::BoundMethod> {
+        match self {
+            PyValue::BoundMethod(method) => Some(method),
+            _ => None,
+        }
+    }
+
+    /// Handle reference counting cleanup for this value
+    /// This should be called when a reference to this value is being dropped
+    pub fn handle_cleanup(&self) {
+        // Only objects with headers need cleanup
+        match self {
+            PyValue::List(list) => {
+                // Check if this might be part of a cycle before decrementing
+                if list.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if list.header.decref_with_cleanup(|| {
+                    // Clear weak references first
+                    crate::weakref::clear_weak_references(self);
+                    // Call finalizer if needed
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated - this happens automatically when Arc is dropped
+                }
+            }
+            PyValue::Tuple(tuple) => {
+                if tuple.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if tuple.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            PyValue::Dict(dict) => {
+                if dict.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if dict.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            PyValue::Instance(instance) => {
+                if instance.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if instance.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            PyValue::Type(type_obj) => {
+                if type_obj.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if type_obj.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            PyValue::Generator(gen) => {
+                if gen.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if gen.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            PyValue::Coroutine(coro) => {
+                if coro.header.refcount() > 1 {
+                    crate::gc::add_potential_cycle(self);
+                }
+                
+                if coro.header.decref_with_cleanup(|| {
+                    crate::weakref::clear_weak_references(self);
+                    if let Err(e) = crate::cleanup::CleanupManager::finalize_object(self) {
+                        eprintln!("Warning: Error during finalization: {}", e);
+                    }
+                }) {
+                    // Object should be deallocated
+                }
+            }
+            // Primitive types don't need cleanup
+            PyValue::None | PyValue::Bool(_) | PyValue::Int(_) | PyValue::Float(_) | PyValue::Str(_) => {}
+            // Exception and BoundMethod don't have headers in current implementation
+            PyValue::Exception(_) | PyValue::BoundMethod(_) => {}
         }
     }
 }
@@ -61,6 +228,11 @@ impl std::fmt::Debug for PyValue {
             PyValue::Tuple(_) => write!(f, "(...)"),
             PyValue::Dict(_) => write!(f, "{{...}}"),
             PyValue::Exception(e) => write!(f, "<{}: {}>", e.exc_type, e.message),
+            PyValue::Type(t) => write!(f, "<class '{}'>", t.name),
+            PyValue::Instance(inst) => write!(f, "<{} object>", inst.class.name),
+            PyValue::BoundMethod(_) => write!(f, "<bound method>"),
+            PyValue::Generator(gen) => write!(f, "<generator '{}'>", gen.name),
+            PyValue::Coroutine(coro) => write!(f, "<coroutine '{}'>", coro.name),
         }
     }
 }
