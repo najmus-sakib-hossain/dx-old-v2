@@ -77,7 +77,7 @@ impl SerializerTool {
         files
     }
 
-    fn find_dx_files_recursive(dir: &Path, root: &Path, files: &mut Vec<PathBuf>) {
+    fn find_dx_files_recursive(dir: &Path, _root: &Path, files: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
@@ -92,7 +92,7 @@ impl SerializerTool {
             }
 
             if path.is_dir() {
-                Self::find_dx_files_recursive(&path, root, files);
+                Self::find_dx_files_recursive(&path, _root, files);
             } else if path.extension().map(|e| e == "dx").unwrap_or(false)
                 || path.file_name().map(|n| n == "dx").unwrap_or(false)
             {

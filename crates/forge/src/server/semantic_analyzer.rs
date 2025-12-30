@@ -115,8 +115,8 @@ impl SemanticAnalyzer {
             }
 
             // Module declarations
-            if trimmed.starts_with("mod ") {
-                let name = trimmed[4..]
+            if let Some(rest) = trimmed.strip_prefix("mod ") {
+                let name = rest
                     .split(|c: char| c == '{' || c.is_whitespace())
                     .next()
                     .unwrap_or("")
@@ -368,6 +368,7 @@ impl SemanticAnalyzer {
     }
 
     /// Recursively find DX element patterns
+    #[allow(clippy::only_used_in_recursion)]
     fn find_dx_elements(
         &self,
         node: Node,

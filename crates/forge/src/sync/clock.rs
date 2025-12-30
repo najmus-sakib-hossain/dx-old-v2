@@ -33,10 +33,10 @@ impl HybridLogicalClock {
             let current = self.value.load(Ordering::Relaxed);
             let (cur_phys, cur_logical) = decode(current);
 
+            // If physical time has advanced, reset logical counter
+            // Otherwise (physical <= cur_phys), increment logical counter
             let next = if physical > cur_phys {
                 encode(physical, 0)
-            } else if physical == cur_phys {
-                encode(cur_phys, cur_logical.wrapping_add(1))
             } else {
                 encode(cur_phys, cur_logical.wrapping_add(1))
             };

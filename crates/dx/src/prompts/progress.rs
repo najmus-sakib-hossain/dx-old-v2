@@ -118,17 +118,14 @@ impl ProgressBar {
         let empty_bar = theme.dim.apply_to("░".repeat(empty));
         let percent = (progress * 100.0) as u32;
 
+        let padding = if percent < 10 { " " } else { "" };
+
         self.term.write_line(&format!(
-            "{}  {} {}{}% ({}/{})",
+            "{}  {}{} {}{}% ({}/{})",
             bar,
-            format!("{}{}", filled_bar, empty_bar),
-            if percent < 10 {
-                " "
-            } else if percent < 100 {
-                ""
-            } else {
-                ""
-            },
+            filled_bar,
+            empty_bar,
+            padding,
             percent,
             self.current,
             self.total

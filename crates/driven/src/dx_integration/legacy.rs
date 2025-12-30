@@ -26,10 +26,7 @@
 //! let config = LegacyConverter::from_auto::<DrivenConfig>(content, "config.yaml")?;
 //! ```
 
-use crate::{
-    ContextConfig, DrivenConfig, DrivenError, Editor, EditorConfig, Result, SyncConfig,
-    TemplateConfig,
-};
+use crate::{DrivenConfig, DrivenError, Result};
 use std::path::Path;
 
 /// Supported legacy formats

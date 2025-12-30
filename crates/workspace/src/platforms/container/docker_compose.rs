@@ -21,23 +21,22 @@ impl DockerComposeGenerator {
 
     /// Generate docker-compose.yml content.
     fn generate_compose(&self, config: &WorkspaceConfig) -> String {
-        let mut lines = Vec::new();
-
-        lines.push("# dx-workspace generated Docker Compose configuration".to_string());
-        lines.push("version: '3.8'".to_string());
-        lines.push(String::new());
-        lines.push("services:".to_string());
-
-        // Development service
-        lines.push("  dev:".to_string());
-        lines.push("    build:".to_string());
-        lines.push("      context: .".to_string());
-        lines.push("      dockerfile: Dockerfile.dev".to_string());
-        lines.push("    volumes:".to_string());
-        lines.push("      - .:/workspace".to_string());
-        lines.push("      - cargo-cache:/root/.cargo".to_string());
-        lines.push("      - target-cache:/workspace/target".to_string());
-        lines.push("    working_dir: /workspace".to_string());
+        let mut lines = vec![
+            "# dx-workspace generated Docker Compose configuration".to_string(),
+            "version: '3.8'".to_string(),
+            String::new(),
+            "services:".to_string(),
+            // Development service
+            "  dev:".to_string(),
+            "    build:".to_string(),
+            "      context: .".to_string(),
+            "      dockerfile: Dockerfile.dev".to_string(),
+            "    volumes:".to_string(),
+            "      - .:/workspace".to_string(),
+            "      - cargo-cache:/root/.cargo".to_string(),
+            "      - target-cache:/workspace/target".to_string(),
+            "    working_dir: /workspace".to_string(),
+        ];
 
         if config.detected_features.has_dx_server || config.detected_features.has_dx_www {
             lines.push("    ports:".to_string());
@@ -62,24 +61,22 @@ impl DockerComposeGenerator {
 
     /// Generate Dockerfile.dev content.
     fn generate_dockerfile(&self, config: &WorkspaceConfig) -> String {
-        let mut lines = Vec::new();
-
-        lines.push("# dx-workspace generated development Dockerfile".to_string());
-        lines.push("FROM rust:latest".to_string());
-        lines.push(String::new());
-
-        // Install system dependencies
-        lines.push("# Install system dependencies".to_string());
-        lines.push("RUN apt-get update && apt-get install -y \\".to_string());
-        lines.push("    pkg-config \\".to_string());
-        lines.push("    libssl-dev \\".to_string());
-        lines.push("    git \\".to_string());
-        lines.push("    && rm -rf /var/lib/apt/lists/*".to_string());
-        lines.push(String::new());
-
-        // Install Rust tools
-        lines.push("# Install Rust development tools".to_string());
-        lines.push("RUN rustup component add clippy rustfmt rust-analyzer".to_string());
+        let mut lines = vec![
+            "# dx-workspace generated development Dockerfile".to_string(),
+            "FROM rust:latest".to_string(),
+            String::new(),
+            // Install system dependencies
+            "# Install system dependencies".to_string(),
+            "RUN apt-get update && apt-get install -y \\".to_string(),
+            "    pkg-config \\".to_string(),
+            "    libssl-dev \\".to_string(),
+            "    git \\".to_string(),
+            "    && rm -rf /var/lib/apt/lists/*".to_string(),
+            String::new(),
+            // Install Rust tools
+            "# Install Rust development tools".to_string(),
+            "RUN rustup component add clippy rustfmt rust-analyzer".to_string(),
+        ];
 
         if config.detected_features.has_dx_client {
             lines.push(String::new());

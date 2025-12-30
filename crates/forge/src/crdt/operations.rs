@@ -106,11 +106,11 @@ impl Operation {
         }
 
         // Check if they are consecutive operations
-        match (&self.op_type, &other.op_type) {
-            (OperationType::Insert { .. }, OperationType::Insert { .. }) => true,
-            (OperationType::Delete { .. }, OperationType::Delete { .. }) => true,
-            _ => false,
-        }
+        matches!(
+            (&self.op_type, &other.op_type),
+            (OperationType::Insert { .. }, OperationType::Insert { .. })
+                | (OperationType::Delete { .. }, OperationType::Delete { .. })
+        )
     }
 }
 

@@ -59,21 +59,16 @@ pub async fn connect_peer(
     let actor_id_clone = actor_id.clone();
     let seen_forward = seen.clone();
     let forward = tokio::spawn(async move {
-        loop {
-            match rx.recv().await {
-                Ok(op_arc) => {
-                    // Only forward our own actor's ops to reduce echo, server will broadcast
-                    if op_arc.actor_id == actor_id_clone && insert_seen(&seen_forward, op_arc.id) {
-                        if let Ok(json) =
-                            serde_json::to_string(&SyncMessage::operation((*op_arc).clone()))
-                        {
-                            if ws_tx.send(Message::Text(json.into())).await.is_err() {
-                                break;
-                            }
-                        }
+        while let Ok(op_arc) = rx.recv().await {
+            // Only forward our own actor's ops to reduce echo, server will broadcast
+            if op_arc.actor_id == actor_id_clone && insert_seen(&seen_forward, op_arc.id) {
+                if let Ok(json) =
+                    serde_json::to_string(&SyncMessage::operation((*op_arc).clone()))
+                {
+                    if ws_tx.send(Message::Text(json.into())).await.is_err() {
+                        break;
                     }
                 }
-                Err(_) => break,
             }
         }
     });

@@ -4,7 +4,7 @@ use crate::{Generator, Platform, Result, WorkspaceConfig};
 use console::{Emoji, style};
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 static EXPORT: Emoji<'_, '_> = Emoji("📦 ", "");
 static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
@@ -89,7 +89,7 @@ impl ExportCommand {
         Ok(output_path)
     }
 
-    fn export_json(config: &WorkspaceConfig, output_path: &PathBuf) -> Result<()> {
+    fn export_json(config: &WorkspaceConfig, output_path: &Path) -> Result<()> {
         let json = serde_json::to_string_pretty(config)
             .map_err(|e| crate::Error::json_parse(output_path, e))?;
 
@@ -103,7 +103,7 @@ impl ExportCommand {
         Ok(())
     }
 
-    fn export_yaml(config: &WorkspaceConfig, output_path: &PathBuf) -> Result<()> {
+    fn export_yaml(config: &WorkspaceConfig, output_path: &Path) -> Result<()> {
         let yaml =
             serde_yaml::to_string(config).map_err(|e| crate::Error::yaml_parse(output_path, e))?;
 
@@ -119,8 +119,8 @@ impl ExportCommand {
 
     fn export_archive(
         config: &WorkspaceConfig,
-        project_dir: &PathBuf,
-        output_path: &PathBuf,
+        project_dir: &Path,
+        output_path: &Path,
         options: &ExportOptions,
     ) -> Result<()> {
         // For now, just export JSON + list what would be included

@@ -9,7 +9,7 @@ use std::backtrace::Backtrace;
 use std::fs;
 use std::io::Write;
 use std::panic::PanicHookInfo;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
@@ -206,7 +206,7 @@ impl CrashReporter {
     /// Display a user-friendly crash message
     ///
     /// Requirement 1.5: Display user-friendly crash report with instructions
-    fn display_crash_message(report_path: &PathBuf, report: &CrashReport) {
+    fn display_crash_message(report_path: &Path, report: &CrashReport) {
         eprintln!();
         eprintln!("╔══════════════════════════════════════════════════════════════╗");
         eprintln!("║                      DX CLI CRASHED                          ║");

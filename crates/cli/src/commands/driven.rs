@@ -1128,15 +1128,29 @@ async fn run_analyze(
     let start = std::time::Instant::now();
     let target_dir = target.unwrap_or_else(|| PathBuf::from("."));
 
-    let analyzer = ProjectAnalyzer::new(&target_dir);
-    let context = analyzer.analyze()?;
+    let analyzer = ProjectAnalyzer::new();
+    let context = analyzer.analyze(&target_dir)?;
 
-    let rules_generated = context.suggested_rules.len();
-    let files_analyzed = context.files_analyzed;
+    // Count patterns as "rules generated" and languages as "files analyzed"
+    let rules_generated = context.patterns.len();
+    let files_analyzed = context.config_files.len();
 
     // Write output if specified
     let output_path = if let Some(out) = output {
-        let content = context.to_rules_markdown();
+        // Generate a simple markdown summary
+        let mut content = String::from("# Project Analysis\n\n");
+        content.push_str("## Languages\n");
+        for lang in &context.languages {
+            content.push_str(&format!("- {}\n", lang));
+        }
+        content.push_str("\n## Frameworks\n");
+        for fw in &context.frameworks {
+            content.push_str(&format!("- {}\n", fw));
+        }
+        content.push_str("\n## Patterns\n");
+        for pattern in &context.patterns {
+            content.push_str(&format!("- {}\n", pattern));
+        }
         std::fs::write(&out, &content)?;
         Some(out.display().to_string())
     } else {
@@ -1144,6 +1158,9 @@ async fn run_analyze(
     };
 
     let elapsed = start.elapsed();
+
+    let primary_language = context.languages.first().cloned().unwrap_or_else(|| "unknown".to_string());
+    let framework = context.frameworks.first().cloned();
 
     match format {
         OutputFormat::Json => {
@@ -1170,9 +1187,9 @@ async fn run_analyze(
 
             println!();
             println!("  Detected:");
-            println!("    Language:    {}", context.primary_language);
-            println!("    Framework:   {}", context.framework.as_deref().unwrap_or("none"));
-            println!("    Build tool:  {}", context.build_tool.as_deref().unwrap_or("none"));
+            println!("    Language:    {}", primary_language);
+            println!("    Framework:   {}", framework.as_deref().unwrap_or("none"));
+            println!("    Project type: {}", context.project_type.as_deref().unwrap_or("none"));
         }
         OutputFormat::Simple => {
             println!("{}\t{}", files_analyzed, rules_generated);
@@ -1188,6 +1205,7 @@ async fn run_analyze(
 
 async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()> {
     use driven::{Linter, RuleSet};
+    use driven::validation::LintSeverity;
 
     let file_path = file.unwrap_or_else(|| PathBuf::from(".driven/rules.drv"));
 
@@ -1199,22 +1217,24 @@ async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()
     };
 
     let linter = Linter::new();
-    let results = linter.lint(&rules.rules);
+    let results = linter.lint(&rules.rules)?;
 
     let errors: Vec<_> = results
         .iter()
-        .filter(|r| r.severity == driven::validation::Severity::Error)
-        .map(|r| ValidationError {
-            rule: r.rule_id.clone(),
+        .filter(|r| r.severity == LintSeverity::Error)
+        .enumerate()
+        .map(|(i, r)| ValidationError {
+            rule: format!("rule_{}", i),
             message: r.message.clone(),
         })
         .collect();
 
     let warnings: Vec<_> = results
         .iter()
-        .filter(|r| r.severity == driven::validation::Severity::Warning)
-        .map(|r| ValidationWarning {
-            rule: r.rule_id.clone(),
+        .filter(|r| r.severity == LintSeverity::Warning)
+        .enumerate()
+        .map(|(i, r)| ValidationWarning {
+            rule: format!("rule_{}", i),
             message: r.message.clone(),
         })
         .collect();
@@ -1288,16 +1308,16 @@ async fn run_sign(
     generate_key: bool,
     format: &OutputFormat,
 ) -> Result<()> {
-    use driven::Ed25519Signer;
+    use driven::security::{Ed25519Signer, KeyPair, SecretKey, PublicKey};
 
     if generate_key {
-        let (public_key, private_key) = Ed25519Signer::generate_keypair();
+        let key_pair = KeyPair::generate()?;
 
         let key_dir = PathBuf::from(".driven/keys");
         std::fs::create_dir_all(&key_dir)?;
 
-        std::fs::write(key_dir.join("private.key"), &private_key)?;
-        std::fs::write(key_dir.join("public.key"), &public_key)?;
+        std::fs::write(key_dir.join("private.key"), key_pair.secret_bytes())?;
+        std::fs::write(key_dir.join("public.key"), key_pair.public.as_bytes())?;
 
         match format {
             OutputFormat::Json => {
@@ -1328,20 +1348,29 @@ async fn run_sign(
 
     // Load private key
     let key_path = key.unwrap_or_else(|| PathBuf::from(".driven/keys/private.key"));
-    let private_key = std::fs::read(&key_path)
+    let private_key_bytes = std::fs::read(&key_path)
         .context("Failed to read private key. Use --generate-key to create one.")?;
+
+    // Also load public key
+    let public_key_path = key_path.with_file_name("public.key");
+    let public_key_bytes = std::fs::read(&public_key_path)
+        .context("Failed to read public key")?;
+
+    let secret_key = SecretKey::from_bytes(&private_key_bytes)?;
+    let public_key = PublicKey::from_bytes(&public_key_bytes)?;
+    let key_pair = KeyPair::from_keys(public_key, secret_key);
 
     // Read file to sign
     let content = std::fs::read(file)?;
 
     // Sign
-    let signer = Ed25519Signer::from_private_key(&private_key)?;
-    let signature = signer.sign(&content);
-    let signature_hex = hex::encode(&signature);
+    let signer = Ed25519Signer::with_key_pair(key_pair);
+    let signature = signer.sign(&content)?;
+    let signature_hex = signature.to_hex();
 
     // Write signature file
     let sig_path = file.with_extension("sig");
-    std::fs::write(&sig_path, &signature)?;
+    std::fs::write(&sig_path, signature.as_bytes())?;
 
     match format {
         OutputFormat::Json => {

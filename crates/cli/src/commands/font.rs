@@ -5,7 +5,7 @@
 use anyhow::{Context, Result};
 use clap::Subcommand;
 use console::style;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use super::icon::OutputFormat;
@@ -209,7 +209,7 @@ struct ProviderHealthResult {
     response_time_ms: Option<u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct FontSample {
     id: String,
     name: String,
@@ -221,7 +221,7 @@ struct FontSample {
     preview_url: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct FontSamplesResult {
     success: bool,
     samples: Vec<FontSample>,

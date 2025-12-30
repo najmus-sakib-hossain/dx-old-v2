@@ -2,7 +2,7 @@
 //!
 //! Manages registration and lookup of agents.
 
-use super::{Agent, AgentPersona};
+use super::Agent;
 use crate::{DrivenError, Result};
 use std::collections::HashMap;
 use std::path::Path;

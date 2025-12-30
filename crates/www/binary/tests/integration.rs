@@ -2,7 +2,7 @@
 //!
 //! Full round-trip testing: serialize → deserialize → verify
 
-use dx_binary::{deserializer::HtipStream, opcodes::*, serializer::HtipWriter};
+use dx_www_binary::{deserializer::HtipStream, opcodes::*, serializer::HtipWriter};
 use ed25519_dalek::SigningKey;
 
 #[test]
@@ -36,7 +36,7 @@ fn test_full_roundtrip() {
 
     // Deserialize
     let verifying_key = signing_key.verifying_key();
-    let mut stream = HtipStream::new(&binary, &verifying_key).unwrap();
+    let stream = HtipStream::new(&binary, &verifying_key).unwrap();
 
     assert!(stream.is_verified());
 
@@ -88,7 +88,7 @@ fn test_large_payload() {
 
     // Verify can deserialize
     let verifying_key = signing_key.verifying_key();
-    let mut stream = HtipStream::new(&binary, &verifying_key).unwrap();
+    let stream = HtipStream::new(&binary, &verifying_key).unwrap();
 
     assert!(stream.is_verified());
     assert_eq!(stream.remaining(), 300); // 100 templates + 100 instantiates + 100 patches

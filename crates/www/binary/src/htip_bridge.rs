@@ -449,6 +449,5 @@ mod tests {
     fn test_placeholder() {
         // HtipEngine tests require WASM environment
         // Use wasm-bindgen-test for browser-based testing
-        assert!(true);
     }
 }

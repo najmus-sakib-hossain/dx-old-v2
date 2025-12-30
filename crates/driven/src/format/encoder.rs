@@ -1,7 +1,7 @@
 //! Binary encoder for .drv format
 
 use super::{
-    DRV_VERSION, SectionType,
+    SectionType,
     schema::{
         ContextSection, DrvHeader, PersonaSection, RuleEntry, StandardsSection, WorkflowSection,
     },

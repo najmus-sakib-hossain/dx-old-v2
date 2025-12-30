@@ -5,7 +5,7 @@
 use anyhow::{Context, Result};
 use clap::{Subcommand, ValueEnum};
 use console::style;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Output format for CLI commands
 #[derive(Debug, Clone, ValueEnum, Default)]
@@ -181,7 +181,7 @@ struct IconStatsResult {
     total_icons: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct IconSample {
     id: String,
     prefix: String,
@@ -193,7 +193,7 @@ struct IconSample {
     body: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct IconSamplesResult {
     success: bool,
     samples: Vec<IconSample>,
@@ -247,36 +247,39 @@ async fn search_icons(
 ) -> Result<()> {
     let mut reader = dx_icon::icons();
 
-    let results: Vec<(String, &dx_icon::Icon)> = if let Some(prefix) = prefix {
+    // Collect results first to avoid borrow issues
+    let results: Vec<(String, String, Option<u32>, Option<u32>, String)> = if let Some(prefix) = prefix {
         // Search within specific set
         reader
             .search_in_set(prefix, query)
             .into_iter()
             .take(limit)
-            .map(|icon| (prefix.to_string(), icon))
+            .map(|icon| (prefix.to_string(), icon.id.clone(), icon.width, icon.height, icon.body.clone()))
             .collect()
     } else {
         // Search across all sets
-        reader.search(query).into_iter().take(limit).collect()
+        reader.search(query).into_iter().take(limit)
+            .map(|(p, icon)| (p, icon.id.clone(), icon.width, icon.height, icon.body.clone()))
+            .collect()
     };
 
     match format {
         OutputFormat::Json => {
             let json_results: Vec<IconResult> = results
                 .iter()
-                .map(|(prefix, icon)| {
+                .map(|(prefix, id, width, height, body)| {
                     let set_name = reader
                         .get_set_info(prefix)
                         .map(|e| e.name.clone())
                         .unwrap_or_else(|| prefix.clone());
                     IconResult {
-                        id: icon.id.clone(),
+                        id: id.clone(),
                         prefix: prefix.clone(),
-                        name: icon.id.clone(),
+                        name: id.clone(),
                         set_name,
-                        width: icon.width.unwrap_or(24),
-                        height: icon.height.unwrap_or(24),
-                        body: icon.body.clone(),
+                        width: width.unwrap_or(24),
+                        height: height.unwrap_or(24),
+                        body: body.clone(),
                     }
                 })
                 .collect();
@@ -300,14 +303,14 @@ async fn search_icons(
             );
             println!("{}", "─".repeat(52));
 
-            for (prefix, icon) in &results {
-                let size = format!("{}x{}", icon.width.unwrap_or(24), icon.height.unwrap_or(24));
-                println!("{:<15} {:<25} {:<10}", prefix, icon.id, size);
+            for (prefix, id, width, height, _body) in &results {
+                let size = format!("{}x{}", width.unwrap_or(24), height.unwrap_or(24));
+                println!("{:<15} {:<25} {:<10}", prefix, id, size);
             }
         }
         OutputFormat::Simple => {
-            for (prefix, icon) in &results {
-                println!("{}:{}", prefix, icon.id);
+            for (prefix, id, _width, _height, _body) in &results {
+                println!("{}:{}", prefix, id);
             }
         }
     }
@@ -326,9 +329,9 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
                 .map(|entry| IconSetResult {
                     prefix: entry.prefix.clone(),
                     name: entry.name.clone(),
-                    icon_count: entry.count,
-                    author: entry.author.clone(),
-                    license: entry.license.clone(),
+                    icon_count: entry.total,
+                    author: None,
+                    license: None,
                 })
                 .collect();
 
@@ -356,13 +359,13 @@ async fn list_icon_sets(format: &OutputFormat) -> Result<()> {
                     "{:<15} {:<30} {:>10}",
                     entry.prefix,
                     truncate(&entry.name, 28),
-                    entry.count
+                    entry.total
                 );
             }
         }
         OutputFormat::Simple => {
             for entry in &sets {
-                println!("{}\t{}\t{}", entry.prefix, entry.name, entry.count);
+                println!("{}\t{}\t{}", entry.prefix, entry.name, entry.total);
             }
         }
     }
@@ -460,7 +463,7 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
 
     // Get samples from top 20 sets (by icon count)
     let mut sorted_sets: Vec<_> = sets.iter().collect();
-    sorted_sets.sort_by(|a, b| b.count.cmp(&a.count));
+    sorted_sets.sort_by(|a, b| b.total.cmp(&a.total));
 
     let mut samples = Vec::new();
 

@@ -1,7 +1,7 @@
 //! Binary decoder for .drv format
 
 use super::{
-    DRV_MAGIC, SectionType,
+    SectionType,
     schema::{
         ContextSection, DrvHeader, PersonaSection, RuleCategory, RuleEntry, StandardsSection,
         WorkflowSection, WorkflowStep,

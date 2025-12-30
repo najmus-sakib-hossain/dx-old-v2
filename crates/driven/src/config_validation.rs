@@ -9,7 +9,7 @@
 //! - Provides suggestions for invalid configurations
 //! - Supports partial validation for incremental updates
 
-use crate::{DrivenConfig, DrivenError, Editor, Result};
+use crate::{DrivenConfig, DrivenError, Result};
 use std::collections::HashSet;
 use std::path::Path;
 

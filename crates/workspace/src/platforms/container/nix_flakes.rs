@@ -30,17 +30,16 @@ impl NixFlakesGenerator {
 
     /// Generate flake.nix content.
     fn generate_flake(&self, config: &WorkspaceConfig) -> String {
-        let mut lines = Vec::new();
-
-        lines.push("# dx-workspace generated Nix Flake".to_string());
-        lines.push("{".to_string());
-        lines.push("  description = \"dx development environment\";".to_string());
-        lines.push(String::new());
-
-        // Inputs
-        lines.push("  inputs = {".to_string());
-        lines.push("    nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\";".to_string());
-        lines.push("    flake-utils.url = \"github:numtide/flake-utils\";".to_string());
+        let mut lines = vec![
+            "# dx-workspace generated Nix Flake".to_string(),
+            "{".to_string(),
+            "  description = \"dx development environment\";".to_string(),
+            String::new(),
+            // Inputs
+            "  inputs = {".to_string(),
+            "    nixpkgs.url = \"github:NixOS/nixpkgs/nixos-unstable\";".to_string(),
+            "    flake-utils.url = \"github:numtide/flake-utils\";".to_string(),
+        ];
 
         if config.detected_features.is_cargo_project {
             lines.push("    rust-overlay = {".to_string());
@@ -144,16 +143,15 @@ impl NixFlakesGenerator {
 
     /// Generate .envrc content for direnv.
     fn generate_envrc(&self) -> String {
-        let mut lines = Vec::new();
-
-        lines.push("# dx-workspace generated direnv configuration".to_string());
-        lines.push("use flake".to_string());
-        lines.push(String::new());
-        lines.push("# Watch additional files for changes".to_string());
-        lines.push("watch_file flake.nix".to_string());
-        lines.push("watch_file flake.lock".to_string());
-
-        lines.join("\n")
+        [
+            "# dx-workspace generated direnv configuration",
+            "use flake",
+            "",
+            "# Watch additional files for changes",
+            "watch_file flake.nix",
+            "watch_file flake.lock",
+        ]
+        .join("\n")
     }
 }
 

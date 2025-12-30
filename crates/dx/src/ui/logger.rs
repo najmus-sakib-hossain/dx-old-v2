@@ -192,8 +192,7 @@ impl StructuredLogger {
 
     /// Log human-readable output
     fn log_human(&self, level: LogLevel, message: &str, duration: Option<Duration>) {
-        let timing = if (self.verbose || self.debug) && duration.is_some() {
-            let d = duration.unwrap();
+        let timing = if let Some(d) = duration.filter(|_| self.verbose || self.debug) {
             if d.as_secs() > 0 {
                 format!(" ({}s)", d.as_secs())
             } else {

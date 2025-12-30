@@ -2,7 +2,7 @@
 
 use crate::{Generator, Platform, Result, WorkspaceConfig};
 use console::{Emoji, style};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 static SYNC: Emoji<'_, '_> = Emoji("🔄 ", "");
 static CHECK: Emoji<'_, '_> = Emoji("✓ ", "");
@@ -74,7 +74,7 @@ impl SyncCommand {
 
     fn push_sync(
         config: &WorkspaceConfig,
-        project_dir: &PathBuf,
+        project_dir: &Path,
         options: &SyncOptions,
     ) -> Result<()> {
         println!("  {} Pushing configuration to IDE files...", style("→").dim());
@@ -113,7 +113,7 @@ impl SyncCommand {
 
     fn pull_sync(
         _config: &WorkspaceConfig,
-        project_dir: &PathBuf,
+        project_dir: &Path,
         options: &SyncOptions,
     ) -> Result<()> {
         println!("  {} Pulling changes from IDE files...", style("→").dim());

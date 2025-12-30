@@ -334,7 +334,7 @@ async fn run_sync(pull: bool, push: bool, theme: &Theme) -> Result<()> {
     theme.print_section("dx workspace: Sync Configuration");
     eprintln!();
 
-    if pull || (!pull && !push) {
+    if pull || !push {
         let spinner = Spinner::dots("Pulling team configuration...");
         tokio::time::sleep(std::time::Duration::from_millis(60)).await;
         spinner.success("Pulled latest dx.team.toml");

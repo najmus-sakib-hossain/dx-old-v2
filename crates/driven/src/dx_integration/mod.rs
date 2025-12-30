@@ -33,7 +33,6 @@ mod markdown;
 
 use crate::{DrivenConfig, DrivenError, EditorConfig, Result};
 use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, llm_to_document};
-use std::collections::HashMap;
 
 // Re-export serializer for external use
 pub use serializer as dx_serializer;

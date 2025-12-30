@@ -153,6 +153,11 @@ impl KeyPair {
     pub fn public_key(&self) -> &PublicKey {
         &self.public
     }
+
+    /// Get secret key bytes (for serialization)
+    pub fn secret_bytes(&self) -> &[u8; 32] {
+        self.secret.as_bytes()
+    }
 }
 
 /// Ed25519 signer for rule files

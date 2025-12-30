@@ -560,8 +560,8 @@ mod tests {
     #[test]
     fn test_theme_creation() {
         let theme = Theme::new();
-        // Auto mode should detect based on terminal
-        assert!(theme.colors_enabled || !theme.colors_enabled); // Just verify it doesn't panic
+        // Auto mode should detect based on terminal - just verify it doesn't panic
+        let _ = theme.colors_enabled;
     }
 
     #[test]

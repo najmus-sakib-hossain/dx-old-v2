@@ -50,12 +50,12 @@ impl User {
 
     /// Check if user has permission
     pub fn has_permission(&self, required_role: &Role) -> bool {
-        match (&self.role, required_role) {
-            (Role::Admin, _) => true,
-            (Role::Developer, Role::Developer | Role::Viewer) => true,
-            (Role::Viewer, Role::Viewer) => true,
-            _ => false,
-        }
+        matches!(
+            (&self.role, required_role),
+            (Role::Admin, _)
+                | (Role::Developer, Role::Developer | Role::Viewer)
+                | (Role::Viewer, Role::Viewer)
+        )
     }
 }
 

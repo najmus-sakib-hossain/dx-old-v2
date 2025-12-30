@@ -20,18 +20,16 @@ impl FirebaseStudioGenerator {
 
     /// Generate .idx/dev.nix content.
     fn generate_nix(&self, config: &WorkspaceConfig) -> String {
-        let mut lines = Vec::new();
-
-        lines.push("# dx-workspace generated Firebase Studio (IDX) configuration".to_string());
-        lines.push("{ pkgs, ... }: {".to_string());
-        lines.push(String::new());
-
-        // Channel
-        lines.push("  channel = \"stable-23.11\";".to_string());
-        lines.push(String::new());
-
-        // Packages
-        lines.push("  packages = [".to_string());
+        let mut lines = vec![
+            "# dx-workspace generated Firebase Studio (IDX) configuration".to_string(),
+            "{ pkgs, ... }: {".to_string(),
+            String::new(),
+            // Channel
+            "  channel = \"stable-23.11\";".to_string(),
+            String::new(),
+            // Packages
+            "  packages = [".to_string(),
+        ];
 
         if config.detected_features.is_cargo_project {
             lines.push("    pkgs.rustup".to_string());
