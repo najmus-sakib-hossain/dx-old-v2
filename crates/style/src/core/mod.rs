@@ -688,7 +688,7 @@ pub fn rebuild_styles(
                                 .unwrap_or(0.5);
                         let mut prev_set: AHashSet<String> = AHashSet::default();
                         if let Some(prev_def) =
-                            prev_registry.definitions().find(|(n, _)| n == old_name)
+                            prev_registry.definitions().find(|(n, _)| *n == old_name)
                         {
                             for u in &prev_def.1.utilities {
                                 if u.is_empty() {

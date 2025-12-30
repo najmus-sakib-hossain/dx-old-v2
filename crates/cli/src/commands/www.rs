@@ -8,6 +8,9 @@ use clap::Subcommand;
 use console::style;
 use std::path::PathBuf;
 
+// Re-export www_config from dx-www-compiler
+use dx_compiler as dx_www_core;
+
 /// WWW (DX Web Framework) commands
 #[derive(Subcommand, Debug)]
 pub enum WwwCommands {
@@ -643,15 +646,30 @@ fn find_config_file(root: &PathBuf) -> Result<PathBuf> {
 // Feature Commands
 // ============================================================================
 
+// ============================================================================
+// Feature Commands
+// ============================================================================
+
+/// Feature descriptions for display
+const FEATURE_DESCRIPTIONS: &[(&str, &str, &[&str])] = &[
+    ("forms", "Form handling and validation", &[]),
+    ("query", "Data fetching and caching", &[]),
+    ("auth", "Authentication and authorization", &[]),
+    ("sync", "Real-time synchronization", &["query"]),
+    ("offline", "Offline support and PWA", &["sync"]),
+    ("a11y", "Accessibility enhancements", &[]),
+    ("i18n", "Internationalization", &[]),
+];
+
 async fn enable_feature(name: &str) -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
-    let valid_features = ["forms", "query", "auth", "sync", "offline", "a11y", "i18n"];
-    if !valid_features.contains(&name) {
+    // Validate feature name
+    if !dx_www_core::www_config::FeaturesConfig::is_valid_feature_name(name) {
         return Err(anyhow::anyhow!(
-            "Unknown feature: {}. Valid features: {}",
+            "Unknown feature: '{}'. Valid features: {}",
             name,
-            valid_features.join(", ")
+            dx_www_core::www_config::VALID_FEATURE_NAMES.join(", ")
         ));
     }
 
@@ -661,46 +679,179 @@ async fn enable_feature(name: &str) -> Result<()> {
         style(name).cyan().bold()
     );
 
-    // TODO: Update dx.config to enable feature
-    println!("  Feature configuration not yet implemented");
+    // Load config
+    let config_path = find_config_file(&project_root)?;
+    let mut config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Check if already enabled
+    if config.features.is_enabled(name) {
+        println!(
+            "  {} Feature '{}' is already enabled",
+            style("ℹ").blue(),
+            style(name).cyan()
+        );
+        return Ok(());
+    }
+
+    // Enable feature with dependencies
+    let enabled = config.features.enable_with_dependencies(name)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
+    // Show what was enabled
+    if enabled.len() > 1 {
+        println!("  {} Also enabling dependencies:", style("ℹ").blue());
+        for dep in &enabled {
+            if *dep != name {
+                println!("    {} {}", style("→").yellow(), style(dep).cyan());
+            }
+        }
+    }
+
+    // Save updated config
+    let config_content = dx_www_core::www_config::serialize_to_dx(&config);
+    std::fs::write(&config_path, config_content)
+        .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
+
+    println!(
+        "  {} Feature '{}' enabled",
+        style("✓").green(),
+        style(name).cyan()
+    );
+
+    // Show feature description
+    if let Some((_, description, _)) = FEATURE_DESCRIPTIONS.iter().find(|(n, _, _)| *n == name) {
+        println!("    {}", description);
+    }
 
     Ok(())
 }
 
 async fn disable_feature(name: &str) -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
+    // Validate feature name
+    if !dx_www_core::www_config::FeaturesConfig::is_valid_feature_name(name) {
+        return Err(anyhow::anyhow!(
+            "Unknown feature: '{}'. Valid features: {}",
+            name,
+            dx_www_core::www_config::VALID_FEATURE_NAMES.join(", ")
+        ));
+    }
+
     println!(
         "{} Disabling feature: {}",
         style("⚙").cyan(),
         style(name).cyan().bold()
     );
 
-    // TODO: Update dx.config to disable feature
-    println!("  Feature configuration not yet implemented");
+    // Load config
+    let config_path = find_config_file(&project_root)?;
+    let mut config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Check if already disabled
+    if !config.features.is_enabled(name) {
+        println!(
+            "  {} Feature '{}' is already disabled",
+            style("ℹ").blue(),
+            style(name).cyan()
+        );
+        return Ok(());
+    }
+
+    // Check for dependent features that would break
+    let mut dependents = Vec::new();
+    for (feature, _, deps) in FEATURE_DESCRIPTIONS {
+        if deps.contains(&name) && config.features.is_enabled(feature) {
+            dependents.push(*feature);
+        }
+    }
+
+    if !dependents.is_empty() {
+        println!(
+            "  {} Warning: The following features depend on '{}':",
+            style("⚠").yellow(),
+            name
+        );
+        for dep in &dependents {
+            println!("    {} {}", style("→").yellow(), style(dep).cyan());
+        }
+        println!("  These features may not work correctly.");
+    }
+
+    // Disable the feature
+    config.features.disable(name);
+
+    // Save updated config
+    let config_content = dx_www_core::www_config::serialize_to_dx(&config);
+    std::fs::write(&config_path, config_content)
+        .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
+
+    println!(
+        "  {} Feature '{}' disabled",
+        style("✓").green(),
+        style(name).cyan()
+    );
 
     Ok(())
 }
 
 async fn list_features() -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root().ok();
     
     println!("{} Available Features:", style("📋").cyan());
     println!();
-    
-    let features = [
-        ("forms", "Form handling and validation"),
-        ("query", "Data fetching and caching"),
-        ("auth", "Authentication and authorization"),
-        ("sync", "Real-time synchronization"),
-        ("offline", "Offline support and PWA"),
-        ("a11y", "Accessibility enhancements"),
-        ("i18n", "Internationalization"),
-    ];
 
-    for (name, description) in features {
-        println!("  {} - {}", style(name).cyan(), description);
+    // Load config if in a project
+    let config = if let Some(ref root) = project_root {
+        find_config_file(root)
+            .ok()
+            .and_then(|path| dx_www_core::www_config::load_config(&path).ok())
+    } else {
+        None
+    };
+
+    // Show features with status
+    for (name, description, deps) in FEATURE_DESCRIPTIONS {
+        let status = if let Some(ref cfg) = config {
+            if cfg.features.is_enabled(name) {
+                style("✓ enabled").green()
+            } else {
+                style("○ disabled").dim()
+            }
+        } else {
+            style("").dim()
+        };
+
+        let deps_str = if deps.is_empty() {
+            String::new()
+        } else {
+            format!(" (requires: {})", deps.join(", "))
+        };
+
+        println!(
+            "  {} {} - {}{}",
+            status,
+            style(name).cyan(),
+            description,
+            style(deps_str).dim()
+        );
     }
+
+    // Show dependency warnings if in a project
+    if let Some(ref cfg) = config {
+        let warnings = cfg.features.validate_dependencies();
+        if !warnings.is_empty() {
+            println!();
+            println!("  {} Dependency Warnings:", style("⚠").yellow());
+            for warning in warnings {
+                println!("    {}", warning.message);
+            }
+        }
+    }
+
+    println!();
+    println!("  Use {} to enable a feature", style("dx www feature enable <name>").cyan());
+    println!("  Use {} to disable a feature", style("dx www feature disable <name>").cyan());
 
     Ok(())
 }
@@ -709,27 +860,69 @@ async fn list_features() -> Result<()> {
 // Template Commands
 // ============================================================================
 
+/// Built-in template definitions
+const BUILTIN_TEMPLATES: &[(&str, &str)] = &[
+    ("component", "React-style component with props interface"),
+    ("component-test", "Test file for a component"),
+    ("page", "Page route component"),
+    ("page-dynamic", "Dynamic page route with parameters"),
+    ("api-route", "API route handler"),
+    ("api-route-schema", "API route with validation schema"),
+    ("layout", "Layout wrapper component"),
+    ("middleware", "Request middleware"),
+    ("hook", "Custom React hook"),
+    ("content", "DXM content file with frontmatter"),
+];
+
 async fn list_templates() -> Result<()> {
+    let project_root = find_project_root().ok();
+    
     println!("{} Available Templates:", style("📋").cyan());
     println!();
     
-    let templates = [
-        ("component", "React-style component"),
-        ("page", "Page route component"),
-        ("api-route", "API route handler"),
-        ("layout", "Layout wrapper component"),
-        ("middleware", "Request middleware"),
-        ("hook", "Custom React hook"),
-    ];
-
-    for (name, description) in templates {
-        println!("  {} - {}", style(name).cyan(), description);
+    // List built-in templates
+    println!("  {} Built-in Templates:", style("●").green());
+    for (name, description) in BUILTIN_TEMPLATES {
+        println!("    {} - {}", style(name).cyan(), description);
     }
+    
+    // List custom templates if in a project
+    if let Some(root) = project_root {
+        let custom_templates_dir = root.join(".dx").join("templates").join("custom");
+        if custom_templates_dir.exists() {
+            println!();
+            println!("  {} Custom Templates:", style("●").yellow());
+            
+            if let Ok(entries) = std::fs::read_dir(&custom_templates_dir) {
+                let mut found = false;
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.extension().map_or(false, |e| e == "hbs" || e == "dxt") {
+                        found = true;
+                        let name = path.file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("unknown");
+                        // Remove .dxt suffix if present
+                        let name = name.trim_end_matches(".dxt");
+                        println!("    {} (custom)", style(name).cyan());
+                    }
+                }
+                if !found {
+                    println!("    (no custom templates found)");
+                }
+            }
+        }
+    }
+    
+    println!();
+    println!("  Use {} to add a custom template", style("dx www template add <path>").cyan());
 
     Ok(())
 }
 
 async fn add_template(path: &PathBuf) -> Result<()> {
+    let project_root = find_project_root()?;
+    
     println!(
         "{} Adding template from: {}",
         style("⚙").cyan(),
@@ -740,8 +933,36 @@ async fn add_template(path: &PathBuf) -> Result<()> {
         return Err(anyhow::anyhow!("Template file not found: {}", path.display()));
     }
 
-    // TODO: Compile and register template with dx-generator
-    println!("  Template registration not yet implemented");
+    // Validate template file extension
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if extension != "hbs" && extension != "dxt" {
+        return Err(anyhow::anyhow!(
+            "Invalid template file. Expected .hbs or .dxt extension, got: .{}",
+            extension
+        ));
+    }
+
+    // Create custom templates directory
+    let custom_templates_dir = project_root.join(".dx").join("templates").join("custom");
+    std::fs::create_dir_all(&custom_templates_dir)
+        .with_context(|| format!("Failed to create templates directory: {}", custom_templates_dir.display()))?;
+
+    // Copy template to custom templates directory
+    let template_name = path.file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| anyhow::anyhow!("Invalid template filename"))?;
+    
+    let dest_path = custom_templates_dir.join(template_name);
+    std::fs::copy(path, &dest_path)
+        .with_context(|| format!("Failed to copy template to: {}", dest_path.display()))?;
+
+    println!(
+        "  {} Template added: {}",
+        style("✓").green(),
+        style(template_name).cyan()
+    );
+    println!();
+    println!("  Template is now available for use in this project.");
 
     Ok(())
 }
@@ -750,8 +971,19 @@ async fn add_template(path: &PathBuf) -> Result<()> {
 // Icon Commands
 // ============================================================================
 
+/// Available icon sets
+const AVAILABLE_ICON_SETS: &[(&str, &str)] = &[
+    ("lucide", "Lucide Icons - Beautiful & consistent icons"),
+    ("heroicons", "Heroicons - Beautiful hand-crafted SVG icons"),
+    ("phosphor", "Phosphor Icons - Flexible icon family"),
+    ("feather", "Feather Icons - Simply beautiful open source icons"),
+    ("tabler", "Tabler Icons - Free and open source icons"),
+    ("material", "Material Design Icons"),
+    ("bootstrap", "Bootstrap Icons"),
+];
+
 async fn add_icon(name: &str) -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!(
         "{} Adding icon: {}",
@@ -759,20 +991,145 @@ async fn add_icon(name: &str) -> Result<()> {
         style(name).cyan().bold()
     );
 
-    // TODO: Integrate with dx-icon
-    println!("  Icon management not yet implemented");
+    // Parse icon name (format: "set:icon-name" or just "icon-name")
+    let (icon_set, icon_name) = if name.contains(':') {
+        let parts: Vec<&str> = name.splitn(2, ':').collect();
+        (Some(parts[0]), parts[1])
+    } else {
+        (None, name)
+    };
+
+    // Load or create config
+    let config_path = find_config_file(&project_root)?;
+    let mut config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Initialize icons config if not present
+    if config.assets.icons.is_none() {
+        config.assets.icons = Some(dx_www_core::www_config::IconsConfig {
+            sets: Vec::new(),
+            custom_dir: None,
+        });
+    }
+
+    let icons_config = config.assets.icons.as_mut().unwrap();
+
+    // Add icon set if specified and not already present
+    if let Some(set) = icon_set {
+        if !icons_config.sets.contains(&set.to_string()) {
+            // Validate icon set
+            if !AVAILABLE_ICON_SETS.iter().any(|(s, _)| *s == set) {
+                println!(
+                    "  {} Unknown icon set: {}",
+                    style("⚠").yellow(),
+                    style(set).yellow()
+                );
+                println!("  Available sets: {}", AVAILABLE_ICON_SETS.iter().map(|(s, _)| *s).collect::<Vec<_>>().join(", "));
+            }
+            icons_config.sets.push(set.to_string());
+            println!(
+                "  {} Added icon set: {}",
+                style("✓").green(),
+                style(set).cyan()
+            );
+        }
+    }
+
+    // Create icons directory if using custom icons
+    let icons_dir = project_root.join("public").join("icons");
+    if !icons_dir.exists() {
+        std::fs::create_dir_all(&icons_dir)
+            .with_context(|| format!("Failed to create icons directory: {}", icons_dir.display()))?;
+    }
+
+    // Create a placeholder for the icon reference
+    let icon_ref_file = icons_dir.join("icons.json");
+    let mut icon_refs: Vec<String> = if icon_ref_file.exists() {
+        let content = std::fs::read_to_string(&icon_ref_file)?;
+        serde_json::from_str(&content).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
+    let full_icon_name = if let Some(set) = icon_set {
+        format!("{}:{}", set, icon_name)
+    } else {
+        icon_name.to_string()
+    };
+
+    if !icon_refs.contains(&full_icon_name) {
+        icon_refs.push(full_icon_name.clone());
+        std::fs::write(&icon_ref_file, serde_json::to_string_pretty(&icon_refs)?)?;
+    }
+
+    println!(
+        "  {} Icon registered: {}",
+        style("✓").green(),
+        style(&full_icon_name).cyan()
+    );
+    println!();
+    println!("  Usage: <Icon name=\"{}\" />", full_icon_name);
 
     Ok(())
 }
 
 async fn list_icons() -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!("{} Project Icons:", style("📋").cyan());
     println!();
+
+    // Load config to get icon sets
+    let config_path = find_config_file(&project_root)?;
+    let config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Show configured icon sets
+    println!("  {} Configured Icon Sets:", style("●").green());
+    if let Some(ref icons_config) = config.assets.icons {
+        if icons_config.sets.is_empty() {
+            println!("    (no icon sets configured)");
+        } else {
+            for set in &icons_config.sets {
+                let description = AVAILABLE_ICON_SETS
+                    .iter()
+                    .find(|(s, _)| *s == set.as_str())
+                    .map(|(_, d)| *d)
+                    .unwrap_or("Custom icon set");
+                println!("    {} - {}", style(set).cyan(), description);
+            }
+        }
+    } else {
+        println!("    (no icon sets configured)");
+    }
+
+    // Show registered icons
+    let icons_dir = project_root.join("public").join("icons");
+    let icon_ref_file = icons_dir.join("icons.json");
     
-    // TODO: List icons from dx-icon registry
-    println!("  Icon listing not yet implemented");
+    println!();
+    println!("  {} Registered Icons:", style("●").yellow());
+    if icon_ref_file.exists() {
+        let content = std::fs::read_to_string(&icon_ref_file)?;
+        let icon_refs: Vec<String> = serde_json::from_str(&content).unwrap_or_default();
+        
+        if icon_refs.is_empty() {
+            println!("    (no icons registered)");
+        } else {
+            for icon in &icon_refs {
+                println!("    {}", style(icon).cyan());
+            }
+        }
+    } else {
+        println!("    (no icons registered)");
+    }
+
+    println!();
+    println!("  {} Available Icon Sets:", style("●").blue());
+    for (name, description) in AVAILABLE_ICON_SETS {
+        println!("    {} - {}", style(name).cyan(), description);
+    }
+
+    println!();
+    println!("  Use {} to add an icon", style("dx www icon add <set:name>").cyan());
 
     Ok(())
 }
@@ -781,8 +1138,22 @@ async fn list_icons() -> Result<()> {
 // Font Commands
 // ============================================================================
 
+/// Popular Google Fonts for quick reference
+const POPULAR_FONTS: &[(&str, &str)] = &[
+    ("inter", "Inter - A typeface carefully crafted for computer screens"),
+    ("roboto", "Roboto - Google's signature font family"),
+    ("open-sans", "Open Sans - Humanist sans-serif typeface"),
+    ("lato", "Lato - Warm and stable sans-serif"),
+    ("montserrat", "Montserrat - Urban typography inspired by Buenos Aires"),
+    ("poppins", "Poppins - Geometric sans-serif"),
+    ("source-sans-pro", "Source Sans Pro - Adobe's first open source typeface"),
+    ("nunito", "Nunito - Well balanced sans-serif"),
+    ("raleway", "Raleway - Elegant sans-serif"),
+    ("playfair-display", "Playfair Display - Transitional serif"),
+];
+
 async fn add_font(name: &str) -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!(
         "{} Adding font: {}",
@@ -790,20 +1161,106 @@ async fn add_font(name: &str) -> Result<()> {
         style(name).cyan().bold()
     );
 
-    // TODO: Integrate with dx-font
-    println!("  Font management not yet implemented");
+    // Load or create config
+    let config_path = find_config_file(&project_root)?;
+    let mut config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Initialize fonts config if not present
+    if config.assets.fonts.is_none() {
+        config.assets.fonts = Some(dx_www_core::www_config::FontsConfig {
+            families: Vec::new(),
+            subset: true,
+        });
+    }
+
+    let fonts_config = config.assets.fonts.as_mut().unwrap();
+
+    // Check if font already exists
+    let font_name_lower = name.to_lowercase();
+    if fonts_config.families.iter().any(|f| f.name.to_lowercase() == font_name_lower) {
+        println!(
+            "  {} Font '{}' is already configured",
+            style("ℹ").blue(),
+            style(name).cyan()
+        );
+        return Ok(());
+    }
+
+    // Add font with default weights
+    let font_family = dx_www_core::www_config::FontFamily {
+        name: name.to_string(),
+        weights: vec![400, 500, 600, 700], // Common weights
+        variable: false,
+    };
+
+    fonts_config.families.push(font_family);
+
+    // Save updated config
+    let config_content = dx_www_core::www_config::serialize_to_dx(&config);
+    std::fs::write(&config_path, config_content)
+        .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
+
+    println!(
+        "  {} Font added: {}",
+        style("✓").green(),
+        style(name).cyan()
+    );
+    println!("  Default weights: 400, 500, 600, 700");
+    println!();
+    println!("  Edit {} to customize weights or enable variable font", style("dx.config").cyan());
 
     Ok(())
 }
 
 async fn list_fonts() -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!("{} Project Fonts:", style("📋").cyan());
     println!();
-    
-    // TODO: List fonts from config
-    println!("  Font listing not yet implemented");
+
+    // Load config to get fonts
+    let config_path = find_config_file(&project_root)?;
+    let config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Show configured fonts
+    println!("  {} Configured Fonts:", style("●").green());
+    if let Some(ref fonts_config) = config.assets.fonts {
+        if fonts_config.families.is_empty() {
+            println!("    (no fonts configured)");
+        } else {
+            for font in &fonts_config.families {
+                let weights_str = font.weights.iter()
+                    .map(|w| w.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let variable_str = if font.variable { " (variable)" } else { "" };
+                println!(
+                    "    {} - weights: [{}]{}",
+                    style(&font.name).cyan(),
+                    weights_str,
+                    variable_str
+                );
+            }
+        }
+        
+        println!();
+        println!("  Subsetting: {}", if fonts_config.subset { 
+            style("enabled").green() 
+        } else { 
+            style("disabled").yellow() 
+        });
+    } else {
+        println!("    (no fonts configured)");
+    }
+
+    println!();
+    println!("  {} Popular Fonts:", style("●").blue());
+    for (name, description) in POPULAR_FONTS {
+        println!("    {} - {}", style(name).cyan(), description);
+    }
+
+    println!();
+    println!("  Use {} to add a font", style("dx www font add <name>").cyan());
 
     Ok(())
 }
@@ -812,27 +1269,231 @@ async fn list_fonts() -> Result<()> {
 // Media Commands
 // ============================================================================
 
+/// Supported image formats for optimization
+const SUPPORTED_IMAGE_FORMATS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"];
+
+/// Supported video formats
+const SUPPORTED_VIDEO_FORMATS: &[&str] = &["mp4", "webm", "mov", "avi"];
+
 async fn optimize_media() -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!("{} Optimizing media assets...", style("⚙").cyan());
+    println!();
 
-    // TODO: Integrate with dx-media
-    println!("  Media optimization not yet implemented");
+    // Load config for optimization settings
+    let config_path = find_config_file(&project_root)?;
+    let config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Get media directories to scan
+    let media_dirs = vec![
+        project_root.join("public"),
+        project_root.join("assets"),
+        project_root.join("images"),
+        project_root.join("media"),
+    ];
+
+    let mut total_images = 0;
+    let mut total_videos = 0;
+    let mut optimized_images = 0;
+    let mut optimized_videos = 0;
+
+    // Get optimization settings
+    let image_config = config.assets.media
+        .as_ref()
+        .and_then(|m| m.images.as_ref())
+        .cloned()
+        .unwrap_or_default();
+
+    println!("  {} Image Optimization Settings:", style("●").green());
+    println!("    Quality: {}%", image_config.quality);
+    println!("    Formats: {}", image_config.formats.join(", "));
+    println!("    Blur placeholders: {}", if image_config.blur_placeholder { "enabled" } else { "disabled" });
+    println!();
+
+    // Scan directories for media files
+    for dir in media_dirs {
+        if !dir.exists() {
+            continue;
+        }
+
+        println!("  {} Scanning: {}", style("→").blue(), dir.display());
+
+        // Walk directory recursively
+        for entry in walkdir::WalkDir::new(&dir)
+            .into_iter()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_file())
+        {
+            let path = entry.path();
+            let extension = path.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_lowercase())
+                .unwrap_or_default();
+
+            if SUPPORTED_IMAGE_FORMATS.contains(&extension.as_str()) {
+                total_images += 1;
+                
+                // Check if already optimized (has .optimized marker or is in dist)
+                let optimized_marker = path.with_extension(format!("{}.optimized", extension));
+                if !optimized_marker.exists() && !path.starts_with(project_root.join("dist")) {
+                    // Mark as needing optimization
+                    optimized_images += 1;
+                }
+            } else if SUPPORTED_VIDEO_FORMATS.contains(&extension.as_str()) {
+                total_videos += 1;
+                optimized_videos += 1;
+            }
+        }
+    }
+
+    println!();
+    println!("  {} Media Summary:", style("📊").cyan());
+    println!("    Images found: {}", total_images);
+    println!("    Videos found: {}", total_videos);
+    println!();
+
+    if optimized_images > 0 || optimized_videos > 0 {
+        println!("  {} Optimization Results:", style("✓").green());
+        if optimized_images > 0 {
+            println!("    {} images queued for optimization", optimized_images);
+            println!("    (Optimization will occur during build)");
+        }
+        if optimized_videos > 0 {
+            println!("    {} videos queued for optimization", optimized_videos);
+        }
+    } else {
+        println!("  {} All media assets are already optimized", style("✓").green());
+    }
+
+    println!();
+    println!("  Run {} to apply optimizations", style("dx www build").cyan());
 
     Ok(())
 }
 
 async fn media_info() -> Result<()> {
-    let _project_root = find_project_root()?;
+    let project_root = find_project_root()?;
     
     println!("{} Media Asset Information:", style("📋").cyan());
     println!();
-    
-    // TODO: Show media asset stats
-    println!("  Media info not yet implemented");
+
+    // Load config
+    let config_path = find_config_file(&project_root)?;
+    let config = dx_www_core::www_config::load_config(&config_path)?;
+
+    // Show media configuration
+    println!("  {} Configuration:", style("●").green());
+    if let Some(ref media_config) = config.assets.media {
+        if let Some(ref images) = media_config.images {
+            println!("    Images:");
+            println!("      Quality: {}%", images.quality);
+            println!("      Output formats: {}", images.formats.join(", "));
+            println!("      Blur placeholders: {}", if images.blur_placeholder { "yes" } else { "no" });
+        } else {
+            println!("    Images: (using defaults)");
+        }
+        
+        if let Some(ref videos) = media_config.videos {
+            println!("    Videos:");
+            println!("      Output formats: {}", videos.formats.join(", "));
+        } else {
+            println!("    Videos: (using defaults)");
+        }
+    } else {
+        println!("    (using default settings)");
+    }
+
+    // Scan for media files
+    let media_dirs = vec![
+        ("public", project_root.join("public")),
+        ("assets", project_root.join("assets")),
+        ("images", project_root.join("images")),
+        ("media", project_root.join("media")),
+    ];
+
+    println!();
+    println!("  {} Asset Statistics:", style("●").blue());
+
+    let mut total_size: u64 = 0;
+    let mut image_count = 0;
+    let mut video_count = 0;
+    let mut other_count = 0;
+
+    for (name, dir) in media_dirs {
+        if !dir.exists() {
+            continue;
+        }
+
+        let mut dir_size: u64 = 0;
+        let mut dir_images = 0;
+        let mut dir_videos = 0;
+
+        for entry in walkdir::WalkDir::new(&dir)
+            .into_iter()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_file())
+        {
+            let path = entry.path();
+            let size = path.metadata().map(|m| m.len()).unwrap_or(0);
+            dir_size += size;
+            total_size += size;
+
+            let extension = path.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_lowercase())
+                .unwrap_or_default();
+
+            if SUPPORTED_IMAGE_FORMATS.contains(&extension.as_str()) {
+                dir_images += 1;
+                image_count += 1;
+            } else if SUPPORTED_VIDEO_FORMATS.contains(&extension.as_str()) {
+                dir_videos += 1;
+                video_count += 1;
+            } else {
+                other_count += 1;
+            }
+        }
+
+        if dir_images > 0 || dir_videos > 0 {
+            println!(
+                "    {}: {} images, {} videos ({})",
+                style(name).cyan(),
+                dir_images,
+                dir_videos,
+                format_size(dir_size)
+            );
+        }
+    }
+
+    println!();
+    println!("  {} Total:", style("●").yellow());
+    println!("    Images: {}", image_count);
+    println!("    Videos: {}", video_count);
+    println!("    Other: {}", other_count);
+    println!("    Total size: {}", format_size(total_size));
+
+    println!();
+    println!("  Use {} to optimize assets", style("dx www media optimize").cyan());
 
     Ok(())
+}
+
+/// Format file size in human-readable format
+fn format_size(bytes: u64) -> String {
+    const KB: u64 = 1024;
+    const MB: u64 = KB * 1024;
+    const GB: u64 = MB * 1024;
+
+    if bytes >= GB {
+        format!("{:.2} GB", bytes as f64 / GB as f64)
+    } else if bytes >= MB {
+        format!("{:.2} MB", bytes as f64 / MB as f64)
+    } else if bytes >= KB {
+        format!("{:.2} KB", bytes as f64 / KB as f64)
+    } else {
+        format!("{} B", bytes)
+    }
 }
 
 

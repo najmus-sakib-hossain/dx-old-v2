@@ -23,7 +23,7 @@
 //! ```
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Validation error with field, message, and suggestion
 #[derive(Debug, Clone)]
