@@ -136,18 +136,38 @@ impl ExtensionLoader {
             Library::new(path).map_err(|e| ExtensionError::LoadFailure {
                 name: name.to_string(),
                 path: path.to_path_buf(),
-                reason: e.to_string(),
+                reason: format!("OS error loading library: {}", e),
             })?
         };
 
         // Find the PyInit_* function
-        let init_func_name = format!("PyInit_{}", name.split('.').last().unwrap_or(name));
+        // The function name is PyInit_<module_name> where module_name is the last
+        // component of the dotted name (e.g., numpy.core._multiarray_umath -> _multiarray_umath)
+        let module_base_name = name.split('.').last().unwrap_or(name);
+        let init_func_name = format!("PyInit_{}", module_base_name);
         
+        // Try to find the init function
         let init_func: Symbol<PyModInitFunction> = unsafe {
             library.get(init_func_name.as_bytes()).map_err(|e| {
+                // Provide helpful error message with suggestions
+                let mut reason = format!("Could not find symbol '{}': {}", init_func_name, e);
+                
+                // Check for common alternative names
+                let alt_names = [
+                    format!("PyInit_{}", name.replace('.', "_")),
+                    format!("init{}", module_base_name), // Python 2 style
+                ];
+                
+                for alt in &alt_names {
+                    if library.get::<PyModInitFunction>(alt.as_bytes()).is_ok() {
+                        reason.push_str(&format!(". Found alternative: '{}'", alt));
+                        break;
+                    }
+                }
+                
                 ExtensionError::InitFailure {
                     name: name.to_string(),
-                    reason: format!("Could not find {}: {}", init_func_name, e),
+                    reason,
                 }
             })?
         };
@@ -158,7 +178,7 @@ impl ExtensionLoader {
             if ptr.is_null() {
                 return Err(ExtensionError::InitFailure {
                     name: name.to_string(),
-                    reason: "PyInit function returned NULL".to_string(),
+                    reason: "PyInit function returned NULL (module initialization failed)".to_string(),
                 });
             }
             ptr
@@ -178,6 +198,38 @@ impl ExtensionLoader {
                 path.file_name().and_then(|s| s.to_str()).unwrap_or("")
             ),
         })
+    }
+
+    /// Load an extension directly from a path (bypassing discovery)
+    pub fn load_from_file<P: AsRef<Path>>(&self, name: &str, path: P) -> ExtensionResult<Arc<LoadedExtension>> {
+        let path = path.as_ref();
+        
+        // Check if already loaded
+        if let Some(ext) = self.loaded.get(name) {
+            return Ok(Arc::clone(&ext));
+        }
+
+        // Check ABI compatibility
+        let compatibility = self.check_compatibility(path)?;
+        if !compatibility.can_load() {
+            let ext_abi = AbiVersion::from_filename(
+                path.file_name().and_then(|s| s.to_str()).unwrap_or("")
+            ).unwrap_or_default();
+            
+            return Err(ExtensionError::AbiMismatch {
+                name: name.to_string(),
+                expected: self.abi_version,
+                found: ext_abi,
+            });
+        }
+
+        // Load the extension
+        let extension = self.load_from_path(name, path)?;
+        let extension = Arc::new(extension);
+        
+        self.loaded.insert(name.to_string(), Arc::clone(&extension));
+        
+        Ok(extension)
     }
 
     /// Get API usage report for a loaded extension
@@ -237,6 +289,14 @@ impl LoadedExtension {
         self.library.get(name).ok()
     }
 
+    /// Get a symbol by string name
+    /// 
+    /// # Safety
+    /// The caller must ensure the symbol type matches the actual symbol.
+    pub unsafe fn get_symbol_by_name<T>(&self, name: &str) -> Option<Symbol<'_, T>> {
+        self.get_symbol(name.as_bytes())
+    }
+
     /// Check if the extension has a specific symbol
     pub fn has_symbol(&self, name: &str) -> bool {
         unsafe {
@@ -244,6 +304,13 @@ impl LoadedExtension {
                 .get::<*const c_void>(name.as_bytes())
                 .is_ok()
         }
+    }
+
+    /// List all exported symbols (platform-dependent, may not work on all platforms)
+    pub fn list_symbols(&self) -> Vec<String> {
+        // This is a placeholder - actual implementation would need platform-specific code
+        // to enumerate symbols from the loaded library
+        Vec::new()
     }
 }
 

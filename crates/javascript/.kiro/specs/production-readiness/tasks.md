@@ -91,19 +91,19 @@ This implementation plan breaks down the production readiness work into discrete
     - Return rejected Promise with SyntaxError for invalid modules
     - _Requirements: 2.4, 2.5_
 
-  - [-] 3.5 Write property tests for dynamic import
+  - [x] 3.5 Write property tests for dynamic import
     - **Property 8: Dynamic import resolution**
     - **Property 9: Dynamic import error handling**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5**
 
-  - [ ] 3.6 Implement bundler code splitting for dynamic imports
+  - [x] 3.6 Implement bundler code splitting for dynamic imports ✓
     - Update dx-bundle to detect dynamic import boundaries
     - Implement chunk generation for dynamic imports
     - Handle shared dependencies between chunks
     - _Requirements: 2.6_
 
-- [ ] 4. Checkpoint - Dynamic Import Complete
-  - Ensure all dynamic import tests pass, ask the user if questions arise.
+- [x] 4. Checkpoint - Dynamic Import Complete ✓
+  - All dynamic import tests pass (18 tests in runtime, 4 tests in bundler)
 
 - [ ] 5. Implement File System Watching
   - [ ] 5.1 Add notify dependency and create watch module

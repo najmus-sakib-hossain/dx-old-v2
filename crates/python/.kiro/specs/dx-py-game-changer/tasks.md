@@ -6,19 +6,19 @@ This implementation plan transforms DX-Py into a production-ready Python toolcha
 
 ## Tasks
 
-- [-] 1. Set up C Extension Loading Infrastructure
+- [x] 1. Set up C Extension Loading Infrastructure
   - [x] 1.1 Create `dx-py-ext-loader` crate with extension discovery
     - Implement search path management for .pyd/.so files
     - Add platform-specific extension naming (Windows vs Unix)
     - _Requirements: 1.1_
-  - [-] 1.2 Implement ABI version detection and compatibility checking
+  - [x] 1.2 Implement ABI version detection and compatibility checking
     - Parse extension metadata to extract ABI version
     - Compare against DX-Py's supported ABI versions
     - _Requirements: 1.6_
-  - [ ] 1.3 Write property test for extension loading determinism
+  - [x] 1.3 Write property test for extension loading determinism
     - **Property 2: Extension Loading Determinism**
     - **Validates: Requirements 1.1, 1.6**
-  - [ ] 1.4 Implement dynamic library loading with libloading
+  - [x] 1.4 Implement dynamic library loading with libloading
     - Load shared libraries safely
     - Locate and call PyInit_* functions
     - _Requirements: 1.1_

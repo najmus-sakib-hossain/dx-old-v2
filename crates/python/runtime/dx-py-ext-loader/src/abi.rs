@@ -41,32 +41,57 @@ impl AbiVersion {
         // Look for cpython version tag like "cp311" or "cpython-311"
         let lower = filename.to_lowercase();
         
-        // Try cp{major}{minor} format (e.g., cp311)
+        // Try cp{major}{minor} format (e.g., cp311, cp39)
         if let Some(pos) = lower.find("cp3") {
-            let version_part = &lower[pos + 2..];
-            if let Some(minor_str) = version_part.get(1..3) {
+            let version_part = &lower[pos + 3..]; // Skip "cp3"
+            // Try two-digit minor version first (e.g., 11 from cp311)
+            if let Some(minor_str) = version_part.get(0..2) {
+                if let Ok(minor) = minor_str.parse::<u32>() {
+                    return Some(Self::new(3, minor, 0));
+                }
+            }
+            // Try single digit minor version (e.g., 9 from cp39)
+            if let Some(minor_str) = version_part.get(0..1) {
+                if let Ok(minor) = minor_str.parse::<u32>() {
+                    return Some(Self::new(3, minor, 0));
+                }
+            }
+        }
+        
+        // Try cpython-{major}{minor} format (e.g., cpython-311, cpython-39)
+        if let Some(pos) = lower.find("cpython-3") {
+            let version_part = &lower[pos + 9..]; // Skip "cpython-3"
+            // Try two-digit minor version first
+            if let Some(minor_str) = version_part.get(0..2) {
                 if let Ok(minor) = minor_str.parse::<u32>() {
                     return Some(Self::new(3, minor, 0));
                 }
             }
             // Try single digit minor version
-            if let Some(minor_str) = version_part.get(1..2) {
+            if let Some(minor_str) = version_part.get(0..1) {
                 if let Ok(minor) = minor_str.parse::<u32>() {
                     return Some(Self::new(3, minor, 0));
                 }
             }
         }
         
-        // Try cpython-{major}{minor} format (e.g., cpython-311)
-        if let Some(pos) = lower.find("cpython-3") {
-            let version_part = &lower[pos + 8..];
-            if let Some(minor_str) = version_part.get(1..3) {
-                if let Ok(minor) = minor_str.parse::<u32>() {
-                    return Some(Self::new(3, minor, 0));
-                }
+        None
+    }
+
+    /// Parse ABI version from extension metadata (if available)
+    /// 
+    /// This attempts to read the extension's embedded metadata to determine
+    /// the exact ABI version it was built for.
+    pub fn from_extension_metadata(path: &std::path::Path) -> Option<Self> {
+        // First try to get from filename
+        if let Some(filename) = path.file_name().and_then(|s| s.to_str()) {
+            if let Some(abi) = Self::from_filename(filename) {
+                return Some(abi);
             }
         }
         
+        // Could potentially read ELF/PE headers here for more info
+        // For now, return None if filename parsing fails
         None
     }
 
@@ -138,6 +163,17 @@ impl AbiVersion {
         {
             format!(".cpython-{}{}.so", self.major, self.minor)
         }
+    }
+
+    /// Check if this version uses the stable ABI (abi3)
+    pub fn is_stable_abi(&self) -> bool {
+        // Stable ABI was introduced in Python 3.2
+        self.major == 3 && self.minor >= 2
+    }
+
+    /// Get the minimum compatible version for stable ABI
+    pub fn stable_abi_min_version() -> Self {
+        Self::new(3, 2, 0)
     }
 }
 

@@ -167,6 +167,7 @@ impl CodeSplitter {
         let mut chunk_modules = Vec::new();
         let mut visited = HashSet::new();
         let mut stack = vec![entry_id];
+        let mut chunk_dependencies = HashSet::new();
 
         while let Some(module_id) = stack.pop() {
             if visited.contains(&module_id) {
@@ -174,8 +175,12 @@ impl CodeSplitter {
             }
             visited.insert(module_id);
 
-            // Skip if already in another chunk (shared dependency)
-            if self.module_to_chunk.contains_key(&module_id) {
+            // Check if already in another chunk (shared dependency)
+            if let Some(&existing_chunk) = self.module_to_chunk.get(&module_id) {
+                // This module is in another chunk - add it as a dependency
+                if existing_chunk != chunk_id {
+                    chunk_dependencies.insert(existing_chunk);
+                }
                 continue;
             }
 
@@ -204,11 +209,119 @@ impl CodeSplitter {
             modules: chunk_modules,
             entry_module: entry_id,
             is_entry: is_main_entry,
-            dependencies: HashSet::new(),
+            dependencies: chunk_dependencies,
             filename,
         };
 
         self.chunks.push(chunk);
+    }
+
+    /// Optimize chunks by extracting shared dependencies into common chunks
+    /// 
+    /// This implements the code splitting optimization for shared dependencies:
+    /// - Modules imported by multiple chunks are extracted into a common chunk
+    /// - This reduces duplication and improves caching
+    pub fn optimize_shared_dependencies(&mut self) {
+        // Find modules that are imported by multiple chunks
+        let mut module_chunk_count: HashMap<ModuleId, HashSet<ChunkId>> = HashMap::new();
+        
+        for chunk in &self.chunks {
+            for &module_id in &chunk.modules {
+                module_chunk_count
+                    .entry(module_id)
+                    .or_insert_with(HashSet::new)
+                    .insert(chunk.id);
+            }
+        }
+        
+        // Find modules shared by 2+ chunks
+        let shared_modules: Vec<ModuleId> = module_chunk_count
+            .iter()
+            .filter(|(_, chunks)| chunks.len() >= 2)
+            .map(|(&module_id, _)| module_id)
+            .collect();
+        
+        if shared_modules.is_empty() {
+            return;
+        }
+        
+        // Create a common chunk for shared modules
+        let common_chunk_id = self.next_chunk_id;
+        self.next_chunk_id += 1;
+        
+        // Move shared modules to the common chunk
+        for &module_id in &shared_modules {
+            self.module_to_chunk.insert(module_id, common_chunk_id);
+        }
+        
+        // Collect chunks that need the common chunk as a dependency
+        let chunks_needing_common: HashSet<ChunkId> = self.chunks
+            .iter()
+            .filter(|chunk| {
+                chunk.modules.iter().any(|m| {
+                    if let Some(module) = self.modules.get(m) {
+                        module.static_imports.iter().any(|spec| {
+                            self.resolve_specifier(spec)
+                                .map(|id| shared_modules.contains(id))
+                                .unwrap_or(false)
+                        })
+                    } else {
+                        false
+                    }
+                })
+            })
+            .map(|c| c.id)
+            .collect();
+        
+        // Remove shared modules from their original chunks and add dependency
+        for chunk in &mut self.chunks {
+            chunk.modules.retain(|m| !shared_modules.contains(m));
+            if chunks_needing_common.contains(&chunk.id) {
+                chunk.dependencies.insert(common_chunk_id);
+            }
+        }
+        
+        // Create the common chunk
+        let common_chunk = ChunkInfo {
+            id: common_chunk_id,
+            modules: shared_modules,
+            entry_module: 0, // No specific entry for common chunk
+            is_entry: false,
+            dependencies: HashSet::new(),
+            filename: "common.js".to_string(),
+        };
+        
+        self.chunks.push(common_chunk);
+    }
+
+    /// Rewrite dynamic imports in source code to use chunk loading
+    /// 
+    /// Transforms: import('./module') -> __dx_load_chunk(chunkId)
+    pub fn rewrite_dynamic_imports(&self, module_id: ModuleId) -> Option<String> {
+        let module = self.modules.get(&module_id)?;
+        let mut source = module.source.clone();
+        
+        // Process dynamic imports in reverse order to preserve positions
+        let mut imports: Vec<_> = module.dynamic_imports.iter().collect();
+        imports.sort_by(|a, b| b.start.cmp(&a.start));
+        
+        for import in imports {
+            // Try to resolve the import to a chunk
+            if let Some(&target_id) = self.resolve_specifier(&import.specifier) {
+                if let Some(chunk_id) = self.module_to_chunk.get(&target_id) {
+                    // Replace import() with __dx_load_chunk()
+                    let replacement = format!("__dx_load_chunk({})", chunk_id);
+                    let start = import.start as usize;
+                    let end = import.end as usize;
+                    
+                    if start < source.len() && end <= source.len() {
+                        source.replace_range(start..end, &replacement);
+                    }
+                }
+            }
+        }
+        
+        Some(source)
     }
 
     /// Resolve an import specifier to a module ID
