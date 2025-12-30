@@ -1908,10 +1908,6 @@ extern "C" fn builtin_get_property_dynamic(object_id: f64, key_hash: f64) -> f64
         // For toString, we return a special function ID that will be handled at call time
         let key_hash_u64 = key_hash as u64;
         
-        // Hash of "toString" - we need to check if this is the toString method
-        // The hash is computed the same way as in GetPropertyDynamic
-        const TOSTRING_HASH: u64 = 0x746f537472696e67; // "toString" hash approximation
-        
         // For BigInt.toString(), return a special marker that indicates this is a BigInt method
         // We encode this as a special function reference
         if key_hash_u64 == hash_string("toString") as u64 {

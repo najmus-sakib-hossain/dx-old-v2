@@ -376,11 +376,11 @@ This implementation plan transforms dx-check from an isolated prototype into a p
     - Test all public functions
     - Achieve 80% coverage target
     - _Requirements: 9.1, 9.4_
-  - [-] 15.2 Add CLI integration tests
+  - [x] 15.2 Add CLI integration tests
     - Test all CLI commands
     - Test error cases
     - _Requirements: 9.2_
-  - [ ] 15.3 Add LSP protocol tests
+  - [-] 15.3 Add LSP protocol tests
     - Test all LSP methods
     - Test error handling
     - _Requirements: 9.3_

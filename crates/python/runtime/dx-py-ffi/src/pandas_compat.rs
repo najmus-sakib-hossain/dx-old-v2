@@ -2259,4 +2259,176 @@ mod tests {
         let result = DataFrame::concat(vec![&df1, &df2], 0, true);
         assert!(matches!(result, Err(DataFrameError::InvalidOperation(_))));
     }
+
+    // I/O Tests
+    #[test]
+    fn test_csv_reader_basic() {
+        let content = "a,b,c\n1,2,3\n4,5,6";
+        let reader = CsvReader::new();
+        let df = reader.read_csv_str(content).unwrap();
+        
+        assert_eq!(df.ncols(), 3);
+        assert_eq!(df.nrows(), 2);
+        assert_eq!(df.columns(), &["a", "b", "c"]);
+    }
+
+    #[test]
+    fn test_csv_reader_custom_delimiter() {
+        let content = "a;b;c\n1;2;3";
+        let reader = CsvReader::new().delimiter(';');
+        let df = reader.read_csv_str(content).unwrap();
+        
+        assert_eq!(df.ncols(), 3);
+    }
+
+    #[test]
+    fn test_csv_reader_no_header() {
+        let content = "1,2,3\n4,5,6";
+        let reader = CsvReader::new().header(None);
+        let df = reader.read_csv_str(content).unwrap();
+        
+        assert_eq!(df.nrows(), 2);
+    }
+
+    #[test]
+    fn test_csv_reader_skip_rows() {
+        let content = "comment\na,b,c\n1,2,3";
+        let reader = CsvReader::new().skip_rows(1);
+        let df = reader.read_csv_str(content).unwrap();
+        
+        assert_eq!(df.columns(), &["a", "b", "c"]);
+    }
+
+    #[test]
+    fn test_csv_reader_nrows() {
+        let content = "a,b\n1,2\n3,4\n5,6\n7,8";
+        let reader = CsvReader::new().nrows(2);
+        let df = reader.read_csv_str(content).unwrap();
+        
+        assert_eq!(df.nrows(), 2);
+    }
+
+    #[test]
+    fn test_csv_writer_basic() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = CsvWriter::new();
+        let csv = writer.to_csv_str(&df).unwrap();
+        
+        assert!(csv.contains("a,b"));
+    }
+
+    #[test]
+    fn test_csv_writer_no_header() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = CsvWriter::new().header(false);
+        let csv = writer.to_csv_str(&df).unwrap();
+        
+        assert!(!csv.contains("a,b"));
+    }
+
+    #[test]
+    fn test_csv_writer_no_index() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = CsvWriter::new().index(false);
+        let csv = writer.to_csv_str(&df).unwrap();
+        
+        assert!(csv.starts_with("a,b"));
+    }
+
+    #[test]
+    fn test_json_reader_basic() {
+        let reader = JsonReader::new();
+        let df = reader.read_json_str("[]").unwrap();
+        assert_eq!(df.nrows(), 0);
+    }
+
+    #[test]
+    fn test_json_reader_orient() {
+        let reader = JsonReader::new().orient(JsonOrient::Records);
+        let df = reader.read_json_str("[]").unwrap();
+        assert_eq!(df.nrows(), 0);
+    }
+
+    #[test]
+    fn test_json_writer_records() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = JsonWriter::new().orient(JsonOrient::Records);
+        let json = writer.to_json_str(&df).unwrap();
+        
+        assert!(json.starts_with('['));
+        assert!(json.ends_with(']'));
+    }
+
+    #[test]
+    fn test_json_writer_columns() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = JsonWriter::new().orient(JsonOrient::Columns);
+        let json = writer.to_json_str(&df).unwrap();
+        
+        assert!(json.starts_with('{'));
+        assert!(json.contains("\"a\""));
+    }
+
+    #[test]
+    fn test_json_writer_split() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = JsonWriter::new().orient(JsonOrient::Split);
+        let json = writer.to_json_str(&df).unwrap();
+        
+        assert!(json.contains("\"columns\""));
+        assert!(json.contains("\"index\""));
+        assert!(json.contains("\"data\""));
+    }
+
+    #[test]
+    fn test_parquet_reader() {
+        let reader = ParquetReader::new();
+        let df = reader.read_parquet("test.parquet").unwrap();
+        assert_eq!(df.nrows(), 0);
+    }
+
+    #[test]
+    fn test_parquet_writer() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        let writer = ParquetWriter::new().compression(ParquetCompression::Snappy);
+        let result = writer.to_parquet(&df, "test.parquet");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_io_convenience_functions() {
+        let df = DataFrame::new(
+            vec!["a".to_string(), "b".to_string()],
+            Index::range(2),
+        );
+        
+        // CSV
+        let csv = io::to_csv_str(&df).unwrap();
+        assert!(!csv.is_empty());
+        
+        // JSON
+        let json = io::to_json_str(&df).unwrap();
+        assert!(!json.is_empty());
+    }
 }
