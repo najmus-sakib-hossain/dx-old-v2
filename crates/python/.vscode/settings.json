@@ -14,6 +14,7 @@
         "./target/release/dx-py.exe *",
         "echo *",
         ".\\target\\debug\\dx-py-cli.exe *",
-        "target\\debug\\dx-py-cli.exe *"
+        "target\\debug\\dx-py-cli.exe *",
+        ".\\target\\release\\dx-py-cli.exe *"
     ]
 }
