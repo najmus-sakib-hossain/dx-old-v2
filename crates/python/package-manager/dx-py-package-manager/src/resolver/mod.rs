@@ -6,6 +6,9 @@
 //! - SIMD-accelerated version comparison
 //! - Resolution hint cache for fast re-resolution
 //! - Full PubGrub backtracking via pubgrub_resolver module
+//! - Extras resolution for optional dependencies
+//! - Pre-release version handling per PEP 440
+//! - Circular dependency detection and handling
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -14,8 +17,14 @@ use dx_py_core::version::{compare_versions, PackedVersion};
 
 use crate::{Error, Result};
 
+pub mod circular;
+pub mod extras;
+pub mod prerelease;
 pub mod pubgrub_resolver;
 
+pub use circular::{CircularDependencyDetector, CycleHandling, DependencyCycle, DependencyGraph};
+pub use extras::{ExtrasResolver, PackageWithExtras, normalize_package_name, parse_dependency_with_extras};
+pub use prerelease::{PreReleaseFilter, PreReleasePolicy, compare_versions_pep440, is_prerelease};
 pub use pubgrub_resolver::{ConflictExplanation, PubGrubResolver, SemanticVersion};
 
 /// Version constraint for dependency resolution

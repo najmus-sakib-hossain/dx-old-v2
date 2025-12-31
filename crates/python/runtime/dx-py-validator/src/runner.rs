@@ -157,8 +157,24 @@ impl TestRunner {
         let mut child = cmd.spawn()?;
         
         // Capture output with timeout
-        let stdout = child.stdout.take().expect("stdout was piped");
-        let stderr = child.stderr.take().expect("stderr was piped");
+        let stdout = match child.stdout.take() {
+            Some(stdout) => stdout,
+            None => {
+                return Err(RunnerError::SpawnError(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "Failed to capture stdout - pipe not available",
+                )));
+            }
+        };
+        let stderr = match child.stderr.take() {
+            Some(stderr) => stderr,
+            None => {
+                return Err(RunnerError::SpawnError(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "Failed to capture stderr - pipe not available",
+                )));
+            }
+        };
         
         let mut stdout_reader = BufReader::new(stdout).lines();
         let mut stderr_reader = BufReader::new(stderr).lines();

@@ -6,8 +6,21 @@ use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
+use thiserror::Error;
 
 use crate::task::Task;
+
+/// Errors that can occur in worker operations
+#[derive(Debug, Error)]
+pub enum WorkerError {
+    /// Failed to spawn worker thread
+    #[error("Failed to spawn worker thread {id}: {reason}")]
+    SpawnFailed { id: usize, reason: String },
+    
+    /// Worker is not running
+    #[error("Worker {id} is not running")]
+    NotRunning { id: usize },
+}
 
 /// A worker thread in the parallel executor
 pub struct Worker {
@@ -43,12 +56,14 @@ impl Worker {
     }
 
     /// Start the worker thread
+    /// 
+    /// Returns an error if the thread cannot be spawned.
     pub fn start(
         &mut self,
         global_queue: Arc<Injector<Task>>,
         stealers: Vec<Stealer<Task>>,
         parker: Arc<(Mutex<bool>, Condvar)>,
-    ) {
+    ) -> Result<(), WorkerError> {
         let id = self.id;
         let shutdown = Arc::clone(&self.shutdown);
         let local = self.local_queue.stealer();
@@ -65,9 +80,13 @@ impl Worker {
 
                 worker_loop(id, shutdown, global_queue, local, stealers, parker);
             })
-            .expect("Failed to spawn worker thread");
+            .map_err(|e| WorkerError::SpawnFailed {
+                id,
+                reason: e.to_string(),
+            })?;
 
         self.handle = Some(handle);
+        Ok(())
     }
 
     /// Signal the worker to shut down

@@ -113,7 +113,10 @@ impl CachedArtifact {
         relocations: Vec<Relocation>,
         profile_data: Vec<u8>,
     ) -> Self {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0); // Use 0 if system time is before UNIX epoch (shouldn't happen)
 
         Self {
             tier,
@@ -129,7 +132,10 @@ impl CachedArtifact {
 
     /// Record an access
     pub fn record_access(&mut self) {
-        self.last_accessed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        self.last_accessed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(self.last_accessed); // Keep previous value on error
         self.access_count = self.access_count.saturating_add(1);
     }
 

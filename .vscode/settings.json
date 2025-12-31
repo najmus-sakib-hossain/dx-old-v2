@@ -3,5 +3,6 @@
   "git.openRepositoryInParentFolders": "never",
   "git.repositoryScanMaxDepth": 0,
   "git.scanRepositories": [],
-  "git.ignoreLimitWarning": true
+  "git.ignoreLimitWarning": true,
+  "kiroAgent.configureMCP": "Disabled"
 }

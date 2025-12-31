@@ -175,6 +175,41 @@ impl AbiVersion {
     pub fn stable_abi_min_version() -> Self {
         Self::new(3, 2, 0)
     }
+
+    /// Check if an extension uses the stable ABI (abi3)
+    /// 
+    /// Stable ABI extensions have filenames like:
+    /// - `module.abi3.so` (Linux/macOS)
+    /// - `module.pyd` with abi3 tag (Windows)
+    pub fn is_stable_abi_extension(filename: &str) -> bool {
+        let lower = filename.to_lowercase();
+        lower.contains("abi3") || lower.contains(".abi3.")
+    }
+
+    /// Verify stable ABI compatibility
+    /// 
+    /// Stable ABI extensions built for Python 3.x should work on any Python 3.y where y >= x
+    pub fn verify_stable_abi_compat(&self, extension_min_version: &AbiVersion) -> AbiCompatibility {
+        if self.major != extension_min_version.major {
+            return AbiCompatibility::Incompatible {
+                reason: format!(
+                    "Major version mismatch: runtime is Python {}, extension requires Python {}",
+                    self.major, extension_min_version.major
+                ),
+            };
+        }
+
+        if self.minor >= extension_min_version.minor {
+            AbiCompatibility::FullyCompatible
+        } else {
+            AbiCompatibility::Incompatible {
+                reason: format!(
+                    "Extension requires Python 3.{} or later, but runtime is Python 3.{}",
+                    extension_min_version.minor, self.minor
+                ),
+            }
+        }
+    }
 }
 
 impl fmt::Display for AbiVersion {
@@ -282,6 +317,31 @@ mod tests {
         let v1 = AbiVersion::new(3, 11, 0);
         let v2 = AbiVersion::new(2, 7, 0);
         let compat = v1.is_compatible_with(&v2);
+        assert!(!compat.can_load());
+    }
+
+    #[test]
+    fn test_stable_abi_detection() {
+        assert!(AbiVersion::is_stable_abi_extension("module.abi3.so"));
+        assert!(AbiVersion::is_stable_abi_extension("module.cpython-311-x86_64-linux-gnu.abi3.so"));
+        assert!(!AbiVersion::is_stable_abi_extension("module.cpython-311-x86_64-linux-gnu.so"));
+    }
+
+    #[test]
+    fn test_stable_abi_compat() {
+        let runtime = AbiVersion::new(3, 11, 0);
+        let ext_min = AbiVersion::new(3, 8, 0);
+        
+        let compat = runtime.verify_stable_abi_compat(&ext_min);
+        assert!(compat.can_load());
+    }
+
+    #[test]
+    fn test_stable_abi_compat_too_old_runtime() {
+        let runtime = AbiVersion::new(3, 7, 0);
+        let ext_min = AbiVersion::new(3, 8, 0);
+        
+        let compat = runtime.verify_stable_abi_compat(&ext_min);
         assert!(!compat.can_load());
     }
 }

@@ -14,6 +14,7 @@ use parking_lot::RwLock;
 use dx_py_ffi::PyObject;
 
 use crate::abi::{AbiCompatibility, AbiVersion};
+use crate::capi_table::{ApiUsageTracker, CApiTable};
 use crate::discovery::ExtensionDiscovery;
 use crate::error::{ExtensionError, ExtensionResult};
 
@@ -30,6 +31,10 @@ pub struct ExtensionLoader {
     abi_version: AbiVersion,
     /// API usage tracking (module -> set of API functions called)
     api_usage: Arc<RwLock<HashMap<String, HashSet<String>>>>,
+    /// Global API usage tracker
+    api_tracker: Arc<ApiUsageTracker>,
+    /// C API function table
+    capi_table: Arc<CApiTable>,
 }
 
 impl ExtensionLoader {
@@ -40,6 +45,8 @@ impl ExtensionLoader {
             loaded: DashMap::new(),
             abi_version,
             api_usage: Arc::new(RwLock::new(HashMap::new())),
+            api_tracker: Arc::new(ApiUsageTracker::new()),
+            capi_table: Arc::new(CApiTable::new()),
         }
     }
 
@@ -61,6 +68,16 @@ impl ExtensionLoader {
     /// Get the ABI version
     pub fn abi_version(&self) -> AbiVersion {
         self.abi_version
+    }
+
+    /// Get the C API table
+    pub fn capi_table(&self) -> &CApiTable {
+        &self.capi_table
+    }
+
+    /// Get the API usage tracker
+    pub fn api_tracker(&self) -> &ApiUsageTracker {
+        &self.api_tracker
     }
 
     /// Check if an extension is already loaded
@@ -253,11 +270,110 @@ impl ExtensionLoader {
     pub fn unload(&self, name: &str) -> bool {
         self.loaded.remove(name).is_some()
     }
+
+    /// Check if an extension uses any unsupported API functions
+    /// 
+    /// Returns an error if unsupported functions were called
+    pub fn check_unsupported_apis(&self, name: &str) -> ExtensionResult<()> {
+        let unsupported = self.api_tracker.get_unsupported_for_extension(name);
+        
+        if unsupported.is_empty() {
+            return Ok(());
+        }
+
+        // Build a descriptive error message
+        let func_list = unsupported.join(", ");
+        Err(ExtensionError::UnsupportedApi {
+            name: name.to_string(),
+            functions: unsupported,
+            message: format!(
+                "Extension '{}' uses unsupported CPython API functions: {}. \
+                 These functions are not yet implemented in DX-Py.",
+                name, func_list
+            ),
+        })
+    }
+
+    /// Get a report of all API usage across loaded extensions
+    pub fn api_usage_report(&self) -> ApiUsageReport {
+        let implemented = CApiTable::implemented_functions();
+        let stubs = CApiTable::stub_functions();
+        
+        let mut used_implemented = Vec::new();
+        let mut used_stubs = Vec::new();
+        
+        let usage = self.api_usage.read();
+        for (module, funcs) in usage.iter() {
+            for func in funcs {
+                if implemented.contains(&func.as_str()) {
+                    used_implemented.push((module.clone(), func.clone()));
+                } else if stubs.contains(&func.as_str()) {
+                    used_stubs.push((module.clone(), func.clone()));
+                }
+            }
+        }
+
+        ApiUsageReport {
+            total_extensions: self.loaded.len(),
+            implemented_functions_used: used_implemented,
+            stub_functions_used: used_stubs,
+            has_unsupported: self.api_tracker.has_unsupported_calls(),
+        }
+    }
 }
 
 impl Default for ExtensionLoader {
     fn default() -> Self {
         Self::with_default_abi()
+    }
+}
+
+/// Report of API usage across loaded extensions
+#[derive(Debug, Clone)]
+pub struct ApiUsageReport {
+    /// Total number of loaded extensions
+    pub total_extensions: usize,
+    /// Implemented functions that were used (module, function)
+    pub implemented_functions_used: Vec<(String, String)>,
+    /// Stub functions that were used (module, function)
+    pub stub_functions_used: Vec<(String, String)>,
+    /// Whether any unsupported functions were called
+    pub has_unsupported: bool,
+}
+
+impl ApiUsageReport {
+    /// Generate a markdown report
+    pub fn to_markdown(&self) -> String {
+        let mut md = String::new();
+        
+        md.push_str("# API Usage Report\n\n");
+        md.push_str(&format!("**Total Extensions:** {}\n\n", self.total_extensions));
+        
+        if self.has_unsupported {
+            md.push_str("⚠️ **Warning:** Some extensions use unsupported API functions.\n\n");
+        }
+        
+        md.push_str("## Implemented Functions Used\n\n");
+        if self.implemented_functions_used.is_empty() {
+            md.push_str("_None_\n\n");
+        } else {
+            for (module, func) in &self.implemented_functions_used {
+                md.push_str(&format!("- `{}` (by {})\n", func, module));
+            }
+            md.push('\n');
+        }
+        
+        md.push_str("## Stub Functions Used\n\n");
+        if self.stub_functions_used.is_empty() {
+            md.push_str("_None_\n\n");
+        } else {
+            for (module, func) in &self.stub_functions_used {
+                md.push_str(&format!("- `{}` (by {})\n", func, module));
+            }
+            md.push('\n');
+        }
+        
+        md
     }
 }
 

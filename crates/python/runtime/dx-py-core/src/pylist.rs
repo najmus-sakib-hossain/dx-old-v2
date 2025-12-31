@@ -22,6 +22,33 @@ pub enum PyValue {
     BoundMethod(crate::types::BoundMethod),
     Generator(Arc<crate::pygenerator::PyGenerator>),
     Coroutine(Arc<crate::pygenerator::PyCoroutine>),
+    Builtin(Arc<crate::pyfunction::PyBuiltinFunction>),
+    Function(Arc<crate::pyfunction::PyFunction>),
+    Iterator(Arc<PyIterator>),
+}
+
+/// Python iterator wrapper
+pub struct PyIterator {
+    /// Current index
+    index: std::sync::atomic::AtomicUsize,
+    /// Items to iterate over
+    items: Vec<PyValue>,
+}
+
+impl PyIterator {
+    /// Create a new iterator from a list of items
+    pub fn new(items: Vec<PyValue>) -> Self {
+        Self {
+            index: std::sync::atomic::AtomicUsize::new(0),
+            items,
+        }
+    }
+
+    /// Get the next item
+    pub fn next(&self) -> Option<PyValue> {
+        let idx = self.index.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.items.get(idx).cloned()
+    }
 }
 
 impl PyValue {
@@ -41,6 +68,9 @@ impl PyValue {
             PyValue::BoundMethod(_) => "method",
             PyValue::Generator(_) => "generator",
             PyValue::Coroutine(_) => "coroutine",
+            PyValue::Builtin(_) => "builtin_function_or_method",
+            PyValue::Function(_) => "function",
+            PyValue::Iterator(_) => "iterator",
         }
     }
 
@@ -60,6 +90,9 @@ impl PyValue {
             PyValue::BoundMethod(_) => true,
             PyValue::Generator(_) => true,
             PyValue::Coroutine(_) => true,
+            PyValue::Builtin(_) => true,
+            PyValue::Function(_) => true,
+            PyValue::Iterator(_) => true,
         }
     }
 
@@ -214,8 +247,8 @@ impl PyValue {
             | PyValue::Int(_)
             | PyValue::Float(_)
             | PyValue::Str(_) => {}
-            // Exception and BoundMethod don't have headers in current implementation
-            PyValue::Exception(_) | PyValue::BoundMethod(_) => {}
+            // Exception, BoundMethod, Builtin, Function, Iterator don't have headers in current implementation
+            PyValue::Exception(_) | PyValue::BoundMethod(_) | PyValue::Builtin(_) | PyValue::Function(_) | PyValue::Iterator(_) => {}
         }
     }
 }
@@ -237,6 +270,9 @@ impl std::fmt::Debug for PyValue {
             PyValue::BoundMethod(_) => write!(f, "<bound method>"),
             PyValue::Generator(gen) => write!(f, "<generator '{}'>", gen.name),
             PyValue::Coroutine(coro) => write!(f, "<coroutine '{}'>", coro.name),
+            PyValue::Builtin(b) => write!(f, "<built-in function {}>", b.name),
+            PyValue::Function(func) => write!(f, "<function {}>", func.name),
+            PyValue::Iterator(_) => write!(f, "<iterator>"),
         }
     }
 }

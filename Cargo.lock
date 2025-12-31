@@ -1965,6 +1965,7 @@ dependencies = [
  "dx-icon",
  "dx-markdown",
  "dx-media",
+ "dx-security",
  "dx-serializer",
  "dx-style",
  "dx-www-compiler",
@@ -2287,9 +2288,13 @@ dependencies = [
  "ed25519-dalek",
  "memmap2",
  "proptest",
+ "rayon",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.17",
+ "walkdir",
+ "xxhash-rust",
 ]
 
 [[package]]

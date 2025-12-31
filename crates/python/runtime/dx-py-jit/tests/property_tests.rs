@@ -1357,6 +1357,399 @@ proptest! {
 
         prop_assert_eq!(result, expected, "'{}' in '{}' should be {}", needle, haystack, expected);
     }
+
+    /// Property 4: AOT Cache Round-Trip
+    /// For any compiled code, storing it in the AOT cache and loading it back
+    /// SHALL produce identical code bytes and relocations.
+    /// **Feature: dx-py-production-ready, Property 4: AOT Cache Round-Trip**
+    /// **Validates: Requirements 4.1, 4.2, 4.3**
+    #[test]
+    fn prop_aot_cache_roundtrip(
+        code_bytes in proptest::collection::vec(any::<u8>(), 1..1000),
+        source_content in "[a-zA-Z0-9_]{10,100}",
+        func_name in "[a-z_][a-z0-9_]{0,20}"
+    ) {
+        use dx_py_jit::aot::{AotCache, CachedCode, hash_source};
+        use tempfile::TempDir;
+
+        let temp_dir = TempDir::new().unwrap();
+        let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
+
+        let source_hash = hash_source(&source_content);
+        let original = CachedCode::new(code_bytes.clone(), source_hash);
+
+        // Store in cache
+        cache.put(&source_hash, &func_name, &original).unwrap();
+
+        // Clear in-memory cache to force disk load
+        // (We need to create a new cache instance)
+        let mut cache2 = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
+
+        // Load from cache
+        let loaded = cache2.get(&source_hash, &func_name);
+
+        prop_assert!(loaded.is_some(), "Cache should contain the stored code");
+        let loaded = loaded.unwrap();
+
+        prop_assert_eq!(
+            &loaded.code, &code_bytes,
+            "Loaded code should match original"
+        );
+        prop_assert_eq!(
+            loaded.source_hash, source_hash,
+            "Loaded source hash should match original"
+        );
+    }
+
+    /// Property 4: AOT Cache Header Round-Trip
+    /// For any valid header, serializing and deserializing should produce identical values.
+    /// **Feature: dx-py-production-ready, Property 4: AOT Cache Round-Trip**
+    /// **Validates: Requirements 4.2, 4.3**
+    #[test]
+    fn prop_aot_header_roundtrip(
+        source_hash in proptest::collection::vec(any::<u8>(), 32..=32),
+        code_size in 0u32..1000000,
+        reloc_count in 0u32..1000
+    ) {
+        use dx_py_jit::aot::AotCacheHeader;
+
+        let mut hash_arr = [0u8; 32];
+        hash_arr.copy_from_slice(&source_hash);
+
+        let mut header = AotCacheHeader::new(hash_arr);
+        header.code_size = code_size;
+        header.reloc_offset = header.code_offset + code_size;
+        header.reloc_count = reloc_count;
+
+        let bytes = header.to_bytes();
+        let parsed = AotCacheHeader::from_bytes(&bytes).unwrap();
+
+        prop_assert_eq!(parsed.source_hash, hash_arr);
+        prop_assert_eq!(parsed.code_size, code_size);
+        prop_assert_eq!(parsed.reloc_count, reloc_count);
+        prop_assert!(parsed.validate().is_ok());
+    }
+
+    /// Property 4: AOT Cache Invalidation
+    /// After invalidation, cached code should no longer be retrievable.
+    /// **Feature: dx-py-production-ready, Property 4: AOT Cache Round-Trip**
+    /// **Validates: Requirements 4.4**
+    #[test]
+    fn prop_aot_cache_invalidation(
+        code_bytes in proptest::collection::vec(any::<u8>(), 1..100),
+        source_content in "[a-zA-Z0-9_]{10,50}"
+    ) {
+        use dx_py_jit::aot::{AotCache, CachedCode, hash_source};
+        use tempfile::TempDir;
+
+        let temp_dir = TempDir::new().unwrap();
+        let mut cache = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
+
+        let source_hash = hash_source(&source_content);
+        let code = CachedCode::new(code_bytes, source_hash);
+
+        // Store in cache
+        cache.put(&source_hash, "test_func", &code).unwrap();
+        prop_assert!(cache.get(&source_hash, "test_func").is_some());
+
+        // Invalidate
+        let removed = cache.invalidate(&source_hash).unwrap();
+        prop_assert!(removed >= 1, "Should have removed at least one file");
+
+        // Create new cache instance to verify disk invalidation
+        let mut cache2 = AotCache::new(temp_dir.path().to_path_buf()).unwrap();
+        prop_assert!(
+            cache2.get(&source_hash, "test_func").is_none(),
+            "Cache should not contain invalidated code"
+        );
+    }
+
+    /// Property 4: AOT Hash Uniqueness
+    /// Different source content should produce different hashes.
+    /// **Feature: dx-py-production-ready, Property 4: AOT Cache Round-Trip**
+    /// **Validates: Requirements 4.5**
+    #[test]
+    fn prop_aot_hash_uniqueness(
+        source1 in "[a-zA-Z0-9_]{10,100}",
+        source2 in "[a-zA-Z0-9_]{10,100}"
+    ) {
+        use dx_py_jit::aot::hash_source;
+
+        prop_assume!(source1 != source2);
+
+        let hash1 = hash_source(&source1);
+        let hash2 = hash_source(&source2);
+
+        prop_assert_ne!(
+            hash1, hash2,
+            "Different sources should produce different hashes"
+        );
+    }
+
+    /// Property 4: AOT Hash Determinism
+    /// The same source content should always produce the same hash.
+    /// **Feature: dx-py-production-ready, Property 4: AOT Cache Round-Trip**
+    /// **Validates: Requirements 4.5**
+    #[test]
+    fn prop_aot_hash_determinism(source in "[a-zA-Z0-9_]{1,200}") {
+        use dx_py_jit::aot::hash_source;
+
+        let hash1 = hash_source(&source);
+        let hash2 = hash_source(&source);
+
+        prop_assert_eq!(
+            hash1, hash2,
+            "Same source should always produce same hash"
+        );
+    }
+
+    // ============================================================================
+    // Property 9: Error Recovery
+    // Validates: Requirements 11.1, 11.5
+    // ============================================================================
+
+    /// Property 9: Error Recovery - JIT Fallback to Interpreter
+    /// For any function that fails JIT compilation, the system should gracefully
+    /// fall back to interpreter mode without crashing
+    /// Validates: Requirements 11.1, 11.5
+    #[test]
+    fn prop_error_recovery_jit_fallback(func_id_offset in 0u64..100) {
+        use dx_py_jit::compiler::ExecutionMode;
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(400000000 + func_id_offset);
+
+        // Create a code object with an unsupported opcode that will fail compilation
+        let code = CodeObject {
+            name: "error_recovery_test".to_string(),
+            qualname: "error_recovery_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::Yield as u8,  // Unsupported opcode
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record enough calls to trigger compilation attempt
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+
+        // Use compile_with_fallback - should return Interpreter mode, not crash
+        let execution_mode = jit.compile_with_fallback(func_id, &code);
+
+        // Should fall back to interpreter mode
+        prop_assert!(
+            matches!(execution_mode, ExecutionMode::Interpreter),
+            "Should fall back to interpreter mode on compilation failure, got {:?}",
+            execution_mode
+        );
+
+        // Failure should be recorded
+        prop_assert!(
+            jit.has_failed_compilation(func_id),
+            "Should record compilation failure"
+        );
+
+        // Subsequent calls should also return interpreter mode
+        let execution_mode2 = jit.compile_with_fallback(func_id, &code);
+        prop_assert!(
+            matches!(execution_mode2, ExecutionMode::Interpreter),
+            "Subsequent calls should also return interpreter mode"
+        );
+    }
+
+    /// Property 9: Error Recovery - Successful Compilation Returns JIT Mode
+    /// For any function that compiles successfully, the system should return JIT mode
+    /// Validates: Requirements 11.1
+    #[test]
+    fn prop_error_recovery_successful_compilation(func_id_offset in 0u64..100) {
+        use dx_py_jit::compiler::ExecutionMode;
+
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(500000000 + func_id_offset);
+
+        // Create a simple code object that should compile successfully
+        let code = CodeObject {
+            name: "success_test".to_string(),
+            qualname: "success_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::LoadConst as u8, 0, 0,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![Constant::Int(42)],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record enough calls to trigger compilation
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+
+        // Use compile_with_fallback - should return JIT mode
+        let execution_mode = jit.compile_with_fallback(func_id, &code);
+
+        // Should return JIT mode with a valid code pointer
+        prop_assert!(
+            matches!(execution_mode, ExecutionMode::Jit(_)),
+            "Should return JIT mode on successful compilation, got {:?}",
+            execution_mode
+        );
+
+        // Should not be recorded as failed
+        prop_assert!(
+            !jit.has_failed_compilation(func_id),
+            "Should not record as failed compilation"
+        );
+
+        // Function should be at BaselineJit tier
+        prop_assert_eq!(
+            jit.get_tier(func_id),
+            CompilationTier::BaselineJit,
+            "Should be at BaselineJit tier after successful compilation"
+        );
+    }
+
+    /// Property 9: Error Recovery - Clear Failure Allows Retry
+    /// After clearing a compilation failure, the function should be eligible for
+    /// compilation again
+    /// Validates: Requirements 11.1
+    #[test]
+    fn prop_error_recovery_clear_allows_retry(func_id_offset in 0u64..50) {
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(600000000 + func_id_offset);
+
+        // Create a code object with an unsupported opcode
+        let bad_code = CodeObject {
+            name: "bad_code".to_string(),
+            qualname: "bad_code".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::Yield as u8,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record calls and attempt compilation
+        let profile = jit.get_profile(func_id, bad_code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+        jit.check_and_promote(func_id, &bad_code);
+
+        // Should have failed
+        prop_assert!(jit.has_failed_compilation(func_id));
+
+        // Clear the failure
+        jit.clear_compilation_failure(func_id);
+
+        // Should no longer be marked as failed
+        prop_assert!(
+            !jit.has_failed_compilation(func_id),
+            "Should not be marked as failed after clearing"
+        );
+
+        // Should be eligible for promotion again
+        prop_assert!(
+            jit.check_promotion(func_id).is_some(),
+            "Should be eligible for promotion after clearing failure"
+        );
+    }
+
+    /// Property 9: Error Recovery - Compilation Failure Info
+    /// When compilation fails, the failure info should contain useful information
+    /// Validates: Requirements 11.5
+    #[test]
+    fn prop_error_recovery_failure_info(func_id_offset in 0u64..50) {
+        let mut jit = TieredJit::new();
+        let func_id = FunctionId(700000000 + func_id_offset);
+
+        // Create a code object with an unsupported opcode
+        let code = CodeObject {
+            name: "failure_info_test".to_string(),
+            qualname: "failure_info_test".to_string(),
+            filename: "<test>".to_string(),
+            firstlineno: 1,
+            argcount: 0,
+            posonlyargcount: 0,
+            kwonlyargcount: 0,
+            nlocals: 0,
+            stacksize: 1,
+            flags: CodeFlags::OPTIMIZED,
+            code: vec![
+                DpbOpcode::Yield as u8,
+                DpbOpcode::Return as u8,
+            ],
+            constants: vec![],
+            names: vec![],
+            varnames: vec![],
+            freevars: vec![],
+            cellvars: vec![],
+        };
+
+        // Record calls and attempt compilation
+        let profile = jit.get_profile(func_id, code.code.len(), 0);
+        for _ in 0..100 {
+            profile.record_call();
+        }
+        jit.check_and_promote(func_id, &code);
+
+        // Get failure info
+        let failure_info = jit.get_compilation_failure(func_id);
+        prop_assert!(failure_info.is_some(), "Should have failure info");
+
+        let info = failure_info.unwrap();
+        prop_assert!(
+            !info.error.is_empty(),
+            "Failure info should contain error message"
+        );
+        prop_assert!(
+            info.attempts >= 1,
+            "Failure info should record at least one attempt"
+        );
+        prop_assert_eq!(
+            info.tier,
+            CompilationTier::BaselineJit,
+            "Failure info should record the tier that failed"
+        );
+    }
 }
 
 #[cfg(test)]

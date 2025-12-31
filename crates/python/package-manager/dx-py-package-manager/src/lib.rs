@@ -15,7 +15,12 @@ pub mod resolver;
 
 pub use build::{BuildEnvironment, BuildFrontend, DEFAULT_BUILD_BACKEND, DEFAULT_BUILD_REQUIRES};
 pub use cache::GlobalCache;
-pub use converter::{DppBuilder, WheelFile};
+pub use converter::{
+    BytecodeCompiler, BytecodeLoadError, BytecodeLoader, CompiledBytecode, CoverageStats,
+    DppBuilder, DppBytecodeEntry, DppNativeEntry, FallbackBehavior, LoadedBytecode,
+    MultiVersionStore, NativeExtension, NativePackager, PlatformTag, PythonVersion,
+    SelectionResult, SourceMarker, ValidationResult, VersionSelector, WheelFile,
+};
 pub use download::{
     compute_sha256, verify_sha256, DownloadManager, DownloadRequest, DownloadResult,
 };
@@ -32,7 +37,10 @@ pub use registry::{
     RegistryCredentials, RegistryManager, ReleaseFile, SslConfig,
 };
 pub use resolver::{
-    ConflictExplanation, Dependency, HintCache, InMemoryProvider, PubGrubResolver, PyPiResolver,
-    Resolution, ResolutionSnapshot, ResolvedPackage, Resolver, SemanticVersion, VersionConstraint,
+    CircularDependencyDetector, compare_versions_pep440, ConflictExplanation, CycleHandling,
+    Dependency, DependencyCycle, DependencyGraph, ExtrasResolver, HintCache, InMemoryProvider, 
+    is_prerelease, normalize_package_name, PackageWithExtras, parse_dependency_with_extras, 
+    PreReleaseFilter, PreReleasePolicy, PubGrubResolver, PyPiResolver, Resolution, 
+    ResolutionSnapshot, ResolvedPackage, Resolver, SemanticVersion, VersionConstraint, 
     VersionProvider,
 };

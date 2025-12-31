@@ -3,7 +3,7 @@
 //! This crate implements a work-stealing executor that distributes
 //! tests across workers with dynamic load balancing and real Python execution.
 
-pub use dx_py_core::{AssertionStats, ExecutionError, TestCase, TestId, TestResult, TestStatus};
+pub use dx_py_core::{AssertionStats, AssertionFailure, ExecutionError, TestCase, TestId, TestResult, TestStatus};
 pub use dx_py_daemon::{DaemonConfig, DaemonError, DaemonPool};
 
 use crossbeam::deque::{Injector, Stealer, Worker};
@@ -343,6 +343,7 @@ fn execute_test_with_daemon(
                 stderr: String::new(),
                 traceback: None,
                 assertions: AssertionStats::default(),
+                assertion_failure: None,
             }
         }
         Err(DaemonError::WorkerCrash(msg)) => {
@@ -358,6 +359,7 @@ fn execute_test_with_daemon(
                 stderr: String::new(),
                 traceback: None,
                 assertions: AssertionStats::default(),
+                assertion_failure: None,
             }
         }
         Err(e) => TestResult::error(test.id, format!("Execution error: {}", e)),

@@ -417,3 +417,364 @@ fn test_hint_cache_delta_resolution() {
     let res2 = resolver.resolve(&deps1).unwrap();
     assert!(res2.from_cache);
 }
+
+
+// ============================================================================
+// Property 11: Dependency Resolution Correctness for PyPI Integration
+// Validates: Requirements 14.2, 14.4, 14.5
+// ============================================================================
+
+use dx_py_package_manager::resolver::{
+    CircularDependencyDetector, CycleHandling, DependencyGraph,
+    ExtrasResolver, PreReleaseFilter, PreReleasePolicy,
+};
+use dx_py_compat::markers::{MarkerEnvironment, MarkerEvaluator};
+
+/// Generate arbitrary marker expressions
+fn arb_marker_expr() -> impl Strategy<Value = String> {
+    prop_oneof![
+        Just("python_version >= '3.8'".to_string()),
+        Just("python_version >= '3.9'".to_string()),
+        Just("python_version >= '3.10'".to_string()),
+        Just("sys_platform == 'win32'".to_string()),
+        Just("sys_platform == 'linux'".to_string()),
+        Just("sys_platform == 'darwin'".to_string()),
+        Just("extra == 'dev'".to_string()),
+        Just("extra == 'test'".to_string()),
+    ]
+}
+
+/// Generate arbitrary pre-release version strings
+fn arb_prerelease_version() -> impl Strategy<Value = String> {
+    prop_oneof![
+        (1u32..10, 0u32..10, 0u32..10).prop_map(|(maj, min, pat)| format!("{}.{}.{}", maj, min, pat)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}a{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}b{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}rc{}", maj, min, pat, pre)),
+        (1u32..10, 0u32..10, 0u32..10, 1u32..5).prop_map(|(maj, min, pat, pre)| format!("{}.{}.{}.dev{}", maj, min, pat, pre)),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Property 11a: Environment Marker Evaluation Consistency
+    /// Validates: Requirements 14.2
+    ///
+    /// For any environment marker expression, evaluating it multiple times
+    /// with the same environment SHALL produce identical results.
+    #[test]
+    fn prop_marker_evaluation_consistency(
+        marker in arb_marker_expr(),
+    ) {
+        let env = MarkerEnvironment::current();
+        let extras: Vec<String> = vec![];
+        
+        // Evaluate multiple times
+        let result1 = MarkerEvaluator::evaluate(&marker, &env, &extras);
+        let result2 = MarkerEvaluator::evaluate(&marker, &env, &extras);
+        let result3 = MarkerEvaluator::evaluate(&marker, &env, &extras);
+        
+        // All evaluations should produce the same result
+        prop_assert_eq!(result1, result2, "Marker evaluation inconsistent between 1 and 2");
+        prop_assert_eq!(result2, result3, "Marker evaluation inconsistent between 2 and 3");
+    }
+
+    /// Property 11b: Pre-release Version Filtering Correctness
+    /// Validates: Requirements 14.4
+    ///
+    /// For any set of versions, filtering with PreReleasePolicy::Never SHALL
+    /// exclude all pre-release versions, and PreReleasePolicy::Always SHALL
+    /// include all versions.
+    #[test]
+    fn prop_prerelease_filtering_correctness(
+        versions in prop::collection::vec(arb_prerelease_version(), 1..10),
+    ) {
+        let packed_versions: Vec<(PackedVersion, String)> = versions
+            .iter()
+            .filter_map(|v| {
+                // Parse version to get major.minor.patch
+                let parts: Vec<&str> = v.split('.').collect();
+                if parts.len() >= 3 {
+                    let major: u32 = parts[0].parse().unwrap_or(0);
+                    let minor: u32 = parts[1].parse().unwrap_or(0);
+                    let patch_str = parts[2];
+                    let patch: u32 = patch_str.chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect::<String>()
+                        .parse()
+                        .unwrap_or(0);
+                    Some((PackedVersion::new(major, minor, patch), v.clone()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        
+        if packed_versions.is_empty() {
+            return Ok(());
+        }
+        
+        // Test Never policy
+        let never_filter = PreReleaseFilter::new(PreReleasePolicy::Never);
+        let never_filtered = never_filter.filter_versions("test", &packed_versions, None);
+        
+        // All filtered versions should be stable (not pre-release)
+        for (_, v) in &never_filtered {
+            prop_assert!(
+                !PreReleaseFilter::is_prerelease_version(v),
+                "Never policy should exclude pre-release: {}", v
+            );
+        }
+        
+        // Test Always policy
+        let always_filter = PreReleaseFilter::new(PreReleasePolicy::Always);
+        let always_filtered = always_filter.filter_versions("test", &packed_versions, None);
+        
+        // All versions should be included
+        prop_assert_eq!(
+            always_filtered.len(),
+            packed_versions.len(),
+            "Always policy should include all versions"
+        );
+    }
+
+    /// Property 11c: Circular Dependency Detection Correctness
+    /// Validates: Requirements 14.5
+    ///
+    /// For any dependency graph with a cycle, the detector SHALL identify
+    /// the cycle. For any acyclic graph, no cycles SHALL be reported.
+    #[test]
+    fn prop_circular_dependency_detection(
+        seed in any::<u64>(),
+    ) {
+        // Create a graph based on seed
+        let mut graph = DependencyGraph::new();
+        let pkg_count = ((seed % 5) + 3) as usize;
+        
+        // Add packages
+        let pkg_names: Vec<String> = (0..pkg_count).map(|i| format!("pkg_{}", i)).collect();
+        
+        // Add edges based on seed bits
+        let has_cycle = (seed >> 32) % 2 == 1;
+        
+        for i in 0..pkg_count - 1 {
+            graph.add_edge(&pkg_names[i], &pkg_names[i + 1]);
+        }
+        
+        if has_cycle {
+            // Add edge from last to first to create cycle
+            graph.add_edge(&pkg_names[pkg_count - 1], &pkg_names[0]);
+        }
+        
+        // Detect cycles
+        let cycles = graph.find_all_cycles();
+        let topo_sort = graph.topological_sort();
+        
+        if has_cycle {
+            // Should detect cycle
+            prop_assert!(!cycles.is_empty() || topo_sort.is_none(), 
+                "Cycle should be detected when graph has cycle");
+        } else {
+            // Should not detect cycle
+            prop_assert!(cycles.is_empty() && topo_sort.is_some(),
+                "No cycle should be detected in acyclic graph");
+        }
+    }
+
+    /// Property 11d: Extras Resolution Consistency
+    /// Validates: Requirements 14.1 (via extras handling)
+    ///
+    /// For any package with extras, parsing and resolving extras SHALL
+    /// produce consistent results.
+    #[test]
+    fn prop_extras_parsing_consistency(
+        pkg_name in arb_package_name(),
+        extras in prop::collection::vec("[a-z]{3,8}", 0..3),
+    ) {
+        // Build extras string
+        let extras_str = if extras.is_empty() {
+            pkg_name.clone()
+        } else {
+            format!("{}[{}]", pkg_name, extras.join(","))
+        };
+        
+        // Parse multiple times
+        let result1 = ExtrasResolver::parse_extras(&extras_str);
+        let result2 = ExtrasResolver::parse_extras(&extras_str);
+        
+        prop_assert!(result1.is_ok(), "Parsing should succeed");
+        prop_assert!(result2.is_ok(), "Parsing should succeed");
+        
+        let (name1, extras1) = result1.unwrap();
+        let (name2, extras2) = result2.unwrap();
+        
+        prop_assert_eq!(name1, name2, "Package names should match");
+        prop_assert_eq!(&extras1, &extras2, "Extras should match");
+        prop_assert_eq!(extras1.len(), extras.len(), "Extras count should match");
+    }
+
+    /// Property 11e: Cycle Detector State Consistency
+    /// Validates: Requirements 14.5
+    ///
+    /// For any sequence of enter/leave operations, the detector SHALL
+    /// maintain consistent state.
+    #[test]
+    fn prop_cycle_detector_state_consistency(
+        operations in prop::collection::vec(
+            (arb_package_name(), prop::bool::ANY),
+            1..20
+        ),
+    ) {
+        let mut detector = CircularDependencyDetector::new(CycleHandling::Break);
+        let mut expected_path: Vec<String> = Vec::new();
+        
+        for (pkg, is_enter) in operations {
+            if is_enter {
+                let result = detector.enter(&pkg);
+                if result.is_ok() && result.unwrap() {
+                    expected_path.push(pkg.to_lowercase());
+                }
+            } else if !expected_path.is_empty() {
+                let pkg_to_leave = expected_path.last().unwrap().clone();
+                detector.leave(&pkg_to_leave);
+                expected_path.pop();
+            }
+        }
+        
+        // Path should match expected
+        prop_assert_eq!(
+            detector.current_path().len(),
+            expected_path.len(),
+            "Path length should match expected"
+        );
+    }
+
+    /// Property 11f: Pre-release Version Ordering
+    /// Validates: Requirements 14.4
+    ///
+    /// For any set of versions, sorting SHALL place pre-releases before
+    /// their corresponding releases.
+    #[test]
+    fn prop_prerelease_ordering(
+        major in 1u32..10,
+        minor in 0u32..10,
+        patch in 0u32..10,
+    ) {
+        let base = format!("{}.{}.{}", major, minor, patch);
+        let alpha = format!("{}.{}.{}a1", major, minor, patch);
+        let beta = format!("{}.{}.{}b1", major, minor, patch);
+        let rc = format!("{}.{}.{}rc1", major, minor, patch);
+        
+        let mut versions = vec![
+            (PackedVersion::new(major, minor, patch), base.clone()),
+            (PackedVersion::new(major, minor, patch), alpha.clone()),
+            (PackedVersion::new(major, minor, patch), beta.clone()),
+            (PackedVersion::new(major, minor, patch), rc.clone()),
+        ];
+        
+        PreReleaseFilter::sort_versions(&mut versions);
+        
+        // Order should be: alpha < beta < rc < release
+        let version_strs: Vec<&str> = versions.iter().map(|(_, v)| v.as_str()).collect();
+        
+        let alpha_pos = version_strs.iter().position(|v| v.contains("a1"));
+        let beta_pos = version_strs.iter().position(|v| v.contains("b1"));
+        let rc_pos = version_strs.iter().position(|v| v.contains("rc1"));
+        let release_pos = version_strs.iter().position(|v| !v.contains('a') && !v.contains('b') && !v.contains("rc"));
+        
+        if let (Some(a), Some(b), Some(r), Some(rel)) = (alpha_pos, beta_pos, rc_pos, release_pos) {
+            prop_assert!(a < b, "Alpha should come before beta");
+            prop_assert!(b < r, "Beta should come before rc");
+            prop_assert!(r < rel, "RC should come before release");
+        }
+    }
+}
+
+// Additional unit tests for edge cases
+
+#[test]
+fn test_marker_with_extras() {
+    let env = MarkerEnvironment::current();
+    
+    // Without extras
+    assert!(!MarkerEvaluator::evaluate("extra == 'dev'", &env, &[]));
+    
+    // With matching extra
+    assert!(MarkerEvaluator::evaluate("extra == 'dev'", &env, &["dev".to_string()]));
+    
+    // With non-matching extra
+    assert!(!MarkerEvaluator::evaluate("extra == 'dev'", &env, &["test".to_string()]));
+}
+
+#[test]
+fn test_prerelease_constraint_detection() {
+    // Constraints that request pre-releases
+    assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0a1"));
+    assert!(PreReleaseFilter::constraint_requests_prerelease("==2.0.0b2"));
+    assert!(PreReleaseFilter::constraint_requests_prerelease(">=1.0.0.dev1"));
+    
+    // Constraints that don't request pre-releases
+    assert!(!PreReleaseFilter::constraint_requests_prerelease(">=1.0.0"));
+    assert!(!PreReleaseFilter::constraint_requests_prerelease("==2.0.0"));
+}
+
+#[test]
+fn test_circular_dependency_error_mode() {
+    let mut detector = CircularDependencyDetector::new(CycleHandling::Error);
+    
+    assert!(detector.enter("a").unwrap());
+    assert!(detector.enter("b").unwrap());
+    
+    // Creating a cycle should error
+    let result = detector.enter("a");
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_dependency_graph_scc() {
+    let mut graph = DependencyGraph::new();
+    
+    // Create two SCCs: {a, b, c} and {d}
+    graph.add_edge("a", "b");
+    graph.add_edge("b", "c");
+    graph.add_edge("c", "a");
+    graph.add_edge("c", "d");
+    
+    let sccs = graph.strongly_connected_components();
+    
+    // Should have at least 2 SCCs
+    assert!(sccs.len() >= 2);
+    
+    // One SCC should have 3 nodes
+    let large_scc = sccs.iter().find(|scc| scc.len() == 3);
+    assert!(large_scc.is_some());
+}
+
+#[test]
+fn test_extras_available_detection() {
+    use dx_py_package_manager::registry::DependencySpec;
+    
+    let deps = vec![
+        DependencySpec {
+            name: "pyopenssl".to_string(),
+            version_constraint: Some(">=0.14".to_string()),
+            extras: vec![],
+            markers: Some("extra == 'security'".to_string()),
+            url: None,
+            path: None,
+        },
+        DependencySpec {
+            name: "pysocks".to_string(),
+            version_constraint: Some(">=1.5.6".to_string()),
+            extras: vec![],
+            markers: Some("extra == 'socks'".to_string()),
+            url: None,
+            path: None,
+        },
+    ];
+    
+    let available = ExtrasResolver::get_available_extras(&deps);
+    assert!(available.contains("security"));
+    assert!(available.contains("socks"));
+}

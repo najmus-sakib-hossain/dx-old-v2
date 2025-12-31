@@ -8,6 +8,7 @@ use dx_py_core::{
 };
 use std::path::Path;
 
+use super::bytecode::{BytecodeCompiler, PythonVersion};
 use super::wheel::WheelFile;
 use crate::Result;
 
@@ -20,6 +21,30 @@ pub struct DppFileEntry {
     pub content: Vec<u8>,
     /// Is this a Python source file?
     pub is_python: bool,
+}
+
+/// Native extension entry for DPP package
+#[derive(Clone, Debug)]
+pub struct DppNativeEntry {
+    /// Path within the package
+    pub path: String,
+    /// Extension content (compiled .so/.pyd)
+    pub content: Vec<u8>,
+    /// Platform tag (e.g., "manylinux_2_17_x86_64", "win_amd64")
+    pub platform: String,
+}
+
+/// Bytecode entry for DPP package
+#[derive(Clone, Debug)]
+pub struct DppBytecodeEntry {
+    /// Source file path
+    pub source_path: String,
+    /// Source hash for validation
+    pub source_hash: [u8; 32],
+    /// Target Python version
+    pub python_version: PythonVersion,
+    /// Compiled bytecode
+    pub bytecode: Vec<u8>,
 }
 
 /// Builder for creating DPP packages
@@ -36,6 +61,14 @@ pub struct DppBuilder {
     dependencies: Vec<String>,
     /// Compression flags
     flags: u16,
+    /// Compiled bytecode entries
+    bytecode_entries: Vec<DppBytecodeEntry>,
+    /// Native extension entries
+    native_entries: Vec<DppNativeEntry>,
+    /// Whether to compile bytecode during build
+    compile_bytecode: bool,
+    /// Target Python versions for bytecode
+    target_versions: Vec<PythonVersion>,
 }
 
 impl DppBuilder {
@@ -48,6 +81,10 @@ impl DppBuilder {
             files: Vec::new(),
             dependencies: Vec::new(),
             flags: dpp_flags::NONE,
+            bytecode_entries: Vec::new(),
+            native_entries: Vec::new(),
+            compile_bytecode: true,
+            target_versions: vec![PythonVersion::default()],
         }
     }
 
@@ -57,6 +94,10 @@ impl DppBuilder {
 
         if let Some(ref pr) = wheel.python_requires {
             builder.python_requires = pr.clone();
+            // Parse target version from python_requires
+            if let Some(version) = PythonVersion::parse(pr) {
+                builder.target_versions = vec![version];
+            }
         }
 
         builder.dependencies = wheel.dependencies.clone();
@@ -75,6 +116,9 @@ impl DppBuilder {
     /// Set Python version requirement
     pub fn python_requires(&mut self, requires: &str) -> &mut Self {
         self.python_requires = requires.to_string();
+        if let Some(version) = PythonVersion::parse(requires) {
+            self.target_versions = vec![version];
+        }
         self
     }
 
@@ -88,6 +132,27 @@ impl DppBuilder {
         self
     }
 
+    /// Add a native extension to the package
+    pub fn add_native_extension(
+        &mut self,
+        path: &str,
+        content: Vec<u8>,
+        platform: &str,
+    ) -> &mut Self {
+        self.native_entries.push(DppNativeEntry {
+            path: path.to_string(),
+            content,
+            platform: platform.to_string(),
+        });
+        self
+    }
+
+    /// Add pre-compiled bytecode
+    pub fn add_bytecode(&mut self, entry: DppBytecodeEntry) -> &mut Self {
+        self.bytecode_entries.push(entry);
+        self
+    }
+
     /// Add a dependency
     pub fn add_dependency(&mut self, dep: &str) -> &mut Self {
         self.dependencies.push(dep.to_string());
@@ -98,6 +163,41 @@ impl DppBuilder {
     pub fn compression(&mut self, flags: u16) -> &mut Self {
         self.flags = flags;
         self
+    }
+
+    /// Enable or disable bytecode compilation during build
+    pub fn with_bytecode_compilation(&mut self, enabled: bool) -> &mut Self {
+        self.compile_bytecode = enabled;
+        self
+    }
+
+    /// Set target Python versions for bytecode compilation
+    pub fn with_target_versions(&mut self, versions: Vec<PythonVersion>) -> &mut Self {
+        self.target_versions = versions;
+        self
+    }
+
+    /// Compile all Python files to bytecode
+    fn compile_python_files(&self) -> Vec<DppBytecodeEntry> {
+        let mut entries = Vec::new();
+
+        for version in &self.target_versions {
+            let mut compiler = BytecodeCompiler::new(*version);
+
+            for file in &self.files {
+                if file.is_python {
+                    let compiled = compiler.compile(&file.path, &file.content);
+                    entries.push(DppBytecodeEntry {
+                        source_path: compiled.source_path,
+                        source_hash: compiled.source_hash,
+                        python_version: compiled.python_version,
+                        bytecode: compiled.bytecode,
+                    });
+                }
+            }
+        }
+
+        entries
     }
 
     /// Build the DPP package as bytes
@@ -138,18 +238,17 @@ impl DppBuilder {
             files_section.extend_from_slice(&(file.content.len() as u64).to_le_bytes());
         }
 
-        // Build bytecode section (placeholder - just Python file paths for now)
-        let mut bytecode_section = Vec::new();
-        let python_files: Vec<_> = self.files.iter().filter(|f| f.is_python).collect();
-        bytecode_section.extend_from_slice(&(python_files.len() as u32).to_le_bytes());
-        for file in &python_files {
-            let path_bytes = file.path.as_bytes();
-            bytecode_section.extend_from_slice(&(path_bytes.len() as u16).to_le_bytes());
-            bytecode_section.extend_from_slice(path_bytes);
-        }
+        // Build bytecode section with compiled bytecode
+        let bytecode_entries = if self.compile_bytecode {
+            self.compile_python_files()
+        } else {
+            self.bytecode_entries.clone()
+        };
 
-        // Build native section (placeholder - empty for now)
-        let native_section: Vec<u8> = Vec::new();
+        let bytecode_section = self.serialize_bytecode_section(&bytecode_entries);
+
+        // Build native section with platform-specific extensions
+        let native_section = self.serialize_native_section();
 
         // Build deps section (simple format: count + strings)
         let mut deps_section = Vec::new();
@@ -217,6 +316,59 @@ impl DppBuilder {
         output.extend_from_slice(&content);
 
         output
+    }
+
+    /// Serialize bytecode entries to binary format
+    fn serialize_bytecode_section(&self, entries: &[DppBytecodeEntry]) -> Vec<u8> {
+        let mut section = Vec::new();
+
+        // Write entry count
+        section.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+
+        for entry in entries {
+            // Source path
+            let path_bytes = entry.source_path.as_bytes();
+            section.extend_from_slice(&(path_bytes.len() as u16).to_le_bytes());
+            section.extend_from_slice(path_bytes);
+
+            // Source hash (32 bytes)
+            section.extend_from_slice(&entry.source_hash);
+
+            // Python version (u32)
+            section.extend_from_slice(&entry.python_version.to_u32().to_le_bytes());
+
+            // Bytecode length and content
+            section.extend_from_slice(&(entry.bytecode.len() as u64).to_le_bytes());
+            section.extend_from_slice(&entry.bytecode);
+        }
+
+        section
+    }
+
+    /// Serialize native extension entries to binary format
+    fn serialize_native_section(&self) -> Vec<u8> {
+        let mut section = Vec::new();
+
+        // Write entry count
+        section.extend_from_slice(&(self.native_entries.len() as u32).to_le_bytes());
+
+        for entry in &self.native_entries {
+            // Path
+            let path_bytes = entry.path.as_bytes();
+            section.extend_from_slice(&(path_bytes.len() as u16).to_le_bytes());
+            section.extend_from_slice(path_bytes);
+
+            // Platform tag
+            let platform_bytes = entry.platform.as_bytes();
+            section.extend_from_slice(&(platform_bytes.len() as u16).to_le_bytes());
+            section.extend_from_slice(platform_bytes);
+
+            // Content length and data
+            section.extend_from_slice(&(entry.content.len() as u64).to_le_bytes());
+            section.extend_from_slice(&entry.content);
+        }
+
+        section
     }
 
     /// Build and write to a file

@@ -59,6 +59,7 @@
 //! 3. Continue execution in interpreter
 //! 4. Re-profile for better specialization
 
+pub mod aot;
 pub mod baseline;
 pub mod compiler;
 pub mod deopt;
@@ -68,8 +69,12 @@ pub mod osr;
 pub mod profile;
 pub mod tier;
 
+pub use aot::{
+    AotCache, AotCacheHeader, AotError, CacheStats, CachedCode, Relocation, RelocationType,
+    RuntimeHelperTable, hash_source, helper_indices, AOT_MAGIC, AOT_VERSION,
+};
 pub use baseline::{BaselineCompiler, CompiledCode, JitError, TranslationState};
-pub use compiler::{CompiledFunction, FunctionId, TieredJit};
+pub use compiler::{CompiledFunction, CompilationFailure, ExecutionMode, FunctionId, TieredJit};
 pub use deopt::{
     DeoptFrameBuilder, DeoptFrameState, DeoptManager, DeoptMetadata, DeoptResult, DeoptStatistics,
     DeoptValue, ValueLocation,

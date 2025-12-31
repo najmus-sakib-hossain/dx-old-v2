@@ -267,18 +267,70 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
 
     let vm = VirtualMachine::new();
 
+    // First try the simple expression evaluator for basic expressions
+    // This handles simple cases like "42", "'hello'", "1 + 2", etc.
     match vm.eval_expr(command) {
         Ok(result) => {
             if !matches!(result, PyValue::None) {
                 println!("{}", format_value(&result));
             }
+            return Ok(());
+        }
+        Err(_) => {
+            // Fall through to try compiling as full Python code
+        }
+    }
+
+    // Try to compile and execute as full Python code
+    let mut compiler = SourceCompiler::new(std::path::PathBuf::from("<string>"));
+    match compiler.compile_module_source(command) {
+        Ok(code) => {
+            if verbose {
+                println!("Compiled {} bytes of bytecode", code.code.len());
+            }
+
+            // Convert constants from bytecode format to PyValue
+            let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
+            
+            // Execute the bytecode
+            match vm.execute_bytecode(code.code, constants, code.names) {
+                Ok(result) => {
+                    if !matches!(result, PyValue::None) {
+                        println!("{}", format_value(&result));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{}", e);
+                }
+            }
         }
         Err(e) => {
-            eprintln!("{}", e);
+            eprintln!("Compilation error: {}", e);
         }
     }
 
     Ok(())
+}
+
+/// Convert a bytecode Constant to a PyValue
+fn constant_to_pyvalue(constant: &dx_py_bytecode::Constant) -> PyValue {
+    use dx_py_bytecode::Constant;
+    match constant {
+        Constant::None => PyValue::None,
+        Constant::Bool(b) => PyValue::Bool(*b),
+        Constant::Int(i) => PyValue::Int(*i),
+        Constant::Float(f) => PyValue::Float(*f),
+        Constant::Complex(_, _) => PyValue::None, // Complex not supported yet
+        Constant::String(s) => PyValue::Str(std::sync::Arc::from(s.as_str())),
+        Constant::Bytes(_) => PyValue::None, // Bytes not supported yet
+        Constant::Tuple(items) => {
+            let values: Vec<PyValue> = items.iter().map(constant_to_pyvalue).collect();
+            PyValue::Tuple(std::sync::Arc::new(dx_py_core::PyTuple::from_values(values)))
+        }
+        Constant::FrozenSet(_) => PyValue::None, // FrozenSet not supported yet
+        Constant::Code(_) => PyValue::None, // Code objects not supported yet
+        Constant::Ellipsis => PyValue::None, // Ellipsis not supported yet
+    }
 }
 
 fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -310,15 +362,20 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
                 println!("Names: {:?}", code.names);
             }
 
-            // For now, we can compile but full execution requires VM integration
-            // The VM uses a different internal representation
-            println!("Compilation successful!");
-            println!("  Bytecode size: {} bytes", code.code.len());
-            println!("  Constants: {}", code.constants.len());
-            println!("  Names: {}", code.names.len());
-            println!();
-            println!("Note: Full execution requires VM integration (in progress)");
-            println!("Use 'dx-py compile' to save bytecode to .dpb file");
+            // Execute the compiled bytecode
+            let vm = VirtualMachine::new();
+            let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
+            
+            match vm.execute_bytecode(code.code, constants, code.names) {
+                Ok(result) => {
+                    if verbose && !matches!(result, PyValue::None) {
+                        println!("Result: {}", format_value(&result));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Runtime error: {}", e);
+                }
+            }
         }
         "dpb" => {
             // Load DPB file using memory-mapped loader
@@ -467,5 +524,8 @@ fn format_value(value: &PyValue) -> String {
         PyValue::BoundMethod(_) => "<bound method>".to_string(),
         PyValue::Generator(_) => "<generator object>".to_string(),
         PyValue::Coroutine(_) => "<coroutine object>".to_string(),
+        PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
+        PyValue::Function(f) => format!("<function {}>", f.name),
+        PyValue::Iterator(_) => "<iterator>".to_string(),
     }
 }

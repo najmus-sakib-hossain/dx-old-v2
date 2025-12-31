@@ -768,3 +768,233 @@ class MyClass:
         assert_eq!(ns.spec.loader, LoaderType::NamespacePackage);
     }
 }
+
+
+/// Property 5: Module Import Completeness
+/// Verifies that after import, all functions and classes are callable objects
+mod module_completeness_tests {
+    use super::*;
+    use dx_py_modules::executor::{CodeFlags, CodeObject, ModuleExecutor, PyValue};
+    use std::sync::Arc;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Property 5: Module Import Completeness
+        /// For any valid Python module, after import, all functions and classes
+        /// defined in the module SHALL be callable objects (not placeholder strings).
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5**
+        #[test]
+        fn prop_module_functions_are_callable(
+            module_name in "[a-z][a-z0-9_]{0,15}",
+            func_names in prop::collection::vec("[a-z][a-z0-9_]{0,10}", 1..5)
+        ) {
+            // Deduplicate function names
+            let unique_funcs: Vec<_> = func_names.into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+
+            let executor = ModuleExecutor::new();
+
+            // Create code objects for each function
+            for func_name in &unique_funcs {
+                let code = CodeObject::new(func_name, "<test>");
+                let func = executor.create_function(&code, &module_name);
+
+                // Verify function is a proper PyFunction object
+                prop_assert_eq!(&func.name, func_name);
+                prop_assert_eq!(&func.module, &module_name);
+
+                // Function should have code object
+                prop_assert!(!func.code.code.is_empty() || &func.code.name == func_name);
+            }
+        }
+
+        /// Property 5: Module Import Completeness
+        /// Classes created from code objects are proper PyClass objects
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.3**
+        #[test]
+        fn prop_module_classes_are_types(
+            module_name in "[a-z][a-z0-9_]{0,15}",
+            class_name in "[A-Z][a-zA-Z0-9_]{0,15}"
+        ) {
+            let executor = ModuleExecutor::new();
+
+            // Create a class body code object
+            let body_code = CodeObject::new(&class_name, "<test>");
+
+            // Create class
+            let class = executor.create_class(
+                &class_name,
+                &class_name,
+                &module_name,
+                vec![],
+                &body_code,
+            ).unwrap();
+
+            // Verify class is a proper PyClass object
+            prop_assert_eq!(&class.name, &class_name);
+            prop_assert_eq!(&class.module, &module_name);
+        }
+
+        /// Property 5: Module Import Completeness
+        /// Module executor properly populates namespace with functions
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.2, 6.4**
+        #[test]
+        fn prop_executor_populates_namespace(
+            func_name in "[a-z][a-z0-9_]{0,15}",
+            doc_string in "[a-zA-Z0-9 ]{0,50}"
+        ) {
+            let executor = ModuleExecutor::new();
+
+            // Create a code object with a docstring
+            let mut code = CodeObject::new(&func_name, "<test>");
+            code.consts.push(PyValue::Str(doc_string.clone()));
+
+            let func = executor.create_function(&code, "test_module");
+
+            // Function should have extracted docstring
+            if !doc_string.is_empty() {
+                prop_assert_eq!(func.doc, Some(doc_string));
+            }
+        }
+
+        /// Property 5: Module Import Completeness
+        /// Generator functions are properly marked
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.2**
+        #[test]
+        fn prop_generator_functions_marked(
+            func_name in "[a-z][a-z0-9_]{0,15}"
+        ) {
+            let _executor = ModuleExecutor::new();
+
+            let mut code = CodeObject::new(&func_name, "<test>");
+            code.flags = CodeFlags::GENERATOR;
+
+            // Generator flag should be detected from code object
+            prop_assert!(code.is_generator());
+        }
+
+        /// Property 5: Module Import Completeness
+        /// Async functions are properly marked
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.2**
+        #[test]
+        fn prop_async_functions_marked(
+            func_name in "[a-z][a-z0-9_]{0,15}"
+        ) {
+            let _executor = ModuleExecutor::new();
+
+            let mut code = CodeObject::new(&func_name, "<test>");
+            code.flags = CodeFlags::COROUTINE;
+
+            // Coroutine flag should be detected from code object
+            prop_assert!(code.is_coroutine());
+        }
+
+        /// Property 5: Module Import Completeness
+        /// Class methods are properly created
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.3**
+        #[test]
+        fn prop_class_methods_created(
+            class_name in "[A-Z][a-zA-Z0-9_]{0,10}",
+            method_names in prop::collection::vec("[a-z][a-z0-9_]{0,8}", 1..4)
+        ) {
+            // Deduplicate method names
+            let unique_methods: Vec<_> = method_names.into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+
+            let executor = ModuleExecutor::new();
+
+            // Create class body with method code objects
+            let mut body_code = CodeObject::new(&class_name, "<test>");
+            for method_name in &unique_methods {
+                let method_code = CodeObject::new(method_name, "<test>");
+                body_code.consts.push(PyValue::Code(Arc::new(method_code)));
+            }
+
+            let class = executor.create_class(
+                &class_name,
+                &class_name,
+                "test_module",
+                vec![],
+                &body_code,
+            ).unwrap();
+
+            // All methods should be in class dict
+            for method_name in &unique_methods {
+                prop_assert!(
+                    class.get_attribute(method_name).is_some(),
+                    "Class should have method {}", method_name
+                );
+            }
+        }
+
+        /// Property 5: Module Import Completeness
+        /// PyValue types are correctly identified
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.2, 6.3**
+        #[test]
+        fn prop_pyvalue_type_names_correct(
+            int_val in any::<i64>(),
+            float_val in any::<f64>(),
+            str_val in "[a-zA-Z0-9]{0,20}"
+        ) {
+            assert_eq!(PyValue::None.type_name(), "NoneType");
+            assert_eq!(PyValue::Bool(true).type_name(), "bool");
+            
+            let int_v = PyValue::Int(int_val);
+            prop_assert_eq!(int_v.type_name(), "int");
+            
+            let float_v = PyValue::Float(float_val);
+            prop_assert_eq!(float_v.type_name(), "float");
+            
+            let str_v = PyValue::Str(str_val);
+            prop_assert_eq!(str_v.type_name(), "str");
+            
+            let list_v = PyValue::List(vec![]);
+            prop_assert_eq!(list_v.type_name(), "list");
+            
+            let dict_v = PyValue::Dict(std::collections::HashMap::new());
+            prop_assert_eq!(dict_v.type_name(), "dict");
+        }
+
+        /// Property 5: Module Import Completeness
+        /// PyValue truthiness follows Python semantics
+        /// **Feature: dx-py-production-ready, Property 5: Module Import Completeness**
+        /// **Validates: Requirements 6.1**
+        #[test]
+        fn prop_pyvalue_truthiness_correct(
+            int_val in any::<i64>(),
+            str_val in "[a-zA-Z0-9]{0,20}"
+        ) {
+            // None is falsy
+            prop_assert!(!PyValue::None.is_truthy());
+
+            // Bool follows value
+            prop_assert!(PyValue::Bool(true).is_truthy());
+            prop_assert!(!PyValue::Bool(false).is_truthy());
+
+            // Int: 0 is falsy, others truthy
+            prop_assert_eq!(PyValue::Int(int_val).is_truthy(), int_val != 0);
+
+            // String: empty is falsy, non-empty truthy
+            prop_assert_eq!(PyValue::Str(str_val.clone()).is_truthy(), !str_val.is_empty());
+
+            // Empty collections are falsy
+            prop_assert!(!PyValue::List(vec![]).is_truthy());
+            prop_assert!(!PyValue::Dict(std::collections::HashMap::new()).is_truthy());
+
+            // Non-empty collections are truthy
+            prop_assert!(PyValue::List(vec![PyValue::Int(1)]).is_truthy());
+        }
+    }
+}

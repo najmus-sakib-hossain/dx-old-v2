@@ -14,5 +14,6 @@ pub mod forge;
 pub mod generate;
 pub mod icon;
 pub mod media;
+pub mod security;
 pub mod tools;
 pub mod www;

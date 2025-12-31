@@ -15,13 +15,19 @@
 //! - **signer**: Ed25519 cryptographic attestation
 //! - **stream**: HBSP streaming protocol
 //! - **pool**: Lock-free thread pool
+//! - **cli**: CLI integration
+//! - **report**: Binary report format (.dxs)
+//! - **extension**: VS Code extension integration
 
+pub mod cli;
 pub mod diff;
 pub mod error;
+pub mod extension;
 pub mod graph;
 pub mod index;
 pub mod mapper;
 pub mod pool;
+pub mod report;
 pub mod rules;
 pub mod scanner;
 pub mod signer;
@@ -29,4 +35,10 @@ pub mod score;
 pub mod stream;
 
 pub use error::{Result, SecurityError};
-pub use score::{calculate_score, sign_score, verify_score, ScanFindings, SecurityScore};
+
+// Re-export score module types
+pub use score::calculate_score;
+pub use score::sign_score;
+pub use score::verify_score;
+pub use score::ScanFindings;
+pub use score::SecurityScore;

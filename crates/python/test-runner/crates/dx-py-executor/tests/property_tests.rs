@@ -57,6 +57,7 @@ fn arb_test_result() -> impl Strategy<Value = TestResult> {
             stderr: String::new(),
             traceback: None,
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         })
 }
 

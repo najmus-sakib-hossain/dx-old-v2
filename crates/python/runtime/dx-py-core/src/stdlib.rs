@@ -6373,3 +6373,1567 @@ pub fn pathlib_builtins() -> Vec<PyBuiltinFunction> {
         }),
     ]
 }
+
+// ===== asyncio module (Task 12.1) =====
+
+/// Get the asyncio module as a dict
+pub fn asyncio_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+
+    // Module info
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("asyncio")));
+
+    // Constants
+    dict.setitem(PyKey::Str(Arc::from("FIRST_COMPLETED")), PyValue::Str(Arc::from("FIRST_COMPLETED")));
+    dict.setitem(PyKey::Str(Arc::from("FIRST_EXCEPTION")), PyValue::Str(Arc::from("FIRST_EXCEPTION")));
+    dict.setitem(PyKey::Str(Arc::from("ALL_COMPLETED")), PyValue::Str(Arc::from("ALL_COMPLETED")));
+
+    Arc::new(dict)
+}
+
+/// Create asyncio module builtins
+pub fn asyncio_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // get_event_loop - get the current event loop
+        PyBuiltinFunction::new("get_event_loop", |_args| {
+            Ok(create_event_loop())
+        }),
+        // new_event_loop - create a new event loop
+        PyBuiltinFunction::new("new_event_loop", |_args| {
+            Ok(create_event_loop())
+        }),
+        // set_event_loop - set the current event loop
+        PyBuiltinFunction::new("set_event_loop", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) | Some(PyValue::None) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error(
+                    "event loop or None",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
+            }
+        }),
+        // run - run a coroutine
+        PyBuiltinFunction::new("run", |args| {
+            match args.first() {
+                Some(PyValue::Coroutine(coro)) => {
+                    // Simplified: just return None for now
+                    // Real implementation would execute the coroutine
+                    let _ = coro;
+                    Ok(PyValue::None)
+                }
+                Some(v) => Err(RuntimeError::type_error("coroutine", v.type_name())),
+                None => Err(RuntimeError::type_error("coroutine", "nothing")),
+            }
+        }),
+        // sleep - sleep for a number of seconds
+        PyBuiltinFunction::new("sleep", |args| {
+            let seconds = match args.first() {
+                Some(PyValue::Int(n)) => *n as f64,
+                Some(PyValue::Float(f)) => *f,
+                _ => return Err(RuntimeError::type_error(
+                    "number",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
+            };
+            // Create a Future that represents the sleep
+            Ok(create_future_with_result(PyValue::None, seconds))
+        }),
+        // create_task - create a task from a coroutine
+        PyBuiltinFunction::new("create_task", |args| {
+            match args.first() {
+                Some(PyValue::Coroutine(coro)) => {
+                    Ok(create_task(PyValue::Coroutine(Arc::clone(coro))))
+                }
+                Some(v) => Err(RuntimeError::type_error("coroutine", v.type_name())),
+                None => Err(RuntimeError::type_error("coroutine", "nothing")),
+            }
+        }),
+        // gather - run multiple coroutines concurrently
+        PyBuiltinFunction::new("gather", |args| {
+            let tasks: Vec<PyValue> = args.iter().cloned().collect();
+            Ok(create_gather_future(tasks))
+        }),
+        // wait - wait for futures with timeout
+        PyBuiltinFunction::new("wait", |args| {
+            let futures = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec(),
+                Some(PyValue::Tuple(t)) => t.to_vec(),
+                _ => return Err(RuntimeError::type_error(
+                    "iterable of futures",
+                    args.first().map(|v| v.type_name()).unwrap_or("nothing"),
+                )),
+            };
+            Ok(create_wait_result(futures))
+        }),
+        // wait_for - wait for a future with timeout
+        PyBuiltinFunction::new("wait_for", |args| {
+            let future = match args.first() {
+                Some(v) => v.clone(),
+                None => return Err(RuntimeError::type_error("awaitable", "nothing")),
+            };
+            let _timeout = match args.get(1) {
+                Some(PyValue::Int(n)) => *n as f64,
+                Some(PyValue::Float(f)) => *f,
+                Some(PyValue::None) => f64::INFINITY,
+                _ => return Err(RuntimeError::type_error("number or None", "other")),
+            };
+            Ok(future)
+        }),
+        // ensure_future - wrap a coroutine in a Future
+        PyBuiltinFunction::new("ensure_future", |args| {
+            match args.first() {
+                Some(PyValue::Coroutine(coro)) => {
+                    Ok(create_task(PyValue::Coroutine(Arc::clone(coro))))
+                }
+                Some(PyValue::Dict(d)) if is_future(d) => {
+                    Ok(PyValue::Dict(Arc::clone(d)))
+                }
+                Some(v) => Err(RuntimeError::type_error("awaitable", v.type_name())),
+                None => Err(RuntimeError::type_error("awaitable", "nothing")),
+            }
+        }),
+        // shield - protect a future from cancellation
+        PyBuiltinFunction::new("shield", |args| {
+            match args.first() {
+                Some(v) => Ok(v.clone()),
+                None => Err(RuntimeError::type_error("awaitable", "nothing")),
+            }
+        }),
+        // iscoroutine - check if object is a coroutine
+        PyBuiltinFunction::new("iscoroutine", |args| {
+            Ok(PyValue::Bool(matches!(args.first(), Some(PyValue::Coroutine(_)))))
+        }),
+        // iscoroutinefunction - check if object is a coroutine function
+        PyBuiltinFunction::new("iscoroutinefunction", |args| {
+            // Simplified: check if it's a function with is_coroutine flag
+            Ok(PyValue::Bool(false))
+        }),
+        // isfuture - check if object is a Future
+        PyBuiltinFunction::new("isfuture", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(PyValue::Bool(is_future(d))),
+                _ => Ok(PyValue::Bool(false)),
+            }
+        }),
+        // current_task - get the currently running task
+        PyBuiltinFunction::new("current_task", |_args| {
+            Ok(PyValue::None)
+        }),
+        // all_tasks - get all tasks for an event loop
+        PyBuiltinFunction::new("all_tasks", |_args| {
+            Ok(PyValue::List(Arc::new(PyList::new())))
+        }),
+    ]
+}
+
+/// Create an event loop object
+fn create_event_loop() -> PyValue {
+    let loop_dict = PyDict::new();
+    loop_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("EventLoop")));
+    loop_dict.setitem(PyKey::Str(Arc::from("_running")), PyValue::Bool(false));
+    loop_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
+    loop_dict.setitem(PyKey::Str(Arc::from("_tasks")), PyValue::List(Arc::new(PyList::new())));
+    PyValue::Dict(Arc::new(loop_dict))
+}
+
+/// Create a Future object
+fn create_future() -> PyValue {
+    let future_dict = PyDict::new();
+    future_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Future")));
+    future_dict.setitem(PyKey::Str(Arc::from("_state")), PyValue::Str(Arc::from("PENDING")));
+    future_dict.setitem(PyKey::Str(Arc::from("_result")), PyValue::None);
+    future_dict.setitem(PyKey::Str(Arc::from("_exception")), PyValue::None);
+    future_dict.setitem(PyKey::Str(Arc::from("_callbacks")), PyValue::List(Arc::new(PyList::new())));
+    PyValue::Dict(Arc::new(future_dict))
+}
+
+/// Create a Future with a result
+fn create_future_with_result(result: PyValue, _delay: f64) -> PyValue {
+    let future_dict = PyDict::new();
+    future_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Future")));
+    future_dict.setitem(PyKey::Str(Arc::from("_state")), PyValue::Str(Arc::from("FINISHED")));
+    future_dict.setitem(PyKey::Str(Arc::from("_result")), result);
+    future_dict.setitem(PyKey::Str(Arc::from("_exception")), PyValue::None);
+    future_dict.setitem(PyKey::Str(Arc::from("_callbacks")), PyValue::List(Arc::new(PyList::new())));
+    PyValue::Dict(Arc::new(future_dict))
+}
+
+/// Create a Task object
+fn create_task(coro: PyValue) -> PyValue {
+    let task_dict = PyDict::new();
+    task_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Task")));
+    task_dict.setitem(PyKey::Str(Arc::from("_state")), PyValue::Str(Arc::from("PENDING")));
+    task_dict.setitem(PyKey::Str(Arc::from("_coro")), coro);
+    task_dict.setitem(PyKey::Str(Arc::from("_result")), PyValue::None);
+    task_dict.setitem(PyKey::Str(Arc::from("_exception")), PyValue::None);
+    task_dict.setitem(PyKey::Str(Arc::from("_callbacks")), PyValue::List(Arc::new(PyList::new())));
+    PyValue::Dict(Arc::new(task_dict))
+}
+
+/// Create a gather Future
+fn create_gather_future(tasks: Vec<PyValue>) -> PyValue {
+    let future_dict = PyDict::new();
+    future_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("_GatheringFuture")));
+    future_dict.setitem(PyKey::Str(Arc::from("_state")), PyValue::Str(Arc::from("PENDING")));
+    future_dict.setitem(PyKey::Str(Arc::from("_children")), PyValue::List(Arc::new(PyList::from_values(tasks))));
+    future_dict.setitem(PyKey::Str(Arc::from("_result")), PyValue::None);
+    future_dict.setitem(PyKey::Str(Arc::from("_exception")), PyValue::None);
+    PyValue::Dict(Arc::new(future_dict))
+}
+
+/// Create a wait result (done, pending sets)
+fn create_wait_result(futures: Vec<PyValue>) -> PyValue {
+    let done = PyList::from_values(futures.clone());
+    let pending = PyList::new();
+    PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+        PyValue::List(Arc::new(done)),
+        PyValue::List(Arc::new(pending)),
+    ])))
+}
+
+/// Check if a dict is a Future
+fn is_future(d: &Arc<PyDict>) -> bool {
+    match d.get(&PyKey::Str(Arc::from("__class__")), PyValue::None) {
+        PyValue::Str(s) => s.as_ref() == "Future" || s.as_ref() == "Task" || s.as_ref() == "_GatheringFuture",
+        _ => false,
+    }
+}
+
+/// Create asyncio event loop builtins
+pub fn asyncio_loop_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // EventLoop.run_until_complete
+        PyBuiltinFunction::new("EventLoop_run_until_complete", |args| {
+            let _loop_obj = match args.first() {
+                Some(PyValue::Dict(d)) => d,
+                _ => return Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            match args.get(1) {
+                Some(PyValue::Coroutine(_)) | Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("awaitable", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.run_forever
+        PyBuiltinFunction::new("EventLoop_run_forever", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_running")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.stop
+        PyBuiltinFunction::new("EventLoop_stop", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_running")), PyValue::Bool(false));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.close
+        PyBuiltinFunction::new("EventLoop_close", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.is_running
+        PyBuiltinFunction::new("EventLoop_is_running", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    Ok(d.get(&PyKey::Str(Arc::from("_running")), PyValue::Bool(false)))
+                }
+                _ => Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.is_closed
+        PyBuiltinFunction::new("EventLoop_is_closed", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    Ok(d.get(&PyKey::Str(Arc::from("_closed")), PyValue::Bool(false)))
+                }
+                _ => Err(RuntimeError::type_error("EventLoop", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // EventLoop.create_future
+        PyBuiltinFunction::new("EventLoop_create_future", |_args| {
+            Ok(create_future())
+        }),
+        // EventLoop.create_task
+        PyBuiltinFunction::new("EventLoop_create_task", |args| {
+            match args.get(1) {
+                Some(PyValue::Coroutine(coro)) => Ok(create_task(PyValue::Coroutine(Arc::clone(coro)))),
+                _ => Err(RuntimeError::type_error("coroutine", args.get(1).map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+    ]
+}
+
+// ===== threading module (Task 12.2) =====
+
+/// Get the threading module as a dict
+pub fn threading_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("threading")));
+    dict.setitem(PyKey::Str(Arc::from("TIMEOUT_MAX")), PyValue::Float(f64::MAX));
+    Arc::new(dict)
+}
+
+/// Create threading module builtins
+pub fn threading_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Thread - create a new thread
+        PyBuiltinFunction::new("Thread", |args| {
+            let target = args.first().cloned().unwrap_or(PyValue::None);
+            let name = match args.get(1) {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => format!("Thread-{}", std::process::id()),
+            };
+            let thread_dict = PyDict::new();
+            thread_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Thread")));
+            thread_dict.setitem(PyKey::Str(Arc::from("_target")), target);
+            thread_dict.setitem(PyKey::Str(Arc::from("_name")), PyValue::Str(Arc::from(name)));
+            thread_dict.setitem(PyKey::Str(Arc::from("_started")), PyValue::Bool(false));
+            thread_dict.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(false));
+            thread_dict.setitem(PyKey::Str(Arc::from("_daemon")), PyValue::Bool(false));
+            thread_dict.setitem(PyKey::Str(Arc::from("_ident")), PyValue::None);
+            Ok(PyValue::Dict(Arc::new(thread_dict)))
+        }),
+        // Lock - create a lock
+        PyBuiltinFunction::new("Lock", |_args| {
+            let lock_dict = PyDict::new();
+            lock_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Lock")));
+            lock_dict.setitem(PyKey::Str(Arc::from("_locked")), PyValue::Bool(false));
+            Ok(PyValue::Dict(Arc::new(lock_dict)))
+        }),
+        // RLock - create a reentrant lock
+        PyBuiltinFunction::new("RLock", |_args| {
+            let lock_dict = PyDict::new();
+            lock_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("RLock")));
+            lock_dict.setitem(PyKey::Str(Arc::from("_locked")), PyValue::Bool(false));
+            lock_dict.setitem(PyKey::Str(Arc::from("_count")), PyValue::Int(0));
+            lock_dict.setitem(PyKey::Str(Arc::from("_owner")), PyValue::None);
+            Ok(PyValue::Dict(Arc::new(lock_dict)))
+        }),
+        // Event - create an event
+        PyBuiltinFunction::new("Event", |_args| {
+            let event_dict = PyDict::new();
+            event_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Event")));
+            event_dict.setitem(PyKey::Str(Arc::from("_flag")), PyValue::Bool(false));
+            Ok(PyValue::Dict(Arc::new(event_dict)))
+        }),
+        // Condition - create a condition variable
+        PyBuiltinFunction::new("Condition", |args| {
+            let lock = match args.first() {
+                Some(PyValue::Dict(d)) => PyValue::Dict(Arc::clone(d)),
+                _ => {
+                    let lock_dict = PyDict::new();
+                    lock_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("RLock")));
+                    lock_dict.setitem(PyKey::Str(Arc::from("_locked")), PyValue::Bool(false));
+                    lock_dict.setitem(PyKey::Str(Arc::from("_count")), PyValue::Int(0));
+                    PyValue::Dict(Arc::new(lock_dict))
+                }
+            };
+            let cond_dict = PyDict::new();
+            cond_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Condition")));
+            cond_dict.setitem(PyKey::Str(Arc::from("_lock")), lock);
+            cond_dict.setitem(PyKey::Str(Arc::from("_waiters")), PyValue::List(Arc::new(PyList::new())));
+            Ok(PyValue::Dict(Arc::new(cond_dict)))
+        }),
+        // Semaphore - create a semaphore
+        PyBuiltinFunction::new("Semaphore", |args| {
+            let value = match args.first() {
+                Some(PyValue::Int(n)) if *n >= 0 => *n,
+                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("semaphore initial value must be >= 0")),
+                None => 1,
+                Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
+            };
+            let sem_dict = PyDict::new();
+            sem_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Semaphore")));
+            sem_dict.setitem(PyKey::Str(Arc::from("_value")), PyValue::Int(value));
+            Ok(PyValue::Dict(Arc::new(sem_dict)))
+        }),
+        // BoundedSemaphore - create a bounded semaphore
+        PyBuiltinFunction::new("BoundedSemaphore", |args| {
+            let value = match args.first() {
+                Some(PyValue::Int(n)) if *n >= 0 => *n,
+                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("semaphore initial value must be >= 0")),
+                None => 1,
+                Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
+            };
+            let sem_dict = PyDict::new();
+            sem_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("BoundedSemaphore")));
+            sem_dict.setitem(PyKey::Str(Arc::from("_value")), PyValue::Int(value));
+            sem_dict.setitem(PyKey::Str(Arc::from("_initial_value")), PyValue::Int(value));
+            Ok(PyValue::Dict(Arc::new(sem_dict)))
+        }),
+        // Barrier - create a barrier
+        PyBuiltinFunction::new("Barrier", |args| {
+            let parties = match args.first() {
+                Some(PyValue::Int(n)) if *n > 0 => *n,
+                Some(PyValue::Int(_)) => return Err(RuntimeError::value_error("number of parties must be > 0")),
+                _ => return Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let barrier_dict = PyDict::new();
+            barrier_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Barrier")));
+            barrier_dict.setitem(PyKey::Str(Arc::from("_parties")), PyValue::Int(parties));
+            barrier_dict.setitem(PyKey::Str(Arc::from("_count")), PyValue::Int(0));
+            barrier_dict.setitem(PyKey::Str(Arc::from("_broken")), PyValue::Bool(false));
+            Ok(PyValue::Dict(Arc::new(barrier_dict)))
+        }),
+        // Timer - create a timer thread
+        PyBuiltinFunction::new("Timer", |args| {
+            let interval = match args.first() {
+                Some(PyValue::Int(n)) => *n as f64,
+                Some(PyValue::Float(f)) => *f,
+                _ => return Err(RuntimeError::type_error("number", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let function = args.get(1).cloned().unwrap_or(PyValue::None);
+            let timer_dict = PyDict::new();
+            timer_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Timer")));
+            timer_dict.setitem(PyKey::Str(Arc::from("_interval")), PyValue::Float(interval));
+            timer_dict.setitem(PyKey::Str(Arc::from("_function")), function);
+            timer_dict.setitem(PyKey::Str(Arc::from("_started")), PyValue::Bool(false));
+            timer_dict.setitem(PyKey::Str(Arc::from("_cancelled")), PyValue::Bool(false));
+            Ok(PyValue::Dict(Arc::new(timer_dict)))
+        }),
+        // current_thread - get the current thread
+        PyBuiltinFunction::new("current_thread", |_args| {
+            let thread_dict = PyDict::new();
+            thread_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Thread")));
+            thread_dict.setitem(PyKey::Str(Arc::from("_name")), PyValue::Str(Arc::from("MainThread")));
+            thread_dict.setitem(PyKey::Str(Arc::from("_started")), PyValue::Bool(true));
+            thread_dict.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(true));
+            thread_dict.setitem(PyKey::Str(Arc::from("_daemon")), PyValue::Bool(false));
+            thread_dict.setitem(PyKey::Str(Arc::from("_ident")), PyValue::Int(std::process::id() as i64));
+            Ok(PyValue::Dict(Arc::new(thread_dict)))
+        }),
+        // main_thread - get the main thread
+        PyBuiltinFunction::new("main_thread", |_args| {
+            let thread_dict = PyDict::new();
+            thread_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Thread")));
+            thread_dict.setitem(PyKey::Str(Arc::from("_name")), PyValue::Str(Arc::from("MainThread")));
+            thread_dict.setitem(PyKey::Str(Arc::from("_started")), PyValue::Bool(true));
+            thread_dict.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(true));
+            thread_dict.setitem(PyKey::Str(Arc::from("_daemon")), PyValue::Bool(false));
+            Ok(PyValue::Dict(Arc::new(thread_dict)))
+        }),
+        // active_count - get number of active threads
+        PyBuiltinFunction::new("active_count", |_args| {
+            Ok(PyValue::Int(1)) // Main thread
+        }),
+        // enumerate - list all active threads
+        PyBuiltinFunction::new("enumerate", |_args| {
+            let main_thread = PyDict::new();
+            main_thread.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Thread")));
+            main_thread.setitem(PyKey::Str(Arc::from("_name")), PyValue::Str(Arc::from("MainThread")));
+            main_thread.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(true));
+            Ok(PyValue::List(Arc::new(PyList::from_values(vec![PyValue::Dict(Arc::new(main_thread))]))))
+        }),
+        // get_ident - get current thread identifier
+        PyBuiltinFunction::new("get_ident", |_args| {
+            Ok(PyValue::Int(std::process::id() as i64))
+        }),
+        // get_native_id - get native thread ID
+        PyBuiltinFunction::new("get_native_id", |_args| {
+            Ok(PyValue::Int(std::process::id() as i64))
+        }),
+        // stack_size - get/set thread stack size
+        PyBuiltinFunction::new("stack_size", |args| {
+            match args.first() {
+                Some(PyValue::Int(size)) if *size >= 0 => Ok(PyValue::Int(0)),
+                Some(PyValue::Int(_)) => Err(RuntimeError::value_error("size must be >= 0")),
+                None => Ok(PyValue::Int(0)),
+                Some(v) => Err(RuntimeError::type_error("int", v.type_name())),
+            }
+        }),
+        // settrace - set trace function for all threads
+        PyBuiltinFunction::new("settrace", |_args| {
+            Ok(PyValue::None)
+        }),
+        // setprofile - set profile function for all threads
+        PyBuiltinFunction::new("setprofile", |_args| {
+            Ok(PyValue::None)
+        }),
+    ]
+}
+
+/// Create threading object method builtins
+pub fn threading_object_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Thread.start
+        PyBuiltinFunction::new("Thread_start", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_started")), PyValue::Bool(true));
+                    d.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Thread", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Thread.join
+        PyBuiltinFunction::new("Thread_join", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_alive")), PyValue::Bool(false));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Thread", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Thread.is_alive
+        PyBuiltinFunction::new("Thread_is_alive", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_alive")), PyValue::Bool(false))),
+                _ => Err(RuntimeError::type_error("Thread", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Lock.acquire
+        PyBuiltinFunction::new("Lock_acquire", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_locked")), PyValue::Bool(true));
+                    Ok(PyValue::Bool(true))
+                }
+                _ => Err(RuntimeError::type_error("Lock", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Lock.release
+        PyBuiltinFunction::new("Lock_release", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_locked")), PyValue::Bool(false));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Lock", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Lock.locked
+        PyBuiltinFunction::new("Lock_locked", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_locked")), PyValue::Bool(false))),
+                _ => Err(RuntimeError::type_error("Lock", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Event.set
+        PyBuiltinFunction::new("Event_set", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_flag")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Event", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Event.clear
+        PyBuiltinFunction::new("Event_clear", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_flag")), PyValue::Bool(false));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Event", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Event.is_set
+        PyBuiltinFunction::new("Event_is_set", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_flag")), PyValue::Bool(false))),
+                _ => Err(RuntimeError::type_error("Event", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Event.wait
+        PyBuiltinFunction::new("Event_wait", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_flag")), PyValue::Bool(false))),
+                _ => Err(RuntimeError::type_error("Event", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Semaphore.acquire
+        PyBuiltinFunction::new("Semaphore_acquire", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let PyValue::Int(v) = d.get(&PyKey::Str(Arc::from("_value")), PyValue::Int(0)) {
+                        if v > 0 {
+                            d.setitem(PyKey::Str(Arc::from("_value")), PyValue::Int(v - 1));
+                            Ok(PyValue::Bool(true))
+                        } else {
+                            Ok(PyValue::Bool(false))
+                        }
+                    } else {
+                        Ok(PyValue::Bool(false))
+                    }
+                }
+                _ => Err(RuntimeError::type_error("Semaphore", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Semaphore.release
+        PyBuiltinFunction::new("Semaphore_release", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let PyValue::Int(v) = d.get(&PyKey::Str(Arc::from("_value")), PyValue::Int(0)) {
+                        d.setitem(PyKey::Str(Arc::from("_value")), PyValue::Int(v + 1));
+                    }
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Semaphore", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+    ]
+}
+
+// ===== subprocess module (Task 12.3) =====
+
+/// Get the subprocess module as a dict
+pub fn subprocess_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("subprocess")));
+    // Constants
+    dict.setitem(PyKey::Str(Arc::from("PIPE")), PyValue::Int(-1));
+    dict.setitem(PyKey::Str(Arc::from("STDOUT")), PyValue::Int(-2));
+    dict.setitem(PyKey::Str(Arc::from("DEVNULL")), PyValue::Int(-3));
+    Arc::new(dict)
+}
+
+/// Create subprocess module builtins
+pub fn subprocess_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Popen - create a subprocess
+        PyBuiltinFunction::new("Popen", |args| {
+            let cmd_args: Vec<String> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Str(s) = v { Some(s.to_string()) } else { None }
+                }).collect(),
+                Some(PyValue::Str(s)) => vec![s.to_string()],
+                _ => return Err(RuntimeError::type_error("list or str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let popen_dict = PyDict::new();
+            popen_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Popen")));
+            popen_dict.setitem(PyKey::Str(Arc::from("args")), PyValue::List(Arc::new(PyList::from_values(
+                cmd_args.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+            ))));
+            popen_dict.setitem(PyKey::Str(Arc::from("returncode")), PyValue::None);
+            popen_dict.setitem(PyKey::Str(Arc::from("pid")), PyValue::Int(0));
+            popen_dict.setitem(PyKey::Str(Arc::from("stdin")), PyValue::None);
+            popen_dict.setitem(PyKey::Str(Arc::from("stdout")), PyValue::None);
+            popen_dict.setitem(PyKey::Str(Arc::from("stderr")), PyValue::None);
+            Ok(PyValue::Dict(Arc::new(popen_dict)))
+        }),
+        // run - run a command and wait for completion
+        PyBuiltinFunction::new("run", |args| {
+            let cmd_args: Vec<String> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Str(s) = v { Some(s.to_string()) } else { None }
+                }).collect(),
+                Some(PyValue::Str(s)) => vec![s.to_string()],
+                _ => return Err(RuntimeError::type_error("list or str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            if cmd_args.is_empty() {
+                return Err(RuntimeError::value_error("empty command"));
+            }
+            
+            // Execute the command
+            let output = std::process::Command::new(&cmd_args[0])
+                .args(&cmd_args[1..])
+                .output();
+            
+            match output {
+                Ok(out) => {
+                    let result_dict = PyDict::new();
+                    result_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("CompletedProcess")));
+                    result_dict.setitem(PyKey::Str(Arc::from("args")), PyValue::List(Arc::new(PyList::from_values(
+                        cmd_args.iter().map(|s| PyValue::Str(Arc::from(s.clone()))).collect()
+                    ))));
+                    result_dict.setitem(PyKey::Str(Arc::from("returncode")), PyValue::Int(out.status.code().unwrap_or(-1) as i64));
+                    result_dict.setitem(PyKey::Str(Arc::from("stdout")), PyValue::Str(Arc::from(String::from_utf8_lossy(&out.stdout).to_string())));
+                    result_dict.setitem(PyKey::Str(Arc::from("stderr")), PyValue::Str(Arc::from(String::from_utf8_lossy(&out.stderr).to_string())));
+                    Ok(PyValue::Dict(Arc::new(result_dict)))
+                }
+                Err(e) => Err(RuntimeError::OsError { message: format!("Failed to execute command: {}", e) }),
+            }
+        }),
+        // call - run a command and return the return code
+        PyBuiltinFunction::new("call", |args| {
+            let cmd_args: Vec<String> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Str(s) = v { Some(s.to_string()) } else { None }
+                }).collect(),
+                Some(PyValue::Str(s)) => vec![s.to_string()],
+                _ => return Err(RuntimeError::type_error("list or str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            if cmd_args.is_empty() {
+                return Err(RuntimeError::value_error("empty command"));
+            }
+            
+            let status = std::process::Command::new(&cmd_args[0])
+                .args(&cmd_args[1..])
+                .status();
+            
+            match status {
+                Ok(s) => Ok(PyValue::Int(s.code().unwrap_or(-1) as i64)),
+                Err(e) => Err(RuntimeError::OsError { message: format!("Failed to execute command: {}", e) }),
+            }
+        }),
+        // check_call - run a command and raise on non-zero return
+        PyBuiltinFunction::new("check_call", |args| {
+            let cmd_args: Vec<String> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Str(s) = v { Some(s.to_string()) } else { None }
+                }).collect(),
+                Some(PyValue::Str(s)) => vec![s.to_string()],
+                _ => return Err(RuntimeError::type_error("list or str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            if cmd_args.is_empty() {
+                return Err(RuntimeError::value_error("empty command"));
+            }
+            
+            let status = std::process::Command::new(&cmd_args[0])
+                .args(&cmd_args[1..])
+                .status();
+            
+            match status {
+                Ok(s) => {
+                    let code = s.code().unwrap_or(-1);
+                    if code != 0 {
+                        Err(RuntimeError::internal_error(format!("Command returned non-zero exit status {}", code)))
+                    } else {
+                        Ok(PyValue::Int(0))
+                    }
+                }
+                Err(e) => Err(RuntimeError::OsError { message: format!("Failed to execute command: {}", e) }),
+            }
+        }),
+        // check_output - run a command and return its output
+        PyBuiltinFunction::new("check_output", |args| {
+            let cmd_args: Vec<String> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Str(s) = v { Some(s.to_string()) } else { None }
+                }).collect(),
+                Some(PyValue::Str(s)) => vec![s.to_string()],
+                _ => return Err(RuntimeError::type_error("list or str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            if cmd_args.is_empty() {
+                return Err(RuntimeError::value_error("empty command"));
+            }
+            
+            let output = std::process::Command::new(&cmd_args[0])
+                .args(&cmd_args[1..])
+                .output();
+            
+            match output {
+                Ok(out) => {
+                    if !out.status.success() {
+                        Err(RuntimeError::internal_error(format!("Command returned non-zero exit status {}", out.status.code().unwrap_or(-1))))
+                    } else {
+                        Ok(PyValue::Str(Arc::from(String::from_utf8_lossy(&out.stdout).to_string())))
+                    }
+                }
+                Err(e) => Err(RuntimeError::OsError { message: format!("Failed to execute command: {}", e) }),
+            }
+        }),
+        // getoutput - run a command through the shell and return output
+        PyBuiltinFunction::new("getoutput", |args| {
+            let cmd = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            
+            let shell = if cfg!(target_os = "windows") { "cmd" } else { "sh" };
+            let shell_arg = if cfg!(target_os = "windows") { "/C" } else { "-c" };
+            
+            let output = std::process::Command::new(shell)
+                .args([shell_arg, &cmd])
+                .output();
+            
+            match output {
+                Ok(out) => Ok(PyValue::Str(Arc::from(String::from_utf8_lossy(&out.stdout).to_string()))),
+                Err(e) => Err(RuntimeError::OsError { message: format!("Failed to execute command: {}", e) }),
+            }
+        }),
+    ]
+}
+
+/// Create subprocess Popen method builtins
+pub fn subprocess_popen_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Popen.poll
+        PyBuiltinFunction::new("Popen_poll", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("returncode")), PyValue::None)),
+                _ => Err(RuntimeError::type_error("Popen", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Popen.wait
+        PyBuiltinFunction::new("Popen_wait", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("returncode")), PyValue::Int(0));
+                    Ok(PyValue::Int(0))
+                }
+                _ => Err(RuntimeError::type_error("Popen", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Popen.communicate
+        PyBuiltinFunction::new("Popen_communicate", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("returncode")), PyValue::Int(0));
+                    Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                        PyValue::Str(Arc::from("")),
+                        PyValue::Str(Arc::from("")),
+                    ]))))
+                }
+                _ => Err(RuntimeError::type_error("Popen", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Popen.terminate
+        PyBuiltinFunction::new("Popen_terminate", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("Popen", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Popen.kill
+        PyBuiltinFunction::new("Popen_kill", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("Popen", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+    ]
+}
+
+// ===== socket module (Task 12.4) =====
+
+/// Get the socket module as a dict
+pub fn socket_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("socket")));
+    // Address families
+    dict.setitem(PyKey::Str(Arc::from("AF_INET")), PyValue::Int(2));
+    dict.setitem(PyKey::Str(Arc::from("AF_INET6")), PyValue::Int(10));
+    dict.setitem(PyKey::Str(Arc::from("AF_UNIX")), PyValue::Int(1));
+    // Socket types
+    dict.setitem(PyKey::Str(Arc::from("SOCK_STREAM")), PyValue::Int(1));
+    dict.setitem(PyKey::Str(Arc::from("SOCK_DGRAM")), PyValue::Int(2));
+    dict.setitem(PyKey::Str(Arc::from("SOCK_RAW")), PyValue::Int(3));
+    // IP protocols
+    dict.setitem(PyKey::Str(Arc::from("IPPROTO_TCP")), PyValue::Int(6));
+    dict.setitem(PyKey::Str(Arc::from("IPPROTO_UDP")), PyValue::Int(17));
+    // Socket options
+    dict.setitem(PyKey::Str(Arc::from("SOL_SOCKET")), PyValue::Int(1));
+    dict.setitem(PyKey::Str(Arc::from("SO_REUSEADDR")), PyValue::Int(2));
+    dict.setitem(PyKey::Str(Arc::from("SO_KEEPALIVE")), PyValue::Int(9));
+    dict.setitem(PyKey::Str(Arc::from("SO_BROADCAST")), PyValue::Int(6));
+    // Shutdown modes
+    dict.setitem(PyKey::Str(Arc::from("SHUT_RD")), PyValue::Int(0));
+    dict.setitem(PyKey::Str(Arc::from("SHUT_WR")), PyValue::Int(1));
+    dict.setitem(PyKey::Str(Arc::from("SHUT_RDWR")), PyValue::Int(2));
+    Arc::new(dict)
+}
+
+/// Create socket module builtins
+pub fn socket_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // socket - create a socket
+        PyBuiltinFunction::new("socket", |args| {
+            let family = match args.first() {
+                Some(PyValue::Int(n)) => *n,
+                None => 2, // AF_INET
+                Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
+            };
+            let sock_type = match args.get(1) {
+                Some(PyValue::Int(n)) => *n,
+                None => 1, // SOCK_STREAM
+                Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
+            };
+            let proto = match args.get(2) {
+                Some(PyValue::Int(n)) => *n,
+                None => 0,
+                Some(v) => return Err(RuntimeError::type_error("int", v.type_name())),
+            };
+            
+            let sock_dict = PyDict::new();
+            sock_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("socket")));
+            sock_dict.setitem(PyKey::Str(Arc::from("family")), PyValue::Int(family));
+            sock_dict.setitem(PyKey::Str(Arc::from("type")), PyValue::Int(sock_type));
+            sock_dict.setitem(PyKey::Str(Arc::from("proto")), PyValue::Int(proto));
+            sock_dict.setitem(PyKey::Str(Arc::from("_fd")), PyValue::Int(-1));
+            sock_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
+            sock_dict.setitem(PyKey::Str(Arc::from("_timeout")), PyValue::None);
+            Ok(PyValue::Dict(Arc::new(sock_dict)))
+        }),
+        // gethostname - get the hostname
+        PyBuiltinFunction::new("gethostname", |_args| {
+            match hostname::get() {
+                Ok(name) => Ok(PyValue::Str(Arc::from(name.to_string_lossy().to_string()))),
+                Err(_) => Ok(PyValue::Str(Arc::from("localhost"))),
+            }
+        }),
+        // gethostbyname - resolve hostname to IP
+        PyBuiltinFunction::new("gethostbyname", |args| {
+            let hostname = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            // Simplified: just return localhost for now
+            if hostname == "localhost" || hostname == "127.0.0.1" {
+                Ok(PyValue::Str(Arc::from("127.0.0.1")))
+            } else {
+                Ok(PyValue::Str(Arc::from(hostname)))
+            }
+        }),
+        // getaddrinfo - resolve address info
+        PyBuiltinFunction::new("getaddrinfo", |args| {
+            let host = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                Some(PyValue::None) => "".to_string(),
+                _ => return Err(RuntimeError::type_error("str or None", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let port = match args.get(1) {
+                Some(PyValue::Int(n)) => *n,
+                Some(PyValue::Str(s)) => s.parse().unwrap_or(0),
+                Some(PyValue::None) => 0,
+                _ => return Err(RuntimeError::type_error("int, str, or None", "other")),
+            };
+            
+            // Return a simplified result
+            let result = PyList::from_values(vec![
+                PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                    PyValue::Int(2),  // AF_INET
+                    PyValue::Int(1),  // SOCK_STREAM
+                    PyValue::Int(6),  // IPPROTO_TCP
+                    PyValue::Str(Arc::from("")),
+                    PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                        PyValue::Str(Arc::from(if host.is_empty() { "0.0.0.0" } else { &host })),
+                        PyValue::Int(port),
+                    ]))),
+                ]))),
+            ]);
+            Ok(PyValue::List(Arc::new(result)))
+        }),
+        // inet_aton - convert IP string to packed binary
+        PyBuiltinFunction::new("inet_aton", |args| {
+            let ip = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let parts: Vec<u8> = ip.split('.').filter_map(|p| p.parse().ok()).collect();
+            if parts.len() != 4 {
+                return Err(RuntimeError::value_error("illegal IP address string"));
+            }
+            Ok(PyValue::List(Arc::new(PyList::from_values(parts.into_iter().map(|b| PyValue::Int(b as i64)).collect()))))
+        }),
+        // inet_ntoa - convert packed binary to IP string
+        PyBuiltinFunction::new("inet_ntoa", |args| {
+            let bytes: Vec<u8> = match args.first() {
+                Some(PyValue::List(l)) => l.to_vec().into_iter().filter_map(|v| {
+                    if let PyValue::Int(n) = v { Some(n as u8) } else { None }
+                }).collect(),
+                _ => return Err(RuntimeError::type_error("bytes", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            if bytes.len() != 4 {
+                return Err(RuntimeError::value_error("packed IP wrong length"));
+            }
+            Ok(PyValue::Str(Arc::from(format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3]))))
+        }),
+        // htons - convert host to network byte order (short)
+        PyBuiltinFunction::new("htons", |args| {
+            match args.first() {
+                Some(PyValue::Int(n)) => Ok(PyValue::Int((*n as u16).to_be() as i64)),
+                _ => Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // htonl - convert host to network byte order (long)
+        PyBuiltinFunction::new("htonl", |args| {
+            match args.first() {
+                Some(PyValue::Int(n)) => Ok(PyValue::Int((*n as u32).to_be() as i64)),
+                _ => Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // ntohs - convert network to host byte order (short)
+        PyBuiltinFunction::new("ntohs", |args| {
+            match args.first() {
+                Some(PyValue::Int(n)) => Ok(PyValue::Int(u16::from_be(*n as u16) as i64)),
+                _ => Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // ntohl - convert network to host byte order (long)
+        PyBuiltinFunction::new("ntohl", |args| {
+            match args.first() {
+                Some(PyValue::Int(n)) => Ok(PyValue::Int(u32::from_be(*n as u32) as i64)),
+                _ => Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // setdefaulttimeout - set default socket timeout
+        PyBuiltinFunction::new("setdefaulttimeout", |_args| {
+            Ok(PyValue::None)
+        }),
+        // getdefaulttimeout - get default socket timeout
+        PyBuiltinFunction::new("getdefaulttimeout", |_args| {
+            Ok(PyValue::None)
+        }),
+        // create_connection - convenience function to create a connected socket
+        PyBuiltinFunction::new("create_connection", |args| {
+            let address = match args.first() {
+                Some(PyValue::Tuple(t)) => t.to_vec(),
+                _ => return Err(RuntimeError::type_error("tuple", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            if address.len() < 2 {
+                return Err(RuntimeError::value_error("address tuple must have host and port"));
+            }
+            
+            let sock_dict = PyDict::new();
+            sock_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("socket")));
+            sock_dict.setitem(PyKey::Str(Arc::from("family")), PyValue::Int(2));
+            sock_dict.setitem(PyKey::Str(Arc::from("type")), PyValue::Int(1));
+            sock_dict.setitem(PyKey::Str(Arc::from("proto")), PyValue::Int(0));
+            sock_dict.setitem(PyKey::Str(Arc::from("_fd")), PyValue::Int(-1));
+            sock_dict.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(false));
+            sock_dict.setitem(PyKey::Str(Arc::from("_connected")), PyValue::Bool(true));
+            sock_dict.setitem(PyKey::Str(Arc::from("_address")), PyValue::Tuple(Arc::new(PyTuple::from_values(address))));
+            Ok(PyValue::Dict(Arc::new(sock_dict)))
+        }),
+    ]
+}
+
+/// Create socket object method builtins
+pub fn socket_object_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // socket.bind
+        PyBuiltinFunction::new("socket_bind", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let Some(PyValue::Tuple(addr)) = args.get(1) {
+                        d.setitem(PyKey::Str(Arc::from("_bound")), PyValue::Bool(true));
+                        d.setitem(PyKey::Str(Arc::from("_address")), PyValue::Tuple(Arc::clone(addr)));
+                    }
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.listen
+        PyBuiltinFunction::new("socket_listen", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_listening")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.accept
+        PyBuiltinFunction::new("socket_accept", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => {
+                    let client_sock = PyDict::new();
+                    client_sock.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("socket")));
+                    client_sock.setitem(PyKey::Str(Arc::from("family")), PyValue::Int(2));
+                    client_sock.setitem(PyKey::Str(Arc::from("type")), PyValue::Int(1));
+                    client_sock.setitem(PyKey::Str(Arc::from("_connected")), PyValue::Bool(true));
+                    let addr = PyTuple::from_values(vec![PyValue::Str(Arc::from("127.0.0.1")), PyValue::Int(0)]);
+                    Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                        PyValue::Dict(Arc::new(client_sock)),
+                        PyValue::Tuple(Arc::new(addr)),
+                    ]))))
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.connect
+        PyBuiltinFunction::new("socket_connect", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let Some(PyValue::Tuple(addr)) = args.get(1) {
+                        d.setitem(PyKey::Str(Arc::from("_connected")), PyValue::Bool(true));
+                        d.setitem(PyKey::Str(Arc::from("_address")), PyValue::Tuple(Arc::clone(addr)));
+                    }
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.send
+        PyBuiltinFunction::new("socket_send", |args| {
+            let data = match args.get(1) {
+                Some(PyValue::Str(s)) => s.len(),
+                Some(PyValue::List(l)) => l.len(),
+                _ => 0,
+            };
+            Ok(PyValue::Int(data as i64))
+        }),
+        // socket.sendall
+        PyBuiltinFunction::new("socket_sendall", |_args| {
+            Ok(PyValue::None)
+        }),
+        // socket.recv
+        PyBuiltinFunction::new("socket_recv", |args| {
+            let bufsize = match args.get(1) {
+                Some(PyValue::Int(n)) => *n as usize,
+                _ => 1024,
+            };
+            // Return empty bytes (simplified)
+            Ok(PyValue::List(Arc::new(PyList::from_values(vec![PyValue::Int(0); bufsize.min(0)]))))
+        }),
+        // socket.recvfrom
+        PyBuiltinFunction::new("socket_recvfrom", |args| {
+            let bufsize = match args.get(1) {
+                Some(PyValue::Int(n)) => *n as usize,
+                _ => 1024,
+            };
+            let data = PyList::from_values(vec![PyValue::Int(0); bufsize.min(0)]);
+            let addr = PyTuple::from_values(vec![PyValue::Str(Arc::from("127.0.0.1")), PyValue::Int(0)]);
+            Ok(PyValue::Tuple(Arc::new(PyTuple::from_values(vec![
+                PyValue::List(Arc::new(data)),
+                PyValue::Tuple(Arc::new(addr)),
+            ]))))
+        }),
+        // socket.sendto
+        PyBuiltinFunction::new("socket_sendto", |args| {
+            let data = match args.get(1) {
+                Some(PyValue::Str(s)) => s.len(),
+                Some(PyValue::List(l)) => l.len(),
+                _ => 0,
+            };
+            Ok(PyValue::Int(data as i64))
+        }),
+        // socket.close
+        PyBuiltinFunction::new("socket_close", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    d.setitem(PyKey::Str(Arc::from("_closed")), PyValue::Bool(true));
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.shutdown
+        PyBuiltinFunction::new("socket_shutdown", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.setsockopt
+        PyBuiltinFunction::new("socket_setsockopt", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.getsockopt
+        PyBuiltinFunction::new("socket_getsockopt", |_args| {
+            Ok(PyValue::Int(0))
+        }),
+        // socket.settimeout
+        PyBuiltinFunction::new("socket_settimeout", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    let timeout = args.get(1).cloned().unwrap_or(PyValue::None);
+                    d.setitem(PyKey::Str(Arc::from("_timeout")), timeout);
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.gettimeout
+        PyBuiltinFunction::new("socket_gettimeout", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_timeout")), PyValue::None)),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.fileno
+        PyBuiltinFunction::new("socket_fileno", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_fd")), PyValue::Int(-1))),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.getpeername
+        PyBuiltinFunction::new("socket_getpeername", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_address")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![PyValue::Str(Arc::from("")), PyValue::Int(0)]))))),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // socket.getsockname
+        PyBuiltinFunction::new("socket_getsockname", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("_address")), PyValue::Tuple(Arc::new(PyTuple::from_values(vec![PyValue::Str(Arc::from("0.0.0.0")), PyValue::Int(0)]))))),
+                _ => Err(RuntimeError::type_error("socket", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+    ]
+}
+
+// ===== logging module (Task 12.5) =====
+
+/// Get the logging module as a dict
+pub fn logging_module() -> Arc<PyDict> {
+    let dict = PyDict::new();
+    dict.setitem(PyKey::Str(Arc::from("__name__")), PyValue::Str(Arc::from("logging")));
+    // Log levels
+    dict.setitem(PyKey::Str(Arc::from("CRITICAL")), PyValue::Int(50));
+    dict.setitem(PyKey::Str(Arc::from("FATAL")), PyValue::Int(50));
+    dict.setitem(PyKey::Str(Arc::from("ERROR")), PyValue::Int(40));
+    dict.setitem(PyKey::Str(Arc::from("WARNING")), PyValue::Int(30));
+    dict.setitem(PyKey::Str(Arc::from("WARN")), PyValue::Int(30));
+    dict.setitem(PyKey::Str(Arc::from("INFO")), PyValue::Int(20));
+    dict.setitem(PyKey::Str(Arc::from("DEBUG")), PyValue::Int(10));
+    dict.setitem(PyKey::Str(Arc::from("NOTSET")), PyValue::Int(0));
+    Arc::new(dict)
+}
+
+/// Create logging module builtins
+pub fn logging_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // getLogger - get a logger by name
+        PyBuiltinFunction::new("getLogger", |args| {
+            let name = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                Some(PyValue::None) | None => "root".to_string(),
+                Some(v) => return Err(RuntimeError::type_error("str or None", v.type_name())),
+            };
+            Ok(create_logger(&name))
+        }),
+        // basicConfig - configure the root logger
+        PyBuiltinFunction::new("basicConfig", |_args| {
+            Ok(PyValue::None)
+        }),
+        // debug - log at DEBUG level
+        PyBuiltinFunction::new("debug", |args| {
+            log_message(10, args)
+        }),
+        // info - log at INFO level
+        PyBuiltinFunction::new("info", |args| {
+            log_message(20, args)
+        }),
+        // warning - log at WARNING level
+        PyBuiltinFunction::new("warning", |args| {
+            log_message(30, args)
+        }),
+        // error - log at ERROR level
+        PyBuiltinFunction::new("error", |args| {
+            log_message(40, args)
+        }),
+        // critical - log at CRITICAL level
+        PyBuiltinFunction::new("critical", |args| {
+            log_message(50, args)
+        }),
+        // exception - log at ERROR level with exception info
+        PyBuiltinFunction::new("exception", |args| {
+            log_message(40, args)
+        }),
+        // log - log at specified level
+        PyBuiltinFunction::new("log", |args| {
+            let level = match args.first() {
+                Some(PyValue::Int(n)) => *n,
+                _ => return Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            log_message(level, &args[1..])
+        }),
+        // setLevel - set the root logger level
+        PyBuiltinFunction::new("setLevel", |_args| {
+            Ok(PyValue::None)
+        }),
+        // disable - disable logging at or below a level
+        PyBuiltinFunction::new("disable", |_args| {
+            Ok(PyValue::None)
+        }),
+        // addLevelName - add a custom level name
+        PyBuiltinFunction::new("addLevelName", |_args| {
+            Ok(PyValue::None)
+        }),
+        // getLevelName - get the name for a level
+        PyBuiltinFunction::new("getLevelName", |args| {
+            let level = match args.first() {
+                Some(PyValue::Int(n)) => *n,
+                _ => return Err(RuntimeError::type_error("int", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let name = match level {
+                50 => "CRITICAL",
+                40 => "ERROR",
+                30 => "WARNING",
+                20 => "INFO",
+                10 => "DEBUG",
+                0 => "NOTSET",
+                _ => "Level",
+            };
+            Ok(PyValue::Str(Arc::from(name)))
+        }),
+        // Logger - create a logger class
+        PyBuiltinFunction::new("Logger", |args| {
+            let name = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            Ok(create_logger(&name))
+        }),
+        // Handler - create a handler class
+        PyBuiltinFunction::new("Handler", |_args| {
+            Ok(create_handler())
+        }),
+        // StreamHandler - create a stream handler
+        PyBuiltinFunction::new("StreamHandler", |_args| {
+            let handler = create_handler();
+            if let PyValue::Dict(d) = &handler {
+                d.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("StreamHandler")));
+            }
+            Ok(handler)
+        }),
+        // FileHandler - create a file handler
+        PyBuiltinFunction::new("FileHandler", |args| {
+            let filename = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                _ => return Err(RuntimeError::type_error("str", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            };
+            let handler = create_handler();
+            if let PyValue::Dict(d) = &handler {
+                d.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("FileHandler")));
+                d.setitem(PyKey::Str(Arc::from("_filename")), PyValue::Str(Arc::from(filename)));
+            }
+            Ok(handler)
+        }),
+        // Formatter - create a formatter
+        PyBuiltinFunction::new("Formatter", |args| {
+            let fmt = match args.first() {
+                Some(PyValue::Str(s)) => s.to_string(),
+                None => "%(message)s".to_string(),
+                Some(v) => return Err(RuntimeError::type_error("str", v.type_name())),
+            };
+            let datefmt = match args.get(1) {
+                Some(PyValue::Str(s)) => Some(s.to_string()),
+                _ => None,
+            };
+            let formatter_dict = PyDict::new();
+            formatter_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Formatter")));
+            formatter_dict.setitem(PyKey::Str(Arc::from("_fmt")), PyValue::Str(Arc::from(fmt)));
+            formatter_dict.setitem(PyKey::Str(Arc::from("_datefmt")), match datefmt {
+                Some(s) => PyValue::Str(Arc::from(s)),
+                None => PyValue::None,
+            });
+            Ok(PyValue::Dict(Arc::new(formatter_dict)))
+        }),
+        // NullHandler - create a null handler
+        PyBuiltinFunction::new("NullHandler", |_args| {
+            let handler = create_handler();
+            if let PyValue::Dict(d) = &handler {
+                d.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("NullHandler")));
+            }
+            Ok(handler)
+        }),
+        // shutdown - shutdown the logging system
+        PyBuiltinFunction::new("shutdown", |_args| {
+            Ok(PyValue::None)
+        }),
+    ]
+}
+
+/// Create a logger object
+fn create_logger(name: &str) -> PyValue {
+    let logger_dict = PyDict::new();
+    logger_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Logger")));
+    logger_dict.setitem(PyKey::Str(Arc::from("name")), PyValue::Str(Arc::from(name)));
+    logger_dict.setitem(PyKey::Str(Arc::from("level")), PyValue::Int(0));
+    logger_dict.setitem(PyKey::Str(Arc::from("handlers")), PyValue::List(Arc::new(PyList::new())));
+    logger_dict.setitem(PyKey::Str(Arc::from("disabled")), PyValue::Bool(false));
+    logger_dict.setitem(PyKey::Str(Arc::from("propagate")), PyValue::Bool(true));
+    PyValue::Dict(Arc::new(logger_dict))
+}
+
+/// Create a handler object
+fn create_handler() -> PyValue {
+    let handler_dict = PyDict::new();
+    handler_dict.setitem(PyKey::Str(Arc::from("__class__")), PyValue::Str(Arc::from("Handler")));
+    handler_dict.setitem(PyKey::Str(Arc::from("level")), PyValue::Int(0));
+    handler_dict.setitem(PyKey::Str(Arc::from("formatter")), PyValue::None);
+    handler_dict.setitem(PyKey::Str(Arc::from("filters")), PyValue::List(Arc::new(PyList::new())));
+    PyValue::Dict(Arc::new(handler_dict))
+}
+
+/// Log a message at the specified level
+fn log_message(level: i64, args: &[PyValue]) -> RuntimeResult<PyValue> {
+    let msg = match args.first() {
+        Some(PyValue::Str(s)) => s.to_string(),
+        Some(v) => format!("{:?}", v),
+        None => "".to_string(),
+    };
+    
+    let level_name = match level {
+        50 => "CRITICAL",
+        40 => "ERROR",
+        30 => "WARNING",
+        20 => "INFO",
+        10 => "DEBUG",
+        _ => "LOG",
+    };
+    
+    // Print to stderr for now
+    eprintln!("{}: {}", level_name, msg);
+    Ok(PyValue::None)
+}
+
+/// Create logging object method builtins
+pub fn logging_object_builtins() -> Vec<PyBuiltinFunction> {
+    vec![
+        // Logger.debug
+        PyBuiltinFunction::new("Logger_debug", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(10, &args[1..])
+        }),
+        // Logger.info
+        PyBuiltinFunction::new("Logger_info", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(20, &args[1..])
+        }),
+        // Logger.warning
+        PyBuiltinFunction::new("Logger_warning", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(30, &args[1..])
+        }),
+        // Logger.error
+        PyBuiltinFunction::new("Logger_error", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(40, &args[1..])
+        }),
+        // Logger.critical
+        PyBuiltinFunction::new("Logger_critical", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(50, &args[1..])
+        }),
+        // Logger.exception
+        PyBuiltinFunction::new("Logger_exception", |args| {
+            if args.len() < 2 { return Ok(PyValue::None); }
+            log_message(40, &args[1..])
+        }),
+        // Logger.log
+        PyBuiltinFunction::new("Logger_log", |args| {
+            if args.len() < 3 { return Ok(PyValue::None); }
+            let level = match &args[1] {
+                PyValue::Int(n) => *n,
+                _ => return Err(RuntimeError::type_error("int", args[1].type_name())),
+            };
+            log_message(level, &args[2..])
+        }),
+        // Logger.setLevel
+        PyBuiltinFunction::new("Logger_setLevel", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    let level = args.get(1).cloned().unwrap_or(PyValue::Int(0));
+                    d.setitem(PyKey::Str(Arc::from("level")), level);
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Logger", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Logger.getEffectiveLevel
+        PyBuiltinFunction::new("Logger_getEffectiveLevel", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => Ok(d.get(&PyKey::Str(Arc::from("level")), PyValue::Int(0))),
+                _ => Err(RuntimeError::type_error("Logger", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Logger.isEnabledFor
+        PyBuiltinFunction::new("Logger_isEnabledFor", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    let logger_level = match d.get(&PyKey::Str(Arc::from("level")), PyValue::Int(0)) {
+                        PyValue::Int(n) => n,
+                        _ => 0,
+                    };
+                    let check_level = match args.get(1) {
+                        Some(PyValue::Int(n)) => *n,
+                        _ => 0,
+                    };
+                    Ok(PyValue::Bool(check_level >= logger_level))
+                }
+                _ => Err(RuntimeError::type_error("Logger", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Logger.addHandler
+        PyBuiltinFunction::new("Logger_addHandler", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let Some(handler) = args.get(1) {
+                        if let PyValue::List(handlers) = d.get(&PyKey::Str(Arc::from("handlers")), PyValue::List(Arc::new(PyList::new()))) {
+                            let mut h = handlers.to_vec();
+                            h.push(handler.clone());
+                            d.setitem(PyKey::Str(Arc::from("handlers")), PyValue::List(Arc::new(PyList::from_values(h))));
+                        }
+                    }
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Logger", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Logger.removeHandler
+        PyBuiltinFunction::new("Logger_removeHandler", |args| {
+            match args.first() {
+                Some(PyValue::Dict(_)) => Ok(PyValue::None),
+                _ => Err(RuntimeError::type_error("Logger", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Handler.setLevel
+        PyBuiltinFunction::new("Handler_setLevel", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    let level = args.get(1).cloned().unwrap_or(PyValue::Int(0));
+                    d.setitem(PyKey::Str(Arc::from("level")), level);
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Handler", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Handler.setFormatter
+        PyBuiltinFunction::new("Handler_setFormatter", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    let formatter = args.get(1).cloned().unwrap_or(PyValue::None);
+                    d.setitem(PyKey::Str(Arc::from("formatter")), formatter);
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Handler", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Handler.addFilter
+        PyBuiltinFunction::new("Handler_addFilter", |args| {
+            match args.first() {
+                Some(PyValue::Dict(d)) => {
+                    if let Some(filter) = args.get(1) {
+                        if let PyValue::List(filters) = d.get(&PyKey::Str(Arc::from("filters")), PyValue::List(Arc::new(PyList::new()))) {
+                            let mut f = filters.to_vec();
+                            f.push(filter.clone());
+                            d.setitem(PyKey::Str(Arc::from("filters")), PyValue::List(Arc::new(PyList::from_values(f))));
+                        }
+                    }
+                    Ok(PyValue::None)
+                }
+                _ => Err(RuntimeError::type_error("Handler", args.first().map(|v| v.type_name()).unwrap_or("nothing"))),
+            }
+        }),
+        // Formatter.format
+        PyBuiltinFunction::new("Formatter_format", |args| {
+            match args.get(1) {
+                Some(PyValue::Dict(record)) => {
+                    let msg = record.get(&PyKey::Str(Arc::from("msg")), PyValue::Str(Arc::from("")));
+                    Ok(msg)
+                }
+                _ => Ok(PyValue::Str(Arc::from(""))),
+            }
+        }),
+    ]
+}

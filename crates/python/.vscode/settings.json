@@ -1,3 +1,17 @@
 {
-    "kiroAgent.configureMCP": "Disabled"
+    "kiroAgent.configureMCP": "Enabled",
+    "kiroAgent.enableDebugLogs": false,
+    "kiroAgent.enableTabAutocomplete": true,
+    "kiroAgent.trustedCommands": [
+        "cargo *",
+        "Get-Content *",
+        "bash *",
+        ".\\target\\release\\dx-py.exe *",
+        "target\\release\\dx-py.exe *",
+        "& *",
+        "Get-ChildItem *",
+        "ls *",
+        "./target/release/dx-py.exe *",
+        "echo *"
+    ]
 }

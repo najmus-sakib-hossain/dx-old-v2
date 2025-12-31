@@ -139,3 +139,146 @@ impl ReportSigner {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::SigningKey;
+
+    fn create_test_keypair() -> SigningKey {
+        let secret_bytes: [u8; 32] = [
+            0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec,
+            0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03,
+            0x1c, 0xae, 0x7f, 0x60,
+        ];
+        SigningKey::from_bytes(&secret_bytes)
+    }
+
+    #[test]
+    fn test_sign_and_verify() {
+        let key = create_test_keypair();
+        let report = BinaryReport::new(85, 1234567890, [0u8; 20], 5);
+
+        let signed = ReportSigner::sign(&report, &key);
+        assert!(ReportSigner::verify(&signed, &key.verifying_key()));
+    }
+
+    #[test]
+    fn test_tampered_report_fails_verification() {
+        let key = create_test_keypair();
+        let report = BinaryReport::new(85, 1234567890, [0u8; 20], 5);
+
+        let mut signed = ReportSigner::sign(&report, &key);
+        // Tamper with the score
+        signed.report.score = 100;
+
+        assert!(!ReportSigner::verify(&signed, &key.verifying_key()));
+    }
+
+    #[test]
+    fn test_wrong_key_fails_verification() {
+        let key1 = create_test_keypair();
+        let key2_bytes: [u8; 32] = [
+            0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3, 0x46, 0xec, 0x11,
+            0x4e, 0x0f, 0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab, 0xa6, 0x24, 0xda, 0x8c, 0xf6, 0xed,
+            0x4f, 0xb8, 0xa6, 0xfb,
+        ];
+        let key2 = SigningKey::from_bytes(&key2_bytes);
+
+        let report = BinaryReport::new(85, 1234567890, [0u8; 20], 5);
+        let signed = ReportSigner::sign(&report, &key1);
+
+        assert!(!ReportSigner::verify(&signed, &key2.verifying_key()));
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use ed25519_dalek::SigningKey;
+    use proptest::prelude::*;
+
+    /// Generate arbitrary BinaryReport for property testing
+    fn arb_binary_report() -> impl Strategy<Value = BinaryReport> {
+        (
+            0u8..=100,                    // score
+            any::<u64>(),                 // timestamp
+            any::<[u8; 20]>(),            // git_hash
+            any::<u32>(),                 // findings_count
+        )
+            .prop_map(|(score, timestamp, git_hash, findings_count)| {
+                BinaryReport::new(score, timestamp, git_hash, findings_count)
+            })
+    }
+
+    /// Generate arbitrary Ed25519 signing key
+    fn arb_signing_key() -> impl Strategy<Value = SigningKey> {
+        any::<[u8; 32]>().prop_map(|bytes| SigningKey::from_bytes(&bytes))
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// **Feature: dx-security, Property 8: Cryptographic Signing Round-Trip**
+        /// **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
+        ///
+        /// For any BinaryReport and valid Ed25519 keypair:
+        /// - sign(report, private_key) → signed_report
+        /// - verify(signed_report, public_key) SHALL return true
+        #[test]
+        fn prop_sign_verify_roundtrip(
+            report in arb_binary_report(),
+            key in arb_signing_key()
+        ) {
+            let signed = ReportSigner::sign(&report, &key);
+            let verified = ReportSigner::verify(&signed, &key.verifying_key());
+
+            prop_assert!(
+                verified,
+                "Signed report should verify with correct key"
+            );
+        }
+
+        /// Tampered reports should fail verification
+        #[test]
+        fn prop_tampered_report_fails(
+            report in arb_binary_report(),
+            key in arb_signing_key()
+        ) {
+            let mut signed = ReportSigner::sign(&report, &key);
+
+            // Tamper with the score (a simple, reliable way to tamper)
+            let original_score = signed.report.score;
+            signed.report.score = if original_score < 100 {
+                original_score + 1
+            } else {
+                original_score - 1
+            };
+
+            let verified = ReportSigner::verify(&signed, &key.verifying_key());
+            prop_assert!(
+                !verified,
+                "Tampered report should fail verification"
+            );
+        }
+
+        /// Wrong key should fail verification
+        #[test]
+        fn prop_wrong_key_fails(
+            report in arb_binary_report(),
+            key1 in arb_signing_key(),
+            key2 in arb_signing_key()
+        ) {
+            // Only test when keys are different
+            if key1.to_bytes() != key2.to_bytes() {
+                let signed = ReportSigner::sign(&report, &key1);
+                let verified = ReportSigner::verify(&signed, &key2.verifying_key());
+
+                prop_assert!(
+                    !verified,
+                    "Report signed with key1 should not verify with key2"
+                );
+            }
+        }
+    }
+}

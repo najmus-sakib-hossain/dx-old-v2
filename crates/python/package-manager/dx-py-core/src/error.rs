@@ -64,6 +64,18 @@ pub enum Error {
     // Network errors
     #[error("Network error: {0}")]
     Network(String),
+
+    // Extras errors
+    #[error("Invalid extra: {0}")]
+    InvalidExtra(String),
+
+    // Pre-release errors
+    #[error("Pre-release version not allowed: {0}")]
+    PreReleaseNotAllowed(String),
+
+    // Environment marker errors
+    #[error("Invalid environment marker: {0}")]
+    InvalidMarker(String),
 }
 
 /// Result type alias for DX-Py operations

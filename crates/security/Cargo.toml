@@ -23,10 +23,21 @@ anyhow = { workspace = true }
 ed25519-dalek = { workspace = true }
 blake3 = { workspace = true }
 memmap2 = { workspace = true }
+xxhash-rust = { version = "0.8", features = ["xxh64"] }
+walkdir = "2.5"
 
 [dev-dependencies]
 proptest = "1.4"
 criterion = "0.5"
+tempfile = "3.10"
+
+[features]
+default = []
+parallel = ["rayon"]
+
+[dependencies.rayon]
+version = "1.10"
+optional = true
 
 [[bench]]
 name = "scanner"

@@ -22,6 +22,7 @@ dx-py-core = { path = "../dx-py-core" }
 [dev-dependencies]
 proptest.workspace = true
 criterion.workspace = true
+tempfile.workspace = true
 
 [[bench]]
 name = "jit_benchmarks"

@@ -437,5 +437,253 @@ impl ImportGraphBuilder {
     }
 }
 
+/// Dependency graph for watch mode
+/// 
+/// This provides a higher-level API for tracking file dependencies
+/// and computing affected tests when files change.
+#[derive(Debug)]
+pub struct DependencyGraph {
+    /// The underlying import graph
+    import_graph: ImportGraph,
+    /// Reverse dependency map: file -> files that depend on it
+    reverse_deps: HashMap<PathBuf, HashSet<PathBuf>>,
+    /// Test files in the project
+    test_files: HashSet<PathBuf>,
+}
+
+impl DependencyGraph {
+    /// Create a new dependency graph
+    pub fn new() -> Self {
+        Self {
+            import_graph: ImportGraph::new(),
+            reverse_deps: HashMap::new(),
+            test_files: HashSet::new(),
+        }
+    }
+
+    /// Create from an existing import graph
+    pub fn from_import_graph(import_graph: ImportGraph) -> Self {
+        let mut graph = Self {
+            import_graph,
+            reverse_deps: HashMap::new(),
+            test_files: HashSet::new(),
+        };
+        graph.rebuild_reverse_deps();
+        graph
+    }
+
+    /// Add a file to the graph
+    pub fn add_file(&mut self, path: &Path, is_test_file: bool) {
+        self.import_graph.add_file(path);
+        if is_test_file {
+            self.test_files.insert(path.to_owned());
+        }
+    }
+
+    /// Add an import relationship
+    pub fn add_import(&mut self, importer: &Path, imported: &Path) {
+        self.import_graph.add_import(importer, imported);
+        // Update reverse deps
+        self.reverse_deps
+            .entry(imported.to_owned())
+            .or_default()
+            .insert(importer.to_owned());
+    }
+
+    /// Set tests for a file
+    pub fn set_file_tests(&mut self, path: &Path, tests: Vec<TestId>) {
+        self.import_graph.set_file_tests(path, tests);
+    }
+
+    /// Set the content hash for a file
+    pub fn set_file_hash(&mut self, path: &Path, hash: [u8; 32]) {
+        self.import_graph.set_file_hash(path, hash);
+    }
+
+    /// Check if a file needs re-scanning
+    pub fn needs_rescan(&self, path: &Path, current_hash: &[u8; 32]) -> bool {
+        self.import_graph.needs_rescan(path, current_hash)
+    }
+
+    /// Get all files that directly depend on the given file
+    pub fn get_direct_dependents(&self, path: &Path) -> HashSet<PathBuf> {
+        self.reverse_deps
+            .get(path)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Get all files that transitively depend on the given file
+    pub fn get_transitive_dependents(&self, path: &Path) -> HashSet<PathBuf> {
+        self.import_graph.get_dependents(path)
+    }
+
+    /// Get all test files that are affected by changes to the given file
+    pub fn get_affected_test_files(&self, changed_file: &Path) -> HashSet<PathBuf> {
+        let mut affected = HashSet::new();
+
+        // If the changed file is a test file, include it
+        if self.test_files.contains(changed_file) {
+            affected.insert(changed_file.to_owned());
+        }
+
+        // Get all transitive dependents
+        let dependents = self.get_transitive_dependents(changed_file);
+        
+        // Filter to only test files
+        for dep in dependents {
+            if self.test_files.contains(&dep) {
+                affected.insert(dep);
+            }
+        }
+
+        affected
+    }
+
+    /// Get all tests affected by changes to the given file
+    pub fn get_affected_tests(&self, changed_file: &Path) -> Vec<TestId> {
+        self.import_graph.get_affected_tests(changed_file)
+    }
+
+    /// Get all tests affected by changes to multiple files
+    pub fn get_affected_tests_batch(&self, changed_files: &[PathBuf]) -> Vec<TestId> {
+        let mut affected = HashSet::new();
+        
+        for file in changed_files {
+            for test_id in self.import_graph.get_affected_tests(file) {
+                affected.insert(test_id);
+            }
+        }
+        
+        affected.into_iter().collect()
+    }
+
+    /// Rebuild the reverse dependency map from the import graph
+    fn rebuild_reverse_deps(&mut self) {
+        self.reverse_deps.clear();
+        // This would require access to the graph edges, which we don't have directly
+        // For now, we build it incrementally via add_import
+    }
+
+    /// Get the number of files in the graph
+    pub fn file_count(&self) -> usize {
+        self.import_graph.file_count()
+    }
+
+    /// Get the number of test files
+    pub fn test_file_count(&self) -> usize {
+        self.test_files.len()
+    }
+
+    /// Check if a file is a test file
+    pub fn is_test_file(&self, path: &Path) -> bool {
+        self.test_files.contains(path)
+    }
+
+    /// Get the underlying import graph
+    pub fn import_graph(&self) -> &ImportGraph {
+        &self.import_graph
+    }
+
+    /// Save the graph to a cache file
+    pub fn save(&self, path: &Path) -> Result<(), GraphError> {
+        self.import_graph.save(path)
+    }
+
+    /// Load the graph from a cache file
+    pub fn load(path: &Path) -> Result<Self, GraphError> {
+        let import_graph = ImportGraph::load(path)?;
+        Ok(Self::from_import_graph(import_graph))
+    }
+}
+
+impl Default for DependencyGraph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Builder for constructing a DependencyGraph from a directory
+pub struct DependencyGraphBuilder {
+    graph: DependencyGraph,
+    extractor: ImportExtractor,
+    root: PathBuf,
+}
+
+impl DependencyGraphBuilder {
+    /// Create a new builder
+    pub fn new(root: impl Into<PathBuf>) -> Result<Self, GraphError> {
+        Ok(Self {
+            graph: DependencyGraph::new(),
+            extractor: ImportExtractor::new()?,
+            root: root.into(),
+        })
+    }
+
+    /// Add a file and its imports to the graph
+    pub fn add_file(&mut self, path: &Path, tests: Vec<TestCase>) -> Result<(), GraphError> {
+        let content = std::fs::read(path)?;
+        let hash = blake3::hash(&content);
+        let source = String::from_utf8_lossy(&content);
+
+        // Determine if this is a test file
+        let is_test_file = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.starts_with("test_") || n.ends_with("_test.py"))
+            .unwrap_or(false);
+
+        self.graph.add_file(path, is_test_file);
+        self.graph.set_file_hash(path, *hash.as_bytes());
+        self.graph.set_file_tests(path, tests.iter().map(|t| t.id).collect());
+
+        let imports = self.extractor.extract_imports(&source)?;
+        for import in imports {
+            if let Some(imported_path) = import.resolve(path) {
+                // Try to find the actual file
+                let full_path = self.root.join(&imported_path);
+                if full_path.exists() {
+                    self.graph.add_import(path, &full_path);
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Scan a directory and add all Python files
+    pub fn scan_directory(&mut self, dir: &Path) -> Result<(), GraphError> {
+        for entry in walkdir::WalkDir::new(dir)
+            .into_iter()
+            .filter_map(|e| e.ok())
+        {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "py") {
+                // Skip __pycache__ and hidden directories
+                if path.components().any(|c| {
+                    c.as_os_str()
+                        .to_str()
+                        .map(|s| s.starts_with('.') || s == "__pycache__")
+                        .unwrap_or(false)
+                }) {
+                    continue;
+                }
+
+                // Add file with empty tests (tests will be discovered separately)
+                if let Err(e) = self.add_file(path, Vec::new()) {
+                    // Log but continue on parse errors
+                    eprintln!("Warning: Failed to parse {}: {}", path.display(), e);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Build the final graph
+    pub fn build(self) -> DependencyGraph {
+        self.graph
+    }
+}
+
 #[cfg(test)]
 mod tests;

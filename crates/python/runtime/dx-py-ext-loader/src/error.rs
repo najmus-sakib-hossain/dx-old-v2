@@ -42,6 +42,14 @@ pub enum ExtensionError {
     #[error("Invalid extension file {path}: {reason}")]
     InvalidExtension { path: PathBuf, reason: String },
 
+    /// Unsupported API functions used
+    #[error("Extension {name} uses unsupported API functions: {message}")]
+    UnsupportedApi {
+        name: String,
+        functions: Vec<String>,
+        message: String,
+    },
+
     /// IO error
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
@@ -59,6 +67,7 @@ impl ExtensionError {
             ExtensionError::AbiMismatch { name, .. } => Some(name),
             ExtensionError::LoadFailure { name, .. } => Some(name),
             ExtensionError::InitFailure { name, .. } => Some(name),
+            ExtensionError::UnsupportedApi { name, .. } => Some(name),
             _ => None,
         }
     }
@@ -66,5 +75,18 @@ impl ExtensionError {
     /// Check if this is a recoverable error
     pub fn is_recoverable(&self) -> bool {
         matches!(self, ExtensionError::NotFound { .. })
+    }
+
+    /// Check if this is an unsupported API error
+    pub fn is_unsupported_api(&self) -> bool {
+        matches!(self, ExtensionError::UnsupportedApi { .. })
+    }
+
+    /// Get the list of unsupported functions if this is an UnsupportedApi error
+    pub fn unsupported_functions(&self) -> Option<&[String]> {
+        match self {
+            ExtensionError::UnsupportedApi { functions, .. } => Some(functions),
+            _ => None,
+        }
     }
 }

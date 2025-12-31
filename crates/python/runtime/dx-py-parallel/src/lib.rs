@@ -10,7 +10,7 @@ pub mod parallel_object;
 pub mod task;
 pub mod worker;
 
-pub use executor::ParallelExecutor;
+pub use executor::{ExecutorError, ParallelExecutor};
 pub use parallel_object::ParallelPyObject;
 pub use task::Task;
-pub use worker::Worker;
+pub use worker::{Worker, WorkerError};

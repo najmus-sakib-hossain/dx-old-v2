@@ -12,6 +12,20 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FunctionId(pub u64);
 
+/// Execution mode for a function
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExecutionMode {
+    /// Execute in interpreter mode
+    Interpreter,
+    /// Execute JIT-compiled code at the given address
+    Jit(*const u8),
+}
+
+// Safety: ExecutionMode is Send + Sync because the code pointer points to
+// immutable executable memory
+unsafe impl Send for ExecutionMode {}
+unsafe impl Sync for ExecutionMode {}
+
 /// Compiled function information
 pub struct CompiledFunction {
     /// Compilation tier
@@ -283,9 +297,54 @@ impl TieredJit {
                 self.record_compilation_failure(func_id, tier, &e.to_string());
                 // Log the failure for debugging
                 #[cfg(debug_assertions)]
-                eprintln!("JIT compilation failed for {:?}: {}", func_id, e);
+                eprintln!(
+                    "[JIT WARN] Compilation failed for function {:?} at tier {:?}: {}. Falling back to interpreter.",
+                    func_id, tier, e
+                );
                 // Return None to fall back to interpreter
                 None
+            }
+        }
+    }
+
+    /// Compile a function with fallback to interpreter on failure
+    /// 
+    /// This is the recommended entry point for compilation as it handles
+    /// all error cases gracefully and ensures the function can still execute.
+    pub fn compile_with_fallback(
+        &mut self,
+        func_id: FunctionId,
+        code: &CodeObject,
+    ) -> ExecutionMode {
+        if !self.enabled {
+            return ExecutionMode::Interpreter;
+        }
+
+        // Check if already compiled
+        if let Some(compiled) = self.compiled_code.get(&func_id) {
+            return ExecutionMode::Jit(compiled.code_ptr);
+        }
+
+        // Check if this function has failed before
+        if self.has_failed_compilation(func_id) {
+            return ExecutionMode::Interpreter;
+        }
+
+        // Determine target tier based on profile
+        let target_tier = self.check_promotion(func_id)
+            .unwrap_or(CompilationTier::BaselineJit);
+
+        // Attempt compilation
+        match self.compile_code_object(func_id, target_tier, code) {
+            Some(ptr) => ExecutionMode::Jit(ptr),
+            None => {
+                // Compilation failed, fall back to interpreter
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "[JIT DEBUG] Function {:?} will execute in interpreter mode due to compilation failure",
+                    func_id
+                );
+                ExecutionMode::Interpreter
             }
         }
     }

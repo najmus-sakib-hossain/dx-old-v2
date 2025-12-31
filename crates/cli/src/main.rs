@@ -17,7 +17,7 @@ use commands::{
     branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
     dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands, font::FontCommands,
     forge::ForgeCommands, generate::GenCommands, icon::IconCommands, media::MediaCommands,
-    tools::ToolsCommands, www::WwwCommands,
+    security::SecurityCommands, tools::ToolsCommands, www::WwwCommands,
 };
 
 // Internal crate imports
@@ -90,6 +90,10 @@ enum Commands {
     /// WWW commands (new, component, route, api, build, dev, serve)
     #[command(subcommand)]
     Www(WwwCommands),
+
+    /// Security scanning and vulnerability detection
+    #[command(subcommand)]
+    Security(SecurityCommands),
 
     /// Create a new DX project
     New {
@@ -168,6 +172,7 @@ async fn main() -> Result<()> {
         Commands::Driven(cmd) => cmd.execute().await,
         Commands::Dcp(cmd) => cmd.execute().await,
         Commands::Www(cmd) => cmd.execute().await,
+        Commands::Security(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

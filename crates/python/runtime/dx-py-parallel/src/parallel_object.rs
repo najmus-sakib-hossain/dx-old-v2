@@ -119,17 +119,27 @@ impl ParallelPyObject {
 
     /// Atomically compare and swap a field value
     /// This is used for lock-free updates to object fields
+    /// 
+    /// Returns Ok(expected) if the swap succeeded, or Err(actual) if it failed.
+    /// If the actual value cannot be converted back to T, returns Err with the expected value.
     pub fn cas_field<T>(field: &AtomicU64, expected: T, new: T) -> Result<T, T>
     where
         T: Copy + PartialEq + Into<u64> + TryFrom<u64>,
-        <T as TryFrom<u64>>::Error: std::fmt::Debug,
     {
         let expected_u64: u64 = expected.into();
         let new_u64: u64 = new.into();
 
         match field.compare_exchange(expected_u64, new_u64, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => Ok(expected),
-            Err(actual) => Err(T::try_from(actual).expect("Invalid field value")),
+            Err(actual) => {
+                // Try to convert the actual value back to T
+                // If conversion fails, return the expected value as the error
+                // (this indicates a type mismatch or invalid state)
+                match T::try_from(actual) {
+                    Ok(actual_t) => Err(actual_t),
+                    Err(_) => Err(expected), // Fallback to expected on conversion failure
+                }
+            }
         }
     }
 }

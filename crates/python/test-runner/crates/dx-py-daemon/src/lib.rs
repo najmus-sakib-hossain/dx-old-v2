@@ -3,7 +3,7 @@
 //! This crate manages a pool of pre-warmed Python interpreters
 //! for fast test execution with real Python code execution.
 
-pub use dx_py_core::{AssertionStats, DaemonError, TestCase, TestId, TestResult, TestStatus};
+pub use dx_py_core::{AssertionStats, AssertionFailure, DaemonError, TestCase, TestId, TestResult, TestStatus};
 
 use crossbeam::channel::{bounded, Receiver, Sender};
 use std::collections::HashSet;
@@ -128,6 +128,10 @@ pub struct DaemonConfig {
     pub python_path: String,
     /// Timeout for test execution
     pub timeout: Duration,
+    /// Maximum number of restart attempts for crashed workers
+    pub max_restart_attempts: u32,
+    /// Delay between restart attempts
+    pub restart_delay: Duration,
 }
 
 impl Default for DaemonConfig {
@@ -137,6 +141,8 @@ impl Default for DaemonConfig {
             preload_modules: vec![],
             python_path: "python".to_string(),
             timeout: Duration::from_secs(60),
+            max_restart_attempts: 3,
+            restart_delay: Duration::from_millis(100),
         }
     }
 }
@@ -161,6 +167,16 @@ impl DaemonConfig {
         self.timeout = timeout;
         self
     }
+
+    pub fn with_max_restart_attempts(mut self, attempts: u32) -> Self {
+        self.max_restart_attempts = attempts;
+        self
+    }
+
+    pub fn with_restart_delay(mut self, delay: Duration) -> Self {
+        self.restart_delay = delay;
+        self
+    }
 }
 
 /// State of a worker
@@ -171,6 +187,19 @@ pub enum WorkerState {
     Crashed,
 }
 
+/// Statistics about worker crashes
+#[derive(Debug, Clone)]
+pub struct WorkerCrashStats {
+    /// Worker ID
+    pub worker_id: usize,
+    /// Number of times this worker has been restarted
+    pub restart_count: u32,
+    /// Last crash reason (if any)
+    pub last_crash_reason: Option<String>,
+    /// Current worker state
+    pub state: WorkerState,
+}
+
 /// A Python worker process that can execute tests
 pub struct PythonWorker {
     #[allow(dead_code)]
@@ -178,6 +207,10 @@ pub struct PythonWorker {
     process: Option<Child>,
     state: WorkerState,
     preloaded_modules: HashSet<String>,
+    /// Number of times this worker has been restarted
+    restart_count: u32,
+    /// Last crash reason (if any)
+    last_crash_reason: Option<String>,
 }
 
 impl PythonWorker {
@@ -187,6 +220,8 @@ impl PythonWorker {
             process: None,
             state: WorkerState::Idle,
             preloaded_modules: HashSet::new(),
+            restart_count: 0,
+            last_crash_reason: None,
         }
     }
 
@@ -204,6 +239,8 @@ impl PythonWorker {
         self.process = Some(child);
         self.state = WorkerState::Idle;
         self.preloaded_modules = config.preload_modules.iter().cloned().collect();
+        // Clear crash reason on successful spawn
+        self.last_crash_reason = None;
         Ok(())
     }
 
@@ -221,6 +258,20 @@ impl PythonWorker {
 
     fn mark_crashed(&mut self) {
         self.state = WorkerState::Crashed;
+    }
+
+    fn record_crash(&mut self, reason: String) {
+        self.state = WorkerState::Crashed;
+        self.last_crash_reason = Some(reason);
+        self.restart_count += 1;
+    }
+
+    fn get_restart_count(&self) -> u32 {
+        self.restart_count
+    }
+
+    fn get_last_crash_reason(&self) -> Option<&str> {
+        self.last_crash_reason.as_deref()
     }
 
     fn terminate(&mut self) -> Result<(), DaemonError> {
@@ -329,6 +380,7 @@ impl PythonWorker {
             stderr: response["stderr"].as_str().unwrap_or("").to_string(),
             traceback: response["traceback"].as_str().map(|s| s.to_string()),
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         })
     }
 
@@ -454,6 +506,155 @@ impl DaemonPool {
         workers[worker_id].spawn(&self.config)?;
         self.available_count.fetch_add(1, Ordering::Release);
         Ok(())
+    }
+
+    /// Handle a worker crash with automatic restart and retry logic
+    /// Returns the crash reason if restart fails after max attempts
+    pub fn handle_worker_crash_with_retry(
+        &self,
+        worker_id: usize,
+        crash_reason: &str,
+    ) -> Result<(), DaemonError> {
+        let mut workers = self.workers.lock().unwrap();
+        if worker_id >= workers.len() {
+            return Err(DaemonError::WorkerCrash(format!("Invalid worker id: {}", worker_id)));
+        }
+
+        // Record the crash
+        workers[worker_id].record_crash(crash_reason.to_string());
+        let restart_count = workers[worker_id].get_restart_count();
+
+        // Check if we've exceeded max restart attempts
+        if restart_count > self.config.max_restart_attempts {
+            return Err(DaemonError::WorkerCrash(format!(
+                "Worker {} crashed {} times (max: {}). Last crash reason: {}",
+                worker_id,
+                restart_count,
+                self.config.max_restart_attempts,
+                crash_reason
+            )));
+        }
+
+        // Terminate the crashed worker
+        if let Err(e) = workers[worker_id].terminate() {
+            // Log but continue - we still want to try restarting
+            #[cfg(debug_assertions)]
+            eprintln!("[DAEMON WARN] Failed to terminate crashed worker {}: {}", worker_id, e);
+        }
+
+        // Wait before restarting (helps avoid rapid restart loops)
+        drop(workers); // Release lock during sleep
+        std::thread::sleep(self.config.restart_delay);
+        let mut workers = self.workers.lock().unwrap();
+
+        // Attempt to restart
+        match workers[worker_id].spawn(&self.config) {
+            Ok(()) => {
+                self.available_count.fetch_add(1, Ordering::Release);
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "[DAEMON INFO] Worker {} restarted successfully (attempt {}/{})",
+                    worker_id,
+                    restart_count,
+                    self.config.max_restart_attempts
+                );
+                Ok(())
+            }
+            Err(e) => {
+                Err(DaemonError::WorkerCrash(format!(
+                    "Failed to restart worker {} after crash: {}. Original crash reason: {}",
+                    worker_id, e, crash_reason
+                )))
+            }
+        }
+    }
+
+    /// Execute a test with automatic crash recovery
+    /// If the worker crashes, it will be restarted and the test will be retried
+    pub fn execute_test_with_recovery(
+        &self,
+        worker_id: usize,
+        test: &TestCase,
+    ) -> Result<TestResult, DaemonError> {
+        match self.execute_test(worker_id, test) {
+            Ok(result) => Ok(result),
+            Err(DaemonError::WorkerCrash(reason)) => {
+                // Worker crashed - attempt recovery
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "[DAEMON WARN] Worker {} crashed during test '{}': {}",
+                    worker_id,
+                    test.full_name(),
+                    reason
+                );
+
+                // Try to restart the worker
+                self.handle_worker_crash_with_retry(worker_id, &reason)?;
+
+                // Return an error result for this test (don't retry the test itself)
+                Ok(TestResult {
+                    test_id: test.id,
+                    status: TestStatus::Error {
+                        message: format!("Worker crashed during execution: {}", reason),
+                    },
+                    duration: Duration::ZERO,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    traceback: Some(format!(
+                        "Worker {} crashed and was restarted. Crash reason: {}",
+                        worker_id, reason
+                    )),
+                    assertions: AssertionStats::default(),
+                    assertion_failure: None,
+                })
+            }
+            Err(DaemonError::Timeout(duration)) => {
+                // Timeout - worker might be stuck, restart it
+                #[cfg(debug_assertions)]
+                eprintln!(
+                    "[DAEMON WARN] Worker {} timed out after {:?} during test '{}'",
+                    worker_id,
+                    duration,
+                    test.full_name()
+                );
+
+                let reason = format!("Test execution timed out after {:?}", duration);
+                self.handle_worker_crash_with_retry(worker_id, &reason)?;
+
+                Ok(TestResult {
+                    test_id: test.id,
+                    status: TestStatus::Error {
+                        message: format!("Test timed out after {:?}", duration),
+                    },
+                    duration,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    traceback: Some(format!(
+                        "Worker {} was restarted due to timeout. Test: {}",
+                        worker_id,
+                        test.full_name()
+                    )),
+                    assertions: AssertionStats::default(),
+                    assertion_failure: None,
+                })
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Get crash statistics for all workers
+    pub fn get_crash_stats(&self) -> Vec<WorkerCrashStats> {
+        let workers = self.workers.lock().unwrap();
+        workers
+            .iter()
+            .enumerate()
+            .map(|(id, worker)| WorkerCrashStats {
+                worker_id: id,
+                restart_count: worker.get_restart_count(),
+                last_crash_reason: worker.get_last_crash_reason().map(|s| s.to_string()),
+                state: worker.state,
+            })
+            .collect()
     }
 
     /// Queue a test for execution

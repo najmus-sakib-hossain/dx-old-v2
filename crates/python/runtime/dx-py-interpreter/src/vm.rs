@@ -5,7 +5,7 @@ use crate::{InterpreterError, InterpreterResult};
 use dashmap::DashMap;
 use dx_py_core::builtins::get_builtins;
 use dx_py_core::pyframe::PyFrame;
-use dx_py_core::pyfunction::{ParameterKind, PyBuiltinFunction, PyFunction};
+use dx_py_core::pyfunction::{CodeRef, ParameterKind, PyBuiltinFunction, PyFunction};
 use dx_py_core::pylist::PyValue;
 use dx_py_core::PyDict;
 use std::collections::HashMap;
@@ -252,8 +252,16 @@ impl VirtualMachine {
             frame.set_local(i, value);
         }
 
-        // Create dispatcher and execute
-        let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
+        // Create dispatcher and execute with globals and builtins
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+            self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
+        let dispatcher = Dispatcher::with_globals(
+            bytecode.clone(), 
+            constants, 
+            names,
+            Arc::clone(&self.globals),
+            builtins_map,
+        );
         dispatcher.execute(&mut frame)
     }
 
@@ -267,8 +275,50 @@ impl VirtualMachine {
         let constants = self.constants_store.get(func_name).map(|c| c.clone()).unwrap_or_default();
         let names = self.names_store.get(func_name).map(|n| n.clone()).unwrap_or_default();
 
-        let dispatcher = Dispatcher::new(bytecode.clone(), constants, names);
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+            self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
+        let dispatcher = Dispatcher::with_globals(
+            bytecode.clone(), 
+            constants, 
+            names,
+            Arc::clone(&self.globals),
+            builtins_map,
+        );
         dispatcher.execute(frame)
+    }
+
+    /// Execute compiled bytecode directly
+    pub fn execute_bytecode(
+        &self,
+        bytecode: Vec<u8>,
+        constants: Vec<PyValue>,
+        names: Vec<String>,
+    ) -> InterpreterResult<PyValue> {
+        // Create a dummy function for the frame
+        let func = Arc::new(PyFunction::new(
+            "<module>",
+            CodeRef {
+                bytecode_offset: 0,
+                num_locals: names.len() as u32,
+                stack_size: 256,
+                num_args: 0,
+                num_kwonly_args: 0,
+            },
+            vec![],
+        ));
+
+        let mut frame = PyFrame::new(func, None);
+
+        let builtins_map: std::collections::HashMap<String, Arc<PyBuiltinFunction>> = 
+            self.builtins.iter().map(|r| (r.key().clone(), r.value().clone())).collect();
+        let dispatcher = Dispatcher::with_globals(
+            bytecode,
+            constants,
+            names,
+            Arc::clone(&self.globals),
+            builtins_map,
+        );
+        dispatcher.execute(&mut frame)
     }
 
     /// Import a module

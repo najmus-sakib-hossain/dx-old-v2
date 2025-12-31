@@ -5,6 +5,7 @@
 //! - Fixture scopes (function, class, module, session)
 //! - Yield-based fixture teardown
 //! - Memory-mapped fixture caching with Blake3 hashing
+//! - TeardownManager for reliable fixture cleanup
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
@@ -16,6 +17,9 @@ use memmap2::Mmap;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 pub use dx_py_core::{FixtureError, FixtureId};
+
+mod teardown;
+pub use teardown::{TeardownCode, TeardownCodeType, TeardownManager, TeardownResult, TeardownSummary};
 
 /// Fixture scope determines when fixtures are set up and torn down
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]

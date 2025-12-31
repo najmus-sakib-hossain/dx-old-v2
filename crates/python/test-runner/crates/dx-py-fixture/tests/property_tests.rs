@@ -1,12 +1,22 @@
-//! Property-based tests for fixture resolution order
+//! Property-based tests for fixture resolution order and teardown
 //!
 //! **Property 9: Fixture Resolution Order**
 //! **Validates: Requirements 3.2.1-3.2.4, 3.2.7**
 //!
 //! For any test with fixture dependencies, fixtures SHALL be set up in
 //! dependency order and torn down in reverse order.
+//!
+//! **Property 8: Fixture Teardown Correctness**
+//! **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
+//!
+//! For any set of fixtures with dependencies, teardown SHALL execute in
+//! reverse order of setup, and all teardowns SHALL execute even if some fail.
 
-use dx_py_fixture::{FixtureCache, FixtureDefinition, FixtureManager, FixtureScope};
+use dx_py_fixture::{
+    FixtureCache, FixtureDefinition, FixtureManager, FixtureScope,
+    TeardownCodeType, TeardownManager,
+};
+use dx_py_core::FixtureId;
 use proptest::prelude::*;
 use tempfile::tempdir;
 
@@ -299,4 +309,370 @@ fn fixture_diamond_dependency_resolution() {
     assert!(d_idx < c_idx, "d should come before c");
     assert!(b_idx < a_idx, "b should come before a");
     assert!(c_idx < a_idx, "c should come before a");
+}
+
+
+// ============================================================================
+// Property 8: Fixture Teardown Correctness
+// Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5
+// ============================================================================
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+    /// Validates: Requirements 9.1, 9.3
+    ///
+    /// Property: Teardown executes in reverse order of setup
+    /// For any sequence of fixture registrations, teardown SHALL execute
+    /// in the exact reverse order of registration (setup).
+    #[test]
+    fn teardown_executes_in_reverse_order(
+        fixture_count in 1usize..10,
+    ) {
+        let mut manager = TeardownManager::new();
+        
+        // Register fixtures in order 1, 2, 3, ...
+        for i in 0..fixture_count {
+            manager.register(
+                FixtureId::new(i as u64),
+                format!("fixture_{}", i),
+                FixtureScope::Function,
+                TeardownCodeType::Inline(format!("cleanup_{}", i)),
+            );
+        }
+
+        let mut execution_order = Vec::new();
+        let results = manager.execute_scope(FixtureScope::Function, |code| {
+            execution_order.push(code.setup_order);
+            Ok(())
+        });
+
+        // All fixtures should be torn down
+        prop_assert_eq!(results.len(), fixture_count);
+        
+        // Execution order should be reverse of setup order
+        // Setup order: 0, 1, 2, ... (fixture_count - 1)
+        // Teardown order: (fixture_count - 1), ..., 2, 1, 0
+        let expected_order: Vec<usize> = (0..fixture_count).rev().collect();
+        prop_assert_eq!(execution_order, expected_order, 
+            "Teardown should execute in reverse order of setup");
+    }
+
+    /// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+    /// Validates: Requirements 9.2, 9.4
+    ///
+    /// Property: All teardowns execute even when some fail
+    /// For any set of fixtures where some teardowns fail, ALL teardowns
+    /// SHALL still be attempted and all errors SHALL be reported.
+    #[test]
+    fn all_teardowns_execute_despite_failures(
+        fixture_count in 2usize..8,
+        fail_indices in prop::collection::vec(0usize..8, 0..4),
+    ) {
+        let mut manager = TeardownManager::new();
+        
+        for i in 0..fixture_count {
+            manager.register(
+                FixtureId::new(i as u64),
+                format!("fixture_{}", i),
+                FixtureScope::Function,
+                TeardownCodeType::Inline(format!("cleanup_{}", i)),
+            );
+        }
+
+        // Determine which fixtures should fail (within valid range)
+        let fail_set: std::collections::HashSet<usize> = fail_indices
+            .into_iter()
+            .filter(|&i| i < fixture_count)
+            .collect();
+
+        let mut execution_count = 0;
+        let summary = manager.execute_after_test_failure(FixtureScope::Function, |code| {
+            execution_count += 1;
+            if fail_set.contains(&code.setup_order) {
+                Err(format!("Simulated failure for fixture {}", code.setup_order))
+            } else {
+                Ok(())
+            }
+        });
+
+        // ALL fixtures should have been attempted
+        prop_assert_eq!(execution_count, fixture_count,
+            "All {} fixtures should be attempted, but only {} were", fixture_count, execution_count);
+        
+        // Summary should reflect correct counts
+        prop_assert_eq!(summary.total, fixture_count);
+        prop_assert_eq!(summary.failed, fail_set.len());
+        prop_assert_eq!(summary.succeeded, fixture_count - fail_set.len());
+        
+        // All failures should be reported
+        prop_assert_eq!(summary.errors.len(), fail_set.len(),
+            "All {} failures should be reported", fail_set.len());
+    }
+
+    /// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+    /// Validates: Requirements 9.5
+    ///
+    /// Property: Scope isolation is maintained
+    /// For any fixtures registered in different scopes, executing teardown
+    /// for one scope SHALL NOT affect fixtures in other scopes.
+    #[test]
+    fn scope_isolation_maintained(
+        func_count in 0usize..5,
+        class_count in 0usize..5,
+        module_count in 0usize..5,
+        session_count in 0usize..5,
+    ) {
+        let mut manager = TeardownManager::new();
+        let mut id_counter = 0u64;
+        
+        // Register fixtures in each scope
+        for i in 0..func_count {
+            manager.register(
+                FixtureId::new(id_counter),
+                format!("func_fixture_{}", i),
+                FixtureScope::Function,
+                TeardownCodeType::Inline("cleanup".to_string()),
+            );
+            id_counter += 1;
+        }
+        for i in 0..class_count {
+            manager.register(
+                FixtureId::new(id_counter),
+                format!("class_fixture_{}", i),
+                FixtureScope::Class,
+                TeardownCodeType::Inline("cleanup".to_string()),
+            );
+            id_counter += 1;
+        }
+        for i in 0..module_count {
+            manager.register(
+                FixtureId::new(id_counter),
+                format!("module_fixture_{}", i),
+                FixtureScope::Module,
+                TeardownCodeType::Inline("cleanup".to_string()),
+            );
+            id_counter += 1;
+        }
+        for i in 0..session_count {
+            manager.register(
+                FixtureId::new(id_counter),
+                format!("session_fixture_{}", i),
+                FixtureScope::Session,
+                TeardownCodeType::Inline("cleanup".to_string()),
+            );
+            id_counter += 1;
+        }
+
+        // Verify initial counts
+        prop_assert_eq!(manager.pending_count(FixtureScope::Function), func_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Class), class_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Module), module_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Session), session_count);
+
+        // Execute function scope teardown
+        let summary = manager.on_test_end(|_| Ok(()));
+        prop_assert_eq!(summary.total, func_count);
+        
+        // Other scopes should be unaffected
+        prop_assert_eq!(manager.pending_count(FixtureScope::Function), 0);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Class), class_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Module), module_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Session), session_count);
+
+        // Execute class scope teardown
+        let summary = manager.on_class_end(|_| Ok(()));
+        prop_assert_eq!(summary.total, class_count);
+        
+        // Remaining scopes should be unaffected
+        prop_assert_eq!(manager.pending_count(FixtureScope::Class), 0);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Module), module_count);
+        prop_assert_eq!(manager.pending_count(FixtureScope::Session), session_count);
+    }
+
+    /// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+    /// Validates: Requirements 9.1
+    ///
+    /// Property: Yield fixture teardown code is stored and executed
+    /// For any yield-based fixture, the teardown code registered after yield
+    /// SHALL be stored and executed during teardown.
+    #[test]
+    fn yield_fixture_teardown_stored_and_executed(
+        fixture_name in arb_fixture_name(),
+        teardown_code in "[a-z_]+\\(\\)",
+    ) {
+        let mut manager = TeardownManager::new();
+        
+        manager.register(
+            FixtureId::new(1),
+            fixture_name.clone(),
+            FixtureScope::Function,
+            TeardownCodeType::Inline(teardown_code.clone()),
+        );
+
+        prop_assert!(manager.has_pending());
+        prop_assert_eq!(manager.pending_count(FixtureScope::Function), 1);
+
+        let mut executed_code = None;
+        let results = manager.execute_scope(FixtureScope::Function, |code| {
+            if let TeardownCodeType::Inline(ref s) = code.code {
+                executed_code = Some(s.clone());
+            }
+            Ok(())
+        });
+
+        prop_assert_eq!(results.len(), 1);
+        prop_assert!(results[0].success);
+        prop_assert_eq!(executed_code, Some(teardown_code),
+            "Teardown code should be executed");
+    }
+}
+
+/// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+/// Validates: Requirements 9.3
+///
+/// Property: Dependency chain teardown order
+/// For a chain of dependent fixtures (a -> b -> c), teardown SHALL execute
+/// in reverse dependency order (a first, then b, then c).
+#[test]
+fn dependency_chain_teardown_order() {
+    let mut manager = TeardownManager::new();
+    
+    // Simulate setup order for dependency chain: c (base), b (depends on c), a (depends on b)
+    // Setup order: c=0, b=1, a=2
+    // Teardown order should be: a=2, b=1, c=0
+    manager.register(
+        FixtureId::new(3),
+        "fixture_c".to_string(),
+        FixtureScope::Function,
+        TeardownCodeType::Inline("cleanup_c".to_string()),
+    );
+    manager.register(
+        FixtureId::new(2),
+        "fixture_b".to_string(),
+        FixtureScope::Function,
+        TeardownCodeType::Inline("cleanup_b".to_string()),
+    );
+    manager.register(
+        FixtureId::new(1),
+        "fixture_a".to_string(),
+        FixtureScope::Function,
+        TeardownCodeType::Inline("cleanup_a".to_string()),
+    );
+
+    let mut teardown_names = Vec::new();
+    let results = manager.execute_scope(FixtureScope::Function, |code| {
+        teardown_names.push(code.fixture_name.clone());
+        Ok(())
+    });
+
+    assert_eq!(results.len(), 3);
+    // Teardown should be reverse of setup: a, b, c
+    assert_eq!(teardown_names, vec!["fixture_a", "fixture_b", "fixture_c"]);
+}
+
+/// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+/// Validates: Requirements 9.2, 9.4
+///
+/// Property: Test failure does not prevent teardown
+/// Even when a test fails, all fixture teardowns SHALL still execute.
+#[test]
+fn test_failure_does_not_prevent_teardown() {
+    let mut manager = TeardownManager::new();
+    
+    // Register multiple fixtures
+    for i in 1..=5 {
+        manager.register(
+            FixtureId::new(i),
+            format!("fixture_{}", i),
+            FixtureScope::Function,
+            TeardownCodeType::Inline(format!("cleanup_{}", i)),
+        );
+    }
+
+    // Simulate test failure by using execute_after_test_failure
+    let mut execution_count = 0;
+    let summary = manager.execute_after_test_failure(FixtureScope::Function, |_| {
+        execution_count += 1;
+        Ok(())
+    });
+
+    // All 5 fixtures should have been torn down
+    assert_eq!(execution_count, 5);
+    assert_eq!(summary.total, 5);
+    assert!(summary.all_succeeded());
+}
+
+/// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+/// Validates: Requirements 9.4
+///
+/// Property: Teardown error reporting
+/// When teardown fails, the error SHALL be reported with fixture name and error message.
+#[test]
+fn teardown_error_reporting() {
+    let mut manager = TeardownManager::new();
+    
+    manager.register(
+        FixtureId::new(1),
+        "db_connection".to_string(),
+        FixtureScope::Function,
+        TeardownCodeType::Inline("close_db()".to_string()),
+    );
+
+    let summary = manager.execute_after_test_failure(FixtureScope::Function, |_| {
+        Err("Connection already closed".to_string())
+    });
+
+    assert_eq!(summary.failed, 1);
+    assert_eq!(summary.errors.len(), 1);
+    
+    let error_report = summary.error_report().unwrap();
+    assert!(error_report.contains("db_connection"), "Error should mention fixture name");
+    assert!(error_report.contains("Connection already closed"), "Error should include error message");
+}
+
+/// Feature: dx-py-production-ready, Property 8: Fixture Teardown Correctness
+/// Validates: Requirements 9.5
+///
+/// Property: Full lifecycle scope transitions
+/// Fixtures at each scope level SHALL only be torn down when that scope ends.
+#[test]
+fn full_lifecycle_scope_transitions() {
+    let mut manager = TeardownManager::new();
+    
+    // Register fixtures at all scope levels
+    manager.register(FixtureId::new(1), "session_db".to_string(), FixtureScope::Session, TeardownCodeType::Inline("close_db".to_string()));
+    manager.register(FixtureId::new(2), "module_config".to_string(), FixtureScope::Module, TeardownCodeType::Inline("cleanup_config".to_string()));
+    manager.register(FixtureId::new(3), "class_client".to_string(), FixtureScope::Class, TeardownCodeType::Inline("close_client".to_string()));
+    manager.register(FixtureId::new(4), "func_request".to_string(), FixtureScope::Function, TeardownCodeType::Inline("cleanup_request".to_string()));
+
+    // Verify all scopes have pending teardowns
+    assert!(manager.has_pending_for_scope(FixtureScope::Function));
+    assert!(manager.has_pending_for_scope(FixtureScope::Class));
+    assert!(manager.has_pending_for_scope(FixtureScope::Module));
+    assert!(manager.has_pending_for_scope(FixtureScope::Session));
+
+    // Test ends - only function scope should be cleared
+    manager.on_test_end(|_| Ok(()));
+    assert!(!manager.has_pending_for_scope(FixtureScope::Function));
+    assert!(manager.has_pending_for_scope(FixtureScope::Class));
+    assert!(manager.has_pending_for_scope(FixtureScope::Module));
+    assert!(manager.has_pending_for_scope(FixtureScope::Session));
+
+    // Class ends - only class scope should be cleared
+    manager.on_class_end(|_| Ok(()));
+    assert!(!manager.has_pending_for_scope(FixtureScope::Class));
+    assert!(manager.has_pending_for_scope(FixtureScope::Module));
+    assert!(manager.has_pending_for_scope(FixtureScope::Session));
+
+    // Module ends - only module scope should be cleared
+    manager.on_module_end(|_| Ok(()));
+    assert!(!manager.has_pending_for_scope(FixtureScope::Module));
+    assert!(manager.has_pending_for_scope(FixtureScope::Session));
+
+    // Session ends - session scope should be cleared
+    manager.on_session_end(|_| Ok(()));
+    assert!(!manager.has_pending_for_scope(FixtureScope::Session));
+    assert!(!manager.has_pending());
 }

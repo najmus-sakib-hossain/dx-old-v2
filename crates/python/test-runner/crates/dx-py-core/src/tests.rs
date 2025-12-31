@@ -73,6 +73,7 @@ fn arb_test_result() -> impl Strategy<Value = TestResult> {
             stderr,
             traceback: tb,
             assertions,
+            assertion_failure: None,
         })
 }
 

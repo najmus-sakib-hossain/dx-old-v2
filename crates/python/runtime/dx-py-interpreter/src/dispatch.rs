@@ -2,8 +2,12 @@
 
 use crate::opcodes::Opcode;
 use crate::{InterpreterError, InterpreterResult};
+use dx_py_core::pydict::PyKey;
 use dx_py_core::pyframe::PyFrame;
+use dx_py_core::pyfunction::PyBuiltinFunction;
 use dx_py_core::pylist::PyValue;
+use dx_py_core::PyDict;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Bytecode dispatcher
@@ -14,6 +18,10 @@ pub struct Dispatcher {
     names: Vec<String>,
     /// Bytecode
     code: Vec<u8>,
+    /// Global namespace
+    globals: Arc<PyDict>,
+    /// Builtin functions
+    builtins: HashMap<String, Arc<PyBuiltinFunction>>,
 }
 
 impl Dispatcher {
@@ -23,6 +31,25 @@ impl Dispatcher {
             code,
             constants,
             names,
+            globals: Arc::new(PyDict::new()),
+            builtins: HashMap::new(),
+        }
+    }
+
+    /// Create a new dispatcher with globals and builtins
+    pub fn with_globals(
+        code: Vec<u8>,
+        constants: Vec<PyValue>,
+        names: Vec<String>,
+        globals: Arc<PyDict>,
+        builtins: HashMap<String, Arc<PyBuiltinFunction>>,
+    ) -> Self {
+        Self {
+            code,
+            constants,
+            names,
+            globals,
+            builtins,
         }
     }
 
@@ -148,10 +175,31 @@ impl Dispatcher {
                 let name = self.names.get(idx).ok_or_else(|| {
                     InterpreterError::NameError(format!("name index {} out of range", idx))
                 })?;
-                return Err(InterpreterError::NameError(format!("name '{}' is not defined", name)));
+                
+                // First check globals
+                if let Ok(value) = self.globals.getitem(&PyKey::Str(Arc::from(name.as_str()))) {
+                    frame.push(value);
+                }
+                // Then check builtins
+                else if let Some(builtin) = self.builtins.get(name) {
+                    frame.push(PyValue::Builtin(builtin.clone()));
+                }
+                else {
+                    return Err(InterpreterError::NameError(format!("name '{}' is not defined", name)));
+                }
             }
 
             // Store operations
+            Opcode::StoreName | Opcode::StoreGlobal => {
+                let idx = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("STORE_NAME requires argument".into())
+                })?;
+                let name = self.names.get(idx).ok_or_else(|| {
+                    InterpreterError::NameError(format!("name index {} out of range", idx))
+                })?;
+                let value = frame.pop();
+                self.globals.setitem(PyKey::Str(Arc::from(name.as_str())), value);
+            }
             Opcode::StoreFast => {
                 let idx = arg.ok_or_else(|| {
                     InterpreterError::Runtime("STORE_FAST requires argument".into())
@@ -578,6 +626,93 @@ impl Dispatcher {
                 // WITH_EXCEPT_START: Call __exit__ with exception info
                 // For now, just pop the exception and push False (don't suppress)
                 frame.push(PyValue::Bool(false));
+            }
+
+            // Function calls
+            Opcode::Call => {
+                let argc = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("CALL requires argument".into())
+                })?;
+                
+                // Pop arguments in reverse order
+                let mut args = Vec::with_capacity(argc);
+                for _ in 0..argc {
+                    args.push(frame.pop());
+                }
+                args.reverse();
+                
+                // Pop the callable
+                let callable = frame.pop();
+                
+                // Call the function
+                let result = match callable {
+                    PyValue::Builtin(builtin) => {
+                        builtin.call(&args).map_err(InterpreterError::RuntimeError)?
+                    }
+                    PyValue::Function(_func) => {
+                        // User-defined function call would need VM integration
+                        return Err(InterpreterError::Runtime(
+                            "User-defined function calls not yet implemented in dispatcher".into()
+                        ));
+                    }
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "'{}' object is not callable",
+                            callable.type_name()
+                        )));
+                    }
+                };
+                
+                frame.push(result);
+            }
+
+            // Iteration
+            Opcode::GetIter => {
+                let obj = frame.pop();
+                let iter = match obj {
+                    PyValue::List(list) => {
+                        PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(list.to_vec())))
+                    }
+                    PyValue::Tuple(tuple) => {
+                        PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(tuple.to_vec())))
+                    }
+                    PyValue::Str(s) => {
+                        let chars: Vec<PyValue> = s.chars()
+                            .map(|c| PyValue::Str(Arc::from(c.to_string())))
+                            .collect();
+                        PyValue::Iterator(Arc::new(dx_py_core::PyIterator::new(chars)))
+                    }
+                    PyValue::Iterator(_) => obj, // Already an iterator
+                    _ => {
+                        return Err(InterpreterError::TypeError(format!(
+                            "'{}' object is not iterable",
+                            obj.type_name()
+                        )));
+                    }
+                };
+                frame.push(iter);
+            }
+            
+            Opcode::ForIter => {
+                let target = arg.ok_or_else(|| {
+                    InterpreterError::Runtime("FOR_ITER requires argument".into())
+                })?;
+                
+                let iter = frame.peek().clone();
+                if let PyValue::Iterator(it) = iter {
+                    if let Some(value) = it.next() {
+                        frame.push(value);
+                    } else {
+                        // Iterator exhausted, pop it and jump to target
+                        frame.pop();
+                        frame.ip = target;
+                    }
+                } else {
+                    return Err(InterpreterError::TypeError(format!(
+                        "'{}' object is not an iterator",
+                        iter.type_name()
+                    )));
+                }
             }
 
             // Not yet implemented

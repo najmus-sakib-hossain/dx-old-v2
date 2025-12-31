@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::assertion::AssertionFailure;
+
 /// Unique identifier for a test case
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TestId(pub u64);
@@ -154,6 +156,8 @@ pub struct TestResult {
     pub stderr: String,
     pub traceback: Option<String>,
     pub assertions: AssertionStats,
+    /// Detailed assertion failure information with introspection
+    pub assertion_failure: Option<AssertionFailure>,
 }
 
 impl TestResult {
@@ -166,6 +170,7 @@ impl TestResult {
             stderr: String::new(),
             traceback: None,
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         }
     }
 
@@ -178,6 +183,7 @@ impl TestResult {
             stderr: String::new(),
             traceback: Some(traceback.into()),
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         }
     }
 
@@ -192,6 +198,7 @@ impl TestResult {
             stderr: String::new(),
             traceback: None,
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         }
     }
 
@@ -206,6 +213,7 @@ impl TestResult {
             stderr: String::new(),
             traceback: None,
             assertions: AssertionStats::default(),
+            assertion_failure: None,
         }
     }
 
@@ -217,6 +225,12 @@ impl TestResult {
 
     pub fn with_assertions(mut self, assertions: AssertionStats) -> Self {
         self.assertions = assertions;
+        self
+    }
+
+    /// Add detailed assertion failure information
+    pub fn with_assertion_failure(mut self, failure: AssertionFailure) -> Self {
+        self.assertion_failure = Some(failure);
         self
     }
 }

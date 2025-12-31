@@ -307,6 +307,7 @@ impl BinaryProtocol {
             stderr,
             traceback,
             assertions: AssertionStats::new(header.assertions_passed, header.assertions_failed),
+            assertion_failure: None,
         })
     }
 }

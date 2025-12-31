@@ -5,6 +5,173 @@
 
 use thiserror::Error;
 
+/// Source location information for error context
+#[derive(Debug, Clone, Default)]
+pub struct SourceLocation {
+    /// File path where the error occurred
+    pub file: Option<String>,
+    /// Line number (1-indexed)
+    pub line: Option<usize>,
+    /// Column number (1-indexed)
+    pub column: Option<usize>,
+    /// Function or method name
+    pub function: Option<String>,
+}
+
+impl SourceLocation {
+    /// Create a new source location
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the file path
+    pub fn with_file(mut self, file: impl Into<String>) -> Self {
+        self.file = Some(file.into());
+        self
+    }
+
+    /// Set the line number
+    pub fn with_line(mut self, line: usize) -> Self {
+        self.line = Some(line);
+        self
+    }
+
+    /// Set the column number
+    pub fn with_column(mut self, column: usize) -> Self {
+        self.column = Some(column);
+        self
+    }
+
+    /// Set the function name
+    pub fn with_function(mut self, function: impl Into<String>) -> Self {
+        self.function = Some(function.into());
+        self
+    }
+
+    /// Check if any location information is present
+    pub fn has_info(&self) -> bool {
+        self.file.is_some() || self.line.is_some() || self.function.is_some()
+    }
+
+    /// Format the location as a string
+    pub fn format(&self) -> String {
+        let mut parts = Vec::new();
+
+        if let Some(ref file) = self.file {
+            parts.push(format!("File \"{}\"", file));
+        }
+
+        if let Some(line) = self.line {
+            if let Some(col) = self.column {
+                parts.push(format!("line {}, column {}", line, col));
+            } else {
+                parts.push(format!("line {}", line));
+            }
+        }
+
+        if let Some(ref func) = self.function {
+            parts.push(format!("in {}", func));
+        }
+
+        if parts.is_empty() {
+            String::new()
+        } else {
+            parts.join(", ")
+        }
+    }
+}
+
+impl std::fmt::Display for SourceLocation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.format())
+    }
+}
+
+/// Error context with suggestions for fixing the error
+#[derive(Debug, Clone, Default)]
+pub struct ErrorContext {
+    /// Source location where the error occurred
+    pub location: SourceLocation,
+    /// Additional context message
+    pub context: Option<String>,
+    /// Suggestions for fixing the error
+    pub suggestions: Vec<String>,
+    /// Related notes
+    pub notes: Vec<String>,
+}
+
+impl ErrorContext {
+    /// Create a new error context
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the source location
+    pub fn with_location(mut self, location: SourceLocation) -> Self {
+        self.location = location;
+        self
+    }
+
+    /// Set the context message
+    pub fn with_context(mut self, context: impl Into<String>) -> Self {
+        self.context = Some(context.into());
+        self
+    }
+
+    /// Add a suggestion
+    pub fn with_suggestion(mut self, suggestion: impl Into<String>) -> Self {
+        self.suggestions.push(suggestion.into());
+        self
+    }
+
+    /// Add a note
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
+        self.notes.push(note.into());
+        self
+    }
+
+    /// Check if any context information is present
+    pub fn has_info(&self) -> bool {
+        self.location.has_info()
+            || self.context.is_some()
+            || !self.suggestions.is_empty()
+            || !self.notes.is_empty()
+    }
+
+    /// Format the context as a string
+    pub fn format(&self) -> String {
+        let mut parts = Vec::new();
+
+        if self.location.has_info() {
+            parts.push(self.location.format());
+        }
+
+        if let Some(ref ctx) = self.context {
+            parts.push(format!("Context: {}", ctx));
+        }
+
+        for note in &self.notes {
+            parts.push(format!("Note: {}", note));
+        }
+
+        for (i, suggestion) in self.suggestions.iter().enumerate() {
+            if self.suggestions.len() == 1 {
+                parts.push(format!("Suggestion: {}", suggestion));
+            } else {
+                parts.push(format!("Suggestion {}: {}", i + 1, suggestion));
+            }
+        }
+
+        parts.join("\n")
+    }
+}
+
+impl std::fmt::Display for ErrorContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.format())
+    }
+}
+
 /// Runtime errors that can occur during execution
 #[derive(Error, Debug, Clone)]
 pub enum RuntimeError {
@@ -99,10 +266,18 @@ pub enum RuntimeError {
     /// Not implemented
     #[error("NotImplementedError: {feature}")]
     NotImplementedError { feature: String },
+
+    /// Error with additional context (file, line, suggestions)
+    #[error("{error}\n{context}")]
+    WithContext {
+        error: Box<RuntimeError>,
+        context: ErrorContext,
+    },
 }
 
 /// Result type for runtime operations
 pub type RuntimeResult<T> = Result<T, RuntimeError>;
+
 
 impl RuntimeError {
     /// Create a type error
@@ -128,11 +303,58 @@ impl RuntimeError {
         Self::NameError { name: name.into() }
     }
 
+    /// Create a name error with context and suggestions
+    pub fn name_error_with_suggestions(
+        name: impl Into<String>,
+        file: Option<&str>,
+        line: Option<usize>,
+        similar_names: Vec<String>,
+    ) -> Self {
+        let name_str = name.into();
+        let mut ctx = ErrorContext::new();
+
+        if let Some(f) = file {
+            ctx.location = ctx.location.with_file(f);
+        }
+        if let Some(l) = line {
+            ctx.location = ctx.location.with_line(l);
+        }
+
+        for similar in similar_names {
+            ctx.suggestions.push(format!("Did you mean '{}'?", similar));
+        }
+
+        Self::WithContext {
+            error: Box::new(Self::NameError { name: name_str }),
+            context: ctx,
+        }
+    }
+
     /// Create an attribute error
     pub fn attribute_error(type_name: impl Into<String>, attr: impl Into<String>) -> Self {
         Self::AttributeError {
             type_name: type_name.into(),
             attr: attr.into(),
+        }
+    }
+
+    /// Create an attribute error with suggestions
+    pub fn attribute_error_with_suggestions(
+        type_name: impl Into<String>,
+        attr: impl Into<String>,
+        similar_attrs: Vec<String>,
+    ) -> Self {
+        let mut ctx = ErrorContext::new();
+        for similar in similar_attrs {
+            ctx.suggestions.push(format!("Did you mean '{}'?", similar));
+        }
+
+        Self::WithContext {
+            error: Box::new(Self::AttributeError {
+                type_name: type_name.into(),
+                attr: attr.into(),
+            }),
+            context: ctx,
         }
     }
 
@@ -164,6 +386,47 @@ impl RuntimeError {
         }
     }
 
+    /// Create an import error
+    pub fn import_error(module: impl Into<String>) -> Self {
+        Self::ImportError {
+            module: module.into(),
+        }
+    }
+
+    /// Create an import error with suggestions
+    pub fn import_error_with_suggestions(
+        module: impl Into<String>,
+        similar_modules: Vec<String>,
+    ) -> Self {
+        let mut ctx = ErrorContext::new();
+        for similar in similar_modules {
+            ctx.suggestions.push(format!("Did you mean '{}'?", similar));
+        }
+        ctx.notes.push("Make sure the module is installed and in your PYTHONPATH".to_string());
+
+        Self::WithContext {
+            error: Box::new(Self::ImportError {
+                module: module.into(),
+            }),
+            context: ctx,
+        }
+    }
+
+    /// Add context to an existing error
+    pub fn with_context(self, context: ErrorContext) -> Self {
+        Self::WithContext {
+            error: Box::new(self),
+            context,
+        }
+    }
+
+    /// Add location information to an existing error
+    pub fn with_location(self, file: &str, line: usize) -> Self {
+        let location = SourceLocation::new().with_file(file).with_line(line);
+        let context = ErrorContext::new().with_location(location);
+        self.with_context(context)
+    }
+
     /// Get the Python exception name for this error
     pub fn exception_name(&self) -> &'static str {
         match self {
@@ -189,6 +452,23 @@ impl RuntimeError {
             Self::SyntaxError { .. } => "SyntaxError",
             Self::InternalError { .. } => "RuntimeError",
             Self::NotImplementedError { .. } => "NotImplementedError",
+            Self::WithContext { error, .. } => error.exception_name(),
+        }
+    }
+
+    /// Get the error context if present
+    pub fn get_context(&self) -> Option<&ErrorContext> {
+        match self {
+            Self::WithContext { context, .. } => Some(context),
+            _ => None,
+        }
+    }
+
+    /// Get the inner error (unwrapping WithContext if present)
+    pub fn inner(&self) -> &RuntimeError {
+        match self {
+            Self::WithContext { error, .. } => error.inner(),
+            _ => self,
         }
     }
 }
@@ -301,5 +581,97 @@ mod tests {
         let parse_err: Result<i64, _> = "not_a_number".parse();
         let err: RuntimeError = parse_err.unwrap_err().into();
         assert_eq!(err.exception_name(), "ValueError");
+    }
+
+    #[test]
+    fn test_source_location() {
+        let loc = SourceLocation::new()
+            .with_file("test.py")
+            .with_line(42)
+            .with_column(10)
+            .with_function("my_function");
+
+        assert!(loc.has_info());
+        let formatted = loc.format();
+        assert!(formatted.contains("test.py"));
+        assert!(formatted.contains("42"));
+        assert!(formatted.contains("10"));
+        assert!(formatted.contains("my_function"));
+    }
+
+    #[test]
+    fn test_error_context() {
+        let ctx = ErrorContext::new()
+            .with_location(SourceLocation::new().with_file("test.py").with_line(10))
+            .with_context("While processing user input")
+            .with_suggestion("Check if the variable is defined")
+            .with_note("Variables must be defined before use");
+
+        assert!(ctx.has_info());
+        let formatted = ctx.format();
+        assert!(formatted.contains("test.py"));
+        assert!(formatted.contains("While processing"));
+        assert!(formatted.contains("Suggestion"));
+        assert!(formatted.contains("Note"));
+    }
+
+    #[test]
+    fn test_error_with_context() {
+        let err = RuntimeError::name_error("undefined_var")
+            .with_location("test.py", 42);
+
+        let msg = err.to_string();
+        assert!(msg.contains("undefined_var"));
+        assert!(msg.contains("test.py"));
+        assert!(msg.contains("42"));
+    }
+
+    #[test]
+    fn test_name_error_with_suggestions() {
+        let err = RuntimeError::name_error_with_suggestions(
+            "prnt",
+            Some("test.py"),
+            Some(10),
+            vec!["print".to_string()],
+        );
+
+        let msg = err.to_string();
+        assert!(msg.contains("prnt"));
+        assert!(msg.contains("test.py"));
+        assert!(msg.contains("Did you mean 'print'"));
+    }
+
+    #[test]
+    fn test_attribute_error_with_suggestions() {
+        let err = RuntimeError::attribute_error_with_suggestions(
+            "str",
+            "uper",
+            vec!["upper".to_string()],
+        );
+
+        let msg = err.to_string();
+        assert!(msg.contains("uper"));
+        assert!(msg.contains("Did you mean 'upper'"));
+    }
+
+    #[test]
+    fn test_import_error_with_suggestions() {
+        let err = RuntimeError::import_error_with_suggestions(
+            "numpyy",
+            vec!["numpy".to_string()],
+        );
+
+        let msg = err.to_string();
+        assert!(msg.contains("numpyy"));
+        assert!(msg.contains("Did you mean 'numpy'"));
+        assert!(msg.contains("PYTHONPATH"));
+    }
+
+    #[test]
+    fn test_inner_error() {
+        let err = RuntimeError::name_error("test")
+            .with_location("file.py", 10);
+        
+        assert!(matches!(err.inner(), RuntimeError::NameError { .. }));
     }
 }

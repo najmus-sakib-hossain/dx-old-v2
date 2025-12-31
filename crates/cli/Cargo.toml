@@ -36,6 +36,7 @@ dx-media = { path = "../media" }
 dx-generator = { path = "../generator", features = ["serde-compat"] }
 dx-driven = { path = "../driven" }
 dx-check = { path = "../check" }
+dx-security = { path = "../security" }
 dcp = { path = "../dcp" }
 
 [dev-dependencies]
