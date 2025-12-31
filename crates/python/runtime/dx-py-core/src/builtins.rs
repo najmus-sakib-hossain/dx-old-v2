@@ -228,6 +228,9 @@ fn format_value(value: &PyValue) -> String {
         PyValue::Coroutine(coro) => {
             format!("<coroutine object {} at {:p}>", coro.name, coro.as_ref())
         }
+        PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
+        PyValue::Function(f) => format!("<function {}>", f.name),
+        PyValue::Iterator(_) => "<iterator>".to_string(),
     }
 }
 

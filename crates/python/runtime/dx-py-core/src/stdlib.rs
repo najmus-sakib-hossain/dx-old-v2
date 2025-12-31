@@ -1238,6 +1238,15 @@ fn value_to_json(value: &PyValue) -> RuntimeResult<String> {
             // Serialize coroutine as a string representation
             Ok(format!("\"<coroutine object {}>\"", escape_json_string(&coro.name)))
         }
+        PyValue::Builtin(b) => {
+            Ok(format!("\"<built-in function {}>\"", escape_json_string(&b.name)))
+        }
+        PyValue::Function(f) => {
+            Ok(format!("\"<function {}>\"", escape_json_string(&f.name)))
+        }
+        PyValue::Iterator(_) => {
+            Ok("\"<iterator>\"".to_string())
+        }
     }
 }
 
@@ -3598,6 +3607,30 @@ fn value_to_json_with_options(
                 escape_json_string(&format!("<coroutine object {}>", coro.name))
             };
             Ok(format!("\"{}\"", coro_str))
+        }
+        PyValue::Builtin(b) => {
+            let builtin_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<built-in function {}>", b.name))
+            } else {
+                escape_json_string(&format!("<built-in function {}>", b.name))
+            };
+            Ok(format!("\"{}\"", builtin_str))
+        }
+        PyValue::Function(f) => {
+            let func_str = if options.ensure_ascii {
+                escape_json_string_ascii(&format!("<function {}>", f.name))
+            } else {
+                escape_json_string(&format!("<function {}>", f.name))
+            };
+            Ok(format!("\"{}\"", func_str))
+        }
+        PyValue::Iterator(_) => {
+            let iter_str = if options.ensure_ascii {
+                escape_json_string_ascii("<iterator>")
+            } else {
+                escape_json_string("<iterator>")
+            };
+            Ok(format!("\"{}\"", iter_str))
         }
     }
 }

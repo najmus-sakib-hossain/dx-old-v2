@@ -749,6 +749,9 @@ impl Repl {
             PyValue::BoundMethod(_) => "<bound method>".to_string(),
             PyValue::Generator(_) => "<generator object>".to_string(),
             PyValue::Coroutine(_) => "<coroutine object>".to_string(),
+            PyValue::Builtin(b) => format!("<built-in function {}>", b.name),
+            PyValue::Function(f) => format!("<function {}>", f.name),
+            PyValue::Iterator(_) => "<iterator>".to_string(),
         }
     }
 }

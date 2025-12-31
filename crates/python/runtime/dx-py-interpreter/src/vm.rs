@@ -299,7 +299,7 @@ impl VirtualMachine {
             "<module>",
             CodeRef {
                 bytecode_offset: 0,
-                num_locals: names.len() as u32,
+                num_locals: names.len() as u16,
                 stack_size: 256,
                 num_args: 0,
                 num_kwonly_args: 0,
