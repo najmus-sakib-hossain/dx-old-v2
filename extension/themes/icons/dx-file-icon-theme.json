@@ -67,16 +67,24 @@
   "rootFolder": "_repo",
   "iconDefinitions": {
     "_file": {
-      "iconPath": "./macos/file-generic.svg"
+      "fontId": "octicons",
+      "fontCharacter": "\\f011",
+      "fontSize": "114%"
     },
     "_file_light": {
-      "iconPath": "./macos/file-generic-light.svg"
+      "fontId": "octicons",
+      "fontCharacter": "\\f011",
+      "fontSize": "114%"
     },
     "_folder": {
-      "iconPath": "./macos/folder-generic.svg"
+      "fontId": "octicons",
+      "fontCharacter": "\\f016",
+      "fontSize": "114%"
     },
     "_folder_light": {
-      "iconPath": "./macos/folder-generic-light.svg"
+      "fontId": "octicons",
+      "fontCharacter": "\\f016",
+      "fontSize": "114%"
     },
     "_repo": {
       "fontId": "octicons",
@@ -840,6 +848,7 @@
     "dx": "_code"
   },
   "fileNames": {
+    "dx": "_code",
     "package.json": "_npm",
     "package-lock.json": "_npm",
     ".npmrc": "_npm",
