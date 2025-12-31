@@ -1,0 +1,1 @@
+git clone https://github.com/material-extensions/vscode-material-icon-theme
