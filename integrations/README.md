@@ -57,3 +57,7 @@ Still dx serializer human version is not showing!!!
 
 3. Only Macos Setting product icons should be used from Macos vscode production icons and every other will be intellij-theme product icon
 
+
+1. Good, but I am seeing dx extension extension host or output - maybe dx extension serializer is not even configured correctly!!!
+2. the folder svg - use #fff and #000 for light and dark theme there too at folders that we don't have icons for and also current the dx-dark is the actual light theme svg and light theme svg is the actual light theme svg!!!
+3. And what happend to product icons as for product icon we should use icons from intellij-theme-master but current its showing weired fonts so please fix it!!!
