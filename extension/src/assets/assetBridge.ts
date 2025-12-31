@@ -154,7 +154,7 @@ export class AssetBridge {
             args.push('--prefix', options.prefix);
         }
 
-        const response = await this.execDxJson<CLIResponse<IconAsset[]>>(args);
+        const response = await this.execDxJson<CLIResponse<IconAsset>>(args);
         if (isErrorResponse(response)) {
             throw new AssetBridgeError(response.error, response.code, response.hint);
         }
@@ -202,7 +202,7 @@ export class AssetBridge {
             args.push('--category', options.category);
         }
 
-        const response = await this.execDxJson<CLIResponse<FontAsset[]>>(args);
+        const response = await this.execDxJson<CLIResponse<FontAsset>>(args);
         if (isErrorResponse(response)) {
             throw new AssetBridgeError(response.error, response.code, response.hint);
         }
@@ -250,7 +250,7 @@ export class AssetBridge {
             args.push('--provider', options.provider);
         }
 
-        const response = await this.execDxJson<CLIResponse<MediaAsset[]>>(args);
+        const response = await this.execDxJson<CLIResponse<MediaAsset>>(args);
         if (isErrorResponse(response)) {
             throw new AssetBridgeError(response.error, response.code, response.hint);
         }
@@ -269,9 +269,9 @@ export class AssetBridge {
 
         // Fetch samples from each asset type in parallel
         const [iconResult, fontResult, mediaResult] = await Promise.all([
-            this.execDxJson<CLIResponse<IconAsset[]>>(['icon', 'samples', '--format', 'json']),
-            this.execDxJson<CLIResponse<FontAsset[]>>(['font', 'samples', '--format', 'json']),
-            this.execDxJson<CLIResponse<MediaAsset[]>>(['media', 'samples', '--format', 'json']),
+            this.execDxJson<CLIResponse<IconAsset>>(['icon', 'samples', '--format', 'json']),
+            this.execDxJson<CLIResponse<FontAsset>>(['font', 'samples', '--format', 'json']),
+            this.execDxJson<CLIResponse<MediaAsset>>(['media', 'samples', '--format', 'json']),
         ]);
 
         const samples: AssetSamples = {
@@ -300,7 +300,7 @@ export class AssetBridge {
             args.push('--type', mediaType);
         }
 
-        const response = await this.execDxJson<CLIResponse<MediaTool[]>>(args);
+        const response = await this.execDxJson<CLIResponse<MediaTool>>(args);
         if (isErrorResponse(response)) {
             throw new AssetBridgeError(response.error, response.code, response.hint);
         }
