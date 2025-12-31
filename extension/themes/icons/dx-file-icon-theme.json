@@ -79,28 +79,16 @@
       "fontSize": "114%"
     },
     "_folder": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f016",
-      "fontColor": "#fff",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic.svg"
     },
     "_folder_light": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f016",
-      "fontColor": "#000",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic-light.svg"
     },
     "_folder_expanded": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f007",
-      "fontColor": "#fff",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic.svg"
     },
     "_folder_expanded_light": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f007",
-      "fontColor": "#000",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic-light.svg"
     },
     "_repo": {
       "fontId": "octicons",
