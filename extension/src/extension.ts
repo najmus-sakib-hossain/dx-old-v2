@@ -163,45 +163,97 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         // 12. Register DocumentFormattingEditProvider for safe format-on-save
         registerFormattingProvider(context, dxCore);
 
-        // 13. Initialize Forge integration
-        await initializeForgeIntegration(context);
+        // 13. Initialize Forge integration (non-critical)
+        try {
+            await initializeForgeIntegration(context);
+        } catch (error) {
+            console.warn('DX: Forge integration failed (non-critical):', error);
+        }
 
-        // 14. Initialize dx-check linting
-        await initializeDxCheck(context);
+        // 14. Initialize dx-check linting (non-critical)
+        try {
+            await initializeDxCheck(context);
+        } catch (error) {
+            console.warn('DX: dx-check initialization failed (non-critical):', error);
+        }
 
         // 15. Register hover provider (Requirements: 5.6, 7.2)
-        registerHoverProvider(context);
+        try {
+            registerHoverProvider(context);
+        } catch (error) {
+            console.warn('DX: Hover provider registration failed:', error);
+        }
 
         // 16. Register diagnostics provider (Requirements: 5.8, 10.6)
-        registerDiagnosticsProvider(context);
+        try {
+            registerDiagnosticsProvider(context);
+        } catch (error) {
+            console.warn('DX: Diagnostics provider registration failed:', error);
+        }
 
         // 17. Register style hover provider for dx-style classnames (Requirements: 2.1, 2.2, 2.3)
-        registerStyleHoverProvider(context);
+        try {
+            registerStyleHoverProvider(context);
+        } catch (error) {
+            console.warn('DX: Style hover provider registration failed:', error);
+        }
 
         // 18. Initialize output mapping and CSS mini viewer (Requirements: 3.1-3.10)
-        await initializeOutputMapping(context);
-        registerCSSMiniViewerCommand(context);
+        try {
+            await initializeOutputMapping(context);
+            registerCSSMiniViewerCommand(context);
+        } catch (error) {
+            console.warn('DX: Output mapping initialization failed:', error);
+        }
 
         // 19. Register inline decoration provider for grouped classnames (Requirements: 5.1-5.6)
-        registerInlineDecorationProvider(context);
+        try {
+            registerInlineDecorationProvider(context);
+        } catch (error) {
+            console.warn('DX: Inline decoration provider registration failed:', error);
+        }
 
         // 20. Initialize Holographic Git components (Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.6)
-        await initializeHolographicGit(context);
+        try {
+            await initializeHolographicGit(context);
+        } catch (error) {
+            console.warn('DX: Holographic Git initialization failed:', error);
+        }
 
         // 21. Register asset picker placeholder commands (Requirements: 8.1-8.6)
-        registerAssetPickerCommands(context);
+        try {
+            registerAssetPickerCommands(context);
+        } catch (error) {
+            console.warn('DX: Asset picker commands registration failed:', error);
+        }
 
         // 22. Initialize Generator integration (Requirements: 2.1-2.6, 10.4)
-        await initializeGenerator(context);
+        try {
+            await initializeGenerator(context);
+        } catch (error) {
+            console.warn('DX: Generator initialization failed:', error);
+        }
 
         // 23. Initialize Driven integration (Requirements: 9.1-9.10)
-        await initializeDriven(context);
+        try {
+            await initializeDriven(context);
+        } catch (error) {
+            console.warn('DX: Driven initialization failed:', error);
+        }
 
         // 24. Initialize DCP integration (Requirements: 11.1-11.10)
-        await initializeDcp(context);
+        try {
+            await initializeDcp(context);
+        } catch (error) {
+            console.warn('DX: DCP initialization failed:', error);
+        }
 
         // 25. Initialize WWW integration (Requirements: 8.1-8.5)
-        await initializeWww(context);
+        try {
+            await initializeWww(context);
+        } catch (error) {
+            console.warn('DX: WWW initialization failed:', error);
+        }
 
         console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator + Driven + DCP + WWW)');
 
