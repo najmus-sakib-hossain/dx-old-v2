@@ -287,13 +287,14 @@ fn execute_command(command: &str, verbose: bool) -> Result<(), Box<dyn std::erro
         Ok(code) => {
             if verbose {
                 println!("Compiled {} bytes of bytecode", code.code.len());
+                println!("Locals: {}", code.nlocals);
             }
 
             // Convert constants from bytecode format to PyValue
             let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
             
-            // Execute the bytecode
-            match vm.execute_bytecode(code.code, constants, code.names) {
+            // Execute the bytecode with the correct number of locals
+            match vm.execute_bytecode_with_locals(code.code, constants, code.names, code.nlocals as usize) {
                 Ok(result) => {
                     if !matches!(result, PyValue::None) {
                         println!("{}", format_value(&result));
@@ -366,7 +367,7 @@ fn execute_file(file: &PathBuf, verbose: bool) -> Result<(), Box<dyn std::error:
             let vm = VirtualMachine::new();
             let constants: Vec<PyValue> = code.constants.iter().map(constant_to_pyvalue).collect();
             
-            match vm.execute_bytecode(code.code, constants, code.names) {
+            match vm.execute_bytecode_with_locals(code.code, constants, code.names, code.nlocals as usize) {
                 Ok(result) => {
                     if verbose && !matches!(result, PyValue::None) {
                         println!("Result: {}", format_value(&result));

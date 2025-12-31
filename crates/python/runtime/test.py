@@ -1,1 +1,3 @@
-print(1 + 2)
+# Test list comprehension
+squares = [x * x for x in range(5)]
+print(squares)

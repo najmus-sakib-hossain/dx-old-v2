@@ -12,6 +12,8 @@
         "Get-ChildItem *",
         "ls *",
         "./target/release/dx-py.exe *",
-        "echo *"
+        "echo *",
+        ".\\target\\debug\\dx-py-cli.exe *",
+        "target\\debug\\dx-py-cli.exe *"
     ]
 }

@@ -294,12 +294,23 @@ impl VirtualMachine {
         constants: Vec<PyValue>,
         names: Vec<String>,
     ) -> InterpreterResult<PyValue> {
+        self.execute_bytecode_with_locals(bytecode, constants, names, 256)
+    }
+
+    /// Execute compiled bytecode with specified number of locals
+    pub fn execute_bytecode_with_locals(
+        &self,
+        bytecode: Vec<u8>,
+        constants: Vec<PyValue>,
+        names: Vec<String>,
+        num_locals: usize,
+    ) -> InterpreterResult<PyValue> {
         // Create a dummy function for the frame
         let func = Arc::new(PyFunction::new(
             "<module>",
             CodeRef {
                 bytecode_offset: 0,
-                num_locals: names.len() as u16,
+                num_locals: num_locals as u16,
                 stack_size: 256,
                 num_args: 0,
                 num_kwonly_args: 0,
