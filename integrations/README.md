@@ -15,3 +15,45 @@ Plase study the integrations vscode-material-icons-theme folder make file set fi
 
 And previosly we were using lono.png as the logo of dark theme icons so I can created another logo and previous logo in media dark-logo.png and there is also a light-logo.png - Now, if its possible to know what theme it is - Like if in vscode you can detech light and dark theme then use light-logo.png and dark-logo.png but if its not possible then just use new logo.png!!! from extension media folder correctly!!!
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Still the human version is showing!!!
+
+
+
+In dx files please use current light.svg and dark.svg - make sure svg smaller if you can - And liked the empty folder icon that we was previous very much so please bring it back and make all the file color to be "#fff" on dark theme and "#000" on dark then and show a hover color change and in that please also put our newly added dx file icon with hover color too as its no svg!!! And do these:
+
+
+
+Still dx serializer human version is not showing!!!
+
+1. As we are using font svg icons then use our dx icon as svg with hover color and use dx theme colors intead of randome colors for icons
+
+2. Empty folder should be like the macos folders other will be like the vscode colorless file icon theme
+
+3. Only Macos Setting product icons should be used from Macos vscode production icons and every other will be intellij-theme product icon
+

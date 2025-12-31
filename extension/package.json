@@ -30,6 +30,7 @@
   ],
   "icon": "media/logo.png",
   "activationEvents": [
+    "onStartupFinished",
     "onFileSystem:dxlens",
     "onLanguage:dx",
     "onLanguage:typescript",
