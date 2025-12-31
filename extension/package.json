@@ -56,8 +56,8 @@
         ],
         "configuration": "./language-configuration.json",
         "icon": {
-          "light": "./media/file-extension-light.png",
-          "dark": "./media/file-extension-dark.png"
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
         }
       }
     ],
@@ -78,6 +78,20 @@
         "label": "DX (Dark)",
         "uiTheme": "vs-dark",
         "path": "./themes/dx-dark.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "dx-file-icon-theme",
+        "label": "DX File Icons",
+        "path": "./themes/icons/dx-file-icon-theme.json"
+      }
+    ],
+    "productIconThemes": [
+      {
+        "id": "dx-product-icons",
+        "label": "DX Product Icons",
+        "path": "./themes/product-icons/dx-product-icon-theme.json"
       }
     ],
     "commands": [
