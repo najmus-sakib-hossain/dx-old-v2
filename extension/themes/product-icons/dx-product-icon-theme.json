@@ -25,28 +25,28 @@
   ],
   "iconDefinitions": {
     "explorer-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e000"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E800"
     },
     "search-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e001"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E801"
     },
     "run-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e002"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E802"
     },
     "source-control-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e003"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E803"
     },
     "extensions-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e004"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E804"
     },
     "remote-explorer-view-icon": {
-      "fontId": "macos-modern",
-      "fontCharacter": "\\e005"
+      "fontId": "intellij-icons",
+      "fontCharacter": "\\E805"
     },
     "settings-view-bar-icon": {
       "fontId": "macos-modern",

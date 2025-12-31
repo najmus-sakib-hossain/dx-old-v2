@@ -63,33 +63,50 @@
   ],
   "file": "_file",
   "folder": "_folder",
-  "folderExpanded": "_folder",
+  "folderExpanded": "_folder_expanded",
   "rootFolder": "_repo",
   "iconDefinitions": {
     "_file": {
       "fontId": "octicons",
       "fontCharacter": "\\f011",
+      "fontColor": "#fff",
       "fontSize": "114%"
     },
     "_file_light": {
       "fontId": "octicons",
       "fontCharacter": "\\f011",
+      "fontColor": "#000",
       "fontSize": "114%"
     },
     "_folder": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f016",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic.svg"
     },
     "_folder_light": {
-      "fontId": "octicons",
-      "fontCharacter": "\\f016",
-      "fontSize": "114%"
+      "iconPath": "./macos/folder-generic.svg"
+    },
+    "_folder_expanded": {
+      "iconPath": "./macos/folder-generic.svg"
+    },
+    "_folder_expanded_light": {
+      "iconPath": "./macos/folder-generic.svg"
     },
     "_repo": {
       "fontId": "octicons",
       "fontCharacter": "\\f001",
+      "fontColor": "#fff",
       "fontSize": "114%"
+    },
+    "_repo_light": {
+      "fontId": "octicons",
+      "fontCharacter": "\\f001",
+      "fontColor": "#000",
+      "fontSize": "114%"
+    },
+    "_dx": {
+      "iconPath": "./dx-file-dark.svg"
+    },
+    "_dx_light": {
+      "iconPath": "./dx-file-light.svg"
     },
     "_js": {
       "fontCharacter": "\\f129",
@@ -692,9 +709,18 @@
   },
   "light": {
     "file": "_file_light",
-    "folder": "_folder_light"
+    "folder": "_folder_light",
+    "folderExpanded": "_folder_expanded_light",
+    "rootFolder": "_repo_light",
+    "fileExtensions": {
+      "dx": "_dx_light"
+    },
+    "fileNames": {
+      "dx": "_dx_light"
+    }
   },
   "fileExtensions": {
+    "dx": "_dx",
     "js": "_js",
     "mjs": "_js",
     "cjs": "_js",
@@ -844,11 +870,10 @@
     "env.local": "_env",
     "env.development": "_env",
     "env.production": "_env",
-    "env.test": "_env",
-    "dx": "_code"
+    "env.test": "_env"
   },
   "fileNames": {
-    "dx": "_code",
+    "dx": "_dx",
     "package.json": "_npm",
     "package-lock.json": "_npm",
     ".npmrc": "_npm",

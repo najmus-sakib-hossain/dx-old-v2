@@ -446,15 +446,23 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
     // Track URIs we're currently redirecting to avoid loops
     const redirectingUris = new Set<string>();
 
+    console.log('DX Serializer: Setting up auto-redirect for .dx files');
+
     // Listen for document opens
     context.subscriptions.push(
         vscode.workspace.onDidOpenTextDocument(async (document) => {
+            console.log(`DX Serializer: Document opened - scheme: ${document.uri.scheme}, path: ${document.uri.fsPath}`);
+
             // Only redirect file:// scheme .dx files
             if (document.uri.scheme !== 'file') {
+                console.log('DX Serializer: Skipping - not file:// scheme');
                 return;
             }
 
-            if (!isExactlyDxFile(document.uri)) {
+            const isDxFile = isExactlyDxFile(document.uri);
+            console.log(`DX Serializer: isExactlyDxFile result: ${isDxFile}`);
+
+            if (!isDxFile) {
                 return;
             }
 
@@ -462,15 +470,18 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
 
             // Avoid redirect loops
             if (redirectingUris.has(uriString)) {
+                console.log('DX Serializer: Skipping - already redirecting');
                 return;
             }
 
             redirectingUris.add(uriString);
+            console.log(`DX Serializer: Starting redirect for ${uriString}`);
 
             try {
                 // Detect format and convert if needed
                 const content = document.getText();
                 const detection = detectFormat(content);
+                console.log(`DX Serializer: Detected format: ${detection.format}`);
 
                 if (isSourceFormat(detection.format)) {
                     // Convert source format to LLM format
@@ -479,6 +490,7 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
 
                 // Close the file:// document and open with dxlens://
                 const lensUri = getLensUri(document.uri);
+                console.log(`DX Serializer: Redirecting to ${lensUri.toString()}`);
 
                 // Use a small delay to avoid race conditions
                 setTimeout(async () => {
@@ -497,6 +509,7 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
                         // Open with dxlens:// scheme
                         const doc = await vscode.workspace.openTextDocument(lensUri);
                         await vscode.window.showTextDocument(doc);
+                        console.log('DX Serializer: Redirect completed successfully');
                     } catch (error) {
                         console.error('DX Serializer: Auto-redirect failed:', error);
                     } finally {
