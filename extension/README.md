@@ -596,6 +596,10 @@ node out/humanParserV3.test.js
 node out/formatDetector.test.js
 node out/converters/converters.test.js
 node out/dxCore.test.js
+
+powershell -ExecutionPolicy Bypass -File extension/media/resize.ps1
+npx vsce package --no-dependencies
+kiro --install-extension vscode-dx-0.3.0.vsix
 ```
 
 ## 📚 Related Documentation
