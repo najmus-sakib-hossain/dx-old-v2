@@ -1136,3 +1136,9 @@ Welcome to the future. Welcome to **Dx.**
 
 **Star this repo if Dx excites you! ⭐**  
 **Follow our progress as we march toward the January 1, 2026 launch.**
+
+
+Good, now please this codebase carefully as we only have the dx serializer and human version problem so please fix this carefully and correctly - Currently I am getting this error!!!
+
+```command 'dx.refreshFromDisk' not found```
+

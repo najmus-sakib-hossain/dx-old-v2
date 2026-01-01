@@ -39,7 +39,15 @@
     "onLanguage:javascriptreact",
     "workspaceContains:**/*.dx",
     "workspaceContains:**/*.dxm",
-    "workspaceContains:dx"
+    "workspaceContains:dx",
+    "onCommand:dx.refreshFromDisk",
+    "onCommand:dx.forceSave",
+    "onCommand:dx.showDenseView",
+    "onCommand:dx.formatDocument",
+    "onCommand:dx.setColorTheme",
+    "onCommand:dxm.convertToHuman",
+    "onCommand:dxm.convertToLlm",
+    "onCommand:dxm.toggleTableStyle"
   ],
   "main": "./out/extension.js",
   "contributes": {

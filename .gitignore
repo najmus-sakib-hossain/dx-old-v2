@@ -104,3 +104,5 @@ benchmarks/*.json
 playground/benchmark-test/node_modules/
 playground/package-manager/*/node_modules/
 playground/package-manager/*/bun.lockb
+# DX binary cache
+.dx/cache/
