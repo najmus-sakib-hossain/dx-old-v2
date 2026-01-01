@@ -29,23 +29,23 @@ This implementation plan migrates multi-language formatter and linter integratio
     - Support Windows (Chocolatey, Scoop), macOS (Homebrew), Linux (apt, dnf, pacman)
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
 
-- [-] 3. Implement Python handler
-  - [ ] 3.1 Create `src/languages/python.rs` with PythonHandler
+- [x] 3. Implement Python handler
+  - [x] 3.1 Create `src/languages/python.rs` with PythonHandler
     - Add ruff_python_formatter and ruff_python_ast dependencies to Cargo.toml
     - Implement LanguageHandler trait for .py and .pyi extensions
     - Use PySourceType::Stub for .pyi files, PySourceType::Python for .py
     - Implement format using format_module_source
     - Implement lint using syntax validation via parsing
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
-  - [ ] 3.2 Write property test for Python formatting idempotence
+  - [x] 3.2 Write property test for Python formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (Python)**
     - **Validates: Requirements 2.2**
-  - [ ] 3.3 Write property test for Python syntax validation
+  - [x] 3.3 Write property test for Python syntax validation
     - **Property 3: Syntax Validation Correctness (Python)**
     - **Validates: Requirements 2.3**
 
-- [ ] 4. Implement C/C++ handler
-  - [ ] 4.1 Create `src/languages/cpp.rs` with CppHandler
+- [-] 4. Implement C/C++ handler
+  - [-] 4.1 Create `src/languages/cpp.rs` with CppHandler
     - Implement LanguageHandler trait for .c, .cpp, .cc, .cxx, .h, .hpp, .hxx extensions
     - Use ExternalToolManager to find/install clang-format and clang-tidy
     - Implement format using clang-format with style detection (.clang-format or Google default)

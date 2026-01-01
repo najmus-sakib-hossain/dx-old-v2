@@ -399,6 +399,7 @@ impl ExternalToolManager {
         match tool {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
+            "ruff" => Some("ruff".to_string()),
             _ => None,
         }
     }
@@ -408,6 +409,7 @@ impl ExternalToolManager {
         match tool {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
+            "ruff" => Some("ruff".to_string()),
             _ => None,
         }
     }
@@ -417,6 +419,7 @@ impl ExternalToolManager {
         match tool {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
+            "ruff" => Some("ruff".to_string()),
             _ => None,
         }
     }
@@ -463,6 +466,7 @@ impl ExternalToolManager {
             "clang-format" | "clang-tidy" => Self::get_clang_instructions(os),
             "rustfmt" | "cargo-clippy" | "clippy-driver" => Self::get_rust_instructions(name),
             "ktlint" => Self::get_ktlint_instructions(os),
+            "ruff" => Self::get_ruff_instructions(os),
             _ => format!("Please install {} manually.", name),
         }
     }
@@ -545,6 +549,43 @@ impl ExternalToolManager {
                    curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.0.0/ktlint\n\
                    chmod +x ktlint\n\
                    sudo mv ktlint /usr/local/bin/"
+                    .to_string()
+            }
+        }
+    }
+
+    fn get_ruff_instructions(os: OperatingSystem) -> String {
+        match os {
+            OperatingSystem::Windows => {
+                "To install ruff on Windows:\n\n\
+                 Option 1 - pip:\n\
+                   pip install ruff\n\n\
+                 Option 2 - pipx:\n\
+                   pipx install ruff\n\n\
+                 Option 3 - Scoop:\n\
+                   scoop install ruff\n\n\
+                 Option 4 - Chocolatey:\n\
+                   choco install ruff"
+                    .to_string()
+            }
+            OperatingSystem::MacOS => {
+                "To install ruff on macOS:\n\n\
+                 Option 1 - Homebrew:\n\
+                   brew install ruff\n\n\
+                 Option 2 - pip:\n\
+                   pip install ruff\n\n\
+                 Option 3 - pipx:\n\
+                   pipx install ruff"
+                    .to_string()
+            }
+            OperatingSystem::Linux => {
+                "To install ruff on Linux:\n\n\
+                 Option 1 - pip:\n\
+                   pip install ruff\n\n\
+                 Option 2 - pipx:\n\
+                   pipx install ruff\n\n\
+                 Option 3 - Cargo:\n\
+                   cargo install ruff"
                     .to_string()
             }
         }

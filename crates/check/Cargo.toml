@@ -81,6 +81,9 @@ thiserror = { workspace = true }
 anyhow = { workspace = true }
 miette = { workspace = true, features = ["fancy"] }
 
+# Python support
+rustpython-parser = "0.4"
+
 # Timestamps
 chrono = { workspace = true }
 

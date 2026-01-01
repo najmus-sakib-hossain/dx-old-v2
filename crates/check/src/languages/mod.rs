@@ -6,11 +6,13 @@
 
 pub mod diagnostic;
 pub mod external_tools;
+pub mod python;
 
 use std::path::Path;
 
 pub use diagnostic::{Diagnostic, Severity};
 pub use external_tools::{ExternalToolManager, InstallError, OperatingSystem, PackageManager};
+pub use python::PythonHandler;
 
 /// Result type for file processing operations
 #[derive(Debug, Clone, PartialEq, Eq)]
