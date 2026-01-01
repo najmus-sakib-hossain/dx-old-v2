@@ -7,7 +7,7 @@ ws|*@/www,@/backend
 ed|*neovim,zed,vscode,cursor,antigravity,replit,firebase-studio
 #f(repo|cont|pl|tk|it)
 https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,packages,scripts,style,tests
-#:js|javascript/typescript|bun-runtime|tsc|vite|bun-package-manager|react
+#:js|javascript|bun-runtime|tsc|vite|bun-package-manager|react
 #:python|py|python|cpython|python|uv|django
 #y(pt|th)
 @/style|dx
