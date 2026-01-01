@@ -9,6 +9,7 @@ pub mod diagnostic;
 pub mod external_tools;
 pub mod go;
 pub mod python;
+pub mod rust_lang;
 
 use std::path::Path;
 
@@ -17,6 +18,7 @@ pub use diagnostic::{Diagnostic, Severity};
 pub use external_tools::{ExternalToolManager, InstallError, OperatingSystem, PackageManager};
 pub use go::GoHandler;
 pub use python::PythonHandler;
+pub use rust_lang::RustHandler;
 
 /// Result type for file processing operations
 #[derive(Debug, Clone, PartialEq, Eq)]

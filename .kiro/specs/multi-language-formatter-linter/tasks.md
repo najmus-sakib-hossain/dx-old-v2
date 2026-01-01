@@ -71,19 +71,19 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 2: Formatting Round-Trip Consistency (Go)**
     - **Validates: Requirements 4.2**
 
-- [-] 6. Implement Rust handler
-  - [-] 6.1 Create `src/languages/rust_lang.rs` with RustHandler
+- [x] 6. Implement Rust handler
+  - [x] 6.1 Create `src/languages/rust_lang.rs` with RustHandler
     - Implement LanguageHandler trait for .rs extension
     - Use ExternalToolManager to find/install rustfmt and clippy
     - Implement format using rustfmt with config detection (rustfmt.toml)
     - Default to edition 2021 when no config found
     - Implement lint using cargo clippy
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
-  - [ ] 6.2 Write property test for Rust config file detection
+  - [x] 6.2 Write property test for Rust config file detection
     - **Property 9: Config File Detection (Rust)**
     - **Validates: Requirements 5.6**
 
-- [ ] 7. Implement PHP handler
+- [-] 7. Implement PHP handler
   - [ ] 7.1 Create `src/languages/php.rs` with PhpHandler
     - Add mago-formatter, mago-linter, mago-database, mago-syntax, mago-names, mago-semantics, mago-php-version dependencies
     - Implement LanguageHandler trait for .php extension
