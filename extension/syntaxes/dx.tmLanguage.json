@@ -7,13 +7,25 @@
       "include": "#comments"
     },
     {
+      "include": "#llm-context-line"
+    },
+    {
+      "include": "#llm-reference-line"
+    },
+    {
+      "include": "#llm-section-header"
+    },
+    {
+      "include": "#llm-data-row"
+    },
+    {
       "include": "#section-headers"
     },
     {
       "include": "#key-value-line"
     },
     {
-      "include": "#llm-format"
+      "include": "#llm-root-pair"
     }
   ],
   "repository": {
@@ -25,11 +37,193 @@
         }
       ]
     },
+    "llm-context-line": {
+      "patterns": [
+        {
+          "match": "^(#c:)(.*)$",
+          "captures": {
+            "1": {
+              "name": "keyword.control.context.dx"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#llm-pipe-values"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "llm-reference-line": {
+      "patterns": [
+        {
+          "match": "^(#:)([a-zA-Z0-9_]+)(\\|)(.*)$",
+          "captures": {
+            "1": {
+              "name": "keyword.control.reference.dx"
+            },
+            "2": {
+              "name": "variable.other.reference.dx"
+            },
+            "3": {
+              "name": "punctuation.separator.pipe.dx"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "#llm-pipe-values"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "llm-section-header": {
+      "patterns": [
+        {
+          "match": "^(#)([a-zA-Z])(\\()([^)]+)(\\))$",
+          "captures": {
+            "1": {
+              "name": "keyword.control.section.dx"
+            },
+            "2": {
+              "name": "entity.name.tag.dx"
+            },
+            "3": {
+              "name": "punctuation.definition.parameters.begin.dx"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "#llm-pipe-values"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.parameters.end.dx"
+            }
+          }
+        }
+      ]
+    },
+    "llm-data-row": {
+      "patterns": [
+        {
+          "match": "^(?!#)([^|=\\n]+)(\\|.*)$",
+          "captures": {
+            "1": {
+              "name": "constant.other.key.dx"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#llm-pipe-values"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "llm-root-pair": {
+      "patterns": [
+        {
+          "match": "^([a-zA-Z_][a-zA-Z0-9_]*)(\\|)(.*)$",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.dx"
+            },
+            "2": {
+              "name": "punctuation.separator.pipe.dx"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#llm-value-content"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "llm-pipe-values": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.pipe.dx",
+          "match": "\\|"
+        },
+        {
+          "name": "punctuation.separator.semicolon.dx",
+          "match": ";"
+        },
+        {
+          "include": "#llm-value-content"
+        }
+      ]
+    },
+    "llm-value-content": {
+      "patterns": [
+        {
+          "name": "variable.other.reference.dx",
+          "match": "\\^[a-zA-Z0-9_]+"
+        },
+        {
+          "name": "keyword.operator.star.dx",
+          "match": "\\*"
+        },
+        {
+          "name": "string.other.link.dx",
+          "match": "@/[a-zA-Z0-9_/.,-]+"
+        },
+        {
+          "name": "markup.underline.link.dx",
+          "match": "https?://[^\\s|;,]+"
+        },
+        {
+          "name": "constant.numeric.version.dx",
+          "match": "\\b[0-9]+\\.[0-9]+\\.[0-9]+\\b"
+        },
+        {
+          "name": "constant.language.boolean.dx",
+          "match": "\\b(true|false|yes|no|\\+|-)\\b"
+        },
+        {
+          "name": "constant.language.null.dx",
+          "match": "\\b(null|none|all|latest|default)\\b"
+        },
+        {
+          "name": "constant.numeric.dx",
+          "match": "\\b[0-9]+\\.?[0-9]*\\b"
+        },
+        {
+          "name": "string.unquoted.dx",
+          "match": "[a-zA-Z][a-zA-Z0-9_-]*"
+        }
+      ]
+    },
     "section-headers": {
       "patterns": [
         {
-          "name": "entity.name.tag.dx",
-          "match": "^\\[[a-zA-Z0-9_.]+\\]"
+          "match": "^(\\[[a-zA-Z0-9_.]+\\])\\s*(=)?\\s*(.*)$",
+          "captures": {
+            "1": {
+              "name": "entity.name.tag.dx"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.dx"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#value-content"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -191,22 +385,6 @@
         {
           "name": "string.unquoted.dx",
           "match": "[a-zA-Z][a-zA-Z0-9_-]*"
-        }
-      ]
-    },
-    "llm-format": {
-      "patterns": [
-        {
-          "name": "keyword.control.context.dx",
-          "match": "^#c:.*$"
-        },
-        {
-          "name": "keyword.control.reference.dx",
-          "match": "^#:.*$"
-        },
-        {
-          "name": "keyword.control.section.dx",
-          "match": "^#[a-zA-Z]\\([^)]+\\)$"
         }
       ]
     }
