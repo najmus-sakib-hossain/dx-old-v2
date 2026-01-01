@@ -44,23 +44,23 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 3: Syntax Validation Correctness (Python)**
     - **Validates: Requirements 2.3**
 
-- [-] 4. Implement C/C++ handler
-  - [-] 4.1 Create `src/languages/cpp.rs` with CppHandler
+- [x] 4. Implement C/C++ handler
+  - [x] 4.1 Create `src/languages/cpp.rs` with CppHandler
     - Implement LanguageHandler trait for .c, .cpp, .cc, .cxx, .h, .hpp, .hxx extensions
     - Use ExternalToolManager to find/install clang-format and clang-tidy
     - Implement format using clang-format with style detection (.clang-format or Google default)
     - Implement lint using clang-tidy with appropriate language standard flags
     - Use C11 for C files, C++17 for C++ files
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
-  - [ ] 4.2 Write property test for C/C++ language standard selection
+  - [x] 4.2 Write property test for C/C++ language standard selection
     - **Property 10: Language Standard Selection**
     - **Validates: Requirements 3.7**
-  - [ ] 4.3 Write property test for config file detection
+  - [x] 4.3 Write property test for config file detection
     - **Property 9: Config File Detection (C/C++)**
     - **Validates: Requirements 3.6**
 
-- [ ] 5. Implement Go handler
-  - [ ] 5.1 Create `src/languages/go.rs` with GoHandler
+- [-] 5. Implement Go handler
+  - [-] 5.1 Create `src/languages/go.rs` with GoHandler
     - Add gofmt and gold dependencies to Cargo.toml
     - Implement LanguageHandler trait for .go extension
     - Implement format using gofmt::formatter::format
