@@ -7,6 +7,7 @@
 pub mod cpp;
 pub mod diagnostic;
 pub mod external_tools;
+pub mod go;
 pub mod python;
 
 use std::path::Path;
@@ -14,6 +15,7 @@ use std::path::Path;
 pub use cpp::CppHandler;
 pub use diagnostic::{Diagnostic, Severity};
 pub use external_tools::{ExternalToolManager, InstallError, OperatingSystem, PackageManager};
+pub use go::GoHandler;
 pub use python::PythonHandler;
 
 /// Result type for file processing operations

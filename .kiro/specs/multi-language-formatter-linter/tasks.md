@@ -59,20 +59,20 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 9: Config File Detection (C/C++)**
     - **Validates: Requirements 3.6**
 
-- [-] 5. Implement Go handler
-  - [-] 5.1 Create `src/languages/go.rs` with GoHandler
+- [x] 5. Implement Go handler
+  - [x] 5.1 Create `src/languages/go.rs` with GoHandler
     - Add gofmt and gold dependencies to Cargo.toml
     - Implement LanguageHandler trait for .go extension
     - Implement format using gofmt::formatter::format
     - Implement lint using gofmt parser for syntax validation
     - Attempt gold linter when go.mod exists, fall back to syntax-only
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
-  - [ ] 5.2 Write property test for Go formatting idempotence
+  - [x] 5.2 Write property test for Go formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (Go)**
     - **Validates: Requirements 4.2**
 
-- [ ] 6. Implement Rust handler
-  - [ ] 6.1 Create `src/languages/rust_lang.rs` with RustHandler
+- [-] 6. Implement Rust handler
+  - [-] 6.1 Create `src/languages/rust_lang.rs` with RustHandler
     - Implement LanguageHandler trait for .rs extension
     - Use ExternalToolManager to find/install rustfmt and clippy
     - Implement format using rustfmt with config detection (rustfmt.toml)

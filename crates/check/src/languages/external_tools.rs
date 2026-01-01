@@ -400,6 +400,7 @@ impl ExternalToolManager {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
             "ruff" => Some("ruff".to_string()),
+            "gofmt" | "go" => Some("golang".to_string()),
             _ => None,
         }
     }
@@ -410,6 +411,7 @@ impl ExternalToolManager {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
             "ruff" => Some("ruff".to_string()),
+            "gofmt" | "go" => Some("go".to_string()),
             _ => None,
         }
     }
@@ -420,6 +422,7 @@ impl ExternalToolManager {
             "clang-format" | "clang-tidy" => Some("llvm".to_string()),
             "ktlint" => Some("ktlint".to_string()),
             "ruff" => Some("ruff".to_string()),
+            "gofmt" | "go" => Some("go".to_string()),
             _ => None,
         }
     }
@@ -430,6 +433,7 @@ impl ExternalToolManager {
             "clang-format" => Some("clang-format".to_string()),
             "clang-tidy" => Some("clang-tidy".to_string()),
             "ktlint" => None, // Not available in apt
+            "gofmt" | "go" => Some("golang".to_string()),
             _ => None,
         }
     }
@@ -439,6 +443,7 @@ impl ExternalToolManager {
         match tool {
             "clang-format" | "clang-tidy" => Some("clang-tools-extra".to_string()),
             "ktlint" => None, // Not available in dnf
+            "gofmt" | "go" => Some("golang".to_string()),
             _ => None,
         }
     }
@@ -448,6 +453,7 @@ impl ExternalToolManager {
         match tool {
             "clang-format" | "clang-tidy" => Some("clang".to_string()),
             "ktlint" => None, // Not available in pacman
+            "gofmt" | "go" => Some("go".to_string()),
             _ => None,
         }
     }
@@ -467,6 +473,7 @@ impl ExternalToolManager {
             "rustfmt" | "cargo-clippy" | "clippy-driver" => Self::get_rust_instructions(name),
             "ktlint" => Self::get_ktlint_instructions(os),
             "ruff" => Self::get_ruff_instructions(os),
+            "gofmt" | "go" => Self::get_go_instructions(os),
             _ => format!("Please install {} manually.", name),
         }
     }
@@ -591,6 +598,40 @@ impl ExternalToolManager {
         }
     }
 
+    fn get_go_instructions(os: OperatingSystem) -> String {
+        match os {
+            OperatingSystem::Windows => {
+                "To install Go (which includes gofmt) on Windows:\n\n\
+                 Option 1 - Chocolatey:\n\
+                   choco install golang\n\n\
+                 Option 2 - Scoop:\n\
+                   scoop install go\n\n\
+                 Option 3 - Download from Go:\n\
+                   https://go.dev/dl/"
+                    .to_string()
+            }
+            OperatingSystem::MacOS => {
+                "To install Go (which includes gofmt) on macOS:\n\n\
+                 Option 1 - Homebrew:\n\
+                   brew install go\n\n\
+                 Option 2 - Download from Go:\n\
+                   https://go.dev/dl/"
+                    .to_string()
+            }
+            OperatingSystem::Linux => {
+                "To install Go (which includes gofmt) on Linux:\n\n\
+                 Debian/Ubuntu:\n\
+                   sudo apt-get install golang\n\n\
+                 Fedora/RHEL:\n\
+                   sudo dnf install golang\n\n\
+                 Arch Linux:\n\
+                   sudo pacman -S go\n\n\
+                 Or download from:\n\
+                   https://go.dev/dl/"
+                    .to_string()
+            }
+        }
+    }
 
     /// Run an external tool and capture its output
     ///
