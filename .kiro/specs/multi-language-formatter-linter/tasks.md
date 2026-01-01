@@ -6,18 +6,18 @@ This implementation plan migrates multi-language formatter and linter integratio
 
 ## Tasks
 
-- [-] 1. Set up language module infrastructure
-  - [-] 1.1 Create `src/languages/mod.rs` with LanguageHandler trait and FileProcessor
+- [x] 1. Set up language module infrastructure
+  - [x] 1.1 Create `src/languages/mod.rs` with LanguageHandler trait and FileProcessor
     - Define the `LanguageHandler` trait with `extensions()`, `format()`, `lint()`, `check()` methods
     - Define `FileStatus` enum (Changed, Unchanged, Ignored, Error)
     - Implement `FileProcessor` struct with handler registration and routing
     - _Requirements: 1.1, 1.2_
-  - [-] 1.2 Create `src/languages/diagnostic.rs` with unified Diagnostic structure
+  - [x] 1.2 Create `src/languages/diagnostic.rs` with unified Diagnostic structure
     - Define `Diagnostic` struct with file_path, message, line, column, severity, category, rule
     - Define `Severity` enum (Error, Warning, Info)
     - Implement Display trait for formatted output
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [ ] 1.3 Write property test for diagnostic structure completeness
+  - [x] 1.3 Write property test for diagnostic structure completeness
     - **Property 4: Diagnostic Structure Completeness**
     - **Validates: Requirements 1.4, 2.4, 6.4, 9.4, 11.1-11.4**
 

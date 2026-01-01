@@ -70,6 +70,7 @@ pub mod config;
 pub mod diagnostics;
 pub mod engine;
 pub mod fix;
+pub mod languages;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 pub mod marketplace;
