@@ -21,15 +21,15 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 4: Diagnostic Structure Completeness**
     - **Validates: Requirements 1.4, 2.4, 6.4, 9.4, 11.1-11.4**
 
-- [-] 2. Create external tool manager
-  - [-] 2.1 Create `src/languages/external_tools.rs` with tool discovery and installation
+- [x] 2. Create external tool manager
+  - [x] 2.1 Create `src/languages/external_tools.rs` with tool discovery and installation
     - Implement `find_tool()` to search PATH and common locations
     - Implement `install_tool()` with platform-specific package manager support
     - Implement `get_install_instructions()` for manual installation guidance
     - Support Windows (Chocolatey, Scoop), macOS (Homebrew), Linux (apt, dnf, pacman)
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
 
-- [ ] 3. Implement Python handler
+- [-] 3. Implement Python handler
   - [ ] 3.1 Create `src/languages/python.rs` with PythonHandler
     - Add ruff_python_formatter and ruff_python_ast dependencies to Cargo.toml
     - Implement LanguageHandler trait for .py and .pyi extensions

@@ -5,10 +5,12 @@
 //! PHP, Kotlin, Markdown, and TOML.
 
 pub mod diagnostic;
+pub mod external_tools;
 
 use std::path::Path;
 
 pub use diagnostic::{Diagnostic, Severity};
+pub use external_tools::{ExternalToolManager, InstallError, OperatingSystem, PackageManager};
 
 /// Result type for file processing operations
 #[derive(Debug, Clone, PartialEq, Eq)]
