@@ -164,12 +164,12 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 7: Unchanged File Detection**
     - **Validates: Requirements 10.3**
 
-- [ ] 13. Add file extension routing tests
-  - [ ] 13.1 Write property test for file extension routing
+- [x] 13. Add file extension routing tests
+  - [x] 13.1 Write property test for file extension routing
     - **Property 1: File Extension Routing**
     - **Validates: Requirements 1.2**
 
-- [ ] 14. Checkpoint - Ensure all tests pass
+- [-] 14. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 15. Final integration and documentation
