@@ -83,7 +83,7 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 9: Config File Detection (Rust)**
     - **Validates: Requirements 5.6**
 
-- [-] 7. Implement PHP handler
+- [ ] 7. Implement PHP handler
   - [ ] 7.1 Create `src/languages/php.rs` with PhpHandler
     - Add mago-formatter, mago-linter, mago-database, mago-syntax, mago-names, mago-semantics, mago-php-version dependencies
     - Implement LanguageHandler trait for .php extension
