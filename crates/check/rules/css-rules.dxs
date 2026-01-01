@@ -5,7 +5,7 @@
 language: "CSS"
 source: "biome"
 version: "0.1.0"
-total_rules: 7
+total_rules: 5
 
 @rule
 name: "noDuplicateSelectors"
@@ -36,26 +36,6 @@ fixable: false
 recommended: true
 is_formatter: false
 description: "Disallow invalid position for @import"
-
-@rule
-name: "noDuplicateSelectors"
-prefixed_name: "css/noDuplicateSelectors"
-category: "suspicious"
-severity: "warn"
-fixable: false
-recommended: true
-is_formatter: false
-description: "Disallow duplicate selectors"
-
-@rule
-name: "noInvalidPositionAtImportRule"
-prefixed_name: "css/noInvalidPositionAtImportRule"
-category: "correctness"
-severity: "error"
-fixable: false
-recommended: true
-is_formatter: false
-description: "Disallow invalid position for @import rules"
 
 @rule
 name: "noUnknownUnit"

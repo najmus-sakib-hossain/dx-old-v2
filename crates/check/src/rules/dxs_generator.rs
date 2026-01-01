@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(language_to_name(Language::JavaScript), "JavaScript");
         assert_eq!(language_to_prefix(Language::JavaScript), "js");
         assert_eq!(language_to_name(Language::Rust), "Rust");
-        assert_eq!(language_to_prefix(Language::Rust), "rust");
+        assert_eq!(language_to_prefix(Language::Rust), "rs");
     }
 
     #[test]

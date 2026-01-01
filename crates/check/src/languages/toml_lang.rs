@@ -371,20 +371,27 @@ mod property_tests {
         prop_oneof![
             // Simple key-value
             arb_toml_kv().prop_map(|kv| format!("{}\n", kv)),
-            // Table with key-values
-            (arb_toml_key(), prop::collection::vec(arb_toml_kv(), 1..5))
-                .prop_map(|(table, kvs)| {
+            // Table with unique key-values (use index to ensure uniqueness)
+            (arb_toml_key(), prop::collection::vec(arb_toml_value(), 1..5))
+                .prop_map(|(table, values)| {
+                    let kvs: Vec<String> = values.iter().enumerate()
+                        .map(|(i, v)| format!("key{} = {}", i, v))
+                        .collect();
                     format!("[{}]\n{}\n", table, kvs.join("\n"))
                 }),
-            // Multiple tables
-            (arb_toml_key(), arb_toml_kv(), arb_toml_key(), arb_toml_kv())
-                .prop_map(|(t1, kv1, t2, kv2)| {
-                    format!("[{}]\n{}\n\n[{}]\n{}\n", t1, kv1, t2, kv2)
+            // Multiple tables with unique names
+            (arb_toml_key(), arb_toml_kv())
+                .prop_map(|(t1, kv1)| {
+                    format!("[{}]\n{}\n\n[other_table]\nvalue = 42\n", t1, kv1)
                 }),
             // Nested table
             (arb_toml_key(), arb_toml_key(), arb_toml_kv())
-                .prop_map(|(t1, t2, kv)| {
-                    format!("[{}.{}]\n{}\n", t1, t2, kv)
+                .prop_filter_map("tables must be different", |(t1, t2, kv)| {
+                    if t1 != t2 {
+                        Some(format!("[{}.{}]\n{}\n", t1, t2, kv))
+                    } else {
+                        None
+                    }
                 }),
         ]
     }
@@ -396,12 +403,14 @@ mod property_tests {
             arb_toml_key().prop_map(|k| format!("[{}\n", k)),
             // Missing value
             arb_toml_key().prop_map(|k| format!("{} = \n", k)),
-            // Invalid key (starts with number)
-            Just("123key = \"value\"\n".to_string()),
             // Unclosed string
             arb_toml_key().prop_map(|k| format!("{} = \"unclosed\n", k)),
             // Double equals
             arb_toml_key().prop_map(|k| format!("{} == \"value\"\n", k)),
+            // Invalid table header (empty)
+            Just("[]\nkey = \"value\"\n".to_string()),
+            // Unclosed array
+            arb_toml_key().prop_map(|k| format!("{} = [1, 2, 3\n", k)),
         ]
     }
 

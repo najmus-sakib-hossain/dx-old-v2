@@ -332,7 +332,22 @@ impl RegistryClient {
         }
 
         // Parse name@version
-        if let Some((name, version)) = spec.split_once('@') {
+        // Handle scoped packages like @company/rules@1.0.0
+        if spec.starts_with('@') {
+            // Scoped package: @scope/name or @scope/name@version
+            // Find the version separator (last @ after the scope)
+            if let Some(slash_pos) = spec.find('/') {
+                let after_slash = &spec[slash_pos..];
+                if let Some(at_pos) = after_slash.rfind('@') {
+                    // Has version: @scope/name@version
+                    let name = spec[..slash_pos + at_pos].to_string();
+                    let version = spec[slash_pos + at_pos + 1..].to_string();
+                    return Ok((name, Some(version), InstallSource::Registry));
+                }
+            }
+            // No version, just @scope/name
+            Ok((spec.to_string(), None, InstallSource::Registry))
+        } else if let Some((name, version)) = spec.split_once('@') {
             Ok((name.to_string(), Some(version.to_string()), InstallSource::Registry))
         } else {
             Ok((spec.to_string(), None, InstallSource::Registry))
