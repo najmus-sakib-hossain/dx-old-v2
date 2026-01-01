@@ -21,8 +21,8 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 4: Diagnostic Structure Completeness**
     - **Validates: Requirements 1.4, 2.4, 6.4, 9.4, 11.1-11.4**
 
-- [ ] 2. Create external tool manager
-  - [ ] 2.1 Create `src/languages/external_tools.rs` with tool discovery and installation
+- [-] 2. Create external tool manager
+  - [-] 2.1 Create `src/languages/external_tools.rs` with tool discovery and installation
     - Implement `find_tool()` to search PATH and common locations
     - Implement `install_tool()` with platform-specific package manager support
     - Implement `get_install_instructions()` for manual installation guidance
