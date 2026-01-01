@@ -1142,3 +1142,9 @@ Good, now please this codebase carefully as we only have the dx serializer and h
 
 ```command 'dx.refreshFromDisk' not found```
 
+9:45 PM
+
+Now, first understand my words carefully!!!
+so, in the integrations check/submodules/biome folder - I previouly created check using biome codebase - But now I I want to create my own formatter and linter to beat biome - but as I created check using that codebase - I integrated other languages like c, cpp, php, rust, python other language formatter and linter in that codebase - Now please study the check / submodules / biome codebase for those other languages connection that I did - As I want to put those into my own formatter and linter in rust at crates rust folder so please study my own check codebase and please put my other lanuages code into my new crates check folder!!!
+
+And create a spec for this task!!!
