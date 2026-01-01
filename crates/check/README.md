@@ -1,6 +1,6 @@
 # dx-check
 
-A fast, multi-language linter built in Rust with binary rule serialization.
+A fast, multi-language linter and formatter built in Rust with binary rule serialization.
 
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-green.svg)](LICENSE)
@@ -13,6 +13,7 @@ A fast, multi-language linter built in Rust with binary rule serialization.
 - **LSP server**: Real-time diagnostics in your editor
 - **Auto-fix**: Automatic fixes for many rules
 - **Multiple output formats**: Pretty, compact, JSON, GitHub Actions, JUnit
+- **Check and Write modes**: Preview changes before applying or write directly
 
 ## Installation
 
@@ -35,12 +36,79 @@ dx-check --fix .
 # Check specific files
 dx-check src/main.ts src/utils.ts
 
+# Format files (check mode - shows diff without modifying)
+dx-check format .
+
+# Format files (write mode - applies changes)
+dx-check format --write .
+
+# Lint files
+dx-check lint .
+
 # Analyze project
 dx-check analyze
 
 # List available rules
 dx-check rule list
 ```
+
+## Multi-Language Support
+
+dx-check provides unified formatting and linting for multiple programming languages through a single CLI interface.
+
+### Supported Languages and Extensions
+
+| Language | Extensions | Formatter | Linter | Type |
+|----------|------------|-----------|--------|------|
+| **Python** | `.py`, `.pyi` | ruff_python_formatter | Syntax validation | Library |
+| **C/C++** | `.c`, `.cpp`, `.cc`, `.cxx`, `.h`, `.hpp`, `.hxx` | clang-format | clang-tidy | External |
+| **Go** | `.go` | gofmt.rs | Syntax validation + gold | Library |
+| **Rust** | `.rs` | rustfmt | cargo clippy | External |
+| **PHP** | `.php` | mago-formatter | mago-linter + semantics | Library |
+| **Kotlin** | `.kt`, `.kts` | ktlint | ktlint | External |
+| **Markdown** | `.md`, `.markdown` | rumdl | rumdl rules (50+) | Library |
+| **TOML** | `.toml` | taplo | taplo parser + DOM | Library |
+| **JavaScript/TypeScript** | `.js`, `.jsx`, `.ts`, `.tsx` | oxc | oxc | Native |
+
+### Language-Specific Features
+
+#### Python
+- Uses ruff_python_formatter for PEP 8 compliant formatting
+- Distinguishes between source files (`.py`) and stub files (`.pyi`)
+- Syntax validation via AST parsing
+
+#### C/C++
+- Uses clang-format with style detection (`.clang-format` or Google default)
+- Uses clang-tidy for comprehensive linting
+- Automatic language standard selection: C11 for C files, C++17 for C++ files
+
+#### Go
+- Pure Rust implementation via gofmt.rs
+- Syntax validation via parser
+- Optional gold linter when `go.mod` exists
+
+#### Rust
+- Uses rustfmt with config detection (`rustfmt.toml`, `.rustfmt.toml`)
+- Uses cargo clippy for linting
+- Defaults to Rust edition 2021
+
+#### PHP
+- Uses mago-formatter for formatting
+- Comprehensive linting via mago-linter and mago-semantics
+- Reports parse errors and semantic issues
+
+#### Kotlin
+- Uses ktlint for both formatting and linting
+- Supports `.kt` (source) and `.kts` (script) files
+
+#### Markdown
+- Uses rumdl with 50+ Markdown rules
+- Preserves original line endings (LF, CRLF, CR)
+- Auto-fix support via FixCoordinator
+
+#### TOML
+- Uses taplo for formatting
+- Validates syntax and semantics via DOM validation
 
 ## CLI Reference
 
@@ -50,6 +118,7 @@ dx-check [OPTIONS] [PATHS]... [COMMAND]
 Commands:
   check     Check files for issues (default)
   format    Format files
+  lint      Lint files for issues (multi-language support)
   init      Initialize configuration
   analyze   Show project analysis
   rule      Manage rules
@@ -67,6 +136,117 @@ Options:
       --no-cache         Disable caching
   -h, --help             Print help
   -V, --version          Print version
+```
+
+### Format Command
+
+```bash
+# Check formatting (default - shows diff without modifying files)
+dx-check format .
+
+# Apply formatting changes to files
+dx-check format --write .
+
+# Format specific files
+dx-check format --write src/main.py src/utils.go
+```
+
+### Lint Command
+
+```bash
+# Lint all supported files
+dx-check lint .
+
+# Lint with JSON output
+dx-check lint --format json .
+
+# Lint specific files
+dx-check lint src/main.rs src/lib.rs
+```
+
+### Check Command
+
+```bash
+# Check files (lint + format check)
+dx-check check .
+
+# Check with auto-fix
+dx-check check --fix .
+
+# Check and write formatting changes
+dx-check check --write .
+```
+
+## External Tool Requirements
+
+Some languages require external tools to be installed. dx-check will attempt automatic installation when tools are missing, or provide installation instructions.
+
+### C/C++ (clang-format, clang-tidy)
+
+**Windows:**
+```bash
+# Chocolatey
+choco install llvm
+
+# Scoop
+scoop install llvm
+```
+
+**macOS:**
+```bash
+# Homebrew
+brew install llvm
+
+# Xcode Command Line Tools
+xcode-select --install
+```
+
+**Linux:**
+```bash
+# Debian/Ubuntu
+sudo apt-get install clang-format clang-tidy
+
+# Fedora/RHEL
+sudo dnf install clang-tools-extra
+
+# Arch Linux
+sudo pacman -S clang
+```
+
+### Rust (rustfmt, clippy)
+
+```bash
+# Via rustup (all platforms)
+rustup component add rustfmt
+rustup component add clippy
+```
+
+### Kotlin (ktlint)
+
+**Windows:**
+```bash
+# Chocolatey
+choco install ktlint
+
+# Scoop
+scoop install ktlint
+```
+
+**macOS:**
+```bash
+# Homebrew
+brew install ktlint
+```
+
+**Linux:**
+```bash
+# Snap
+sudo snap install ktlint
+
+# Manual
+curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.0.0/ktlint
+chmod +x ktlint
+sudo mv ktlint /usr/local/bin/
 ```
 
 ## Configuration

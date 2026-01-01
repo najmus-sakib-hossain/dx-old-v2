@@ -169,20 +169,20 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 1: File Extension Routing**
     - **Validates: Requirements 1.2**
 
-- [-] 14. Checkpoint - Ensure all tests pass
+- [x] 14. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 15. Final integration and documentation
-  - [ ] 15.1 Update README.md with multi-language support documentation
+- [x] 15. Final integration and documentation
+  - [x] 15.1 Update README.md with multi-language support documentation
     - Document supported languages and extensions
     - Document CLI usage for format, lint, check commands
     - Document external tool requirements
     - _Requirements: All_
-  - [ ] 15.2 Add sample files for testing each language
+  - [x] 15.2 Add sample files for testing each language
     - Create playground/ directory with sample files for each language
     - _Requirements: All_
 
-- [ ] 16. Final checkpoint - Ensure all tests pass
+- [x] 16. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
