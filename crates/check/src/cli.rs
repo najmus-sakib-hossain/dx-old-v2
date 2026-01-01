@@ -62,6 +62,10 @@ pub enum Commands {
         /// Apply safe fixes automatically
         #[arg(short, long)]
         fix: bool,
+
+        /// Write changes to files (for multi-language support)
+        #[arg(short, long)]
+        write: bool,
     },
 
     /// Format files
@@ -73,6 +77,21 @@ pub enum Commands {
         /// Check if files are formatted (don't modify)
         #[arg(long)]
         check: bool,
+
+        /// Write changes to files
+        #[arg(short, long)]
+        write: bool,
+    },
+
+    /// Lint files for issues (multi-language support)
+    Lint {
+        /// Files or directories to lint
+        #[arg(default_value = ".")]
+        paths: Vec<PathBuf>,
+
+        /// Output format
+        #[arg(short, long, value_enum, default_value = "pretty")]
+        format: OutputFormat,
     },
 
     /// Initialize configuration

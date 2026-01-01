@@ -83,84 +83,84 @@ This implementation plan migrates multi-language formatter and linter integratio
     - **Property 9: Config File Detection (Rust)**
     - **Validates: Requirements 5.6**
 
-- [ ] 7. Implement PHP handler
-  - [ ] 7.1 Create `src/languages/php.rs` with PhpHandler
+- [x] 7. Implement PHP handler
+  - [x] 7.1 Create `src/languages/php.rs` with PhpHandler
     - Add mago-formatter, mago-linter, mago-database, mago-syntax, mago-names, mago-semantics, mago-php-version dependencies
     - Implement LanguageHandler trait for .php extension
     - Implement format using mago_formatter::Formatter
     - Implement lint using mago_syntax::parser, mago_semantics::SemanticsChecker, mago_linter::Linter
     - Report parse errors and semantic issues
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
-  - [ ] 7.2 Write property test for PHP formatting idempotence
+  - [x] 7.2 Write property test for PHP formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (PHP)**
     - **Validates: Requirements 6.2**
 
-- [ ] 8. Implement Kotlin handler
-  - [ ] 8.1 Create `src/languages/kotlin.rs` with KotlinHandler
+- [x] 8. Implement Kotlin handler
+  - [x] 8.1 Create `src/languages/kotlin.rs` with KotlinHandler
     - Implement LanguageHandler trait for .kt and .kts extensions
     - Use ExternalToolManager to find/install ktlint
     - Implement format using ktlint --format
     - Implement lint using ktlint (without --format)
     - Handle ktlint shell script execution on Windows via bash
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
-  - [ ] 8.2 Write property test for Kotlin formatting idempotence
+  - [x] 8.2 Write property test for Kotlin formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (Kotlin)**
     - **Validates: Requirements 7.2**
 
-- [ ] 9. Implement Markdown handler
-  - [ ] 9.1 Create `src/languages/markdown.rs` with MarkdownHandler
+- [x] 9. Implement Markdown handler
+  - [x] 9.1 Create `src/languages/markdown.rs` with MarkdownHandler
     - Add rumdl dependency to Cargo.toml
     - Implement LanguageHandler trait for .md and .markdown extensions
     - Detect and preserve original line endings
     - Implement format using rumdl rules and FixCoordinator
     - Implement lint using rumdl rules
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-  - [ ] 9.2 Write property test for line ending preservation
+  - [x] 9.2 Write property test for line ending preservation
     - **Property 8: Line Ending Preservation**
     - **Validates: Requirements 8.4**
-  - [ ] 9.3 Write property test for Markdown formatting idempotence
+  - [x] 9.3 Write property test for Markdown formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (Markdown)**
     - **Validates: Requirements 8.2**
 
-- [ ] 10. Implement TOML handler
-  - [ ] 10.1 Create `src/languages/toml.rs` with TomlHandler
+- [x] 10. Implement TOML handler
+  - [x] 10.1 Create `src/languages/toml.rs` with TomlHandler
     - Add taplo dependency to Cargo.toml
     - Implement LanguageHandler trait for .toml extension
     - Implement format using taplo::formatter::format
     - Implement lint using taplo::parser::parse and DOM validation
     - Report parse errors and semantic errors
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
-  - [ ] 10.2 Write property test for TOML formatting idempotence
+  - [x] 10.2 Write property test for TOML formatting idempotence
     - **Property 2: Formatting Round-Trip Consistency (TOML)**
     - **Validates: Requirements 9.2**
-  - [ ] 10.3 Write property test for TOML syntax validation
+  - [x] 10.3 Write property test for TOML syntax validation
     - **Property 3: Syntax Validation Correctness (TOML)**
     - **Validates: Requirements 9.3**
 
-- [ ] 11. Integrate with CLI
-  - [ ] 11.1 Update `src/cli.rs` to add format, lint, check subcommands
+- [x] 11. Integrate with CLI
+  - [x] 11.1 Update `src/cli.rs` to add format, lint, check subcommands
     - Add --write flag for write mode
     - Add file/directory arguments
     - Wire commands to FileProcessor
     - _Requirements: 1.1, 10.1, 10.2_
-  - [ ] 11.2 Update `src/engine.rs` to use FileProcessor for multi-language support
+  - [x] 11.2 Update `src/engine.rs` to use FileProcessor for multi-language support
     - Integrate language handlers with existing engine
     - Support parallel file processing with rayon
     - _Requirements: 1.3_
 
-- [ ] 12. Implement check/write mode logic
-  - [ ] 12.1 Add check mode and write mode support to all handlers
+- [x] 12. Implement check/write mode logic
+  - [x] 12.1 Add check mode and write mode support to all handlers
     - In check mode: display diffs without modifying files
     - In write mode: apply changes to files
     - Track changed/unchanged status
     - _Requirements: 10.1, 10.2, 10.3, 10.4_
-  - [ ] 12.2 Write property test for check mode file preservation
+  - [x] 12.2 Write property test for check mode file preservation
     - **Property 5: Check Mode File Preservation**
     - **Validates: Requirements 10.1**
-  - [ ] 12.3 Write property test for write mode file modification
+  - [x] 12.3 Write property test for write mode file modification
     - **Property 6: Write Mode File Modification**
     - **Validates: Requirements 10.2**
-  - [ ] 12.4 Write property test for unchanged file detection
+  - [x] 12.4 Write property test for unchanged file detection
     - **Property 7: Unchanged File Detection**
     - **Validates: Requirements 10.3**
 

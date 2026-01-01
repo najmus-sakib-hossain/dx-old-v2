@@ -8,8 +8,14 @@ pub mod cpp;
 pub mod diagnostic;
 pub mod external_tools;
 pub mod go;
+pub mod kotlin;
+pub mod markdown;
+#[cfg(test)]
+mod mode_tests;
+pub mod php;
 pub mod python;
 pub mod rust_lang;
+pub mod toml_lang;
 
 use std::path::Path;
 
@@ -17,8 +23,12 @@ pub use cpp::CppHandler;
 pub use diagnostic::{Diagnostic, Severity};
 pub use external_tools::{ExternalToolManager, InstallError, OperatingSystem, PackageManager};
 pub use go::GoHandler;
+pub use kotlin::KotlinHandler;
+pub use markdown::MarkdownHandler;
+pub use php::PhpHandler;
 pub use python::PythonHandler;
 pub use rust_lang::RustHandler;
+pub use toml_lang::TomlHandler;
 
 /// Result type for file processing operations
 #[derive(Debug, Clone, PartialEq, Eq)]

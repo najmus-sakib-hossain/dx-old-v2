@@ -74,6 +74,7 @@ pub mod languages;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 pub mod marketplace;
+pub mod multi_lang;
 pub mod plugin;
 pub mod project;
 pub mod reactor;
@@ -99,6 +100,7 @@ pub use fix::FixEngine;
 #[cfg(feature = "lsp")]
 pub use lsp::{start_lsp_server, DxCheckLanguageServer, LspConfig};
 pub use marketplace::{RegistryClient, RegistryConfig};
+pub use multi_lang::{MultiLangProcessor, MultiLangResult};
 pub use plugin::{Plugin, PluginLoader, PluginMeta};
 pub use project::ProjectProfile;
 pub use reactor::LintReactor;

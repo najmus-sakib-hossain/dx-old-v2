@@ -40,11 +40,14 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match &cli.command {
-        Some(Commands::Check { paths, fix }) => {
-            run_check(paths, *fix, &cli)
+        Some(Commands::Check { paths, fix, write }) => {
+            run_check(paths, *fix, *write, &cli)
         }
-        Some(Commands::Format { paths, check }) => {
-            run_format(paths, *check, &cli)
+        Some(Commands::Format { paths, check, write }) => {
+            run_format(paths, *check, *write, &cli)
+        }
+        Some(Commands::Lint { paths, format }) => {
+            run_lint(paths, format, &cli)
         }
         Some(Commands::Init { force }) => {
             run_init(*force)
@@ -75,7 +78,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
         }
         None => {
             // Default: check paths
-            run_check(&cli.paths, cli.fix, &cli)
+            run_check(&cli.paths, cli.fix, false, &cli)
         }
     }
 }
@@ -83,6 +86,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
 fn run_check(
     paths: &[std::path::PathBuf],
     fix: bool,
+    write: bool,
     cli: &Cli,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let root = paths.first().map(|p| p.as_path()).unwrap_or(Path::new("."));
@@ -217,10 +221,21 @@ fn run_check(
 fn run_format(
     _paths: &[std::path::PathBuf],
     _check: bool,
+    _write: bool,
     _cli: &Cli,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     // Format implementation would go here
     println!("Format command not yet implemented");
+    Ok(false)
+}
+
+fn run_lint(
+    _paths: &[std::path::PathBuf],
+    _format: &OutputFormat,
+    _cli: &Cli,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    // Lint implementation would go here
+    println!("Lint command not yet implemented");
     Ok(false)
 }
 
