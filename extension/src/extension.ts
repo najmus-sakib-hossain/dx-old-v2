@@ -104,38 +104,62 @@ let extensionContext: ExtensionContext | undefined;
  */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     console.log('DX Serializer: Activating extension...');
+    
+    // Create output channel for debugging
+    const outputChannel = vscode.window.createOutputChannel('DX Serializer');
+    outputChannel.appendLine('DX Serializer: Starting activation...');
 
     try {
         // 1. Load configuration
+        outputChannel.appendLine('Step 1: Loading configuration...');
         const config = loadConfiguration();
+        outputChannel.appendLine('Step 1: Configuration loaded successfully');
 
         // 2. Load WASM core (with fallback)
-        const dxCore = await loadDxCore(context.extensionPath, config.indentSize, config.keyPadding);
+        outputChannel.appendLine('Step 2: Loading DX core...');
+        let dxCore: DxCore;
+        try {
+            dxCore = await loadDxCore(context.extensionPath, config.indentSize, config.keyPadding);
+            outputChannel.appendLine(`Step 2: Using ${dxCore.isWasm ? 'WASM' : 'TypeScript fallback'} core`);
+        } catch (coreError) {
+            outputChannel.appendLine(`Step 2: WASM load failed, using fallback: ${coreError}`);
+            // Import fallback directly
+            const { createFallbackCore } = require('./dxCore');
+            dxCore = createFallbackCore(config.indentSize, config.keyPadding);
+        }
         console.log(`DX Serializer: Using ${dxCore.isWasm ? 'WASM' : 'TypeScript fallback'} core`);
 
         // 3. Initialize DocumentManager
+        outputChannel.appendLine('Step 3: Initializing DocumentManager...');
         const documentManager = new DxDocumentManager(dxCore, config);
         context.subscriptions.push(documentManager);
+        outputChannel.appendLine('Step 3: DocumentManager initialized');
 
         // 4. Initialize LensFileSystem
+        outputChannel.appendLine('Step 4: Initializing LensFileSystem...');
         const lensFileSystem = new DxLensFileSystem(dxCore, documentManager);
         context.subscriptions.push(lensFileSystem);
+        outputChannel.appendLine('Step 4: LensFileSystem initialized');
 
         // 5. Register FileSystemProvider for 'dxlens' scheme
+        outputChannel.appendLine('Step 5: Registering FileSystemProvider...');
         context.subscriptions.push(
             vscode.workspace.registerFileSystemProvider(DX_LENS_SCHEME, lensFileSystem, {
                 isCaseSensitive: false,
                 isReadonly: false,
             })
         );
+        outputChannel.appendLine('Step 5: FileSystemProvider registered');
 
         // 6. Create status bar item
+        outputChannel.appendLine('Step 6: Creating status bar...');
         const statusBarItem = vscode.window.createStatusBarItem(
             vscode.StatusBarAlignment.Right,
             100
         );
         statusBarItem.command = 'dx.showDenseView';
         context.subscriptions.push(statusBarItem);
+        outputChannel.appendLine('Step 6: Status bar created');
 
         // Store extension context
         extensionContext = {
@@ -146,16 +170,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         };
 
         // 7. Set up file watcher for external changes
+        outputChannel.appendLine('Step 7: Setting up file watcher...');
         setupFileWatcher(context, documentManager);
+        outputChannel.appendLine('Step 7: File watcher set up');
 
         // 8. Register commands
+        outputChannel.appendLine('Step 8: Registering commands...');
         registerCommands(context, documentManager, statusBarItem);
+        outputChannel.appendLine('Step 8: Commands registered');
 
         // 9. Set up auto-redirect from file:// to dxlens:// for .dx files
+        outputChannel.appendLine('Step 9: Setting up auto-redirect...');
         setupAutoRedirect(context, dxCore);
+        outputChannel.appendLine('Step 9: Auto-redirect set up');
 
         // 10. Set up configuration change listener
+        outputChannel.appendLine('Step 10: Setting up configuration listener...');
         setupConfigurationListener(context, documentManager);
+        outputChannel.appendLine('Step 10: Configuration listener set up');
 
         // 11. Set up active editor change listener for status bar
         setupActiveEditorListener(context, documentManager, statusBarItem);
@@ -255,11 +287,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             console.warn('DX: WWW initialization failed:', error);
         }
 
+        outputChannel.appendLine('DX: Extension activated successfully!');
         console.log('DX: Extension activated successfully (V3 format + Forge + Check + Holographic Git + Generator + Driven + DCP + WWW)');
 
     } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        const errorStack = error instanceof Error ? error.stack : '';
         console.error('DX Serializer: Activation failed:', error);
-        vscode.window.showErrorMessage(`DX Serializer: Failed to activate: ${error}`);
+        vscode.window.showErrorMessage(`DX Serializer: Failed to activate: ${errorMsg}`);
+        
+        // Log to output channel for debugging
+        const outputChannel = vscode.window.createOutputChannel('DX Serializer');
+        outputChannel.appendLine(`ACTIVATION FAILED: ${errorMsg}`);
+        outputChannel.appendLine(`Stack: ${errorStack}`);
+        outputChannel.show();
     }
 }
 
