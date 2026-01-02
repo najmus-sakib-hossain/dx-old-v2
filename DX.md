@@ -1,3 +1,99 @@
+So, for dx serializer I have two suggestions - And one question - llm can't read opcode right?? or not can it see opcode and it it be more accurate??
+Toon: 221 tokens 886 characters 58 words
+```toon
+language: JavaScript
+name: javascript-lint
+source: dx-check
+total: 8
+version: 0.1.0
+
+rules[8]{id,rule,prefix,category,severity,recommended,description,ref}:
+  1,no-console,js/no-console,suspicious,warn,true,"Disallow the use of console",no-console
+  2,no-debugger,js/no-debugger,suspicious,error,true,"Disallow the use of debugger",no-debugger
+  3,eqeqeq,js/eqeqeq,suspicious,warn,true,"Require the use of === and !==",eqeqeq
+  4,no-unused-vars,js/no-unused-vars,correctness,warn,false,"Disallow unused variables",no-unused-vars
+  5,prefer-const,js/prefer-const,style,warn,true,"Require const declarations for variables that are never reassigned",prefer-const
+  6,no-var,js/no-var,style,warn,true,"Require let or const instead of var",no-var
+  7,no-eval,js/no-eval,security,error,false,"Disallow the use of eval()",no-eval
+  8,no-with,js/no-with,suspicious,error,false,"Disallow with statements",no-with
+```
+Suggestion 1: 77 tokens 308 characters 17 words
+```dx
+dx1|J|javascript-lint|dx-check|0.1.0|!console,0,0,1,1;!debugger,0,1,1,1;eqeqeq,0,0,1,3,=== and !==;!unused-vars,1,0,0,0,unused variables;prefer-const,2,0,1,2,const declarations for variables that are never reassigned;!var,2,0,1,2,let or const instead of var;!eval,3,1,0,1,eval();!with,0,1,0,0,with statements
+```
+Suggestion 2: 125 tokens 502 characters 29 words
+```dx
+JavaScript|javascript-lint|dx-check|0.1.0
+@BASE=https://dx.dev/rules/
+$A=suspicious $B=style $C=Disallow the use of $D=Require 
+no-console|$A|warn|y|$Cconsole
+no-debugger|$A|error|y|$Cdebugger
+eqeqeq|$A|warn|y|$Dthe use of === and !==
+no-unused-vars|correctness|warn|n|Disallow unused variables
+prefer-const|$B|warn|y|$Dconst declarations for variables that are never reassigned
+no-var|$B|warn|y|$Dlet or const instead of var
+no-eval|security|error|n|$Ceval()
+no-with|$A|error|n|Disallow with statements
+```
+Suggestion 3: 65 tokens 260 characters 17 words
+```dx
+dx2|J|javascript-lint|dx-check|0.1.0|!console,Y;!debugger,c;eqeqeq,4,=== and !==;!unused-vars,B,unused variables;prefer-const,q,const declarations for variables that are never reassigned;!var,q,let or const instead of var;!eval,X,eval();!with,E,with statements
+```
+Suggestion 4: 63 tokens 252 characters 17 words
+```dx
+dx2|J|javascript-lint|dx-check|0.1.0|!consoleY;!debuggerc;eqeqeq4:=== and !==;!unused-varsB:unused variables;prefer-constq:const declarations for variables that are never reassigned;!varq:let or const instead of var;!evalX:eval();!withE:with statements
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 And please update the llm version to put all # : S values in the top as its designed to be read by llms so putting them in top will force llm to understand all shorthands correctly from the start!!!
 
 ```dx
