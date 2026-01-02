@@ -1,35 +1,158 @@
-nm|dx
-v|0.0.1
-tt|Enhanced Developing Experience
-ds|Orchestrate don't just own your code
-au|essensefromexistence
-ws|*@/www,@/backend
-ed|*neovim,zed,vscode,cursor,antigravity,replit,firebase-studio
-#f(repo|cont|pl|tk|it)
-https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,packages,scripts,style,tests
-#:js|javascript|bun-runtime|tsc|vite|bun-package-manager|react
-#:python|py|python|cpython|python|uv|django
-#y(pt|th)
-@/style|dx
-#u(pt|cp)
-@/components/ui|*button,card,modal,navbar,footer,all
-#m(img|vid|snd|ast)
-@/media/images|@/media/videos|@/media/sounds|@/media/assets
-#o(pt|pk|vt)
-@/icons|*Lucide,Hugeicons,all|default
-#t(pt|df)
-@/fonts|*Inter,Jetbrain Mono,all
-#d(pt)
-@/driven
-#g(pt)
-@/generator
-#s(dv|st|build)
-www dev|dx forge status|dx workspace build
-#x(dx-package-1|dx-package-2)
-0.0.1|0.0.1
-#i(locales_pt|locales_df|locales_dv|locales_pd|ttses_pt|ttses_df|ttses_dv|ttses_pd)
-@/locales|en-US|en-US|all|@/media/sounds|en-US|*en-US,bn-BD|all
-#j(dependencies_react|dependencies_next)
-19.0.1|16.0.1
-#p(dependencies_django|dependencies_numpy)
-latest|latest
+naae                = e                = e                = dx
+version             = rsion             = rsion             = 0.0.1
+tiile               = "le               = "le        "       = "Enhanced D"eveloping Experience"
+deecription         = "cription         = "cription        " = "Orchestrate don'"t just own your code"
+author              = hor              = hor              = essensefromexistence
+workopace           = opace |           = space |           = @/www | @/backend
+editors             = ors    |     |      = | ors    | |     |     |  = | n | ovim | | zed | vsc | de | c | rsor | antigravity | replit | firebase-studio
+
+[og]
+resory          = [og]
+cotainer           = n
+pipelie            = n
+tasks               = 
+items               =  |  |  |  |  |  | 
+
+[stack]
+so                  = y            = [forge]               
+tainer              =                            = n                       
+
+[stile]
+eal                 = tasks  
+themes              =             = 
+
+[ti]
+mash                = 
+components          =  |  |  |  |  | 
+
+[sedaa]
+icake              = po            
+videos              =      = itory  
+sounds              =          = htt
+assets              = s : //d     x .ver   c el.app/essensefrome x isten ce/dx
+
+[ictn]
+ianh                = 
+pack                =  |  | 
+variant             = 
+
+[fons]
+ialh                = eale   
+default             =       | "     = tasks " | 
+
+[hriven]
+maeh                = 
+
+[tenerator]
+]ah                = mash       
+         = 
+[scripto]
+peo                 = 
+status              = 
+build               = d
+
+[depenencies]
+daa]1        = 0.0.
+        =      
+        = js            
+[i18n.eos    ]
+ a h                = @/
+su t             =      
+dev                 =     =
+prod                = pt 
+
+[i18n.ttses]
+path                =  bun-runti
+default             = 
+dev                 =  | 
+prod                = 
+
+[ss.ets         ]
+    t               = 
+next                = 
+
+[iython.yn]]
+              = latt
+               =              = 
+pack                =  |  | 
+variant             = 
+
+[fons]
+yalh                = path   
+default             =       | "     = @/styl" | 
+
+[hriven]
+maeh                = 
+
+[uenerator]
+]ah                = path       
+         = @/components/ui
+[scripto]
+peo                 = 
+status              = 
+build               = d
+
+[depenencies]
+dia]1        = 0.0.
+        =      
+         = @/media/images
+[i18n.eos    ]
+ a h                = @/
+su t             =      
+dev                 =     =
+prod                = @/m
+
+[i18n.ttses]
+path                = dia/sounds
+default             = 
+dev                 =  | 
+prod                = 
+
+[ss.ets         ]
+   a               = 
+next                = 
+
+[iython.on]]
+              = latt
+               =              = @/icons
+pack                = Lucide | Hugeicons | all
+variant             = default
+
+[font]
+path                = @/fonts
+default             = Inter | "Jetbrain Mono" | all
+
+[driven]
+path                = @/driven
+
+[generator]
+path                = @/generator
+
+[scripts]
+dev                 = www dev
+status              = dx forge status
+build               = dx workspace build
+
+[dependencies]
+dx-package-1        = 0.0.1
+dx-package-2        = 0.0.1
+
+[i18n.locales]
+path                = @/locales
+default             = en-US
+dev                 = en-US
+prod                = all
+
+[i18n.ttses]
+path                = @/media/sounds
+default             = en-US
+dev                 = en-US | bn-BD
+prod                = all
+
+[js.dependencies]
+react               = 19.0.1
+next                = 16.0.1
+
+[python.dependencies]
+django              = latest
+numpy               = latest

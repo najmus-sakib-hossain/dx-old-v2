@@ -286,6 +286,9 @@ impl HumanFormatterV3 {
     ) -> String {
         let mut output = String::new();
 
+        // Maximum column width to prevent overly wide tables
+        const MAX_COL_WIDTH: usize = 30;
+
         // Calculate column widths
         let mut col_widths: Vec<usize> = expanded_schema
             .iter()
@@ -302,8 +305,11 @@ impl HumanFormatterV3 {
             }
         }
 
-        // Ensure minimum width of 3
-        let col_widths: Vec<usize> = col_widths.iter().map(|w| (*w).max(3)).collect();
+        // Ensure minimum width of 3 and maximum of MAX_COL_WIDTH
+        let col_widths: Vec<usize> = col_widths
+            .iter()
+            .map(|w| (*w).max(3).min(MAX_COL_WIDTH))
+            .collect();
 
         // Top border: ┌──────┬──────┬──────┐
         output.push('┌');
@@ -318,8 +324,10 @@ impl HumanFormatterV3 {
         // Header row: │ Col1 │ Col2 │ Col3 │
         output.push('│');
         for (i, col) in expanded_schema.iter().enumerate() {
-            let padding = col_widths[i] - col.chars().count();
-            output.push_str(&format!(" {}{} │", col, " ".repeat(padding)));
+            let width = col_widths[i];
+            let display = truncate_str(col, width);
+            let padding = width - display.chars().count();
+            output.push_str(&format!(" {}{} │", display, " ".repeat(padding)));
         }
         output.push('\n');
 
@@ -339,13 +347,14 @@ impl HumanFormatterV3 {
             for (i, value) in row.iter().enumerate() {
                 let cell = self.format_cell_value(value, refs);
                 let width = col_widths.get(i).copied().unwrap_or(3);
-                let cell_len = cell.chars().count();
+                let display = truncate_str(&cell, width);
+                let cell_len = display.chars().count();
                 let padding = width.saturating_sub(cell_len);
 
                 // Right-align numbers, center booleans, left-align strings
                 match value {
                     DxLlmValue::Num(_) => {
-                        output.push_str(&format!(" {}{} │", " ".repeat(padding), cell));
+                        output.push_str(&format!(" {}{} │", " ".repeat(padding), display));
                     }
                     DxLlmValue::Bool(_) | DxLlmValue::Null => {
                         let left_pad = padding / 2;
@@ -353,12 +362,12 @@ impl HumanFormatterV3 {
                         output.push_str(&format!(
                             " {}{}{} │",
                             " ".repeat(left_pad),
-                            cell,
+                            display,
                             " ".repeat(right_pad)
                         ));
                     }
                     _ => {
-                        output.push_str(&format!(" {}{} │", cell, " ".repeat(padding)));
+                        output.push_str(&format!(" {}{} │", display, " ".repeat(padding)));
                     }
                 }
             }
@@ -503,6 +512,19 @@ impl HumanFormatterV3 {
 impl Default for HumanFormatterV3 {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Truncate a string to max_len characters, adding "…" if truncated
+fn truncate_str(s: &str, max_len: usize) -> String {
+    let char_count = s.chars().count();
+    if char_count <= max_len {
+        s.to_string()
+    } else if max_len <= 1 {
+        "…".to_string()
+    } else {
+        let truncated: String = s.chars().take(max_len - 1).collect();
+        format!("{}…", truncated)
     }
 }
 
