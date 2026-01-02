@@ -1,3 +1,140 @@
+Awesome - in nested loop we have totally beated toon!!!
+Events Example:
+234 tokens, 58 words, 628 characters
+```toon
+logs[4]:
+  - timestamp: "2025-01-15T10:23:45Z"
+    level: info
+    endpoint: /api/users
+    statusCode: 200
+    responseTime: 45
+  - timestamp: "2025-01-15T10:24:12Z"
+    level: error
+    endpoint: /api/orders
+    statusCode: 500
+    responseTime: 120
+    error:
+      message: Database timeout
+      retryable: true
+  - timestamp: "2025-01-15T10:25:03Z"
+    level: info
+    endpoint: /api/products
+    statusCode: 200
+    responseTime: 32
+  - timestamp: "2025-01-15T10:26:47Z"
+    level: warn
+    endpoint: /api/payment
+    statusCode: 429
+    responseTime: 5
+    error:
+      message: Rate limit exceeded
+      retryable: true
+```
+137 tokens, 34 words, 323 characters
+```dx
+logs(timestamp level endpoint statusCode responseTime error(message retryable))[
+"2025-01-15T10:23:45Z" info /api/users 200 45
+"2025-01-15T10:24:12Z" error /api/orders 500 120 (Database timeout true)
+"2025-01-15T10:25:03Z" info /api/products 200 32
+"2025-01-15T10:26:47Z" warn /api/payment 429 5 (Rate limit exceeded true)]
+```
+Metrics Example: Tabular Data
+99 tokens, 5 words, 175 characters
+```toon
+metrics[4]{date,views,clicks,conversions,revenue}:
+  2025-01-01,5200,180,24,2890.5
+  2025-01-02,6100,220,31,3450
+  2025-01-03,4800,165,19,2100.25
+  2025-01-04,5900,205,28,3200
+```
+89 tokens, 24 words, 165 characters
+```dx
+metrics(date views clicks conversions revenue)[
+2025-01-01 5200 180 24 2890.5
+2025-01-02 6100 220 31 3450
+2025-01-03 4800 165 19 2100.25
+2025-01-04 5900 205 28 3200]
+```
+158 tokens, 32 words, 392 characters
+```toon
+orders[2]:
+  - orderId: ORD-001
+    customer:
+      name: Alice Chen
+      email: alice@example.com
+    items[2]{sku,quantity,price}:
+      WIDGET-A,2,29.99
+      GADGET-B,1,49.99
+    total: 109.97
+    status: shipped
+  - orderId: ORD-002
+    customer:
+      name: Bob Smith
+      email: bob@example.com
+    items[1]{sku,quantity,price}:
+      THING-C,3,15
+    total: 45
+    status: delivered
+```
+110 tokens, 13 words, 242 characters
+```dx
+orders(orderId,customer(name,email),items(sku quantity price)[],total,status)[
+(ORD-001,(Alice Chen,alice@example.com),[(WIDGET-A 2 29.99)(GADGET-B 1 49.99)],109.97,shipped)
+(ORD-002,(Bob Smith,bob@example.com),[(THING-C 3 15)],45,delivered)]
+```
+123 tokens, 20 words, 286 characters
+```toon
+context:
+  task: Our favorite hikes together
+  location: Boulder
+  season: spring_2025
+friends[3]: ana,luis,sam
+hikes[3]{id,name,distanceKm,elevationGain,companion,wasSunny}:
+  1,Blue Lake Trail,7.5,320,ana,true
+  2,Ridge Overlook,9.2,540,luis,false
+  3,Wildflower Loop,5.1,180,sam,true
+```
+109 tokens, 45 words, 281 characters
+```dx
+context[task = "Our favorite hikes together" location = Boulder season = spring_2025]
+friends = ana luis sam
+hikes(id name distanceKm elevationGain companion wasSunny)[
+1 "Blue Lake Trail" 7.5 320 ana true
+2 "Ridge Overlook" 9.2 540 luis false
+3 "Wildflower Loop" 5.1 180 sam true]
+```
+Here is total version - I am creating this dx serilaizer in rust so please give me details about how to implement our dx seriliazer the most token efficient serialization in the world!!! Please give me a profesional readme about dx serliazer about we use () sign with , in those signs and how we use camelCase keys instead of spaces in table that uses spaces!!! And how we don't use indentaions!!! Put all details professionally in readme for dx-serializer!!!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 104 - 78 = 26 tokens | 104 % of 78 = -26.92% fewer tokens
 379 - 294 = 85 tokens | 379 % of 294 = -22.43% fewer tokens
 
@@ -13,7 +150,7 @@
 
 
 
-
+I want to create the most token efficient serializer format - current its toon - but I want to beat it with my dx-serializer - I am already wining
 
 
 509 - 379 = 130 tokens | 509 % of 379 = -25.96% fewer tokens
@@ -81,7 +218,35 @@ dx2|J|javascript-lint|dx-check|0.1.0|!consoleY;!debuggerc;eqeqeq4:=== and !==;!u
 ```
 
 
-
+Currently toon is more token efficient serializer format in the world - And I want to beat it but the only way to beat it is to use nested array without any indentation and any token consuming symbols - so please tell me how to handle nested items in most token efficient way for llms - should I use ( for dx-serializer to make nested arrays token efficient??
+```toon
+logs[4]:
+  - timestamp: "2025-01-15T10:23:45Z"
+    level: info
+    endpoint: /api/users
+    statusCode: 200
+    responseTime: 45
+  - timestamp: "2025-01-15T10:24:12Z"
+    level: error
+    endpoint: /api/orders
+    statusCode: 500
+    responseTime: 120
+    error:
+      message: Database timeout
+      retryable: true
+  - timestamp: "2025-01-15T10:25:03Z"
+    level: info
+    endpoint: /api/products
+    statusCode: 200
+    responseTime: 32
+  - timestamp: "2025-01-15T10:26:47Z"
+    level: warn
+    endpoint: /api/payment
+    statusCode: 429
+    responseTime: 5
+    error:
+      message: Rate limit exceeded
+      retryable: true
 
 
 
