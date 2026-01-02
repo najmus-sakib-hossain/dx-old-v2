@@ -118,8 +118,8 @@ pub use llm::{
 // Re-export Human Format V2 types
 pub use llm::{
     CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, HumanFormatV2Config,
-    HumanFormatterV2, PrettyPrintError, PrettyPrinter, PrettyPrinterConfig, TableWrapper,
-    TableWrapperConfig, box_chars,
+    HumanFormatterV2, HumanFormatV3Config, HumanFormatterV3, PrettyPrintError, PrettyPrinter,
+    PrettyPrinterConfig, TableWrapper, TableWrapperConfig, box_chars,
 };
 pub use llm::{
     document_to_human_v2, document_to_human_v2_with_config, human_to_llm_v2, human_v2_to_document,

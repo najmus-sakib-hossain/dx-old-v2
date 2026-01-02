@@ -3,10 +3,10 @@
 # Generated: 2025-01-02
 
 # Context - metadata about this rule file
-nm|javascript-lint
-lang|JavaScript
-src|dx-check
-v|0.1.0
+name|javascript-lint
+language|JavaScript
+source|dx-check
+version|0.1.0
 total|8
 
 # Reference definitions for repeated values
@@ -18,8 +18,8 @@ total|8
 #:E|error
 #:D|https://dx.dev/rules
 
-# Rules table: id|name|prefixed|category|severity|fixable|recommended|formatter|description|docs
-#r(id|nm|pfx|ca|sev|fix|recom|fmtr|ds|docs)
+# Rules table: id|name|prefix|category|severity|fixable|recommended|formatter|description|docs
+#r(id|name|prefix|category|severity|fixable|recommended|formatter|description|docs)
 1|no-console|js/no-console|^S|^W|+|+|-|Disallow the use of console|^D/no-console
 2|no-debugger|js/no-debugger|^S|^E|+|+|-|Disallow the use of debugger|^D/no-debugger
 3|eqeqeq|js/eqeqeq|^S|^W|+|+|-|Require the use of === and !==|^D/eqeqeq

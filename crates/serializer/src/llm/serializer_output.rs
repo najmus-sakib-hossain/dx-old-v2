@@ -18,7 +18,8 @@
 //! 2. Human (.human) - Pretty-printed for editor display
 //! 3. Machine (.machine) - Binary for fast runtime loading
 
-use crate::llm::convert::{ConvertError, document_to_human, document_to_machine, llm_to_document};
+use crate::llm::convert::{ConvertError, document_to_machine, llm_to_document};
+use crate::llm::human_formatter_v3::HumanFormatterV3;
 use crate::llm::types::DxDocument;
 use std::collections::HashMap;
 use std::fs;
@@ -224,9 +225,10 @@ impl SerializerOutput {
             machine_size: 0,
         };
 
-        // Generate human format
+        // Generate human format (V3 - clean TOML-like)
         if self.config.generate_human {
-            let human_content = document_to_human(doc);
+            let formatter = HumanFormatterV3::new();
+            let human_content = formatter.format(doc);
             fs::write(&paths.human, &human_content)?;
             result.human_generated = true;
             result.human_size = human_content.len();

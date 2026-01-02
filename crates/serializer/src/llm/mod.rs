@@ -13,6 +13,7 @@ pub mod cache_generator;
 pub mod convert;
 pub mod human_formatter;
 pub mod human_formatter_v2;
+pub mod human_formatter_v3;
 pub mod human_parser;
 pub mod human_v3_parser;
 pub mod parser;
@@ -48,6 +49,7 @@ pub use convert::{
 };
 pub use human_formatter::{HumanFormatConfig, HumanFormatter, TableStyle};
 pub use human_formatter_v2::{HumanFormatV2Config, HumanFormatterV2, box_chars};
+pub use human_formatter_v3::{HumanFormatV3Config, HumanFormatterV3};
 pub use human_parser::{HumanParseError, HumanParser};
 pub use human_v3_parser::{HumanV3ParseError, HumanV3Parser, SectionHeader};
 pub use parser::{LlmParser, ParseError};
