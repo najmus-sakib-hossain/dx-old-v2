@@ -167,21 +167,14 @@ async fn lint_files(
         let fixable_count = all_diagnostics.iter().filter(|d| d.fix.is_some()).count();
 
         if fixable_count > 0 {
-            println!(
-                "{} Applying {} fixes...",
-                style("🔧").cyan(),
-                fixable_count
-            );
+            println!("{} Applying {} fixes...", style("🔧").cyan(), fixable_count);
 
             // Group diagnostics by file
             let mut by_file: std::collections::HashMap<PathBuf, Vec<_>> =
                 std::collections::HashMap::new();
             for diag in &all_diagnostics {
                 if diag.fix.is_some() {
-                    by_file
-                        .entry(diag.file.clone())
-                        .or_default()
-                        .push(diag.clone());
+                    by_file.entry(diag.file.clone()).or_default().push(diag.clone());
                 }
             }
 
@@ -248,11 +241,7 @@ async fn lint_files(
             total_files
         );
     } else {
-        println!(
-            "{} No issues found in {} files",
-            style("✓").green(),
-            total_files
-        );
+        println!("{} No issues found in {} files", style("✓").green(), total_files);
     }
 
     if let Some(truncated) = limited {
@@ -288,12 +277,7 @@ fn output_pretty(diagnostics: &[dx_check::Diagnostic], _verbose: bool) {
             DiagnosticSeverity::Hint => style("hint").dim(),
         };
 
-        println!(
-            "{}[{}]: {}",
-            severity_style,
-            style(&diag.rule_id).cyan(),
-            diag.message
-        );
+        println!("{}[{}]: {}", severity_style, style(&diag.rule_id).cyan(), diag.message);
         println!(
             "  {} {}:{}:{}",
             style("-->").blue(),
@@ -386,10 +370,8 @@ fn output_github(diagnostics: &[dx_check::Diagnostic]) {
 }
 
 fn output_junit(diagnostics: &[dx_check::Diagnostic]) -> Result<()> {
-    let error_count = diagnostics
-        .iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
-        .count();
+    let error_count =
+        diagnostics.iter().filter(|d| d.severity == DiagnosticSeverity::Error).count();
 
     println!(r#"<?xml version="1.0" encoding="UTF-8"?>"#);
     println!(
@@ -579,7 +561,11 @@ async fn analyze_project(path: PathBuf) -> Result<()> {
     println!("  {}", style("Style Conventions").bold());
     println!(
         "    Semicolons:      {}",
-        if profile.style.semicolons { "Yes" } else { "No" }
+        if profile.style.semicolons {
+            "Yes"
+        } else {
+            "No"
+        }
     );
     println!(
         "    Quotes:          {}",

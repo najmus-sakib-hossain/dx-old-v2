@@ -157,10 +157,7 @@ impl FileProcessor {
     /// * `None` - No handler registered for this file type
     pub fn get_handler(&self, path: &Path) -> Option<&dyn LanguageHandler> {
         let ext = path.extension()?.to_str()?;
-        self.handlers
-            .iter()
-            .find(|h| h.extensions().contains(&ext))
-            .map(|h| h.as_ref())
+        self.handlers.iter().find(|h| h.extensions().contains(&ext)).map(|h| h.as_ref())
     }
 
     /// Check if a file is supported by any registered handler
@@ -170,10 +167,7 @@ impl FileProcessor {
 
     /// Get all supported extensions
     pub fn supported_extensions(&self) -> Vec<&str> {
-        self.handlers
-            .iter()
-            .flat_map(|h| h.extensions().iter().copied())
-            .collect()
+        self.handlers.iter().flat_map(|h| h.extensions().iter().copied()).collect()
     }
 
     /// Format a file using the appropriate handler
@@ -186,7 +180,12 @@ impl FileProcessor {
     /// # Returns
     /// * `Ok(FileStatus)` - Result of formatting
     /// * `Err(Diagnostic)` - No handler found or formatting failed
-    pub fn format(&self, path: &Path, content: &str, write: bool) -> Result<FileStatus, Diagnostic> {
+    pub fn format(
+        &self,
+        path: &Path,
+        content: &str,
+        write: bool,
+    ) -> Result<FileStatus, Diagnostic> {
         match self.get_handler(path) {
             Some(handler) => handler.format(path, content, write),
             None => Ok(FileStatus::Ignored),
@@ -259,7 +258,12 @@ mod tests {
             &self.extensions
         }
 
-        fn format(&self, _path: &Path, _content: &str, _write: bool) -> Result<FileStatus, Diagnostic> {
+        fn format(
+            &self,
+            _path: &Path,
+            _content: &str,
+            _write: bool,
+        ) -> Result<FileStatus, Diagnostic> {
             Ok(FileStatus::Unchanged)
         }
 
@@ -267,7 +271,12 @@ mod tests {
             Ok(Vec::new())
         }
 
-        fn check(&self, _path: &Path, _content: &str, _write: bool) -> Result<FileStatus, Diagnostic> {
+        fn check(
+            &self,
+            _path: &Path,
+            _content: &str,
+            _write: bool,
+        ) -> Result<FileStatus, Diagnostic> {
             Ok(FileStatus::Unchanged)
         }
 
@@ -286,11 +295,7 @@ mod tests {
 
         assert!(FileStatus::Ignored.is_ignored());
 
-        let error = FileStatus::Error(Diagnostic::error(
-            "test.py",
-            "Test error",
-            "format/python",
-        ));
+        let error = FileStatus::Error(Diagnostic::error("test.py", "Test error", "format/python"));
         assert!(error.is_error());
         assert!(error.error().is_some());
     }

@@ -11,10 +11,9 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
 use dx_markdown::{
-    BinaryBuilder, HumanSerializer, LlmSerializer, ReferenceGraph, TokenDistribution, auto_parse,
-    compare_efficiency, detect_format,
-    git::{CleanFilter, RepoInitializer, SmudgeFilter, SyncManager, find_repo_root},
-    to_markdown,
+    auto_parse, compare_efficiency, detect_format,
+    git::{find_repo_root, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
+    to_markdown, BinaryBuilder, HumanSerializer, LlmSerializer, ReferenceGraph, TokenDistribution,
 };
 
 /// DXM (DX Markdown) commands

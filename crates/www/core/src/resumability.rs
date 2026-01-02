@@ -6,7 +6,7 @@
 //! This achieves 1000x faster hydration compared to attribute parsing approaches.
 
 use std::cell::UnsafeCell;
-use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 
 /// Application state stored in SharedArrayBuffer
 ///

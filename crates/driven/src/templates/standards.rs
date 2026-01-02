@@ -1,7 +1,7 @@
 //! Coding standards templates
 
 use super::{Template, TemplateCategory};
-use crate::{Result, format::RuleCategory, parser::UnifiedRule};
+use crate::{format::RuleCategory, parser::UnifiedRule, Result};
 
 /// Standards template definition
 #[derive(Debug, Clone)]

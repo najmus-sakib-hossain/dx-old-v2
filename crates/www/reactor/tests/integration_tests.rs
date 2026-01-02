@@ -4,8 +4,8 @@
 
 use dx_reactor::memory::{TeleportBuffer, TeleportReader};
 use dx_reactor::middleware::{
-    AuthMiddleware, Middleware, RateLimitMiddleware, Request, Response, TimingMiddleware,
-    reset_thread_rate_limit,
+    reset_thread_rate_limit, AuthMiddleware, Middleware, RateLimitMiddleware, Request, Response,
+    TimingMiddleware,
 };
 use dx_reactor::protocol::{HbtpFlags, HbtpHeader, HbtpOpcode, HbtpProtocol, ResponseBuffer};
 use dx_reactor::{DxReactor, IoBackend, WorkerStrategy};

@@ -16,11 +16,11 @@
 //! // Guard automatically releases on drop
 //! ```
 
-use anyhow::{Result, anyhow};
-use std::sync::Arc;
+use anyhow::{anyhow, Result};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, broadcast};
+use tokio::sync::{broadcast, OwnedSemaphorePermit, Semaphore};
 
 /// Resource manager for controlling concurrent resource usage
 pub struct ResourceManager {

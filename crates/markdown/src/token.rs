@@ -3,7 +3,7 @@
 //! Provides token counting using a tiktoken-compatible algorithm
 //! and comparison between DXM and Markdown token counts.
 
-use crate::markdown::{MarkdownParser, to_markdown};
+use crate::markdown::{to_markdown, MarkdownParser};
 use crate::parser::DxmParser;
 use crate::serializer::LlmSerializer;
 use crate::types::DxmDocument;

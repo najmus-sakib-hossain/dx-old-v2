@@ -239,9 +239,7 @@ impl Drop for ThreadPool {
 
 /// Get number of physical CPU cores
 fn num_cpus() -> usize {
-    std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(1)
+    std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1)
 }
 
 /// Scan job definition
@@ -258,7 +256,6 @@ impl ScanJob {
         Self { path, data }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -398,10 +395,7 @@ mod tests {
 
     #[test]
     fn test_scan_job() {
-        let job = ScanJob::new(
-            std::path::PathBuf::from("/test/file.txt"),
-            vec![1, 2, 3, 4],
-        );
+        let job = ScanJob::new(std::path::PathBuf::from("/test/file.txt"), vec![1, 2, 3, 4]);
 
         assert_eq!(job.path.to_str(), Some("/test/file.txt"));
         assert_eq!(job.data, vec![1, 2, 3, 4]);

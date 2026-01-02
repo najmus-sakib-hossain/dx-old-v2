@@ -4,7 +4,7 @@
 //! Requirements: 4.5, 2.4
 
 use anyhow::Result;
-use dx_forge::{DualWatcher, FileChange, PlatformIO, WriteOp, create_platform_io};
+use dx_forge::{create_platform_io, DualWatcher, FileChange, PlatformIO, WriteOp};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -437,7 +437,7 @@ async fn test_platform_selector_always_works() -> Result<()> {
 /// Requirements: 4.6, 5.2
 #[tokio::test]
 async fn test_error_recovery() -> Result<()> {
-    use dx_forge::{ErrorCategory, RetryPolicy, with_retry};
+    use dx_forge::{with_retry, ErrorCategory, RetryPolicy};
 
     let mut attempt_count = 0;
     let max_attempts = 3;

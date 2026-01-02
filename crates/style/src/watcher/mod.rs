@@ -1,10 +1,10 @@
-use crate::core::{AppState, rebuild_styles};
+use crate::core::{rebuild_styles, AppState};
 use colored::Colorize;
 use notify::RecursiveMode;
 use notify::{Event, Watcher};
 use notify_debouncer_full::new_debouncer;
 use std::path::Path;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::config::Config;

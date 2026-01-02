@@ -2,7 +2,7 @@ use crate::core::color::{
     color::Argb, quantize::Quantizer, quantize::QuantizerCelebi, score::Score,
 };
 pub use images::imageops::FilterType;
-use images::{ImageReader as Reader, RgbaImage, imageops::resize};
+use images::{imageops::resize, ImageReader as Reader, RgbaImage};
 use std::{
     io::{Cursor, Result},
     path::Path,

@@ -11,11 +11,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::fs::{self, File};
 use tokio::io::AsyncWriteExt;
-use tracing::{Instrument, info_span, instrument};
+use tracing::{info_span, instrument, Instrument};
 
 use crate::error::{FontError, FontResult};
 use crate::models::{DownloadOptions, FontProvider};
-use crate::providers::{ProviderRegistry, create_http_client};
+use crate::providers::{create_http_client, ProviderRegistry};
 use crate::verify::FileVerifier;
 
 /// Font downloader with progress indication

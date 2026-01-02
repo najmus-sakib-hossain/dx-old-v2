@@ -59,9 +59,8 @@ fn arb_format_config() -> impl Strategy<Value = FormatConfig> {
 fn arb_rule_config() -> impl Strategy<Value = RuleConfig> {
     prop_oneof![
         arb_rule_severity().prop_map(RuleConfig::Severity),
-        (arb_rule_severity(), Just(HashMap::new())).prop_map(|(severity, options)| {
-            RuleConfig::Full { severity, options }
-        }),
+        (arb_rule_severity(), Just(HashMap::new()))
+            .prop_map(|(severity, options)| { RuleConfig::Full { severity, options } }),
     ]
 }
 
@@ -118,21 +117,19 @@ fn arb_checker_config() -> impl Strategy<Value = CheckerConfig> {
         arb_cache_config(),
         arb_parallel_config(),
     )
-        .prop_map(
-            |(enabled, rules, format, ignore, cache, parallel)| CheckerConfig {
-                enabled,
-                root: std::path::PathBuf::from("."),
-                include: vec!["**/*.ts".into()],
-                exclude: vec!["**/node_modules/**".into()],
-                rules,
-                format,
-                ignore,
-                cache,
-                parallel,
-                architecture: None,
-                overrides: Vec::new(),
-            },
-        )
+        .prop_map(|(enabled, rules, format, ignore, cache, parallel)| CheckerConfig {
+            enabled,
+            root: std::path::PathBuf::from("."),
+            include: vec!["**/*.ts".into()],
+            exclude: vec!["**/node_modules/**".into()],
+            rules,
+            format,
+            ignore,
+            cache,
+            parallel,
+            architecture: None,
+            overrides: Vec::new(),
+        })
 }
 
 proptest! {
@@ -286,8 +283,8 @@ fn test_biome_config_compatibility() {
         }
     }"#;
 
-    let config =
-        CheckerConfig::from_biome_json(biome_json, std::path::Path::new(".")).expect("Parse failed");
+    let config = CheckerConfig::from_biome_json(biome_json, std::path::Path::new("."))
+        .expect("Parse failed");
 
     assert!(config.enabled);
     assert!(config.rules.recommended);

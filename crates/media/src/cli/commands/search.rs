@@ -3,11 +3,11 @@
 use colored::Colorize;
 use indicatif::{ProgressBar, ProgressStyle};
 
-use crate::DxMedia;
-use crate::cli::OutputFormatter;
 use crate::cli::args::{OutputFormat, SearchArgs};
+use crate::cli::OutputFormatter;
 use crate::error::Result;
 use crate::types::SearchQuery;
+use crate::DxMedia;
 
 /// Execute the search command.
 pub async fn execute(args: SearchArgs, format: OutputFormat, quiet: bool) -> Result<()> {

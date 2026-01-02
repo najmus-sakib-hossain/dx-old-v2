@@ -164,11 +164,7 @@ impl RustHandler {
 
     /// Find Cargo.toml by walking up the directory tree
     fn find_cargo_toml(path: &Path) -> Option<std::path::PathBuf> {
-        let mut current = if path.is_file() {
-            path.parent()?
-        } else {
-            path
-        };
+        let mut current = if path.is_file() { path.parent()? } else { path };
 
         loop {
             let cargo_toml = current.join("Cargo.toml");
@@ -228,7 +224,7 @@ impl RustHandler {
 
         // Clippy short format: file:line:column: severity: message
         // Example: src/main.rs:10:5: warning: unused variable `x`
-        
+
         // Check if line contains a file path pattern
         if !line.contains(": ") {
             return None;
@@ -261,7 +257,8 @@ impl RustHandler {
 
         // Use the original file path if the diagnostic is for that file
         let file_path = parts[0].trim();
-        let diag_file = if file_path.ends_with(original_file) || original_file.ends_with(file_path) {
+        let diag_file = if file_path.ends_with(original_file) || original_file.ends_with(file_path)
+        {
             original_file.to_string()
         } else {
             file_path.to_string()
@@ -416,9 +413,7 @@ mod tests {
 
     #[test]
     fn test_has_config_file_false() {
-        assert!(!RustHandler::has_config_file(Path::new(
-            "/nonexistent/path/test.rs"
-        )));
+        assert!(!RustHandler::has_config_file(Path::new("/nonexistent/path/test.rs")));
     }
 
     #[test]
@@ -460,9 +455,7 @@ mod tests {
         assert!(handler.parse_clippy_line("", "test.rs").is_none());
 
         // Non-diagnostic line
-        assert!(handler
-            .parse_clippy_line("Some random text", "test.rs")
-            .is_none());
+        assert!(handler.parse_clippy_line("Some random text", "test.rs").is_none());
 
         // Incomplete line
         assert!(handler.parse_clippy_line("test.rs:10", "test.rs").is_none());
@@ -476,7 +469,6 @@ mod tests {
         assert!(config.is_none());
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {

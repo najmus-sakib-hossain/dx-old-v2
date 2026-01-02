@@ -201,10 +201,10 @@ mod property_tests {
     /// Generate arbitrary BinaryReport for property testing
     fn arb_binary_report() -> impl Strategy<Value = BinaryReport> {
         (
-            0u8..=100,                    // score
-            any::<u64>(),                 // timestamp
-            any::<[u8; 20]>(),            // git_hash
-            any::<u32>(),                 // findings_count
+            0u8..=100,         // score
+            any::<u64>(),      // timestamp
+            any::<[u8; 20]>(), // git_hash
+            any::<u32>(),      // findings_count
         )
             .prop_map(|(score, timestamp, git_hash, findings_count)| {
                 BinaryReport::new(score, timestamp, git_hash, findings_count)

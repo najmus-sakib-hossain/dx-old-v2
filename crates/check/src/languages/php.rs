@@ -14,7 +14,12 @@ use crate::languages::{FileStatus, LanguageHandler};
 const PHP_EXTENSION: &str = "php";
 
 /// Config file names for PHP-CS-Fixer
-const PHP_CS_FIXER_CONFIG_FILES: &[&str] = &[".php-cs-fixer.php", ".php-cs-fixer.dist.php", ".php_cs", ".php_cs.dist"];
+const PHP_CS_FIXER_CONFIG_FILES: &[&str] = &[
+    ".php-cs-fixer.php",
+    ".php-cs-fixer.dist.php",
+    ".php_cs",
+    ".php_cs.dist",
+];
 
 /// PHP language handler
 ///
@@ -198,7 +203,7 @@ impl PhpHandler {
 
                 // Parse any errors from output
                 let output = if !stderr.is_empty() { &stderr } else { &stdout };
-                
+
                 for line in output.lines() {
                     if let Some(diag) = self.parse_php_error(line, &file_path_str) {
                         diagnostics.push(diag);
@@ -217,7 +222,6 @@ impl PhpHandler {
 
         diagnostics
     }
-
 
     /// Parse a PHP error line into a Diagnostic
     ///
@@ -243,8 +247,7 @@ impl PhpHandler {
                     };
 
                     return Some(
-                        Diagnostic::error(original_file, message, "lint/php")
-                            .with_line(line_num)
+                        Diagnostic::error(original_file, message, "lint/php").with_line(line_num),
                     );
                 }
             }
@@ -360,7 +363,7 @@ mod tests {
         let handler = PhpHandler::new();
         let line = "Parse error: syntax error, unexpected '}' in /tmp/test.php on line 10";
         let diag = handler.parse_php_error(line, "test.php");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.file_path, "test.php");
@@ -396,7 +399,7 @@ mod tests {
         let handler = PhpHandler::new();
         let line = "Fatal error: Cannot redeclare function in test.php";
         let diag = handler.parse_php_error(line, "test.php");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.severity, crate::languages::Severity::Warning);
@@ -448,35 +451,27 @@ mod property_tests {
 
     /// Generator for simple PHP function definitions
     fn arb_php_function() -> impl Strategy<Value = String> {
-        (
-            arb_php_identifier(),
-            prop::collection::vec(arb_php_assignment(), 0..3),
-        )
-            .prop_map(|(name, body)| {
+        (arb_php_identifier(), prop::collection::vec(arb_php_assignment(), 0..3)).prop_map(
+            |(name, body)| {
                 let body_str = if body.is_empty() {
                     String::new()
                 } else {
                     body.join("\n    ") + "\n"
                 };
                 format!("function {}() {{\n    {}}}\n", name, body_str)
-            })
+            },
+        )
     }
 
     /// Generator for valid PHP code snippets
     fn arb_valid_php_code() -> impl Strategy<Value = String> {
         prop_oneof![
             // Simple PHP with echo
-            arb_php_string().prop_map(|s| {
-                format!("<?php\necho {};\n", s)
-            }),
+            arb_php_string().prop_map(|s| { format!("<?php\necho {};\n", s) }),
             // PHP with variable assignment
-            arb_php_assignment().prop_map(|stmt| {
-                format!("<?php\n{}\n", stmt)
-            }),
+            arb_php_assignment().prop_map(|stmt| { format!("<?php\n{}\n", stmt) }),
             // PHP with function
-            arb_php_function().prop_map(|func| {
-                format!("<?php\n{}\n", func)
-            }),
+            arb_php_function().prop_map(|func| { format!("<?php\n{}\n", func) }),
             // PHP with class
             (arb_php_identifier(), arb_php_identifier()).prop_map(|(class_name, prop_name)| {
                 format!("<?php\nclass {} {{\n    public ${};\n}}\n", class_name, prop_name)
@@ -496,7 +491,7 @@ mod property_tests {
         #[test]
         fn prop_php_formatting_idempotence(code in arb_valid_php_code()) {
             let handler = PhpHandler::new();
-            
+
             // Skip if php-cs-fixer is not installed
             if handler.php_cs_fixer_path.is_none() {
                 // Can't test formatting without php-cs-fixer

@@ -243,7 +243,11 @@ impl KqueueEvent {
 
     /// Get the number of bytes available (for read events).
     pub fn bytes_available(&self) -> usize {
-        if self.data > 0 { self.data as usize } else { 0 }
+        if self.data > 0 {
+            self.data as usize
+        } else {
+            0
+        }
     }
 }
 

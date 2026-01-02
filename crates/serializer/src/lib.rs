@@ -79,34 +79,34 @@ pub mod zero;
 
 pub use base62::{decode_base62, encode_base62};
 pub use binary_output::{
-    BinaryConfig, get_binary_path, hash_path, is_cache_valid, read_binary, write_binary,
+    get_binary_path, hash_path, is_cache_valid, read_binary, write_binary, BinaryConfig,
 };
 pub use compress::{compress_to_writer, format_machine};
 pub use converters::{convert_to_dx, json_to_dx, toml_to_dx, toon_to_dx, yaml_to_dx};
-pub use encoder::{Encoder, encode, encode_to_writer};
+pub use encoder::{encode, encode_to_writer, Encoder};
 pub use error::{DxError, Result};
-pub use formatter::{HumanFormatter, format_human};
-pub use hologram::{Deflater, HologramConfig, Inflater, deflate, inflate};
+pub use formatter::{format_human, HumanFormatter};
+pub use hologram::{deflate, inflate, Deflater, HologramConfig, Inflater};
 pub use mappings::Mappings;
 pub use optimizer::{optimize_key, optimize_path};
-pub use parser::{Parser, parse, parse_stream};
+pub use parser::{parse, parse_stream, Parser};
 pub use schema::{Schema, TypeHint};
 pub use types::{DxArray, DxObject, DxValue};
 pub use utf8::{
-    Utf8ValidationError, validate_string_input, validate_utf8, validate_utf8_detailed,
-    validate_utf8_owned,
+    validate_string_input, validate_utf8, validate_utf8_detailed, validate_utf8_owned,
+    Utf8ValidationError,
 };
 
 // Re-export LLM/Human format types at crate root for convenience
 pub use llm::{
-    AbbrevDict, ConvertError, DxDocument, DxLlmValue, DxSection, HumanFormatConfig,
-    HumanFormatter as LlmHumanFormatter, HumanParseError, HumanParser, LlmParser, LlmSerializer,
-    MachineFormat, ParseError as LlmParseError, TableStyle,
-};
-pub use llm::{
     document_to_human, document_to_llm, document_to_machine, human_to_document, human_to_llm,
     human_to_machine, llm_to_document, llm_to_human, machine_to_document, machine_to_human,
     machine_to_llm,
+};
+pub use llm::{
+    AbbrevDict, ConvertError, DxDocument, DxLlmValue, DxSection, HumanFormatConfig,
+    HumanFormatter as LlmHumanFormatter, HumanParseError, HumanParser, LlmParser, LlmSerializer,
+    MachineFormat, ParseError as LlmParseError, TableStyle,
 };
 
 // Re-export Serializer Output types for .dx/serializer/ generation
@@ -117,17 +117,24 @@ pub use llm::{
 
 // Re-export Human Format V2 types
 pub use llm::{
-    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, HumanFormatV2Config,
-    HumanFormatterV2, HumanFormatV3Config, HumanFormatterV3, PrettyPrintError, PrettyPrinter,
-    PrettyPrinterConfig, TableWrapper, TableWrapperConfig, box_chars,
+    box_chars, CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult,
+    HumanFormatV2Config, HumanFormatV3Config, HumanFormatterV2, HumanFormatterV3, PrettyPrintError,
+    PrettyPrinter, PrettyPrinterConfig, TableWrapper, TableWrapperConfig,
 };
 pub use llm::{
     document_to_human_v2, document_to_human_v2_with_config, human_to_llm_v2, human_v2_to_document,
     human_v2_to_machine, llm_to_human_v2, llm_to_human_v2_with_config, machine_to_human_v2,
 };
 
+// Re-export NEW dx format types (token-efficient LLM format)
+pub use llm::dx_format::{parse as parse_dx_format, serialize as serialize_dx_format};
+pub use llm::{
+    DxFormatError, DxFormatLexer, DxFormatParser, DxFormatSerializer, DxFormatToken, DxFormatValue,
+    FieldDef,
+};
+
 // Re-export WASM types for VS Code extension
-pub use wasm::{DxSerializer, SerializerConfig, TransformResult, ValidationResult, smart_quote};
+pub use wasm::{smart_quote, DxSerializer, SerializerConfig, TransformResult, ValidationResult};
 
 #[cfg(test)]
 mod tests {

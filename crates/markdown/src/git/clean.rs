@@ -7,7 +7,7 @@
 use std::io::{Read, Write};
 use thiserror::Error;
 
-use super::detect::{DetectedFormat, detect_format};
+use super::detect::{detect_format, DetectedFormat};
 use crate::parser::DxmParser;
 use crate::types::*;
 

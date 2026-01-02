@@ -3,7 +3,7 @@
 use crate::{DrivenError, Result};
 use notify::{Config, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::Path;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{channel, Receiver};
 
 /// Watches for file changes
 #[derive(Debug)]

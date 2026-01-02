@@ -5,8 +5,8 @@
 
 use dx_reactor::dx_middleware;
 use dx_reactor::middleware::{
-    AuthMiddleware, RateLimitMiddleware, Request, Response, TimingMiddleware,
-    reset_thread_rate_limit,
+    reset_thread_rate_limit, AuthMiddleware, RateLimitMiddleware, Request, Response,
+    TimingMiddleware,
 };
 
 // Create a middleware chain using the dx_middleware! macro

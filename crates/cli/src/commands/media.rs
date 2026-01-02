@@ -370,7 +370,10 @@ async fn search_media(
         }
         OutputFormat::Simple => {
             for asset in &results.assets {
-                println!("{}:{}\t{}\t{:?}", asset.provider, asset.id, asset.title, asset.media_type);
+                println!(
+                    "{}:{}\t{}\t{:?}",
+                    asset.provider, asset.id, asset.title, asset.media_type
+                );
             }
         }
     }
@@ -686,7 +689,7 @@ async fn list_tools(media_type: Option<MediaTypeFilter>, format: &OutputFormat) 
 }
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
-    use crate::sample_cache::{SampleCache, cache_keys};
+    use crate::sample_cache::{cache_keys, SampleCache};
 
     // Try to get cached samples first
     let cache = SampleCache::new().ok();
@@ -808,7 +811,11 @@ async fn process_media(
     // Note: The media tools API requires specific options structs for each operation.
     // This CLI command is a placeholder - in a real implementation, you would need
     // to parse additional arguments for each tool type.
-    println!("{} Tool '{}' is not yet fully implemented in the CLI.", style("!").yellow(), tool);
+    println!(
+        "{} Tool '{}' is not yet fully implemented in the CLI.",
+        style("!").yellow(),
+        tool
+    );
     println!("  Input: {}", input.display());
     println!("  Output: {}", output_path.display());
     println!();

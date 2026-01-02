@@ -14,9 +14,7 @@ fn bench_score_calculation(c: &mut Criterion) {
         supply_chain_xor_verified: true,
     };
 
-    c.bench_function("calculate_score", |b| {
-        b.iter(|| calculate_score(black_box(&findings)))
-    });
+    c.bench_function("calculate_score", |b| b.iter(|| calculate_score(black_box(&findings))));
 }
 
 criterion_group!(benches, bench_score_calculation);

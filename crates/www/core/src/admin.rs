@@ -485,28 +485,20 @@ mod tests {
         assert_eq!(routes.len(), 9);
 
         // Check index route
-        assert!(
-            routes
-                .iter()
-                .any(|r| r.path == "/admin" && r.route_type == AdminRouteType::Index)
-        );
+        assert!(routes
+            .iter()
+            .any(|r| r.path == "/admin" && r.route_type == AdminRouteType::Index));
 
         // Check user routes
-        assert!(
-            routes
-                .iter()
-                .any(|r| r.path == "/admin/users" && r.route_type == AdminRouteType::List)
-        );
-        assert!(
-            routes
-                .iter()
-                .any(|r| r.path == "/admin/users/new" && r.route_type == AdminRouteType::Create)
-        );
-        assert!(
-            routes
-                .iter()
-                .any(|r| r.path == "/admin/users/:id" && r.route_type == AdminRouteType::Edit)
-        );
+        assert!(routes
+            .iter()
+            .any(|r| r.path == "/admin/users" && r.route_type == AdminRouteType::List));
+        assert!(routes
+            .iter()
+            .any(|r| r.path == "/admin/users/new" && r.route_type == AdminRouteType::Create));
+        assert!(routes
+            .iter()
+            .any(|r| r.path == "/admin/users/:id" && r.route_type == AdminRouteType::Edit));
     }
 
     #[test]

@@ -190,7 +190,7 @@ fn main() {
     let property_css = fs::read_to_string(style_dir.join("property.css")).unwrap_or_default();
 
     // Build DX Document using the LLM format
-    use serializer::{DxDocument, DxLlmValue, document_to_machine};
+    use serializer::{document_to_machine, DxDocument, DxLlmValue};
 
     let mut doc = DxDocument::new();
 

@@ -16,7 +16,7 @@ use tokio::sync::RwLock;
 
 use crate::crdt::{Operation, OperationType, Position};
 use crate::storage::OperationLog;
-use crate::sync::{GLOBAL_CLOCK, SyncManager};
+use crate::sync::{SyncManager, GLOBAL_CLOCK};
 use tracing::debug;
 
 /// LSP text document change event

@@ -13,9 +13,7 @@
 //! - ktlint (Kotlin)
 
 use super::builtin;
-use super::schema::{
-    DxCategory, DxRule, DxRuleDatabase, DxSeverity, Language, RuleSource,
-};
+use super::schema::{DxCategory, DxRule, DxRuleDatabase, DxSeverity, Language, RuleSource};
 use std::path::Path;
 
 /// Extract all rules from all sources into a unified database
@@ -99,42 +97,138 @@ fn extract_biome_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
 
     // Common JavaScript/TypeScript rules from Biome
     let biome_js_rules = vec![
-        ("noAccumulatingSpread", "Disallow spreading objects that may have large number of properties", DxCategory::Performance),
-        ("noAssignInExpressions", "Disallow assignments in expressions", DxCategory::Suspicious),
-        ("noAsyncPromiseExecutor", "Disallow async Promise executors", DxCategory::Suspicious),
-        ("noCatchAssign", "Disallow reassigning exceptions in catch clauses", DxCategory::Suspicious),
+        (
+            "noAccumulatingSpread",
+            "Disallow spreading objects that may have large number of properties",
+            DxCategory::Performance,
+        ),
+        (
+            "noAssignInExpressions",
+            "Disallow assignments in expressions",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noAsyncPromiseExecutor",
+            "Disallow async Promise executors",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noCatchAssign",
+            "Disallow reassigning exceptions in catch clauses",
+            DxCategory::Suspicious,
+        ),
         ("noClassAssign", "Disallow reassigning class members", DxCategory::Suspicious),
-        ("noCommentText", "Prevent comments from being inserted as text nodes", DxCategory::Suspicious),
+        (
+            "noCommentText",
+            "Prevent comments from being inserted as text nodes",
+            DxCategory::Suspicious,
+        ),
         ("noCompareNegZero", "Disallow comparing against -0", DxCategory::Suspicious),
         ("noConstAssign", "Disallow reassigning const variables", DxCategory::Correctness),
         ("noConstantCondition", "Disallow constant conditions", DxCategory::Correctness),
-        ("noControlCharactersInRegex", "Disallow control characters in regex", DxCategory::Suspicious),
+        (
+            "noControlCharactersInRegex",
+            "Disallow control characters in regex",
+            DxCategory::Suspicious,
+        ),
         ("noDebugger", "Disallow debugger statements", DxCategory::Suspicious),
         ("noDoubleEquals", "Require === and !==", DxCategory::Suspicious),
         ("noDuplicateCase", "Disallow duplicate case labels", DxCategory::Suspicious),
-        ("noDuplicateClassMembers", "Disallow duplicate class members", DxCategory::Suspicious),
-        ("noDuplicateObjectKeys", "Disallow duplicate keys in object literals", DxCategory::Suspicious),
+        (
+            "noDuplicateClassMembers",
+            "Disallow duplicate class members",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noDuplicateObjectKeys",
+            "Disallow duplicate keys in object literals",
+            DxCategory::Suspicious,
+        ),
         ("noDuplicateParameters", "Disallow duplicate parameters", DxCategory::Suspicious),
-        ("noEmptyCharacterClassInRegex", "Disallow empty character classes in regex", DxCategory::Suspicious),
-        ("noEmptyPattern", "Disallow empty destructuring patterns", DxCategory::Suspicious),
-        ("noExtraNonNullAssertion", "Disallow extra non-null assertions", DxCategory::Suspicious),
-        ("noFallthroughSwitchClause", "Disallow fallthrough switch cases", DxCategory::Suspicious),
-        ("noGlobalObjectCalls", "Disallow calling global objects as functions", DxCategory::Suspicious),
-        ("noInnerDeclarations", "Disallow variable or function declarations in nested blocks", DxCategory::Suspicious),
-        ("noInvalidConstructorSuper", "Disallow invalid super() calls", DxCategory::Correctness),
-        ("noNonoctalDecimalEscape", "Disallow \\8 and \\9 escape sequences", DxCategory::Suspicious),
-        ("noPrecisionLoss", "Disallow number literals that lose precision", DxCategory::Correctness),
-        ("noPrototypeBuiltins", "Disallow direct use of Object.prototype builtins", DxCategory::Suspicious),
+        (
+            "noEmptyCharacterClassInRegex",
+            "Disallow empty character classes in regex",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noEmptyPattern",
+            "Disallow empty destructuring patterns",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noExtraNonNullAssertion",
+            "Disallow extra non-null assertions",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noFallthroughSwitchClause",
+            "Disallow fallthrough switch cases",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noGlobalObjectCalls",
+            "Disallow calling global objects as functions",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noInnerDeclarations",
+            "Disallow variable or function declarations in nested blocks",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noInvalidConstructorSuper",
+            "Disallow invalid super() calls",
+            DxCategory::Correctness,
+        ),
+        (
+            "noNonoctalDecimalEscape",
+            "Disallow \\8 and \\9 escape sequences",
+            DxCategory::Suspicious,
+        ),
+        (
+            "noPrecisionLoss",
+            "Disallow number literals that lose precision",
+            DxCategory::Correctness,
+        ),
+        (
+            "noPrototypeBuiltins",
+            "Disallow direct use of Object.prototype builtins",
+            DxCategory::Suspicious,
+        ),
         ("noRedeclare", "Disallow variable redeclaration", DxCategory::Suspicious),
-        ("noSelfAssign", "Disallow assignments where both sides are exactly the same", DxCategory::Correctness),
-        ("noShadowRestrictedNames", "Disallow shadowing of restricted names", DxCategory::Suspicious),
+        (
+            "noSelfAssign",
+            "Disallow assignments where both sides are exactly the same",
+            DxCategory::Correctness,
+        ),
+        (
+            "noShadowRestrictedNames",
+            "Disallow shadowing of restricted names",
+            DxCategory::Suspicious,
+        ),
         ("noSparseArray", "Disallow sparse arrays", DxCategory::Suspicious),
-        ("noUnsafeFinally", "Disallow control flow statements in finally blocks", DxCategory::Correctness),
-        ("noUnsafeOptionalChaining", "Disallow unsafe optional chaining", DxCategory::Correctness),
+        (
+            "noUnsafeFinally",
+            "Disallow control flow statements in finally blocks",
+            DxCategory::Correctness,
+        ),
+        (
+            "noUnsafeOptionalChaining",
+            "Disallow unsafe optional chaining",
+            DxCategory::Correctness,
+        ),
         ("noUnusedLabels", "Disallow unused labels", DxCategory::Correctness),
         ("noUnusedVariables", "Disallow unused variables", DxCategory::Correctness),
-        ("useValidForDirection", "Enforce for loop update clause moving the counter in the right direction", DxCategory::Correctness),
-        ("useYield", "Require generator functions to contain yield", DxCategory::Correctness),
+        (
+            "useValidForDirection",
+            "Enforce for loop update clause moving the counter in the right direction",
+            DxCategory::Correctness,
+        ),
+        (
+            "useYield",
+            "Require generator functions to contain yield",
+            DxCategory::Correctness,
+        ),
     ];
 
     for (name, description, category) in biome_js_rules {
@@ -155,7 +249,11 @@ fn extract_biome_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     // TypeScript-specific rules
     let biome_ts_rules = vec![
         ("noExplicitAny", "Disallow explicit any", DxCategory::Types),
-        ("noExtraNonNullAssertion", "Disallow extra non-null assertions", DxCategory::Types),
+        (
+            "noExtraNonNullAssertion",
+            "Disallow extra non-null assertions",
+            DxCategory::Types,
+        ),
         ("useEnumInitializers", "Require enum initializers", DxCategory::Style),
         ("useExportType", "Prefer type-only exports when possible", DxCategory::Style),
         ("useImportType", "Prefer type-only imports when possible", DxCategory::Style),
@@ -185,15 +283,8 @@ fn extract_biome_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
 
     for (name, description, category) in biome_json_rules {
         db.add_rule(
-            DxRule::new(
-                rule_id,
-                Language::Json,
-                name,
-                description,
-                category,
-                RuleSource::Biome,
-            )
-            .recommended(true),
+            DxRule::new(rule_id, Language::Json, name, description, category, RuleSource::Biome)
+                .recommended(true),
         );
         rule_id += 1;
     }
@@ -202,20 +293,17 @@ fn extract_biome_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     let biome_css_rules = vec![
         ("noDuplicateSelectors", "Disallow duplicate selectors", DxCategory::Correctness),
         ("noEmptyBlock", "Disallow empty blocks", DxCategory::Style),
-        ("noInvalidPositionAtImportRule", "Disallow invalid position for @import", DxCategory::Correctness),
+        (
+            "noInvalidPositionAtImportRule",
+            "Disallow invalid position for @import",
+            DxCategory::Correctness,
+        ),
     ];
 
     for (name, description, category) in biome_css_rules {
         db.add_rule(
-            DxRule::new(
-                rule_id,
-                Language::Css,
-                name,
-                description,
-                category,
-                RuleSource::Biome,
-            )
-            .recommended(true),
+            DxRule::new(rule_id, Language::Css, name, description, category, RuleSource::Biome)
+                .recommended(true),
         );
         rule_id += 1;
     }
@@ -230,26 +318,90 @@ fn extract_oxc_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     println!("📦 Extracting OXC rules...");
 
     let oxc_rules = vec![
-        ("for-direction", "Enforce for loop update clause moving the counter in the right direction", DxCategory::Correctness),
+        (
+            "for-direction",
+            "Enforce for loop update clause moving the counter in the right direction",
+            DxCategory::Correctness,
+        ),
         ("getter-return", "Enforce return statements in getters", DxCategory::Correctness),
-        ("no-async-promise-executor", "Disallow async Promise executors", DxCategory::Suspicious),
+        (
+            "no-async-promise-executor",
+            "Disallow async Promise executors",
+            DxCategory::Suspicious,
+        ),
         ("no-compare-neg-zero", "Disallow comparing against -0", DxCategory::Suspicious),
-        ("no-cond-assign", "Disallow assignment operators in conditional expressions", DxCategory::Suspicious),
-        ("no-const-assign", "Disallow reassigning const variables", DxCategory::Correctness),
-        ("no-constant-binary-expression", "Disallow expressions where the operation doesn't affect the value", DxCategory::Correctness),
-        ("no-dupe-else-if", "Disallow duplicate conditions in if-else-if chains", DxCategory::Correctness),
+        (
+            "no-cond-assign",
+            "Disallow assignment operators in conditional expressions",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-const-assign",
+            "Disallow reassigning const variables",
+            DxCategory::Correctness,
+        ),
+        (
+            "no-constant-binary-expression",
+            "Disallow expressions where the operation doesn't affect the value",
+            DxCategory::Correctness,
+        ),
+        (
+            "no-dupe-else-if",
+            "Disallow duplicate conditions in if-else-if chains",
+            DxCategory::Correctness,
+        ),
         ("no-duplicate-case", "Disallow duplicate case labels", DxCategory::Suspicious),
-        ("no-empty-character-class", "Disallow empty character classes in regex", DxCategory::Suspicious),
-        ("no-ex-assign", "Disallow reassigning exceptions in catch clauses", DxCategory::Suspicious),
-        ("no-fallthrough", "Disallow fallthrough of case statements", DxCategory::Suspicious),
-        ("no-func-assign", "Disallow reassigning function declarations", DxCategory::Suspicious),
-        ("no-import-assign", "Disallow assigning to imported bindings", DxCategory::Correctness),
-        ("no-inner-declarations", "Disallow variable or function declarations in nested blocks", DxCategory::Suspicious),
-        ("no-irregular-whitespace", "Disallow irregular whitespace", DxCategory::Suspicious),
-        ("no-self-assign", "Disallow assignments where both sides are exactly the same", DxCategory::Correctness),
+        (
+            "no-empty-character-class",
+            "Disallow empty character classes in regex",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-ex-assign",
+            "Disallow reassigning exceptions in catch clauses",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-fallthrough",
+            "Disallow fallthrough of case statements",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-func-assign",
+            "Disallow reassigning function declarations",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-import-assign",
+            "Disallow assigning to imported bindings",
+            DxCategory::Correctness,
+        ),
+        (
+            "no-inner-declarations",
+            "Disallow variable or function declarations in nested blocks",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-irregular-whitespace",
+            "Disallow irregular whitespace",
+            DxCategory::Suspicious,
+        ),
+        (
+            "no-self-assign",
+            "Disallow assignments where both sides are exactly the same",
+            DxCategory::Correctness,
+        ),
         ("no-sparse-arrays", "Disallow sparse arrays", DxCategory::Suspicious),
-        ("no-unreachable", "Disallow unreachable code after return, throw, continue, and break", DxCategory::Correctness),
-        ("no-unsafe-negation", "Disallow negating the left operand of relational operators", DxCategory::Suspicious),
+        (
+            "no-unreachable",
+            "Disallow unreachable code after return, throw, continue, and break",
+            DxCategory::Correctness,
+        ),
+        (
+            "no-unsafe-negation",
+            "Disallow negating the left operand of relational operators",
+            DxCategory::Suspicious,
+        ),
     ];
 
     for (name, description, category) in &oxc_rules {
@@ -279,10 +431,22 @@ fn extract_ruff_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     let ruff_rules = vec![
         ("F401", "Unused import", DxCategory::Imports),
         ("F402", "Import shadowed by loop variable", DxCategory::Imports),
-        ("F403", "Star imports used; unable to detect undefined names", DxCategory::Imports),
+        (
+            "F403",
+            "Star imports used; unable to detect undefined names",
+            DxCategory::Imports,
+        ),
         ("F404", "Late future import", DxCategory::Imports),
-        ("F405", "Name may be undefined, or defined from star imports", DxCategory::Correctness),
-        ("F406", "from __future__ imports must occur at the beginning of the file", DxCategory::Imports),
+        (
+            "F405",
+            "Name may be undefined, or defined from star imports",
+            DxCategory::Correctness,
+        ),
+        (
+            "F406",
+            "from __future__ imports must occur at the beginning of the file",
+            DxCategory::Imports,
+        ),
         ("F407", "Future feature not defined", DxCategory::Imports),
         ("F501", "Invalid % format string", DxCategory::Correctness),
         ("F502", "% format expected mapping but got sequence", DxCategory::Correctness),
@@ -290,18 +454,30 @@ fn extract_ruff_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("F504", "% format unused named arguments", DxCategory::Correctness),
         ("F505", "% format missing named arguments", DxCategory::Correctness),
         ("F506", "% format mixed positional and named arguments", DxCategory::Correctness),
-        ("F507", "% format mismatch of placeholder and argument count", DxCategory::Correctness),
+        (
+            "F507",
+            "% format mismatch of placeholder and argument count",
+            DxCategory::Correctness,
+        ),
         ("F508", "% format with * specifier requires a sequence", DxCategory::Correctness),
         ("F509", "% format with unsupported format character", DxCategory::Correctness),
         ("F521", ".format(...) invalid format string", DxCategory::Correctness),
         ("F522", ".format(...) unused named arguments", DxCategory::Correctness),
         ("F523", ".format(...) unused positional arguments", DxCategory::Correctness),
         ("F524", ".format(...) missing argument", DxCategory::Correctness),
-        ("F525", ".format(...) mixing automatic and manual numbering", DxCategory::Correctness),
+        (
+            "F525",
+            ".format(...) mixing automatic and manual numbering",
+            DxCategory::Correctness,
+        ),
         ("F541", "f-string without any placeholders", DxCategory::Style),
         ("F601", "Multi-value repeated key in dictionary", DxCategory::Correctness),
         ("F602", "Multi-value repeated key in dictionary", DxCategory::Correctness),
-        ("F621", "Too many expressions in star-unpacking assignment", DxCategory::Correctness),
+        (
+            "F621",
+            "Too many expressions in star-unpacking assignment",
+            DxCategory::Correctness,
+        ),
         ("F622", "Two starred expressions in assignment", DxCategory::Correctness),
         ("F631", "Assert test is a tuple", DxCategory::Suspicious),
         ("F632", "Use == to compare constant literals", DxCategory::Suspicious),
@@ -348,23 +524,24 @@ fn extract_mago_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("no-unused-variable", "Disallow unused variables", DxCategory::Correctness),
         ("no-undefined-variable", "Disallow undefined variables", DxCategory::Correctness),
         ("no-unused-import", "Disallow unused imports", DxCategory::Imports),
-        ("no-duplicate-property", "Disallow duplicate class properties", DxCategory::Correctness),
+        (
+            "no-duplicate-property",
+            "Disallow duplicate class properties",
+            DxCategory::Correctness,
+        ),
         ("no-empty-block", "Disallow empty blocks", DxCategory::Style),
         ("prefer-null-coalesce", "Prefer null coalesce operator", DxCategory::Style),
-        ("no-deprecated-function", "Disallow deprecated functions", DxCategory::Deprecated),
+        (
+            "no-deprecated-function",
+            "Disallow deprecated functions",
+            DxCategory::Deprecated,
+        ),
     ];
 
     for (name, description, category) in &mago_rules {
         db.add_rule(
-            DxRule::new(
-                rule_id,
-                Language::Php,
-                *name,
-                *description,
-                *category,
-                RuleSource::Mago,
-            )
-            .recommended(true),
+            DxRule::new(rule_id, Language::Php, *name, *description, *category, RuleSource::Mago)
+                .recommended(true),
         );
         rule_id += 1;
     }
@@ -385,17 +562,10 @@ fn extract_go_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
 
     for (name, description, category) in &gofmt_rules {
         db.add_rule(
-            DxRule::new(
-                rule_id,
-                Language::Go,
-                *name,
-                *description,
-                *category,
-                RuleSource::GofmtRs,
-            )
-            .formatter()
-            .fixable(true)
-            .recommended(true),
+            DxRule::new(rule_id, Language::Go, *name, *description, *category, RuleSource::GofmtRs)
+                .formatter()
+                .fixable(true)
+                .recommended(true),
         );
         rule_id += 1;
     }
@@ -406,20 +576,17 @@ fn extract_go_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("ineffassign", "Detect ineffectual assignments", DxCategory::Correctness),
         ("unused", "Check for unused code", DxCategory::Correctness),
         ("deadcode", "Find unused code", DxCategory::Correctness),
-        ("varcheck", "Find unused global variables and constants", DxCategory::Correctness),
+        (
+            "varcheck",
+            "Find unused global variables and constants",
+            DxCategory::Correctness,
+        ),
     ];
 
     for (name, description, category) in &gold_rules {
         db.add_rule(
-            DxRule::new(
-                rule_id,
-                Language::Go,
-                *name,
-                *description,
-                *category,
-                RuleSource::Gold,
-            )
-            .recommended(true),
+            DxRule::new(rule_id, Language::Go, *name, *description, *category, RuleSource::Gold)
+                .recommended(true),
         );
         rule_id += 1;
     }
@@ -455,16 +622,32 @@ fn extract_rust_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("clippy::panic", "Disallow panic!()", DxCategory::Correctness),
         ("clippy::todo", "Disallow todo!()", DxCategory::Correctness),
         ("clippy::unimplemented", "Disallow unimplemented!()", DxCategory::Correctness),
-        ("clippy::missing_errors_doc", "Missing errors documentation", DxCategory::Documentation),
-        ("clippy::missing_panics_doc", "Missing panics documentation", DxCategory::Documentation),
-        ("clippy::cognitive_complexity", "Function is too complex", DxCategory::Complexity),
+        (
+            "clippy::missing_errors_doc",
+            "Missing errors documentation",
+            DxCategory::Documentation,
+        ),
+        (
+            "clippy::missing_panics_doc",
+            "Missing panics documentation",
+            DxCategory::Documentation,
+        ),
+        (
+            "clippy::cognitive_complexity",
+            "Function is too complex",
+            DxCategory::Complexity,
+        ),
         ("clippy::too_many_arguments", "Too many arguments", DxCategory::Complexity),
         ("clippy::type_complexity", "Type is too complex", DxCategory::Complexity),
         ("clippy::needless_return", "Needless return statement", DxCategory::Style),
         ("clippy::redundant_closure", "Redundant closure", DxCategory::Style),
         ("clippy::clone_on_copy", "Cloning a copy type", DxCategory::Performance),
         ("clippy::unnecessary_unwrap", "Unnecessary unwrap", DxCategory::Correctness),
-        ("clippy::match_wildcard_for_single_variants", "Match wildcard for single variants", DxCategory::Style),
+        (
+            "clippy::match_wildcard_for_single_variants",
+            "Match wildcard for single variants",
+            DxCategory::Style,
+        ),
     ];
 
     for (name, description, category) in &clippy_rules {
@@ -498,15 +681,9 @@ fn extract_toml_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     ];
 
     for (name, description, category) in &taplo_rules {
-        let mut rule = DxRule::new(
-            rule_id,
-            Language::Toml,
-            *name,
-            *description,
-            *category,
-            RuleSource::Taplo,
-        )
-        .recommended(true);
+        let mut rule =
+            DxRule::new(rule_id, Language::Toml, *name, *description, *category, RuleSource::Taplo)
+                .recommended(true);
 
         if *name == "fmt" {
             rule = rule.formatter().fixable(true);
@@ -526,7 +703,11 @@ fn extract_markdown_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
 
     // Common markdown linting rules
     let rumdl_rules = vec![
-        ("MD001", "Header levels should only increment by one level at a time", DxCategory::Style),
+        (
+            "MD001",
+            "Header levels should only increment by one level at a time",
+            DxCategory::Style,
+        ),
         ("MD003", "Header style", DxCategory::Style),
         ("MD004", "Unordered list style", DxCategory::Style),
         ("MD005", "Inconsistent indentation for list items", DxCategory::Style),
@@ -548,18 +729,30 @@ fn extract_markdown_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("MD028", "Blank line inside blockquote", DxCategory::Style),
         ("MD029", "Ordered list item prefix", DxCategory::Style),
         ("MD030", "Spaces after list markers", DxCategory::Style),
-        ("MD031", "Fenced code blocks should be surrounded by blank lines", DxCategory::Style),
+        (
+            "MD031",
+            "Fenced code blocks should be surrounded by blank lines",
+            DxCategory::Style,
+        ),
         ("MD032", "Lists should be surrounded by blank lines", DxCategory::Style),
         ("MD033", "Inline HTML", DxCategory::Style),
         ("MD034", "Bare URL used", DxCategory::Style),
         ("MD037", "Spaces inside emphasis markers", DxCategory::Style),
         ("MD038", "Spaces inside code span elements", DxCategory::Style),
         ("MD039", "Spaces inside link text", DxCategory::Style),
-        ("MD040", "Fenced code blocks should have a language specified", DxCategory::Style),
+        (
+            "MD040",
+            "Fenced code blocks should have a language specified",
+            DxCategory::Style,
+        ),
         ("MD041", "First line in file should be a top level header", DxCategory::Style),
         ("MD042", "No empty links", DxCategory::Correctness),
         ("MD043", "Required header structure", DxCategory::Style),
-        ("MD044", "Proper names should have the correct capitalization", DxCategory::Style),
+        (
+            "MD044",
+            "Proper names should have the correct capitalization",
+            DxCategory::Style,
+        ),
         ("MD045", "Images should have alternate text", DxCategory::Accessibility),
         ("MD046", "Code block style", DxCategory::Style),
         ("MD047", "Files should end with a single newline character", DxCategory::Style),
@@ -599,15 +792,35 @@ fn extract_cpp_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
         ("bugprone-dangling-handle", "Dangling handle detected", DxCategory::Correctness),
         ("bugprone-infinite-loop", "Infinite loop detected", DxCategory::Correctness),
         ("bugprone-unused-return-value", "Unused return value", DxCategory::Correctness),
-        ("cert-err58-cpp", "Do not throw in constructor of non-local variable", DxCategory::Correctness),
+        (
+            "cert-err58-cpp",
+            "Do not throw in constructor of non-local variable",
+            DxCategory::Correctness,
+        ),
         ("cppcoreguidelines-avoid-goto", "Avoid goto", DxCategory::Style),
         ("cppcoreguidelines-no-malloc", "Avoid malloc/free", DxCategory::Style),
         ("modernize-use-nullptr", "Use nullptr", DxCategory::Style),
         ("modernize-use-override", "Use override keyword", DxCategory::Style),
-        ("performance-unnecessary-copy-initialization", "Unnecessary copy initialization", DxCategory::Performance),
-        ("readability-const-return-type", "Const return type is unnecessary", DxCategory::Style),
-        ("readability-identifier-naming", "Identifier naming convention", DxCategory::Style),
-        ("readability-implicit-bool-conversion", "Implicit bool conversion", DxCategory::Style),
+        (
+            "performance-unnecessary-copy-initialization",
+            "Unnecessary copy initialization",
+            DxCategory::Performance,
+        ),
+        (
+            "readability-const-return-type",
+            "Const return type is unnecessary",
+            DxCategory::Style,
+        ),
+        (
+            "readability-identifier-naming",
+            "Identifier naming convention",
+            DxCategory::Style,
+        ),
+        (
+            "readability-implicit-bool-conversion",
+            "Implicit bool conversion",
+            DxCategory::Style,
+        ),
     ];
 
     for (name, description, category) in &cpp_rules {
@@ -656,7 +869,11 @@ fn extract_kotlin_rules(db: &mut DxRuleDatabase, mut rule_id: u16) -> u16 {
     let ktlint_rules = vec![
         ("no-wildcard-imports", "Disallow wildcard imports", DxCategory::Imports),
         ("no-unused-imports", "Disallow unused imports", DxCategory::Imports),
-        ("no-consecutive-blank-lines", "Disallow consecutive blank lines", DxCategory::Style),
+        (
+            "no-consecutive-blank-lines",
+            "Disallow consecutive blank lines",
+            DxCategory::Style,
+        ),
         ("no-trailing-spaces", "Disallow trailing spaces", DxCategory::Style),
         ("indent", "Enforce consistent indentation", DxCategory::Style),
         ("final-newline", "Require newline at end of file", DxCategory::Style),
@@ -904,7 +1121,7 @@ mod tests {
     #[test]
     fn test_language_coverage() {
         let db = extract_all_rules();
-        
+
         // Ensure we have rules for all major languages
         assert!(!db.get_by_language(Language::JavaScript).is_empty());
         assert!(!db.get_by_language(Language::Python).is_empty());

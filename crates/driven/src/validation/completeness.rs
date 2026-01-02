@@ -1,6 +1,6 @@
 //! Coverage analysis
 
-use crate::{Result, format::RuleCategory, parser::UnifiedRule};
+use crate::{format::RuleCategory, parser::UnifiedRule, Result};
 
 /// Analyzes rule coverage
 #[derive(Debug, Default)]

@@ -15,12 +15,13 @@
 
 use proptest::prelude::*;
 use serializer::{
-    DxError, DxObject, DxValue, encode, format_human, format_machine, parse,
+    encode, format_human, format_machine, parse,
     tokenizer::{Token, Tokenizer},
     zero::{
-        DxZeroHeader, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE, FLAG_LITTLE_ENDIAN,
-        MAGIC, VERSION, header::HeaderError,
+        header::HeaderError, DxZeroHeader, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE,
+        FLAG_LITTLE_ENDIAN, MAGIC, VERSION,
     },
+    DxError, DxObject, DxValue,
 };
 
 // =============================================================================

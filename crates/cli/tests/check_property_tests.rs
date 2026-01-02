@@ -298,9 +298,7 @@ fn test_check_syntax_error() {
     let diagnostics = result.unwrap();
 
     // Should have parse error
-    let parse_errors: Vec<_> = diagnostics.iter()
-        .filter(|d| d.rule_id == "parse-error")
-        .collect();
+    let parse_errors: Vec<_> = diagnostics.iter().filter(|d| d.rule_id == "parse-error").collect();
     assert!(!parse_errors.is_empty(), "Should detect parse error");
 }
 
@@ -325,9 +323,8 @@ fn test_check_mixed_files() {
     assert_eq!(check_result.files_checked, 2);
 
     // Should have at least one diagnostic (from debugger)
-    let debugger_diagnostics: Vec<_> = check_result.diagnostics.iter()
-        .filter(|d| d.rule_id == "no-debugger")
-        .collect();
+    let debugger_diagnostics: Vec<_> =
+        check_result.diagnostics.iter().filter(|d| d.rule_id == "no-debugger").collect();
     assert!(!debugger_diagnostics.is_empty());
 }
 
@@ -350,9 +347,7 @@ export default App;
     let diagnostics = result.unwrap();
 
     // Should not have parse errors for valid JSX
-    let parse_errors: Vec<_> = diagnostics.iter()
-        .filter(|d| d.rule_id == "parse-error")
-        .collect();
+    let parse_errors: Vec<_> = diagnostics.iter().filter(|d| d.rule_id == "parse-error").collect();
     assert!(parse_errors.is_empty(), "Valid JSX should not have parse errors");
 }
 
@@ -380,9 +375,7 @@ export default Greeting;
     let diagnostics = result.unwrap();
 
     // Should not have parse errors for valid TSX
-    let parse_errors: Vec<_> = diagnostics.iter()
-        .filter(|d| d.rule_id == "parse-error")
-        .collect();
+    let parse_errors: Vec<_> = diagnostics.iter().filter(|d| d.rule_id == "parse-error").collect();
     assert!(parse_errors.is_empty(), "Valid TSX should not have parse errors");
 }
 
@@ -638,9 +631,8 @@ fn test_default_config_when_no_dx_toml() {
     let check_result = result.unwrap();
 
     // Should detect debugger with default config
-    let debugger_diagnostics: Vec<_> = check_result.diagnostics.iter()
-        .filter(|d| d.rule_id == "no-debugger")
-        .collect();
+    let debugger_diagnostics: Vec<_> =
+        check_result.diagnostics.iter().filter(|d| d.rule_id == "no-debugger").collect();
     assert!(!debugger_diagnostics.is_empty(), "Should detect debugger with default config");
 }
 
@@ -662,7 +654,6 @@ fn test_invalid_dx_toml_graceful_fallback() {
     // Should succeed (graceful fallback to defaults)
     assert!(result.is_ok());
 }
-
 
 // ============================================================================
 // CLI Integration Tests - Task 15.2
@@ -712,8 +703,7 @@ fn test_cli_deep_nesting() {
     let temp_dir = TempDir::new().unwrap();
 
     // Create deeply nested structure
-    let deep_path = temp_dir.path()
-        .join("a").join("b").join("c").join("d").join("e");
+    let deep_path = temp_dir.path().join("a").join("b").join("c").join("d").join("e");
     std::fs::create_dir_all(&deep_path).unwrap();
     std::fs::write(deep_path.join("deep.js"), "const x = 1;").unwrap();
 

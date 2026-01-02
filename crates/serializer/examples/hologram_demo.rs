@@ -9,7 +9,7 @@
 //!
 //! Run with: cargo run --example hologram_demo
 
-use serializer::hologram::{Deflater, HologramConfig, Inflater, deflate, inflate};
+use serializer::hologram::{deflate, inflate, Deflater, HologramConfig, Inflater};
 
 fn main() {
     println!("╔══════════════════════════════════════════════════════════════════╗");

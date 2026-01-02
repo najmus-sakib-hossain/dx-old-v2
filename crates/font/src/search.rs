@@ -6,7 +6,7 @@
 use rayon::prelude::*;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tracing::{Instrument, info_span, instrument};
+use tracing::{info_span, instrument, Instrument};
 
 use crate::cdn::{CdnUrlGenerator, FontCdnUrls};
 use crate::error::{FontError, FontResult};

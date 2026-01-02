@@ -1,4 +1,4 @@
-use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::hint::black_box as hint_black_box;
 use style::parser::{extract_classes_fast, rewrite_duplicate_classes};
 

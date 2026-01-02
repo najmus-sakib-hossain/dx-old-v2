@@ -2,7 +2,7 @@
 //!
 //! Benchmarks for AVX2 vs scalar placeholder detection.
 
-use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use dx_generator::PlaceholderScanner;
 
 /// Generate test input with placeholders.

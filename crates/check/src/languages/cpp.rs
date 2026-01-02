@@ -121,7 +121,9 @@ impl CppHandler {
     /// If a .clang-format config file exists in the project, returns "file".
     /// Otherwise, returns "Google" as the default style.
     fn detect_style(&self, path: &Path) -> String {
-        if let Some(config_path) = ExternalToolManager::find_config_file(path, CLANG_FORMAT_CONFIG_FILES) {
+        if let Some(config_path) =
+            ExternalToolManager::find_config_file(path, CLANG_FORMAT_CONFIG_FILES)
+        {
             // Config file found, use "file" style which tells clang-format to use it
             format!("file:{}", config_path.display())
         } else {
@@ -144,11 +146,8 @@ impl CppHandler {
         // Build arguments for clang-format
         let style_arg = format!("--style={}", style);
         let assume_filename_arg = format!("--assume-filename={}", file_path_str);
-        
-        let args = vec![
-            style_arg.as_str(),
-            assume_filename_arg.as_str(),
-        ];
+
+        let args = vec![style_arg.as_str(), assume_filename_arg.as_str()];
 
         match ExternalToolManager::run_tool_checked(&clang_format_path, &args, Some(content)) {
             Ok(formatted) => Ok(formatted),
@@ -161,7 +160,11 @@ impl CppHandler {
     }
 
     /// Lint C/C++ code using clang-tidy
-    fn lint_with_clang_tidy(&self, path: &Path, content: &str) -> Result<Vec<Diagnostic>, Diagnostic> {
+    fn lint_with_clang_tidy(
+        &self,
+        path: &Path,
+        content: &str,
+    ) -> Result<Vec<Diagnostic>, Diagnostic> {
         let clang_tidy_path = self.ensure_clang_tidy()?;
         let file_path_str = path.to_string_lossy().to_string();
         let std_flag = Self::get_std_flag(path);
@@ -184,12 +187,8 @@ impl CppHandler {
         // Build arguments for clang-tidy
         let temp_path_str = temp_path.to_string_lossy().to_string();
         let extra_arg = format!("--extra-arg={}", std_flag);
-        
-        let args = vec![
-            temp_path_str.as_str(),
-            "--",
-            extra_arg.as_str(),
-        ];
+
+        let args = vec![temp_path_str.as_str(), "--", extra_arg.as_str()];
 
         let result = ExternalToolManager::run_tool(&clang_tidy_path, &args, None);
 
@@ -199,11 +198,11 @@ impl CppHandler {
         match result {
             Ok((stdout, stderr)) => {
                 let mut diagnostics = Vec::new();
-                
+
                 // Parse clang-tidy output
                 // Format: file:line:column: severity: message [check-name]
                 let output = if !stdout.is_empty() { &stdout } else { &stderr };
-                
+
                 for line in output.lines() {
                     if let Some(diag) = self.parse_clang_tidy_line(line, &file_path_str) {
                         diagnostics.push(diag);
@@ -229,7 +228,7 @@ impl CppHandler {
 
         // Format: file:line:column: severity: message [check-name]
         // Example: test.cpp:10:5: warning: unused variable 'x' [clang-diagnostic-unused-variable]
-        
+
         let parts: Vec<&str> = line.splitn(4, ':').collect();
         if parts.len() < 4 {
             return None;
@@ -237,9 +236,9 @@ impl CppHandler {
 
         let line_num: usize = parts[1].trim().parse().ok()?;
         let column: usize = parts[2].trim().parse().ok()?;
-        
+
         let rest = parts[3].trim();
-        
+
         // Parse severity and message
         let (severity, message, rule) = if rest.starts_with("error:") {
             let msg = rest.strip_prefix("error:")?.trim();
@@ -259,7 +258,7 @@ impl CppHandler {
 
         let mut diag = Diagnostic::new(original_file, message, severity, "lint/cpp")
             .with_location(line_num, column);
-        
+
         if let Some(r) = rule {
             diag = diag.with_rule(r);
         }
@@ -332,7 +331,7 @@ impl LanguageHandler for CppHandler {
             .iter()
             .filter(|d| d.severity == crate::languages::Severity::Error)
             .collect();
-        
+
         if !errors.is_empty() {
             return Err(errors[0].clone());
         }
@@ -419,7 +418,8 @@ mod tests {
 
     #[test]
     fn test_extract_rule_with_rule() {
-        let (msg, rule) = CppHandler::extract_rule("unused variable 'x' [clang-diagnostic-unused-variable]");
+        let (msg, rule) =
+            CppHandler::extract_rule("unused variable 'x' [clang-diagnostic-unused-variable]");
         assert_eq!(msg, "unused variable 'x'");
         assert_eq!(rule, Some("clang-diagnostic-unused-variable".to_string()));
     }
@@ -443,7 +443,7 @@ mod tests {
         let handler = CppHandler::new();
         let line = "test.cpp:10:5: warning: unused variable 'x' [clang-diagnostic-unused-variable]";
         let diag = handler.parse_clang_tidy_line(line, "test.cpp");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.file_path, "test.cpp");
@@ -459,7 +459,7 @@ mod tests {
         let handler = CppHandler::new();
         let line = "test.cpp:5:1: error: expected ';' after expression";
         let diag = handler.parse_clang_tidy_line(line, "test.cpp");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.severity, crate::languages::Severity::Error);
@@ -470,7 +470,7 @@ mod tests {
         let handler = CppHandler::new();
         let line = "test.cpp:5:1: note: in expansion of macro";
         let diag = handler.parse_clang_tidy_line(line, "test.cpp");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.severity, crate::languages::Severity::Info);
@@ -479,13 +479,13 @@ mod tests {
     #[test]
     fn test_parse_clang_tidy_line_invalid() {
         let handler = CppHandler::new();
-        
+
         // Empty line
         assert!(handler.parse_clang_tidy_line("", "test.cpp").is_none());
-        
+
         // Non-diagnostic line
         assert!(handler.parse_clang_tidy_line("Some random text", "test.cpp").is_none());
-        
+
         // Incomplete line
         assert!(handler.parse_clang_tidy_line("test.cpp:10", "test.cpp").is_none());
     }
@@ -511,10 +511,7 @@ mod property_tests {
 
     /// Generator for C file extensions
     fn arb_c_extension() -> impl Strategy<Value = &'static str> {
-        prop_oneof![
-            Just("c"),
-            Just("h"),
-        ]
+        prop_oneof![Just("c"), Just("h"),]
     }
 
     /// Generator for C++ file extensions
@@ -530,36 +527,24 @@ mod property_tests {
 
     /// Generator for all C/C++ file extensions
     fn arb_all_extension() -> impl Strategy<Value = &'static str> {
-        prop_oneof![
-            arb_c_extension(),
-            arb_cpp_extension(),
-        ]
+        prop_oneof![arb_c_extension(), arb_cpp_extension(),]
     }
 
     /// Generator for file names with C extensions
     fn arb_c_file_path() -> impl Strategy<Value = String> {
-        (
-            "[a-z][a-z0-9_]{0,10}",
-            arb_c_extension(),
-        )
+        ("[a-z][a-z0-9_]{0,10}", arb_c_extension())
             .prop_map(|(name, ext)| format!("{}.{}", name, ext))
     }
 
     /// Generator for file names with C++ extensions
     fn arb_cpp_file_path() -> impl Strategy<Value = String> {
-        (
-            "[a-z][a-z0-9_]{0,10}",
-            arb_cpp_extension(),
-        )
+        ("[a-z][a-z0-9_]{0,10}", arb_cpp_extension())
             .prop_map(|(name, ext)| format!("{}.{}", name, ext))
     }
 
     /// Generator for file names with any C/C++ extension
     fn arb_any_cpp_file_path() -> impl Strategy<Value = String> {
-        (
-            "[a-z][a-z0-9_]{0,10}",
-            arb_all_extension(),
-        )
+        ("[a-z][a-z0-9_]{0,10}", arb_all_extension())
             .prop_map(|(name, ext)| format!("{}.{}", name, ext))
     }
 
@@ -573,7 +558,7 @@ mod property_tests {
         #[test]
         fn prop_c_files_use_c11_standard(file_path in arb_c_file_path()) {
             let path = Path::new(&file_path);
-            
+
             // C files should use C11 standard
             prop_assert_eq!(
                 CppHandler::get_language_standard(path),
@@ -581,7 +566,7 @@ mod property_tests {
                 "C files should use C11 standard, got different for: {}",
                 file_path
             );
-            
+
             // C files should use -std=c11 flag
             prop_assert_eq!(
                 CppHandler::get_std_flag(path),
@@ -589,14 +574,14 @@ mod property_tests {
                 "C files should use -std=c11 flag, got different for: {}",
                 file_path
             );
-            
+
             // Verify it's detected as a C file
             prop_assert!(
                 CppHandler::is_c_file(path),
                 "File {} should be detected as a C file",
                 file_path
             );
-            
+
             // Verify it's NOT detected as a C++ file
             prop_assert!(
                 !CppHandler::is_cpp_file(path),
@@ -611,7 +596,7 @@ mod property_tests {
         #[test]
         fn prop_cpp_files_use_cpp17_standard(file_path in arb_cpp_file_path()) {
             let path = Path::new(&file_path);
-            
+
             // C++ files should use C++17 standard
             prop_assert_eq!(
                 CppHandler::get_language_standard(path),
@@ -619,7 +604,7 @@ mod property_tests {
                 "C++ files should use C++17 standard, got different for: {}",
                 file_path
             );
-            
+
             // C++ files should use -std=c++17 flag
             prop_assert_eq!(
                 CppHandler::get_std_flag(path),
@@ -627,14 +612,14 @@ mod property_tests {
                 "C++ files should use -std=c++17 flag, got different for: {}",
                 file_path
             );
-            
+
             // Verify it's detected as a C++ file
             prop_assert!(
                 CppHandler::is_cpp_file(path),
                 "File {} should be detected as a C++ file",
                 file_path
             );
-            
+
             // Verify it's NOT detected as a C file
             prop_assert!(
                 !CppHandler::is_c_file(path),
@@ -650,21 +635,21 @@ mod property_tests {
         fn prop_all_cpp_files_have_correct_standard(file_path in arb_any_cpp_file_path()) {
             let path = Path::new(&file_path);
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            
+
             // Every file should be either C or C++, not both
             let is_c = CppHandler::is_c_file(path);
             let is_cpp = CppHandler::is_cpp_file(path);
-            
+
             prop_assert!(
                 is_c ^ is_cpp,  // XOR: exactly one should be true
                 "File {} should be either C or C++, not both or neither (is_c={}, is_cpp={})",
                 file_path, is_c, is_cpp
             );
-            
+
             // Standard should match the file type
             let standard = CppHandler::get_language_standard(path);
             let std_flag = CppHandler::get_std_flag(path);
-            
+
             if is_c {
                 prop_assert_eq!(standard, "c11");
                 prop_assert_eq!(std_flag, "-std=c11");
@@ -672,7 +657,7 @@ mod property_tests {
                 prop_assert_eq!(standard, "c++17");
                 prop_assert_eq!(std_flag, "-std=c++17");
             }
-            
+
             // Verify the extension is in the expected list
             prop_assert!(
                 ALL_EXTENSIONS.contains(&ext),
@@ -692,10 +677,7 @@ mod config_file_property_tests {
 
     /// Generator for clang-format config file names
     fn arb_config_file_name() -> impl Strategy<Value = &'static str> {
-        prop_oneof![
-            Just(".clang-format"),
-            Just("_clang-format"),
-        ]
+        prop_oneof![Just(".clang-format"), Just("_clang-format"),]
     }
 
     /// Generator for C/C++ file extensions

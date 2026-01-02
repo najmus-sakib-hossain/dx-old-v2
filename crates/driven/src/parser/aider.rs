@@ -1,6 +1,6 @@
 //! Aider rules parser (.aider files, aider.conf.yml)
 
-use super::{RuleParser, UnifiedRule, extract_bullet_points};
+use super::{extract_bullet_points, RuleParser, UnifiedRule};
 use crate::{DrivenError, Editor, Result};
 use std::path::Path;
 

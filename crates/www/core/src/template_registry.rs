@@ -210,11 +210,7 @@ impl WwwTemplateRegistry {
 
     /// List all available templates
     pub fn list_available(&self) -> Vec<WwwTemplateType> {
-        WwwTemplateType::all()
-            .iter()
-            .filter(|t| self.exists(**t))
-            .copied()
-            .collect()
+        WwwTemplateType::all().iter().filter(|t| self.exists(**t)).copied().collect()
     }
 
     /// Render a template with parameters
@@ -275,7 +271,7 @@ fn process_conditionals(template: &str, params: &TemplateParams) -> Result<Strin
 
     // Process {{#if condition}}...{{else}}...{{/if}}
     let if_regex = regex::Regex::new(r"\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{/if\}\}")?;
-    
+
     loop {
         let captures = if_regex.captures(&output);
         if captures.is_none() {
@@ -284,7 +280,7 @@ fn process_conditionals(template: &str, params: &TemplateParams) -> Result<Strin
         let cap = captures.unwrap();
         let condition = cap.get(1).unwrap().as_str();
         let content = cap.get(2).unwrap().as_str();
-        
+
         // Check for {{else}}
         let (if_content, else_content) = if let Some(else_pos) = content.find("{{else}}") {
             (&content[..else_pos], &content[else_pos + 8..])
@@ -303,7 +299,7 @@ fn process_conditionals(template: &str, params: &TemplateParams) -> Result<Strin
 
     // Process {{#unless condition}}...{{/unless}}
     let unless_regex = regex::Regex::new(r"\{\{#unless\s+(\w+)\}\}([\s\S]*?)\{\{/unless\}\}")?;
-    
+
     loop {
         let captures = unless_regex.captures(&output);
         if captures.is_none() {
@@ -352,8 +348,9 @@ fn process_substitutions(template: &str, params: &TemplateParams) -> Result<Stri
     }
 
     // Handle default values: {{ name | default 'value' }}
-    let default_regex = regex::Regex::new(r#"\{\{\s*(\w+)\s*\|\s*default\s+['"]?([^'"}\s]+)['"]?\s*\}\}"#)?;
-    
+    let default_regex =
+        regex::Regex::new(r#"\{\{\s*(\w+)\s*\|\s*default\s+['"]?([^'"}\s]+)['"]?\s*\}\}"#)?;
+
     for cap in default_regex.captures_iter(template) {
         let full_match = cap.get(0).unwrap().as_str();
         let name = cap.get(1).unwrap().as_str();
@@ -451,9 +448,7 @@ mod tests {
 
     #[test]
     fn test_template_params() {
-        let params = TemplateParams::new()
-            .set("name", "Button")
-            .set("layout", "default");
+        let params = TemplateParams::new().set("name", "Button").set("layout", "default");
 
         assert_eq!(params.get("name"), Some("Button"));
         assert_eq!(params.get("layout"), Some("default"));
@@ -465,7 +460,7 @@ mod tests {
     fn test_simple_substitution() {
         let template = "Hello {{ name }}!";
         let params = TemplateParams::new().set("name", "World");
-        
+
         let result = render_template(template, &params).unwrap();
         assert_eq!(result, "Hello World!");
     }
@@ -474,7 +469,7 @@ mod tests {
     fn test_transform_kebab_case() {
         let template = "class=\"{{ name | kebab-case }}\"";
         let params = TemplateParams::new().set("name", "MyComponent");
-        
+
         let result = render_template(template, &params).unwrap();
         assert_eq!(result, "class=\"my-component\"");
     }
@@ -482,7 +477,7 @@ mod tests {
     #[test]
     fn test_conditional_if() {
         let template = "{{#if layout}}with layout{{/if}}";
-        
+
         let params_with = TemplateParams::new().set("layout", "default");
         let result = render_template(template, &params_with).unwrap();
         assert_eq!(result, "with layout");
@@ -495,7 +490,7 @@ mod tests {
     #[test]
     fn test_conditional_if_else() {
         let template = "{{#if layout}}has layout{{else}}no layout{{/if}}";
-        
+
         let params_with = TemplateParams::new().set("layout", "default");
         let result = render_template(template, &params_with).unwrap();
         assert_eq!(result, "has layout");
@@ -539,7 +534,6 @@ mod tests {
         assert!(all.contains(&WwwTemplateType::ApiRoute));
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests
@@ -601,10 +595,10 @@ mod property_tests {
         ) {
             let template = "Component: {{ name }}";
             let params = TemplateParams::new().set("name", &name);
-            
+
             let result = render_template(template, &params).unwrap();
-            
-            prop_assert!(result.contains(&name), 
+
+            prop_assert!(result.contains(&name),
                 "Output '{}' should contain name '{}'", result, name);
         }
 
@@ -619,14 +613,14 @@ mod property_tests {
         ) {
             let template = "class=\"{{ name | kebab-case }}\"";
             let params = TemplateParams::new().set("name", &name);
-            
+
             let result = render_template(template, &params).unwrap();
-            
+
             // Result should be lowercase
             let kebab = to_kebab_case(&name);
             prop_assert!(result.contains(&kebab),
                 "Output '{}' should contain kebab-case '{}'", result, kebab);
-            
+
             // Kebab case should be all lowercase
             prop_assert!(kebab.chars().all(|c| c.is_lowercase() || c == '-'),
                 "Kebab case '{}' should be all lowercase with hyphens", kebab);
@@ -643,15 +637,15 @@ mod property_tests {
             has_layout in any::<bool>(),
         ) {
             let template = "{{#if layout}}Layout: {{ layout }}{{/if}}";
-            
+
             let params = if has_layout {
                 TemplateParams::new().set("layout", &layout)
             } else {
                 TemplateParams::new()
             };
-            
+
             let result = render_template(template, &params).unwrap();
-            
+
             if has_layout {
                 prop_assert!(result.contains(&layout),
                     "With layout, output '{}' should contain '{}'", result, layout);
@@ -671,22 +665,22 @@ mod property_tests {
             has_param in any::<bool>(),
         ) {
             let template = "{{#if flag}}YES{{else}}NO{{/if}}";
-            
+
             let params = if has_param {
                 TemplateParams::new().set("flag", "true")
             } else {
                 TemplateParams::new()
             };
-            
+
             let result = render_template(template, &params).unwrap();
-            
+
             let has_yes = result.contains("YES");
             let has_no = result.contains("NO");
-            
+
             // Exactly one should be present
             prop_assert!(has_yes != has_no,
                 "Result '{}' should have exactly one of YES or NO", result);
-            
+
             if has_param {
                 prop_assert!(has_yes, "With flag, should have YES");
             } else {
@@ -708,9 +702,9 @@ mod property_tests {
             let params = TemplateParams::new()
                 .set("name", &name)
                 .set("method", &method);
-            
+
             let result = render_template(template, &params).unwrap();
-            
+
             prop_assert!(result.contains(&name),
                 "Output should contain name '{}'", name);
             prop_assert!(result.contains(&method),
@@ -730,7 +724,7 @@ mod property_tests {
             if idx1 < all_types.len() && idx2 < all_types.len() && idx1 != idx2 {
                 let type1 = all_types[idx1];
                 let type2 = all_types[idx2];
-                
+
                 prop_assert_ne!(type1.file_name(), type2.file_name(),
                     "Template types {:?} and {:?} should have different file names",
                     type1, type2);

@@ -78,7 +78,11 @@ impl KotlinHandler {
 
         // Create a temporary file for ktlint
         let temp_dir = std::env::temp_dir();
-        let ext = if Self::is_script_file(path) { "kts" } else { "kt" };
+        let ext = if Self::is_script_file(path) {
+            "kts"
+        } else {
+            "kt"
+        };
         let temp_file_name = format!("dx_check_kotlin_temp_{}.{}", std::process::id(), ext);
         let temp_path = temp_dir.join(&temp_file_name);
 
@@ -144,7 +148,11 @@ impl KotlinHandler {
 
         // Create a temporary file for ktlint
         let temp_dir = std::env::temp_dir();
-        let ext = if Self::is_script_file(path) { "kts" } else { "kt" };
+        let ext = if Self::is_script_file(path) {
+            "kts"
+        } else {
+            "kt"
+        };
         let temp_file_name = format!("dx_check_kotlin_lint_{}.{}", std::process::id(), ext);
         let temp_path = temp_dir.join(&temp_file_name);
 
@@ -169,7 +177,7 @@ impl KotlinHandler {
 
                 // Parse any errors from output
                 let output = if !stdout.is_empty() { &stdout } else { &stderr };
-                
+
                 for line in output.lines() {
                     if let Some(diag) = self.parse_ktlint_error(line, &file_path_str) {
                         diagnostics.push(diag);
@@ -191,7 +199,6 @@ impl KotlinHandler {
         diagnostics
     }
 
-
     /// Parse a ktlint error line into a Diagnostic
     ///
     /// ktlint error format: file:line:column: message (rule-name)
@@ -203,7 +210,7 @@ impl KotlinHandler {
 
         // Format: file:line:column: message (rule-name)
         // Example: test.kt:10:5: Unexpected blank line(s) before "}" (no-blank-line-before-rbrace)
-        
+
         // Check if line contains the expected format
         if !line.contains(":") {
             return None;
@@ -354,9 +361,10 @@ mod tests {
     #[test]
     fn test_parse_ktlint_error_with_rule() {
         let handler = KotlinHandler::new();
-        let line = "test.kt:10:5: Unexpected blank line(s) before \"}\" (no-blank-line-before-rbrace)";
+        let line =
+            "test.kt:10:5: Unexpected blank line(s) before \"}\" (no-blank-line-before-rbrace)";
         let diag = handler.parse_ktlint_error(line, "test.kt");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.file_path, "test.kt");
@@ -372,7 +380,7 @@ mod tests {
         let handler = KotlinHandler::new();
         let line = "test.kt:5:1: Missing newline at end of file";
         let diag = handler.parse_ktlint_error(line, "test.kt");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.line, Some(5));
@@ -441,27 +449,24 @@ mod property_tests {
 
     /// Generator for simple Kotlin function definitions
     fn arb_kotlin_function() -> impl Strategy<Value = String> {
-        (
-            arb_kotlin_identifier(),
-            prop::collection::vec(arb_kotlin_val_decl(), 0..3),
-        )
-            .prop_map(|(name, body)| {
+        (arb_kotlin_identifier(), prop::collection::vec(arb_kotlin_val_decl(), 0..3)).prop_map(
+            |(name, body)| {
                 let body_str = if body.is_empty() {
                     String::new()
                 } else {
                     body.join("\n") + "\n"
                 };
                 format!("fun {}() {{\n{}}}\n", name, body_str)
-            })
+            },
+        )
     }
 
     /// Generator for valid Kotlin code snippets
     fn arb_valid_kotlin_code() -> impl Strategy<Value = String> {
         prop_oneof![
             // Simple Kotlin with println
-            arb_kotlin_string().prop_map(|s| {
-                format!("fun main() {{\n    println({})\n}}\n", s)
-            }),
+            arb_kotlin_string()
+                .prop_map(|s| { format!("fun main() {{\n    println({})\n}}\n", s) }),
             // Kotlin with variable declaration
             (arb_kotlin_identifier(), arb_kotlin_expr()).prop_map(|(name, expr)| {
                 format!("fun main() {{\n    val {} = {}\n}}\n", name, expr)
@@ -469,13 +474,17 @@ mod property_tests {
             // Kotlin with function
             arb_kotlin_function(),
             // Kotlin with class
-            (arb_kotlin_identifier(), arb_kotlin_identifier()).prop_map(|(class_name, prop_name)| {
-                format!("class {} {{\n    val {}: Int = 0\n}}\n", class_name, prop_name)
-            }),
+            (arb_kotlin_identifier(), arb_kotlin_identifier()).prop_map(
+                |(class_name, prop_name)| {
+                    format!("class {} {{\n    val {}: Int = 0\n}}\n", class_name, prop_name)
+                }
+            ),
             // Kotlin with data class
-            (arb_kotlin_identifier(), arb_kotlin_identifier()).prop_map(|(class_name, prop_name)| {
-                format!("data class {}(val {}: String)\n", class_name, prop_name)
-            }),
+            (arb_kotlin_identifier(), arb_kotlin_identifier()).prop_map(
+                |(class_name, prop_name)| {
+                    format!("data class {}(val {}: String)\n", class_name, prop_name)
+                }
+            ),
         ]
     }
 
@@ -489,7 +498,7 @@ mod property_tests {
         #[test]
         fn prop_kotlin_formatting_idempotence(code in arb_valid_kotlin_code()) {
             let handler = KotlinHandler::new();
-            
+
             // Skip if ktlint is not installed
             if handler.ktlint_path.is_none() {
                 // Can't test formatting without ktlint

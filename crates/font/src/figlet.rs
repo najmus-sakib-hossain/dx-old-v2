@@ -69,7 +69,11 @@ pub fn list_fonts() -> io::Result<Vec<String>> {
 /// The path to the font file, or `None` if the font doesn't exist.
 pub fn font_path(name: &str) -> Option<PathBuf> {
     let path = fonts_dir().join(format!("{}.dx", name));
-    if path.exists() { Some(path) } else { None }
+    if path.exists() {
+        Some(path)
+    } else {
+        None
+    }
 }
 
 /// Reads the content of a font file.

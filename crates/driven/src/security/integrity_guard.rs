@@ -2,8 +2,8 @@
 //!
 //! Continuous integrity verification for rule files.
 
+use crate::binary::checksum::{compute_blake3, Blake3Checksum};
 use crate::Result;
-use crate::binary::checksum::{Blake3Checksum, compute_blake3};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

@@ -7,7 +7,7 @@
 ///
 /// Default mappings: n=name, v=version, t=title, d=description, a=author,
 ///                   c=context, l=languages, f=forge, s=style, m=media, i=i18n, u=ui
-use serializer::{Mappings, format_machine};
+use serializer::{format_machine, Mappings};
 
 #[test]
 fn test_popular_keys_abbreviated() {

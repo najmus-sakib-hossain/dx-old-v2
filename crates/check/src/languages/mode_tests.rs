@@ -8,14 +8,12 @@
 
 #[cfg(test)]
 mod property_tests {
+    use proptest::prelude::*;
     use std::fs;
     use std::path::Path;
     use tempfile::TempDir;
-    use proptest::prelude::*;
 
-    use crate::languages::{
-        FileStatus, LanguageHandler, MarkdownHandler, TomlHandler,
-    };
+    use crate::languages::{FileStatus, LanguageHandler, MarkdownHandler, TomlHandler};
 
     /// Generator for simple TOML content
     fn arb_simple_toml() -> impl Strategy<Value = String> {
@@ -46,20 +44,20 @@ mod property_tests {
         fn prop_check_mode_preserves_toml_files(content in arb_simple_toml()) {
             let temp_dir = TempDir::new().expect("Failed to create temp dir");
             let file_path = temp_dir.path().join("test.toml");
-            
+
             // Write initial content
             fs::write(&file_path, &content).expect("Failed to write file");
-            
+
             // Read the content back to ensure it's what we wrote
             let original_content = fs::read_to_string(&file_path).expect("Failed to read file");
-            
+
             // Process in check mode (write=false)
             let handler = TomlHandler::new();
             let _ = handler.format(&file_path, &content, false);
-            
+
             // Read the content after processing
             let after_content = fs::read_to_string(&file_path).expect("Failed to read file after");
-            
+
             // Content should be unchanged
             prop_assert_eq!(
                 original_content,
@@ -76,20 +74,20 @@ mod property_tests {
         fn prop_check_mode_preserves_markdown_files(content in arb_simple_markdown()) {
             let temp_dir = TempDir::new().expect("Failed to create temp dir");
             let file_path = temp_dir.path().join("test.md");
-            
+
             // Write initial content
             fs::write(&file_path, &content).expect("Failed to write file");
-            
+
             // Read the content back
             let original_content = fs::read_to_string(&file_path).expect("Failed to read file");
-            
+
             // Process in check mode (write=false)
             let handler = MarkdownHandler::new();
             let _ = handler.format(&file_path, &content, false);
-            
+
             // Read the content after processing
             let after_content = fs::read_to_string(&file_path).expect("Failed to read file after");
-            
+
             // Content should be unchanged
             prop_assert_eq!(
                 original_content,
@@ -106,19 +104,19 @@ mod property_tests {
         fn prop_write_mode_modifies_toml_files(content in arb_simple_toml()) {
             let temp_dir = TempDir::new().expect("Failed to create temp dir");
             let file_path = temp_dir.path().join("test.toml");
-            
+
             // Write initial content
             fs::write(&file_path, &content).expect("Failed to write file");
-            
+
             // Process in write mode (write=true)
             let handler = TomlHandler::new();
             let result = handler.format(&file_path, &content, true);
-            
+
             // If formatting succeeded and changed the file
             if let Ok(FileStatus::Changed) = result {
                 // Read the content after processing
                 let after_content = fs::read_to_string(&file_path).expect("Failed to read file after");
-                
+
                 // Content should be different from original (formatted)
                 // Note: We can't assert they're different because some content might already be formatted
                 // Instead, we verify the file is valid TOML after formatting
@@ -138,23 +136,23 @@ mod property_tests {
         fn prop_unchanged_file_detection_toml(content in arb_simple_toml()) {
             let temp_dir = TempDir::new().expect("Failed to create temp dir");
             let file_path = temp_dir.path().join("test.toml");
-            
+
             // Write initial content
             fs::write(&file_path, &content).expect("Failed to write file");
-            
+
             let handler = TomlHandler::new();
-            
+
             // First, format the content to get the canonical form
             let first_result = handler.format(&file_path, &content, true);
-            
+
             // If first format succeeded
             if first_result.is_ok() {
                 // Read the formatted content
                 let formatted_content = fs::read_to_string(&file_path).expect("Failed to read file");
-                
+
                 // Format again with the already-formatted content
                 let second_result = handler.format(&file_path, &formatted_content, false);
-                
+
                 // Should be unchanged since content is already formatted
                 prop_assert!(
                     matches!(second_result, Ok(FileStatus::Unchanged)),
@@ -172,23 +170,23 @@ mod property_tests {
         fn prop_unchanged_file_detection_markdown(content in arb_simple_markdown()) {
             let temp_dir = TempDir::new().expect("Failed to create temp dir");
             let file_path = temp_dir.path().join("test.md");
-            
+
             // Write initial content
             fs::write(&file_path, &content).expect("Failed to write file");
-            
+
             let handler = MarkdownHandler::new();
-            
+
             // First, format the content to get the canonical form
             let first_result = handler.format(&file_path, &content, true);
-            
+
             // If first format succeeded
             if first_result.is_ok() {
                 // Read the formatted content
                 let formatted_content = fs::read_to_string(&file_path).expect("Failed to read file");
-                
+
                 // Format again with the already-formatted content
                 let second_result = handler.format(&file_path, &formatted_content, false);
-                
+
                 // Should be unchanged since content is already formatted
                 prop_assert!(
                     matches!(second_result, Ok(FileStatus::Unchanged)),
@@ -200,16 +198,14 @@ mod property_tests {
     }
 }
 
-
 #[cfg(test)]
 mod extension_routing_tests {
-    use std::path::Path;
     use proptest::prelude::*;
+    use std::path::Path;
 
     use crate::languages::{
-        FileProcessor, LanguageHandler,
-        PythonHandler, CppHandler, GoHandler, RustHandler,
-        PhpHandler, KotlinHandler, MarkdownHandler, TomlHandler,
+        CppHandler, FileProcessor, GoHandler, KotlinHandler, LanguageHandler, MarkdownHandler,
+        PhpHandler, PythonHandler, RustHandler, TomlHandler,
     };
 
     /// All supported extensions mapped to their expected handler names
@@ -365,10 +361,7 @@ mod extension_routing_tests {
 
     /// Get the expected handler name for an extension
     fn get_expected_handler(ext: &str) -> Option<&'static str> {
-        EXTENSION_HANDLER_MAP
-            .iter()
-            .find(|(e, _)| *e == ext)
-            .map(|(_, h)| *h)
+        EXTENSION_HANDLER_MAP.iter().find(|(e, _)| *e == ext).map(|(_, h)| *h)
     }
 
     proptest! {

@@ -1,6 +1,6 @@
 //! Claude Code rules parser (.claude/ folder, CLAUDE.md)
 
-use super::{RuleParser, UnifiedRule, extract_bullet_points, parse_markdown_sections};
+use super::{extract_bullet_points, parse_markdown_sections, RuleParser, UnifiedRule};
 use crate::{DrivenError, Editor, Result};
 use std::path::Path;
 

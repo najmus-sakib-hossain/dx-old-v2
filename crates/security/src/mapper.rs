@@ -182,10 +182,8 @@ impl MemoryMapper {
         let file_paths = Self::collect_file_paths(path);
         let stats = Arc::new(AtomicMapStats::new());
 
-        let files: Vec<MappedFile> = file_paths
-            .par_iter()
-            .filter_map(|p| Self::map_file_static(p, &stats))
-            .collect();
+        let files: Vec<MappedFile> =
+            file_paths.par_iter().filter_map(|p| Self::map_file_static(p, &stats)).collect();
 
         self.stats = stats.to_map_stats();
         Ok(MappedDirectory { files })

@@ -1,5 +1,5 @@
 use super::{Quantizer, QuantizerResult};
-use crate::core::color::{IndexMap, color::Argb};
+use crate::core::color::{color::Argb, IndexMap};
 
 #[derive(Default)]
 pub struct QuantizerMap;

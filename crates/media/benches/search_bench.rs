@@ -5,7 +5,7 @@
 //!
 //! Run with: `cargo bench -p dx-media`
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use dx_media::types::{License, MediaAsset, MediaType, RateLimitConfig, SearchQuery, SearchResult};
 use dx_media::{sanitize_filename, validate_url, verify_content_type};
 

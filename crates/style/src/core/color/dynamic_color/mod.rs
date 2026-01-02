@@ -246,7 +246,11 @@ impl DynamicColor {
             }
 
             // Returns `nTone` if this color is `nearer`, otherwise `fTone`.
-            if am_nearer { n_tone } else { f_tone }
+            if am_nearer {
+                n_tone
+            } else {
+                f_tone
+            }
         } else {
             // Case 2: No contrast pair; just solve for itself.
             let mut answer = (self.tone)(scheme);
@@ -418,11 +422,11 @@ impl DynamicColor {
 mod tests {
     use super::{DynamicColor, MaterialDynamicColors};
     use crate::core::color::{
-        Map,
         color::Argb,
         contrast::ratio_of_tones,
         hct::Hct,
         scheme::variant::{SchemeContent, SchemeFidelity, SchemeMonochrome, SchemeTonalSpot},
+        Map,
     };
     use float_cmp::assert_approx_eq;
 

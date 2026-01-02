@@ -2,10 +2,10 @@
 #[allow(unused_imports)]
 use crate::core::color::utils::no_std::FloatExt;
 use crate::core::color::{
-    Map,
     color::{Argb, Lab},
     hct::Hct,
-    utils::{FromRef, math::sanitize_degrees_double},
+    utils::{math::sanitize_degrees_double, FromRef},
+    Map,
 };
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};

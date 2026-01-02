@@ -103,9 +103,7 @@ impl RuleRegistry {
 
     /// Get a rule by name
     pub fn get(&self, name: &str) -> Option<&Box<dyn Rule>> {
-        self.rules_by_name
-            .get(name)
-            .and_then(|id| self.rules_by_id.get(id))
+        self.rules_by_name.get(name).and_then(|id| self.rules_by_id.get(id))
     }
 
     /// Get a rule by ID

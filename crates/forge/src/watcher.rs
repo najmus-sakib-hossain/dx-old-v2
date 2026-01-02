@@ -16,16 +16,16 @@
 use anyhow::{Context as _, Result};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
-    DebounceEventResult, DebouncedEvent, Debouncer, FileIdMap, new_debouncer,
+    new_debouncer, DebounceEventResult, DebouncedEvent, Debouncer, FileIdMap,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
-use tokio::sync::{RwLock, broadcast};
+use tokio::sync::{broadcast, RwLock};
 
-use crate::platform_io::{EventStream, FileEvent, FileEventKind, PlatformIO, create_platform_io};
+use crate::platform_io::{create_platform_io, EventStream, FileEvent, FileEventKind, PlatformIO};
 
 /// File change event
 #[derive(Debug, Clone)]

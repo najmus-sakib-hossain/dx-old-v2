@@ -108,9 +108,7 @@ impl PythonHandler {
     /// Check if a file is a Python stub file (.pyi)
     #[allow(dead_code)]
     fn is_stub_file(path: &Path) -> bool {
-        path.extension()
-            .map(|ext| ext == "pyi")
-            .unwrap_or(false)
+        path.extension().map(|ext| ext == "pyi").unwrap_or(false)
     }
 }
 
@@ -121,31 +119,31 @@ fn extract_location_from_error(
 ) -> (Option<usize>, Option<usize>) {
     // The ParseError contains offset as TextSize (byte offset)
     let offset: usize = error.offset.into();
-    
+
     if offset == 0 || content.is_empty() {
         return (Some(1), Some(1));
     }
-    
+
     // Convert byte offset to line and column
     let mut line = 1;
     let mut column = 1;
     let mut current_offset = 0;
-    
+
     for ch in content.chars() {
         if current_offset >= offset {
             break;
         }
-        
+
         if ch == '\n' {
             line += 1;
             column = 1;
         } else {
             column += 1;
         }
-        
+
         current_offset += ch.len_utf8();
     }
-    
+
     (Some(line), Some(column))
 }
 
@@ -352,8 +350,8 @@ class Greeter:
     #[cfg(feature = "integration_tests")]
     mod integration {
         use super::*;
-        use tempfile::NamedTempFile;
         use std::io::Write;
+        use tempfile::NamedTempFile;
 
         #[test]
         fn test_format_with_ruff() {
@@ -450,13 +448,11 @@ mod property_tests {
             // Function definitions
             arb_python_function(),
             // Class definitions
-            (arb_python_identifier(), arb_python_identifier(), arb_python_expr())
-                .prop_map(|(class_name, attr_name, value)| {
-                    format!(
-                        "class {}:\n    {} = {}\n",
-                        class_name, attr_name, value
-                    )
-                }),
+            (arb_python_identifier(), arb_python_identifier(), arb_python_expr()).prop_map(
+                |(class_name, attr_name, value)| {
+                    format!("class {}:\n    {} = {}\n", class_name, attr_name, value)
+                }
+            ),
             // Import statements
             arb_python_identifier().prop_map(|name| format!("import {}\n", name)),
             // Pass statement
@@ -476,7 +472,7 @@ mod property_tests {
         #[test]
         fn prop_python_formatting_idempotence(code in arb_valid_python_code()) {
             let handler = PythonHandler::new();
-            
+
             // Skip if ruff is not installed
             if handler.ruff_path.is_none() {
                 // Can't test formatting without ruff
@@ -531,7 +527,7 @@ mod property_tests {
 
             // Valid Python code should produce no syntax errors
             let diagnostics = handler.validate_syntax(path, &code);
-            
+
             prop_assert!(
                 diagnostics.is_empty(),
                 "Valid Python code should not produce syntax errors, but got: {:?}",
@@ -585,7 +581,7 @@ mod property_tests {
 
             // Invalid Python code should produce at least one syntax error
             let diagnostics = handler.validate_syntax(path, &code);
-            
+
             prop_assert!(
                 !diagnostics.is_empty(),
                 "Invalid Python code should produce syntax errors, but got none for: {:?}",

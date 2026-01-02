@@ -5,8 +5,8 @@
 use super::{Completion, Interest, IoHandle, Reactor, ReactorConfig};
 use std::io;
 use std::os::unix::io::RawFd;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
 /// Handle for kqueue registered resources.

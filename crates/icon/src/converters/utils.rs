@@ -128,7 +128,7 @@ export function {}(props) {{
 #[allow(dead_code)]
 pub fn svg_to_qwik(content: &str, name: &str, snippet: bool) -> String {
     let svg = svg_to_jsx(content); // Qwik uses JSX-like syntax
-    // Inject props and key
+                                   // Inject props and key
     let re_svg = Regex::new(r"<svg (.*?)>").unwrap();
     let svg_with_props = re_svg.replace(&svg, "<svg $1 {...props} key={key}>").to_string();
 

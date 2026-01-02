@@ -2,7 +2,7 @@
 //!
 //! Run with: cargo bench --bench dx_vs_toon
 
-use criterion::{Criterion, Throughput, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
 use serializer::*;
 
 // Sample data for benchmarks

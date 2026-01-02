@@ -134,8 +134,8 @@ impl Default for MediaConfig {
 /// Initialize ecosystem integrations from project root
 pub fn init(project_root: &Path) -> Result<EcosystemConfig> {
     // Load configuration
-    let www_config = www_config::load_config_from_root(project_root)
-        .unwrap_or_else(|_| DxWwwConfig::default());
+    let www_config =
+        www_config::load_config_from_root(project_root).unwrap_or_else(|_| DxWwwConfig::default());
 
     // Build icon config from www_config
     let icon_config = www_config.assets.icons.as_ref().map(|icons| IconConfig {
@@ -231,7 +231,7 @@ pub fn process_icons(source: &str, config: &IconConfig) -> Result<ProcessedIcons
     for cap in icon_regex.captures_iter(source) {
         let set = cap.get(1).map(|m| m.as_str().to_string());
         let name = cap.get(2).map(|m| m.as_str().to_string()).unwrap_or_default();
-        
+
         // Parse "set:name" format if no explicit set
         let (final_set, final_name) = if let Some(s) = set {
             (s, name)
@@ -262,9 +262,10 @@ pub fn process_icons(source: &str, config: &IconConfig) -> Result<ProcessedIcons
     };
 
     // Extract just the names for the used list
-    let used_names: Vec<String> = icons_used.iter().map(|k| {
-        k.split(':').next_back().unwrap_or(k).to_string()
-    }).collect();
+    let used_names: Vec<String> = icons_used
+        .iter()
+        .map(|k| k.split(':').next_back().unwrap_or(k).to_string())
+        .collect();
 
     Ok(ProcessedIcons {
         used: used_names,
@@ -274,7 +275,10 @@ pub fn process_icons(source: &str, config: &IconConfig) -> Result<ProcessedIcons
 }
 
 /// Resolve icons from the dx-icon library
-fn resolve_icons_from_library(icon_keys: &[String], config: &IconConfig) -> Result<Vec<ResolvedIcon>> {
+fn resolve_icons_from_library(
+    icon_keys: &[String],
+    config: &IconConfig,
+) -> Result<Vec<ResolvedIcon>> {
     let mut reader = dx_icon::icons();
     let mut resolved = Vec::new();
 
@@ -283,9 +287,9 @@ fn resolve_icons_from_library(icon_keys: &[String], config: &IconConfig) -> Resu
         if parts.len() != 2 {
             continue;
         }
-        
+
         let (set, name) = (parts[0], parts[1]);
-        
+
         // Check if this set is allowed by config
         if !config.sets.contains(&set.to_string()) && !config.sets.is_empty() {
             continue;
@@ -295,7 +299,7 @@ fn resolve_icons_from_library(icon_keys: &[String], config: &IconConfig) -> Resu
         if let Some(icon) = reader.get(set, name) {
             let width = icon.width.unwrap_or(24);
             let height = icon.height.unwrap_or(24);
-            
+
             resolved.push(ResolvedIcon {
                 name: name.to_string(),
                 set: set.to_string(),
@@ -321,7 +325,7 @@ fn resolve_icons_from_library(icon_keys: &[String], config: &IconConfig) -> Resu
 /// Tree-shake icons: filter to only include icons actually used in source
 pub fn tree_shake_icons(all_icons: &[ResolvedIcon], source: &str) -> Vec<ResolvedIcon> {
     let mut used_icons = Vec::new();
-    
+
     for icon in all_icons {
         // Check if this icon is referenced in the source
         let patterns = [
@@ -329,29 +333,26 @@ pub fn tree_shake_icons(all_icons: &[ResolvedIcon], source: &str) -> Vec<Resolve
             format!(r#"name="{}:{}""#, icon.set, icon.name),
             format!(r#"icon-{}"#, icon.name),
         ];
-        
+
         if patterns.iter().any(|p| source.contains(p)) {
             used_icons.push(icon.clone());
         }
     }
-    
+
     used_icons
 }
 
 /// Generate optimized icon sprite sheet
 pub fn generate_icon_sprite(icons: &[ResolvedIcon]) -> String {
-    let mut sprite = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" style="display:none">"#);
+    let mut sprite =
+        String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" style="display:none">"#);
 
     for icon in icons {
         // Extract the inner content from the SVG
         let inner = extract_svg_inner(&icon.svg);
         sprite.push_str(&format!(
             r#"<symbol id="icon-{}-{}" viewBox="0 0 {} {}">{}</symbol>"#,
-            icon.set,
-            icon.name,
-            icon.width,
-            icon.height,
-            inner
+            icon.set, icon.name, icon.width, icon.height, inner
         ));
     }
 
@@ -372,7 +373,8 @@ fn extract_svg_inner(svg: &str) -> String {
 
 /// Generate CSS for icon usage via sprite
 pub fn generate_icon_css(icons: &[ResolvedIcon]) -> String {
-    let mut css = String::from(r#"
+    let mut css = String::from(
+        r#"
 .dx-icon {
   display: inline-block;
   width: 1em;
@@ -380,7 +382,8 @@ pub fn generate_icon_css(icons: &[ResolvedIcon]) -> String {
   vertical-align: -0.125em;
   fill: currentColor;
 }
-"#);
+"#,
+    );
 
     for icon in icons {
         css.push_str(&format!(
@@ -504,7 +507,7 @@ pub fn process_fonts_with_options(
 
     for family in &config.families {
         let font_slug = family.name.to_lowercase().replace(' ', "-");
-        
+
         // Determine weights to process
         let weights = if family.weights.is_empty() {
             vec![400] // Default to regular weight
@@ -527,7 +530,7 @@ pub fn process_fonts_with_options(
         // Generate CSS for variable fonts
         if family.variable {
             css.push_str(&generate_variable_font_css(&family.name, &font_slug, &weights));
-            
+
             // Add preload hint for variable font
             if options.preload {
                 preload_hints.push(PreloadHint {
@@ -539,7 +542,7 @@ pub fn process_fonts_with_options(
         } else {
             // Generate CSS for static fonts
             css.push_str(&generate_static_font_css(&family.name, &font_slug, &weights));
-            
+
             // Add preload hints for critical weights (400, 700)
             if options.preload {
                 for weight in &weights {
@@ -568,7 +571,7 @@ pub fn process_fonts_with_options(
 fn generate_variable_font_css(family_name: &str, font_slug: &str, weights: &[u16]) -> String {
     let min_weight = weights.iter().min().copied().unwrap_or(100);
     let max_weight = weights.iter().max().copied().unwrap_or(900);
-    
+
     format!(
         r#"@font-face {{
   font-family: '{}';
@@ -587,7 +590,7 @@ fn generate_variable_font_css(family_name: &str, font_slug: &str, weights: &[u16
 /// Generate CSS for static fonts
 fn generate_static_font_css(family_name: &str, font_slug: &str, weights: &[u16]) -> String {
     let mut css = String::new();
-    
+
     for weight in weights {
         css.push_str(&format!(
             r#"@font-face {{
@@ -604,7 +607,7 @@ fn generate_static_font_css(family_name: &str, font_slug: &str, weights: &[u16])
             family_name, weight, font_slug, weight, font_slug, weight
         ));
     }
-    
+
     css
 }
 
@@ -619,23 +622,19 @@ pub fn subset_font(font: &ProcessedFont, chars: &HashSet<char>) -> Result<Vec<u8
     if !font.needs_subset || chars.is_empty() {
         return Ok(font.data.clone());
     }
-    
+
     // Create subset data
     // In a full implementation, this would use dx-font's subsetting capabilities
     // For now, we return the original data with a marker
     let mut subset_data = font.data.clone();
-    
+
     // Add metadata about subset (placeholder)
     if subset_data.is_empty() {
         // Generate placeholder subset info
-        let subset_info = format!(
-            "SUBSET:{}:chars={}",
-            font.family,
-            chars.len()
-        );
+        let subset_info = format!("SUBSET:{}:chars={}", font.family, chars.len());
         subset_data = subset_info.into_bytes();
     }
-    
+
     Ok(subset_data)
 }
 
@@ -644,7 +643,7 @@ pub fn subset_font_to_chars(font_data: &[u8], chars: &HashSet<char>) -> Result<V
     if font_data.is_empty() || chars.is_empty() {
         return Ok(font_data.to_vec());
     }
-    
+
     // In production, this would use a font subsetting library
     // For now, return original data
     Ok(font_data.to_vec())
@@ -659,7 +658,11 @@ pub fn generate_font_preload_html(hints: &[PreloadHint]) -> String {
                 r#"<link rel="preload" href="{}" as="font" type="font/{}" crossorigin{}>"#,
                 hint.href,
                 hint.format,
-                if hint.crossorigin { "" } else { "=\"anonymous\"" }
+                if hint.crossorigin {
+                    ""
+                } else {
+                    "=\"anonymous\""
+                }
             )
         })
         .collect::<Vec<_>>()
@@ -667,31 +670,28 @@ pub fn generate_font_preload_html(hints: &[PreloadHint]) -> String {
 }
 
 /// Calculate optimal font subset based on content analysis
-pub fn calculate_font_subset(
-    content_sources: &[&str],
-    include_common: bool,
-) -> HashSet<char> {
+pub fn calculate_font_subset(content_sources: &[&str], include_common: bool) -> HashSet<char> {
     let mut chars = HashSet::new();
-    
+
     // Extract characters from all content sources
     for source in content_sources {
         chars.extend(source.chars());
     }
-    
+
     // Optionally include common characters
     if include_common {
         // Add common punctuation and symbols
         let common = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ \t\n\r";
         chars.extend(common.chars());
-        
+
         // Add digits
         chars.extend('0'..='9');
-        
+
         // Add basic Latin letters
         chars.extend('a'..='z');
         chars.extend('A'..='Z');
     }
-    
+
     chars
 }
 
@@ -705,12 +705,12 @@ pub async fn download_font_family(
     // For now, return placeholder paths
     let font_slug = family_name.to_lowercase().replace(' ', "-");
     let mut paths = Vec::new();
-    
+
     for weight in weights {
         let path = output_dir.join(format!("{}-{}.woff2", font_slug, weight));
         paths.push(path);
     }
-    
+
     Ok(paths)
 }
 
@@ -781,18 +781,19 @@ impl Default for MediaProcessingOptions {
 /// Detect image imports in source code
 pub fn detect_image_imports(source: &str) -> Vec<ImageImport> {
     let mut imports = Vec::new();
-    
+
     // Match various import patterns:
     // import img from './image.png'
     // import { src } from './image.png?w=640'
     // <img src="./image.png" />
     // <Image src="./image.png" />
-    
+
     // Pattern 1: ES import
     let import_regex = regex::Regex::new(
-        r#"import\s+\w+\s+from\s+['"]([^'"]+\.(png|jpg|jpeg|gif|webp|avif|svg))(?:\?[^'"]*)?['"]"#
-    ).unwrap();
-    
+        r#"import\s+\w+\s+from\s+['"]([^'"]+\.(png|jpg|jpeg|gif|webp|avif|svg))(?:\?[^'"]*)?['"]"#,
+    )
+    .unwrap();
+
     for cap in import_regex.captures_iter(source) {
         if let Some(path) = cap.get(1) {
             imports.push(ImageImport {
@@ -802,12 +803,12 @@ pub fn detect_image_imports(source: &str) -> Vec<ImageImport> {
             });
         }
     }
-    
+
     // Pattern 2: JSX img/Image src
     let jsx_regex = regex::Regex::new(
         r#"<(?:img|Image)\s+[^>]*src=["']([^"']+\.(png|jpg|jpeg|gif|webp|avif|svg))(?:\?[^"']*)?["']"#
     ).unwrap();
-    
+
     for cap in jsx_regex.captures_iter(source) {
         if let Some(path) = cap.get(1) {
             imports.push(ImageImport {
@@ -817,7 +818,7 @@ pub fn detect_image_imports(source: &str) -> Vec<ImageImport> {
             });
         }
     }
-    
+
     imports
 }
 
@@ -848,7 +849,7 @@ use std::collections::HashMap;
 /// Extract query parameters from a path
 fn extract_query_params(path: &str) -> HashMap<String, String> {
     let mut params = HashMap::new();
-    
+
     if let Some(query_start) = path.find('?') {
         let query = &path[query_start + 1..];
         for pair in query.split('&') {
@@ -859,19 +860,22 @@ fn extract_query_params(path: &str) -> HashMap<String, String> {
             }
         }
     }
-    
+
     params
 }
 
 /// Process media asset with full optimization
 pub fn process_media(path: &Path, config: &MediaConfig) -> Result<ProcessedMedia> {
-    process_media_with_options(path, &MediaProcessingOptions {
-        quality: config.quality,
-        blur_placeholder: config.blur_placeholder,
-        breakpoints: config.breakpoints.clone(),
-        formats: config.image_formats.clone(),
-        ..Default::default()
-    })
+    process_media_with_options(
+        path,
+        &MediaProcessingOptions {
+            quality: config.quality,
+            blur_placeholder: config.blur_placeholder,
+            breakpoints: config.breakpoints.clone(),
+            formats: config.image_formats.clone(),
+            ..Default::default()
+        },
+    )
 }
 
 /// Process media asset with custom options
@@ -881,12 +885,10 @@ pub fn process_media_with_options(
 ) -> Result<ProcessedMedia> {
     let mut variants = Vec::new();
     let file_stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    
+
     // Estimate original dimensions (placeholder - would use image library)
     let original_dimensions = estimate_image_dimensions(path);
-    let aspect_ratio = original_dimensions
-        .map(|(w, h)| w as f64 / h as f64)
-        .unwrap_or(16.0 / 9.0);
+    let aspect_ratio = original_dimensions.map(|(w, h)| w as f64 / h as f64).unwrap_or(16.0 / 9.0);
 
     // Generate responsive variants
     for &width in &options.breakpoints {
@@ -896,13 +898,13 @@ pub fn process_media_with_options(
                 continue;
             }
         }
-        
+
         let height = (width as f64 / aspect_ratio).round() as u32;
-        
+
         for format in &options.formats {
             let variant_name = format!("{}-{}w.{}", file_stem, width, format);
             let variant_path = options.output_dir.join(&variant_name);
-            
+
             // Estimate file size based on format and dimensions
             let size_estimate = estimate_file_size(width, height, format, options.quality);
 
@@ -952,7 +954,7 @@ fn estimate_image_dimensions(path: &Path) -> Option<(u32, u32)> {
 fn estimate_file_size(width: u32, height: u32, format: &str, quality: u8) -> u64 {
     let pixels = width as u64 * height as u64;
     let quality_factor = quality as f64 / 100.0;
-    
+
     // Rough estimates based on format compression ratios
     let bytes_per_pixel = match format {
         "avif" => 0.1 * quality_factor,
@@ -961,7 +963,7 @@ fn estimate_file_size(width: u32, height: u32, format: &str, quality: u8) -> u64
         "png" => 0.5, // PNG is lossless
         _ => 0.3,
     };
-    
+
     (pixels as f64 * bytes_per_pixel) as u64
 }
 
@@ -969,7 +971,7 @@ fn estimate_file_size(width: u32, height: u32, format: &str, quality: u8) -> u64
 fn generate_blur_placeholder(_path: &Path, dimensions: Option<(u32, u32)>) -> String {
     let (w, h) = dimensions.unwrap_or((16, 9));
     let aspect = w as f64 / h as f64;
-    
+
     // Generate a simple SVG blur placeholder
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {} {}" preserveAspectRatio="none">
@@ -981,7 +983,7 @@ fn generate_blur_placeholder(_path: &Path, dimensions: Option<(u32, u32)>) -> St
         (aspect * 10.0).round() as u32,
         10
     );
-    
+
     // Encode as base64 data URL
     let encoded = base64_encode(svg.as_bytes());
     format!("data:image/svg+xml;base64,{}", encoded)
@@ -990,33 +992,41 @@ fn generate_blur_placeholder(_path: &Path, dimensions: Option<(u32, u32)>) -> St
 /// Simple base64 encoding
 fn base64_encode(data: &[u8]) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    
+
     let mut result = String::new();
     let mut i = 0;
-    
+
     while i < data.len() {
         let b0 = data[i] as usize;
-        let b1 = if i + 1 < data.len() { data[i + 1] as usize } else { 0 };
-        let b2 = if i + 2 < data.len() { data[i + 2] as usize } else { 0 };
-        
+        let b1 = if i + 1 < data.len() {
+            data[i + 1] as usize
+        } else {
+            0
+        };
+        let b2 = if i + 2 < data.len() {
+            data[i + 2] as usize
+        } else {
+            0
+        };
+
         result.push(ALPHABET[b0 >> 2] as char);
         result.push(ALPHABET[((b0 & 0x03) << 4) | (b1 >> 4)] as char);
-        
+
         if i + 1 < data.len() {
             result.push(ALPHABET[((b1 & 0x0f) << 2) | (b2 >> 6)] as char);
         } else {
             result.push('=');
         }
-        
+
         if i + 2 < data.len() {
             result.push(ALPHABET[b2 & 0x3f] as char);
         } else {
             result.push('=');
         }
-        
+
         i += 3;
     }
-    
+
     result
 }
 
@@ -1056,13 +1066,13 @@ pub fn generate_sizes(breakpoints: &[(u32, &str)]) -> String {
 /// Generate picture element HTML for responsive images
 pub fn generate_picture_html(media: &ProcessedMedia, alt: &str) -> String {
     let mut html = String::from("<picture>\n");
-    
+
     // Group variants by format
     let mut by_format: HashMap<&str, Vec<&ImageVariant>> = HashMap::new();
     for variant in &media.variants {
         by_format.entry(&variant.format).or_default().push(variant);
     }
-    
+
     // Generate source elements for each format (prefer modern formats first)
     for format in &["avif", "webp"] {
         if let Some(variants) = by_format.get(format as &str) {
@@ -1071,49 +1081,47 @@ pub fn generate_picture_html(media: &ProcessedMedia, alt: &str) -> String {
                 .map(|v| format!("{} {}w", v.path.display(), v.width))
                 .collect::<Vec<_>>()
                 .join(", ");
-            
-            html.push_str(&format!(
-                "  <source type=\"image/{}\" srcset=\"{}\">\n",
-                format, srcset
-            ));
+
+            html.push_str(&format!("  <source type=\"image/{}\" srcset=\"{}\">\n", format, srcset));
         }
     }
-    
+
     // Fallback img element
-    let fallback = media.variants.first()
+    let fallback = media
+        .variants
+        .first()
         .map(|v| v.path.display().to_string())
         .unwrap_or_else(|| media.original.display().to_string());
-    
+
     // Add blur placeholder as style if available
-    let style = media.blur_placeholder.as_ref()
+    let style = media
+        .blur_placeholder
+        .as_ref()
         .map(|p| format!(" style=\"background-image: url('{}'); background-size: cover;\"", p))
         .unwrap_or_default();
-    
+
     html.push_str(&format!(
         "  <img src=\"{}\" alt=\"{}\" loading=\"lazy\"{}>\n",
         fallback, alt, style
     ));
-    
+
     html.push_str("</picture>");
     html
 }
 
 /// Optimize all media in a directory
-pub fn optimize_media_directory(
-    dir: &Path,
-    config: &MediaConfig,
-) -> Result<Vec<ProcessedMedia>> {
+pub fn optimize_media_directory(dir: &Path, config: &MediaConfig) -> Result<Vec<ProcessedMedia>> {
     let mut results = Vec::new();
-    
+
     // Supported image extensions
     let extensions = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
-    
+
     // Walk directory
     if dir.is_dir() {
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
-            
+
             if path.is_file() {
                 if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                     if extensions.contains(&ext.to_lowercase().as_str()) {
@@ -1124,10 +1132,9 @@ pub fn optimize_media_directory(
             }
         }
     }
-    
+
     Ok(results)
 }
-
 
 // ============================================================================
 // DXM Content Processing
@@ -1449,15 +1456,13 @@ mod tests {
 
     #[test]
     fn test_generate_icon_sprite() {
-        let icons = vec![
-            ResolvedIcon {
-                name: "home".to_string(),
-                set: "lucide".to_string(),
-                svg: "<svg><path d=\"M1 1\"/></svg>".to_string(),
-                width: 24,
-                height: 24,
-            },
-        ];
+        let icons = vec![ResolvedIcon {
+            name: "home".to_string(),
+            set: "lucide".to_string(),
+            svg: "<svg><path d=\"M1 1\"/></svg>".to_string(),
+            width: 24,
+            height: 24,
+        }];
 
         let sprite = generate_icon_sprite(&icons);
         assert!(sprite.contains("icon-lucide-home"));
@@ -1565,7 +1570,7 @@ layout: default
         };
 
         let result = process_fonts(&config).unwrap();
-        
+
         assert_eq!(result.fonts.len(), 1);
         assert!(result.css.contains("Inter"));
         assert!(result.css.contains("font-weight: 400"));
@@ -1586,7 +1591,7 @@ layout: default
         };
 
         let result = process_fonts(&config).unwrap();
-        
+
         assert!(result.css.contains("woff2-variations"));
         assert!(result.css.contains("font-weight: 100 900"));
     }
@@ -1595,7 +1600,7 @@ layout: default
     fn test_extract_used_characters() {
         let source = "Hello World! 123";
         let chars = extract_used_characters(source);
-        
+
         assert!(chars.contains(&'H'));
         assert!(chars.contains(&'e'));
         assert!(chars.contains(&' '));
@@ -1608,11 +1613,11 @@ layout: default
     fn test_calculate_font_subset_with_common() {
         let sources = vec!["Hello"];
         let subset = calculate_font_subset(&sources, true);
-        
+
         // Should include content chars
         assert!(subset.contains(&'H'));
         assert!(subset.contains(&'e'));
-        
+
         // Should include common chars
         assert!(subset.contains(&'a'));
         assert!(subset.contains(&'0'));
@@ -1623,13 +1628,13 @@ layout: default
     fn test_calculate_font_subset_without_common() {
         let sources = vec!["Hello"];
         let subset = calculate_font_subset(&sources, false);
-        
+
         // Should include only content chars
         assert!(subset.contains(&'H'));
         assert!(subset.contains(&'e'));
         assert!(subset.contains(&'l'));
         assert!(subset.contains(&'o'));
-        
+
         // Should NOT include chars not in content
         assert!(!subset.contains(&'Z'));
         assert!(!subset.contains(&'9'));
@@ -1637,16 +1642,14 @@ layout: default
 
     #[test]
     fn test_generate_font_preload_html() {
-        let hints = vec![
-            PreloadHint {
-                href: "/fonts/inter-400.woff2".to_string(),
-                format: "woff2".to_string(),
-                crossorigin: true,
-            },
-        ];
+        let hints = vec![PreloadHint {
+            href: "/fonts/inter-400.woff2".to_string(),
+            format: "woff2".to_string(),
+            crossorigin: true,
+        }];
 
         let html = generate_font_preload_html(&hints);
-        
+
         assert!(html.contains("rel=\"preload\""));
         assert!(html.contains("as=\"font\""));
         assert!(html.contains("/fonts/inter-400.woff2"));
@@ -1659,9 +1662,9 @@ layout: default
             import heroImage from './hero.png'
             import logo from '../assets/logo.jpg'
         "#;
-        
+
         let imports = detect_image_imports(source);
-        
+
         assert_eq!(imports.len(), 2);
         assert!(imports.iter().any(|i| i.path.to_string_lossy().contains("hero.png")));
         assert!(imports.iter().any(|i| i.path.to_string_lossy().contains("logo.jpg")));
@@ -1673,9 +1676,9 @@ layout: default
             <img src="./photo.webp" alt="Photo" />
             <Image src="./banner.avif" />
         "#;
-        
+
         let imports = detect_image_imports(source);
-        
+
         assert_eq!(imports.len(), 2);
         assert!(imports.iter().any(|i| i.path.to_string_lossy().contains("photo.webp")));
         assert!(imports.iter().any(|i| i.path.to_string_lossy().contains("banner.avif")));
@@ -1693,13 +1696,13 @@ layout: default
         };
 
         let result = process_media_with_options(Path::new("test.jpg"), &options).unwrap();
-        
+
         // Should generate 2 variants (2 breakpoints × 1 format)
         assert_eq!(result.variants.len(), 2);
-        
+
         // Should have blur placeholder
         assert!(result.blur_placeholder.is_some());
-        
+
         // Variants should have correct widths
         assert!(result.variants.iter().any(|v| v.width == 640));
         assert!(result.variants.iter().any(|v| v.width == 1024));
@@ -1731,7 +1734,7 @@ layout: default
         };
 
         let html = generate_picture_html(&media, "Test image");
-        
+
         assert!(html.contains("<picture>"));
         assert!(html.contains("</picture>"));
         assert!(html.contains("<source"));
@@ -1743,14 +1746,10 @@ layout: default
 
     #[test]
     fn test_generate_sizes() {
-        let breakpoints = vec![
-            (640, "100vw"),
-            (1024, "50vw"),
-            (0, "33vw"),
-        ];
+        let breakpoints = vec![(640, "100vw"), (1024, "50vw"), (0, "33vw")];
 
         let sizes = generate_sizes(&breakpoints);
-        
+
         assert!(sizes.contains("(max-width: 640px) 100vw"));
         assert!(sizes.contains("(max-width: 1024px) 50vw"));
         assert!(sizes.contains("33vw"));
@@ -1760,12 +1759,12 @@ layout: default
     fn test_base64_encode() {
         let input = "Hello, World!";
         let encoded = base64_encode(input.as_bytes());
-        
+
         // Should produce valid base64
         assert!(!encoded.is_empty());
-        assert!(encoded.chars().all(|c| 
-            c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='
-        ));
+        assert!(encoded
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='));
     }
 
     #[test]
@@ -2156,16 +2155,16 @@ mod property_tests {
         ) {
             // Create content with specific characters
             let content: String = content_chars.iter().collect();
-            
+
             // Extract used characters
             let used_chars = extract_used_characters(&content);
-            
+
             // All content characters should be in used_chars
             for c in &content_chars {
                 prop_assert!(used_chars.contains(c),
                     "Character '{}' from content should be in used_chars", c);
             }
-            
+
             // Extra characters not in content should not be in used_chars
             for c in &extra_chars {
                 if !content_chars.contains(c) {
@@ -2186,13 +2185,13 @@ mod property_tests {
         ) {
             let sources = vec![content.as_str()];
             let subset = calculate_font_subset(&sources, true);
-            
+
             // Should include all content characters
             for c in content.chars() {
                 prop_assert!(subset.contains(&c),
                     "Content character '{}' should be in subset", c);
             }
-            
+
             // Should include common characters when include_common is true
             prop_assert!(subset.contains(&'0'), "Should include digit 0");
             prop_assert!(subset.contains(&'9'), "Should include digit 9");
@@ -2226,25 +2225,25 @@ mod property_tests {
                 subset: true,
                 preload: true,
             };
-            
+
             let result = process_fonts(&config).unwrap();
-            
+
             // CSS should contain @font-face
             prop_assert!(result.css.contains("@font-face"),
                 "CSS should contain @font-face declaration");
-            
+
             // CSS should contain the font family name
             prop_assert!(result.css.contains(&family_name),
                 "CSS should contain font family name '{}'", family_name);
-            
+
             // CSS should contain font-display: swap
             prop_assert!(result.css.contains("font-display: swap"),
                 "CSS should contain font-display: swap");
-            
+
             // CSS should contain woff2 format
             prop_assert!(result.css.contains("woff2"),
                 "CSS should reference woff2 format");
-            
+
             // For non-variable fonts, each weight should have its own @font-face
             if !is_variable {
                 for weight in &weights {
@@ -2275,7 +2274,7 @@ mod property_tests {
             if weights.is_empty() {
                 weights.push(400u16); // Default
             }
-            
+
             let config = FontConfig {
                 families: vec![FontFamily {
                     name: family_name.clone(),
@@ -2285,20 +2284,20 @@ mod property_tests {
                 subset: true,
                 preload: true,
             };
-            
+
             let result = process_fonts(&config).unwrap();
-            
+
             // Should have preload hints for critical weights
             if has_regular || weights.contains(&400) {
                 prop_assert!(result.preload_hints.iter().any(|h| h.href.contains("-400")),
                     "Should have preload hint for weight 400");
             }
-            
+
             if has_bold {
                 prop_assert!(result.preload_hints.iter().any(|h| h.href.contains("-700")),
                     "Should have preload hint for weight 700");
             }
-            
+
             // All preload hints should be woff2 format
             for hint in &result.preload_hints {
                 prop_assert_eq!(&hint.format, "woff2",
@@ -2344,7 +2343,7 @@ mod property_tests {
             // Should generate variants for each breakpoint × format combination
             // (all breakpoints are <= 1920, so none are skipped)
             prop_assert_eq!(result.variants.len(), breakpoint_count * format_count,
-                "Should generate {} variants ({}×{})", 
+                "Should generate {} variants ({}×{})",
                 breakpoint_count * format_count, breakpoint_count, format_count);
 
             // Each variant should have correct width
@@ -2369,7 +2368,7 @@ mod property_tests {
             if generate_blur {
                 prop_assert!(result.blur_placeholder.is_some(),
                     "Blur placeholder should be generated when requested");
-                
+
                 let blur = result.blur_placeholder.as_ref().unwrap();
                 prop_assert!(blur.starts_with("data:image/"),
                     "Blur placeholder should be a data URL");
@@ -2388,19 +2387,19 @@ mod property_tests {
             target_width in 320u32..1920u32,
         ) {
             let original_aspect = original_width as f64 / original_height as f64;
-            
+
             // Calculate expected height
             let expected_height = (target_width as f64 / original_aspect).round() as u32;
-            
+
             // Skip extreme aspect ratios that cause rounding issues
             if expected_height == 0 {
                 return Ok(());
             }
-            
+
             // Verify aspect ratio is preserved (within 2% tolerance for rounding)
             let result_aspect = target_width as f64 / expected_height as f64;
             let ratio_diff = (original_aspect - result_aspect).abs() / original_aspect;
-            
+
             prop_assert!(ratio_diff < 0.02,
                 "Aspect ratio should be preserved within 2%: original={:.3}, result={:.3}",
                 original_aspect, result_aspect);
@@ -2492,7 +2491,7 @@ mod property_tests {
 
             // Should be valid base64 (no invalid characters)
             let base64_part = &placeholder["data:image/svg+xml;base64,".len()..];
-            prop_assert!(base64_part.chars().all(|c| 
+            prop_assert!(base64_part.chars().all(|c|
                 c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='
             ), "Base64 should only contain valid characters");
         }

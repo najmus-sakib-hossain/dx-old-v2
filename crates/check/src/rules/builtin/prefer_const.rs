@@ -59,13 +59,13 @@ impl Rule for PreferConst {
 
             // In a full implementation, we'd check if the variable is ever reassigned
             // using scope analysis. For now, we'll report on simple cases.
-            
+
             // This is where we'd integrate with semantic analysis to check
             // if the binding is ever reassigned
-            
+
             // For demonstration, we'll flag all let declarations with initializers
             // and suggest they might be convertible to const
-            
+
             // Get the 'let' keyword span
             let let_span = find_let_span(ctx.source, decl.span);
 

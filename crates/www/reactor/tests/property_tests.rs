@@ -1093,7 +1093,7 @@ fn prop_timing_header_without_start_time() {
 // Validates: Requirements 8.6
 // ============================================================================
 
-use dx_reactor::middleware::{RateLimitMiddleware, get_thread_rate_count, reset_thread_rate_limit};
+use dx_reactor::middleware::{get_thread_rate_count, reset_thread_rate_limit, RateLimitMiddleware};
 
 #[test]
 fn prop_rate_limit_thread_isolation() {

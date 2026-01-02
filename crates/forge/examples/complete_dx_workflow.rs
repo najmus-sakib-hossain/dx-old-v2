@@ -17,7 +17,7 @@ use dx_forge::{
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
-use tokio::time::{Duration, sleep};
+use tokio::time::{sleep, Duration};
 
 /// Example DX-UI tool with full production features
 struct ProductionDxUiTool {

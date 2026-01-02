@@ -1,7 +1,7 @@
 //! AI Persona templates
 
 use super::{Template, TemplateCategory};
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Persona template definition
 #[derive(Debug, Clone)]

@@ -161,6 +161,68 @@ serializer = { path = "crates/serializer" }
 
 ---
 
+## 🆕 dx Format (Token-Efficient LLM Format)
+
+The new **dx format** is the world's most token-efficient serialization format for LLMs:
+
+### Core Principles
+
+- **SPACE** separates items (not commas!)
+- **EQUALS** binds key to value tightly: `key=value` (no spaces around `=`!)
+- **QUOTES** only for strings with spaces: `"Hello World"`
+- **NO** commas, NO colons, NO indentation
+
+### Quick Examples
+
+```dx
+// Objects
+config[host=localhost port=8080 debug=true]
+
+// Simple Arrays
+friends=ana luis sam
+
+// Tabular Data
+metrics(date views clicks)[
+2025-01-01 5200 180
+2025-01-02 6100 220]
+
+// Nested Objects
+logs(timestamp level error(message retryable))[
+"2025-01-15T10:24:12Z" error ("Database timeout" true)]
+```
+
+### Token Savings
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  key = value    →  3+ tokens  (key, space, =, space, value) │
+│  key=value      →  1-2 tokens (often single token!)         │
+│                                                             │
+│  Savings: ~50% on key-value pairs                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Usage
+
+```rust
+use serializer::{parse_dx_format, serialize_dx_format};
+use serializer::{DxFormatValue, FieldDef, serialize_object, serialize_table};
+use indexmap::IndexMap;
+
+// Parse dx format
+let input = "config[host=localhost port=8080]";
+let values = parse_dx_format(input)?;
+
+// Create and serialize objects
+let mut obj = IndexMap::new();
+obj.insert("host".into(), DxFormatValue::String("localhost".into()));
+obj.insert("port".into(), DxFormatValue::Number(8080.0));
+let output = serializer::llm::dx_format::serialize_object("config", &obj);
+// Output: config[host=localhost port=8080]
+```
+
+---
+
 ## 🔗 Format Conversion
 
 Seamless conversion between all formats:

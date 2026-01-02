@@ -122,9 +122,7 @@ fn parse_manifest_content(source: &str, _verbose: bool) -> Result<PwaManifest> {
         }
 
         // Parse name: name "My App"
-        if line.starts_with("name")
-            && !line.starts_with("short_name")
-        {
+        if line.starts_with("name") && !line.starts_with("short_name") {
             if let Some(value) = extract_quoted(line) {
                 manifest.name = value;
             }

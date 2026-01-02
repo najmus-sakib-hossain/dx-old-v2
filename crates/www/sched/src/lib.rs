@@ -16,9 +16,9 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-use web_sys::{Performance, window};
+use wasm_bindgen::JsCast;
+use web_sys::{window, Performance};
 
 // ============================================================================
 // FRAME BUDGET CONFIGURATION

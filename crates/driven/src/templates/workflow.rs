@@ -2,8 +2,8 @@
 
 use super::{Template, TemplateCategory};
 use crate::{
-    Result,
     parser::{UnifiedRule, WorkflowStepData},
+    Result,
 };
 
 /// Workflow template definition

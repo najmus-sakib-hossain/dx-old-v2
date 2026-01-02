@@ -22,7 +22,11 @@ pub struct InstallError {
 
 impl InstallError {
     /// Create a new install error
-    pub fn new(tool: impl Into<String>, message: impl Into<String>, instructions: impl Into<String>) -> Self {
+    pub fn new(
+        tool: impl Into<String>,
+        message: impl Into<String>,
+        instructions: impl Into<String>,
+    ) -> Self {
         Self {
             tool: tool.into(),
             message: message.into(),
@@ -69,7 +73,6 @@ impl OperatingSystem {
     }
 }
 
-
 /// Package manager detection result
 #[derive(Debug, Clone)]
 pub struct PackageManager {
@@ -114,16 +117,13 @@ impl ExternalToolManager {
     /// Find a tool in the system PATH
     fn find_in_path(name: &str) -> Option<PathBuf> {
         let os = OperatingSystem::detect();
-        
+
         let (cmd, args) = match os {
             OperatingSystem::Windows => ("where", vec![name]),
             _ => ("which", vec![name]),
         };
 
-        let output = Command::new(cmd)
-            .args(&args)
-            .output()
-            .ok()?;
+        let output = Command::new(cmd).args(&args).output().ok()?;
 
         if output.status.success() {
             let path_str = String::from_utf8_lossy(&output.stdout);
@@ -153,32 +153,45 @@ impl ExternalToolManager {
     /// Get common installation locations for a tool
     fn get_common_locations(name: &str, os: OperatingSystem) -> Vec<PathBuf> {
         let mut locations = Vec::new();
-        let exe_suffix = if os == OperatingSystem::Windows { ".exe" } else { "" };
+        let exe_suffix = if os == OperatingSystem::Windows {
+            ".exe"
+        } else {
+            ""
+        };
         let tool_name = format!("{}{}", name, exe_suffix);
 
         match os {
             OperatingSystem::Windows => {
                 // Common Windows locations
                 if let Ok(program_files) = env::var("ProgramFiles") {
-                    locations.push(PathBuf::from(&program_files).join("LLVM").join("bin").join(&tool_name));
+                    locations.push(
+                        PathBuf::from(&program_files).join("LLVM").join("bin").join(&tool_name),
+                    );
                 }
                 if let Ok(program_files_x86) = env::var("ProgramFiles(x86)") {
-                    locations.push(PathBuf::from(&program_files_x86).join("LLVM").join("bin").join(&tool_name));
+                    locations.push(
+                        PathBuf::from(&program_files_x86).join("LLVM").join("bin").join(&tool_name),
+                    );
                 }
                 if let Ok(local_app_data) = env::var("LOCALAPPDATA") {
-                    locations.push(PathBuf::from(&local_app_data).join("Programs").join(&tool_name));
+                    locations
+                        .push(PathBuf::from(&local_app_data).join("Programs").join(&tool_name));
                 }
                 // Chocolatey
                 locations.push(PathBuf::from("C:\\ProgramData\\chocolatey\\bin").join(&tool_name));
                 // Scoop
                 if let Ok(userprofile) = env::var("USERPROFILE") {
-                    locations.push(PathBuf::from(&userprofile).join("scoop").join("shims").join(&tool_name));
+                    locations.push(
+                        PathBuf::from(&userprofile).join("scoop").join("shims").join(&tool_name),
+                    );
                 }
                 // Cargo bin
                 if let Ok(cargo_home) = env::var("CARGO_HOME") {
                     locations.push(PathBuf::from(&cargo_home).join("bin").join(&tool_name));
                 } else if let Ok(userprofile) = env::var("USERPROFILE") {
-                    locations.push(PathBuf::from(&userprofile).join(".cargo").join("bin").join(&tool_name));
+                    locations.push(
+                        PathBuf::from(&userprofile).join(".cargo").join("bin").join(&tool_name),
+                    );
                 }
             }
             OperatingSystem::MacOS => {
@@ -187,7 +200,8 @@ impl ExternalToolManager {
                 locations.push(PathBuf::from("/usr/local/bin").join(&tool_name));
                 // Cargo bin
                 if let Ok(home) = env::var("HOME") {
-                    locations.push(PathBuf::from(&home).join(".cargo").join("bin").join(&tool_name));
+                    locations
+                        .push(PathBuf::from(&home).join(".cargo").join("bin").join(&tool_name));
                 }
             }
             OperatingSystem::Linux => {
@@ -197,14 +211,14 @@ impl ExternalToolManager {
                 locations.push(PathBuf::from("/snap/bin").join(&tool_name));
                 // Cargo bin
                 if let Ok(home) = env::var("HOME") {
-                    locations.push(PathBuf::from(&home).join(".cargo").join("bin").join(&tool_name));
+                    locations
+                        .push(PathBuf::from(&home).join(".cargo").join("bin").join(&tool_name));
                 }
             }
         }
 
         locations
     }
-
 
     /// Attempt automatic installation of a tool
     ///
@@ -226,11 +240,7 @@ impl ExternalToolManager {
 
         match result {
             Ok(path) => Ok(path),
-            Err(e) => Err(InstallError::new(
-                name,
-                e,
-                Self::get_install_instructions(name),
-            )),
+            Err(e) => Err(InstallError::new(name, e, Self::get_install_instructions(name))),
         }
     }
 
@@ -366,7 +376,6 @@ impl ExternalToolManager {
         Err(format!("No package manager available to install {}", name))
     }
 
-
     /// Install Rust tools via rustup
     fn install_rust_tool(name: &str) -> Result<PathBuf, String> {
         let component = match name {
@@ -480,34 +489,28 @@ impl ExternalToolManager {
 
     fn get_clang_instructions(os: OperatingSystem) -> String {
         match os {
-            OperatingSystem::Windows => {
-                "To install clang-format and clang-tidy on Windows:\n\n\
+            OperatingSystem::Windows => "To install clang-format and clang-tidy on Windows:\n\n\
                  Option 1 - Chocolatey:\n\
                    choco install llvm\n\n\
                  Option 2 - Scoop:\n\
                    scoop install llvm\n\n\
                  Option 3 - Download from LLVM:\n\
                    https://releases.llvm.org/download.html"
-                    .to_string()
-            }
-            OperatingSystem::MacOS => {
-                "To install clang-format and clang-tidy on macOS:\n\n\
+                .to_string(),
+            OperatingSystem::MacOS => "To install clang-format and clang-tidy on macOS:\n\n\
                  Option 1 - Homebrew:\n\
                    brew install llvm\n\n\
                  Option 2 - Xcode Command Line Tools:\n\
                    xcode-select --install"
-                    .to_string()
-            }
-            OperatingSystem::Linux => {
-                "To install clang-format and clang-tidy on Linux:\n\n\
+                .to_string(),
+            OperatingSystem::Linux => "To install clang-format and clang-tidy on Linux:\n\n\
                  Debian/Ubuntu:\n\
                    sudo apt-get install clang-format clang-tidy\n\n\
                  Fedora/RHEL:\n\
                    sudo dnf install clang-tools-extra\n\n\
                  Arch Linux:\n\
                    sudo pacman -S clang"
-                    .to_string()
-            }
+                .to_string(),
         }
     }
 
@@ -530,41 +533,34 @@ impl ExternalToolManager {
 
     fn get_ktlint_instructions(os: OperatingSystem) -> String {
         match os {
-            OperatingSystem::Windows => {
-                "To install ktlint on Windows:\n\n\
+            OperatingSystem::Windows => "To install ktlint on Windows:\n\n\
                  Option 1 - Chocolatey:\n\
                    choco install ktlint\n\n\
                  Option 2 - Scoop:\n\
                    scoop install ktlint\n\n\
                  Option 3 - Manual download:\n\
                    Download from https://github.com/pinterest/ktlint/releases"
-                    .to_string()
-            }
-            OperatingSystem::MacOS => {
-                "To install ktlint on macOS:\n\n\
+                .to_string(),
+            OperatingSystem::MacOS => "To install ktlint on macOS:\n\n\
                  Option 1 - Homebrew:\n\
                    brew install ktlint\n\n\
                  Option 2 - Manual download:\n\
                    Download from https://github.com/pinterest/ktlint/releases"
-                    .to_string()
-            }
-            OperatingSystem::Linux => {
-                "To install ktlint on Linux:\n\n\
+                .to_string(),
+            OperatingSystem::Linux => "To install ktlint on Linux:\n\n\
                  Option 1 - Snap:\n\
                    sudo snap install ktlint\n\n\
                  Option 2 - Manual download:\n\
                    curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.0.0/ktlint\n\
                    chmod +x ktlint\n\
                    sudo mv ktlint /usr/local/bin/"
-                    .to_string()
-            }
+                .to_string(),
         }
     }
 
     fn get_ruff_instructions(os: OperatingSystem) -> String {
         match os {
-            OperatingSystem::Windows => {
-                "To install ruff on Windows:\n\n\
+            OperatingSystem::Windows => "To install ruff on Windows:\n\n\
                  Option 1 - pip:\n\
                    pip install ruff\n\n\
                  Option 2 - pipx:\n\
@@ -573,53 +569,43 @@ impl ExternalToolManager {
                    scoop install ruff\n\n\
                  Option 4 - Chocolatey:\n\
                    choco install ruff"
-                    .to_string()
-            }
-            OperatingSystem::MacOS => {
-                "To install ruff on macOS:\n\n\
+                .to_string(),
+            OperatingSystem::MacOS => "To install ruff on macOS:\n\n\
                  Option 1 - Homebrew:\n\
                    brew install ruff\n\n\
                  Option 2 - pip:\n\
                    pip install ruff\n\n\
                  Option 3 - pipx:\n\
                    pipx install ruff"
-                    .to_string()
-            }
-            OperatingSystem::Linux => {
-                "To install ruff on Linux:\n\n\
+                .to_string(),
+            OperatingSystem::Linux => "To install ruff on Linux:\n\n\
                  Option 1 - pip:\n\
                    pip install ruff\n\n\
                  Option 2 - pipx:\n\
                    pipx install ruff\n\n\
                  Option 3 - Cargo:\n\
                    cargo install ruff"
-                    .to_string()
-            }
+                .to_string(),
         }
     }
 
     fn get_go_instructions(os: OperatingSystem) -> String {
         match os {
-            OperatingSystem::Windows => {
-                "To install Go (which includes gofmt) on Windows:\n\n\
+            OperatingSystem::Windows => "To install Go (which includes gofmt) on Windows:\n\n\
                  Option 1 - Chocolatey:\n\
                    choco install golang\n\n\
                  Option 2 - Scoop:\n\
                    scoop install go\n\n\
                  Option 3 - Download from Go:\n\
                    https://go.dev/dl/"
-                    .to_string()
-            }
-            OperatingSystem::MacOS => {
-                "To install Go (which includes gofmt) on macOS:\n\n\
+                .to_string(),
+            OperatingSystem::MacOS => "To install Go (which includes gofmt) on macOS:\n\n\
                  Option 1 - Homebrew:\n\
                    brew install go\n\n\
                  Option 2 - Download from Go:\n\
                    https://go.dev/dl/"
-                    .to_string()
-            }
-            OperatingSystem::Linux => {
-                "To install Go (which includes gofmt) on Linux:\n\n\
+                .to_string(),
+            OperatingSystem::Linux => "To install Go (which includes gofmt) on Linux:\n\n\
                  Debian/Ubuntu:\n\
                    sudo apt-get install golang\n\n\
                  Fedora/RHEL:\n\
@@ -628,8 +614,7 @@ impl ExternalToolManager {
                    sudo pacman -S go\n\n\
                  Or download from:\n\
                    https://go.dev/dl/"
-                    .to_string()
-            }
+                .to_string(),
         }
     }
 
@@ -660,7 +645,9 @@ impl ExternalToolManager {
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| format!("Failed to spawn {}: {}", tool_path.display(), e))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to spawn {}: {}", tool_path.display(), e))?;
 
         if let Some(input_str) = input {
             if let Some(mut stdin) = child.stdin.take() {
@@ -707,7 +694,9 @@ impl ExternalToolManager {
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| format!("Failed to spawn {}: {}", tool_path.display(), e))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to spawn {}: {}", tool_path.display(), e))?;
 
         if let Some(input_str) = input {
             if let Some(mut stdin) = child.stdin.take() {
@@ -857,10 +846,7 @@ mod tests {
             ExternalToolManager::get_chocolatey_package("ktlint"),
             Some("ktlint".to_string())
         );
-        assert_eq!(
-            ExternalToolManager::get_chocolatey_package("unknown"),
-            None
-        );
+        assert_eq!(ExternalToolManager::get_chocolatey_package("unknown"), None);
     }
 
     #[test]
@@ -869,10 +855,7 @@ mod tests {
             ExternalToolManager::get_homebrew_package("clang-format"),
             Some("llvm".to_string())
         );
-        assert_eq!(
-            ExternalToolManager::get_homebrew_package("ktlint"),
-            Some("ktlint".to_string())
-        );
+        assert_eq!(ExternalToolManager::get_homebrew_package("ktlint"), Some("ktlint".to_string()));
     }
 
     #[test]

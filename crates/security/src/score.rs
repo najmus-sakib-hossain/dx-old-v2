@@ -44,7 +44,6 @@ const SECRET_PENALTY: i32 = 50;
 const INOCULATION_BONUS: i32 = 5;
 const XOR_VERIFIED_BONUS: i32 = 5;
 
-
 /// Calculate security score from findings
 ///
 /// Formula: clamp(100 - (critical * 25) - (high * 10) - (secrets * 50) + bonuses, 0, 100)
@@ -99,7 +98,6 @@ pub fn verify_score(score: &SecurityScore, findings_count: u32, key: &VerifyingK
 
     ReportSigner::verify(&signed, key)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -178,11 +176,11 @@ mod property_tests {
     /// Generate arbitrary ScanFindings for property testing
     fn arb_scan_findings() -> impl Strategy<Value = ScanFindings> {
         (
-            0u32..100,  // critical_cves
-            0u32..100,  // high_cves
-            0u32..100,  // medium_cves
-            0u32..100,  // low_cves
-            0u32..100,  // secrets_leaked
+            0u32..100,     // critical_cves
+            0u32..100,     // high_cves
+            0u32..100,     // medium_cves
+            0u32..100,     // low_cves
+            0u32..100,     // secrets_leaked
             any::<bool>(), // binary_inoculation_active
             any::<bool>(), // supply_chain_xor_verified
         )

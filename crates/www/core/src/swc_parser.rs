@@ -8,12 +8,12 @@
 //! 2. Visit nodes to extract components, state, JSX
 //! 3. Convert to our internal IR (Intermediate Representation)
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 use oxc_allocator::Allocator;
 use oxc_ast::{
-    Visit,
     ast::*,
     visit::walk::{walk_function, walk_variable_declarator},
+    Visit,
 };
 use oxc_parser::{Parser, ParserReturn};
 use oxc_span::SourceType;

@@ -68,9 +68,7 @@ impl BinaryDependencyGraph {
         } else if path.ends_with("package-lock.json") {
             self.parse_package_lock(&content)
         } else {
-            Err(SecurityError::LockfileParseError(
-                "Unknown lockfile format".to_string(),
-            ))
+            Err(SecurityError::LockfileParseError("Unknown lockfile format".to_string()))
         }
     }
 
@@ -190,23 +188,13 @@ impl BinaryDependencyGraph {
             }
 
             // Extract package name from path (e.g., "node_modules/lodash" -> "lodash")
-            let name = path
-                .rsplit("node_modules/")
-                .next()
-                .unwrap_or(path)
-                .to_string();
+            let name = path.rsplit("node_modules/").next().unwrap_or(path).to_string();
 
-            let version = pkg
-                .get("version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("0.0.0");
+            let version = pkg.get("version").and_then(|v| v.as_str()).unwrap_or("0.0.0");
 
             let version_num = parse_version(version);
             let dev = pkg.get("dev").and_then(|d| d.as_bool()).unwrap_or(false);
-            let optional = pkg
-                .get("optional")
-                .and_then(|o| o.as_bool())
-                .unwrap_or(false);
+            let optional = pkg.get("optional").and_then(|o| o.as_bool()).unwrap_or(false);
 
             let mut flags = 0u8;
             if dev {
@@ -226,11 +214,7 @@ impl BinaryDependencyGraph {
                 continue;
             }
 
-            let name = path
-                .rsplit("node_modules/")
-                .next()
-                .unwrap_or(path)
-                .to_string();
+            let name = path.rsplit("node_modules/").next().unwrap_or(path).to_string();
 
             if let Some(&parent_id) = name_to_id.get(&name) {
                 if let Some(deps) = pkg.get("dependencies").and_then(|d| d.as_object()) {
@@ -257,17 +241,11 @@ impl BinaryDependencyGraph {
         parent_id: u32,
     ) -> Result<()> {
         for (name, pkg) in deps {
-            let version = pkg
-                .get("version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("0.0.0");
+            let version = pkg.get("version").and_then(|v| v.as_str()).unwrap_or("0.0.0");
 
             let version_num = parse_version(version);
             let dev = pkg.get("dev").and_then(|d| d.as_bool()).unwrap_or(false);
-            let optional = pkg
-                .get("optional")
-                .and_then(|o| o.as_bool())
-                .unwrap_or(false);
+            let optional = pkg.get("optional").and_then(|o| o.as_bool()).unwrap_or(false);
 
             let mut flags = 0u8;
             if dev {
@@ -421,17 +399,23 @@ fn parse_toml_array(s: &str) -> Vec<String> {
 fn parse_version(version: &str) -> u32 {
     let parts: Vec<&str> = version.split('.').collect();
     let major = parts.first().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-    let minor = parts.get(1).and_then(|s| {
-        // Handle versions like "1.2.3-beta" by taking only numeric prefix
-        s.split(|c: char| !c.is_ascii_digit())
-            .next()
-            .and_then(|n| n.parse::<u32>().ok())
-    }).unwrap_or(0);
-    let patch = parts.get(2).and_then(|s| {
-        s.split(|c: char| !c.is_ascii_digit())
-            .next()
-            .and_then(|n| n.parse::<u32>().ok())
-    }).unwrap_or(0);
+    let minor = parts
+        .get(1)
+        .and_then(|s| {
+            // Handle versions like "1.2.3-beta" by taking only numeric prefix
+            s.split(|c: char| !c.is_ascii_digit())
+                .next()
+                .and_then(|n| n.parse::<u32>().ok())
+        })
+        .unwrap_or(0);
+    let patch = parts
+        .get(2)
+        .and_then(|s| {
+            s.split(|c: char| !c.is_ascii_digit())
+                .next()
+                .and_then(|n| n.parse::<u32>().ok())
+        })
+        .unwrap_or(0);
 
     major * 1_000_000 + minor * 1_000 + patch
 }
@@ -571,7 +555,6 @@ dependencies = ["dep1"]
     }
 }
 
-
 #[cfg(test)]
 mod property_tests {
     use super::*;
@@ -586,9 +569,8 @@ mod property_tests {
 
     /// Generate a valid semver version string
     fn arb_version() -> impl Strategy<Value = String> {
-        (0u32..100, 0u32..100, 0u32..100).prop_map(|(major, minor, patch)| {
-            format!("{}.{}.{}", major, minor, patch)
-        })
+        (0u32..100, 0u32..100, 0u32..100)
+            .prop_map(|(major, minor, patch)| format!("{}.{}.{}", major, minor, patch))
     }
 
     /// Generate a Cargo.lock package entry
@@ -617,17 +599,11 @@ version = "{}""#,
     /// Generate a simple dependency tree for Cargo.lock
     fn arb_cargo_lock_content() -> impl Strategy<Value = (String, Vec<(String, String)>)> {
         // Generate 1-5 packages
-        prop::collection::vec(
-            (arb_package_name(), arb_version()),
-            1..6,
-        )
-        .prop_map(|packages| {
+        prop::collection::vec((arb_package_name(), arb_version()), 1..6).prop_map(|packages| {
             // Ensure unique names
             let mut seen = std::collections::HashSet::new();
-            let unique_packages: Vec<_> = packages
-                .into_iter()
-                .filter(|(name, _)| seen.insert(name.clone()))
-                .collect();
+            let unique_packages: Vec<_> =
+                packages.into_iter().filter(|(name, _)| seen.insert(name.clone())).collect();
 
             let mut content = String::new();
 
@@ -637,11 +613,7 @@ version = "{}""#,
                     vec![]
                 } else {
                     // Randomly pick some earlier packages as dependencies
-                    unique_packages[..i]
-                        .iter()
-                        .take(2)
-                        .map(|(n, _)| n.clone())
-                        .collect()
+                    unique_packages[..i].iter().take(2).map(|(n, _)| n.clone()).collect()
                 };
 
                 content.push_str(&arb_cargo_package(name.clone(), version.clone(), deps));

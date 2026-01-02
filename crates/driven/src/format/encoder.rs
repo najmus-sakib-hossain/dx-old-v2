@@ -1,12 +1,12 @@
 //! Binary encoder for .drv format
 
 use super::{
-    SectionType,
     schema::{
         ContextSection, DrvHeader, PersonaSection, RuleEntry, StandardsSection, WorkflowSection,
     },
+    SectionType,
 };
-use crate::{DrivenError, Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, DrivenError, Result};
 use bytes::{BufMut, BytesMut};
 use std::collections::HashMap;
 
@@ -319,8 +319,8 @@ mod tests {
 #[cfg(test)]
 mod prop_tests {
     use super::*;
-    use crate::format::DrvDecoder;
     use crate::format::schema::RuleCategory;
+    use crate::format::DrvDecoder;
     use proptest::prelude::*;
 
     /// Generate arbitrary RuleCategory values

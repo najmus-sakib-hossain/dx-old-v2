@@ -4,8 +4,8 @@
 //! downloaded to the playground/assets folder.
 
 use dx_media::tools::{
-    ArchiveTools, AudioTools, DocumentTools, ImageTools, UtilityTools, VideoTools, archive, audio,
-    document, image, utility, video,
+    archive, audio, document, image, utility, video, ArchiveTools, AudioTools, DocumentTools,
+    ImageTools, UtilityTools, VideoTools,
 };
 use std::fs;
 use std::path::PathBuf;

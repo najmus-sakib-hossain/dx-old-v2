@@ -9,13 +9,13 @@
 //! - Bundle: 0 KB (server-side)
 
 use argon2::{
-    Argon2,
     password_hash::{
-        PasswordHash, PasswordHasher as Argon2PasswordHasher, PasswordVerifier, SaltString,
-        rand_core::OsRng,
+        rand_core::OsRng, PasswordHash, PasswordHasher as Argon2PasswordHasher, PasswordVerifier,
+        SaltString,
     },
+    Argon2,
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use chrono::{DateTime, Duration, Utc};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};

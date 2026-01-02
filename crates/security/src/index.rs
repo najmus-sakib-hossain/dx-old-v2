@@ -65,7 +65,6 @@ impl Vulnerability {
     }
 }
 
-
 /// Database header format
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -140,7 +139,6 @@ pub fn hash_package(name: &str, seed: u64) -> u64 {
     }
     hash
 }
-
 
 /// Binary Vulnerability Index for O(1) lookups
 pub struct BinaryVulnerabilityIndex {
@@ -253,7 +251,8 @@ impl BinaryVulnerabilityIndex {
 
     /// Save index to file
     pub fn save(&self, path: &Path) -> Result<()> {
-        let mut data = Vec::with_capacity(VulnDbHeader::SIZE + self.entries.len() * VULN_ENTRY_SIZE);
+        let mut data =
+            Vec::with_capacity(VulnDbHeader::SIZE + self.entries.len() * VULN_ENTRY_SIZE);
 
         // Write header
         data.extend_from_slice(&self.header.to_bytes());
@@ -288,7 +287,6 @@ impl VulnerabilityIndex for BinaryVulnerabilityIndex {
         self.header.hash_seed
     }
 }
-
 
 #[cfg(test)]
 mod tests {

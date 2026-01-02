@@ -4,7 +4,7 @@
 //! Cache entries are stored as JSON files with TTL (time-to-live) support.
 
 use crate::error::{FontError, FontResult};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tracing::{debug, warn};

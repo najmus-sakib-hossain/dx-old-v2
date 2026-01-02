@@ -15,20 +15,83 @@ pub const FEATURE_MODULES: &[(&str, &[&str])] = &[
     ("query", &["dx/query", "dx-query", "@dx/query", "crates/www/query"]),
     ("auth", &["dx/auth", "dx-auth", "@dx/auth", "crates/www/auth"]),
     ("sync", &["dx/sync", "dx-sync", "@dx/sync", "crates/www/sync"]),
-    ("offline", &["dx/offline", "dx-offline", "@dx/offline", "crates/www/offline"]),
+    (
+        "offline",
+        &[
+            "dx/offline",
+            "dx-offline",
+            "@dx/offline",
+            "crates/www/offline",
+        ],
+    ),
     ("a11y", &["dx/a11y", "dx-a11y", "@dx/a11y", "crates/www/a11y"]),
     ("i18n", &["dx/i18n", "dx-i18n", "@dx/i18n", "crates/www/i18n"]),
 ];
 
 /// Feature API patterns - maps feature names to their API patterns
 pub const FEATURE_API_PATTERNS: &[(&str, &[&str])] = &[
-    ("forms", &["useForm", "useField", "useFormContext", "FormProvider", "<Form", "<Field"]),
-    ("query", &["useQuery", "useMutation", "useQueryClient", "QueryProvider", "<Query"]),
-    ("auth", &["useAuth", "useSession", "useUser", "AuthProvider", "<Auth", "withAuth"]),
+    (
+        "forms",
+        &[
+            "useForm",
+            "useField",
+            "useFormContext",
+            "FormProvider",
+            "<Form",
+            "<Field",
+        ],
+    ),
+    (
+        "query",
+        &[
+            "useQuery",
+            "useMutation",
+            "useQueryClient",
+            "QueryProvider",
+            "<Query",
+        ],
+    ),
+    (
+        "auth",
+        &[
+            "useAuth",
+            "useSession",
+            "useUser",
+            "AuthProvider",
+            "<Auth",
+            "withAuth",
+        ],
+    ),
     ("sync", &["useSync", "useLiveQuery", "SyncProvider", "<Sync"]),
-    ("offline", &["useOffline", "useNetworkStatus", "OfflineProvider", "<Offline"]),
-    ("a11y", &["useA11y", "useFocusTrap", "useAnnounce", "A11yProvider", "<A11y"]),
-    ("i18n", &["useTranslation", "useLocale", "I18nProvider", "<Trans", "t("]),
+    (
+        "offline",
+        &[
+            "useOffline",
+            "useNetworkStatus",
+            "OfflineProvider",
+            "<Offline",
+        ],
+    ),
+    (
+        "a11y",
+        &[
+            "useA11y",
+            "useFocusTrap",
+            "useAnnounce",
+            "A11yProvider",
+            "<A11y",
+        ],
+    ),
+    (
+        "i18n",
+        &[
+            "useTranslation",
+            "useLocale",
+            "I18nProvider",
+            "<Trans",
+            "t(",
+        ],
+    ),
 ];
 
 /// Result of feature usage analysis
@@ -114,26 +177,19 @@ pub struct FeatureTreeShaker {
 impl FeatureTreeShaker {
     /// Create a new feature tree-shaker from configuration
     pub fn new(config: &FeaturesConfig) -> Self {
-        let enabled_features: HashSet<String> = config
-            .enabled_features()
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect();
+        let enabled_features: HashSet<String> =
+            config.enabled_features().into_iter().map(|s| s.to_string()).collect();
 
         let mut module_patterns = HashMap::new();
         for (feature, modules) in FEATURE_MODULES {
-            module_patterns.insert(
-                feature.to_string(),
-                modules.iter().map(|s| s.to_string()).collect(),
-            );
+            module_patterns
+                .insert(feature.to_string(), modules.iter().map(|s| s.to_string()).collect());
         }
 
         let mut api_patterns = HashMap::new();
         for (feature, patterns) in FEATURE_API_PATTERNS {
-            api_patterns.insert(
-                feature.to_string(),
-                patterns.iter().map(|s| s.to_string()).collect(),
-            );
+            api_patterns
+                .insert(feature.to_string(), patterns.iter().map(|s| s.to_string()).collect());
         }
 
         Self {
@@ -145,25 +201,19 @@ impl FeatureTreeShaker {
 
     /// Create a tree-shaker with all features enabled (for testing)
     pub fn all_enabled() -> Self {
-        let enabled_features: HashSet<String> = VALID_FEATURE_NAMES
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let enabled_features: HashSet<String> =
+            VALID_FEATURE_NAMES.iter().map(|s| s.to_string()).collect();
 
         let mut module_patterns = HashMap::new();
         for (feature, modules) in FEATURE_MODULES {
-            module_patterns.insert(
-                feature.to_string(),
-                modules.iter().map(|s| s.to_string()).collect(),
-            );
+            module_patterns
+                .insert(feature.to_string(), modules.iter().map(|s| s.to_string()).collect());
         }
 
         let mut api_patterns = HashMap::new();
         for (feature, patterns) in FEATURE_API_PATTERNS {
-            api_patterns.insert(
-                feature.to_string(),
-                patterns.iter().map(|s| s.to_string()).collect(),
-            );
+            api_patterns
+                .insert(feature.to_string(), patterns.iter().map(|s| s.to_string()).collect());
         }
 
         Self {
@@ -245,8 +295,9 @@ impl FeatureTreeShaker {
     /// Analyze import statements for feature module imports
     fn analyze_imports(&self, source: &str, file_path: &str, analysis: &mut FeatureUsageAnalysis) {
         let import_regex = regex::Regex::new(
-            r#"import\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]"#
-        ).unwrap();
+            r#"import\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]"#,
+        )
+        .unwrap();
 
         for (line_num, line) in source.lines().enumerate() {
             if let Some(cap) = import_regex.captures(line) {
@@ -286,7 +337,12 @@ impl FeatureTreeShaker {
     }
 
     /// Analyze API usage patterns
-    fn analyze_api_usage(&self, source: &str, file_path: &str, analysis: &mut FeatureUsageAnalysis) {
+    fn analyze_api_usage(
+        &self,
+        source: &str,
+        file_path: &str,
+        analysis: &mut FeatureUsageAnalysis,
+    ) {
         for (line_num, line) in source.lines().enumerate() {
             for (feature, patterns) in &self.api_patterns {
                 for pattern in patterns {
@@ -296,9 +352,10 @@ impl FeatureTreeShaker {
                         // If feature is disabled, add warning
                         if !self.is_feature_enabled(feature) {
                             // Avoid duplicate warnings for the same line
-                            let already_warned = analysis.disabled_but_used.iter().any(|w| {
-                                w.file == file_path && w.line == line_num + 1
-                            });
+                            let already_warned = analysis
+                                .disabled_but_used
+                                .iter()
+                                .any(|w| w.file == file_path && w.line == line_num + 1);
 
                             if !already_warned {
                                 analysis.disabled_but_used.push(FeatureUsageWarning {
@@ -335,11 +392,8 @@ impl FeatureTreeShaker {
 
         // Remove import lines (in reverse order to preserve line numbers)
         let mut lines: Vec<&str> = source.lines().collect();
-        let mut removed_indices: Vec<usize> = analysis
-            .imports_to_remove
-            .iter()
-            .map(|i| i.line - 1)
-            .collect();
+        let mut removed_indices: Vec<usize> =
+            analysis.imports_to_remove.iter().map(|i| i.line - 1).collect();
         removed_indices.sort();
         removed_indices.reverse();
 
@@ -413,7 +467,6 @@ impl TreeShakeResult {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,7 +475,7 @@ mod tests {
     fn test_feature_tree_shaker_creation() {
         let config = FeaturesConfig::default();
         let shaker = FeatureTreeShaker::new(&config);
-        
+
         // All features should be disabled by default
         assert!(shaker.disabled_features().len() == VALID_FEATURE_NAMES.len());
     }
@@ -432,9 +485,9 @@ mod tests {
         let mut config = FeaturesConfig::default();
         config.forms = true;
         config.query = true;
-        
+
         let shaker = FeatureTreeShaker::new(&config);
-        
+
         assert!(shaker.is_feature_enabled("forms"));
         assert!(shaker.is_feature_enabled("query"));
         assert!(!shaker.is_feature_enabled("auth"));
@@ -443,7 +496,7 @@ mod tests {
     #[test]
     fn test_analyze_imports() {
         let shaker = FeatureTreeShaker::none_enabled();
-        
+
         let source = r#"
 import { useForm, useField } from 'dx/forms';
 import { useQuery } from '@dx/query';
@@ -453,9 +506,9 @@ function App() {
     return <div>Hello</div>;
 }
 "#;
-        
+
         let analysis = shaker.analyze_source(source, "App.tsx");
-        
+
         assert!(analysis.used_features.contains("forms"));
         assert!(analysis.used_features.contains("query"));
         assert!(!analysis.disabled_but_used.is_empty());
@@ -464,7 +517,7 @@ function App() {
     #[test]
     fn test_analyze_api_usage() {
         let shaker = FeatureTreeShaker::none_enabled();
-        
+
         let source = r#"
 function App() {
     const { t } = useTranslation();
@@ -472,9 +525,9 @@ function App() {
     return <div>{t('hello')}</div>;
 }
 "#;
-        
+
         let analysis = shaker.analyze_source(source, "App.tsx");
-        
+
         assert!(analysis.used_features.contains("i18n"));
         assert!(analysis.used_features.contains("auth"));
     }
@@ -482,16 +535,16 @@ function App() {
     #[test]
     fn test_tree_shake_removes_imports() {
         let shaker = FeatureTreeShaker::none_enabled();
-        
+
         let source = r#"import { useForm } from 'dx/forms';
 import React from 'react';
 
 function App() {
     return <div>Hello</div>;
 }"#;
-        
+
         let result = shaker.tree_shake(source, "App.tsx");
-        
+
         assert!(result.has_removals());
         assert!(!result.output.contains("dx/forms"));
         assert!(result.output.contains("react"));
@@ -502,16 +555,16 @@ function App() {
         let mut config = FeaturesConfig::default();
         config.forms = true;
         let shaker = FeatureTreeShaker::new(&config);
-        
+
         let source = r#"import { useForm } from 'dx/forms';
 
 function App() {
     const form = useForm();
     return <div>Hello</div>;
 }"#;
-        
+
         let result = shaker.tree_shake(source, "App.tsx");
-        
+
         assert!(!result.has_removals());
         assert!(result.output.contains("dx/forms"));
     }
@@ -519,7 +572,7 @@ function App() {
     #[test]
     fn test_get_feature_for_import() {
         let shaker = FeatureTreeShaker::all_enabled();
-        
+
         assert_eq!(shaker.get_feature_for_import("dx/forms"), Some("forms".to_string()));
         assert_eq!(shaker.get_feature_for_import("@dx/query"), Some("query".to_string()));
         assert_eq!(shaker.get_feature_for_import("react"), None);
@@ -528,7 +581,7 @@ function App() {
     #[test]
     fn test_get_feature_for_api() {
         let shaker = FeatureTreeShaker::all_enabled();
-        
+
         assert_eq!(shaker.get_feature_for_api("useForm"), Some("forms".to_string()));
         assert_eq!(shaker.get_feature_for_api("useQuery"), Some("query".to_string()));
         assert_eq!(shaker.get_feature_for_api("useState"), None);
@@ -540,15 +593,15 @@ function App() {
         config.forms = true;
         config.query = true;
         let shaker = FeatureTreeShaker::new(&config);
-        
+
         let source = r#"
 function App() {
     return <div>Hello</div>;
 }
 "#;
-        
+
         let analysis = shaker.analyze_source(source, "App.tsx");
-        
+
         // Both forms and query are enabled but not used
         assert!(analysis.enabled_but_unused.contains(&"forms".to_string()));
         assert!(analysis.enabled_but_unused.contains(&"query".to_string()));
@@ -583,8 +636,8 @@ mod property_tests {
             any::<bool>(),
             any::<bool>(),
             any::<bool>(),
-        ).prop_map(|(forms, query, auth, sync, offline, a11y, i18n)| {
-            FeaturesConfig {
+        )
+            .prop_map(|(forms, query, auth, sync, offline, a11y, i18n)| FeaturesConfig {
                 forms,
                 query,
                 auth,
@@ -592,8 +645,7 @@ mod property_tests {
                 offline,
                 a11y,
                 i18n,
-            }
-        })
+            })
     }
 
     proptest! {
@@ -608,7 +660,7 @@ mod property_tests {
             config in arbitrary_enabled_features(),
         ) {
             let shaker = FeatureTreeShaker::new(&config);
-            
+
             // Generate source with all feature imports
             let source = r#"
 import { useForm } from 'dx/forms';
@@ -623,16 +675,16 @@ function App() {
     return <div>Hello</div>;
 }
 "#;
-            
+
             let result = shaker.tree_shake(source, "App.tsx");
-            
+
             // For each disabled feature, verify its import is removed
             for feature in shaker.disabled_features() {
                 let modules = FEATURE_MODULES.iter()
                     .find(|(f, _)| *f == feature)
                     .map(|(_, m)| m)
                     .unwrap_or(&(&[] as &[&str]));
-                
+
                 for module in *modules {
                     // The output should not contain imports from disabled feature modules
                     let import_pattern = format!("from '{}'", module);
@@ -644,20 +696,20 @@ function App() {
                     );
                 }
             }
-            
+
             // For each enabled feature, verify its import is preserved
             for feature in shaker.enabled_features() {
                 let modules = FEATURE_MODULES.iter()
                     .find(|(f, _)| *f == feature.as_str())
                     .map(|(_, m)| m)
                     .unwrap_or(&(&[] as &[&str]));
-                
+
                 // At least one module pattern should be in the output
                 let has_import = modules.iter().any(|module| {
                     let import_pattern = format!("from 'dx/{}'", feature);
                     result.output.contains(&import_pattern)
                 });
-                
+
                 // Only check if the feature has a matching import in the source
                 if source.contains(&format!("from 'dx/{}'", feature)) {
                     prop_assert!(
@@ -676,7 +728,7 @@ function App() {
             config in arbitrary_enabled_features(),
         ) {
             let shaker = FeatureTreeShaker::new(&config);
-            
+
             let source = r#"
 import { useForm } from 'dx/forms';
 function App() {
@@ -684,10 +736,10 @@ function App() {
     return <div>Hello</div>;
 }
 "#;
-            
+
             let analysis1 = shaker.analyze_source(source, "App.tsx");
             let analysis2 = shaker.analyze_source(source, "App.tsx");
-            
+
             prop_assert_eq!(analysis1.used_features, analysis2.used_features);
             prop_assert_eq!(analysis1.disabled_but_used.len(), analysis2.disabled_but_used.len());
         }
@@ -699,7 +751,7 @@ function App() {
             config in arbitrary_enabled_features(),
         ) {
             let shaker = FeatureTreeShaker::new(&config);
-            
+
             let source = r#"
 import { useForm } from 'dx/forms';
 import { useQuery } from 'dx/query';
@@ -707,10 +759,10 @@ function App() {
     return <div>Hello</div>;
 }
 "#;
-            
+
             let result1 = shaker.tree_shake(source, "App.tsx");
             let result2 = shaker.tree_shake(&result1.output, "App.tsx");
-            
+
             // Second tree-shake should not remove anything more
             prop_assert_eq!(result1.output, result2.output);
             prop_assert!(result2.removed_lines.is_empty());
@@ -725,7 +777,7 @@ function App() {
             let mut config = FeaturesConfig::default();
             config.enable(&feature);
             let shaker = FeatureTreeShaker::new(&config);
-            
+
             // Create source with just this feature's import
             let source = format!(
                 r#"import {{ use{} }} from 'dx/{}';
@@ -735,9 +787,9 @@ function App() {{
                 feature.chars().next().unwrap().to_uppercase().to_string() + &feature[1..],
                 feature
             );
-            
+
             let result = shaker.tree_shake(&source, "App.tsx");
-            
+
             // The import should be preserved
             prop_assert!(
                 result.output.contains(&format!("dx/{}", feature)),
@@ -753,7 +805,7 @@ function App() {{
             config in arbitrary_enabled_features(),
         ) {
             let shaker = FeatureTreeShaker::new(&config);
-            
+
             let source = r#"
 import { useForm } from 'dx/forms';
 import { useQuery } from 'dx/query';
@@ -763,15 +815,15 @@ import { useOffline } from 'dx/offline';
 import { useA11y } from 'dx/a11y';
 import { useTranslation } from 'dx/i18n';
 "#;
-            
+
             let analysis = shaker.analyze_source(source, "App.tsx");
-            
+
             // Count disabled features that have imports in the source
             let disabled_with_imports: Vec<_> = shaker.disabled_features()
                 .into_iter()
                 .filter(|f| source.contains(&format!("dx/{}", f)))
                 .collect();
-            
+
             // All disabled features with imports should be in disabled_but_used
             for feature in &disabled_with_imports {
                 prop_assert!(

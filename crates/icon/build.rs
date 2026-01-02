@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
-use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, document_to_machine};
+use serializer::{document_to_llm, document_to_machine, DxDocument, DxLlmValue, DxSection};
 
 // ============================================================================
 // Data Structures for JSON Parsing
@@ -251,8 +251,8 @@ struct SvglIconEntry {
 
 /// Parse SVG attributes from content
 fn parse_svg_attributes(content: &str) -> (Option<String>, Option<u32>, Option<u32>) {
-    use quick_xml::Reader;
     use quick_xml::events::Event;
+    use quick_xml::Reader;
 
     let mut reader = Reader::from_str(content);
     reader.config_mut().trim_text(true);

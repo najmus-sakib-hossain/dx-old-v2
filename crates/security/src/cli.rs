@@ -8,7 +8,7 @@ use crate::error::{Result, SecurityError};
 use crate::graph::BinaryDependencyGraph;
 use crate::index::BinaryVulnerabilityIndex;
 use crate::mapper::MemoryMapper;
-use crate::scanner::{SimdSecretScanner, SimdMode};
+use crate::scanner::{SimdMode, SimdSecretScanner};
 use crate::score::{calculate_score, ScanFindings};
 use crate::stream::{Finding, FindingEmitter, Severity, StreamOutput};
 use std::path::{Path, PathBuf};
@@ -188,9 +188,8 @@ pub struct VulnerabilityFinding {
     pub description: String,
 }
 
-
 /// Security scanner orchestrator
-/// 
+///
 /// Coordinates mapper, scanners, index, and graph to perform a complete scan.
 /// _Requirements: 10.1_
 pub struct SecurityScanner {
@@ -245,9 +244,23 @@ impl SecurityScanner {
 
         // Scan for secrets in files
         if cmd.path.is_file() {
-            self.scan_file(&cmd.path, cmd.incremental, &mut findings, &mut secrets, &mut files_scanned, &mut files_skipped)?;
+            self.scan_file(
+                &cmd.path,
+                cmd.incremental,
+                &mut findings,
+                &mut secrets,
+                &mut files_scanned,
+                &mut files_skipped,
+            )?;
         } else if cmd.path.is_dir() {
-            self.scan_directory(&cmd.path, cmd.incremental, &mut findings, &mut secrets, &mut files_scanned, &mut files_skipped)?;
+            self.scan_directory(
+                &cmd.path,
+                cmd.incremental,
+                &mut findings,
+                &mut secrets,
+                &mut files_scanned,
+                &mut files_skipped,
+            )?;
         }
 
         // Scan for vulnerable dependencies
@@ -301,7 +314,7 @@ impl SecurityScanner {
         // Scan for secrets
         let secret_findings = self.secret_scanner.scan(&mapped.data);
         let secret_count = secret_findings.len();
-        
+
         for sf in secret_findings {
             findings.secrets_leaked += 1;
 
@@ -351,13 +364,20 @@ impl SecurityScanner {
 
         for entry in walker {
             let file_path = entry.path();
-            
+
             // Skip common non-source files
             if should_skip_file(file_path) {
                 continue;
             }
 
-            self.scan_file(file_path, incremental, findings, secrets, files_scanned, files_skipped)?;
+            self.scan_file(
+                file_path,
+                incremental,
+                findings,
+                secrets,
+                files_scanned,
+                files_skipped,
+            )?;
         }
 
         Ok(())
@@ -401,7 +421,12 @@ impl SecurityScanner {
                     let name = self.dep_graph.get_name(node.id).unwrap_or_default();
                     vulnerabilities.push(VulnerabilityFinding {
                         package: name.to_string(),
-                        version: format!("{}.{}.{}", node.version >> 16, (node.version >> 8) & 0xFF, node.version & 0xFF),
+                        version: format!(
+                            "{}.{}.{}",
+                            node.version >> 16,
+                            (node.version >> 8) & 0xFF,
+                            node.version & 0xFF
+                        ),
                         cve_id: String::new(),
                         severity,
                         description: "Vulnerable dependency".to_string(),
@@ -433,7 +458,7 @@ impl SecurityScanner {
 /// Check if a file should be skipped during scanning
 fn should_skip_file(path: &Path) -> bool {
     let path_str = path.to_string_lossy();
-    
+
     // Skip common non-source directories
     if path_str.contains("node_modules")
         || path_str.contains("target")
@@ -449,11 +474,31 @@ fn should_skip_file(path: &Path) -> bool {
         let ext = ext.to_string_lossy().to_lowercase();
         matches!(
             ext.as_str(),
-            "exe" | "dll" | "so" | "dylib" | "bin" | "o" | "a"
-                | "png" | "jpg" | "jpeg" | "gif" | "ico" | "svg"
-                | "woff" | "woff2" | "ttf" | "eot"
-                | "zip" | "tar" | "gz" | "rar" | "7z"
-                | "pdf" | "doc" | "docx"
+            "exe"
+                | "dll"
+                | "so"
+                | "dylib"
+                | "bin"
+                | "o"
+                | "a"
+                | "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "ico"
+                | "svg"
+                | "woff"
+                | "woff2"
+                | "ttf"
+                | "eot"
+                | "zip"
+                | "tar"
+                | "gz"
+                | "rar"
+                | "7z"
+                | "pdf"
+                | "doc"
+                | "docx"
         )
     } else {
         false
@@ -520,7 +565,6 @@ pub fn execute(cmd: SecurityCommand) -> Result<i32> {
     Ok(exit_code)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -576,7 +620,7 @@ mod tests {
         assert!(should_skip_file(Path::new(".git/objects/abc")));
         assert!(should_skip_file(Path::new("image.png")));
         assert!(should_skip_file(Path::new("archive.zip")));
-        
+
         assert!(!should_skip_file(Path::new("src/main.rs")));
         assert!(!should_skip_file(Path::new("lib/utils.js")));
     }
@@ -585,7 +629,10 @@ mod tests {
     fn test_security_scanner_new() {
         let scanner = SecurityScanner::new();
         // Just verify it creates without panic
-        assert!(matches!(scanner.simd_mode(), SimdMode::Scalar | SimdMode::Avx2 | SimdMode::Avx512 | SimdMode::Neon));
+        assert!(matches!(
+            scanner.simd_mode(),
+            SimdMode::Scalar | SimdMode::Avx2 | SimdMode::Avx512 | SimdMode::Neon
+        ));
     }
 }
 

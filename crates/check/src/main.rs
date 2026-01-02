@@ -2,16 +2,19 @@
 //!
 //! 10x faster than Biome, 100x faster than ESLint
 
-use dx_check::cli::{output, Cli, Commands, OutputFormat, CacheCommands, RuleCommands, PluginCommands, CloudCommands, CiPlatformArg};
+use dx_check::cache::AstCache;
+use dx_check::ci::{CiConfigGenerator, CiPlatform};
+use dx_check::cli::{
+    output, CacheCommands, CiPlatformArg, Cli, CloudCommands, Commands, OutputFormat,
+    PluginCommands, RuleCommands,
+};
+use dx_check::cloud::{CloudClient, CloudConfig};
 use dx_check::config::CheckerConfig;
 use dx_check::engine::Checker;
 use dx_check::fix::FixEngine;
-use dx_check::project::ProjectProfile;
-use dx_check::cache::AstCache;
-use dx_check::plugin::PluginLoader;
 use dx_check::marketplace::RegistryClient;
-use dx_check::cloud::{CloudClient, CloudConfig};
-use dx_check::ci::{CiPlatform, CiConfigGenerator};
+use dx_check::plugin::PluginLoader;
+use dx_check::project::ProjectProfile;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -40,39 +43,25 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match &cli.command {
-        Some(Commands::Check { paths, fix, write }) => {
-            run_check(paths, *fix, *write, &cli)
-        }
-        Some(Commands::Format { paths, check, write }) => {
-            run_format(paths, *check, *write, &cli)
-        }
-        Some(Commands::Lint { paths, format }) => {
-            run_lint(paths, format, &cli)
-        }
-        Some(Commands::Init { force }) => {
-            run_init(*force)
-        }
-        Some(Commands::Analyze { path }) => {
-            run_analyze(path)
-        }
-        Some(Commands::Rule { command }) => {
-            run_rule_command(command)
-        }
-        Some(Commands::Cache { command }) => {
-            run_cache_command(command)
-        }
-        Some(Commands::Watch { rules_dir, output_dir, debounce }) => {
-            run_watch_mode(rules_dir, output_dir, *debounce)
-        }
-        Some(Commands::Lsp) => {
-            run_lsp()
-        }
-        Some(Commands::Plugin { command }) => {
-            run_plugin_command(command)
-        }
-        Some(Commands::Cloud { command }) => {
-            run_cloud_command(command)
-        }
+        Some(Commands::Check { paths, fix, write }) => run_check(paths, *fix, *write, &cli),
+        Some(Commands::Format {
+            paths,
+            check,
+            write,
+        }) => run_format(paths, *check, *write, &cli),
+        Some(Commands::Lint { paths, format }) => run_lint(paths, format, &cli),
+        Some(Commands::Init { force }) => run_init(*force),
+        Some(Commands::Analyze { path }) => run_analyze(path),
+        Some(Commands::Rule { command }) => run_rule_command(command),
+        Some(Commands::Cache { command }) => run_cache_command(command),
+        Some(Commands::Watch {
+            rules_dir,
+            output_dir,
+            debounce,
+        }) => run_watch_mode(rules_dir, output_dir, *debounce),
+        Some(Commands::Lsp) => run_lsp(),
+        Some(Commands::Plugin { command }) => run_plugin_command(command),
+        Some(Commands::Cloud { command }) => run_cloud_command(command),
         Some(Commands::Ci { platform, output }) => {
             run_ci_command(platform.as_ref(), output.as_ref())
         }
@@ -90,7 +79,7 @@ fn run_check(
     cli: &Cli,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let root = paths.first().map(|p| p.as_path()).unwrap_or(Path::new("."));
-    
+
     // Load config
     let config = if let Some(ref config_path) = cli.config {
         let content = std::fs::read_to_string(config_path)?;
@@ -137,7 +126,7 @@ fn run_check(
                     output::print_diagnostic(diagnostic, &source);
                 }
             }
-            
+
             if !cli.quiet {
                 output::print_summary(
                     result.files_checked,
@@ -241,7 +230,7 @@ fn run_lint(
 
 fn run_init(force: bool) -> Result<bool, Box<dyn std::error::Error>> {
     let config_path = std::path::Path::new("dx.toml");
-    
+
     if config_path.exists() && !force {
         eprintln!("Configuration file already exists. Use --force to overwrite.");
         return Ok(true);
@@ -282,7 +271,7 @@ threads = 0
 
     std::fs::write(config_path, default_config)?;
     println!("Created dx.toml configuration file");
-    
+
     Ok(false)
 }
 
@@ -294,40 +283,43 @@ fn run_analyze(path: &std::path::Path) -> Result<bool, Box<dyn std::error::Error
 
 fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::Error>> {
     use dx_check::rules::RuleRegistry;
-    
+
     match command {
-        RuleCommands::List { category, enabled: _ } => {
+        RuleCommands::List {
+            category,
+            enabled: _,
+        } => {
             let registry = RuleRegistry::with_builtins();
-            
+
             println!("Available rules:\n");
             for name in registry.rule_names() {
                 if let Some(rule) = registry.get(name) {
                     let meta = rule.meta();
                     let category_str = meta.category.as_str();
-                    
+
                     if let Some(filter) = category {
                         if category_str != filter {
                             continue;
                         }
                     }
-                    
-                    let status = if registry.is_enabled(name) { "✓" } else { " " };
+
+                    let status = if registry.is_enabled(name) {
+                        "✓"
+                    } else {
+                        " "
+                    };
                     let fixable = if meta.fixable { "🔧" } else { "  " };
-                    
+
                     println!(
                         "  {} {} {:20} {:12} {}",
-                        status,
-                        fixable,
-                        name,
-                        category_str,
-                        meta.description
+                        status, fixable, name, category_str, meta.description
                     );
                 }
             }
         }
         RuleCommands::Show { rule } => {
             let registry = RuleRegistry::with_builtins();
-            
+
             if let Some(r) = registry.get(rule) {
                 let meta = r.meta();
                 println!("Rule: {}", meta.name);
@@ -353,13 +345,13 @@ fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::
         }
         RuleCommands::Compile { output, verify } => {
             use dx_check::rules::compiler;
-            
+
             println!("Compiling rules to binary format...\n");
             match compiler::compile_rules(output) {
                 Ok(compiled) => {
                     println!("\n✅ Successfully compiled {} rules", compiled.count);
                     println!("   Binary size: {} KB", compiled.binary_size / 1024);
-                    
+
                     if *verify {
                         let rules_path = output.join("rules.dxm");
                         println!("\nVerifying compiled rules...");
@@ -377,9 +369,9 @@ fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::
         }
         RuleCommands::Verify { path } => {
             use dx_check::rules::compiler;
-            
+
             match compiler::verify_compiled_rules(path) {
-                Ok(_) => {},
+                Ok(_) => {}
                 Err(e) => {
                     eprintln!("❌ Verification failed: {}", e);
                     return Ok(true);
@@ -388,7 +380,7 @@ fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::
         }
         RuleCommands::Generate { output } => {
             use dx_check::rules::dxs_generator;
-            
+
             println!("Generating .dxs files...\n");
             match dxs_generator::generate_all_dxs_files(output) {
                 Ok(_) => {
@@ -402,7 +394,7 @@ fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::
         }
         RuleCommands::CompileFromDxs { input, output } => {
             use dx_check::rules::compiler;
-            
+
             println!("Compiling from .dxs files...\n");
             match compiler::compile_from_dxs(input, output) {
                 Ok(compiled) => {
@@ -416,13 +408,13 @@ fn run_rule_command(command: &RuleCommands) -> Result<bool, Box<dyn std::error::
             }
         }
     }
-    
+
     Ok(false)
 }
 
 fn run_cache_command(command: &CacheCommands) -> Result<bool, Box<dyn std::error::Error>> {
     let cache_dir = std::path::PathBuf::from(".dx-cache");
-    
+
     match command {
         CacheCommands::Stats => {
             if cache_dir.exists() {
@@ -449,7 +441,7 @@ fn run_cache_command(command: &CacheCommands) -> Result<bool, Box<dyn std::error
             println!("{}", cache_dir.canonicalize().unwrap_or(cache_dir.clone()).display());
         }
     }
-    
+
     Ok(false)
 }
 
@@ -459,18 +451,18 @@ fn run_watch_mode(
     debounce: u64,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     use dx_check::watch::{watch_rules, WatchConfig};
-    
+
     let config = WatchConfig {
         rules_dir: rules_dir.clone(),
         output_dir: output_dir.clone(),
         debounce_ms: debounce,
     };
-    
+
     if let Err(e) = watch_rules(config) {
         eprintln!("Watch mode error: {}", e);
         return Err(e.into());
     }
-    
+
     Ok(false)
 }
 
@@ -478,14 +470,13 @@ fn run_lsp() -> Result<bool, Box<dyn std::error::Error>> {
     #[cfg(feature = "lsp")]
     {
         use tokio::runtime::Runtime;
-        
+
         let rt = Runtime::new()?;
-        rt.block_on(async {
-            dx_check::lsp::start_lsp_server().await
-        }).map_err(|e| -> Box<dyn std::error::Error> { e })?;
+        rt.block_on(async { dx_check::lsp::start_lsp_server().await })
+            .map_err(|e| -> Box<dyn std::error::Error> { e })?;
         Ok(false)
     }
-    
+
     #[cfg(not(feature = "lsp"))]
     {
         eprintln!("LSP server not enabled. Rebuild with --features lsp");
@@ -498,7 +489,7 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
         PluginCommands::List => {
             let mut loader = PluginLoader::new();
             let plugins = loader.discover();
-            
+
             if plugins.is_empty() {
                 println!("No plugins installed.");
                 println!("\nInstall plugins with: dx-check plugin install <name>");
@@ -506,7 +497,7 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
                 println!("Installed Plugins:\n");
                 println!("{:<25} {:<10} {:<12} {}", "NAME", "VERSION", "TYPE", "DESCRIPTION");
                 println!("{}", "-".repeat(70));
-                
+
                 for plugin in &plugins {
                     println!(
                         "{:<25} {:<10} {:<12} {}",
@@ -521,7 +512,7 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
         }
         PluginCommands::Install { name, version } => {
             println!("Installing plugin: {}...", name);
-            
+
             let client = RegistryClient::new(Default::default());
             match client.install(name, version.as_deref()) {
                 Ok(pkg) => {
@@ -535,7 +526,7 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
         }
         PluginCommands::Uninstall { name } => {
             println!("Uninstalling plugin: {}...", name);
-            
+
             let client = RegistryClient::new(Default::default());
             match client.uninstall(name) {
                 Ok(_) => {
@@ -549,7 +540,7 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
         }
         PluginCommands::Update { name } => {
             let client = RegistryClient::new(Default::default());
-            
+
             match name {
                 Some(pkg_name) => {
                     println!("Updating {}...", pkg_name);
@@ -589,23 +580,23 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
         }
         PluginCommands::Search { query } => {
             println!("Searching for '{}'...\n", query);
-            
+
             let client = RegistryClient::new(Default::default());
             match client.search(query) {
                 Ok(results) => {
                     if results.is_empty() {
                         println!("No plugins found matching '{}'", query);
                     } else {
-                        println!("{:<25} {:<10} {:<10} {}", "NAME", "VERSION", "DOWNLOADS", "DESCRIPTION");
+                        println!(
+                            "{:<25} {:<10} {:<10} {}",
+                            "NAME", "VERSION", "DOWNLOADS", "DESCRIPTION"
+                        );
                         println!("{}", "-".repeat(70));
-                        
+
                         for pkg in &results {
                             println!(
                                 "{:<25} {:<10} {:<10} {}",
-                                pkg.name,
-                                pkg.version,
-                                pkg.downloads,
-                                pkg.description
+                                pkg.name, pkg.version, pkg.downloads, pkg.description
                             );
                         }
                         println!("\nFound {} plugins", results.len());
@@ -618,20 +609,20 @@ fn run_plugin_command(command: &PluginCommands) -> Result<bool, Box<dyn std::err
             }
         }
     }
-    
+
     Ok(false)
 }
 
 fn run_cloud_command(command: &CloudCommands) -> Result<bool, Box<dyn std::error::Error>> {
     let config = CloudConfig::default();
     let mut client = CloudClient::new(config);
-    
+
     match command {
         CloudCommands::Login => {
             println!("Logging in to DX Cloud...");
             println!("\nOpen this URL in your browser:");
             println!("  https://cloud.dx.dev/cli/login\n");
-            
+
             match client.login() {
                 Ok(_) => {
                     println!("✅ Successfully logged in!");
@@ -648,15 +639,19 @@ fn run_cloud_command(command: &CloudCommands) -> Result<bool, Box<dyn std::error
         }
         CloudCommands::Sync => {
             println!("Syncing configuration...");
-            
+
             match client.sync() {
                 Ok(status) => {
                     println!("✅ Sync complete");
                     println!("   Local version: {}", status.local_version);
                     println!("   Remote version: {}", status.remote_version);
-                    println!("   Last synced: {}", status.last_synced
-                        .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
-                        .unwrap_or_else(|| "Never".to_string()));
+                    println!(
+                        "   Last synced: {}",
+                        status
+                            .last_synced
+                            .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
+                            .unwrap_or_else(|| "Never".to_string())
+                    );
                 }
                 Err(e) => {
                     eprintln!("❌ Sync failed: {}", e);
@@ -666,7 +661,7 @@ fn run_cloud_command(command: &CloudCommands) -> Result<bool, Box<dyn std::error
         }
         CloudCommands::Pull => {
             println!("Pulling remote configuration...");
-            
+
             match client.pull() {
                 Ok(_) => {
                     println!("✅ Configuration pulled successfully");
@@ -679,7 +674,7 @@ fn run_cloud_command(command: &CloudCommands) -> Result<bool, Box<dyn std::error
         }
         CloudCommands::Push => {
             println!("Pushing local configuration...");
-            
+
             match client.push() {
                 Ok(_) => {
                     println!("✅ Configuration pushed successfully");
@@ -690,38 +685,47 @@ fn run_cloud_command(command: &CloudCommands) -> Result<bool, Box<dyn std::error
                 }
             }
         }
-        CloudCommands::Status => {
-            match client.status() {
-                Ok(status) => {
-                    println!("Cloud Sync Status:\n");
-                    println!("  Authenticated: {}", if client.is_authenticated() { "Yes" } else { "No" });
-                    println!("  Local version: {}", status.local_version);
-                    println!("  Remote version: {}", status.remote_version);
-                    println!("  Has conflicts: {}", if status.has_conflicts { "Yes" } else { "No" });
-                    println!("  Last synced: {}", status.last_synced
-                        .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
-                        .unwrap_or_else(|| "Never".to_string()));
-                    
-                    if status.pending_changes > 0 {
-                        println!("  Pending changes: {}", status.pending_changes);
+        CloudCommands::Status => match client.status() {
+            Ok(status) => {
+                println!("Cloud Sync Status:\n");
+                println!(
+                    "  Authenticated: {}",
+                    if client.is_authenticated() {
+                        "Yes"
+                    } else {
+                        "No"
                     }
-                }
-                Err(e) => {
-                    eprintln!("❌ Failed to get status: {}", e);
-                    return Ok(true);
+                );
+                println!("  Local version: {}", status.local_version);
+                println!("  Remote version: {}", status.remote_version);
+                println!("  Has conflicts: {}", if status.has_conflicts { "Yes" } else { "No" });
+                println!(
+                    "  Last synced: {}",
+                    status
+                        .last_synced
+                        .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
+                        .unwrap_or_else(|| "Never".to_string())
+                );
+
+                if status.pending_changes > 0 {
+                    println!("  Pending changes: {}", status.pending_changes);
                 }
             }
-        }
+            Err(e) => {
+                eprintln!("❌ Failed to get status: {}", e);
+                return Ok(true);
+            }
+        },
         CloudCommands::Init { name } => {
             println!("Initializing team configuration for '{}'...", name);
-            
+
             let _config = client.init_team(name);
             println!("✅ Team configuration initialized");
             println!("\nShare this team ID with your team members:");
             println!("  dx-check cloud join <team-id>");
         }
     }
-    
+
     Ok(false)
 }
 
@@ -746,10 +750,10 @@ fn run_ci_command(
             }
         }
     };
-    
+
     let generator = CiConfigGenerator::new(ci_platform.clone());
     let config = generator.generate()?;
-    
+
     match output {
         Some(path) => {
             // Create parent directories if needed
@@ -768,13 +772,12 @@ fn run_ci_command(
                 CiPlatform::CircleCi => ".circleci/config.yml",
                 _ => "dx-check-ci.yml",
             };
-            
+
             println!("Generated configuration for {:?}:\n", ci_platform);
             println!("{}", config);
             println!("\nSave to: {}", default_path);
         }
     }
-    
+
     Ok(false)
 }
-

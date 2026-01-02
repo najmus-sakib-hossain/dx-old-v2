@@ -1,7 +1,7 @@
 //! Template command - manage rule templates
 
-use crate::{Result, templates::TemplateRegistry};
-use dialoguer::{Select, theme::ColorfulTheme};
+use crate::{templates::TemplateRegistry, Result};
+use dialoguer::{theme::ColorfulTheme, Select};
 use std::path::Path;
 
 /// Template command handler

@@ -6,7 +6,7 @@
 use ahash::AHashSet;
 use std::hash::Hasher;
 
-use super::{ExtractedClasses, GroupEvent, extract_classes_fast};
+use super::{extract_classes_fast, ExtractedClasses, GroupEvent};
 
 /// Maximum size of change before falling back to full parse (bytes)
 const MAX_INCREMENTAL_CHANGE_SIZE: usize = 8192; // 8KB

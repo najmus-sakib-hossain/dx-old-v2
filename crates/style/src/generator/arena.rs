@@ -7,7 +7,7 @@
 use bumpalo::Bump;
 use cssparser::serialize_identifier;
 
-use crate::core::{AppState, group::GroupRegistry};
+use crate::core::{group::GroupRegistry, AppState};
 
 /// Arena-based CSS batch generator
 ///

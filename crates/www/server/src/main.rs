@@ -2,7 +2,7 @@
 //!
 //! Entry point for the Holographic Server
 
-use dx_www_server::{ServerState, serve};
+use dx_www_server::{serve, ServerState};
 use std::net::SocketAddr;
 
 #[global_allocator]

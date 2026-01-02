@@ -127,7 +127,6 @@ impl CompiledRule {
     }
 }
 
-
 /// Rule match result
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuleMatch {
@@ -232,9 +231,7 @@ impl RuleEngine {
             .ok_or_else(|| SecurityError::RuleCompileError("Invalid header".to_string()))?;
 
         if !header.is_valid() {
-            return Err(SecurityError::RuleCompileError(
-                "Invalid magic or version".to_string(),
-            ));
+            return Err(SecurityError::RuleCompileError("Invalid magic or version".to_string()));
         }
 
         // Parse rules
@@ -243,9 +240,7 @@ impl RuleEngine {
 
         for _ in 0..header.rule_count {
             if offset + RULE_SIZE > data.len() {
-                return Err(SecurityError::RuleCompileError(
-                    "Truncated rule data".to_string(),
-                ));
+                return Err(SecurityError::RuleCompileError("Truncated rule data".to_string()));
             }
 
             let rule = CompiledRule::from_bytes(&data[offset..])
@@ -510,7 +505,6 @@ impl Default for RuleEngine {
         Self::new()
     }
 }
-
 
 #[cfg(test)]
 mod tests {

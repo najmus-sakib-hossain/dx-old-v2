@@ -6,7 +6,7 @@
 use std::io::{Read, Write};
 
 use super::clean::FilterError;
-use super::detect::{DetectedFormat, detect_format};
+use super::detect::{detect_format, DetectedFormat};
 use crate::markdown::MarkdownParser;
 use crate::serializer::LlmSerializer;
 

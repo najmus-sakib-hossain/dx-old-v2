@@ -2,8 +2,8 @@
 //!
 //! Manage binary cache and fusion templates.
 
-use crate::Result;
 use crate::fusion::BinaryCache;
+use crate::Result;
 use console::style;
 use std::path::Path;
 

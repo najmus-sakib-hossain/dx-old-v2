@@ -275,10 +275,7 @@ impl MultiLangProcessor {
                     files.push(path.clone());
                 }
             } else if path.is_dir() {
-                let walker = WalkBuilder::new(path)
-                    .standard_filters(true)
-                    .hidden(true)
-                    .build();
+                let walker = WalkBuilder::new(path).standard_filters(true).hidden(true).build();
 
                 for entry in walker.flatten() {
                     let entry_path = entry.path();
@@ -335,14 +332,14 @@ impl Default for MultiLangProcessor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn test_multi_lang_processor_new() {
         let processor = MultiLangProcessor::new();
         let extensions = processor.supported_extensions();
-        
+
         // Should support all registered languages
         assert!(extensions.contains(&"py"));
         assert!(extensions.contains(&"rs"));
@@ -357,7 +354,7 @@ mod tests {
     #[test]
     fn test_multi_lang_processor_is_supported() {
         let processor = MultiLangProcessor::new();
-        
+
         assert!(processor.is_supported(Path::new("test.py")));
         assert!(processor.is_supported(Path::new("test.rs")));
         assert!(processor.is_supported(Path::new("test.md")));
@@ -377,13 +374,13 @@ mod tests {
     fn test_format_toml_file() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("test.toml");
-        
+
         // Write unformatted TOML
         fs::write(&file_path, "[package]\nname=\"test\"\n").unwrap();
-        
+
         let processor = MultiLangProcessor::new();
         let result = processor.format(&[file_path.clone()], false);
-        
+
         assert_eq!(result.files_processed, 1);
         // File should be detected as changed (needs formatting)
         assert!(result.changed.len() == 1 || result.unchanged.len() == 1);
@@ -393,13 +390,13 @@ mod tests {
     fn test_lint_markdown_file() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("test.md");
-        
+
         // Write markdown with trailing whitespace
         fs::write(&file_path, "# Heading   \n\nParagraph.\n").unwrap();
-        
+
         let processor = MultiLangProcessor::new();
         let result = processor.lint(&[file_path]);
-        
+
         assert_eq!(result.files_processed, 1);
         // Should have trailing whitespace warning
         assert!(!result.diagnostics.is_empty());

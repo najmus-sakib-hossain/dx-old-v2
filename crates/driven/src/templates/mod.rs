@@ -18,7 +18,7 @@ pub use standards::StandardsTemplate;
 pub use task::TaskTemplate;
 pub use workflow::WorkflowTemplate;
 
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// A loadable template
 pub trait Template: Send + Sync {

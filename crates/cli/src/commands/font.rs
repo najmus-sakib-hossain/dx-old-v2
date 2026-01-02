@@ -570,7 +570,7 @@ async fn get_font_info(font_id: &str, provider: &str, format: &OutputFormat) -> 
 }
 
 async fn get_samples(_count: usize, format: &OutputFormat) -> Result<()> {
-    use crate::sample_cache::{SampleCache, cache_keys};
+    use crate::sample_cache::{cache_keys, SampleCache};
 
     // Try to get cached samples first
     let cache = SampleCache::new().ok();

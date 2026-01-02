@@ -1,5 +1,5 @@
 #![allow(clippy::too_many_arguments, deprecated)]
-use crate::core::color::{Map, color::Argb, dynamic_color::DynamicScheme, palette::CorePalette};
+use crate::core::color::{color::Argb, dynamic_color::DynamicScheme, palette::CorePalette, Map};
 #[cfg(not(feature = "std"))]
 use alloc::string::String;
 use core::{array::IntoIter, fmt};

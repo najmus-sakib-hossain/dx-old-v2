@@ -16,8 +16,8 @@
 //! - `w` = width
 
 use serializer::{
-    DxDocument, DxLlmValue, DxSection, document_to_llm, document_to_machine, llm_to_document,
-    machine_to_document,
+    document_to_llm, document_to_machine, llm_to_document, machine_to_document, DxDocument,
+    DxLlmValue, DxSection,
 };
 
 use crate::error::{IconError, Result};

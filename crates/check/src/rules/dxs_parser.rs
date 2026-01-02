@@ -62,14 +62,26 @@ pub fn parse_dxs_content(content: &str, path: &Path) -> Result<Vec<DxRule>> {
                     multiline_field.clear();
                     multiline_value.clear();
                     in_multiline = false;
-                    
+
                     // Process current line
-                    parse_field_line(trimmed, section, &mut meta, &mut current_rule, 
-                                   &mut in_multiline, &mut multiline_field)?;
+                    parse_field_line(
+                        trimmed,
+                        section,
+                        &mut meta,
+                        &mut current_rule,
+                        &mut in_multiline,
+                        &mut multiline_field,
+                    )?;
                 }
             } else {
-                parse_field_line(trimmed, section, &mut meta, &mut current_rule,
-                               &mut in_multiline, &mut multiline_field)?;
+                parse_field_line(
+                    trimmed,
+                    section,
+                    &mut meta,
+                    &mut current_rule,
+                    &mut in_multiline,
+                    &mut multiline_field,
+                )?;
             }
         }
     }
@@ -77,7 +89,13 @@ pub fn parse_dxs_content(content: &str, path: &Path) -> Result<Vec<DxRule>> {
     // Handle last multiline if any
     if in_multiline {
         let value = multiline_value.join("\n");
-        set_field(&current_section.unwrap(), &multiline_field, &value, &mut meta, &mut current_rule)?;
+        set_field(
+            &current_section.unwrap(),
+            &multiline_field,
+            &value,
+            &mut meta,
+            &mut current_rule,
+        )?;
     }
 
     // Save last rule
@@ -289,7 +307,7 @@ pub fn load_dxs_directory(dir: &Path) -> Result<DxRuleDatabase> {
         if path.extension().and_then(|e| e.to_str()) == Some("dxs") {
             println!("  📄 Parsing: {}", path.file_name().unwrap().to_string_lossy());
             let rules = parse_dxs_file(&path)?;
-            
+
             for rule in rules {
                 db.add_rule(rule);
             }

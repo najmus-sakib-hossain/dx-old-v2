@@ -1,7 +1,7 @@
 /// Binary Styles Performance Benchmarks
 ///
 /// Compares all 5 optimization levels from STYLE.md
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use std::time::Duration;
 use style::binary::*;
 

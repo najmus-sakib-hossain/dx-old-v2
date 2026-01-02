@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{
-    CoreConfig, CoreError, CoreResult,
     buffer::MediaBuffer,
     cache::{CacheKey, ConversionCache},
     progress::ProgressTracker,
+    CoreConfig, CoreError, CoreResult,
 };
 
 /// A stage in the processing pipeline.

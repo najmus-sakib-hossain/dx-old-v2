@@ -1,4 +1,4 @@
-use libc::{STDERR_FILENO, STDIN_FILENO, STDOUT_FILENO, c_int, c_ulong, winsize};
+use libc::{c_int, c_ulong, winsize, STDERR_FILENO, STDIN_FILENO, STDOUT_FILENO};
 use std::mem::zeroed;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]

@@ -134,7 +134,7 @@ impl GoHandler {
         // Format: <stdin>:line:column: message
         // or: filename:line:column: message
         let parts: Vec<&str> = line.splitn(4, ':').collect();
-        
+
         if parts.len() >= 4 {
             // Try to parse line and column
             let line_num: usize = parts[1].trim().parse().ok()?;
@@ -143,15 +143,14 @@ impl GoHandler {
 
             return Some(
                 Diagnostic::error(original_file, message, "lint/go")
-                    .with_location(line_num, column)
+                    .with_location(line_num, column),
             );
         } else if parts.len() >= 3 {
             // Format might be: <stdin>:line: message (no column)
             if let Ok(line_num) = parts[1].trim().parse::<usize>() {
                 let message = parts[2..].join(":").trim().to_string();
                 return Some(
-                    Diagnostic::error(original_file, message, "lint/go")
-                        .with_line(line_num)
+                    Diagnostic::error(original_file, message, "lint/go").with_line(line_num),
                 );
             }
         }
@@ -233,7 +232,6 @@ impl LanguageHandler for GoHandler {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,7 +260,7 @@ mod tests {
         let handler = GoHandler::new();
         let line = "<stdin>:10:5: expected ';', found 'IDENT'";
         let diag = handler.parse_gofmt_error(line, "test.go");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.file_path, "test.go");
@@ -280,7 +278,7 @@ mod tests {
         // Let's test with a format that matches actual gofmt output
         let line = "<stdin>:5:1: syntax error: unexpected newline";
         let diag = handler.parse_gofmt_error(line, "test.go");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert_eq!(diag.file_path, "test.go");
@@ -307,7 +305,7 @@ mod tests {
         let handler = GoHandler::new();
         let line = "syntax error: unexpected token";
         let diag = handler.parse_gofmt_error(line, "test.go");
-        
+
         assert!(diag.is_some());
         let diag = diag.unwrap();
         assert!(diag.message.contains("syntax error"));
@@ -317,8 +315,8 @@ mod tests {
     #[cfg(feature = "integration_tests")]
     mod integration {
         use super::*;
-        use tempfile::NamedTempFile;
         use std::io::Write;
+        use tempfile::NamedTempFile;
 
         #[test]
         fn test_format_with_gofmt() {
@@ -429,18 +427,16 @@ mod property_tests {
 
     /// Generator for simple Go function definitions
     fn arb_go_function() -> impl Strategy<Value = String> {
-        (
-            arb_go_identifier(),
-            prop::collection::vec(arb_go_var_decl(), 0..3),
-        )
-            .prop_map(|(name, body)| {
+        (arb_go_identifier(), prop::collection::vec(arb_go_var_decl(), 0..3)).prop_map(
+            |(name, body)| {
                 let body_str = if body.is_empty() {
                     String::new()
                 } else {
                     body.join("\n") + "\n"
                 };
                 format!("func {}() {{\n{}}}\n", name, body_str)
-            })
+            },
+        )
     }
 
     /// Generator for valid Go code snippets
@@ -454,12 +450,14 @@ mod property_tests {
             }),
             // Package with variable declaration
             (arb_go_identifier(), arb_go_expr()).prop_map(|(name, expr)| {
-                format!("package main\n\nfunc main() {{\n\t{} := {}\n\t_ = {}\n}}\n", name, expr, name)
+                format!(
+                    "package main\n\nfunc main() {{\n\t{} := {}\n\t_ = {}\n}}\n",
+                    name, expr, name
+                )
             }),
             // Package with multiple functions
-            (arb_go_function(), arb_go_function()).prop_map(|(f1, f2)| {
-                format!("package main\n\n{}\n{}", f1, f2)
-            }),
+            (arb_go_function(), arb_go_function())
+                .prop_map(|(f1, f2)| { format!("package main\n\n{}\n{}", f1, f2) }),
             // Package with const declaration
             (arb_go_identifier(), arb_go_int()).prop_map(|(name, val)| {
                 format!("package main\n\nconst {} = {}\n\nfunc main() {{}}\n", name, val)
@@ -477,7 +475,7 @@ mod property_tests {
         #[test]
         fn prop_go_formatting_idempotence(code in arb_valid_go_code()) {
             let handler = GoHandler::new();
-            
+
             // Skip if gofmt is not installed
             if handler.gofmt_path.is_none() {
                 // Can't test formatting without gofmt
@@ -552,7 +550,7 @@ mod property_tests {
         #[test]
         fn prop_go_syntax_validation_invalid(code in arb_invalid_go_code()) {
             let handler = GoHandler::new();
-            
+
             // Skip if gofmt is not installed
             if handler.gofmt_path.is_none() {
                 // Can't test syntax validation without gofmt
@@ -564,7 +562,7 @@ mod property_tests {
             // Invalid Go code should produce at least one syntax error
             // We check this by trying to format - gofmt will fail on syntax errors
             let result = handler.format_with_gofmt(path, &code);
-            
+
             // Either formatting fails (syntax error) or validation catches it
             if result.is_ok() {
                 // If formatting succeeded, check validation
@@ -572,7 +570,7 @@ mod property_tests {
                 // Note: Some "invalid" code might actually be valid Go
                 // so we don't strictly assert here
             }
-            
+
             // The test passes if we get here - we're just verifying the handler
             // doesn't crash on invalid input
         }

@@ -9,7 +9,7 @@
 /// - Memory-mapped I/O for large blobs (>1MB)
 /// - Parallel compression for files >100KB
 /// - SHA-256 integrity verification
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 use memmap2::Mmap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::fs;
 
-use crate::platform_io::{PlatformIO, create_platform_io};
+use crate::platform_io::{create_platform_io, PlatformIO};
 
 /// Threshold for using memory-mapped I/O (1MB)
 const MMAP_THRESHOLD: u64 = 1024 * 1024;

@@ -1,5 +1,5 @@
-use crate::core::engine::StyleEngine;
 use crate::core::engine::build_block;
+use crate::core::engine::StyleEngine;
 
 #[derive(Default)]
 pub struct PendingAnimation {

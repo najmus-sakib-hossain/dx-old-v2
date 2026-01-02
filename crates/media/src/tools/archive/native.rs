@@ -71,8 +71,8 @@ pub fn create_zip_native(
     compression_level: Option<i64>,
 ) -> std::io::Result<ToolOutput> {
     use walkdir::WalkDir;
-    use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
 
     let output = output.as_ref();
     let file = std::fs::File::create(output)?;
@@ -206,8 +206,8 @@ pub fn create_tar_gz_native(
     output: impl AsRef<Path>,
     compression_level: Option<u32>,
 ) -> std::io::Result<ToolOutput> {
-    use flate2::Compression;
     use flate2::write::GzEncoder;
+    use flate2::Compression;
     use tar::Builder;
 
     let output = output.as_ref();

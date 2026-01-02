@@ -1,6 +1,6 @@
 use crate::{
     cache, datasource, generator,
-    parser::{IncrementalParser, extract_classes_fast, rewrite_duplicate_classes},
+    parser::{extract_classes_fast, rewrite_duplicate_classes, IncrementalParser},
     telemetry::format_duration,
 };
 mod animation;

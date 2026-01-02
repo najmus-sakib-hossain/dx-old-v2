@@ -5,7 +5,7 @@
 /// 2. LSP detection and fallback to file watching
 use anyhow::Result;
 use colored::*;
-use dx_forge::context::{ComponentStateManager, TrafficBranch, apply_update};
+use dx_forge::context::{apply_update, ComponentStateManager, TrafficBranch};
 use std::path::PathBuf;
 
 #[tokio::main]

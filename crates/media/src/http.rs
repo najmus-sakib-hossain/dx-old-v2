@@ -2,13 +2,13 @@
 //!
 //! Provides a shared HTTP client for all provider implementations.
 
-use crate::USER_AGENT;
 use crate::error::{DxError, Result};
 use crate::types::{MediaType, RateLimitConfig};
+use crate::USER_AGENT;
 use reqwest::{Client, Response, StatusCode};
 use std::net::IpAddr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
 use tracing::{debug, warn};
@@ -43,7 +43,7 @@ impl HttpClient {
         max_retries: u32,
         timeout: Duration,
     ) -> Result<Self> {
-        use reqwest::header::{ACCEPT_LANGUAGE, HeaderMap, HeaderValue};
+        use reqwest::header::{HeaderMap, HeaderValue, ACCEPT_LANGUAGE};
 
         let mut headers = HeaderMap::new();
         // NOTE: Don't set Accept header globally - let each request specify it
@@ -455,7 +455,8 @@ pub fn verify_content_type(content_type: &str, expected: MediaType) -> Result<()
 
     let valid = match expected {
         MediaType::Image => {
-            main_type.starts_with("image/") || main_type == "application/octet-stream" // Some servers don't set proper type
+            main_type.starts_with("image/") || main_type == "application/octet-stream"
+            // Some servers don't set proper type
         }
         MediaType::Video => {
             main_type.starts_with("video/") || main_type == "application/octet-stream"

@@ -184,10 +184,7 @@ impl SecurityReport {
 
         let version = bytes[4];
         if version != DXS_VERSION {
-            return Err(SecurityError::InvalidFormat(format!(
-                "Unsupported version: {}",
-                version
-            )));
+            return Err(SecurityError::InvalidFormat(format!("Unsupported version: {}", version)));
         }
 
         let score = bytes[5];
@@ -226,9 +223,8 @@ impl SecurityReport {
     }
 }
 
-
 /// Report exporter for .dxs files
-/// 
+///
 /// Handles export and import of signed security reports.
 /// _Requirements: 8.1, 10.2_
 pub struct ReportExporter;
@@ -386,9 +382,7 @@ impl MarkdownReportGenerator {
         let score_indicator = Self::score_indicator(score);
         let score_text = format!("Security Score: {} {}", score, score_indicator);
         doc.nodes
-            .push(DxmNode::Paragraph(vec![InlineNode::Bold(vec![
-                InlineNode::Text(score_text),
-            ])]));
+            .push(DxmNode::Paragraph(vec![InlineNode::Bold(vec![InlineNode::Text(score_text)])]));
 
         // Score interpretation
         let interpretation = Self::score_interpretation(score);
@@ -406,17 +400,13 @@ impl MarkdownReportGenerator {
 
         // Timestamp
         let timestamp = Self::format_timestamp(report.header.timestamp);
-        doc.nodes.push(DxmNode::Paragraph(vec![InlineNode::Text(format!(
-            "Generated: {}",
-            timestamp
-        ))]));
+        doc.nodes
+            .push(DxmNode::Paragraph(vec![InlineNode::Text(format!("Generated: {}", timestamp))]));
 
         // Git hash
         let git_hash = Self::format_git_hash(&report.header.git_hash);
-        doc.nodes.push(DxmNode::Paragraph(vec![InlineNode::Text(format!(
-            "Git Commit: {}",
-            git_hash
-        ))]));
+        doc.nodes
+            .push(DxmNode::Paragraph(vec![InlineNode::Text(format!("Git Commit: {}", git_hash))]));
 
         // Findings section
         if !report.findings.is_empty() {
@@ -511,10 +501,7 @@ impl MarkdownReportGenerator {
         if hash.iter().all(|&b| b == 0) {
             "N/A".to_string()
         } else {
-            hash.iter()
-                .take(7)
-                .map(|b| format!("{:02x}", b))
-                .collect::<String>()
+            hash.iter().take(7).map(|b| format!("{:02x}", b)).collect::<String>()
         }
     }
 
@@ -636,16 +623,22 @@ impl MarkdownReportGenerator {
             suggestions.push(
                 "Add secret patterns to .gitignore and use environment variables".to_string(),
             );
-            suggestions.push("Consider using a secrets manager for sensitive credentials".to_string());
+            suggestions
+                .push("Consider using a secrets manager for sensitive credentials".to_string());
         }
 
         if has_vulnerabilities {
-            suggestions.push("Update vulnerable dependencies to their latest secure versions".to_string());
-            suggestions.push("Review CVE details for each vulnerability to understand the risk".to_string());
+            suggestions
+                .push("Update vulnerable dependencies to their latest secure versions".to_string());
+            suggestions.push(
+                "Review CVE details for each vulnerability to understand the risk".to_string(),
+            );
         }
 
         if suggestions.is_empty() {
-            suggestions.push("Continue regular security scanning to maintain security posture".to_string());
+            suggestions.push(
+                "Continue regular security scanning to maintain security posture".to_string(),
+            );
         }
 
         suggestions
@@ -882,25 +875,16 @@ mod tests {
     #[test]
     fn test_score_indicators() {
         // Test various score ranges
-        assert_eq!(
-            MarkdownReportGenerator::score_indicator(100),
-            "🟢 Excellent"
-        );
+        assert_eq!(MarkdownReportGenerator::score_indicator(100), "🟢 Excellent");
         assert_eq!(MarkdownReportGenerator::score_indicator(85), "🟢 Good");
         assert_eq!(MarkdownReportGenerator::score_indicator(75), "🟡 Fair");
-        assert_eq!(
-            MarkdownReportGenerator::score_indicator(60),
-            "🟠 Needs Improvement"
-        );
+        assert_eq!(MarkdownReportGenerator::score_indicator(60), "🟠 Needs Improvement");
         assert_eq!(MarkdownReportGenerator::score_indicator(30), "🔴 Critical");
     }
 
     #[test]
     fn test_severity_labels() {
-        assert_eq!(
-            MarkdownReportGenerator::severity_label(4),
-            "🔴 Critical"
-        );
+        assert_eq!(MarkdownReportGenerator::severity_label(4), "🔴 Critical");
         assert_eq!(MarkdownReportGenerator::severity_label(3), "🟠 High");
         assert_eq!(MarkdownReportGenerator::severity_label(2), "🟡 Medium");
         assert_eq!(MarkdownReportGenerator::severity_label(1), "🟢 Low");

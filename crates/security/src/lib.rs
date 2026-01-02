@@ -30,8 +30,8 @@ pub mod pool;
 pub mod report;
 pub mod rules;
 pub mod scanner;
-pub mod signer;
 pub mod score;
+pub mod signer;
 pub mod stream;
 
 pub use error::{Result, SecurityError};

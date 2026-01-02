@@ -1,7 +1,7 @@
 //! Template composition engine
 
 use super::TemplateRegistry;
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Composes multiple templates into a unified rule set
 #[derive(Debug)]

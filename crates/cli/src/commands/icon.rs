@@ -248,17 +248,24 @@ async fn search_icons(
     let mut reader = dx_icon::icons();
 
     // Collect results first to avoid borrow issues
-    let results: Vec<(String, String, Option<u32>, Option<u32>, String)> = if let Some(prefix) = prefix {
+    let results: Vec<(String, String, Option<u32>, Option<u32>, String)> = if let Some(prefix) =
+        prefix
+    {
         // Search within specific set
         reader
             .search_in_set(prefix, query)
             .into_iter()
             .take(limit)
-            .map(|icon| (prefix.to_string(), icon.id.clone(), icon.width, icon.height, icon.body.clone()))
+            .map(|icon| {
+                (prefix.to_string(), icon.id.clone(), icon.width, icon.height, icon.body.clone())
+            })
             .collect()
     } else {
         // Search across all sets
-        reader.search(query).into_iter().take(limit)
+        reader
+            .search(query)
+            .into_iter()
+            .take(limit)
             .map(|(p, icon)| (p, icon.id.clone(), icon.width, icon.height, icon.body.clone()))
             .collect()
     };
@@ -377,9 +384,9 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
     let mut reader = dx_icon::icons();
 
     // Get icon data first to avoid borrow issues
-    let icon_data = reader.get(prefix, id).map(|icon| {
-        (icon.id.clone(), icon.width, icon.height, icon.body.clone(), icon.to_svg(24))
-    });
+    let icon_data = reader
+        .get(prefix, id)
+        .map(|icon| (icon.id.clone(), icon.width, icon.height, icon.body.clone(), icon.to_svg(24)));
 
     match icon_data {
         Some((icon_id, width, height, body, svg)) => {
@@ -410,11 +417,7 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
                     println!("{} Icon: {}/{}", style("✓").green(), prefix, id);
                     println!();
                     println!("  Set:    {}", set_name);
-                    println!(
-                        "  Size:   {}x{}",
-                        width.unwrap_or(24),
-                        height.unwrap_or(24)
-                    );
+                    println!("  Size:   {}x{}", width.unwrap_or(24), height.unwrap_or(24));
                     println!();
                     println!("  SVG Body:");
                     println!("  {}", body);
@@ -447,7 +450,7 @@ async fn get_icon(prefix: &str, id: &str, format: &OutputFormat) -> Result<()> {
 }
 
 async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
-    use crate::sample_cache::{SampleCache, cache_keys};
+    use crate::sample_cache::{cache_keys, SampleCache};
 
     // Try to get cached samples first
     let cache = SampleCache::new().ok();
@@ -464,11 +467,13 @@ async fn get_samples(count: usize, format: &OutputFormat) -> Result<()> {
     }
 
     let mut reader = dx_icon::icons();
-    
+
     // Collect set info first to avoid borrow issues
-    let sets: Vec<_> = reader.list_sets().iter().map(|e| {
-        (e.prefix.clone(), e.name.clone(), e.total)
-    }).collect();
+    let sets: Vec<_> = reader
+        .list_sets()
+        .iter()
+        .map(|e| (e.prefix.clone(), e.name.clone(), e.total))
+        .collect();
 
     // Get samples from top 20 sets (by icon count)
     let mut sorted_sets = sets.clone();

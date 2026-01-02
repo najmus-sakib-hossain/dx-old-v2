@@ -3,9 +3,9 @@
 //! Memory pool for templates using SharedArrayBuffer-style linear memory.
 //! Enables zero-copy template access and parallel generation.
 
-use crate::MAX_POOL_SIZE;
 use crate::error::{GeneratorError, Result};
 use crate::template::{Template, TemplateHandle};
+use crate::MAX_POOL_SIZE;
 use parking_lot::RwLock;
 use std::sync::Arc;
 

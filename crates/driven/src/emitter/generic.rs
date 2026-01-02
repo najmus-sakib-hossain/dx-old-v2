@@ -1,7 +1,7 @@
 //! Generic markdown emitter
 
-use super::{RuleEmitter, ensure_parent_dir, format_bullet_list, format_heading};
-use crate::{Editor, Result, parser::UnifiedRule};
+use super::{ensure_parent_dir, format_bullet_list, format_heading, RuleEmitter};
+use crate::{parser::UnifiedRule, Editor, Result};
 use std::path::Path;
 
 /// Generic markdown emitter for unsupported editors

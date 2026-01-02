@@ -3,7 +3,7 @@
 //! Provides automatic updates for green traffic changes, version conflict detection,
 //! update notifications, and rollback capability.
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

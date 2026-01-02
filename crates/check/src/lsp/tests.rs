@@ -18,11 +18,11 @@ use std::path::PathBuf;
 fn test_line_index_single_line() {
     let source = "const x = 1;";
     let index = LineIndex::new(source);
-    
+
     let lc = index.line_col(0);
     assert_eq!(lc.line, 1);
     assert_eq!(lc.col, 1);
-    
+
     let lc = index.line_col(6);
     assert_eq!(lc.line, 1);
     assert_eq!(lc.col, 7);
@@ -32,17 +32,17 @@ fn test_line_index_single_line() {
 fn test_line_index_multiple_lines() {
     let source = "line1\nline2\nline3";
     let index = LineIndex::new(source);
-    
+
     // First line
     let lc = index.line_col(0);
     assert_eq!(lc.line, 1);
     assert_eq!(lc.col, 1);
-    
+
     // Second line start
     let lc = index.line_col(6);
     assert_eq!(lc.line, 2);
     assert_eq!(lc.col, 1);
-    
+
     // Third line start
     let lc = index.line_col(12);
     assert_eq!(lc.line, 3);
@@ -53,7 +53,7 @@ fn test_line_index_multiple_lines() {
 fn test_line_index_empty_source() {
     let source = "";
     let index = LineIndex::new(source);
-    
+
     let lc = index.line_col(0);
     assert_eq!(lc.line, 1);
     assert_eq!(lc.col, 1);
@@ -64,7 +64,7 @@ fn test_line_index_with_crlf() {
     // Note: LineIndex only handles \n, not \r\n
     let source = "line1\nline2";
     let index = LineIndex::new(source);
-    
+
     let lc = index.line_col(6);
     assert_eq!(lc.line, 2);
     assert_eq!(lc.col, 1);
@@ -78,10 +78,10 @@ fn test_line_index_with_crlf() {
 fn test_span_to_line_col() {
     let source = "const x = 1;\nconst y = 2;";
     let index = LineIndex::new(source);
-    
+
     let span = Span::new(0, 12);
     let (start, end) = span.to_line_col(&index);
-    
+
     assert_eq!(start.line, 1);
     assert_eq!(start.col, 1);
     assert_eq!(end.line, 1);
@@ -92,11 +92,11 @@ fn test_span_to_line_col() {
 fn test_span_to_line_col_multiline() {
     let source = "const x = 1;\nconst y = 2;";
     let index = LineIndex::new(source);
-    
+
     // Span covering both lines
     let span = Span::new(0, 25);
     let (start, end) = span.to_line_col(&index);
-    
+
     assert_eq!(start.line, 1);
     assert_eq!(end.line, 2);
 }
@@ -122,7 +122,7 @@ fn test_diagnostic_has_required_fields() {
         "no-console",
         "Unexpected console statement",
     );
-    
+
     assert!(!diag.file.as_os_str().is_empty());
     assert!(!diag.rule_id.is_empty());
     assert!(!diag.message.is_empty());
@@ -138,7 +138,7 @@ fn test_diagnostic_with_fix_for_code_action() {
         "Unexpected debugger statement",
     )
     .with_fix(crate::diagnostics::Fix::delete("Remove debugger", Span::new(0, 10)));
-    
+
     assert!(diag.is_fixable());
     let fix = diag.fix.as_ref().unwrap();
     assert!(!fix.description.is_empty());
@@ -154,10 +154,10 @@ fn test_checker_returns_diagnostics_for_debugger() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "debugger;";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "no-debugger"));
 }
@@ -167,10 +167,10 @@ fn test_checker_returns_diagnostics_for_console() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "console.log('test');";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "no-console"));
 }
@@ -180,10 +180,10 @@ fn test_checker_returns_parse_errors() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const x = {";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "parse-error"));
 }
@@ -193,10 +193,10 @@ fn test_checker_handles_typescript() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const x: number = 1;";
     let path = std::path::Path::new("test.ts");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
     // Valid TypeScript should not have parse errors
     assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
@@ -207,10 +207,10 @@ fn test_checker_handles_jsx() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const el = <div>Hello</div>;";
     let path = std::path::Path::new("test.jsx");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
     assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
 }
@@ -220,7 +220,7 @@ fn test_checker_handles_tsx() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const el: JSX.Element = <div>Hello</div>;";
     let path = std::path::Path::new("test.tsx");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
 }
@@ -234,7 +234,7 @@ fn test_document_open_triggers_diagnostics() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "debugger;";
     let path = std::path::Path::new("test.js");
-    
+
     // Simulate didOpen
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
@@ -245,14 +245,14 @@ fn test_document_open_triggers_diagnostics() {
 fn test_document_change_updates_diagnostics() {
     let checker = Checker::new(CheckerConfig::default());
     let path = std::path::Path::new("test.js");
-    
+
     // Initial content with issue
     let source1 = "debugger;";
     let result1 = checker.check_source(path, source1);
     assert!(result1.is_ok());
     let diags1 = result1.unwrap();
     assert!(diags1.iter().any(|d| d.rule_id == "no-debugger"));
-    
+
     // Updated content without issue
     let source2 = "const x = 1;";
     let result2 = checker.check_source(path, source2);
@@ -268,11 +268,11 @@ fn test_document_close_clears_state() {
     // and clears its diagnostics
     let checker = Checker::new(CheckerConfig::default());
     let path = std::path::Path::new("test.js");
-    
+
     let source = "debugger;";
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     // After close, diagnostics should be cleared (empty vec)
     let empty_diagnostics: Vec<Diagnostic> = Vec::new();
     assert!(empty_diagnostics.is_empty());
@@ -287,7 +287,7 @@ fn test_checker_handles_empty_source() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
 }
@@ -297,7 +297,7 @@ fn test_checker_handles_whitespace_only() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "   \n\n   \t\t\n";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
 }
@@ -307,7 +307,7 @@ fn test_checker_handles_comments_only() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "// This is a comment\n/* Block comment */";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
@@ -319,7 +319,7 @@ fn test_checker_handles_unicode() {
     let checker = Checker::new(CheckerConfig::default());
     let source = r#"const greeting = "Hello, 世界! 🌍";"#;
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
@@ -329,13 +329,13 @@ fn test_checker_handles_unicode() {
 #[test]
 fn test_checker_handles_large_file() {
     let checker = Checker::new(CheckerConfig::default());
-    
+
     // Generate a large file
     let mut source = String::new();
     for i in 0..1000 {
         source.push_str(&format!("const var{} = {};\n", i, i));
     }
-    
+
     let path = std::path::Path::new("test.js");
     let result = checker.check_source(path, &source);
     assert!(result.is_ok());
@@ -354,13 +354,13 @@ fn test_fixable_diagnostic_has_edit_info() {
         "Unexpected debugger statement",
     )
     .with_fix(crate::diagnostics::Fix::delete("Remove debugger", Span::new(0, 10)));
-    
+
     let fix = diag.fix.as_ref().unwrap();
-    
+
     // Verify fix has all info needed for LSP TextEdit
     assert!(!fix.description.is_empty());
     assert!(!fix.edits.is_empty());
-    
+
     for edit in &fix.edits {
         // Each edit should have valid span
         assert!(edit.span.start <= edit.span.end);
@@ -373,17 +373,15 @@ fn test_multiple_fixes_can_be_collected() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "debugger;\nconsole.log('test');";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     let diagnostics = result.unwrap();
-    
+
     // Collect all fixable diagnostics
-    let fixable: Vec<_> = diagnostics.iter()
-        .filter(|d| d.is_fixable())
-        .collect();
-    
+    let fixable: Vec<_> = diagnostics.iter().filter(|d| d.is_fixable()).collect();
+
     // At least debugger should be fixable
     // (console may or may not have a fix depending on implementation)
     assert!(!fixable.is_empty() || diagnostics.iter().any(|d| d.rule_id == "no-debugger"));
@@ -402,7 +400,7 @@ fn test_diagnostic_has_info_for_hover() {
         "Unexpected debugger statement",
     )
     .with_suggestion("Remove the debugger statement before committing");
-    
+
     // Verify diagnostic has info needed for hover
     assert!(!diag.rule_id.is_empty());
     assert!(!diag.message.is_empty());
@@ -413,16 +411,16 @@ fn test_diagnostic_has_info_for_hover() {
 fn test_diagnostic_span_for_hover_range() {
     let source = "debugger;";
     let index = LineIndex::new(source);
-    
+
     let diag = Diagnostic::warn(
         PathBuf::from("test.js"),
         Span::new(0, 9),
         "no-debugger",
         "Unexpected debugger statement",
     );
-    
+
     let (start, end) = diag.span.to_line_col(&index);
-    
+
     // Verify we can compute hover range
     assert!(start.line >= 1);
     assert!(start.col >= 1);
@@ -441,13 +439,13 @@ fn test_config_affects_diagnostics() {
     // Default config should enable no-debugger
     let default_config = CheckerConfig::default();
     let checker = Checker::new(default_config);
-    
+
     let source = "debugger;";
     let path = std::path::Path::new("test.js");
-    
+
     let result = checker.check_source(path, source);
     assert!(result.is_ok());
-    
+
     // Should detect debugger with default config
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "no-debugger"));
@@ -458,20 +456,20 @@ fn test_checker_can_be_recreated_with_new_config() {
     // Simulate config reload by creating new checker
     let config1 = CheckerConfig::default();
     let checker1 = Checker::new(config1);
-    
+
     let source = "debugger;";
     let path = std::path::Path::new("test.js");
-    
+
     let result1 = checker1.check_source(path, source);
     assert!(result1.is_ok());
-    
+
     // Create new checker (simulating config reload)
     let config2 = CheckerConfig::default();
     let checker2 = Checker::new(config2);
-    
+
     let result2 = checker2.check_source(path, source);
     assert!(result2.is_ok());
-    
+
     // Both should produce diagnostics
     assert!(!result1.unwrap().is_empty());
     assert!(!result2.unwrap().is_empty());

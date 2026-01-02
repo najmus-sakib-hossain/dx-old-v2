@@ -1,6 +1,6 @@
 //! Conversion benchmarks
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 fn benchmark_conversion(c: &mut Criterion) {
     c.bench_function("markdown_to_binary", |b| {

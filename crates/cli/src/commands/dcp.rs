@@ -355,15 +355,15 @@ async fn run_serve(
 // ============================================================================
 
 async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -> Result<()> {
-    use dcp::{McpSchema, convert_mcp_to_dcp};
+    use dcp::{convert_mcp_to_dcp, McpSchema};
 
     let content = std::fs::read_to_string(input).context("Failed to read input file")?;
 
     let mcp_schema: McpSchema =
         serde_json::from_str(&content).context("Failed to parse MCP schema")?;
 
-    let dcp_schema = convert_mcp_to_dcp(&mcp_schema)
-        .map_err(|e| anyhow::anyhow!("Conversion failed: {}", e))?;
+    let dcp_schema =
+        convert_mcp_to_dcp(&mcp_schema).map_err(|e| anyhow::anyhow!("Conversion failed: {}", e))?;
 
     let tools_count = 1; // Single tool converted
     let resources_count = 0; // No resources in current schema
@@ -819,7 +819,7 @@ async fn run_tools_sign(
     key: Option<PathBuf>,
     format: &OutputFormat,
 ) -> Result<()> {
-    use driven::security::{Ed25519Signer, KeyPair, SecretKey, PublicKey};
+    use driven::security::{Ed25519Signer, KeyPair, PublicKey, SecretKey};
 
     let content = std::fs::read_to_string(schema).context("Failed to read schema file")?;
 

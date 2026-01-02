@@ -7,10 +7,10 @@
 //! **Validates: Requirements 9.1, 9.4**
 
 use crate::cache::{AstCache, CacheStats};
-use crate::config::{CheckerConfig, RuleSeverity, QuoteStyle, Semicolons, TrailingComma};
+use crate::config::{CheckerConfig, QuoteStyle, RuleSeverity, Semicolons, TrailingComma};
 use crate::diagnostics::{
-    Diagnostic, DiagnosticBuilder, DiagnosticBuilderError, DiagnosticSeverity, Edit, Fix,
-    LineCol, LineIndex, RelatedInfo, Span,
+    Diagnostic, DiagnosticBuilder, DiagnosticBuilderError, DiagnosticSeverity, Edit, Fix, LineCol,
+    LineIndex, RelatedInfo, Span,
 };
 use crate::engine::{CheckResult, Checker};
 use crate::fix::FixEngine;
@@ -61,7 +61,7 @@ fn test_span_zero_length() {
 fn test_line_index_single_line() {
     let source = "hello world";
     let index = LineIndex::new(source);
-    
+
     assert_eq!(index.line_col(0), LineCol { line: 1, col: 1 });
     assert_eq!(index.line_col(5), LineCol { line: 1, col: 6 });
 }
@@ -70,7 +70,7 @@ fn test_line_index_single_line() {
 fn test_line_index_multiple_lines() {
     let source = "line1\nline2\nline3";
     let index = LineIndex::new(source);
-    
+
     assert_eq!(index.line_col(0), LineCol { line: 1, col: 1 });
     assert_eq!(index.line_col(6), LineCol { line: 2, col: 1 });
     assert_eq!(index.line_col(12), LineCol { line: 3, col: 1 });
@@ -80,7 +80,7 @@ fn test_line_index_multiple_lines() {
 fn test_line_index_empty_source() {
     let source = "";
     let index = LineIndex::new(source);
-    
+
     assert_eq!(index.line_col(0), LineCol { line: 1, col: 1 });
 }
 
@@ -88,7 +88,7 @@ fn test_line_index_empty_source() {
 fn test_line_index_trailing_newline() {
     let source = "line1\n";
     let index = LineIndex::new(source);
-    
+
     assert_eq!(index.line_col(0), LineCol { line: 1, col: 1 });
     assert_eq!(index.line_col(6), LineCol { line: 2, col: 1 });
 }
@@ -132,7 +132,7 @@ fn test_diagnostic_error_creation() {
         "test-rule",
         "Test error message",
     );
-    
+
     assert_eq!(diag.severity, DiagnosticSeverity::Error);
     assert_eq!(diag.rule_id, "test-rule");
     assert_eq!(diag.message, "Test error message");
@@ -146,34 +146,26 @@ fn test_diagnostic_warn_creation() {
         "test-rule",
         "Test warning message",
     );
-    
+
     assert_eq!(diag.severity, DiagnosticSeverity::Warning);
 }
 
 #[test]
 fn test_diagnostic_with_suggestion() {
-    let diag = Diagnostic::error(
-        PathBuf::from("test.js"),
-        Span::new(0, 10),
-        "test-rule",
-        "Test message",
-    )
-    .with_suggestion("Try this instead");
-    
+    let diag =
+        Diagnostic::error(PathBuf::from("test.js"), Span::new(0, 10), "test-rule", "Test message")
+            .with_suggestion("Try this instead");
+
     assert_eq!(diag.suggestion, Some("Try this instead".to_string()));
 }
 
 #[test]
 fn test_diagnostic_with_fix() {
     let fix = Fix::replace("Fix description", Span::new(0, 5), "fixed");
-    let diag = Diagnostic::error(
-        PathBuf::from("test.js"),
-        Span::new(0, 10),
-        "test-rule",
-        "Test message",
-    )
-    .with_fix(fix);
-    
+    let diag =
+        Diagnostic::error(PathBuf::from("test.js"), Span::new(0, 10), "test-rule", "Test message")
+            .with_fix(fix);
+
     assert!(diag.is_fixable());
 }
 
@@ -184,28 +176,20 @@ fn test_diagnostic_with_related() {
         span: Span::new(20, 30),
         message: "Related location".to_string(),
     };
-    
-    let diag = Diagnostic::error(
-        PathBuf::from("test.js"),
-        Span::new(0, 10),
-        "test-rule",
-        "Test message",
-    )
-    .with_related(related);
-    
+
+    let diag =
+        Diagnostic::error(PathBuf::from("test.js"), Span::new(0, 10), "test-rule", "Test message")
+            .with_related(related);
+
     assert_eq!(diag.related.len(), 1);
 }
 
 #[test]
 fn test_diagnostic_is_valid() {
-    let valid = Diagnostic::error(
-        PathBuf::from("test.js"),
-        Span::new(0, 10),
-        "test-rule",
-        "Test message",
-    );
+    let valid =
+        Diagnostic::error(PathBuf::from("test.js"), Span::new(0, 10), "test-rule", "Test message");
     assert!(valid.is_valid());
-    
+
     let invalid = Diagnostic {
         file: PathBuf::new(),
         span: Span::new(0, 0),
@@ -227,10 +211,10 @@ fn test_diagnostic_format() {
         "no-console",
         "Unexpected console statement",
     );
-    
+
     let source = "console.log('test');";
     let formatted = diag.format(source);
-    
+
     assert!(formatted.contains("no-console"));
     assert!(formatted.contains("Unexpected console statement"));
     assert!(formatted.contains("test.js"));
@@ -248,7 +232,7 @@ fn test_diagnostic_builder_complete() {
         .rule_id("test-rule")
         .message("Test message")
         .build();
-    
+
     assert!(result.is_ok());
     let diag = result.unwrap();
     assert_eq!(diag.severity, DiagnosticSeverity::Error);
@@ -257,23 +241,39 @@ fn test_diagnostic_builder_complete() {
 #[test]
 fn test_diagnostic_builder_all_severities() {
     let error = DiagnosticBuilder::error()
-        .file("t.js").span_range(0, 1).rule_id("r").message("m")
-        .build().unwrap();
+        .file("t.js")
+        .span_range(0, 1)
+        .rule_id("r")
+        .message("m")
+        .build()
+        .unwrap();
     assert_eq!(error.severity, DiagnosticSeverity::Error);
-    
+
     let warning = DiagnosticBuilder::warning()
-        .file("t.js").span_range(0, 1).rule_id("r").message("m")
-        .build().unwrap();
+        .file("t.js")
+        .span_range(0, 1)
+        .rule_id("r")
+        .message("m")
+        .build()
+        .unwrap();
     assert_eq!(warning.severity, DiagnosticSeverity::Warning);
-    
+
     let info = DiagnosticBuilder::info()
-        .file("t.js").span_range(0, 1).rule_id("r").message("m")
-        .build().unwrap();
+        .file("t.js")
+        .span_range(0, 1)
+        .rule_id("r")
+        .message("m")
+        .build()
+        .unwrap();
     assert_eq!(info.severity, DiagnosticSeverity::Info);
-    
+
     let hint = DiagnosticBuilder::hint()
-        .file("t.js").span_range(0, 1).rule_id("r").message("m")
-        .build().unwrap();
+        .file("t.js")
+        .span_range(0, 1)
+        .rule_id("r")
+        .message("m")
+        .build()
+        .unwrap();
     assert_eq!(hint.severity, DiagnosticSeverity::Hint);
 }
 
@@ -284,7 +284,7 @@ fn test_diagnostic_builder_missing_file() {
         .rule_id("test")
         .message("test")
         .build();
-    
+
     assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("file"))));
 }
 
@@ -295,7 +295,7 @@ fn test_diagnostic_builder_missing_span() {
         .rule_id("test")
         .message("test")
         .build();
-    
+
     assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("span"))));
 }
 
@@ -306,7 +306,7 @@ fn test_diagnostic_builder_missing_rule_id() {
         .span_range(0, 10)
         .message("test")
         .build();
-    
+
     assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("rule_id"))));
 }
 
@@ -317,7 +317,7 @@ fn test_diagnostic_builder_missing_message() {
         .span_range(0, 10)
         .rule_id("test")
         .build();
-    
+
     assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("message"))));
 }
 
@@ -331,7 +331,7 @@ fn test_diagnostic_builder_with_fix_replace() {
         .fix_replace("Replace text", Span::new(0, 5), "new")
         .build()
         .unwrap();
-    
+
     assert!(diag.is_fixable());
     let fix = diag.fix.unwrap();
     assert_eq!(fix.edits.len(), 1);
@@ -348,7 +348,7 @@ fn test_diagnostic_builder_with_fix_delete() {
         .fix_delete("Delete text", Span::new(0, 5))
         .build()
         .unwrap();
-    
+
     assert!(diag.is_fixable());
     let fix = diag.fix.unwrap();
     assert_eq!(fix.edits[0].new_text, "");
@@ -364,7 +364,7 @@ fn test_diagnostic_builder_with_fix_insert() {
         .fix_insert("Insert text", 5, "inserted")
         .build()
         .unwrap();
-    
+
     assert!(diag.is_fixable());
     let fix = diag.fix.unwrap();
     assert_eq!(fix.edits[0].span.start, 5);
@@ -406,10 +406,10 @@ fn test_fix_insert() {
 fn test_fix_engine_apply_single_fix() {
     let engine = FixEngine::new();
     let source = b"if (x == y) {}";
-    
+
     let fix = Fix::replace("Use ===", Span::new(6, 8), "===");
     let result = engine.apply_fix(source, &fix);
-    
+
     assert_eq!(result, b"if (x === y) {}");
 }
 
@@ -417,10 +417,10 @@ fn test_fix_engine_apply_single_fix() {
 fn test_fix_engine_apply_deletion() {
     let engine = FixEngine::new();
     let source = b"debugger; const x = 1;";
-    
+
     let fix = Fix::delete("Remove debugger", Span::new(0, 10));
     let result = engine.apply_fix(source, &fix);
-    
+
     assert_eq!(result, b"const x = 1;");
 }
 
@@ -428,10 +428,10 @@ fn test_fix_engine_apply_deletion() {
 fn test_fix_engine_apply_insertion() {
     let engine = FixEngine::new();
     let source = b"const x = 1";
-    
+
     let fix = Fix::insert("Add semicolon", 11, ";");
     let result = engine.apply_fix(source, &fix);
-    
+
     assert_eq!(result, b"const x = 1;");
 }
 
@@ -439,13 +439,13 @@ fn test_fix_engine_apply_insertion() {
 fn test_fix_engine_empty_fix() {
     let engine = FixEngine::new();
     let source = b"const x = 1;";
-    
+
     let fix = Fix {
         description: "Empty fix".to_string(),
         edits: Vec::new(),
     };
     let result = engine.apply_fix(source, &fix);
-    
+
     assert_eq!(result, source);
 }
 
@@ -464,13 +464,13 @@ fn test_cache_creation() {
 fn test_cache_store_and_retrieve() {
     let dir = tempdir().unwrap();
     let cache = AstCache::new(dir.path().to_path_buf(), 1024 * 1024).unwrap();
-    
+
     let data = b"test data";
     let hash = *blake3::hash(data).as_bytes();
-    
+
     cache.store(&hash, data).unwrap();
     let retrieved = cache.get(&hash);
-    
+
     assert!(retrieved.is_some());
     assert_eq!(retrieved.unwrap(), data);
 }
@@ -479,10 +479,10 @@ fn test_cache_store_and_retrieve() {
 fn test_cache_miss() {
     let dir = tempdir().unwrap();
     let cache = AstCache::new(dir.path().to_path_buf(), 1024 * 1024).unwrap();
-    
+
     let hash = [0u8; 32];
     let result = cache.get(&hash);
-    
+
     assert!(result.is_none());
 }
 
@@ -490,7 +490,7 @@ fn test_cache_miss() {
 fn test_cache_stats() {
     let dir = tempdir().unwrap();
     let cache = AstCache::new(dir.path().to_path_buf(), 1024 * 1024).unwrap();
-    
+
     let stats = cache.stats();
     assert_eq!(stats.entry_count, 0);
     assert_eq!(stats.total_size, 0);
@@ -504,7 +504,7 @@ fn test_cache_stats_utilization() {
         total_size: 500,
         max_size: 1000,
     };
-    
+
     assert_eq!(stats.utilization(), 50.0);
 }
 
@@ -515,7 +515,7 @@ fn test_cache_stats_utilization_zero_max() {
         total_size: 0,
         max_size: 0,
     };
-    
+
     assert_eq!(stats.utilization(), 0.0);
 }
 
@@ -523,13 +523,13 @@ fn test_cache_stats_utilization_zero_max() {
 fn test_cache_clear() {
     let dir = tempdir().unwrap();
     let cache = AstCache::new(dir.path().to_path_buf(), 1024 * 1024).unwrap();
-    
+
     let data = b"test data";
     let hash = *blake3::hash(data).as_bytes();
     cache.store(&hash, data).unwrap();
-    
+
     cache.clear().unwrap();
-    
+
     let stats = cache.stats();
     assert_eq!(stats.entry_count, 0);
 }
@@ -585,7 +585,7 @@ fn test_checker_creation() {
 fn test_checker_check_valid_source() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.js"), "const x = 1;");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     // Valid code should not have parse errors
@@ -596,7 +596,7 @@ fn test_checker_check_valid_source() {
 fn test_checker_check_invalid_source() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.js"), "const x = {");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     // Invalid code should have parse errors
@@ -607,7 +607,7 @@ fn test_checker_check_invalid_source() {
 fn test_checker_detects_debugger() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.js"), "debugger;");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "no-debugger"));
@@ -617,7 +617,7 @@ fn test_checker_detects_debugger() {
 fn test_checker_detects_console() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.js"), "console.log('test');");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     assert!(diagnostics.iter().any(|d| d.rule_id == "no-console"));
@@ -627,7 +627,7 @@ fn test_checker_detects_console() {
 fn test_checker_typescript_support() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.ts"), "const x: number = 1;");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
@@ -637,7 +637,7 @@ fn test_checker_typescript_support() {
 fn test_checker_jsx_support() {
     let checker = Checker::new(CheckerConfig::default());
     let result = checker.check_source(Path::new("test.jsx"), "const el = <div>Hello</div>;");
-    
+
     assert!(result.is_ok());
     let diagnostics = result.unwrap();
     assert!(!diagnostics.iter().any(|d| d.rule_id == "parse-error"));
@@ -648,7 +648,7 @@ fn test_checker_tsx_support() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const el: JSX.Element = <div>Hello</div>;";
     let result = checker.check_source(Path::new("test.tsx"), source);
-    
+
     assert!(result.is_ok());
 }
 
@@ -659,14 +659,17 @@ fn test_checker_tsx_support() {
 #[test]
 fn test_check_result_has_errors() {
     let result = CheckResult {
-        diagnostics: vec![
-            Diagnostic::error(PathBuf::from("test.js"), Span::new(0, 10), "test", "error"),
-        ],
+        diagnostics: vec![Diagnostic::error(
+            PathBuf::from("test.js"),
+            Span::new(0, 10),
+            "test",
+            "error",
+        )],
         files_checked: 1,
         duration: std::time::Duration::from_millis(10),
         files_per_second: 100.0,
     };
-    
+
     assert!(result.has_errors());
     assert!(!result.has_warnings());
 }
@@ -674,14 +677,17 @@ fn test_check_result_has_errors() {
 #[test]
 fn test_check_result_has_warnings() {
     let result = CheckResult {
-        diagnostics: vec![
-            Diagnostic::warn(PathBuf::from("test.js"), Span::new(0, 10), "test", "warning"),
-        ],
+        diagnostics: vec![Diagnostic::warn(
+            PathBuf::from("test.js"),
+            Span::new(0, 10),
+            "test",
+            "warning",
+        )],
         files_checked: 1,
         duration: std::time::Duration::from_millis(10),
         files_per_second: 100.0,
     };
-    
+
     assert!(!result.has_errors());
     assert!(result.has_warnings());
 }
@@ -694,7 +700,7 @@ fn test_check_result_empty() {
         duration: std::time::Duration::from_millis(0),
         files_per_second: 0.0,
     };
-    
+
     assert!(!result.has_errors());
     assert!(!result.has_warnings());
 }
@@ -713,7 +719,7 @@ fn test_scanner_creation() {
 fn test_scanner_has_match_debugger() {
     let scanner = PatternScanner::new();
     let source = b"debugger;";
-    
+
     assert!(scanner.has_any_match(source));
 }
 
@@ -721,7 +727,7 @@ fn test_scanner_has_match_debugger() {
 fn test_scanner_has_match_console() {
     let scanner = PatternScanner::new();
     let source = b"console.log('test');";
-    
+
     assert!(scanner.has_any_match(source));
 }
 
@@ -729,7 +735,7 @@ fn test_scanner_has_match_console() {
 fn test_scanner_no_match_clean_code() {
     let scanner = PatternScanner::new();
     let source = b"const x = 1;";
-    
+
     // Clean code may or may not match depending on scanner patterns
     let _ = scanner.has_any_match(source);
 }
@@ -780,10 +786,10 @@ fn test_rule_context_source_text() {
 #[test]
 fn test_rule_context_report() {
     let mut ctx = RuleContext::new(Path::new("test.js"), "const x = 1;");
-    
+
     ctx.error(Span::new(0, 5), "test-rule", "Test error");
     ctx.warn(Span::new(6, 7), "test-rule", "Test warning");
-    
+
     let diagnostics = ctx.take_diagnostics();
     assert_eq!(diagnostics.len(), 2);
     assert_eq!(diagnostics[0].severity, DiagnosticSeverity::Error);
@@ -798,7 +804,7 @@ fn test_rule_context_report() {
 fn test_project_profile_detect_empty() {
     let dir = tempdir().unwrap();
     let profile = ProjectProfile::detect(dir.path());
-    
+
     // Empty directory should still produce a profile
     let _ = profile;
 }
@@ -808,7 +814,7 @@ fn test_project_profile_detect_with_package_json() {
     let dir = tempdir().unwrap();
     let package_json = r#"{"name": "test", "version": "1.0.0"}"#;
     std::fs::write(dir.path().join("package.json"), package_json).unwrap();
-    
+
     let profile = ProjectProfile::detect(dir.path());
     let _ = profile;
 }
@@ -818,7 +824,7 @@ fn test_project_profile_detect_typescript() {
     let dir = tempdir().unwrap();
     let tsconfig = r#"{"compilerOptions": {"strict": true}}"#;
     std::fs::write(dir.path().join("tsconfig.json"), tsconfig).unwrap();
-    
+
     let profile = ProjectProfile::detect(dir.path());
     // Should detect TypeScript
     let _ = profile;

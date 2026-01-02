@@ -1,7 +1,7 @@
 #[cfg(all(not(feature = "std"), feature = "libm"))]
 #[allow(unused_imports)]
 use crate::core::color::utils::no_std::FloatExt;
-use crate::core::color::{Error, utils::math::matrix_multiply};
+use crate::core::color::{utils::math::matrix_multiply, Error};
 #[cfg(not(feature = "std"))]
 use alloc::{
     format,
@@ -430,7 +430,7 @@ fn lab_invf(ft: f64) -> f64 {
 mod tests {
     use super::Lab;
     use crate::core::color::color::{
-        Argb, Rgb, Xyz, delinearized, linearized, lstar_from_y, y_from_lstar,
+        delinearized, linearized, lstar_from_y, y_from_lstar, Argb, Rgb, Xyz,
     };
     #[cfg(not(feature = "std"))]
     use alloc::vec::Vec;

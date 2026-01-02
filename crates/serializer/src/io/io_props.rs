@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::io::{AsyncFileIO, blocking::BlockingIO, create_async_io};
+    use crate::io::{blocking::BlockingIO, create_async_io, AsyncFileIO};
     use proptest::prelude::*;
     use std::path::Path;
     use tempfile::TempDir;

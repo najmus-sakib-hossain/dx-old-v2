@@ -108,10 +108,7 @@ impl FixEngine {
 
     /// Register a fix template
     pub fn register(&mut self, template: FixTemplate) {
-        self.templates
-            .entry(template.rule_id.clone())
-            .or_default()
-            .push(template);
+        self.templates.entry(template.rule_id.clone()).or_default().push(template);
     }
 
     /// Apply a single fix to source
@@ -312,7 +309,7 @@ mod tests {
     fn test_apply_fix() {
         let engine = FixEngine::new();
         let source = b"if (x == y) {}";
-        
+
         let fix = Fix {
             description: "Use ===".to_string(),
             edits: vec![Edit {
@@ -342,7 +339,7 @@ mod tests {
     fn test_apply_multiple_non_overlapping_fixes() {
         let engine = FixEngine::new();
         let source = b"var x = 1; var y = 2;";
-        
+
         let diagnostics = vec![
             Diagnostic {
                 file: std::path::PathBuf::from("test.js"),
@@ -386,7 +383,7 @@ mod tests {
     fn test_overlapping_fixes_are_filtered() {
         let engine = FixEngine::new();
         let source = b"x == y";
-        
+
         // Two overlapping fixes for the same span
         let diagnostics = vec![
             Diagnostic {
@@ -450,7 +447,10 @@ mod property_tests {
     }
 
     // Generator for non-overlapping spans
-    fn arb_non_overlapping_spans(source_len: usize, count: usize) -> impl Strategy<Value = Vec<Span>> {
+    fn arb_non_overlapping_spans(
+        source_len: usize,
+        count: usize,
+    ) -> impl Strategy<Value = Vec<Span>> {
         if source_len < count * 2 || count == 0 {
             Just(Vec::new()).boxed()
         } else {

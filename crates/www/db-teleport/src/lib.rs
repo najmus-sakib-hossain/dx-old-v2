@@ -37,7 +37,7 @@ mod postgres;
 
 pub use cache::{CacheEntry, QueryCache};
 pub use error::{DbTeleportError, Result};
-pub use query::{QueryId, QueryParams, RegisteredQuery, hash_params, hash_value};
+pub use query::{hash_params, hash_value, QueryId, QueryParams, RegisteredQuery};
 
 #[cfg(feature = "postgres")]
 pub use postgres::DbTeleport;

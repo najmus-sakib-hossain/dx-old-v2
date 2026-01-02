@@ -76,9 +76,7 @@ fn is_github_token(data: &[u8]) -> bool {
 /// Generic API key pattern: api_key, apikey, api-key followed by value
 fn is_generic_api_key(data: &[u8]) -> bool {
     let lower: Vec<u8> = data.iter().map(|b| b.to_ascii_lowercase()).collect();
-    (lower.starts_with(b"api_key")
-        || lower.starts_with(b"apikey")
-        || lower.starts_with(b"api-key"))
+    (lower.starts_with(b"api_key") || lower.starts_with(b"apikey") || lower.starts_with(b"api-key"))
         && data.len() >= 20
 }
 
@@ -92,7 +90,6 @@ fn is_password(data: &[u8]) -> bool {
     let lower: Vec<u8> = data.iter().map(|b| b.to_ascii_lowercase()).collect();
     (lower.starts_with(b"password=") || lower.starts_with(b"passwd=")) && data.len() >= 12
 }
-
 
 /// All secret patterns to check
 const PATTERNS: &[SecretPattern] = &[
@@ -240,10 +237,7 @@ impl SimdSecretScanner {
 
         // Check for AWS secret key pattern (40 base64 chars after common prefixes)
         if remaining.len() >= 50 {
-            let lower: Vec<u8> = remaining[..20]
-                .iter()
-                .map(|b| b.to_ascii_lowercase())
-                .collect();
+            let lower: Vec<u8> = remaining[..20].iter().map(|b| b.to_ascii_lowercase()).collect();
             if lower.starts_with(b"aws_secret_access_key")
                 || lower.starts_with(b"secret_access_key")
             {
@@ -294,7 +288,6 @@ impl SimdSecretScanner {
             });
         }
     }
-
 
     /// AVX-512 accelerated scanner (falls back to scalar for now)
     #[cfg(target_arch = "x86_64")]
@@ -360,7 +353,6 @@ impl Default for SimdSecretScanner {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -416,7 +408,8 @@ mod tests {
         let data = b"line1\nline2\nAKIAIOSFODNN7EXAMPLE1\nline4";
         let findings = scanner.scan(data);
 
-        if let Some(finding) = findings.iter().find(|f| f.pattern_type == SecretType::AwsAccessKey) {
+        if let Some(finding) = findings.iter().find(|f| f.pattern_type == SecretType::AwsAccessKey)
+        {
             assert_eq!(finding.line_number, 3, "Should report correct line number");
         }
     }
@@ -435,7 +428,6 @@ mod tests {
         );
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {

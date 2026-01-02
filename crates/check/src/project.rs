@@ -548,11 +548,7 @@ fn find_sample_files(root: &Path, count: usize) -> Vec<PathBuf> {
     let mut files = Vec::new();
 
     // Look for JS/TS files
-    for entry in walkdir::WalkDir::new(root)
-        .max_depth(4)
-        .into_iter()
-        .flatten()
-    {
+    for entry in walkdir::WalkDir::new(root).max_depth(4).into_iter().flatten() {
         let path = entry.path();
 
         if !path.is_file() {

@@ -332,7 +332,8 @@ impl StreamCompressor {
 
     /// Get total compressed size
     pub fn total_compressed_size(&self) -> usize {
-        self.chunks.iter().map(|c| c.compressed_size()).sum::<usize>() + self.buffer.len() // Current uncompressed buffer
+        self.chunks.iter().map(|c| c.compressed_size()).sum::<usize>() + self.buffer.len()
+        // Current uncompressed buffer
     }
 }
 

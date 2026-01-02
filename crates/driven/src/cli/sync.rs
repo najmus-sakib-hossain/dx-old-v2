@@ -1,6 +1,6 @@
 //! Sync command - synchronize rules across editors
 
-use crate::{DrivenConfig, Result, sync::SyncEngine};
+use crate::{sync::SyncEngine, DrivenConfig, Result};
 use std::path::Path;
 
 /// Sync command handler

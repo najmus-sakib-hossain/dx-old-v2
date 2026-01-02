@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use futures::{SinkExt, StreamExt};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
@@ -9,7 +9,7 @@ use url::Url;
 use super::protocol::SyncManager;
 use crate::crdt::Operation;
 use crate::storage::OperationLog;
-use crate::sync::{GLOBAL_CLOCK, SyncMessage};
+use crate::sync::{SyncMessage, GLOBAL_CLOCK};
 use colored::*;
 use dashmap::DashSet;
 use reqwest::Client;
@@ -62,8 +62,7 @@ pub async fn connect_peer(
         while let Ok(op_arc) = rx.recv().await {
             // Only forward our own actor's ops to reduce echo, server will broadcast
             if op_arc.actor_id == actor_id_clone && insert_seen(&seen_forward, op_arc.id) {
-                if let Ok(json) =
-                    serde_json::to_string(&SyncMessage::operation((*op_arc).clone()))
+                if let Ok(json) = serde_json::to_string(&SyncMessage::operation((*op_arc).clone()))
                 {
                     if ws_tx.send(Message::Text(json.into())).await.is_err() {
                         break;

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use serializer::{DxLlmValue, MachineFormat, machine_to_document};
+use serializer::{machine_to_document, DxLlmValue, MachineFormat};
 
 use crate::generated;
 use crate::model::SvglIcon;

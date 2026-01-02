@@ -14,7 +14,7 @@ pub use cursor::CursorEmitter;
 pub use generic::GenericEmitter;
 pub use windsurf::WindsurfEmitter;
 
-use crate::{DrivenError, Editor, Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, DrivenError, Editor, Result};
 use std::path::Path;
 
 /// Trait for emitting rules to a specific format

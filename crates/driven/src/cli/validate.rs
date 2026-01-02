@@ -1,6 +1,6 @@
 //! Validate command - validate rules
 
-use crate::{Result, RuleSet, validation};
+use crate::{validation, Result, RuleSet};
 use std::path::Path;
 
 /// Validate command handler

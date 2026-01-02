@@ -100,7 +100,6 @@ pub struct CheckerConfig {
     pub overrides: Vec<OverrideConfig>,
 }
 
-
 impl Default for CheckerConfig {
     fn default() -> Self {
         Self {
@@ -202,10 +201,8 @@ impl CheckerConfig {
                 config.rules = RuleConfigs::from_biome(rules);
             }
             if let Some(ignore) = linter.get("ignore").and_then(|v| v.as_array()) {
-                config.ignore.patterns = ignore
-                    .iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect();
+                config.ignore.patterns =
+                    ignore.iter().filter_map(|v| v.as_str().map(String::from)).collect();
             }
         }
 
@@ -243,17 +240,13 @@ impl CheckerConfig {
         // Convert files configuration
         if let Some(files) = biome.get("files") {
             if let Some(ignore) = files.get("ignore").and_then(|v| v.as_array()) {
-                let patterns: Vec<String> = ignore
-                    .iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect();
+                let patterns: Vec<String> =
+                    ignore.iter().filter_map(|v| v.as_str().map(String::from)).collect();
                 config.ignore.patterns.extend(patterns);
             }
             if let Some(include) = files.get("include").and_then(|v| v.as_array()) {
-                config.include = include
-                    .iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect();
+                config.include =
+                    include.iter().filter_map(|v| v.as_str().map(String::from)).collect();
             }
         }
 
@@ -363,7 +356,6 @@ impl CheckerConfig {
     }
 }
 
-
 /// Ignore configuration
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -439,9 +431,7 @@ impl RuleConfigs {
                                     .get("options")
                                     .and_then(|v| v.as_object())
                                     .map(|o| {
-                                        o.iter()
-                                            .map(|(k, v)| (k.clone(), v.clone()))
-                                            .collect()
+                                        o.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
                                     })
                                     .unwrap_or_default();
 
@@ -468,10 +458,7 @@ impl RuleConfigs {
 
     /// Get severity for a specific rule
     pub fn get_severity(&self, rule_id: &str) -> RuleSeverity {
-        self.rules
-            .get(rule_id)
-            .map(|c| c.severity())
-            .unwrap_or(RuleSeverity::Warn)
+        self.rules.get(rule_id).map(|c| c.severity()).unwrap_or(RuleSeverity::Warn)
     }
 
     /// Check if a rule is enabled
@@ -545,7 +532,6 @@ impl std::fmt::Display for RuleSeverity {
         }
     }
 }
-
 
 /// Formatter configuration
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -691,9 +677,7 @@ impl OverrideConfig {
     pub fn matches(&self, file_path: &Path) -> bool {
         let path_str = file_path.to_string_lossy();
         self.files.iter().any(|pattern| {
-            glob::Pattern::new(pattern)
-                .map(|p| p.matches(&path_str))
-                .unwrap_or(false)
+            glob::Pattern::new(pattern).map(|p| p.matches(&path_str)).unwrap_or(false)
         })
     }
 }
@@ -712,8 +696,8 @@ pub fn substitute_env_vars(content: &str) -> Result<String, ConfigError> {
     let mut result = content.to_string();
 
     // Match ${VAR} pattern
-    let re_braced = regex_automata::meta::Regex::new(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
-        .expect("Invalid regex");
+    let re_braced =
+        regex_automata::meta::Regex::new(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}").expect("Invalid regex");
 
     // Process ${VAR} patterns
     let mut offset = 0i64;
@@ -732,8 +716,8 @@ pub fn substitute_env_vars(content: &str) -> Result<String, ConfigError> {
     }
 
     // Match $VAR pattern (not followed by {)
-    let re_simple = regex_automata::meta::Regex::new(r"\$([A-Za-z_][A-Za-z0-9_]*)")
-        .expect("Invalid regex");
+    let re_simple =
+        regex_automata::meta::Regex::new(r"\$([A-Za-z_][A-Za-z0-9_]*)").expect("Invalid regex");
 
     let content_after_braced = result.clone();
     let mut offset = 0i64;

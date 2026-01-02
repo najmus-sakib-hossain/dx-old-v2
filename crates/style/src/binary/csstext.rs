@@ -2,7 +2,7 @@
 ///
 /// Skip classList.add() entirely and write styles directly to element.style.cssText
 /// This is 3-5× faster than classList operations
-use crate::binary::ids::{StyleId, style_id_to_csstext};
+use crate::binary::ids::{style_id_to_csstext, StyleId};
 
 /// Apply styles directly via cssText (ONE DOM write instead of N classList.add() calls)
 ///

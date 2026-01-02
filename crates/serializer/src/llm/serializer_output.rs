@@ -18,7 +18,7 @@
 //! 2. Human (.human) - Pretty-printed for editor display
 //! 3. Machine (.machine) - Binary for fast runtime loading
 
-use crate::llm::convert::{ConvertError, document_to_machine, llm_to_document};
+use crate::llm::convert::{document_to_machine, llm_to_document, ConvertError};
 use crate::llm::human_formatter_v3::HumanFormatterV3;
 use crate::llm::types::DxDocument;
 use std::collections::HashMap;
@@ -189,13 +189,16 @@ impl SerializerOutput {
     }
 
     /// Process a .dxs source file and generate outputs
-    pub fn process_file(&self, source_path: &Path) -> Result<SerializerResult, SerializerOutputError> {
+    pub fn process_file(
+        &self,
+        source_path: &Path,
+    ) -> Result<SerializerResult, SerializerOutputError> {
         // Read source file (LLM format)
         let content = fs::read_to_string(source_path)?;
 
         // Parse LLM format to document
-        let doc = llm_to_document(&content)
-            .map_err(|e| SerializerOutputError::Parse(e.to_string()))?;
+        let doc =
+            llm_to_document(&content).map_err(|e| SerializerOutputError::Parse(e.to_string()))?;
 
         self.process_document(&doc, source_path)
     }
@@ -231,7 +234,7 @@ impl SerializerOutput {
             let has_multi_row = doc.sections.values().any(|s| s.rows.len() > 1);
             let formatter = if has_multi_row {
                 HumanFormatterV3::with_config(
-                    crate::llm::human_formatter_v3::HumanFormatV3Config::for_tables()
+                    crate::llm::human_formatter_v3::HumanFormatV3Config::for_tables(),
                 )
             } else {
                 HumanFormatterV3::new()
@@ -306,7 +309,10 @@ impl SerializerOutput {
     }
 
     /// Process all .dxs files in a directory
-    pub fn process_directory(&self, dir: &Path) -> Result<Vec<SerializerResult>, SerializerOutputError> {
+    pub fn process_directory(
+        &self,
+        dir: &Path,
+    ) -> Result<Vec<SerializerResult>, SerializerOutputError> {
         let mut results = Vec::new();
 
         for entry in fs::read_dir(dir)? {
@@ -340,22 +346,14 @@ impl SerializerOutput {
         }
 
         // Compare modification times
-        let source_modified = fs::metadata(source_path)
-            .and_then(|m| m.modified())
-            .ok();
+        let source_modified = fs::metadata(source_path).and_then(|m| m.modified()).ok();
 
-        let human_modified = fs::metadata(&paths.human)
-            .and_then(|m| m.modified())
-            .ok();
+        let human_modified = fs::metadata(&paths.human).and_then(|m| m.modified()).ok();
 
-        let machine_modified = fs::metadata(&paths.machine)
-            .and_then(|m| m.modified())
-            .ok();
+        let machine_modified = fs::metadata(&paths.machine).and_then(|m| m.modified()).ok();
 
         match (source_modified, human_modified, machine_modified) {
-            (Some(src), Some(human), Some(machine)) => {
-                human >= src && machine >= src
-            }
+            (Some(src), Some(human), Some(machine)) => human >= src && machine >= src,
             _ => false,
         }
     }
@@ -374,8 +372,8 @@ impl Default for SerializerOutput {
 
 /// Simple MD5-like hash for change detection (not cryptographic)
 fn md5_hash(content: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
     use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
 
     let mut hasher = DefaultHasher::new();
     content.hash(&mut hasher);
@@ -412,8 +410,8 @@ mod tests {
         // Create a simple .dxs file
         fs::write(&source_path, "nm|test\nv|1.0").unwrap();
 
-        let config = SerializerOutputConfig::new()
-            .with_output_dir(temp.path().join(".dx/serializer"));
+        let config =
+            SerializerOutputConfig::new().with_output_dir(temp.path().join(".dx/serializer"));
 
         let output = SerializerOutput::with_config(config);
         let result = output.process_file(&source_path);

@@ -8,12 +8,12 @@ use bincode::config;
 use ed25519_dalek::SigningKey;
 
 use crate::{
-    DxBinaryError, MAGIC_BYTES, Result, VERSION,
     opcodes::*,
     protocol::{HtipHeader, HtipPayload},
     signature::sign_payload,
     string_table::StringTable,
     template::TemplateDictionary,
+    DxBinaryError, Result, MAGIC_BYTES, VERSION,
 };
 
 /// HTIP writer (server-side serializer)

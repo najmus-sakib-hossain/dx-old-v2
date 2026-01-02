@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::error::{DX_MAGIC, DX_VERSION, DxError, SourceLocation};
+    use crate::error::{DxError, SourceLocation, DX_MAGIC, DX_VERSION};
     use proptest::prelude::*;
 
     /// Generate random input with newlines for location testing
@@ -242,13 +242,11 @@ mod property_tests {
         // Recoverable errors
         assert!(DxError::UnknownAlias("test".into()).is_recoverable());
         assert!(DxError::UnknownAnchor("test".into()).is_recoverable());
-        assert!(
-            DxError::TypeMismatch {
-                expected: "int".into(),
-                got: "string".into()
-            }
-            .is_recoverable()
-        );
+        assert!(DxError::TypeMismatch {
+            expected: "int".into(),
+            got: "string".into()
+        }
+        .is_recoverable());
 
         // Non-recoverable errors
         assert!(!DxError::UnexpectedEof(0).is_recoverable());

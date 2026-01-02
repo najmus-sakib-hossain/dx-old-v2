@@ -21,8 +21,8 @@ use crate::models::{
 use async_trait::async_trait;
 use futures::future::join_all;
 use std::sync::Arc;
-use tokio::time::{Duration, Instant, timeout};
-use tracing::{Instrument, debug_span, info_span};
+use tokio::time::{timeout, Duration, Instant};
+use tracing::{debug_span, info_span, Instrument};
 
 /// Trait that all font providers must implement
 #[async_trait]

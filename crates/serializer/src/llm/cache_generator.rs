@@ -17,7 +17,7 @@
 //!         └── data.dx.bin
 //! ```
 
-use crate::llm::convert::{ConvertError, document_to_llm, document_to_machine};
+use crate::llm::convert::{document_to_llm, document_to_machine, ConvertError};
 use crate::llm::human_parser::HumanParser;
 use crate::llm::types::DxDocument;
 use std::fs;

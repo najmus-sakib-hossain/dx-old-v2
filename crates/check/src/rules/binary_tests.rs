@@ -74,7 +74,16 @@ fn arb_rule(rule_id: u16) -> impl Strategy<Value = DxRule> {
         any::<bool>(),
     )
         .prop_map(
-            move |(language, name, description, category, source, severity, fixable, recommended)| {
+            move |(
+                language,
+                name,
+                description,
+                category,
+                source,
+                severity,
+                fixable,
+                recommended,
+            )| {
                 DxRule::new(rule_id, language, name, description, category, source)
                     .severity(severity)
                     .fixable(fixable)

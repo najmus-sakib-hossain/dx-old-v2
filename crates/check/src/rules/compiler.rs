@@ -48,7 +48,10 @@ pub fn compile_rules<P: AsRef<Path>>(output_dir: P) -> Result<CompiledRules> {
 }
 
 /// Compile rules from .dxs files
-pub fn compile_from_dxs<P: AsRef<Path>, Q: AsRef<Path>>(dxs_dir: P, output_dir: Q) -> Result<CompiledRules> {
+pub fn compile_from_dxs<P: AsRef<Path>, Q: AsRef<Path>>(
+    dxs_dir: P,
+    output_dir: Q,
+) -> Result<CompiledRules> {
     compile_rules_with_source_path(dxs_dir, output_dir, RuleSource::DxsFiles)
 }
 
@@ -58,7 +61,10 @@ enum RuleSource {
     DxsFiles,
 }
 
-fn compile_rules_with_source<P: AsRef<Path>>(output_dir: P, source: RuleSource) -> Result<CompiledRules> {
+fn compile_rules_with_source<P: AsRef<Path>>(
+    output_dir: P,
+    source: RuleSource,
+) -> Result<CompiledRules> {
     compile_rules_with_source_path(&output_dir, &output_dir, source)
 }
 
@@ -113,10 +119,10 @@ fn compile_rules_with_source_path<P: AsRef<Path>, Q: AsRef<Path>>(
     let machine_path = output_dir.join("rules.dxm");
     let binary_data = serialize_to_binary(&database)?;
     fs::write(&machine_path, &binary_data).context("Failed to write rules.dxm")?;
-    
+
     let binary_size = binary_data.len() as u64;
     database.stats.binary_size_bytes = binary_size;
-    
+
     println!("✅ Wrote Machine format: {} ({} bytes)", machine_path.display(), binary_size);
 
     // Step 5: Write metadata JSON for debugging
@@ -127,7 +133,10 @@ fn compile_rules_with_source_path<P: AsRef<Path>, Q: AsRef<Path>>(
 
     println!("\n🎉 Compilation complete!");
     println!("   Binary size: {} KB", binary_size / 1024);
-    println!("   Rules per KB: {}", database.rule_count as f64 / (binary_size as f64 / 1024.0));
+    println!(
+        "   Rules per KB: {}",
+        database.rule_count as f64 / (binary_size as f64 / 1024.0)
+    );
 
     Ok(CompiledRules {
         version: DxRuleDatabase::VERSION,
@@ -176,7 +185,11 @@ fn serialize_to_llm(database: &DxRuleDatabase) -> Result<String> {
             continue;
         }
 
-        output.push_str(&format!("## {} Rules ({})\n\n", language.prefix().to_uppercase(), rules.len()));
+        output.push_str(&format!(
+            "## {} Rules ({})\n\n",
+            language.prefix().to_uppercase(),
+            rules.len()
+        ));
 
         for rule in rules {
             output.push_str(&format!("### {}\n\n", rule.prefixed_name));
@@ -219,10 +232,12 @@ fn serialize_to_binary(database: &DxRuleDatabase) -> Result<Vec<u8>> {
     {
         use lz4_flex::compress_prepend_size;
         let compressed = compress_prepend_size(&binary);
-        println!("  Compression: {} bytes → {} bytes ({:.1}% reduction)",
-                 binary.len(),
-                 compressed.len(),
-                 100.0 * (1.0 - compressed.len() as f64 / binary.len() as f64));
+        println!(
+            "  Compression: {} bytes → {} bytes ({:.1}% reduction)",
+            binary.len(),
+            compressed.len(),
+            100.0 * (1.0 - compressed.len() as f64 / binary.len() as f64)
+        );
         Ok(compressed)
     }
 
@@ -232,23 +247,20 @@ fn serialize_to_binary(database: &DxRuleDatabase) -> Result<Vec<u8>> {
 
 /// Load compiled rules from binary format
 pub fn load_compiled_rules<P: AsRef<Path>>(rules_path: P) -> Result<DxRuleDatabase> {
-    let binary = fs::read(rules_path.as_ref())
-        .context("Failed to read compiled rules file")?;
+    let binary = fs::read(rules_path.as_ref()).context("Failed to read compiled rules file")?;
 
     // Decompress if needed
     #[cfg(feature = "compression")]
     let binary = {
         use lz4_flex::decompress_size_prepended;
-        decompress_size_prepended(&binary)
-            .context("Failed to decompress rules")?
+        decompress_size_prepended(&binary).context("Failed to decompress rules")?
     };
 
     let config = bincode::config::standard();
     let (database, _len): (DxRuleDatabase, usize) = bincode::decode_from_slice(&binary, config)
         .context("Failed to deserialize rules database")?;
 
-    database.validate()
-        .map_err(|e| anyhow::anyhow!(e))?;
+    database.validate().map_err(|e| anyhow::anyhow!(e))?;
 
     Ok(database)
 }
@@ -312,7 +324,7 @@ mod tests {
     #[test]
     fn test_compile_and_load() -> Result<()> {
         let temp = tempdir()?;
-        
+
         // Compile rules
         let compiled = compile_rules(temp.path())?;
         assert!(compiled.count > 0);
@@ -320,7 +332,7 @@ mod tests {
         // Load and verify
         let rules_path = temp.path().join("rules.dxm");
         let loaded = load_compiled_rules(&rules_path)?;
-        
+
         assert_eq!(loaded.rule_count, compiled.count);
         assert!(loaded.validate().is_ok());
 
@@ -331,7 +343,7 @@ mod tests {
     fn test_verify() -> Result<()> {
         let temp = tempdir()?;
         compile_rules(temp.path())?;
-        
+
         let rules_path = temp.path().join("rules.dxm");
         verify_compiled_rules(&rules_path)?;
 

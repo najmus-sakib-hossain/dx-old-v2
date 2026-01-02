@@ -887,7 +887,11 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
                 .rules
                 .iter()
                 .map(|r| match r {
-                    driven::parser::UnifiedRule::Standard { category, description, .. } => {
+                    driven::parser::UnifiedRule::Standard {
+                        category,
+                        description,
+                        ..
+                    } => {
                         format!("## {:?}\n\n{}\n", category, description)
                     }
                     driven::parser::UnifiedRule::Persona { name, role, .. } => {
@@ -922,7 +926,11 @@ async fn run_convert(input: &PathBuf, output: &PathBuf, format: &OutputFormat) -
                     .rules
                     .iter()
                     .map(|r| match r {
-                        driven::parser::UnifiedRule::Standard { category, description, .. } => {
+                        driven::parser::UnifiedRule::Standard {
+                            category,
+                            description,
+                            ..
+                        } => {
                             format!("## {:?}\n\n{}\n", category, description)
                         }
                         driven::parser::UnifiedRule::Persona { name, role, .. } => {
@@ -1191,7 +1199,8 @@ async fn run_analyze(
 
     let elapsed = start.elapsed();
 
-    let primary_language = context.languages.first().cloned().unwrap_or_else(|| "unknown".to_string());
+    let primary_language =
+        context.languages.first().cloned().unwrap_or_else(|| "unknown".to_string());
     let framework = context.frameworks.first().cloned();
 
     match format {
@@ -1236,8 +1245,8 @@ async fn run_analyze(
 // ============================================================================
 
 async fn run_validate(file: Option<PathBuf>, format: &OutputFormat) -> Result<()> {
-    use driven::{Linter, RuleSet};
     use driven::validation::LintSeverity;
+    use driven::{Linter, RuleSet};
 
     let file_path = file.unwrap_or_else(|| PathBuf::from(".driven/rules.drv"));
 
@@ -1340,7 +1349,7 @@ async fn run_sign(
     generate_key: bool,
     format: &OutputFormat,
 ) -> Result<()> {
-    use driven::security::{Ed25519Signer, KeyPair, SecretKey, PublicKey};
+    use driven::security::{Ed25519Signer, KeyPair, PublicKey, SecretKey};
 
     if generate_key {
         let key_pair = KeyPair::generate()?;
@@ -1385,8 +1394,7 @@ async fn run_sign(
 
     // Also load public key
     let public_key_path = key_path.with_file_name("public.key");
-    let public_key_bytes = std::fs::read(&public_key_path)
-        .context("Failed to read public key")?;
+    let public_key_bytes = std::fs::read(&public_key_path).context("Failed to read public key")?;
 
     let secret_key = SecretKey::from_bytes(&private_key_bytes)?;
     let public_key = PublicKey::from_bytes(&public_key_bytes)?;

@@ -196,8 +196,8 @@ pub use http::{sanitize_filename, validate_url, verify_content_type};
 
 // Re-export dependency checking utilities
 pub use deps::{
-    DEPENDENCIES, DependencyCheckResult, DependencyInfo, DependencyReport, check_all_dependencies,
-    check_dependency, check_tool_dependency, find_dependency_for_tool,
+    check_all_dependencies, check_dependency, check_tool_dependency, find_dependency_for_tool,
+    DependencyCheckResult, DependencyInfo, DependencyReport, DEPENDENCIES,
 };
 
 /// Library version

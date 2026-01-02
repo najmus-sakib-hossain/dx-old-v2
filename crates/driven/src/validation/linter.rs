@@ -1,6 +1,6 @@
 //! Rule linter
 
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Lints rules for common issues
 #[derive(Debug, Default)]

@@ -2,8 +2,8 @@ use crate::converters::utils::{
     extract_styles, svg_to_astro, svg_to_jsx, svg_to_qwik, svg_to_react_native, svg_to_solid,
     to_pascal_case,
 };
-use quick_xml::Reader;
 use quick_xml::events::Event;
+use quick_xml::Reader;
 use std::fs;
 use std::path::Path;
 

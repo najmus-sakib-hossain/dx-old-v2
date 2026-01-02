@@ -12,7 +12,7 @@ use std::path::Path;
 pub use blob::{Blob, BlobMetadata, BlobRepository};
 pub use db::{Database, DatabasePool, DatabasePoolConfig, PooledConnection};
 pub use oplog::OperationLog;
-pub use r2::{R2Config, R2Storage, SyncResult, batch_upload_blobs};
+pub use r2::{batch_upload_blobs, R2Config, R2Storage, SyncResult};
 
 const FORGE_DIR: &str = ".dx/forge";
 

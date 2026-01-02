@@ -2,7 +2,7 @@
 //!
 //! Tests performance of module installation, dependency resolution, and namespacing.
 
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use std::fs;
 use tempfile::TempDir;
 

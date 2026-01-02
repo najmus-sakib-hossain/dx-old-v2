@@ -2,10 +2,10 @@
 #[allow(unused_imports)]
 use crate::core::color::utils::no_std::FloatExt;
 use crate::core::color::{
-    IndexMap,
     color::Argb,
     hct::Hct,
     utils::math::{difference_degrees, sanitize_degrees_int},
+    IndexMap,
 };
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};
@@ -168,7 +168,7 @@ impl Score {
 #[cfg(test)]
 mod tests {
     use super::Score;
-    use crate::core::color::{IndexMap, color::Argb};
+    use crate::core::color::{color::Argb, IndexMap};
 
     #[test]
     fn test_prioritizes_chroma() {

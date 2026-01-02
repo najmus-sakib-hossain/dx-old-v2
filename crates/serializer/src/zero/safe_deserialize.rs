@@ -18,7 +18,7 @@
 //! let values: &[u32] = deserializer.read_slice(10)?;
 //! ```
 
-use dx_safety::{SafetyError, check_alignment, check_bounds, check_cast};
+use dx_safety::{check_alignment, check_bounds, check_cast, SafetyError};
 use std::mem::size_of;
 
 /// Safe zero-copy deserializer that validates before casting.

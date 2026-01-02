@@ -350,16 +350,15 @@ mod tests {
 
     #[test]
     fn test_diagnostic_with_location() {
-        let diag = Diagnostic::error("test.py", "Error", "lint/python")
-            .with_location(10, 5);
+        let diag = Diagnostic::error("test.py", "Error", "lint/python").with_location(10, 5);
         assert_eq!(diag.line, Some(10));
         assert_eq!(diag.column, Some(5));
     }
 
     #[test]
     fn test_diagnostic_with_rule() {
-        let diag = Diagnostic::warning("test.py", "Warning", "lint/python")
-            .with_rule("no-unused-vars");
+        let diag =
+            Diagnostic::warning("test.py", "Warning", "lint/python").with_rule("no-unused-vars");
         assert_eq!(diag.rule, Some("no-unused-vars".to_string()));
     }
 
@@ -402,12 +401,10 @@ mod tests {
 
     #[test]
     fn test_diagnostic_location_string() {
-        let diag_full = Diagnostic::error("test.py", "Error", "lint/python")
-            .with_location(10, 5);
+        let diag_full = Diagnostic::error("test.py", "Error", "lint/python").with_location(10, 5);
         assert_eq!(diag_full.location_string(), "test.py:10:5");
 
-        let diag_line = Diagnostic::error("test.py", "Error", "lint/python")
-            .with_line(10);
+        let diag_line = Diagnostic::error("test.py", "Error", "lint/python").with_line(10);
         assert_eq!(diag_line.location_string(), "test.py:10");
 
         let diag_none = Diagnostic::error("test.py", "Error", "lint/python");
@@ -459,13 +456,10 @@ mod tests {
             .try_build();
         assert!(complete.is_some());
 
-        let incomplete = DiagnosticBuilder::new()
-            .file_path("test.py")
-            .try_build();
+        let incomplete = DiagnosticBuilder::new().file_path("test.py").try_build();
         assert!(incomplete.is_none());
     }
 }
-
 
 #[cfg(test)]
 mod property_tests {
@@ -516,24 +510,15 @@ mod property_tests {
     }
 
     fn arb_line() -> impl Strategy<Value = Option<usize>> {
-        prop_oneof![
-            Just(None),
-            (1usize..10000).prop_map(Some),
-        ]
+        prop_oneof![Just(None), (1usize..10000).prop_map(Some),]
     }
 
     fn arb_column() -> impl Strategy<Value = Option<usize>> {
-        prop_oneof![
-            Just(None),
-            (1usize..1000).prop_map(Some),
-        ]
+        prop_oneof![Just(None), (1usize..1000).prop_map(Some),]
     }
 
     fn arb_rule() -> impl Strategy<Value = Option<String>> {
-        prop_oneof![
-            Just(None),
-            "[a-z][a-z0-9-]{0,20}".prop_map(|s| Some(s)),
-        ]
+        prop_oneof![Just(None), "[a-z][a-z0-9-]{0,20}".prop_map(|s| Some(s)),]
     }
 
     fn arb_diagnostic() -> impl Strategy<Value = Diagnostic> {

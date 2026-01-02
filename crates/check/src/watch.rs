@@ -4,10 +4,10 @@
 
 use crate::rules::compiler;
 use anyhow::Result;
+use notify::{Event, EventKind, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
-use notify::{Watcher, RecursiveMode, Event, EventKind};
 
 /// Watch mode configuration
 pub struct WatchConfig {
@@ -82,8 +82,11 @@ pub fn watch_rules(config: WatchConfig) -> Result<()> {
                         println!("\n🔄 Change detected, recompiling...");
                         match compiler::compile_from_dxs(&config.rules_dir, &config.output_dir) {
                             Ok(compiled) => {
-                                println!("✅ Recompiled {} rules ({} KB)", 
-                                       compiled.count, compiled.binary_size / 1024);
+                                println!(
+                                    "✅ Recompiled {} rules ({} KB)",
+                                    compiled.count,
+                                    compiled.binary_size / 1024
+                                );
                                 println!("👁️  Watching for changes...\n");
                             }
                             Err(e) => {

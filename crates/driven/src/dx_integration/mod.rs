@@ -32,13 +32,13 @@ pub mod legacy;
 mod markdown;
 
 use crate::{DrivenConfig, DrivenError, EditorConfig, Result};
-use serializer::{DxDocument, DxLlmValue, DxSection, document_to_llm, llm_to_document};
+use serializer::{document_to_llm, llm_to_document, DxDocument, DxLlmValue, DxSection};
 
 // Re-export serializer for external use
 pub use serializer as dx_serializer;
 
 // Re-export markdown integration
-pub use markdown::{DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown};
+pub use markdown::{rules_to_dx_markdown, DxDocumentable, DxMarkdownConfig, DxMarkdownFormat};
 
 // Re-export legacy format converters
 pub use legacy::{LegacyConverter, LegacyFormat, LegacySerializable};

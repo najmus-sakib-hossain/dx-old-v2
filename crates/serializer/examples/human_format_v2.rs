@@ -10,8 +10,8 @@
 //! - Cache generation
 
 use serializer::llm::{
-    DxDocument, DxLlmValue, DxSection, HumanFormatV2Config, HumanFormatterV2, PrettyPrinter,
-    document_to_human_v2, document_to_llm, llm_to_human_v2,
+    document_to_human_v2, document_to_llm, llm_to_human_v2, DxDocument, DxLlmValue, DxSection,
+    HumanFormatV2Config, HumanFormatterV2, PrettyPrinter,
 };
 
 fn main() {

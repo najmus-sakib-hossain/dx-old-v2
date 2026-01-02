@@ -56,7 +56,7 @@ impl InteractionState {
 #[cfg(target_arch = "wasm32")]
 pub mod selection {
     use super::*;
-    use web_sys::{Selection, window};
+    use web_sys::{window, Selection};
 
     /// Save current selection
     pub fn save() -> Option<InteractionState> {
@@ -123,7 +123,7 @@ pub mod selection {
 #[cfg(target_arch = "wasm32")]
 pub mod focus {
     use super::*;
-    use web_sys::{HtmlInputElement, HtmlTextAreaElement, window};
+    use web_sys::{window, HtmlInputElement, HtmlTextAreaElement};
 
     /// Save current focus and cursor position
     pub fn save() -> Option<InteractionState> {
@@ -188,7 +188,7 @@ pub mod focus {
 #[cfg(target_arch = "wasm32")]
 pub mod scroll {
     use super::*;
-    use web_sys::{Element, window};
+    use web_sys::{window, Element};
 
     /// Save scroll positions of all scrollable elements
     pub fn save() -> InteractionState {

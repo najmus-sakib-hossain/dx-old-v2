@@ -10,12 +10,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use dx_security::cli::{
-    check_threshold, exit_codes, OutputFormat as SecurityOutputFormat,
-    SecurityCommand, SecurityScanner,
+    check_threshold, exit_codes, OutputFormat as SecurityOutputFormat, SecurityCommand,
+    SecurityScanner,
 };
-use dx_security::report::{
-    BinaryFinding, MarkdownReportGenerator, ReportExporter, SecurityReport,
-};
+use dx_security::report::{BinaryFinding, MarkdownReportGenerator, ReportExporter, SecurityReport};
 use dx_security::stream::{FindingType, Severity};
 
 /// Output format for security results
@@ -158,9 +156,7 @@ async fn scan_security(
     let mut scanner = SecurityScanner::new();
 
     // Create command
-    let cmd = SecurityCommand::new(path.clone())
-        .with_format(format.into())
-        .with_verbose();
+    let cmd = SecurityCommand::new(path.clone()).with_format(format.into()).with_verbose();
 
     let cmd = if incremental {
         cmd
@@ -186,10 +182,7 @@ async fn scan_security(
             if let Some(ref out_path) = output {
                 output_binary(&result, out_path)?;
             } else {
-                println!(
-                    "{} Binary format requires --output path",
-                    style("✗").red()
-                );
+                println!("{} Binary format requires --output path", style("✗").red());
                 return Ok(());
             }
         }
@@ -204,10 +197,7 @@ async fn scan_security(
         get_score_icon(result.score),
         style(result.score).bold()
     );
-    println!(
-        "  {} files scanned, {} skipped",
-        result.files_scanned, result.files_skipped
-    );
+    println!("  {} files scanned, {} skipped", result.files_scanned, result.files_skipped);
     println!(
         "  {} secrets, {} vulnerabilities",
         result.secrets.len(),
@@ -215,10 +205,7 @@ async fn scan_security(
     );
 
     if verbose {
-        println!(
-            "  Completed in {:.2}ms",
-            duration.as_secs_f64() * 1000.0
-        );
+        println!("  Completed in {:.2}ms", duration.as_secs_f64() * 1000.0);
     }
 
     // Check threshold
@@ -251,10 +238,7 @@ fn output_terminal(result: &dx_security::cli::ScanResult, verbose: bool) {
                 secret.line_number
             );
             if verbose {
-                println!(
-                    "    Confidence: {:.0}%",
-                    secret.confidence * 100.0
-                );
+                println!("    Confidence: {:.0}%", secret.confidence * 100.0);
             }
         }
         println!();
@@ -276,10 +260,7 @@ fn output_terminal(result: &dx_security::cli::ScanResult, verbose: bool) {
 
             println!(
                 "  {} {}@{}: {}",
-                severity_style,
-                vuln.package,
-                vuln.version,
-                vuln.description
+                severity_style, vuln.package, vuln.version, vuln.description
             );
             if !vuln.cve_id.is_empty() {
                 println!("    CVE: {}", vuln.cve_id);
@@ -365,17 +346,13 @@ fn output_markdown(result: &dx_security::cli::ScanResult) -> Result<()> {
 fn output_binary(result: &dx_security::cli::ScanResult, output: &PathBuf) -> Result<()> {
     let report = create_security_report(result);
     ReportExporter::export_unsigned(&report, output)?;
-    println!(
-        "{} Report exported to {}",
-        style("✓").green(),
-        output.display()
-    );
+    println!("{} Report exported to {}", style("✓").green(), output.display());
     Ok(())
 }
 
 fn create_security_report(result: &dx_security::cli::ScanResult) -> SecurityReport {
     let mut report = SecurityReport::new(result.score, [0u8; 20]);
-    
+
     for secret in &result.secrets {
         let file_hash = dx_security::report::hash_file_path(&secret.file_path);
         report.add_finding(BinaryFinding::new(
@@ -387,7 +364,7 @@ fn create_security_report(result: &dx_security::cli::ScanResult) -> SecurityRepo
             format!("{} detected", secret.secret_type),
         ));
     }
-    
+
     report
 }
 
@@ -408,11 +385,7 @@ async fn show_score(path: PathBuf) -> Result<()> {
     if result.score < 100 {
         println!("  Breakdown:");
         if !result.secrets.is_empty() {
-            println!(
-                "    {} secrets: -{} points",
-                result.secrets.len(),
-                result.secrets.len() * 50
-            );
+            println!("    {} secrets: -{} points", result.secrets.len(), result.secrets.len() * 50);
         }
         let critical_count = result
             .vulnerabilities
@@ -426,18 +399,10 @@ async fn show_score(path: PathBuf) -> Result<()> {
             .count();
 
         if critical_count > 0 {
-            println!(
-                "    {} critical CVEs: -{} points",
-                critical_count,
-                critical_count * 25
-            );
+            println!("    {} critical CVEs: -{} points", critical_count, critical_count * 25);
         }
         if high_count > 0 {
-            println!(
-                "    {} high CVEs: -{} points",
-                high_count,
-                high_count * 10
-            );
+            println!("    {} high CVEs: -{} points", high_count, high_count * 10);
         }
     }
 
@@ -458,10 +423,7 @@ async fn verify_report(report_path: PathBuf, _key_path: Option<PathBuf>) -> Resu
             if signed.is_some() {
                 println!("  Signed: Yes");
                 // TODO: Verify signature with provided key
-                println!(
-                    "  {} Signature verification not yet implemented",
-                    style("⚠").yellow()
-                );
+                println!("  {} Signature verification not yet implemented", style("⚠").yellow());
             } else {
                 println!("  Signed: No");
             }
@@ -505,19 +467,12 @@ async fn generate_report(path: PathBuf, output: PathBuf, format: OutputFormat) -
             ReportExporter::export_unsigned(&report, &output)?;
         }
         OutputFormat::Terminal => {
-            println!(
-                "{} Terminal format not supported for report generation",
-                style("✗").red()
-            );
+            println!("{} Terminal format not supported for report generation", style("✗").red());
             return Ok(());
         }
     }
 
-    println!(
-        "{} Report saved to {}",
-        style("✓").green(),
-        output.display()
-    );
+    println!("{} Report saved to {}", style("✓").green(), output.display());
 
     Ok(())
 }

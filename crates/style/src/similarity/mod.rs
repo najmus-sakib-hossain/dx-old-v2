@@ -289,11 +289,9 @@ mod tests {
 
         let patterns = detector.get_groupable_patterns();
         // "flex items-center" appears 3 times (in all three divs)
-        assert!(
-            patterns
-                .iter()
-                .any(|(p, c)| { p.classes() == &["flex", "items-center"] && *c >= 2 })
-        );
+        assert!(patterns
+            .iter()
+            .any(|(p, c)| { p.classes() == &["flex", "items-center"] && *c >= 2 }));
     }
 
     #[test]

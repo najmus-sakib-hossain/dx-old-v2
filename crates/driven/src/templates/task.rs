@@ -1,7 +1,7 @@
 //! Task-specific templates
 
 use super::{Template, TemplateCategory};
-use crate::{Result, format::RuleCategory, parser::UnifiedRule};
+use crate::{format::RuleCategory, parser::UnifiedRule, Result};
 
 /// Task template definition
 #[derive(Debug, Clone)]

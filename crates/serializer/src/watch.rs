@@ -5,9 +5,9 @@
 //! - All `.dxs` rule definition files
 //!
 //! Provides hot-reload capability for development mode.
-//! 
+//!
 //! ## Output Directory
-//! 
+//!
 //! When .dxs files change, outputs are generated to `.dx/serializer/`:
 //! - `{name}.human` - Human-readable format for editor display
 //! - `{name}.machine` - Binary format for runtime loading
@@ -21,7 +21,7 @@ use notify::{
 #[cfg(feature = "watch")]
 use std::path::Path;
 #[cfg(feature = "watch")]
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{channel, Receiver, Sender};
 #[cfg(feature = "watch")]
 use std::time::Duration;
 

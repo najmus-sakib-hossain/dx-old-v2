@@ -241,7 +241,7 @@ pub fn markdown_to_html_native(
     output: impl AsRef<Path>,
     include_wrapper: bool,
 ) -> std::io::Result<ToolOutput> {
-    use pulldown_cmark::{Options, Parser, html};
+    use pulldown_cmark::{html, Options, Parser};
 
     let input = input.as_ref();
     let output = output.as_ref();

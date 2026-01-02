@@ -2,7 +2,7 @@
 //!
 //! Provides IPC communication with the Forge daemon.
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;

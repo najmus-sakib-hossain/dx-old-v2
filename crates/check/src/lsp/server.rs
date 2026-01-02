@@ -54,16 +54,14 @@ impl DxCheckLanguageServer {
     /// Reload configuration from workspace
     async fn reload_config(&self) {
         let workspace_root = self.workspace_root.read().clone();
-        
+
         if let Some(root) = workspace_root {
             // Use auto_detect to load configuration from dx.toml or biome.json
             let checker_config = CheckerConfig::auto_detect(&root);
             let checker = Checker::new(checker_config);
             *self.checker.write() = Some(checker);
-            
-            self.client
-                .log_message(MessageType::INFO, "Configuration reloaded")
-                .await;
+
+            self.client.log_message(MessageType::INFO, "Configuration reloaded").await;
 
             // Reload rules if rules directory exists
             let rules_dir = root.join("rules");
@@ -91,7 +89,7 @@ impl DxCheckLanguageServer {
     /// Load rules from .dxs files
     async fn load_rules(&self, rules_dir: PathBuf) {
         let load_result = load_dxs_directory(&rules_dir);
-        
+
         match load_result {
             Ok(database) => {
                 let rule_count = {
@@ -127,18 +125,10 @@ impl DxCheckLanguageServer {
         let Some(content) = content else { return };
 
         // Get file extension to determine language
-        let extension = uri
-            .path()
-            .rsplit('.')
-            .next()
-            .unwrap_or("")
-            .to_lowercase();
+        let extension = uri.path().rsplit('.').next().unwrap_or("").to_lowercase();
 
         // Only lint supported file types
-        if !matches!(
-            extension.as_str(),
-            "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs"
-        ) {
+        if !matches!(extension.as_str(), "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs") {
             return;
         }
 
@@ -146,14 +136,10 @@ impl DxCheckLanguageServer {
         let diagnostics = self.lint_content(&content, &uri);
 
         // Convert to LSP diagnostics
-        let lsp_diagnostics: Vec<Diagnostic> = diagnostics
-            .into_iter()
-            .map(|d| self.to_lsp_diagnostic(&d, &content))
-            .collect();
+        let lsp_diagnostics: Vec<Diagnostic> =
+            diagnostics.into_iter().map(|d| self.to_lsp_diagnostic(&d, &content)).collect();
 
-        self.client
-            .publish_diagnostics(uri, lsp_diagnostics, None)
-            .await;
+        self.client.publish_diagnostics(uri, lsp_diagnostics, None).await;
     }
 
     /// Lint content and return diagnostics
@@ -344,21 +330,20 @@ impl LanguageServer for DxCheckLanguageServer {
         self.client
             .log_message(MessageType::INFO, "Configuration changed, reloading...")
             .await;
-        
+
         self.reload_config().await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
         // Check if dx.toml was changed
-        let config_changed = params.changes.iter().any(|change| {
-            change.uri.path().ends_with("dx.toml")
-        });
+        let config_changed =
+            params.changes.iter().any(|change| change.uri.path().ends_with("dx.toml"));
 
         if config_changed {
             self.client
                 .log_message(MessageType::INFO, "dx.toml changed, reloading configuration...")
                 .await;
-            
+
             self.reload_config().await;
         }
     }
@@ -382,26 +367,27 @@ impl LanguageServer for DxCheckLanguageServer {
 
         // Find diagnostic at the hover position
         let line_index = LineIndex::new(&content);
-        
+
         for diag in diagnostics {
             let (start_lc, end_lc) = diag.span.to_line_col(&line_index);
-            
+
             // Check if position is within diagnostic range (0-indexed for LSP)
             let diag_start_line = start_lc.line.saturating_sub(1);
             let diag_end_line = end_lc.line.saturating_sub(1);
             let diag_start_col = start_lc.col.saturating_sub(1);
             let diag_end_col = end_lc.col.saturating_sub(1);
-            
-            let in_range = (position.line > diag_start_line 
+
+            let in_range = (position.line > diag_start_line
                 || (position.line == diag_start_line && position.character >= diag_start_col))
-                && (position.line < diag_end_line 
-                || (position.line == diag_end_line && position.character <= diag_end_col));
-            
+                && (position.line < diag_end_line
+                    || (position.line == diag_end_line && position.character <= diag_end_col));
+
             if in_range {
                 // Get rule documentation
                 let rules = self.rules.read();
                 let hover_content = if let Some(rule) = rules.get(&diag.rule_id) {
-                    let mut info = format!("## {} ({})\n\n{}", rule.name, diag.rule_id, rule.description);
+                    let mut info =
+                        format!("## {} ({})\n\n{}", rule.name, diag.rule_id, rule.description);
                     if let Some(ref url) = rule.docs_url {
                         info.push_str(&format!("\n\n[Documentation]({})", url));
                     }
@@ -423,7 +409,7 @@ impl LanguageServer for DxCheckLanguageServer {
                     }
                     info
                 };
-                
+
                 return Ok(Some(Hover {
                     contents: HoverContents::Markup(MarkupContent {
                         kind: MarkupKind::Markdown,
@@ -469,19 +455,19 @@ impl LanguageServer for DxCheckLanguageServer {
         // Find diagnostics that overlap with the requested range and have fixes
         for diag in diagnostics {
             let (start_lc, end_lc) = diag.span.to_line_col(&line_index);
-            
+
             // Convert to 0-indexed LSP positions
             let diag_start_line = start_lc.line.saturating_sub(1);
             let diag_end_line = end_lc.line.saturating_sub(1);
             let diag_start_col = start_lc.col.saturating_sub(1);
             let diag_end_col = end_lc.col.saturating_sub(1);
-            
+
             // Check if diagnostic overlaps with requested range
-            let overlaps = !(diag_end_line < range.start.line 
+            let overlaps = !(diag_end_line < range.start.line
                 || diag_start_line > range.end.line
                 || (diag_end_line == range.start.line && diag_end_col < range.start.character)
                 || (diag_start_line == range.end.line && diag_start_col > range.end.character));
-            
+
             if !overlaps {
                 continue;
             }
@@ -490,10 +476,10 @@ impl LanguageServer for DxCheckLanguageServer {
             if let Some(ref fix) = diag.fix {
                 // Create text edits from the fix
                 let mut text_edits = Vec::new();
-                
+
                 for edit in &fix.edits {
                     let (edit_start_lc, edit_end_lc) = edit.span.to_line_col(&line_index);
-                    
+
                     text_edits.push(TextEdit {
                         range: Range {
                             start: Position {
@@ -564,12 +550,12 @@ impl LanguageServer for DxCheckLanguageServer {
             // Collect all edits
             let all_diagnostics = self.lint_content(&content, &uri);
             let mut all_edits = Vec::new();
-            
+
             for diag in all_diagnostics {
                 if let Some(ref fix) = diag.fix {
                     for edit in &fix.edits {
                         let (edit_start_lc, edit_end_lc) = edit.span.to_line_col(&line_index);
-                        
+
                         all_edits.push(TextEdit {
                             range: Range {
                                 start: Position {
@@ -622,7 +608,8 @@ impl LanguageServer for DxCheckLanguageServer {
 }
 
 /// Start the LSP server on stdin/stdout
-pub async fn start_lsp_server() -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>> {
+pub async fn start_lsp_server() -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>
+{
     let stdin = tokio::io::stdin();
     let stdout = tokio::io::stdout();
 

@@ -4,7 +4,7 @@
 
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{Cache, CacheStorage, Request, Response, window};
+use web_sys::{window, Cache, CacheStorage, Request, Response};
 
 /// Open cache
 pub async fn open_cache(cache_name: &str) -> Result<Cache, JsValue> {

@@ -6,7 +6,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use console::style;
 
-use crate::dx_dir::{DX_SUBDIRS, DxDir, format_size};
+use crate::dx_dir::{format_size, DxDir, DX_SUBDIRS};
 
 /// Cache management commands
 #[derive(Subcommand, Debug)]

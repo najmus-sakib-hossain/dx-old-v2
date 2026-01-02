@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::error::{DxError, Result};
-use crate::http::{HttpClient, validate_url, verify_content_type};
+use crate::http::{validate_url, verify_content_type, HttpClient};
 use crate::types::{MediaAsset, MediaType, RateLimitConfig};
 
 /// Progress callback type for download progress updates.

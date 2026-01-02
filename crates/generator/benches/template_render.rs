@@ -2,7 +2,7 @@
 //!
 //! Benchmarks for micro and macro rendering modes.
 
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use dx_generator::{BinaryTemplate, Compiler, Generator, Parameters, RenderMode, Renderer};
 
 /// Benchmark micro renderer (direct patching).

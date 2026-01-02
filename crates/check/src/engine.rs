@@ -178,17 +178,11 @@ impl Checker {
         // Check files in parallel
         let diagnostics: Vec<Diagnostic> = if self.config.parallel.threads == 1 {
             // Single-threaded for debugging
-            files
-                .iter()
-                .flat_map(|f| self.check_file(f).unwrap_or_default())
-                .collect()
+            files.iter().flat_map(|f| self.check_file(f).unwrap_or_default()).collect()
         } else {
             // Parallel execution
             use rayon::prelude::*;
-            files
-                .par_iter()
-                .flat_map(|f| self.check_file(f).unwrap_or_default())
-                .collect()
+            files.par_iter().flat_map(|f| self.check_file(f).unwrap_or_default()).collect()
         };
 
         let duration = start.elapsed();
@@ -225,9 +219,7 @@ impl Checker {
 
             // Check if file matches include patterns
             let matches_include = self.config.include.iter().any(|pattern| {
-                glob::Pattern::new(pattern)
-                    .map(|p| p.matches_path(path))
-                    .unwrap_or(false)
+                glob::Pattern::new(pattern).map(|p| p.matches_path(path)).unwrap_or(false)
             });
 
             if !matches_include {
@@ -241,9 +233,7 @@ impl Checker {
 
             // Check if file matches exclude patterns
             let matches_exclude = self.config.exclude.iter().any(|pattern| {
-                glob::Pattern::new(pattern)
-                    .map(|p| p.matches_path(path))
-                    .unwrap_or(false)
+                glob::Pattern::new(pattern).map(|p| p.matches_path(path)).unwrap_or(false)
             });
 
             if matches_exclude {
@@ -300,10 +290,7 @@ pub enum CheckError {
         error: std::io::Error,
     },
     /// Parse error
-    Parse {
-        path: PathBuf,
-        message: String,
-    },
+    Parse { path: PathBuf, message: String },
 }
 
 impl std::fmt::Display for CheckError {
@@ -329,9 +316,7 @@ mod tests {
     fn test_check_source_no_errors() {
         let checker = Checker::new(CheckerConfig::default());
         let source = "const x = 1;";
-        let diagnostics = checker
-            .check_source(Path::new("test.js"), source)
-            .unwrap();
+        let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
         // Should have no errors for clean code
         assert!(diagnostics.iter().all(|d| d.rule_id != "parse-error"));
     }
@@ -340,9 +325,7 @@ mod tests {
     fn test_check_source_with_debugger() {
         let checker = Checker::new(CheckerConfig::default());
         let source = "debugger;";
-        let diagnostics = checker
-            .check_source(Path::new("test.js"), source)
-            .unwrap();
+        let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
         // Should detect debugger statement
         assert!(diagnostics.iter().any(|d| d.rule_id == "no-debugger"));
     }

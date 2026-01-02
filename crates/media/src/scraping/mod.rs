@@ -10,5 +10,5 @@
 mod registry;
 mod targets;
 
-pub use registry::{SCRAPING_TARGETS, ScrapingRegistry};
+pub use registry::{ScrapingRegistry, SCRAPING_TARGETS};
 pub use targets::{ScrapingCategory, ScrapingMethod, ScrapingTarget};

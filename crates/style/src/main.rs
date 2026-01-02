@@ -15,7 +15,7 @@ mod telemetry;
 mod watcher;
 
 use crate::config::Config;
-use core::{AppState, rebuild_styles, set_base_layer_present, set_properties_layer_present};
+use core::{rebuild_styles, set_base_layer_present, set_properties_layer_present, AppState};
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 use std::thread;
 use std::time::{Duration, Instant};

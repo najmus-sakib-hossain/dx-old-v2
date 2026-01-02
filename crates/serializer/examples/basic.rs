@@ -2,7 +2,7 @@
 //!
 //! This example demonstrates fundamental parsing and encoding operations.
 
-use serializer::{DxValue, encode, format_human, parse};
+use serializer::{encode, format_human, parse, DxValue};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== DX Serializer: Basic Usage ===\n");

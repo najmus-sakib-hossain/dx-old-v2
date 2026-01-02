@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod property_tests {
-    use crate::error::{DX_MAGIC, DX_VERSION, DxError};
+    use crate::error::{DxError, DX_MAGIC, DX_VERSION};
     use crate::zero::compress::{
         CompressionLevel, DxCompressed, StreamCompressor, StreamDecompressor,
     };

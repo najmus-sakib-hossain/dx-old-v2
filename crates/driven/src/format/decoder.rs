@@ -1,13 +1,13 @@
 //! Binary decoder for .drv format
 
 use super::{
-    SectionType,
     schema::{
         ContextSection, DrvHeader, PersonaSection, RuleCategory, RuleEntry, StandardsSection,
         WorkflowSection, WorkflowStep,
     },
+    SectionType,
 };
-use crate::{DrivenError, Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, DrivenError, Result};
 use bytes::Buf;
 use std::io::Cursor;
 

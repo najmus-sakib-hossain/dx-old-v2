@@ -48,17 +48,17 @@ mod round_trip_tests;
 pub use auto_formatter::{AutoFormatter, FormatError};
 pub use binary::{BinaryBuilder, BinaryReader};
 pub use convert::{
-    FormatType, auto_parse, detect_format, doc_to_human, doc_to_llm, doc_to_machine, human_to_llm,
-    human_to_machine, llm_to_human, llm_to_machine, machine_to_human, machine_to_llm,
+    auto_parse, detect_format, doc_to_human, doc_to_llm, doc_to_machine, human_to_llm,
+    human_to_machine, llm_to_human, llm_to_machine, machine_to_human, machine_to_llm, FormatType,
 };
 pub use error::*;
-pub use format_detector::{DXMB_MAGIC, DxmFormat, FormatDetector};
+pub use format_detector::{DxmFormat, FormatDetector, DXMB_MAGIC};
 pub use human_formatter::{FormatterConfig, HumanFormatter};
 pub use human_parser::HumanParser;
-pub use markdown::{MarkdownParser, to_markdown};
+pub use markdown::{to_markdown, MarkdownParser};
 pub use parser::DxmParser;
 pub use refs::*;
 pub use serializer::{HumanSerializer, LlmSerializer};
-pub use table_renderer::{Alignment, TableRenderer, TableRendererConfig, box_chars};
-pub use token::{TokenCounter, TokenDistribution, TokenEfficiency, compare_efficiency};
+pub use table_renderer::{box_chars, Alignment, TableRenderer, TableRendererConfig};
+pub use token::{compare_efficiency, TokenCounter, TokenDistribution, TokenEfficiency};
 pub use types::*;

@@ -188,15 +188,13 @@ impl CloudClient {
     /// Load local configuration cache
     pub fn load_local(&mut self) -> Result<(), CloudError> {
         let cache_file = self.config.cache_dir.join("team-config.json");
-        
+
         if cache_file.exists() {
-            let content = std::fs::read_to_string(&cache_file)
-                .map_err(|e| CloudError::Io(e.to_string()))?;
-            
-            self.local_config = Some(
-                serde_json::from_str(&content)
-                    .map_err(|e| CloudError::Parse(e.to_string()))?
-            );
+            let content =
+                std::fs::read_to_string(&cache_file).map_err(|e| CloudError::Io(e.to_string()))?;
+
+            self.local_config =
+                Some(serde_json::from_str(&content).map_err(|e| CloudError::Parse(e.to_string()))?);
         }
 
         Ok(())
@@ -212,8 +210,7 @@ impl CloudClient {
             let content = serde_json::to_string_pretty(config)
                 .map_err(|e| CloudError::Parse(e.to_string()))?;
 
-            std::fs::write(&cache_file, content)
-                .map_err(|e| CloudError::Io(e.to_string()))?;
+            std::fs::write(&cache_file, content).map_err(|e| CloudError::Io(e.to_string()))?;
         }
 
         Ok(())
@@ -223,15 +220,15 @@ impl CloudClient {
     pub async fn login_async(&mut self, email: &str, password: &str) -> Result<(), CloudError> {
         // In a real implementation, this would call the auth API
         // For now, simulate authentication
-        
+
         if email.contains('@') && !password.is_empty() {
             self.config.token = Some("mock-token-12345".to_string());
             self.config.team_id = Some("team-default".to_string());
             self.status = SyncStatus::Synced;
-            
+
             // Save credentials
             self.save_credentials()?;
-            
+
             Ok(())
         } else {
             Err(CloudError::Auth("Invalid credentials".to_string()))
@@ -243,7 +240,7 @@ impl CloudClient {
         self.config.token = None;
         self.config.team_id = None;
         self.status = SyncStatus::Disconnected;
-        
+
         // Remove stored credentials
         let _ = self.clear_credentials();
     }
@@ -270,8 +267,7 @@ impl CloudClient {
     fn clear_credentials(&self) -> Result<(), CloudError> {
         let creds_file = self.config.cache_dir.join(".credentials");
         if creds_file.exists() {
-            std::fs::remove_file(&creds_file)
-                .map_err(|e| CloudError::Io(e.to_string()))?;
+            std::fs::remove_file(&creds_file).map_err(|e| CloudError::Io(e.to_string()))?;
         }
         Ok(())
     }
@@ -452,7 +448,7 @@ impl CloudClient {
     /// Sync configuration (sync wrapper)
     pub fn sync(&mut self) -> Result<SyncStatusInfo, CloudError> {
         self.load_local()?;
-        
+
         Ok(SyncStatusInfo {
             local_version: self.local_config.as_ref().map(|c| c.version).unwrap_or(0),
             remote_version: self.local_config.as_ref().map(|c| c.version).unwrap_or(0),
@@ -564,22 +560,19 @@ impl std::error::Error for CloudError {}
 
 /// Export team configuration to a file
 pub fn export_config(config: &TeamConfig, path: &Path) -> Result<(), CloudError> {
-    let content = serde_json::to_string_pretty(config)
-        .map_err(|e| CloudError::Parse(e.to_string()))?;
+    let content =
+        serde_json::to_string_pretty(config).map_err(|e| CloudError::Parse(e.to_string()))?;
 
-    std::fs::write(path, content)
-        .map_err(|e| CloudError::Io(e.to_string()))?;
+    std::fs::write(path, content).map_err(|e| CloudError::Io(e.to_string()))?;
 
     Ok(())
 }
 
 /// Import team configuration from a file
 pub fn import_config(path: &Path) -> Result<TeamConfig, CloudError> {
-    let content = std::fs::read_to_string(path)
-        .map_err(|e| CloudError::Io(e.to_string()))?;
+    let content = std::fs::read_to_string(path).map_err(|e| CloudError::Io(e.to_string()))?;
 
-    let config = serde_json::from_str(&content)
-        .map_err(|e| CloudError::Parse(e.to_string()))?;
+    let config = serde_json::from_str(&content).map_err(|e| CloudError::Parse(e.to_string()))?;
 
     Ok(config)
 }

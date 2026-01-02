@@ -2,7 +2,7 @@
 //!
 //! Ed25519 signature verification for cache integrity
 
-use ed25519_dalek::{PUBLIC_KEY_LENGTH, SIGNATURE_LENGTH, Signature, VerifyingKey};
+use ed25519_dalek::{Signature, VerifyingKey, PUBLIC_KEY_LENGTH, SIGNATURE_LENGTH};
 
 /// Verify signature of cached data
 pub fn verify_signature(data: &[u8], signature_bytes: &[u8], public_key_bytes: &[u8]) -> bool {

@@ -23,7 +23,18 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Language identifier for cross-language rule support
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    bincode::Encode,
+    bincode::Decode,
+)]
 #[repr(u8)]
 pub enum Language {
     /// JavaScript/TypeScript/JSX/TSX (biome, oxc)
@@ -129,7 +140,18 @@ impl Language {
 }
 
 /// Rule category for organization and filtering
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    bincode::Encode,
+    bincode::Decode,
+)]
 #[repr(u8)]
 pub enum DxCategory {
     /// Possible runtime errors
@@ -178,7 +200,18 @@ impl DxCategory {
 }
 
 /// Rule severity level
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    bincode::Encode,
+    bincode::Decode,
+)]
 #[repr(u8)]
 pub enum DxSeverity {
     /// Rule is disabled
@@ -190,7 +223,18 @@ pub enum DxSeverity {
 }
 
 /// Rule source - which linter/formatter the rule comes from
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, bincode::Encode, bincode::Decode)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    bincode::Encode,
+    bincode::Decode,
+)]
 #[repr(u8)]
 pub enum RuleSource {
     /// Built-in dx-check rules
@@ -464,14 +508,8 @@ impl DxRuleDatabase {
 
         // Update indexes
         self.name_index.insert(prefixed_name, rule_id);
-        self.language_index
-            .entry(language)
-            .or_default()
-            .push(rule_id);
-        self.category_index
-            .entry(category)
-            .or_default()
-            .push(rule_id);
+        self.language_index.entry(language).or_default().push(rule_id);
+        self.category_index.entry(category).or_default().push(rule_id);
         self.source_index.entry(source).or_default().push(rule_id);
 
         // Update stats
@@ -480,11 +518,7 @@ impl DxRuleDatabase {
             .rules_per_language
             .entry(rule.language.prefix().to_string())
             .or_default() += 1;
-        *self
-            .stats
-            .rules_per_source
-            .entry(rule.source.as_str().to_string())
-            .or_default() += 1;
+        *self.stats.rules_per_source.entry(rule.source.as_str().to_string()).or_default() += 1;
 
         if rule.fixable {
             self.stats.fixable_count += 1;

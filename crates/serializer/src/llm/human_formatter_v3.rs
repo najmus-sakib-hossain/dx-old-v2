@@ -152,14 +152,14 @@ impl HumanFormatterV3 {
 
         // Separate scalars from arrays
         let mut scalars: Vec<(String, &DxLlmValue)> = Vec::new();
-        
+
         for (k, v) in context.iter() {
             let full_key = if self.config.expand_keys {
                 self.expand_key(k)
             } else {
                 k.clone()
             };
-            
+
             if matches!(v, DxLlmValue::Arr(_)) && self.config.use_list_format {
                 arrays.push((full_key, v));
             } else {
@@ -210,14 +210,14 @@ impl HumanFormatterV3 {
     fn format_array_lines(&self, key: &str, value: &DxLlmValue) -> String {
         let mut lines = Vec::new();
         lines.push(format!("{}:", key));
-        
+
         if let DxLlmValue::Arr(items) = value {
             for item in items {
                 let item_str = self.format_scalar_value(item);
                 lines.push(format!("- {}", item_str));
             }
         }
-        
+
         lines.join("\n")
     }
 
@@ -285,7 +285,7 @@ impl HumanFormatterV3 {
                             }
                         }
                     }
-                    
+
                     if matches!(&row[i], DxLlmValue::Arr(_)) && self.config.use_list_format {
                         arrays.push((key.clone(), &row[i]));
                     } else {
@@ -340,21 +340,14 @@ impl HumanFormatterV3 {
         // Calculate max key length for alignment across all rows
         let display_keys: Vec<&str> = expanded_schema
             .iter()
-            .filter_map(|key| {
-                match key.as_str() {
-                    "id" | "name" | "prefix" | "fixable" | "formatter" => None,
-                    "docs" | "documentation" => Some("reference"),
-                    other => Some(other),
-                }
+            .filter_map(|key| match key.as_str() {
+                "id" | "name" | "prefix" | "fixable" | "formatter" => None,
+                "docs" | "documentation" => Some("reference"),
+                other => Some(other),
             })
             .collect();
-        
-        let max_key_len = display_keys
-            .iter()
-            .map(|k| k.len())
-            .max()
-            .unwrap_or(0)
-            .max(11); // minimum width for "description"
+
+        let max_key_len = display_keys.iter().map(|k| k.len()).max().unwrap_or(0).max(11); // minimum width for "description"
 
         for row in &section.rows {
             // Get the row name for the nested section header
@@ -392,7 +385,7 @@ impl HumanFormatterV3 {
 
                 let value = &row[i];
                 let formatted_value = self.format_human_value(value, refs);
-                
+
                 // Rename some keys for clarity and skip some
                 let display_key = match key.as_str() {
                     "docs" | "documentation" => "reference",
@@ -453,10 +446,8 @@ impl HumanFormatterV3 {
                 }
             }
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_human_value(item, refs))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_human_value(item, refs)).collect();
                 formatted.join(" | ")
             }
         }
@@ -475,16 +466,14 @@ impl HumanFormatterV3 {
         // Check for language-specific stack sections
         match id {
             'j' => {
-                if section.schema.iter().any(|s| 
+                if section.schema.iter().any(|s| {
                     s.contains("runtime") || s.contains("bundler") || s.contains("framework")
-                ) {
+                }) {
                     return Some("stack.js".to_string());
                 }
             }
             'p' => {
-                if section.schema.iter().any(|s| 
-                    s.contains("runtime") || s.contains("framework")
-                ) {
+                if section.schema.iter().any(|s| s.contains("runtime") || s.contains("framework")) {
                     return Some("stack.python".to_string());
                 }
             }
@@ -539,10 +528,8 @@ impl HumanFormatterV3 {
             }
             DxLlmValue::Ref(key) => format!("^{}", key),
             DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_cell_value(item))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_cell_value(item)).collect();
                 formatted.join(", ")
             }
         }
@@ -575,10 +562,8 @@ impl HumanFormatterV3 {
             DxLlmValue::Ref(key) => format!("^{}", key),
             DxLlmValue::Arr(items) => {
                 // Inline array format with pipe separator
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_scalar_value(item))
-                    .collect();
+                let formatted: Vec<String> =
+                    items.iter().map(|item| self.format_scalar_value(item)).collect();
                 formatted.join(" | ")
             }
         }
@@ -641,7 +626,7 @@ mod tests {
         doc.context.insert("nm".to_string(), DxLlmValue::Str("dx".to_string()));
         doc.context.insert("v".to_string(), DxLlmValue::Str("0.0.1".to_string()));
         let output = formatter.format(&doc);
-        
+
         // Check for aligned output (with padding)
         assert!(output.contains("name"), "Output: {}", output);
         assert!(output.contains("= dx"), "Output: {}", output);
@@ -654,12 +639,15 @@ mod tests {
     fn test_format_array_with_list_syntax() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.context.insert("ed".to_string(), DxLlmValue::Arr(vec![
-            DxLlmValue::Str("neovim".to_string()),
-            DxLlmValue::Str("vscode".to_string()),
-        ]));
+        doc.context.insert(
+            "ed".to_string(),
+            DxLlmValue::Arr(vec![
+                DxLlmValue::Str("neovim".to_string()),
+                DxLlmValue::Str("vscode".to_string()),
+            ]),
+        );
         let output = formatter.format(&doc);
-        
+
         assert!(output.contains("editor:"), "Output should contain 'editor:': {}", output);
         assert!(output.contains("- neovim"));
         assert!(output.contains("- vscode"));
@@ -669,9 +657,12 @@ mod tests {
     fn test_format_quoted_strings() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.context.insert("tt".to_string(), DxLlmValue::Str("Enhanced Developing Experience".to_string()));
+        doc.context.insert(
+            "tt".to_string(),
+            DxLlmValue::Str("Enhanced Developing Experience".to_string()),
+        );
         let output = formatter.format(&doc);
-        
+
         assert!(output.contains("title = \"Enhanced Developing Experience\""));
     }
 
@@ -679,11 +670,8 @@ mod tests {
     fn test_format_section_with_arrays() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        
-        let mut section = DxSection::new(vec![
-            "repository".to_string(),
-            "tools".to_string(),
-        ]);
+
+        let mut section = DxSection::new(vec!["repository".to_string(), "tools".to_string()]);
         section.rows.push(vec![
             DxLlmValue::Str("https://github.com/user/repo".to_string()),
             DxLlmValue::Arr(vec![
@@ -692,7 +680,7 @@ mod tests {
             ]),
         ]);
         doc.sections.insert('f', section);
-        
+
         let output = formatter.format(&doc);
         assert!(output.contains("[forge]"));
         assert!(output.contains("repository = https://github.com/user/repo"));
@@ -709,7 +697,7 @@ mod tests {
         doc.refs.insert("S".to_string(), "suspicious".to_string());
         doc.refs.insert("W".to_string(), "warn".to_string());
         let output = formatter.format(&doc);
-        
+
         // Stack section should NOT be in output
         assert!(!output.contains("[stack]"), "Stack should not appear in human format");
         assert!(!output.contains("S = suspicious"), "Refs should not appear in human format");
@@ -721,12 +709,9 @@ mod tests {
         let mut doc = DxDocument::new();
         doc.refs.insert("S".to_string(), "suspicious".to_string());
         doc.refs.insert("X".to_string(), "security".to_string());
-        
-        let mut section = DxSection::new(vec![
-            "id".to_string(),
-            "name".to_string(),
-            "category".to_string(),
-        ]);
+
+        let mut section =
+            DxSection::new(vec!["id".to_string(), "name".to_string(), "category".to_string()]);
         section.rows.push(vec![
             DxLlmValue::Num(1.0),
             DxLlmValue::Str("no-console".to_string()),
@@ -738,7 +723,7 @@ mod tests {
             DxLlmValue::Ref("X".to_string()),
         ]);
         doc.sections.insert('r', section);
-        
+
         let output = formatter.format(&doc);
         // Should use simple section format [name] not [rules.name]
         assert!(output.contains("[no-console]"), "Output: {}", output);
@@ -752,11 +737,11 @@ mod tests {
     fn test_null_value_as_none() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        
+
         let mut section = DxSection::new(vec!["container".to_string()]);
         section.rows.push(vec![DxLlmValue::Null]);
         doc.sections.insert('f', section);
-        
+
         let output = formatter.format(&doc);
         assert!(output.contains("container = none"));
     }

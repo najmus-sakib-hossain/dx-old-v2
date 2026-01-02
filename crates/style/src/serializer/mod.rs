@@ -3,7 +3,7 @@
 //! This module provides serialization and deserialization of style configuration
 //! using the DX ecosystem's own serialization format, replacing FlatBuffers.
 
-use serializer::{DxDocument, DxLlmValue, document_to_machine, machine_to_document};
+use serializer::{document_to_machine, machine_to_document, DxDocument, DxLlmValue};
 use std::collections::BTreeMap;
 
 /// Error type for serialization operations

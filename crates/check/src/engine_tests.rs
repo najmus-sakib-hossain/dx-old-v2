@@ -26,14 +26,14 @@ fn arb_valid_js_source() -> impl Strategy<Value = String> {
 
 fn arb_invalid_js_source() -> impl Strategy<Value = String> {
     prop_oneof![
-        Just("const x = ;".to_string()),           // Missing expression
-        Just("function ( { }".to_string()),        // Malformed function
-        Just("const const = 5;".to_string()),      // Reserved word as identifier
-        Just("class class { }".to_string()),       // Reserved word as class name
-        Just("const x = [1, 2, ;".to_string()),    // Malformed array
-        Just("{ { { }".to_string()),               // Unbalanced braces
-        Just("if (true".to_string()),              // Incomplete if statement
-        Just("const x = (1 + ;".to_string()),      // Incomplete expression
+        Just("const x = ;".to_string()),        // Missing expression
+        Just("function ( { }".to_string()),     // Malformed function
+        Just("const const = 5;".to_string()),   // Reserved word as identifier
+        Just("class class { }".to_string()),    // Reserved word as class name
+        Just("const x = [1, 2, ;".to_string()), // Malformed array
+        Just("{ { { }".to_string()),            // Unbalanced braces
+        Just("if (true".to_string()),           // Incomplete if statement
+        Just("const x = (1 + ;".to_string()),   // Incomplete expression
     ]
 }
 
@@ -123,9 +123,7 @@ proptest! {
 fn test_debugger_detection() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "debugger;";
-    let diagnostics = checker
-        .check_source(Path::new("test.js"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
 
     assert!(
         diagnostics.iter().any(|d| d.rule_id == "no-debugger"),
@@ -138,9 +136,7 @@ fn test_debugger_detection() {
 fn test_console_detection() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "console.log('test');";
-    let diagnostics = checker
-        .check_source(Path::new("test.js"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
 
     assert!(
         diagnostics.iter().any(|d| d.rule_id == "no-console"),
@@ -155,9 +151,7 @@ fn test_check_result_methods() {
 
     // Check source with errors
     let source = "debugger; console.log('test');";
-    let diagnostics = checker
-        .check_source(Path::new("test.js"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
 
     // Create a CheckResult manually for testing
     let result = crate::engine::CheckResult {
@@ -176,9 +170,7 @@ fn test_check_result_methods() {
 fn test_valid_code_no_parse_errors() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const x = 1; const y = 2;";
-    let diagnostics = checker
-        .check_source(Path::new("test.js"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.js"), source).unwrap();
 
     assert!(
         !diagnostics.iter().any(|d| d.rule_id == "parse-error"),
@@ -191,9 +183,7 @@ fn test_valid_code_no_parse_errors() {
 fn test_typescript_detection() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const x: number = 1;";
-    let diagnostics = checker
-        .check_source(Path::new("test.ts"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.ts"), source).unwrap();
 
     // Should parse TypeScript without errors
     assert!(
@@ -207,9 +197,7 @@ fn test_typescript_detection() {
 fn test_jsx_detection() {
     let checker = Checker::new(CheckerConfig::default());
     let source = "const element = <div>Hello</div>;";
-    let diagnostics = checker
-        .check_source(Path::new("test.jsx"), source)
-        .unwrap();
+    let diagnostics = checker.check_source(Path::new("test.jsx"), source).unwrap();
 
     // Should parse JSX without errors
     assert!(

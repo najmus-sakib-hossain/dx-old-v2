@@ -3,7 +3,6 @@ use super::Palette;
 #[allow(unused_imports)]
 use crate::core::color::utils::no_std::FloatExt;
 use crate::core::color::{
-    Map,
     color::{Argb, Oklch},
     dynamic_color::Variant,
     hct::Hct,
@@ -11,6 +10,7 @@ use crate::core::color::{
         SchemeContent, SchemeExpressive, SchemeFidelity, SchemeFruitSalad, SchemeMonochrome,
         SchemeNeutral, SchemeRainbow, SchemeTonalSpot, SchemeVibrant,
     },
+    Map,
 };
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;

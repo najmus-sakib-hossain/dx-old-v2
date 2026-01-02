@@ -20,9 +20,9 @@ mod legacy {
         context::{ComponentStateManager, TrafficBranch},
         crdt::{Operation, OperationType, Position},
         storage::{
-            Database,
             blob::Blob,
             r2::{R2Config, R2Storage},
+            Database,
         },
         watcher::{ForgeEvent, ForgeWatcher},
     };

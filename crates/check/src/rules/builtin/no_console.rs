@@ -49,10 +49,7 @@ impl Rule for NoConsole {
                         format!("Unexpected console.{method} statement"),
                     )
                     .with_suggestion("Remove this console statement before deploying to production")
-                    .with_fix(Fix::delete(
-                        "Remove console statement",
-                        find_statement_span(call),
-                    ));
+                    .with_fix(Fix::delete("Remove console statement", find_statement_span(call)));
 
                     ctx.report(diagnostic);
                 }

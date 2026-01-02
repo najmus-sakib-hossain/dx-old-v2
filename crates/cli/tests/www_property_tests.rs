@@ -21,7 +21,7 @@ use tempfile::TempDir;
 /// Convert route path to file path
 fn route_to_file_path(route: &str, dynamic: bool) -> String {
     let path = route.trim_start_matches('/');
-    
+
     if path.is_empty() {
         return "index.tsx".to_string();
     }
@@ -46,10 +46,8 @@ fn route_to_file_path(route: &str, dynamic: bool) -> String {
 
 /// Convert file path back to route path
 fn file_path_to_route(file_path: &str) -> String {
-    let path = file_path
-        .trim_end_matches(".tsx")
-        .trim_end_matches(".ts");
-    
+    let path = file_path.trim_end_matches(".tsx").trim_end_matches(".ts");
+
     if path == "index" {
         return "/".to_string();
     }
@@ -60,16 +58,14 @@ fn file_path_to_route(file_path: &str) -> String {
 /// Extract page name from route path
 fn extract_page_name(route: &str) -> String {
     let path = route.trim_start_matches('/');
-    
+
     if path.is_empty() {
         return "HomePage".to_string();
     }
 
     let last_segment = path.split('/').last().unwrap_or("Page");
-    let clean_segment = last_segment
-        .trim_start_matches('[')
-        .trim_end_matches(']');
-    
+    let clean_segment = last_segment.trim_start_matches('[').trim_end_matches(']');
+
     clean_segment
         .split(|c: char| c == '-' || c == '_')
         .map(|word| {
@@ -118,14 +114,9 @@ fn generate_config(name: &str, template: &str, features: &[&str]) -> String {
     let features_str = if features.is_empty() {
         String::new()
     } else {
-        let feature_lines: Vec<String> = features
-            .iter()
-            .map(|f| format!("    {}: true", f))
-            .collect();
-        format!(
-            "\n  features: {{\n{}\n  }}",
-            feature_lines.join("\n")
-        )
+        let feature_lines: Vec<String> =
+            features.iter().map(|f| format!("    {}: true", f)).collect();
+        format!("\n  features: {{\n{}\n  }}", feature_lines.join("\n"))
     };
 
     format!(
@@ -257,13 +248,13 @@ proptest! {
     ) {
         let feature_refs: Vec<&str> = features.iter().map(|s| s.as_str()).collect();
         let config = generate_config(&name, &template, &feature_refs);
-        
+
         // Verify config contains required fields
         prop_assert!(is_valid_config(&config, &name));
-        
+
         // Verify template is mentioned
         prop_assert!(config.contains(&format!("template: {}", template)));
-        
+
         // Verify features are included if specified
         for feature in &features {
             prop_assert!(config.contains(&format!("{}: true", feature)));
@@ -282,13 +273,13 @@ proptest! {
         name in arbitrary_component_name(),
     ) {
         let content = generate_component_content(&name);
-        
+
         // Verify component structure
         prop_assert!(is_valid_component(&content, &name));
-        
+
         // Verify props interface exists
         prop_assert!(content.contains(&format!("{}Props", name)));
-        
+
         // Verify export default
         prop_assert!(content.contains("export default function"));
     }
@@ -305,11 +296,11 @@ proptest! {
     ) {
         let file_path = route_to_file_path(&route, false);
         let recovered_route = file_path_to_route(&file_path);
-        
+
         // Normalize routes for comparison (handle trailing slashes)
         let normalized_original = route.trim_end_matches('/');
         let normalized_original = if normalized_original.is_empty() { "/" } else { normalized_original };
-        
+
         prop_assert_eq!(normalized_original, recovered_route);
     }
 
@@ -323,14 +314,14 @@ proptest! {
         route in arbitrary_dynamic_route(),
     ) {
         let file_path = route_to_file_path(&route, false);
-        
+
         // Count dynamic segments in route
         let route_dynamic_count = route.matches('[').count();
         let file_dynamic_count = file_path.matches('[').count();
-        
+
         // File should preserve dynamic segments
         prop_assert_eq!(route_dynamic_count, file_dynamic_count);
-        
+
         // File should end with .tsx
         prop_assert!(file_path.ends_with(".tsx"));
     }
@@ -345,16 +336,16 @@ proptest! {
         route in arbitrary_route_path(),
     ) {
         let file_path = route_to_file_path(&route, false);
-        
+
         // Should end with .tsx
         prop_assert!(file_path.ends_with(".tsx"));
-        
+
         // Should not contain double slashes
         prop_assert!(!file_path.contains("//"));
-        
+
         // Should not start with slash (relative path)
         prop_assert!(!file_path.starts_with('/'));
-        
+
         // Should be parseable as a path
         let path = PathBuf::from(&file_path);
         prop_assert!(path.extension().map(|e| e == "tsx").unwrap_or(false));
@@ -370,13 +361,13 @@ proptest! {
         route in arbitrary_route_path(),
     ) {
         let page_name = extract_page_name(&route);
-        
+
         // Should end with "Page"
         prop_assert!(page_name.ends_with("Page"));
-        
+
         // Should start with uppercase (PascalCase)
         prop_assert!(page_name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false));
-        
+
         // Should not contain hyphens or underscores
         prop_assert!(!page_name.contains('-'));
         prop_assert!(!page_name.contains('_'));
@@ -450,19 +441,27 @@ fn test_config_without_features() {
 fn test_scaffolding_directory_structure() {
     let temp_dir = TempDir::new().unwrap();
     let project_path = temp_dir.path().join("test-project");
-    
+
     // Create directories as the scaffolding would
-    let dirs = vec!["pages", "components", "api", "content", "layouts", "public", "styles"];
+    let dirs = vec![
+        "pages",
+        "components",
+        "api",
+        "content",
+        "layouts",
+        "public",
+        "styles",
+    ];
     std::fs::create_dir_all(&project_path).unwrap();
-    
+
     for dir in &dirs {
         std::fs::create_dir_all(project_path.join(dir)).unwrap();
     }
-    
+
     // Write config
     let config = generate_config("test-project", "default", &[]);
     std::fs::write(project_path.join("dx.config"), &config).unwrap();
-    
+
     // Verify structure
     assert!(project_path.join("dx.config").exists());
     for dir in &dirs {
@@ -474,8 +473,16 @@ fn test_scaffolding_directory_structure() {
 #[test]
 fn test_minimal_template_structure() {
     let minimal_dirs = vec!["pages", "components", "public"];
-    let full_dirs = vec!["pages", "components", "api", "content", "layouts", "public", "styles"];
-    
+    let full_dirs = vec![
+        "pages",
+        "components",
+        "api",
+        "content",
+        "layouts",
+        "public",
+        "styles",
+    ];
+
     // Minimal should have fewer directories
     assert!(minimal_dirs.len() < full_dirs.len());
 }
@@ -484,7 +491,7 @@ fn test_minimal_template_structure() {
 #[test]
 fn test_api_only_template_structure() {
     let api_dirs = vec!["api", "public"];
-    
+
     // API-only should not have pages
     assert!(!api_dirs.contains(&"pages"));
     assert!(api_dirs.contains(&"api"));

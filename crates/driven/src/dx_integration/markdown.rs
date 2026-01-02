@@ -12,8 +12,8 @@
 use crate::parser::UnifiedRule;
 use crate::{DrivenConfig, Result};
 use dx_markdown::{
-    CodeBlockNode, DxmDocument, DxmNode, HeaderNode, InlineNode, ListItem, ListNode, doc_to_human,
-    doc_to_llm, doc_to_machine,
+    doc_to_human, doc_to_llm, doc_to_machine, CodeBlockNode, DxmDocument, DxmNode, HeaderNode,
+    InlineNode, ListItem, ListNode,
 };
 
 /// Configuration for DX Markdown output

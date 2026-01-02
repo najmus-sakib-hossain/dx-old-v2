@@ -123,7 +123,7 @@ impl LoadedPlugin {
         let meta = plugin.meta();
         let rules = plugin.rules();
         plugin.on_load();
-        
+
         Self {
             meta,
             plugin,
@@ -204,7 +204,7 @@ impl PluginLoader {
             if let Ok(entries) = std::fs::read_dir(path) {
                 for entry in entries.flatten() {
                     let entry_path = entry.path();
-                    
+
                     // Check for dx-plugin.toml manifest
                     let manifest_path = if entry_path.is_dir() {
                         entry_path.join("dx-plugin.toml")
@@ -228,11 +228,11 @@ impl PluginLoader {
 
     /// Parse plugin manifest file
     fn parse_manifest(&self, path: &Path) -> Result<PluginMeta, PluginError> {
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| PluginError::ManifestRead(e.to_string()))?;
-        
-        let manifest: PluginManifest = toml::from_str(&content)
-            .map_err(|e| PluginError::ManifestParse(e.to_string()))?;
+        let content =
+            std::fs::read_to_string(path).map_err(|e| PluginError::ManifestRead(e.to_string()))?;
+
+        let manifest: PluginManifest =
+            toml::from_str(&content).map_err(|e| PluginError::ManifestParse(e.to_string()))?;
 
         Ok(PluginMeta {
             name: manifest.plugin.name,
@@ -264,14 +264,14 @@ impl PluginLoader {
 
             if manifest_path.exists() {
                 let meta = self.parse_manifest(&manifest_path)?;
-                
+
                 // Load based on plugin type
                 match meta.plugin_type {
                     PluginType::Native => {
                         // For now, native plugins are not dynamically loadable
                         // They must be compiled into dx-check
                         return Err(PluginError::NotSupported(
-                            "Native plugins must be compiled into dx-check".to_string()
+                            "Native plugins must be compiled into dx-check".to_string(),
                         ));
                     }
                     PluginType::Wasm => {
@@ -282,7 +282,7 @@ impl PluginLoader {
                     }
                     PluginType::Builtin => {
                         return Err(PluginError::NotSupported(
-                            "Cannot dynamically load builtin plugins".to_string()
+                            "Cannot dynamically load builtin plugins".to_string(),
                         ));
                     }
                 }
@@ -293,23 +293,31 @@ impl PluginLoader {
     }
 
     /// Load a WASM plugin
-    fn load_wasm_plugin(&mut self, _dir: &Path, meta: PluginMeta) -> Result<&LoadedPlugin, PluginError> {
+    fn load_wasm_plugin(
+        &mut self,
+        _dir: &Path,
+        meta: PluginMeta,
+    ) -> Result<&LoadedPlugin, PluginError> {
         // WASM plugin loading will be implemented with wasmer/wasmtime
         // For now, return a placeholder
         let plugin = Arc::new(WasmPluginStub { meta: meta.clone() });
         let loaded = LoadedPlugin::new(plugin);
-        
+
         self.plugins.insert(meta.name.clone(), loaded);
         Ok(self.plugins.get(&meta.name).unwrap())
     }
 
     /// Load a JavaScript plugin
-    fn load_js_plugin(&mut self, _dir: &Path, meta: PluginMeta) -> Result<&LoadedPlugin, PluginError> {
+    fn load_js_plugin(
+        &mut self,
+        _dir: &Path,
+        meta: PluginMeta,
+    ) -> Result<&LoadedPlugin, PluginError> {
         // JavaScript plugin loading will be implemented with dx-js-runtime
         // For now, return a placeholder
         let plugin = Arc::new(JsPluginStub { meta: meta.clone() });
         let loaded = LoadedPlugin::new(plugin);
-        
+
         self.plugins.insert(meta.name.clone(), loaded);
         Ok(self.plugins.get(&meta.name).unwrap())
     }
@@ -457,7 +465,7 @@ impl Plugin for BuiltinPlugin {
 
     fn rules(&self) -> Vec<Box<dyn Rule>> {
         use crate::rules::builtin::*;
-        
+
         vec![
             Box::new(NoConsole::new(vec![])),
             Box::<NoDebugger>::default(),

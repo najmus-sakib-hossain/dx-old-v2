@@ -6,17 +6,17 @@ use crate::daemon::{DaemonEvent, DaemonState};
 use crate::tools::ToolRegistry;
 use anyhow::Result;
 use axum::{
-    Router,
-    extract::State,
     extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::State,
     response::IntoResponse,
     routing::get,
+    Router,
 };
 use futures::{SinkExt, StreamExt};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use tokio::sync::broadcast;
 
 // ============================================================================

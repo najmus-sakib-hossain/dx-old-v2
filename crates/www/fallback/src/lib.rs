@@ -8,7 +8,7 @@
 //! - Progressive enhancement
 //! - Zero client-side JavaScript required
 
-use maud::{DOCTYPE, Markup, PreEscaped, html};
+use maud::{html, Markup, PreEscaped, DOCTYPE};
 
 /// Page metadata
 #[derive(Debug, Clone)]

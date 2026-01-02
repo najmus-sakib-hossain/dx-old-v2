@@ -57,7 +57,7 @@ mod safe_deserialize_props;
 // Core exports
 pub use builder::DxZeroBuilder;
 pub use deserialize::from_bytes;
-pub use format::{DxFormat, FormatMode, detect_format, parse_auto};
+pub use format::{detect_format, parse_auto, DxFormat, FormatMode};
 pub use header::{
     DxZeroHeader, FLAG_HAS_HEAP, FLAG_HAS_INTERN, FLAG_HAS_LENGTH_TABLE, FLAG_LITTLE_ENDIAN,
 };
@@ -71,9 +71,9 @@ pub use arena::{DxArena, DxArenaPool, DxBatchBuilder};
 pub use compress::{CompressionLevel, DxCompressed, StreamCompressor, StreamDecompressor};
 pub use inline::{DxInlineBytes, DxInlineString, MAX_INLINE_BYTES, MAX_INLINE_STRING};
 pub use mmap::{DxMmap, DxMmapBatch};
-pub use prefetch::{PrefetchHint, PrefetchProcessor, prefetch, prefetch_lines, prefetch_range};
+pub use prefetch::{prefetch, prefetch_lines, prefetch_range, PrefetchHint, PrefetchProcessor};
 pub use quantum::{QuantumLayout, QuantumReader, QuantumType, QuantumWriter};
-pub use simd512::runtime::{SimdLevel, detect_simd_level, has_avx2, has_avx512, has_sse42};
+pub use simd512::runtime::{detect_simd_level, has_avx2, has_avx512, has_sse42, SimdLevel};
 
 /// DX-Zero magic bytes: 0x5A 0x44 ("ZD" little-endian)
 pub const MAGIC: [u8; 2] = [0x5A, 0x44];

@@ -97,7 +97,7 @@ impl TomlHandler {
         // The toml crate's error message often contains location info
         // Format: "... at line X column Y"
         let error_str = error.to_string();
-        
+
         let mut line = None;
         let mut col = None;
 
@@ -188,7 +188,6 @@ impl LanguageHandler for TomlHandler {
         "toml"
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -372,27 +371,31 @@ mod property_tests {
             // Simple key-value
             arb_toml_kv().prop_map(|kv| format!("{}\n", kv)),
             // Table with unique key-values (use index to ensure uniqueness)
-            (arb_toml_key(), prop::collection::vec(arb_toml_value(), 1..5))
-                .prop_map(|(table, values)| {
-                    let kvs: Vec<String> = values.iter().enumerate()
+            (arb_toml_key(), prop::collection::vec(arb_toml_value(), 1..5)).prop_map(
+                |(table, values)| {
+                    let kvs: Vec<String> = values
+                        .iter()
+                        .enumerate()
                         .map(|(i, v)| format!("key{} = {}", i, v))
                         .collect();
                     format!("[{}]\n{}\n", table, kvs.join("\n"))
-                }),
+                }
+            ),
             // Multiple tables with unique names
-            (arb_toml_key(), arb_toml_kv())
-                .prop_map(|(t1, kv1)| {
-                    format!("[{}]\n{}\n\n[other_table]\nvalue = 42\n", t1, kv1)
-                }),
+            (arb_toml_key(), arb_toml_kv()).prop_map(|(t1, kv1)| {
+                format!("[{}]\n{}\n\n[other_table]\nvalue = 42\n", t1, kv1)
+            }),
             // Nested table
-            (arb_toml_key(), arb_toml_key(), arb_toml_kv())
-                .prop_filter_map("tables must be different", |(t1, t2, kv)| {
+            (arb_toml_key(), arb_toml_key(), arb_toml_kv()).prop_filter_map(
+                "tables must be different",
+                |(t1, t2, kv)| {
                     if t1 != t2 {
                         Some(format!("[{}.{}]\n{}\n", t1, t2, kv))
                     } else {
                         None
                     }
-                }),
+                }
+            ),
         ]
     }
 
@@ -471,7 +474,7 @@ mod property_tests {
 
             // Valid TOML content should produce no syntax errors
             let diagnostics = handler.validate_toml(path, &content);
-            
+
             prop_assert!(
                 diagnostics.is_empty(),
                 "Valid TOML content should not produce syntax errors, but got: {:?}",
@@ -489,7 +492,7 @@ mod property_tests {
 
             // Invalid TOML content should produce at least one syntax error
             let diagnostics = handler.validate_toml(path, &content);
-            
+
             prop_assert!(
                 !diagnostics.is_empty(),
                 "Invalid TOML content should produce syntax errors, but got none for: {:?}",

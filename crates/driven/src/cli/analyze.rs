@@ -1,6 +1,6 @@
 //! Analyze command - analyze codebase for context
 
-use crate::{Result, context::ProjectScanner};
+use crate::{context::ProjectScanner, Result};
 use std::path::Path;
 
 /// Analyze command handler

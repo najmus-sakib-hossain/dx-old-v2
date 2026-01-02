@@ -3,7 +3,7 @@
 //! This example shows how to generate framework-specific components
 //! for React, Vue, Svelte, Solid, Qwik, and Astro from icons.
 
-use dx_icon::{Icon, icons};
+use dx_icon::{icons, Icon};
 
 fn main() {
     println!("=== Framework Code Generation Example ===\n");

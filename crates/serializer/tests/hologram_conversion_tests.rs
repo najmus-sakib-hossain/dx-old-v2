@@ -8,7 +8,7 @@
 //! 5. Human → Machine (compress)
 //! 6. Machine → Human (format_human)
 
-use serializer::hologram::{Deflater, HologramConfig, Inflater, deflate, inflate};
+use serializer::hologram::{deflate, inflate, Deflater, HologramConfig, Inflater};
 
 #[test]
 fn test_llm_to_human_simple_keyvalue() {

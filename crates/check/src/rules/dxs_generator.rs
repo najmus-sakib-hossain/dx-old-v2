@@ -24,10 +24,7 @@ pub fn generate_all_dxs_files(output_dir: &Path) -> Result<()> {
         std::collections::HashMap::new();
 
     for rule in &db.rules {
-        language_groups
-            .entry(rule.language)
-            .or_default()
-            .push(rule.clone());
+        language_groups.entry(rule.language).or_default().push(rule.clone());
     }
 
     // Generate one .dxs file per language
@@ -56,7 +53,10 @@ fn generate_dxs_file(filepath: &Path, language: Language, rules: &[DxRule]) -> R
 
     content.push_str("@meta\n");
     content.push_str(&format!("language: \"{}\"\n", language_to_name(language)));
-    content.push_str(&format!("source: \"{}\"\n", RuleSource::as_str(&rules.first().map_or(RuleSource::DxCheck, |r| r.source))));
+    content.push_str(&format!(
+        "source: \"{}\"\n",
+        RuleSource::as_str(&rules.first().map_or(RuleSource::DxCheck, |r| r.source))
+    ));
     content.push_str("version: \"0.1.0\"\n");
     content.push_str(&format!("total_rules: {}\n", rules.len()));
     content.push_str("\n");

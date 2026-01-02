@@ -270,7 +270,6 @@ impl MediaCommands {
     }
 }
 
-
 // ============================================================================
 // Command Implementations
 // ============================================================================
@@ -278,23 +277,28 @@ impl MediaCommands {
 /// Check if we're in a dx-www project
 fn find_project_root() -> Result<PathBuf> {
     let cwd = std::env::current_dir().context("Failed to get current directory")?;
-    
+
     // Look for dx.config in current or parent directories
     let mut current = cwd.as_path();
     loop {
-        let config_candidates = ["dx.config", "dx.config.dx", "dx.config.json", "dx.config.toml"];
+        let config_candidates = [
+            "dx.config",
+            "dx.config.dx",
+            "dx.config.json",
+            "dx.config.toml",
+        ];
         for candidate in config_candidates {
             if current.join(candidate).exists() {
                 return Ok(current.to_path_buf());
             }
         }
-        
+
         match current.parent() {
             Some(parent) => current = parent,
             None => break,
         }
     }
-    
+
     Err(anyhow::anyhow!(
         "Not in a dx-www project. Run `dx www new <name>` to create a project."
     ))
@@ -331,7 +335,15 @@ async fn new_project(name: &str, template: &str, features: Option<&str>) -> Resu
     let dirs = match template {
         "minimal" => vec!["pages", "components", "public"],
         "api-only" => vec!["api", "public"],
-        _ => vec!["pages", "components", "api", "content", "layouts", "public", "styles"],
+        _ => vec![
+            "pages",
+            "components",
+            "api",
+            "content",
+            "layouts",
+            "public",
+            "styles",
+        ],
     };
 
     for dir in &dirs {
@@ -340,9 +352,8 @@ async fn new_project(name: &str, template: &str, features: Option<&str>) -> Resu
     }
 
     // Parse features
-    let enabled_features: Vec<&str> = features
-        .map(|f| f.split(',').map(|s| s.trim()).collect())
-        .unwrap_or_default();
+    let enabled_features: Vec<&str> =
+        features.map(|f| f.split(',').map(|s| s.trim()).collect()).unwrap_or_default();
 
     // Generate dx.config
     let config_content = generate_config(name, template, &enabled_features);
@@ -377,12 +388,8 @@ async fn new_project(name: &str, template: &str, features: Option<&str>) -> Resu
 /// Generate a new component
 async fn generate_component(name: &str, path: Option<&PathBuf>, with_test: bool) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Generating component: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+
+    println!("{} Generating component: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Determine output path
     let output_dir = match path {
@@ -402,7 +409,8 @@ async fn generate_component(name: &str, path: Option<&PathBuf>, with_test: bool)
     println!(
         "  {} Created {}",
         style("✓").green(),
-        style(component_path.strip_prefix(&project_root).unwrap_or(&component_path).display()).cyan()
+        style(component_path.strip_prefix(&project_root).unwrap_or(&component_path).display())
+            .cyan()
     );
 
     // Generate test file if requested
@@ -425,12 +433,8 @@ async fn generate_component(name: &str, path: Option<&PathBuf>, with_test: bool)
 /// Generate a new page route
 async fn generate_route(path: &str, layout: Option<&str>, dynamic: bool) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Generating route: {}",
-        style("⚙").cyan(),
-        style(path).cyan().bold()
-    );
+
+    println!("{} Generating route: {}", style("⚙").cyan(), style(path).cyan().bold());
 
     // Convert route path to file path
     let file_path = route_to_file_path(path, dynamic);
@@ -460,12 +464,8 @@ async fn generate_route(path: &str, layout: Option<&str>, dynamic: bool) -> Resu
 /// Generate a new API route
 async fn generate_api(name: &str, method: &str, with_schema: bool) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Generating API route: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+
+    println!("{} Generating API route: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Validate method
     let valid_methods = ["GET", "POST", "PUT", "DELETE", "PATCH"];
@@ -500,12 +500,8 @@ async fn generate_api(name: &str, method: &str, with_schema: bool) -> Result<()>
 /// Generate a DXM content file
 async fn generate_content(name: &str) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Generating content: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+
+    println!("{} Generating content: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     let content_dir = project_root.join("content");
     std::fs::create_dir_all(&content_dir)
@@ -525,11 +521,10 @@ async fn generate_content(name: &str) -> Result<()> {
     Ok(())
 }
 
-
 /// Build project for production
 async fn build_project(target: &str, analyze: bool) -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!(
         "{} Building project for target: {}",
         style("⚙").cyan(),
@@ -569,7 +564,7 @@ async fn build_project(target: &str, analyze: bool) -> Result<()> {
 /// Start development server
 async fn start_dev_server(port: u16) -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!(
         "{} Starting development server on port {}",
         style("⚙").cyan(),
@@ -585,7 +580,7 @@ async fn start_dev_server(port: u16) -> Result<()> {
 /// Start production server
 async fn start_prod_server(port: u16) -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!(
         "{} Starting production server on port {}",
         style("⚙").cyan(),
@@ -596,9 +591,7 @@ async fn start_prod_server(port: u16) -> Result<()> {
     // For now, use dev server
     let entry = project_root.join("dist");
     if !entry.exists() {
-        return Err(anyhow::anyhow!(
-            "No build found. Run `dx www build` first."
-        ));
+        return Err(anyhow::anyhow!("No build found. Run `dx www build` first."));
     }
 
     println!("  Production server starting...");
@@ -611,7 +604,7 @@ async fn start_prod_server(port: u16) -> Result<()> {
 /// Show project information
 async fn show_info() -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!("{} DX-WWW Project Information", style("📋").cyan());
     println!();
 
@@ -630,15 +623,20 @@ async fn show_info() -> Result<()> {
 
 /// Find config file in project
 fn find_config_file(root: &PathBuf) -> Result<PathBuf> {
-    let candidates = ["dx.config", "dx.config.dx", "dx.config.json", "dx.config.toml"];
-    
+    let candidates = [
+        "dx.config",
+        "dx.config.dx",
+        "dx.config.json",
+        "dx.config.toml",
+    ];
+
     for candidate in candidates {
         let path = root.join(candidate);
         if path.exists() {
             return Ok(path);
         }
     }
-    
+
     Err(anyhow::anyhow!("No dx.config file found in project root"))
 }
 
@@ -663,7 +661,7 @@ const FEATURE_DESCRIPTIONS: &[(&str, &str, &[&str])] = &[
 
 async fn enable_feature(name: &str) -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     // Validate feature name
     if !dx_www_core::www_config::FeaturesConfig::is_valid_feature_name(name) {
         return Err(anyhow::anyhow!(
@@ -673,11 +671,7 @@ async fn enable_feature(name: &str) -> Result<()> {
         ));
     }
 
-    println!(
-        "{} Enabling feature: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+    println!("{} Enabling feature: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Load config
     let config_path = find_config_file(&project_root)?;
@@ -685,17 +679,12 @@ async fn enable_feature(name: &str) -> Result<()> {
 
     // Check if already enabled
     if config.features.is_enabled(name) {
-        println!(
-            "  {} Feature '{}' is already enabled",
-            style("ℹ").blue(),
-            style(name).cyan()
-        );
+        println!("  {} Feature '{}' is already enabled", style("ℹ").blue(), style(name).cyan());
         return Ok(());
     }
 
     // Enable feature with dependencies
-    let enabled = config.features.enable_with_dependencies(name)
-        .map_err(|e| anyhow::anyhow!(e))?;
+    let enabled = config.features.enable_with_dependencies(name).map_err(|e| anyhow::anyhow!(e))?;
 
     // Show what was enabled
     if enabled.len() > 1 {
@@ -712,11 +701,7 @@ async fn enable_feature(name: &str) -> Result<()> {
     std::fs::write(&config_path, config_content)
         .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
 
-    println!(
-        "  {} Feature '{}' enabled",
-        style("✓").green(),
-        style(name).cyan()
-    );
+    println!("  {} Feature '{}' enabled", style("✓").green(), style(name).cyan());
 
     // Show feature description
     if let Some((_, description, _)) = FEATURE_DESCRIPTIONS.iter().find(|(n, _, _)| *n == name) {
@@ -728,7 +713,7 @@ async fn enable_feature(name: &str) -> Result<()> {
 
 async fn disable_feature(name: &str) -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     // Validate feature name
     if !dx_www_core::www_config::FeaturesConfig::is_valid_feature_name(name) {
         return Err(anyhow::anyhow!(
@@ -738,11 +723,7 @@ async fn disable_feature(name: &str) -> Result<()> {
         ));
     }
 
-    println!(
-        "{} Disabling feature: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+    println!("{} Disabling feature: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Load config
     let config_path = find_config_file(&project_root)?;
@@ -750,11 +731,7 @@ async fn disable_feature(name: &str) -> Result<()> {
 
     // Check if already disabled
     if !config.features.is_enabled(name) {
-        println!(
-            "  {} Feature '{}' is already disabled",
-            style("ℹ").blue(),
-            style(name).cyan()
-        );
+        println!("  {} Feature '{}' is already disabled", style("ℹ").blue(), style(name).cyan());
         return Ok(());
     }
 
@@ -786,18 +763,14 @@ async fn disable_feature(name: &str) -> Result<()> {
     std::fs::write(&config_path, config_content)
         .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
 
-    println!(
-        "  {} Feature '{}' disabled",
-        style("✓").green(),
-        style(name).cyan()
-    );
+    println!("  {} Feature '{}' disabled", style("✓").green(), style(name).cyan());
 
     Ok(())
 }
 
 async fn list_features() -> Result<()> {
     let project_root = find_project_root().ok();
-    
+
     println!("{} Available Features:", style("📋").cyan());
     println!();
 
@@ -828,13 +801,7 @@ async fn list_features() -> Result<()> {
             format!(" (requires: {})", deps.join(", "))
         };
 
-        println!(
-            "  {} {} - {}{}",
-            status,
-            style(name).cyan(),
-            description,
-            style(deps_str).dim()
-        );
+        println!("  {} {} - {}{}", status, style(name).cyan(), description, style(deps_str).dim());
     }
 
     // Show dependency warnings if in a project
@@ -876,32 +843,30 @@ const BUILTIN_TEMPLATES: &[(&str, &str)] = &[
 
 async fn list_templates() -> Result<()> {
     let project_root = find_project_root().ok();
-    
+
     println!("{} Available Templates:", style("📋").cyan());
     println!();
-    
+
     // List built-in templates
     println!("  {} Built-in Templates:", style("●").green());
     for (name, description) in BUILTIN_TEMPLATES {
         println!("    {} - {}", style(name).cyan(), description);
     }
-    
+
     // List custom templates if in a project
     if let Some(root) = project_root {
         let custom_templates_dir = root.join(".dx").join("templates").join("custom");
         if custom_templates_dir.exists() {
             println!();
             println!("  {} Custom Templates:", style("●").yellow());
-            
+
             if let Ok(entries) = std::fs::read_dir(&custom_templates_dir) {
                 let mut found = false;
                 for entry in entries.flatten() {
                     let path = entry.path();
                     if path.extension().map_or(false, |e| e == "hbs" || e == "dxt") {
                         found = true;
-                        let name = path.file_stem()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or("unknown");
+                        let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
                         // Remove .dxt suffix if present
                         let name = name.trim_end_matches(".dxt");
                         println!("    {} (custom)", style(name).cyan());
@@ -913,7 +878,7 @@ async fn list_templates() -> Result<()> {
             }
         }
     }
-    
+
     println!();
     println!("  Use {} to add a custom template", style("dx www template add <path>").cyan());
 
@@ -922,12 +887,8 @@ async fn list_templates() -> Result<()> {
 
 async fn add_template(path: &PathBuf) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Adding template from: {}",
-        style("⚙").cyan(),
-        style(path.display()).cyan()
-    );
+
+    println!("{} Adding template from: {}", style("⚙").cyan(), style(path.display()).cyan());
 
     if !path.exists() {
         return Err(anyhow::anyhow!("Template file not found: {}", path.display()));
@@ -944,23 +905,21 @@ async fn add_template(path: &PathBuf) -> Result<()> {
 
     // Create custom templates directory
     let custom_templates_dir = project_root.join(".dx").join("templates").join("custom");
-    std::fs::create_dir_all(&custom_templates_dir)
-        .with_context(|| format!("Failed to create templates directory: {}", custom_templates_dir.display()))?;
+    std::fs::create_dir_all(&custom_templates_dir).with_context(|| {
+        format!("Failed to create templates directory: {}", custom_templates_dir.display())
+    })?;
 
     // Copy template to custom templates directory
-    let template_name = path.file_name()
+    let template_name = path
+        .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| anyhow::anyhow!("Invalid template filename"))?;
-    
+
     let dest_path = custom_templates_dir.join(template_name);
     std::fs::copy(path, &dest_path)
         .with_context(|| format!("Failed to copy template to: {}", dest_path.display()))?;
 
-    println!(
-        "  {} Template added: {}",
-        style("✓").green(),
-        style(template_name).cyan()
-    );
+    println!("  {} Template added: {}", style("✓").green(), style(template_name).cyan());
     println!();
     println!("  Template is now available for use in this project.");
 
@@ -984,12 +943,8 @@ const AVAILABLE_ICON_SETS: &[(&str, &str)] = &[
 
 async fn add_icon(name: &str) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Adding icon: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+
+    println!("{} Adding icon: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Parse icon name (format: "set:icon-name" or just "icon-name")
     let (icon_set, icon_name) = if name.contains(':') {
@@ -1018,27 +973,23 @@ async fn add_icon(name: &str) -> Result<()> {
         if !icons_config.sets.contains(&set.to_string()) {
             // Validate icon set
             if !AVAILABLE_ICON_SETS.iter().any(|(s, _)| *s == set) {
+                println!("  {} Unknown icon set: {}", style("⚠").yellow(), style(set).yellow());
                 println!(
-                    "  {} Unknown icon set: {}",
-                    style("⚠").yellow(),
-                    style(set).yellow()
+                    "  Available sets: {}",
+                    AVAILABLE_ICON_SETS.iter().map(|(s, _)| *s).collect::<Vec<_>>().join(", ")
                 );
-                println!("  Available sets: {}", AVAILABLE_ICON_SETS.iter().map(|(s, _)| *s).collect::<Vec<_>>().join(", "));
             }
             icons_config.sets.push(set.to_string());
-            println!(
-                "  {} Added icon set: {}",
-                style("✓").green(),
-                style(set).cyan()
-            );
+            println!("  {} Added icon set: {}", style("✓").green(), style(set).cyan());
         }
     }
 
     // Create icons directory if using custom icons
     let icons_dir = project_root.join("public").join("icons");
     if !icons_dir.exists() {
-        std::fs::create_dir_all(&icons_dir)
-            .with_context(|| format!("Failed to create icons directory: {}", icons_dir.display()))?;
+        std::fs::create_dir_all(&icons_dir).with_context(|| {
+            format!("Failed to create icons directory: {}", icons_dir.display())
+        })?;
     }
 
     // Create a placeholder for the icon reference
@@ -1061,11 +1012,7 @@ async fn add_icon(name: &str) -> Result<()> {
         std::fs::write(&icon_ref_file, serde_json::to_string_pretty(&icon_refs)?)?;
     }
 
-    println!(
-        "  {} Icon registered: {}",
-        style("✓").green(),
-        style(&full_icon_name).cyan()
-    );
+    println!("  {} Icon registered: {}", style("✓").green(), style(&full_icon_name).cyan());
     println!();
     println!("  Usage: <Icon name=\"{}\" />", full_icon_name);
 
@@ -1074,7 +1021,7 @@ async fn add_icon(name: &str) -> Result<()> {
 
 async fn list_icons() -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!("{} Project Icons:", style("📋").cyan());
     println!();
 
@@ -1104,13 +1051,13 @@ async fn list_icons() -> Result<()> {
     // Show registered icons
     let icons_dir = project_root.join("public").join("icons");
     let icon_ref_file = icons_dir.join("icons.json");
-    
+
     println!();
     println!("  {} Registered Icons:", style("●").yellow());
     if icon_ref_file.exists() {
         let content = std::fs::read_to_string(&icon_ref_file)?;
         let icon_refs: Vec<String> = serde_json::from_str(&content).unwrap_or_default();
-        
+
         if icon_refs.is_empty() {
             println!("    (no icons registered)");
         } else {
@@ -1154,12 +1101,8 @@ const POPULAR_FONTS: &[(&str, &str)] = &[
 
 async fn add_font(name: &str) -> Result<()> {
     let project_root = find_project_root()?;
-    
-    println!(
-        "{} Adding font: {}",
-        style("⚙").cyan(),
-        style(name).cyan().bold()
-    );
+
+    println!("{} Adding font: {}", style("⚙").cyan(), style(name).cyan().bold());
 
     // Load or create config
     let config_path = find_config_file(&project_root)?;
@@ -1178,11 +1121,7 @@ async fn add_font(name: &str) -> Result<()> {
     // Check if font already exists
     let font_name_lower = name.to_lowercase();
     if fonts_config.families.iter().any(|f| f.name.to_lowercase() == font_name_lower) {
-        println!(
-            "  {} Font '{}' is already configured",
-            style("ℹ").blue(),
-            style(name).cyan()
-        );
+        println!("  {} Font '{}' is already configured", style("ℹ").blue(), style(name).cyan());
         return Ok(());
     }
 
@@ -1200,21 +1139,20 @@ async fn add_font(name: &str) -> Result<()> {
     std::fs::write(&config_path, config_content)
         .with_context(|| format!("Failed to update config: {}", config_path.display()))?;
 
-    println!(
-        "  {} Font added: {}",
-        style("✓").green(),
-        style(name).cyan()
-    );
+    println!("  {} Font added: {}", style("✓").green(), style(name).cyan());
     println!("  Default weights: 400, 500, 600, 700");
     println!();
-    println!("  Edit {} to customize weights or enable variable font", style("dx.config").cyan());
+    println!(
+        "  Edit {} to customize weights or enable variable font",
+        style("dx.config").cyan()
+    );
 
     Ok(())
 }
 
 async fn list_fonts() -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!("{} Project Fonts:", style("📋").cyan());
     println!();
 
@@ -1229,10 +1167,8 @@ async fn list_fonts() -> Result<()> {
             println!("    (no fonts configured)");
         } else {
             for font in &fonts_config.families {
-                let weights_str = font.weights.iter()
-                    .map(|w| w.to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let weights_str =
+                    font.weights.iter().map(|w| w.to_string()).collect::<Vec<_>>().join(", ");
                 let variable_str = if font.variable { " (variable)" } else { "" };
                 println!(
                     "    {} - weights: [{}]{}",
@@ -1242,13 +1178,16 @@ async fn list_fonts() -> Result<()> {
                 );
             }
         }
-        
+
         println!();
-        println!("  Subsetting: {}", if fonts_config.subset { 
-            style("enabled").green() 
-        } else { 
-            style("disabled").yellow() 
-        });
+        println!(
+            "  Subsetting: {}",
+            if fonts_config.subset {
+                style("enabled").green()
+            } else {
+                style("disabled").yellow()
+            }
+        );
     } else {
         println!("    (no fonts configured)");
     }
@@ -1277,7 +1216,7 @@ const SUPPORTED_VIDEO_FORMATS: &[&str] = &["mp4", "webm", "mov", "avi"];
 
 async fn optimize_media() -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!("{} Optimizing media assets...", style("⚙").cyan());
     println!();
 
@@ -1299,7 +1238,9 @@ async fn optimize_media() -> Result<()> {
     let mut optimized_videos = 0;
 
     // Get optimization settings
-    let image_config = config.assets.media
+    let image_config = config
+        .assets
+        .media
         .as_ref()
         .and_then(|m| m.images.as_ref())
         .cloned()
@@ -1308,7 +1249,14 @@ async fn optimize_media() -> Result<()> {
     println!("  {} Image Optimization Settings:", style("●").green());
     println!("    Quality: {}%", image_config.quality);
     println!("    Formats: {}", image_config.formats.join(", "));
-    println!("    Blur placeholders: {}", if image_config.blur_placeholder { "enabled" } else { "disabled" });
+    println!(
+        "    Blur placeholders: {}",
+        if image_config.blur_placeholder {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
     println!();
 
     // Scan directories for media files
@@ -1326,14 +1274,15 @@ async fn optimize_media() -> Result<()> {
             .filter(|e| e.file_type().is_file())
         {
             let path = entry.path();
-            let extension = path.extension()
+            let extension = path
+                .extension()
                 .and_then(|e| e.to_str())
                 .map(|e| e.to_lowercase())
                 .unwrap_or_default();
 
             if SUPPORTED_IMAGE_FORMATS.contains(&extension.as_str()) {
                 total_images += 1;
-                
+
                 // Check if already optimized (has .optimized marker or is in dist)
                 let optimized_marker = path.with_extension(format!("{}.optimized", extension));
                 if !optimized_marker.exists() && !path.starts_with(project_root.join("dist")) {
@@ -1374,7 +1323,7 @@ async fn optimize_media() -> Result<()> {
 
 async fn media_info() -> Result<()> {
     let project_root = find_project_root()?;
-    
+
     println!("{} Media Asset Information:", style("📋").cyan());
     println!();
 
@@ -1389,11 +1338,14 @@ async fn media_info() -> Result<()> {
             println!("    Images:");
             println!("      Quality: {}%", images.quality);
             println!("      Output formats: {}", images.formats.join(", "));
-            println!("      Blur placeholders: {}", if images.blur_placeholder { "yes" } else { "no" });
+            println!(
+                "      Blur placeholders: {}",
+                if images.blur_placeholder { "yes" } else { "no" }
+            );
         } else {
             println!("    Images: (using defaults)");
         }
-        
+
         if let Some(ref videos) = media_config.videos {
             println!("    Videos:");
             println!("      Output formats: {}", videos.formats.join(", "));
@@ -1439,7 +1391,8 @@ async fn media_info() -> Result<()> {
             dir_size += size;
             total_size += size;
 
-            let extension = path.extension()
+            let extension = path
+                .extension()
                 .and_then(|e| e.to_str())
                 .map(|e| e.to_lowercase())
                 .unwrap_or_default();
@@ -1496,7 +1449,6 @@ fn format_size(bytes: u64) -> String {
     }
 }
 
-
 // ============================================================================
 // Template Generation Helpers
 // ============================================================================
@@ -1506,14 +1458,9 @@ fn generate_config(name: &str, template: &str, features: &[&str]) -> String {
     let features_str = if features.is_empty() {
         String::new()
     } else {
-        let feature_lines: Vec<String> = features
-            .iter()
-            .map(|f| format!("    {}: true", f))
-            .collect();
-        format!(
-            "\n  features: {{\n{}\n  }}",
-            feature_lines.join("\n")
-        )
+        let feature_lines: Vec<String> =
+            features.iter().map(|f| format!("    {}: true", f)).collect();
+        format!("\n  features: {{\n{}\n  }}", feature_lines.join("\n"))
     };
 
     format!(
@@ -1625,7 +1572,7 @@ describe('{name}', () => {{
 /// Convert route path to file path
 fn route_to_file_path(route: &str, dynamic: bool) -> String {
     let path = route.trim_start_matches('/');
-    
+
     if path.is_empty() {
         return "index.tsx".to_string();
     }
@@ -1654,17 +1601,15 @@ fn route_to_file_path(route: &str, dynamic: bool) -> String {
 /// Extract page name from route path
 fn extract_page_name(route: &str) -> String {
     let path = route.trim_start_matches('/');
-    
+
     if path.is_empty() {
         return "Home".to_string();
     }
 
     // Get last segment and convert to PascalCase
     let last_segment = path.split('/').last().unwrap_or("Page");
-    let clean_segment = last_segment
-        .trim_start_matches('[')
-        .trim_end_matches(']');
-    
+    let clean_segment = last_segment.trim_start_matches('[').trim_end_matches(']');
+
     // Convert to PascalCase
     clean_segment
         .split(|c: char| c == '-' || c == '_')
@@ -1684,7 +1629,7 @@ fn generate_page_content(name: &str, layout: Option<&str>) -> String {
     let layout_import = layout
         .map(|l| format!("import Layout from '../layouts/{}';\n", l))
         .unwrap_or_default();
-    
+
     let layout_wrapper_start = layout.map(|_| "<Layout>").unwrap_or_default();
     let layout_wrapper_end = layout.map(|_| "</Layout>").unwrap_or_default();
 
@@ -1812,7 +1757,7 @@ mod tests {
     #[test]
     fn test_generate_component_content() {
         let content = generate_component_content("Button");
-        
+
         assert!(content.contains("function Button"));
         assert!(content.contains("ButtonProps"));
         assert!(content.contains("import { h } from 'dx'"));
@@ -1821,7 +1766,7 @@ mod tests {
     #[test]
     fn test_generate_component_test() {
         let content = generate_component_test("Button");
-        
+
         assert!(content.contains("describe('Button'"));
         assert!(content.contains("import Button from './Button'"));
         assert!(content.contains("render(<Button />)"));
@@ -1830,7 +1775,7 @@ mod tests {
     #[test]
     fn test_generate_config() {
         let config = generate_config("my-app", "default", &["forms", "query"]);
-        
+
         assert!(config.contains("name: \"my-app\""));
         assert!(config.contains("forms: true"));
         assert!(config.contains("query: true"));
@@ -1839,7 +1784,7 @@ mod tests {
     #[test]
     fn test_generate_index_page() {
         let content = generate_index_page("my-app");
-        
+
         assert!(content.contains("Welcome to my-app"));
         assert!(content.contains("export default function Home"));
     }
@@ -1847,7 +1792,7 @@ mod tests {
     #[test]
     fn test_generate_api_content() {
         let content = generate_api_content("users", "GET", false);
-        
+
         assert!(content.contains("export async function GET"));
         assert!(content.contains("users API endpoint"));
     }
@@ -1855,7 +1800,7 @@ mod tests {
     #[test]
     fn test_generate_api_content_with_schema() {
         let content = generate_api_content("users", "POST", true);
-        
+
         assert!(content.contains("import { z } from 'dx/schema'"));
         assert!(content.contains("usersSchema"));
         assert!(content.contains("export async function POST"));
@@ -1864,7 +1809,7 @@ mod tests {
     #[test]
     fn test_generate_dxm_content() {
         let content = generate_dxm_content("getting-started");
-        
+
         assert!(content.contains("title: Getting Started"));
         assert!(content.contains("# Getting Started"));
         assert!(content.contains("layout: default"));
@@ -1873,7 +1818,7 @@ mod tests {
     #[test]
     fn test_generate_page_content() {
         let content = generate_page_content("Dashboard", None);
-        
+
         assert!(content.contains("function Dashboard"));
         assert!(content.contains("<h1>Dashboard</h1>"));
     }
@@ -1881,7 +1826,7 @@ mod tests {
     #[test]
     fn test_generate_page_content_with_layout() {
         let content = generate_page_content("Dashboard", Some("default"));
-        
+
         assert!(content.contains("import Layout from '../layouts/default'"));
         assert!(content.contains("<Layout>"));
         assert!(content.contains("</Layout>"));
@@ -1912,23 +1857,23 @@ mod property_tests {
             name in "[A-Z][a-z]{2,15}",
         ) {
             let content = generate_component_content(&name);
-            
+
             // Should contain function with component name
             prop_assert!(content.contains(&format!("function {}", name)),
                 "Component should contain function named '{}'", name);
-            
+
             // Should export default
             prop_assert!(content.contains("export default"),
                 "Component should have default export");
-            
+
             // Should have props interface
             prop_assert!(content.contains(&format!("{}Props", name)),
                 "Component should have {}Props interface", name);
-            
+
             // Should import from dx
             prop_assert!(content.contains("import { h } from 'dx'"),
                 "Component should import from dx");
-            
+
             // Should have className with lowercase name
             prop_assert!(content.contains(&format!("className=\"{}\"", name.to_lowercase())),
                 "Component should have className with lowercase name");
@@ -1945,17 +1890,17 @@ mod property_tests {
         ) {
             let route = format!("/{}", segments.join("/"));
             let file_path = route_to_file_path(&route, false);
-            
+
             // File path should end with .tsx
             prop_assert!(file_path.ends_with(".tsx"),
                 "File path should end with .tsx");
-            
+
             // File path should contain all segments
             for segment in &segments {
                 prop_assert!(file_path.contains(segment),
                     "File path should contain segment '{}'", segment);
             }
-            
+
             // File path should not start with /
             prop_assert!(!file_path.starts_with('/'),
                 "File path should not start with /");
@@ -1971,7 +1916,7 @@ mod property_tests {
         ) {
             let route = format!("/{}", segments.join("/"));
             let file_path = route_to_file_path(&route, true);
-            
+
             // Last segment should be wrapped in brackets
             let last_segment = segments.last().unwrap();
             prop_assert!(file_path.contains(&format!("[{}]", last_segment)),
@@ -1987,15 +1932,15 @@ mod property_tests {
         ) {
             let route = format!("/{}", segment);
             let page_name = extract_page_name(&route);
-            
+
             // Should end with Page
             prop_assert!(page_name.ends_with("Page"),
                 "Page name should end with 'Page'");
-            
+
             // Should start with uppercase
             prop_assert!(page_name.chars().next().unwrap().is_uppercase(),
                 "Page name should start with uppercase");
-            
+
             // Should not contain hyphens or underscores
             prop_assert!(!page_name.contains('-') && !page_name.contains('_'),
                 "Page name should not contain hyphens or underscores");
@@ -2011,19 +1956,19 @@ mod property_tests {
         ) {
             let features: Vec<&str> = vec![];
             let config = generate_config(&name, template, &features);
-            
+
             // Should contain app name
             prop_assert!(config.contains(&format!("name: \"{}\"", name)),
                 "Config should contain app name");
-            
+
             // Should contain version
             prop_assert!(config.contains("version:"),
                 "Config should contain version");
-            
+
             // Should contain build section
             prop_assert!(config.contains("build:"),
                 "Config should contain build section");
-            
+
             // Should contain server section
             prop_assert!(config.contains("server:"),
                 "Config should contain server section");
@@ -2038,19 +1983,19 @@ mod property_tests {
             method in prop::sample::select(vec!["GET", "POST", "PUT", "DELETE"]),
         ) {
             let content = generate_api_content(&name, method, false);
-            
+
             // Should export async function with method name
             prop_assert!(content.contains(&format!("export async function {}", method)),
                 "API should export async function {}", method);
-            
+
             // Should return Response
             prop_assert!(content.contains("Promise<Response>"),
                 "API should return Promise<Response>");
-            
+
             // Should have JSON content type
             prop_assert!(content.contains("application/json"),
                 "API should set JSON content type");
-            
+
             // Should mention API name in response
             prop_assert!(content.contains(&format!("{} API endpoint", name)),
                 "API should mention endpoint name");

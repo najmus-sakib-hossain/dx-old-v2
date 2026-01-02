@@ -2,9 +2,9 @@
 //!
 //! Performance benchmarking for DX Binary Dawn features.
 
-use crate::Result;
-use crate::binary::{StringTable, StringTableBuilder, compute_blake3};
+use crate::binary::{compute_blake3, StringTable, StringTableBuilder};
 use crate::streaming::XorPatcher;
+use crate::Result;
 use console::style;
 use std::path::Path;
 use std::time::Instant;

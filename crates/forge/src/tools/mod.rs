@@ -5,5 +5,5 @@
 pub mod dummy;
 pub mod registry;
 
-pub use dummy::{DummyTool, create_dummy_tools};
+pub use dummy::{create_dummy_tools, DummyTool};
 pub use registry::{ToolInfo, ToolRegistry, ToolStatus};

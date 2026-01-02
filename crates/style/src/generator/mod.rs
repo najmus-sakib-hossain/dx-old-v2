@@ -4,7 +4,7 @@ use cssparser::serialize_identifier;
 use rayon::prelude::*;
 
 use crate::core::{
-    AppState, group::GroupRegistry, properties_layer_present, set_properties_layer_present,
+    group::GroupRegistry, properties_layer_present, set_properties_layer_present, AppState,
 };
 
 #[allow(dead_code)]

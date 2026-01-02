@@ -3,11 +3,11 @@
 //! Combines multiple analyzers to detect project scale.
 
 use super::{
-    ProjectContext, ProjectScale, ScaleRecommendation,
     analyzers::{
         ComplexityAnalyzer, DependencyAnalyzer, FileSizeAnalyzer, HistoryAnalyzer, ScaleAnalyzer,
         TeamSizeAnalyzer,
     },
+    ProjectContext, ProjectScale, ScaleRecommendation,
 };
 use std::collections::HashMap;
 

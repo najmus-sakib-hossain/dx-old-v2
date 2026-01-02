@@ -19,14 +19,14 @@ pub use analyze::AnalyzeCommand;
 pub use benchmark::{BenchmarkCommand, BenchmarkResults};
 pub use cache::{CacheCommand, CacheStats};
 pub use convert::ConvertCommand;
-pub use hook::{HookCommand, HookInfo, TriggerResult, print_hook_details, print_hooks_table};
+pub use hook::{print_hook_details, print_hooks_table, HookCommand, HookInfo, TriggerResult};
 pub use init::InitCommand;
 pub use module::{
-    InstallResult, ModuleCommand, ModuleDetails, ModuleInfo, UninstallResult, UpdateResult,
-    print_module_details, print_modules_table,
+    print_module_details, print_modules_table, InstallResult, ModuleCommand, ModuleDetails,
+    ModuleInfo, UninstallResult, UpdateResult,
 };
-pub use sign::{SignCommand, generate_keypair};
-pub use steer::{SteerCommand, SteeringInfo, print_steering_details, print_steering_table};
+pub use sign::{generate_keypair, SignCommand};
+pub use steer::{print_steering_details, print_steering_table, SteerCommand, SteeringInfo};
 pub use sync::SyncCommand;
 pub use template::TemplateCommand;
 pub use validate::ValidateCommand;

@@ -37,9 +37,7 @@ impl Rule for NoWith {
                 "no-with",
                 "'with' statements are not allowed in strict mode",
             )
-            .with_suggestion(
-                "Use a local variable instead: const obj = expression; obj.property",
-            );
+            .with_suggestion("Use a local variable instead: const obj = expression; obj.property");
 
             ctx.report(diagnostic);
         }

@@ -2,9 +2,9 @@
 
 use colored::Colorize;
 
-use crate::DxMedia;
 use crate::cli::args::{OutputFormat, ProvidersArgs};
 use crate::error::Result;
+use crate::DxMedia;
 
 /// Execute the providers command.
 pub async fn execute(args: ProvidersArgs, format: OutputFormat) -> Result<()> {

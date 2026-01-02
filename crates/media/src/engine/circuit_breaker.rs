@@ -3,8 +3,8 @@
 //! Implements the circuit breaker pattern to prevent cascading failures
 //! when providers become unavailable or start failing.
 
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::RwLock;
 use std::time::Duration;
 
 /// Circuit breaker state.

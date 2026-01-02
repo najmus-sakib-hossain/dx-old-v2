@@ -8,7 +8,7 @@ mod timing;
 mod traits;
 
 pub use auth::AuthMiddleware;
-pub use rate_limit::{RateLimitMiddleware, get_thread_rate_count, reset_thread_rate_limit};
+pub use rate_limit::{get_thread_rate_count, reset_thread_rate_limit, RateLimitMiddleware};
 pub use timing::TimingMiddleware;
 pub use traits::{Middleware, MiddlewareError, MiddlewareResult, Request, Response};
 

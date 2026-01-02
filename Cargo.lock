@@ -2328,6 +2328,7 @@ dependencies = [
  "console_error_panic_hook",
  "criterion",
  "dx-safety",
+ "indexmap",
  "io-uring 0.7.11",
  "lz4_flex",
  "memchr",

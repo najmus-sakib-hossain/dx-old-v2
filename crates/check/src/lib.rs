@@ -94,8 +94,10 @@ pub use cache::AstCache;
 pub use ci::{CiConfigGenerator, CiContext, CiFormatter, CiPlatform};
 pub use cloud::{CloudClient, CloudConfig, SyncStatusInfo, TeamConfig};
 pub use config::CheckerConfig;
-pub use diagnostics::{Diagnostic, DiagnosticBuilder, DiagnosticBuilderError, DiagnosticSeverity, Fix, Span};
-pub use engine::{Checker, CheckResult};
+pub use diagnostics::{
+    Diagnostic, DiagnosticBuilder, DiagnosticBuilderError, DiagnosticSeverity, Fix, Span,
+};
+pub use engine::{CheckResult, Checker};
 pub use fix::FixEngine;
 #[cfg(feature = "lsp")]
 pub use lsp::{start_lsp_server, DxCheckLanguageServer, LspConfig};

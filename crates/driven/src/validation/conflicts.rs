@@ -1,7 +1,7 @@
 //! Conflict detection
 
 use super::Conflict;
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Detects conflicts between rules
 #[derive(Debug, Default)]

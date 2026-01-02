@@ -7,7 +7,7 @@
 //! - Search for icons by name
 //! - Generate framework components
 
-use dx_icon::{Icon, icons};
+use dx_icon::{icons, Icon};
 
 fn main() {
     println!("=== DX Icon Library - IconReader Example ===\n");

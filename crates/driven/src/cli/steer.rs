@@ -19,8 +19,7 @@ impl SteerCommand {
             engine.load_steering(&steering_dir)?;
         }
 
-        let rules: Vec<SteeringInfo> =
-            engine.list_rules().iter().map(SteeringInfo::from).collect();
+        let rules: Vec<SteeringInfo> = engine.list_rules().iter().map(SteeringInfo::from).collect();
 
         Ok(rules)
     }

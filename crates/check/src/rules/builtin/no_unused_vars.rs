@@ -75,12 +75,12 @@ impl Rule for NoUnusedVars {
     fn check_end(&self, ctx: &mut RuleContext<'_>) {
         // In a full implementation, we'd analyze the scope tree here
         // For now, this is a placeholder for the semantic analysis
-        
+
         // The actual implementation would:
         // 1. Build a map of all variable declarations
         // 2. Track all variable references
         // 3. Report variables that are declared but never referenced
-        
+
         // This requires integration with oxc's semantic analysis
         // which provides scope and reference information
     }

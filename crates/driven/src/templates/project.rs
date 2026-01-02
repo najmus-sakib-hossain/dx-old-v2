@@ -1,7 +1,7 @@
 //! Project structure templates
 
 use super::{Template, TemplateCategory};
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Project template definition
 #[derive(Debug, Clone)]

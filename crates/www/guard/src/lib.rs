@@ -75,8 +75,8 @@ impl DOMMonitor {
 
     /// Start monitoring
     pub fn start(&mut self, target: &web_sys::Element) -> Result<(), String> {
-        use wasm_bindgen::JsCast;
         use wasm_bindgen::prelude::*;
+        use wasm_bindgen::JsCast;
 
         let mutation_count = self.mutation_count.clone();
 

@@ -185,17 +185,18 @@ pub struct FeaturesConfig {
 }
 
 /// All valid feature names
-pub const VALID_FEATURE_NAMES: &[&str] = &["forms", "query", "auth", "sync", "offline", "a11y", "i18n"];
+pub const VALID_FEATURE_NAMES: &[&str] =
+    &["forms", "query", "auth", "sync", "offline", "a11y", "i18n"];
 
 /// Feature dependency graph - maps feature to its required dependencies
 pub const FEATURE_DEPENDENCIES: &[(&str, &[&str])] = &[
-    ("sync", &["query"]),      // sync requires query for data fetching
-    ("offline", &["sync"]),    // offline requires sync for data synchronization
-    ("auth", &[]),             // auth has no dependencies
-    ("forms", &[]),            // forms has no dependencies
-    ("query", &[]),            // query has no dependencies
-    ("a11y", &[]),             // a11y has no dependencies
-    ("i18n", &[]),             // i18n has no dependencies
+    ("sync", &["query"]),   // sync requires query for data fetching
+    ("offline", &["sync"]), // offline requires sync for data synchronization
+    ("auth", &[]),          // auth has no dependencies
+    ("forms", &[]),         // forms has no dependencies
+    ("query", &[]),         // query has no dependencies
+    ("a11y", &[]),          // a11y has no dependencies
+    ("i18n", &[]),          // i18n has no dependencies
 ];
 
 impl FeaturesConfig {
@@ -342,10 +343,7 @@ impl FeaturesConfig {
                     warnings.push(FeatureDependencyWarning {
                         feature: feature.to_string(),
                         missing_dependency: dep.to_string(),
-                        message: format!(
-                            "Feature '{}' requires '{}' to be enabled",
-                            feature, dep
-                        ),
+                        message: format!("Feature '{}' requires '{}' to be enabled", feature, dep),
                     });
                 }
             }
@@ -365,17 +363,21 @@ impl FeaturesConfig {
         }
 
         let mut enabled = Vec::new();
-        
+
         // Recursively enable dependencies
-        fn enable_deps(features: &mut FeaturesConfig, feature: &str, enabled: &mut Vec<&'static str>) {
+        fn enable_deps(
+            features: &mut FeaturesConfig,
+            feature: &str,
+            enabled: &mut Vec<&'static str>,
+        ) {
             let deps = FeaturesConfig::get_dependencies(feature);
-            
+
             // Enable dependencies first (recursively)
             for dep in deps {
                 if !features.is_enabled(dep) {
                     // Recursively enable this dependency's dependencies
                     enable_deps(features, dep, enabled);
-                    
+
                     // Then enable this dependency
                     features.enable(dep);
                     for valid_name in VALID_FEATURE_NAMES {
@@ -387,7 +389,7 @@ impl FeaturesConfig {
                 }
             }
         }
-        
+
         // Enable all dependencies recursively
         enable_deps(self, name, &mut enabled);
 
@@ -593,7 +595,6 @@ fn default_video_formats() -> Vec<String> {
     vec!["mp4".to_string(), "webm".to_string()]
 }
 
-
 // ============================================================================
 // Configuration Loading
 // ============================================================================
@@ -627,10 +628,7 @@ pub fn load_config(path: &Path) -> Result<DxWwwConfig> {
     let content = std::fs::read_to_string(path)
         .with_context(|| format!("Failed to read config file: {}", path.display()))?;
 
-    let extension = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("dx");
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("dx");
 
     parse_config(&content, extension)
 }
@@ -644,10 +642,8 @@ pub fn load_config_from_root(root: &Path) -> Result<DxWwwConfig> {
 /// Parse configuration content based on format
 pub fn parse_config(content: &str, format: &str) -> Result<DxWwwConfig> {
     match format.to_lowercase().as_str() {
-        "json" => serde_json::from_str(content)
-            .context("Failed to parse JSON configuration"),
-        "toml" => toml::from_str(content)
-            .context("Failed to parse TOML configuration"),
+        "json" => serde_json::from_str(content).context("Failed to parse JSON configuration"),
+        "toml" => toml::from_str(content).context("Failed to parse TOML configuration"),
         "dx" | "" => parse_dx_config(content),
         _ => Err(anyhow::anyhow!("Unsupported config format: {}", format)),
     }
@@ -658,7 +654,7 @@ fn parse_dx_config(content: &str) -> Result<DxWwwConfig> {
     // For now, try to parse as TOML-like format
     // The DX format is similar to TOML but with some differences
     // A full implementation would use dx-serializer
-    
+
     // Try TOML first as DX format is similar
     if let Ok(config) = toml::from_str::<DxWwwConfig>(content) {
         return Ok(config);
@@ -723,12 +719,12 @@ fn parse_key_value(line: &str) -> Option<(String, String)> {
     if let Some(colon_pos) = line.find(':') {
         let key = line[..colon_pos].trim().to_string();
         let value = line[colon_pos + 1..].trim().trim_matches('"').trim_matches('\'').to_string();
-        
+
         // Skip if value contains block start
         if value.contains('{') || value.is_empty() {
             return None;
         }
-        
+
         return Some((key, value));
     }
     None
@@ -817,10 +813,17 @@ pub fn validate_config(config: &DxWwwConfig) -> Vec<ConfigValidationError> {
     }
 
     // Validate app name format (kebab-case)
-    if !config.app.name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+    if !config
+        .app
+        .name
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
         errors.push(ConfigValidationError {
             field: "app.name".to_string(),
-            message: "Application name must be kebab-case (lowercase letters, numbers, and hyphens)".to_string(),
+            message:
+                "Application name must be kebab-case (lowercase letters, numbers, and hyphens)"
+                    .to_string(),
             line: None,
         });
     }
@@ -988,18 +991,25 @@ pub fn serialize_to_toml(config: &DxWwwConfig) -> Result<String> {
 // ============================================================================
 
 /// Valid environment names
-pub const VALID_ENVIRONMENTS: &[&str] = &["dev", "development", "staging", "prod", "production", "test"];
+pub const VALID_ENVIRONMENTS: &[&str] = &[
+    "dev",
+    "development",
+    "staging",
+    "prod",
+    "production",
+    "test",
+];
 
 /// Apply environment-specific overrides to a configuration
 pub fn apply_environment_overrides(config: &mut DxWwwConfig, environment: &str) -> Result<()> {
     // Clone the overrides to avoid borrow checker issues
     let overrides = config.env.get(environment).map(|e| e.overrides.clone());
-    
+
     // Apply the environment overrides if they exist
     if let Some(env_overrides) = overrides {
         apply_overrides(config, &env_overrides)?;
     }
-    
+
     // Also check for common aliases
     let alias = match environment {
         "dev" => Some("development"),
@@ -1008,19 +1018,22 @@ pub fn apply_environment_overrides(config: &mut DxWwwConfig, environment: &str) 
         "production" => Some("prod"),
         _ => None,
     };
-    
+
     if let Some(alias_env) = alias {
         let alias_overrides = config.env.get(alias_env).map(|e| e.overrides.clone());
         if let Some(env_overrides) = alias_overrides {
             apply_overrides(config, &env_overrides)?;
         }
     }
-    
+
     Ok(())
 }
 
 /// Apply override values to a configuration
-fn apply_overrides(config: &mut DxWwwConfig, overrides: &HashMap<String, serde_json::Value>) -> Result<()> {
+fn apply_overrides(
+    config: &mut DxWwwConfig,
+    overrides: &HashMap<String, serde_json::Value>,
+) -> Result<()> {
     for (key, value) in overrides {
         apply_single_override(config, key, value)?;
     }
@@ -1028,9 +1041,13 @@ fn apply_overrides(config: &mut DxWwwConfig, overrides: &HashMap<String, serde_j
 }
 
 /// Apply a single override value to the configuration
-fn apply_single_override(config: &mut DxWwwConfig, key: &str, value: &serde_json::Value) -> Result<()> {
+fn apply_single_override(
+    config: &mut DxWwwConfig,
+    key: &str,
+    value: &serde_json::Value,
+) -> Result<()> {
     let parts: Vec<&str> = key.split('.').collect();
-    
+
     match parts.as_slice() {
         // App overrides
         ["app", "name"] => {
@@ -1048,7 +1065,7 @@ fn apply_single_override(config: &mut DxWwwConfig, key: &str, value: &serde_json
                 config.app.description = Some(s.to_string());
             }
         }
-        
+
         // Build overrides
         ["build", "entry"] => {
             if let Some(s) = value.as_str() {
@@ -1075,7 +1092,7 @@ fn apply_single_override(config: &mut DxWwwConfig, key: &str, value: &serde_json
                 config.build.minify = n as u8;
             }
         }
-        
+
         // Server overrides
         ["server", "dev_port"] => {
             if let Some(n) = value.as_u64() {
@@ -1097,7 +1114,7 @@ fn apply_single_override(config: &mut DxWwwConfig, key: &str, value: &serde_json
                 config.server.host = s.to_string();
             }
         }
-        
+
         // Feature overrides
         ["features", feature_name] => {
             if let Some(b) = value.as_bool() {
@@ -1108,12 +1125,12 @@ fn apply_single_override(config: &mut DxWwwConfig, key: &str, value: &serde_json
                 }
             }
         }
-        
+
         _ => {
             // Unknown key - ignore for now
         }
     }
-    
+
     Ok(())
 }
 
@@ -1127,7 +1144,7 @@ pub fn load_config_with_env(root: &Path, environment: &str) -> Result<DxWwwConfi
 /// Merge two configurations, with the second taking precedence
 pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWwwConfig {
     let mut merged = base.clone();
-    
+
     // Override app config if different from default
     if override_config.app.name != "dx-app" {
         merged.app.name = override_config.app.name.clone();
@@ -1138,7 +1155,7 @@ pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWww
     if override_config.app.description.is_some() {
         merged.app.description = override_config.app.description.clone();
     }
-    
+
     // Override build config if different from default
     if override_config.build.entry.as_path() != Path::new("pages") {
         merged.build.entry = override_config.build.entry.clone();
@@ -1155,7 +1172,7 @@ pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWww
     if override_config.build.minify != 2 {
         merged.build.minify = override_config.build.minify;
     }
-    
+
     // Override server config if different from default
     if override_config.server.dev_port != 3000 {
         merged.server.dev_port = override_config.server.dev_port;
@@ -1169,7 +1186,7 @@ pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWww
     if override_config.server.host != "127.0.0.1" {
         merged.server.host = override_config.server.host.clone();
     }
-    
+
     // Merge features (OR logic - if either has it enabled, it's enabled)
     merged.features.forms = base.features.forms || override_config.features.forms;
     merged.features.query = base.features.query || override_config.features.query;
@@ -1178,19 +1195,19 @@ pub fn merge_configs(base: &DxWwwConfig, override_config: &DxWwwConfig) -> DxWww
     merged.features.offline = base.features.offline || override_config.features.offline;
     merged.features.a11y = base.features.a11y || override_config.features.a11y;
     merged.features.i18n = base.features.i18n || override_config.features.i18n;
-    
+
     // Merge env overrides
     for (key, value) in &override_config.env {
         merged.env.insert(key.clone(), value.clone());
     }
-    
+
     merged
 }
 
 /// Find and load workspace-level configuration
 pub fn find_workspace_config(project_root: &Path) -> Option<PathBuf> {
     let mut current = project_root.parent();
-    
+
     while let Some(dir) = current {
         // Check for workspace config files
         for candidate in CONFIG_CANDIDATES {
@@ -1205,14 +1222,14 @@ pub fn find_workspace_config(project_root: &Path) -> Option<PathBuf> {
         }
         current = dir.parent();
     }
-    
+
     None
 }
 
 /// Load configuration with workspace inheritance
 pub fn load_config_with_workspace(project_root: &Path) -> Result<DxWwwConfig> {
     let project_config = load_config_from_root(project_root)?;
-    
+
     // Try to find and load workspace config
     if let Some(workspace_config_path) = find_workspace_config(project_root) {
         if let Ok(workspace_config) = load_config(&workspace_config_path) {
@@ -1220,7 +1237,7 @@ pub fn load_config_with_workspace(project_root: &Path) -> Result<DxWwwConfig> {
             return Ok(merge_configs(&workspace_config, &project_config));
         }
     }
-    
+
     Ok(project_config)
 }
 
@@ -1254,10 +1271,10 @@ mod tests {
     fn test_features_config() {
         let mut features = FeaturesConfig::default();
         assert!(!features.is_enabled("forms"));
-        
+
         features.enable("forms");
         assert!(features.is_enabled("forms"));
-        
+
         features.disable("forms");
         assert!(!features.is_enabled("forms"));
     }
@@ -1267,7 +1284,7 @@ mod tests {
         let mut features = FeaturesConfig::default();
         features.forms = true;
         features.query = true;
-        
+
         let enabled = features.enabled_features();
         assert!(enabled.contains(&"forms"));
         assert!(enabled.contains(&"query"));
@@ -1316,7 +1333,7 @@ target = "node"
     fn test_validate_config() {
         let mut config = DxWwwConfig::default();
         config.app.name = "".to_string();
-        
+
         let errors = validate_config(&config);
         assert!(!errors.is_empty());
         assert!(errors.iter().any(|e| e.field == "app.name"));
@@ -1326,7 +1343,7 @@ target = "node"
     fn test_validate_invalid_target() {
         let mut config = DxWwwConfig::default();
         config.build.target = "invalid".to_string();
-        
+
         let errors = validate_config(&config);
         assert!(errors.iter().any(|e| e.field == "build.target"));
     }
@@ -1335,7 +1352,7 @@ target = "node"
     fn test_serialize_to_dx() {
         let config = DxWwwConfig::default();
         let dx = serialize_to_dx(&config);
-        
+
         assert!(dx.contains("app:"));
         assert!(dx.contains("build:"));
         assert!(dx.contains("server:"));
@@ -1346,7 +1363,7 @@ target = "node"
         let config = DxWwwConfig::default();
         let json = serialize_to_json(&config).unwrap();
         let parsed = parse_config(&json, "json").unwrap();
-        
+
         assert_eq!(config, parsed);
     }
 
@@ -1355,7 +1372,7 @@ target = "node"
         let config = DxWwwConfig::default();
         let toml = serialize_to_toml(&config).unwrap();
         let parsed = parse_config(&toml, "toml").unwrap();
-        
+
         assert_eq!(config, parsed);
     }
 
@@ -1401,7 +1418,7 @@ target = "node"
     #[test]
     fn test_validate_feature_dependencies() {
         let mut features = FeaturesConfig::default();
-        
+
         // Enable sync without query - should warn
         features.sync = true;
         let warnings = features.validate_dependencies();
@@ -1417,7 +1434,7 @@ target = "node"
     #[test]
     fn test_enable_with_dependencies() {
         let mut features = FeaturesConfig::default();
-        
+
         // Enable offline - should also enable sync and query
         let enabled = features.enable_with_dependencies("offline").unwrap();
         assert!(features.is_enabled("offline"));
@@ -1444,18 +1461,18 @@ target = "node"
     #[test]
     fn test_apply_environment_overrides() {
         let mut config = DxWwwConfig::default();
-        
+
         // Add environment override
         let mut overrides = HashMap::new();
         overrides.insert("server.dev_port".to_string(), serde_json::json!(4000));
         overrides.insert("build.sourcemap".to_string(), serde_json::json!(true));
         overrides.insert("features.forms".to_string(), serde_json::json!(true));
-        
+
         config.env.insert("dev".to_string(), EnvOverride { overrides });
-        
+
         // Apply overrides
         apply_environment_overrides(&mut config, "dev").unwrap();
-        
+
         assert_eq!(config.server.dev_port, 4000);
         assert!(config.build.sourcemap);
         assert!(config.features.forms);
@@ -1464,14 +1481,14 @@ target = "node"
     #[test]
     fn test_merge_configs() {
         let base = DxWwwConfig::default();
-        
+
         let mut override_config = DxWwwConfig::default();
         override_config.app.name = "my-app".to_string();
         override_config.server.dev_port = 5000;
         override_config.features.query = true;
-        
+
         let merged = merge_configs(&base, &override_config);
-        
+
         assert_eq!(merged.app.name, "my-app");
         assert_eq!(merged.server.dev_port, 5000);
         assert!(merged.features.query);
@@ -1480,20 +1497,19 @@ target = "node"
     #[test]
     fn test_environment_alias() {
         let mut config = DxWwwConfig::default();
-        
+
         // Add override for "development" alias
         let mut overrides = HashMap::new();
         overrides.insert("server.dev_port".to_string(), serde_json::json!(4000));
         config.env.insert("development".to_string(), EnvOverride { overrides });
-        
+
         // Apply using "dev" alias
         apply_environment_overrides(&mut config, "dev").unwrap();
-        
+
         // Should pick up the "development" override
         assert_eq!(config.server.dev_port, 4000);
     }
 }
-
 
 // ============================================================================
 // Property-Based Tests
@@ -1771,16 +1787,16 @@ mod property_tests {
             let mut config = DxWwwConfig::default();
             config.server.dev_port = base_port;
             config.build.sourcemap = base_sourcemap;
-            
+
             // Add environment override
             let mut overrides = HashMap::new();
             overrides.insert("server.dev_port".to_string(), serde_json::json!(override_port));
             overrides.insert("build.sourcemap".to_string(), serde_json::json!(override_sourcemap));
             config.env.insert("dev".to_string(), EnvOverride { overrides });
-            
+
             // Apply overrides
             apply_environment_overrides(&mut config, "dev").unwrap();
-            
+
             // Environment values should take precedence
             prop_assert_eq!(config.server.dev_port, override_port);
             prop_assert_eq!(config.build.sourcemap, override_sourcemap);
@@ -1798,13 +1814,13 @@ mod property_tests {
             let mut base = DxWwwConfig::default();
             base.features.forms = base_forms;
             base.features.query = base_query;
-            
+
             let mut override_config = DxWwwConfig::default();
             override_config.features.forms = override_forms;
             override_config.features.query = override_query;
-            
+
             let merged = merge_configs(&base, &override_config);
-            
+
             // Features should be OR'd together
             prop_assert_eq!(merged.features.forms, base_forms || override_forms);
             prop_assert_eq!(merged.features.query, base_query || override_query);

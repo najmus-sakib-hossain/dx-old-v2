@@ -27,8 +27,7 @@ fn main() {
         ".dx/serializer".to_string()
     };
 
-    let config = SerializerOutputConfig::new()
-        .with_output_dir(&output_dir);
+    let config = SerializerOutputConfig::new().with_output_dir(&output_dir);
     let serializer = SerializerOutput::with_config(config);
 
     if args[1] == "--dir" {
@@ -41,9 +40,11 @@ fn main() {
             Ok(results) => {
                 println!("Processed {} files:", results.len());
                 for result in results {
-                    println!("  {} -> {}", 
+                    println!(
+                        "  {} -> {}",
                         result.paths.source.display(),
-                        result.paths.human.display());
+                        result.paths.human.display()
+                    );
                     println!("    Human: {} bytes", result.human_size);
                     println!("    Machine: {} bytes", result.machine_size);
                 }
@@ -58,10 +59,16 @@ fn main() {
         match serializer.process_file(source) {
             Ok(result) => {
                 println!("Generated outputs for {}:", source.display());
-                println!("  Human:   {} ({} bytes)", 
-                    result.paths.human.display(), result.human_size);
-                println!("  Machine: {} ({} bytes)", 
-                    result.paths.machine.display(), result.machine_size);
+                println!(
+                    "  Human:   {} ({} bytes)",
+                    result.paths.human.display(),
+                    result.human_size
+                );
+                println!(
+                    "  Machine: {} ({} bytes)",
+                    result.paths.machine.display(),
+                    result.machine_size
+                );
             }
             Err(e) => {
                 eprintln!("Error: {}", e);

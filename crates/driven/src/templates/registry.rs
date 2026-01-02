@@ -1,6 +1,6 @@
 //! Template registry for discovery and loading
 
-use super::{Template, TemplateCategory, builtin};
+use super::{builtin, Template, TemplateCategory};
 use crate::{DrivenError, Result};
 use std::collections::HashMap;
 use std::path::Path;

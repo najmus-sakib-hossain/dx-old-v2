@@ -272,10 +272,7 @@ impl PatternScanner {
 
         // Scalar fallback
         for pattern in &self.patterns {
-            if source
-                .windows(pattern.bytes.len())
-                .any(|w| w == pattern.bytes.as_slice())
-            {
+            if source.windows(pattern.bytes.len()).any(|w| w == pattern.bytes.as_slice()) {
                 return true;
             }
         }

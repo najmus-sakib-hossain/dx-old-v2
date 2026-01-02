@@ -8,10 +8,10 @@ use bincode::config;
 use ed25519_dalek::{Signature, VerifyingKey};
 
 use crate::{
-    DxBinaryError, Result,
     opcodes::Operation,
     protocol::{HtipHeader, HtipPayload},
     signature::verify_payload,
+    DxBinaryError, Result,
 };
 
 /// Streaming HTIP deserializer (client-side)

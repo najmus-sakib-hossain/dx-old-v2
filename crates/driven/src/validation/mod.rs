@@ -10,7 +10,7 @@ pub use completeness::CoverageAnalyzer;
 pub use conflicts::ConflictDetector;
 pub use linter::{LintResult, LintSeverity, Linter};
 
-use crate::{Result, parser::UnifiedRule};
+use crate::{parser::UnifiedRule, Result};
 
 /// Result of validating rules
 #[derive(Debug, Default)]

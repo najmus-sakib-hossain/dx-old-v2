@@ -3,7 +3,7 @@
 /// This module provides integration with Cloudflare R2 for blob storage.
 /// Zero egress fees make it perfect for code hosting platforms.
 use anyhow::{Context, Result};
-use reqwest::{Client, StatusCode, header};
+use reqwest::{header, Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::time::Duration;

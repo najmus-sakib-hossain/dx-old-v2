@@ -1,6 +1,6 @@
 //! Zero-copy teleportation types.
 
-use dx_safety::{SafetyError, check_alignment, check_bounds};
+use dx_safety::{check_alignment, check_bounds, SafetyError};
 use std::mem::{align_of, size_of};
 
 /// Layout information for teleportable types.

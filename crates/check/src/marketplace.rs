@@ -160,13 +160,13 @@ impl RegistryClient {
     /// Load installed packages from disk
     pub fn load_installed(&mut self) -> Result<(), RegistryError> {
         let manifest_path = self.config.cache_dir.join("installed.json");
-        
+
         if manifest_path.exists() {
             let content = std::fs::read_to_string(&manifest_path)
                 .map_err(|e| RegistryError::Io(e.to_string()))?;
-            
-            self.installed = serde_json::from_str(&content)
-                .map_err(|e| RegistryError::Parse(e.to_string()))?;
+
+            self.installed =
+                serde_json::from_str(&content).map_err(|e| RegistryError::Parse(e.to_string()))?;
         }
 
         Ok(())
@@ -181,14 +181,17 @@ impl RegistryClient {
         let content = serde_json::to_string_pretty(&self.installed)
             .map_err(|e| RegistryError::Parse(e.to_string()))?;
 
-        std::fs::write(&manifest_path, content)
-            .map_err(|e| RegistryError::Io(e.to_string()))?;
+        std::fs::write(&manifest_path, content).map_err(|e| RegistryError::Io(e.to_string()))?;
 
         Ok(())
     }
 
     /// Search for packages (async version)
-    pub async fn search_async(&self, query: &str, page: u32) -> Result<SearchResults, RegistryError> {
+    pub async fn search_async(
+        &self,
+        query: &str,
+        page: u32,
+    ) -> Result<SearchResults, RegistryError> {
         if self.config.offline {
             return Err(RegistryError::Offline);
         }
@@ -241,8 +244,7 @@ impl RegistryClient {
 
         // Download and install
         let install_path = self.config.cache_dir.join("packages").join(&name);
-        std::fs::create_dir_all(&install_path)
-            .map_err(|e| RegistryError::Io(e.to_string()))?;
+        std::fs::create_dir_all(&install_path).map_err(|e| RegistryError::Io(e.to_string()))?;
 
         let installed = InstalledPackage {
             name: name.clone(),
@@ -264,8 +266,7 @@ impl RegistryClient {
         if let Some(pkg) = self.installed.remove(name) {
             // Remove installed files
             if pkg.path.exists() {
-                std::fs::remove_dir_all(&pkg.path)
-                    .map_err(|e| RegistryError::Io(e.to_string()))?;
+                std::fs::remove_dir_all(&pkg.path).map_err(|e| RegistryError::Io(e.to_string()))?;
             }
             self.save_installed()?;
             Ok(())
@@ -278,7 +279,7 @@ impl RegistryClient {
     pub async fn update_async(&mut self, name: &str) -> Result<InstalledPackage, RegistryError> {
         // Get latest version
         let info = self.get_package(name).await?;
-        
+
         // Reinstall with latest version
         self.uninstall_mut(name).ok(); // Ignore if not installed
         self.install_async(&format!("{}@{}", name, info.version)).await
@@ -309,25 +310,20 @@ impl RegistryClient {
     }
 
     /// Parse installation spec (name@version, git:url, ./path)
-    fn parse_install_spec(&self, spec: &str) -> Result<(String, Option<String>, InstallSource), RegistryError> {
+    fn parse_install_spec(
+        &self,
+        spec: &str,
+    ) -> Result<(String, Option<String>, InstallSource), RegistryError> {
         if spec.starts_with("git:") {
             let url = spec.strip_prefix("git:").unwrap().to_string();
-            let name = url
-                .rsplit('/')
-                .next()
-                .unwrap_or("unknown")
-                .trim_end_matches(".git")
-                .to_string();
+            let name =
+                url.rsplit('/').next().unwrap_or("unknown").trim_end_matches(".git").to_string();
             return Ok((name, None, InstallSource::Git { url, rev: None }));
         }
 
         if spec.starts_with("./") || spec.starts_with("../") || Path::new(spec).is_absolute() {
             let path = PathBuf::from(spec);
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("local")
-                .to_string();
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("local").to_string();
             return Ok((name, None, InstallSource::Local { path }));
         }
 
@@ -365,7 +361,11 @@ impl RegistryClient {
             PackageInfo {
                 name: "@dx/react-rules".to_string(),
                 version: "2.1.0".to_string(),
-                versions: vec!["2.1.0".to_string(), "2.0.0".to_string(), "1.0.0".to_string()],
+                versions: vec![
+                    "2.1.0".to_string(),
+                    "2.0.0".to_string(),
+                    "1.0.0".to_string(),
+                ],
                 description: "React-specific lint rules for dx-check".to_string(),
                 author: Some("DX Team".to_string()),
                 homepage: Some("https://dx.dev/check/plugins/react".to_string()),
@@ -389,8 +389,16 @@ impl RegistryClient {
                 license: Some("MIT".to_string()),
                 downloads: 80_000,
                 rule_count: 32,
-                languages: vec!["typescript".to_string(), "javascript".to_string(), "python".to_string()],
-                keywords: vec!["security".to_string(), "xss".to_string(), "injection".to_string()],
+                languages: vec![
+                    "typescript".to_string(),
+                    "javascript".to_string(),
+                    "python".to_string(),
+                ],
+                keywords: vec![
+                    "security".to_string(),
+                    "xss".to_string(),
+                    "injection".to_string(),
+                ],
                 published_at: "2025-11-15T00:00:00Z".to_string(),
                 verified: true,
             },
@@ -408,16 +416,20 @@ impl RegistryClient {
     }
 
     /// Install a package (sync wrapper)  
-    pub fn install(&self, name: &str, version: Option<&str>) -> Result<InstalledPackage, RegistryError> {
+    pub fn install(
+        &self,
+        name: &str,
+        version: Option<&str>,
+    ) -> Result<InstalledPackage, RegistryError> {
         let spec = match version {
             Some(v) => format!("{}@{}", name, v),
             None => name.to_string(),
         };
-        
+
         let (pkg_name, pkg_version, source) = self.parse_install_spec(&spec)?;
-        
+
         let install_path = self.config.cache_dir.join("packages").join(&pkg_name);
-        
+
         // Create installed package record
         let installed = InstalledPackage {
             name: pkg_name.clone(),
@@ -427,23 +439,21 @@ impl RegistryClient {
             installed_at: chrono::Utc::now().to_rfc3339(),
             auto_update: true,
         };
-        
+
         // Create install directory
-        std::fs::create_dir_all(&install_path)
-            .map_err(|e| RegistryError::Io(e.to_string()))?;
-        
+        std::fs::create_dir_all(&install_path).map_err(|e| RegistryError::Io(e.to_string()))?;
+
         Ok(installed)
     }
 
     /// Uninstall a package (sync)
     pub fn uninstall(&self, name: &str) -> Result<(), RegistryError> {
         let install_path = self.config.cache_dir.join("packages").join(name);
-        
+
         if install_path.exists() {
-            std::fs::remove_dir_all(&install_path)
-                .map_err(|e| RegistryError::Io(e.to_string()))?;
+            std::fs::remove_dir_all(&install_path).map_err(|e| RegistryError::Io(e.to_string()))?;
         }
-        
+
         Ok(())
     }
 
@@ -525,7 +535,8 @@ mod tests {
         assert!(matches!(source, InstallSource::Registry));
 
         // Git spec
-        let (name, _, source) = client.parse_install_spec("git:https://github.com/user/rules.git").unwrap();
+        let (name, _, source) =
+            client.parse_install_spec("git:https://github.com/user/rules.git").unwrap();
         assert_eq!(name, "rules");
         assert!(matches!(source, InstallSource::Git { .. }));
 

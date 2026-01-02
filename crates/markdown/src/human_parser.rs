@@ -665,7 +665,7 @@ impl<'a> HumanParser<'a> {
                     nodes.push(InlineNode::Text(std::mem::take(&mut current_text)));
                 }
                 i += 2; // skip **
-                // Find closing **
+                        // Find closing **
                 let mut end = i;
                 while end + 1 < chars.len() {
                     if chars[end] == '*' && chars[end + 1] == '*' {

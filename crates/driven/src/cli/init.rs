@@ -1,7 +1,7 @@
 //! Init command - initialize driven in a project
 
 use crate::{DrivenConfig, Result};
-use dialoguer::{Confirm, MultiSelect, Select, theme::ColorfulTheme};
+use dialoguer::{theme::ColorfulTheme, Confirm, MultiSelect, Select};
 use std::path::Path;
 
 /// Init command handler

@@ -3,9 +3,9 @@
 use colored::Colorize;
 use indicatif::{ProgressBar, ProgressStyle};
 
-use crate::DxMedia;
 use crate::cli::args::DownloadArgs;
 use crate::error::{DxError, Result};
+use crate::DxMedia;
 
 /// Execute the download command.
 pub async fn execute(args: DownloadArgs, quiet: bool) -> Result<()> {

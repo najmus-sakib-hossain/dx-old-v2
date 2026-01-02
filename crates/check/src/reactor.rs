@@ -64,7 +64,8 @@ impl LintReactor {
         }
 
         // Create worker local queues and stealers
-        let workers: Vec<Worker<LintJob>> = (0..self.num_workers).map(|_| Worker::new_fifo()).collect();
+        let workers: Vec<Worker<LintJob>> =
+            (0..self.num_workers).map(|_| Worker::new_fifo()).collect();
 
         let stealers: Vec<Stealer<LintJob>> = workers.iter().map(|w| w.stealer()).collect();
 
@@ -154,9 +155,7 @@ impl LintReactor {
         }
 
         // Extract results
-        Arc::try_unwrap(results)
-            .expect("Results arc still has references")
-            .into_inner()
+        Arc::try_unwrap(results).expect("Results arc still has references").into_inner()
     }
 
     /// Shutdown the reactor
@@ -194,8 +193,8 @@ pub struct ReactorStats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
     use std::fs;
+    use tempfile::tempdir;
 
     #[test]
     fn test_reactor_creation() {
@@ -212,11 +211,11 @@ mod tests {
     #[test]
     fn test_reactor_lint_files() {
         let dir = tempdir().unwrap();
-        
+
         // Create test files
         let file1 = dir.path().join("test1.js");
         let file2 = dir.path().join("test2.js");
-        
+
         fs::write(&file1, "const x = 1;").unwrap();
         fs::write(&file2, "debugger;").unwrap();
 

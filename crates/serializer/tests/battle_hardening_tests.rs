@@ -3,7 +3,7 @@
 //! These tests probe edge cases, boundary conditions, and potential weaknesses
 //! to ensure the serializer is production-ready and robust.
 
-use serializer::{Mappings, format_machine, parse};
+use serializer::{format_machine, parse, Mappings};
 
 /// Helper to parse string input
 fn parse_str(input: &str) -> serializer::Result<serializer::DxValue> {

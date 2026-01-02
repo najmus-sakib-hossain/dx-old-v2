@@ -350,8 +350,8 @@ impl Cli {
 
 /// Terminal output helpers
 pub mod output {
-    use colored::Colorize;
     use crate::diagnostics::{Diagnostic, DiagnosticSeverity, LineIndex};
+    use colored::Colorize;
 
     /// Print a diagnostic with context
     pub fn print_diagnostic(diagnostic: &Diagnostic, source: &str) {
@@ -379,14 +379,14 @@ pub mod output {
         // Source context
         let lines: Vec<&str> = source.lines().collect();
         let line_num = start_lc.line as usize;
-        
+
         if line_num > 0 && line_num <= lines.len() {
             let line = lines[line_num - 1];
             let line_num_str = format!("{:4}", line_num);
-            
+
             println!("  {} {}", line_num_str.blue(), "|".blue());
             println!("  {} {} {}", line_num_str.blue(), "|".blue(), line);
-            
+
             // Underline
             let start_col = (start_lc.col - 1) as usize;
             let end_col = if start_lc.line == end_lc.line {
@@ -395,19 +395,15 @@ pub mod output {
                 line.len()
             };
             let underline_len = (end_col - start_col).max(1);
-            
-            let underline = format!(
-                "{}{}",
-                " ".repeat(start_col),
-                "^".repeat(underline_len)
-            );
-            
+
+            let underline = format!("{}{}", " ".repeat(start_col), "^".repeat(underline_len));
+
             let underline_colored = match diagnostic.severity {
                 DiagnosticSeverity::Error => underline.red(),
                 DiagnosticSeverity::Warning => underline.yellow(),
                 _ => underline.cyan(),
             };
-            
+
             println!("  {} {} {}", "    ".blue(), "|".blue(), underline_colored);
         }
 
@@ -431,7 +427,7 @@ pub mod output {
         files_per_second: f64,
     ) {
         println!();
-        
+
         if errors == 0 && warnings == 0 {
             println!(
                 "{} {} files checked in {}ms ({:.0} files/sec)",
@@ -446,15 +442,15 @@ pub mod output {
             } else {
                 String::new()
             };
-            
+
             let warning_str = if warnings > 0 {
                 format!("{} warnings", warnings).yellow().bold().to_string()
             } else {
                 String::new()
             };
-            
+
             let separator = if errors > 0 && warnings > 0 { ", " } else { "" };
-            
+
             println!(
                 "{} {} files checked: {}{}{} ({}ms, {:.0} files/sec)",
                 "✗".red().bold(),
@@ -472,12 +468,12 @@ pub mod output {
     pub fn print_profile(profile: &crate::project::ProjectProfile) {
         println!("{}", "🔍 Project Analysis".bold());
         println!("{}", "─".repeat(40));
-        
+
         if !profile.frameworks.is_empty() {
             let frameworks: Vec<_> = profile.frameworks.iter().map(|f| f.as_str()).collect();
             println!("  {}: {}", "Frameworks".cyan(), frameworks.join(", "));
         }
-        
+
         println!(
             "  {}: {}",
             "Language".cyan(),
@@ -486,48 +482,31 @@ pub mod output {
                 crate::project::Language::TypeScript => "TypeScript",
             }
         );
-        
+
         if let Some(ref test) = profile.test_framework {
-            println!(
-                "  {}: {:?}",
-                "Test Runner".cyan(),
-                test
-            );
+            println!("  {}: {:?}", "Test Runner".cyan(), test);
         }
-        
+
         if let Some(ref mono) = profile.monorepo {
-            println!(
-                "  {}: {:?} ({} packages)",
-                "Monorepo".cyan(),
-                mono.kind,
-                mono.packages.len()
-            );
+            println!("  {}: {:?} ({} packages)", "Monorepo".cyan(), mono.kind, mono.packages.len());
         }
-        
-        println!(
-            "  {}: {:?}",
-            "Package Manager".cyan(),
-            profile.package_manager
-        );
-        
+
+        println!("  {}: {:?}", "Package Manager".cyan(), profile.package_manager);
+
         println!();
         println!("{}", "📐 Inferred Style".bold());
         println!("{}", "─".repeat(40));
         println!(
             "  {}: {}",
             "Semicolons".cyan(),
-            if profile.style.semicolons { "Yes" } else { "No" }
+            if profile.style.semicolons {
+                "Yes"
+            } else {
+                "No"
+            }
         );
-        println!(
-            "  {}: {:?}",
-            "Quotes".cyan(),
-            profile.style.quotes
-        );
-        println!(
-            "  {}: {:?}",
-            "Indentation".cyan(),
-            profile.style.indent
-        );
+        println!("  {}: {:?}", "Quotes".cyan(), profile.style.quotes);
+        println!("  {}: {:?}", "Indentation".cyan(), profile.style.indent);
         println!();
     }
 }

@@ -107,7 +107,7 @@ pub use streaming::{ChunkStreamer, ETagNegotiator, HtipDelivery, XorPatcher};
 // Re-export DX integration
 pub use dx_integration::DxSerializable;
 pub use dx_integration::{
-    DxDocumentable, DxMarkdownConfig, DxMarkdownFormat, rules_to_dx_markdown,
+    rules_to_dx_markdown, DxDocumentable, DxMarkdownConfig, DxMarkdownFormat,
 };
 pub use dx_integration::{LegacyConverter, LegacyFormat, LegacySerializable};
 
@@ -132,7 +132,7 @@ pub use error::{EnhancedError, EnhancedResult, ErrorContext};
 
 // Re-export config validation
 pub use config_validation::{
-    ConfigValidator, ValidationError, ValidationReport, ValidationWarning, validate_config,
+    validate_config, ConfigValidator, ValidationError, ValidationReport, ValidationWarning,
 };
 
 // Re-export hooks system

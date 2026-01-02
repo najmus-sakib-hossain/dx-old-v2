@@ -1,6 +1,6 @@
 //! Format parsing benchmarks
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 fn benchmark_format_parsing(c: &mut Criterion) {
     c.bench_function("binary_header_parse", |b| {

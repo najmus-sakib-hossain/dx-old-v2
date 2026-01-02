@@ -82,7 +82,7 @@ pub mod token;
 pub mod watch;
 
 // Re-exports for convenience
-pub use binary::{BinaryTemplate, DXT_MAGIC, DxtHeader};
+pub use binary::{BinaryTemplate, DxtHeader, DXT_MAGIC};
 pub use cache::{CacheEntry, TemplateCache};
 pub use capability::{Capability, CapabilityManifest};
 pub use compiler::{CompileOptions, Compiler};
@@ -95,15 +95,15 @@ pub use params::{
     ParamValue, Parameters, PlaceholderResolver, PlaceholderValueType, SmartPlaceholder, Transform,
 };
 pub use patcher::{
-    PRESERVE_END, PRESERVE_START, Patch, ProtectedRegion, ProtectedRegionParser, XorPatcher,
+    Patch, ProtectedRegion, ProtectedRegionParser, XorPatcher, PRESERVE_END, PRESERVE_START,
 };
 pub use pool::TemplatePool;
 pub use registry::{ParameterSchema, TemplateMetadata, TemplateRegistry};
 pub use render::{MacroRenderer, MicroRenderer, RenderMode, Renderer};
 pub use rpc::{
-    DefaultInferrer, GENERATION_FAILED, GenerateRequest, GenerateResponse, GeneratedFile,
-    INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, JsonRpcError, JsonRpcId, JsonRpcRequest,
-    JsonRpcResponse, METHOD_NOT_FOUND, PARSE_ERROR, RequestContext, RequestValue, RpcHandler,
+    DefaultInferrer, GenerateRequest, GenerateResponse, GeneratedFile, JsonRpcError, JsonRpcId,
+    JsonRpcRequest, JsonRpcResponse, RequestContext, RequestValue, RpcHandler, GENERATION_FAILED,
+    INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR,
     TEMPLATE_NOT_FOUND,
 };
 pub use scanner::{Placeholder, PlaceholderScanner};

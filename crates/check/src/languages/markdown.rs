@@ -50,10 +50,8 @@ impl LineEnding {
     /// Convert content to use this line ending style
     pub fn normalize(&self, content: &str) -> String {
         // First normalize all line endings to LF
-        let normalized = content
-            .replace("\r\n", "\n")
-            .replace('\r', "\n");
-        
+        let normalized = content.replace("\r\n", "\n").replace('\r', "\n");
+
         // Then convert to the target line ending
         match self {
             LineEnding::Lf => normalized,
@@ -85,21 +83,17 @@ impl MarkdownHandler {
     fn format_markdown(&self, content: &str) -> String {
         // Detect original line ending
         let line_ending = LineEnding::detect(content);
-        
+
         // Normalize to LF for processing
-        let normalized = content
-            .replace("\r\n", "\n")
-            .replace('\r', "\n");
-        
-        let mut lines: Vec<String> = normalized
-            .lines()
-            .map(|line| line.trim_end().to_string())
-            .collect();
-        
+        let normalized = content.replace("\r\n", "\n").replace('\r', "\n");
+
+        let mut lines: Vec<String> =
+            normalized.lines().map(|line| line.trim_end().to_string()).collect();
+
         // Normalize consecutive blank lines (max 2)
         let mut result_lines: Vec<String> = Vec::new();
         let mut blank_count = 0;
-        
+
         for line in lines.drain(..) {
             if line.is_empty() {
                 blank_count += 1;
@@ -111,18 +105,18 @@ impl MarkdownHandler {
                 result_lines.push(line);
             }
         }
-        
+
         // Remove trailing blank lines but ensure file ends with newline
         while result_lines.last().map(|s| s.is_empty()).unwrap_or(false) {
             result_lines.pop();
         }
-        
+
         // Join with the original line ending and ensure trailing newline
         let mut result = result_lines.join(line_ending.as_str());
         if !result.is_empty() && !result.ends_with(line_ending.as_str()) {
             result.push_str(line_ending.as_str());
         }
-        
+
         result
     }
 
@@ -135,31 +129,25 @@ impl MarkdownHandler {
     fn lint_markdown(&self, path: &Path, content: &str) -> Vec<Diagnostic> {
         let file_path_str = path.to_string_lossy().to_string();
         let mut diagnostics = Vec::new();
-        
+
         // Normalize line endings for analysis
-        let normalized = content
-            .replace("\r\n", "\n")
-            .replace('\r', "\n");
-        
+        let normalized = content.replace("\r\n", "\n").replace('\r', "\n");
+
         let lines: Vec<&str> = normalized.lines().collect();
         let mut blank_count = 0;
-        
+
         for (i, line) in lines.iter().enumerate() {
             let line_num = i + 1;
-            
+
             // Check for trailing whitespace
             if line.len() != line.trim_end().len() {
                 diagnostics.push(
-                    Diagnostic::warning(
-                        &file_path_str,
-                        "Trailing whitespace",
-                        "lint/markdown",
-                    )
-                    .with_line(line_num)
-                    .with_rule("MD009"),
+                    Diagnostic::warning(&file_path_str, "Trailing whitespace", "lint/markdown")
+                        .with_line(line_num)
+                        .with_rule("MD009"),
                 );
             }
-            
+
             // Check for multiple consecutive blank lines
             if line.is_empty() {
                 blank_count += 1;
@@ -178,7 +166,7 @@ impl MarkdownHandler {
                 blank_count = 0;
             }
         }
-        
+
         // Check for missing final newline
         if !content.is_empty() && !content.ends_with('\n') && !content.ends_with('\r') {
             diagnostics.push(
@@ -191,7 +179,7 @@ impl MarkdownHandler {
                 .with_rule("MD047"),
             );
         }
-        
+
         diagnostics
     }
 }
@@ -249,7 +237,6 @@ impl LanguageHandler for MarkdownHandler {
         "markdown"
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -345,7 +332,7 @@ mod tests {
         let handler = MarkdownHandler::new();
         let content = "line1   \nline2\n";
         let diagnostics = handler.lint_markdown(Path::new("test.md"), content);
-        
+
         assert!(!diagnostics.is_empty());
         let diag = &diagnostics[0];
         assert_eq!(diag.line, Some(1));
@@ -358,11 +345,11 @@ mod tests {
         let handler = MarkdownHandler::new();
         let content = "line1\n\n\n\nline2\n";
         let diagnostics = handler.lint_markdown(Path::new("test.md"), content);
-        
+
         assert!(!diagnostics.is_empty());
-        let has_blank_line_warning = diagnostics.iter().any(|d| {
-            d.message.contains("Multiple consecutive blank lines")
-        });
+        let has_blank_line_warning = diagnostics
+            .iter()
+            .any(|d| d.message.contains("Multiple consecutive blank lines"));
         assert!(has_blank_line_warning);
     }
 
@@ -371,10 +358,9 @@ mod tests {
         let handler = MarkdownHandler::new();
         let content = "line1\nline2";
         let diagnostics = handler.lint_markdown(Path::new("test.md"), content);
-        
-        let has_newline_warning = diagnostics.iter().any(|d| {
-            d.message.contains("File should end with a newline")
-        });
+
+        let has_newline_warning =
+            diagnostics.iter().any(|d| d.message.contains("File should end with a newline"));
         assert!(has_newline_warning);
     }
 
@@ -408,12 +394,11 @@ mod property_tests {
 
     /// Generator for markdown content with specific line endings
     fn arb_markdown_content_with_ending(line_ending: LineEnding) -> impl Strategy<Value = String> {
-        prop::collection::vec(arb_markdown_line(), 1..10)
-            .prop_map(move |lines| {
-                let mut content = lines.join(line_ending.as_str());
-                content.push_str(line_ending.as_str());
-                content
-            })
+        prop::collection::vec(arb_markdown_line(), 1..10).prop_map(move |lines| {
+            let mut content = lines.join(line_ending.as_str());
+            content.push_str(line_ending.as_str());
+            content
+        })
     }
 
     /// Generator for valid markdown content
@@ -422,20 +407,15 @@ mod property_tests {
             // Simple paragraph
             arb_markdown_line().prop_map(|s| format!("{}\n", s)),
             // Heading and paragraph
-            (arb_markdown_line(), arb_markdown_line()).prop_map(|(h, p)| {
-                format!("# {}\n\n{}\n", h, p)
-            }),
+            (arb_markdown_line(), arb_markdown_line())
+                .prop_map(|(h, p)| { format!("# {}\n\n{}\n", h, p) }),
             // Multiple paragraphs
             prop::collection::vec(arb_markdown_line(), 2..5)
                 .prop_map(|lines| lines.join("\n\n") + "\n"),
             // List
-            prop::collection::vec(arb_markdown_line(), 2..5)
-                .prop_map(|lines| {
-                    lines.iter()
-                        .map(|l| format!("- {}", l))
-                        .collect::<Vec<_>>()
-                        .join("\n") + "\n"
-                }),
+            prop::collection::vec(arb_markdown_line(), 2..5).prop_map(|lines| {
+                lines.iter().map(|l| format!("- {}", l)).collect::<Vec<_>>().join("\n") + "\n"
+            }),
         ]
     }
 
@@ -449,17 +429,17 @@ mod property_tests {
         #[test]
         fn prop_line_ending_preservation(line_ending in arb_line_ending()) {
             let handler = MarkdownHandler::new();
-            
+
             // Create content with specific line ending
             let lines = vec!["# Heading", "", "Paragraph text."];
             let content = lines.join(line_ending.as_str()) + line_ending.as_str();
-            
+
             // Format the content
             let formatted = handler.format_markdown(&content);
-            
+
             // Detect line ending in formatted output
             let detected = LineEnding::detect(&formatted);
-            
+
             // Line ending should be preserved
             prop_assert_eq!(
                 detected,
@@ -477,13 +457,13 @@ mod property_tests {
         #[test]
         fn prop_markdown_formatting_idempotence(content in arb_valid_markdown()) {
             let handler = MarkdownHandler::new();
-            
+
             // Format once
             let first_format = handler.format_markdown(&content);
-            
+
             // Format again
             let second_format = handler.format_markdown(&first_format);
-            
+
             // Idempotence: format(format(x)) == format(x)
             prop_assert_eq!(
                 first_format,
@@ -502,29 +482,29 @@ mod property_tests {
             line_ending in arb_line_ending(),
         ) {
             let handler = MarkdownHandler::new();
-            
+
             // Create content with specific line ending
             let content = lines.join(line_ending.as_str()) + line_ending.as_str();
-            
+
             // Format the content
             let formatted = handler.format_markdown(&content);
-            
+
             // Detect line ending in formatted output
             let detected = LineEnding::detect(&formatted);
-            
+
             // Line ending should be preserved
             prop_assert_eq!(
                 detected,
                 line_ending,
                 "Line ending should be preserved in complex content"
             );
-            
+
             // Verify all line endings in the output match
             let expected_ending = line_ending.as_str();
             let normalized_for_check = formatted.replace("\r\n", "\n").replace('\r', "\n");
             let reconstructed = LineEnding::Lf.normalize(&normalized_for_check);
             let final_check = line_ending.normalize(&reconstructed);
-            
+
             // The formatted content should only contain the expected line ending type
             match line_ending {
                 LineEnding::Lf => {

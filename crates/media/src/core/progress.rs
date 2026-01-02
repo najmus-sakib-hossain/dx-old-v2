@@ -3,8 +3,8 @@
 //! Provides a thread-safe way to report progress from media
 //! processing operations to UI components or CLI progress bars.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 /// A callback type for progress updates.
 pub type ProgressCallback = Arc<dyn Fn(f32, &str) + Send + Sync>;
@@ -204,8 +204,8 @@ impl ConsoleProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::AtomicU32;
+    use std::sync::Arc;
 
     #[test]
     fn test_progress_tracker() {

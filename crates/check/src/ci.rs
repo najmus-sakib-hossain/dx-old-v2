@@ -175,9 +175,7 @@ impl CiContext {
 
         Self {
             platform: CiPlatform::GitHubActions,
-            branch: env::var("GITHUB_HEAD_REF")
-                .or_else(|_| env::var("GITHUB_REF_NAME"))
-                .ok(),
+            branch: env::var("GITHUB_HEAD_REF").or_else(|_| env::var("GITHUB_REF_NAME")).ok(),
             commit_sha: env::var("GITHUB_SHA").ok(),
             pr_number,
             repository: env::var("GITHUB_REPOSITORY").ok(),
@@ -189,9 +187,7 @@ impl CiContext {
     }
 
     fn detect_gitlab() -> Self {
-        let mr_iid = env::var("CI_MERGE_REQUEST_IID")
-            .ok()
-            .and_then(|n| n.parse().ok());
+        let mr_iid = env::var("CI_MERGE_REQUEST_IID").ok().and_then(|n| n.parse().ok());
 
         Self {
             platform: CiPlatform::GitLabCi,
@@ -207,9 +203,7 @@ impl CiContext {
     }
 
     fn detect_azure() -> Self {
-        let pr_id = env::var("SYSTEM_PULLREQUEST_PULLREQUESTID")
-            .ok()
-            .and_then(|n| n.parse().ok());
+        let pr_id = env::var("SYSTEM_PULLREQUEST_PULLREQUESTID").ok().and_then(|n| n.parse().ok());
 
         Self {
             platform: CiPlatform::AzureDevOps,
@@ -245,9 +239,7 @@ impl CiContext {
     fn detect_jenkins() -> Self {
         Self {
             platform: CiPlatform::Jenkins,
-            branch: env::var("GIT_BRANCH")
-                .or_else(|_| env::var("BRANCH_NAME"))
-                .ok(),
+            branch: env::var("GIT_BRANCH").or_else(|_| env::var("BRANCH_NAME")).ok(),
             commit_sha: env::var("GIT_COMMIT").ok(),
             pr_number: env::var("CHANGE_ID").ok().and_then(|n| n.parse().ok()),
             repository: env::var("JOB_NAME").ok(),
@@ -407,7 +399,13 @@ impl CiFormatter {
     }
 
     /// Print CI-specific summary
-    pub fn print_summary(&self, files_checked: usize, errors: usize, warnings: usize, duration_ms: u64) {
+    pub fn print_summary(
+        &self,
+        files_checked: usize,
+        errors: usize,
+        warnings: usize,
+        duration_ms: u64,
+    ) {
         match self.context.platform {
             CiPlatform::GitHubActions => {
                 // Use GitHub Actions job summary

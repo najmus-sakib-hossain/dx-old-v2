@@ -102,8 +102,8 @@ impl FontSpaceProvider {
                             variant_count: 1,
                             license: Some(FontLicense::OFL),
                             preview_url: Some(format!("{}{}", self.base_url, href)),
-                        download_url: Some(format!("{}/get/{}.zip", self.base_url, id)),
-                    });
+                            download_url: Some(format!("{}/get/{}.zip", self.base_url, id)),
+                        });
                     }
                 }
             }

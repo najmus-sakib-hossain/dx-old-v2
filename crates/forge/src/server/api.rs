@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use axum::{
-    Json, Router,
-    extract::State,
     extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::State,
     extract::{Path as AxumPath, Query},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, post},
+    Json, Router,
 };
 use colored::*;
 use futures::{SinkExt, StreamExt};
@@ -20,7 +20,7 @@ use crate::server::authentication::{
     AuthManager, ChangePasswordRequest, CreateUserRequest, LoginRequest, LoginResponse,
 };
 use crate::storage::{Blob, Database, OperationLog, R2Config, R2Storage};
-use crate::sync::{GLOBAL_CLOCK, SyncManager, SyncMessage};
+use crate::sync::{SyncManager, SyncMessage, GLOBAL_CLOCK};
 use dashmap::DashSet;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

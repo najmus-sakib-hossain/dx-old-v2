@@ -19,16 +19,16 @@ pub mod values;
 pub mod varint;
 
 pub use analyzer::{StyleAnalyzer, StylePattern};
-pub use api::{EncodingMode, decode_and_generate, encode_for_transmission, generate_css_optimized};
-pub use combos::{COMBO_DICT, ComboId, get_combo_csstext, is_common_combo, try_apply_combo};
+pub use api::{decode_and_generate, encode_for_transmission, generate_css_optimized, EncodingMode};
+pub use combos::{get_combo_csstext, is_common_combo, try_apply_combo, ComboId, COMBO_DICT};
 pub use csstext::apply_styles_direct;
 pub use hybrid::{
-    GROUPING_THRESHOLD, MacroId, StyleOpcode, analyze_for_macros, decode_from_wire, decode_hybrid,
-    encode_for_wire, encode_hybrid, get_macro_csstext, should_use_macro,
+    analyze_for_macros, decode_from_wire, decode_hybrid, encode_for_wire, encode_hybrid,
+    get_macro_csstext, should_use_macro, MacroId, StyleOpcode, GROUPING_THRESHOLD,
 };
-pub use ids::{STYLE_DICT, StyleId, style_id_to_csstext, style_name_to_id};
+pub use ids::{style_id_to_csstext, style_name_to_id, StyleId, STYLE_DICT};
 pub use values::{
-    AlignItemsValue, ColorValue, CssProperty, DisplayValue, apply_binary_css, encode_properties,
+    apply_binary_css, encode_properties, AlignItemsValue, ColorValue, CssProperty, DisplayValue,
 };
 pub use varint::{decode_id_list, decode_varint, encode_id_list, encode_varint};
 

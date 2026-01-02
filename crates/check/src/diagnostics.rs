@@ -66,10 +66,7 @@ impl Span {
 
     /// Convert to line/column using line index
     pub fn to_line_col(&self, line_index: &LineIndex) -> (LineCol, LineCol) {
-        (
-            line_index.line_col(self.start),
-            line_index.line_col(self.end),
-        )
+        (line_index.line_col(self.start), line_index.line_col(self.end))
     }
 }
 
@@ -107,13 +104,10 @@ impl LineIndex {
     }
 
     pub fn line_col(&self, offset: u32) -> LineCol {
-        let line = self
-            .line_starts
-            .partition_point(|&start| start <= offset)
-            .saturating_sub(1);
+        let line = self.line_starts.partition_point(|&start| start <= offset).saturating_sub(1);
         let line_start = self.line_starts[line];
         LineCol {
-            line: (line + 1) as u32,      // 1-indexed
+            line: (line + 1) as u32,        // 1-indexed
             col: (offset - line_start) + 1, // 1-indexed
         }
     }
@@ -500,7 +494,11 @@ pub struct Edit {
 
 impl Fix {
     /// Create a fix that replaces the span with new text
-    pub fn replace(description: impl Into<String>, span: Span, new_text: impl Into<String>) -> Self {
+    pub fn replace(
+        description: impl Into<String>,
+        span: Span,
+        new_text: impl Into<String>,
+    ) -> Self {
         Self {
             description: description.into(),
             edits: vec![Edit {
@@ -661,10 +659,7 @@ mod tests {
         assert_eq!(diagnostic.severity, DiagnosticSeverity::Error);
         assert_eq!(diagnostic.rule_id, "no-console");
         assert_eq!(diagnostic.message, "Unexpected console statement");
-        assert_eq!(
-            diagnostic.suggestion,
-            Some("Remove console.log or use a logger".to_string())
-        );
+        assert_eq!(diagnostic.suggestion, Some("Remove console.log or use a logger".to_string()));
     }
 
     #[test]
@@ -693,10 +688,7 @@ mod tests {
             .message("test message")
             .build();
 
-        assert!(matches!(
-            result,
-            Err(DiagnosticBuilderError::MissingField("file"))
-        ));
+        assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("file"))));
     }
 
     #[test]
@@ -707,10 +699,7 @@ mod tests {
             .message("test message")
             .build();
 
-        assert!(matches!(
-            result,
-            Err(DiagnosticBuilderError::MissingField("span"))
-        ));
+        assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("span"))));
     }
 
     #[test]
@@ -721,10 +710,7 @@ mod tests {
             .message("test message")
             .build();
 
-        assert!(matches!(
-            result,
-            Err(DiagnosticBuilderError::MissingField("rule_id"))
-        ));
+        assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("rule_id"))));
     }
 
     #[test]
@@ -735,10 +721,7 @@ mod tests {
             .rule_id("test")
             .build();
 
-        assert!(matches!(
-            result,
-            Err(DiagnosticBuilderError::MissingField("message"))
-        ));
+        assert!(matches!(result, Err(DiagnosticBuilderError::MissingField("message"))));
     }
 
     #[test]
@@ -861,9 +844,8 @@ mod property_tests {
     }
 
     fn arb_fix() -> impl Strategy<Value = Fix> {
-        (arb_message(), prop::collection::vec(arb_edit(), 1..5)).prop_map(|(description, edits)| {
-            Fix { description, edits }
-        })
+        (arb_message(), prop::collection::vec(arb_edit(), 1..5))
+            .prop_map(|(description, edits)| Fix { description, edits })
     }
 
     fn arb_diagnostic() -> impl Strategy<Value = Diagnostic> {
@@ -876,8 +858,8 @@ mod property_tests {
             prop::option::of(arb_message()),
             prop::option::of(arb_fix()),
         )
-            .prop_map(
-                |(file, span, severity, rule_id, message, suggestion, fix)| Diagnostic {
+            .prop_map(|(file, span, severity, rule_id, message, suggestion, fix)| {
+                Diagnostic {
                     file,
                     span,
                     severity,
@@ -886,8 +868,8 @@ mod property_tests {
                     suggestion,
                     related: Vec::new(),
                     fix,
-                },
-            )
+                }
+            })
     }
 
     fn arb_fixable_diagnostic() -> impl Strategy<Value = Diagnostic> {
@@ -900,8 +882,8 @@ mod property_tests {
             prop::option::of(arb_message()),
             arb_fix(),
         )
-            .prop_map(
-                |(file, span, severity, rule_id, message, suggestion, fix)| Diagnostic {
+            .prop_map(|(file, span, severity, rule_id, message, suggestion, fix)| {
+                Diagnostic {
                     file,
                     span,
                     severity,
@@ -910,8 +892,8 @@ mod property_tests {
                     suggestion,
                     related: Vec::new(),
                     fix: Some(fix),
-                },
-            )
+                }
+            })
     }
 
     proptest! {

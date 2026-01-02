@@ -11,16 +11,16 @@
 
 #![cfg(target_os = "linux")]
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
-use io_uring::{IoUring, opcode, types};
+use io_uring::{opcode, types, IoUring};
 use parking_lot::Mutex;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::sync::mpsc;
 
 use super::{EventStream, FileEvent, FileEventKind, PlatformIO, WriteOp};
