@@ -1,8 +1,32 @@
 And please update the llm version to put all # : S values in the top as its designed to be read by llms so putting them in top will force llm to understand all shorthands correctly from the start!!!
 
 ```dx
-
+name|javascript-lint
+language|JavaScript
+source|dx-check
+version|0.1.0
+total|8
+#:S|suspicious
+#:C|correctness
+#:Y|style
+#:X|security
+#:W|warn
+#:E|error
+#:D|https://dx.dev/rules
+#r(id|name|prefix|category|severity|recommended|description|docs)
+1|no-console|js/no-console|^S|^W|+|Disallow the use of console|^D/no-console
+2|no-debugger|js/no-debugger|^S|^E|+|Disallow the use of debugger|^D/no-debugger
+3|eqeqeq|js/eqeqeq|^S|^W|+|Require the use of === and !==|^D/eqeqeq
+4|no-unused-vars|js/no-unused-vars|^C|^W|-|Disallow unused variables|^D/no-unused-vars
+5|prefer-const|js/prefer-const|^Y|^W|+|Require const declarations for variables that are never reassigned|^D/prefer-const
+6|no-var|js/no-var|^Y|^W|+|Require let or const instead of var|^D/no-var
+7|no-eval|js/no-eval|^X|^E|-|Disallow the use of eval()|^D/no-eval
+8|no-with|js/no-with|^S|^E|-|Disallow with statements|^D/no-with
 ```
+
+
+
+And now please build the dx extension vsix and install it into kiro code editor!!!
 
 
 
