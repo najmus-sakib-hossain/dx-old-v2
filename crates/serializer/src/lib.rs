@@ -85,7 +85,7 @@ pub use compress::{compress_to_writer, format_machine};
 pub use converters::{convert_to_dx, json_to_dx, toml_to_dx, toon_to_dx, yaml_to_dx};
 pub use encoder::{encode, encode_to_writer, Encoder};
 pub use error::{DxError, Result};
-pub use formatter::{format_human, HumanFormatter};
+pub use formatter::{format_human, HumanFormatter as BinaryHumanFormatter};
 pub use hologram::{deflate, inflate, Deflater, HologramConfig, Inflater};
 pub use mappings::Mappings;
 pub use optimizer::{optimize_key, optimize_path};
@@ -100,13 +100,13 @@ pub use utf8::{
 // Re-export LLM/Human format types at crate root for convenience
 pub use llm::{
     document_to_human, document_to_llm, document_to_machine, human_to_document, human_to_llm,
-    human_to_machine, llm_to_document, llm_to_human, machine_to_document, machine_to_human,
-    machine_to_llm,
+    human_to_machine, is_llm_format, llm_to_document, llm_to_human, machine_to_document,
+    machine_to_human, machine_to_llm,
 };
 pub use llm::{
-    AbbrevDict, ConvertError, DxDocument, DxLlmValue, DxSection, HumanFormatConfig,
-    HumanFormatter as LlmHumanFormatter, HumanParseError, HumanParser, LlmParser, LlmSerializer,
-    MachineFormat, ParseError as LlmParseError, TableStyle,
+    AbbrevDict, ConvertError, DxDocument, DxLlmValue, DxSection, HumanFormatConfig, HumanFormatter,
+    HumanParseError, HumanParser, LlmParser, LlmSerializer, MachineFormat,
+    ParseError as LlmParseError,
 };
 
 // Re-export Serializer Output types for .dx/serializer/ generation
@@ -115,18 +115,17 @@ pub use llm::{
     SerializerOutputError, SerializerPaths, SerializerResult,
 };
 
-// Re-export Human Format V2 types
+// Re-export utility types
 pub use llm::{
-    box_chars, CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult,
-    HumanFormatV2Config, HumanFormatV3Config, HumanFormatterV2, HumanFormatterV3, PrettyPrintError,
-    PrettyPrinter, PrettyPrinterConfig, TableWrapper, TableWrapperConfig,
-};
-pub use llm::{
-    document_to_human_v2, document_to_human_v2_with_config, human_to_llm_v2, human_v2_to_document,
-    human_v2_to_machine, llm_to_human_v2, llm_to_human_v2_with_config, machine_to_human_v2,
+    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, HumanV3ParseError,
+    HumanV3Parser, PrettyPrintError, PrettyPrinter, PrettyPrinterConfig, SectionHeader,
+    TableWrapper, TableWrapperConfig,
 };
 
-// Re-export NEW dx format types (token-efficient LLM format)
+// Re-export token counting types
+pub use llm::{ModelType, TokenCounter, TokenInfo};
+
+// Re-export dx format types (token-efficient LLM format)
 pub use llm::dx_format::{parse as parse_dx_format, serialize as serialize_dx_format};
 pub use llm::{
     DxFormatError, DxFormatLexer, DxFormatParser, DxFormatSerializer, DxFormatToken, DxFormatValue,

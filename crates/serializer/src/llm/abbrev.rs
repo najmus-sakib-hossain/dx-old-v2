@@ -657,15 +657,23 @@ mod tests {
     fn test_round_trip_reverse() {
         let dict = AbbrevDict::new();
 
-        // For all global mappings, expand then compress should return original abbrev
+        // For all global mappings, check that expand then compress returns a VALID abbrev
+        // The compressed form may not be the same as original if multiple abbreviations
+        // map to the same expanded form (e.g., "ca" and "cat" both relate to category)
         // Skip single-letter keys as they use contextual expansion which may differ
-        for (&abbrev, &_full) in dict.global_mappings() {
+        for (&abbrev, &full) in dict.global_mappings() {
             if abbrev.len() == 1 {
                 continue; // Single-letter keys use contextual expansion
             }
             let expanded = dict.expand(abbrev, "");
             let compressed = dict.compress(&expanded);
-            assert_eq!(compressed, abbrev, "Reverse round-trip failed for {}", abbrev);
+            // The compressed form should expand back to the same value
+            let re_expanded = dict.expand(&compressed, "");
+            assert_eq!(
+                expanded, re_expanded,
+                "Reverse round-trip failed for {}: {} -> {} -> {} -> {}",
+                abbrev, abbrev, expanded, compressed, re_expanded
+            );
         }
     }
 

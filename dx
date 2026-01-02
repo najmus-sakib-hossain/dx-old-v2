@@ -1,158 +1,141 @@
-naae                = e                = e                = dx
-version             = rsion             = rsion             = 0.0.1
-tiile               = "le               = "le        "       = "Enhanced D"eveloping Experience"
-deecription         = "cription         = "cription        " = "Orchestrate don'"t just own your code"
-author              = hor              = hor              = essensefromexistence
-workopace           = opace |           = space |           = @/www | @/backend
-editors             = ors    |     |      = | ors    | |     |     |  = | n | ovim | | zed | vsc | de | c | rsor | antigravity | replit | firebase-studio
+# ═══════════════════════════════════════════════════════════════════
+# DX CONFIG - The Universal Project Configuration
+# ═══════════════════════════════════════════════════════════════════
+# Like package.json but 4x smaller, 5x more readable, works for LLMs
+# File: dx (no extension needed, like Makefile or Dockerfile)
+# ═══════════════════════════════════════════════════════════════════
 
-[og]
-resory          = [og]
-cotainer           = n
-pipelie            = n
-tasks               = 
-items               =  |  |  |  |  |  | 
+name                : dx
+version             : 0.0.1
+title               : Enhanced Developing Experience
+description         : Orchestrate don't just own your code
+author              : essensefromexistence
+license             : MIT OR Apache-2.0
 
-[stack]
-so                  = y            = [forge]               
-tainer              =                            = n                       
+# ═══════════════════════════════════════════════════════════════════
+# WORKSPACE (Monorepo Configuration)
+# ═══════════════════════════════════════════════════════════════════
+workspace           > @/www | @/backend
 
-[stile]
-eal                 = tasks  
-themes              =             = 
+workspace.editors   > neovim | zed | vscode | cursor | antigravity | replit | firebase-studio
 
-[ti]
-mash                = 
-components          =  |  |  |  |  | 
+# ═══════════════════════════════════════════════════════════════════
+# FORGE (Build Orchestrator)
+# ═══════════════════════════════════════════════════════════════════
+forge.repository    : https://dx.vercel.app/essensefromexistence/dx
+^container          : none
+^pipeline           : none
 
-[sedaa]
-icake              = po            
-videos              =      = itory  
-sounds              =          = htt
-assets              = s : //d     x .ver   c el.app/essensefrome x isten ce/dx
+forge.items         > cli | docs | examples | packages | scripts | style | tests
 
-[ictn]
-ianh                = 
-pack                =  |  | 
-variant             = 
+forge.tasks         > build | test | lint | format | check | deploy | bench
 
-[fons]
-ialh                = eale   
-default             =       | "     = tasks " | 
+# ═══════════════════════════════════════════════════════════════════
+# STACK (Languages & Runtimes)
+# ═══════════════════════════════════════════════════════════════════
+[stack.js]
+runtime             : bun
+bundler             : dx-js-bundler
 
-[hriven]
-maeh                = 
+[stack.python]
+runtime             : cpython
+package_manager     : uv
 
-[tenerator]
-]ah                = mash       
-         = 
-[scripto]
-peo                 = 
-status              = 
-build               = d
+[stack.rust]
+edition             : 2024
+toolchain           : stable
 
-[depenencies]
-daa]1        = 0.0.
-        =      
-        = js            
-[i18n.eos    ]
- a h                = @/
-su t             =      
-dev                 =     =
-prod                = pt 
+# ═══════════════════════════════════════════════════════════════════
+# DX-STYLE
+# ═══════════════════════════════════════════════════════════════════
+[style]
+path                : @/style
+engine              : atomic
+themes              > dx | vercel | claude | github
 
-[i18n.ttses]
-path                =  bun-runti
-default             = 
-dev                 =  | 
-prod                = 
+# ═══════════════════════════════════════════════════════════════════
+# DX-UI (Component Library)
+# ═══════════════════════════════════════════════════════════════════
+[ui]
+path                : @/components/ui
+components          > button | card | modal | navbar | footer | input
 
-[ss.ets         ]
-    t               = 
-next                = 
+# ═══════════════════════════════════════════════════════════════════
+# DX-MEDIA
+# ═══════════════════════════════════════════════════════════════════
+[media]
+images              : @/media/images
+videos              : @/media/videos
+sounds              : @/media/sounds
+assets              : @/media/assets
 
-[iython.yn]]
-              = latt
-               =              = 
-pack                =  |  | 
-variant             = 
+# ═══════════════════════════════════════════════════════════════════
+# DX-ICON
+# ═══════════════════════════════════════════════════════════════════
+[icon]
+path                : @/icons
+pack                : Lucide | Hugeicons | all
+variant             : default
 
-[fons]
-yalh                = path   
-default             =       | "     = @/styl" | 
-
-[hriven]
-maeh                = 
-
-[uenerator]
-]ah                = path       
-         = @/components/ui
-[scripto]
-peo                 = 
-status              = 
-build               = d
-
-[depenencies]
-dia]1        = 0.0.
-        =      
-         = @/media/images
-[i18n.eos    ]
- a h                = @/
-su t             =      
-dev                 =     =
-prod                = @/m
-
-[i18n.ttses]
-path                = dia/sounds
-default             = 
-dev                 =  | 
-prod                = 
-
-[ss.ets         ]
-   a               = 
-next                = 
-
-[iython.on]]
-              = latt
-               =              = @/icons
-pack                = Lucide | Hugeicons | all
-variant             = default
-
+# ═══════════════════════════════════════════════════════════════════
+# DX-FONT
+# ═══════════════════════════════════════════════════════════════════
 [font]
-path                = @/fonts
-default             = Inter | "Jetbrain Mono" | all
+path                : @/fonts
+default             : Inter | "Jetbrain Mono" | all
 
+# ═══════════════════════════════════════════════════════════════════
+# DX-DRIVEN (AI-Powered Task System)
+# ═══════════════════════════════════════════════════════════════════
 [driven]
-path                = @/driven
+path                : @/driven
 
+# ═══════════════════════════════════════════════════════════════════
+# DX-GENERATOR (Template Code Generator)
+# ═══════════════════════════════════════════════════════════════════
 [generator]
-path                = @/generator
+path                : @/generator
 
+# ═══════════════════════════════════════════════════════════════════
+# SCRIPTS (Common Commands)
+# ═══════════════════════════════════════════════════════════════════
 [scripts]
-dev                 = www dev
-status              = dx forge status
-build               = dx workspace build
+dev                 : www dev
+status              : dx forge status
+build               : dx workspace build
 
+# ═══════════════════════════════════════════════════════════════════
+# DEPENDENCIES (DX Packages)
+# ═══════════════════════════════════════════════════════════════════
 [dependencies]
-dx-package-1        = 0.0.1
-dx-package-2        = 0.0.1
+dx-package-1        : 0.0.1
+dx-package-2        : 0.0.1
 
+# ═══════════════════════════════════════════════════════════════════
+# I18N (Internationalization)
+# ═══════════════════════════════════════════════════════════════════
 [i18n.locales]
-path                = @/locales
-default             = en-US
-dev                 = en-US
-prod                = all
+path                : @/locales
+default             : en-US
+dev                 : en-US | bn-BD
+prod                : all
 
-[i18n.ttses]
-path                = @/media/sounds
-default             = en-US
-dev                 = en-US | bn-BD
-prod                = all
+[i18n.tts]
+path                : @/media/sounds
+default             : en-US
+dev                 : en-US | bn-BD
+prod                : all
 
+# ═══════════════════════════════════════════════════════════════════
+# JS DEPENDENCIES
+# ═══════════════════════════════════════════════════════════════════
 [js.dependencies]
-react               = 19.0.1
-next                = 16.0.1
+react               : 19.0.1
+next                : 16.0.1
 
+# ═══════════════════════════════════════════════════════════════════
+# PYTHON DEPENDENCIES
+# ═══════════════════════════════════════════════════════════════════
 [python.dependencies]
-django              = latest
-numpy               = latest
+django              : latest
+numpy               : latest

@@ -19,7 +19,7 @@
 //! 3. Machine (.machine) - Binary for fast runtime loading
 
 use crate::llm::convert::{document_to_machine, llm_to_document, ConvertError};
-use crate::llm::human_formatter_v3::HumanFormatterV3;
+use crate::llm::human_formatter::HumanFormatter;
 use crate::llm::types::DxDocument;
 use std::collections::HashMap;
 use std::fs;
@@ -233,11 +233,11 @@ impl SerializerOutput {
             // Use table format for rule files (multi-row sections)
             let has_multi_row = doc.sections.values().any(|s| s.rows.len() > 1);
             let formatter = if has_multi_row {
-                HumanFormatterV3::with_config(
-                    crate::llm::human_formatter_v3::HumanFormatV3Config::for_tables(),
+                HumanFormatter::with_config(
+                    crate::llm::human_formatter::HumanFormatConfig::for_tables(),
                 )
             } else {
-                HumanFormatterV3::new()
+                HumanFormatter::new()
             };
             let human_content = formatter.format(doc);
             fs::write(&paths.human, &human_content)?;

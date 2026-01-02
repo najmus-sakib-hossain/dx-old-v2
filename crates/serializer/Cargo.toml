@@ -41,6 +41,10 @@ toml = { version = "0.8", optional = true }
 # LZ4 compression
 lz4_flex = { version = "0.11", optional = true }
 
+# Token counting for LLM models
+tiktoken-rs = { version = "0.6", optional = true }
+tokenizers = { version = "0.21", optional = true }
+
 # File watching
 notify = { version = "6.1", optional = true }
 
@@ -72,7 +76,10 @@ wasm = ["wasm-bindgen", "console_error_panic_hook", "converters"]
 compression = ["lz4_flex"]
 watch = ["notify"]
 async-io = ["io-uring", "windows-sys"]
-full = ["converters", "compression", "async-io", "watch"]
+tiktoken = ["tiktoken-rs"]
+tokenizers-hf = ["tokenizers"]
+token-counting = ["tiktoken", "tokenizers-hf"]
+full = ["converters", "compression", "async-io", "watch", "token-counting"]
 
 [[bench]]
 name = "dx_vs_toon"
