@@ -225,9 +225,17 @@ impl SerializerOutput {
             machine_size: 0,
         };
 
-        // Generate human format (V3 - clean TOML-like)
+        // Generate human format (V3 - clean DX format)
         if self.config.generate_human {
-            let formatter = HumanFormatterV3::new();
+            // Use table format for rule files (multi-row sections)
+            let has_multi_row = doc.sections.values().any(|s| s.rows.len() > 1);
+            let formatter = if has_multi_row {
+                HumanFormatterV3::with_config(
+                    crate::llm::human_formatter_v3::HumanFormatV3Config::for_tables()
+                )
+            } else {
+                HumanFormatterV3::new()
+            };
             let human_content = formatter.format(doc);
             fs::write(&paths.human, &human_content)?;
             result.human_generated = true;

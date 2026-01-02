@@ -1,23 +1,41 @@
 //! Human Format V3 Formatter
 //!
-//! Clean TOML-like format with auto-formatted tables for multi-row sections.
-//! Matches the TypeScript humanFormatterV3.ts output.
+//! Clean DX format - a hybrid better than TOML/YAML/INI/JSON for hand-edited configs.
+//!
+//! ## Key Features
+//! - `=` for single scalar values
+//! - `:` + `-` lines for arrays (no indentation required)
+//! - `#` for comments (full-line and trailing)
+//! - Nested sections like `[stack.js]`
+//! - Quotes only when needed (spaces/special chars)
 //!
 //! ## Format Structure
 //!
-//! ```text
-//! name                 = value
-//! version              = 0.1.0
+//! ```dx
+//! # DX Project Configuration
+//! name = dx
+//! version = 0.0.1
+//! title = "Enhanced Developing Experience"
 //!
-//! [section]
-//! key                  = value
+//! workspace:
+//! - @/www
+//! - @/backend
 //!
-//! [rules]
-//! ┌────┬──────────┬──────────┬──────────┐
-//! │ id │ name     │ category │ severity │
-//! ├────┼──────────┼──────────┼──────────┤
-//! │ 1  │ no-eval  │ security │ error    │
-//! └────┴──────────┴──────────┴──────────┘
+//! editors:
+//! - neovim
+//! - vscode
+//!
+//! [forge]
+//! repository = https://github.com/user/repo
+//! container = none
+//!
+//! tools:
+//! - cli
+//! - docs
+//!
+//! [stack.js]
+//! runtime = nodejs
+//! bundler = bun
 //! ```
 
 use crate::llm::abbrev::AbbrevDict;
@@ -27,23 +45,23 @@ use std::collections::HashMap;
 /// Configuration for Human Format V3 output
 #[derive(Debug, Clone)]
 pub struct HumanFormatV3Config {
-    /// Minimum padding for keys (default: 20)
+    /// Minimum padding for keys (default: 0, no padding in new format)
     pub key_padding: usize,
-    /// Separator for arrays (default: " | ")
-    pub array_separator: String,
+    /// Use list format for arrays (`:` + `-` lines) vs inline (`|`)
+    pub use_list_format: bool,
     /// Expand abbreviated keys to full names
     pub expand_keys: bool,
-    /// Use Unicode tables for multi-row sections
-    pub use_tables: bool,
+    /// Add trailing space after `=`
+    pub space_around_equals: bool,
 }
 
 impl Default for HumanFormatV3Config {
     fn default() -> Self {
         Self {
-            key_padding: 20,
-            array_separator: " | ".to_string(),
+            key_padding: 0,
+            use_list_format: true,
             expand_keys: true,
-            use_tables: true,
+            space_around_equals: true,
         }
     }
 }
@@ -63,13 +81,23 @@ impl HumanFormatV3Config {
         self
     }
 
-    pub fn with_tables(mut self, use_tables: bool) -> Self {
-        self.use_tables = use_tables;
+    pub fn with_list_format(mut self, use_list: bool) -> Self {
+        self.use_list_format = use_list;
         self
+    }
+
+    /// Use table format for multi-row sections (like lint rules)
+    pub fn for_tables() -> Self {
+        Self {
+            key_padding: 20,
+            use_list_format: false,
+            expand_keys: true,
+            space_around_equals: true,
+        }
     }
 }
 
-/// Human Format V3 Formatter - Clean TOML-like output with auto tables
+/// Human Format V3 Formatter - Clean DX format output
 pub struct HumanFormatterV3 {
     config: HumanFormatV3Config,
     abbrev: AbbrevDict,
@@ -96,7 +124,7 @@ impl HumanFormatterV3 {
 
         // Config section (no header) - always first
         if !doc.context.is_empty() {
-            sections.push(self.format_config(&doc.context, &doc.refs));
+            sections.push(self.format_config(&doc.context));
         }
 
         // References as [stack] section
@@ -123,40 +151,68 @@ impl HumanFormatterV3 {
     }
 
     /// Format config section as key-value pairs (no [config] header)
-    fn format_config(
-        &self,
-        context: &HashMap<String, DxLlmValue>,
-        refs: &HashMap<String, String>,
-    ) -> String {
+    fn format_config(&self, context: &HashMap<String, DxLlmValue>) -> String {
         let mut lines: Vec<String> = Vec::new();
+        let mut arrays: Vec<(String, &DxLlmValue)> = Vec::new();
 
-        // Get all entries and calculate max key length
-        let mut entries: Vec<(String, &DxLlmValue)> = context
-            .iter()
-            .map(|(k, v)| {
-                let full_key = if self.config.expand_keys {
-                    self.expand_key(k)
-                } else {
-                    k.clone()
-                };
-                (full_key, v)
-            })
-            .collect();
-        entries.sort_by(|a, b| a.0.cmp(&b.0));
-
-        let max_key_len = entries
-            .iter()
-            .map(|(k, _)| k.len())
-            .max()
-            .unwrap_or(0)
-            .max(self.config.key_padding);
-
-        for (key, value) in entries {
-            let padding = " ".repeat(max_key_len - key.len());
-            let formatted_value = self.format_value(value, refs);
-            lines.push(format!("{}{} = {}", key, padding, formatted_value));
+        // Separate scalars from arrays
+        let mut scalars: Vec<(String, &DxLlmValue)> = Vec::new();
+        
+        for (k, v) in context.iter() {
+            let full_key = if self.config.expand_keys {
+                self.expand_key(k)
+            } else {
+                k.clone()
+            };
+            
+            if matches!(v, DxLlmValue::Arr(_)) && self.config.use_list_format {
+                arrays.push((full_key, v));
+            } else {
+                scalars.push((full_key, v));
+            }
         }
 
+        scalars.sort_by(|a, b| a.0.cmp(&b.0));
+        arrays.sort_by(|a, b| a.0.cmp(&b.0));
+
+        // Format scalars
+        for (key, value) in scalars {
+            lines.push(self.format_scalar_line(&key, value));
+        }
+
+        // Format arrays with list syntax
+        for (key, value) in arrays {
+            if !lines.is_empty() {
+                lines.push(String::new());
+            }
+            lines.push(self.format_array_lines(&key, value));
+        }
+
+        lines.join("\n")
+    }
+
+    /// Format a scalar key-value line
+    fn format_scalar_line(&self, key: &str, value: &DxLlmValue) -> String {
+        let formatted_value = self.format_scalar_value(value);
+        if self.config.space_around_equals {
+            format!("{} = {}", key, formatted_value)
+        } else {
+            format!("{}={}", key, formatted_value)
+        }
+    }
+
+    /// Format an array with list syntax (`:` + `-` lines)
+    fn format_array_lines(&self, key: &str, value: &DxLlmValue) -> String {
+        let mut lines = Vec::new();
+        lines.push(format!("{}:", key));
+        
+        if let DxLlmValue::Arr(items) = value {
+            for item in items {
+                let item_str = self.format_scalar_value(item);
+                lines.push(format!("- {}", item_str));
+            }
+        }
+        
         lines.join("\n")
     }
 
@@ -168,16 +224,8 @@ impl HumanFormatterV3 {
         let mut entries: Vec<_> = refs.iter().collect();
         entries.sort_by(|a, b| a.0.cmp(b.0));
 
-        let max_key_len = entries
-            .iter()
-            .map(|(k, _)| k.len())
-            .max()
-            .unwrap_or(0)
-            .max(self.config.key_padding);
-
         for (key, value) in entries {
-            let padding = " ".repeat(max_key_len - key.len());
-            lines.push(format!("{}{} = {}", key, padding, value));
+            lines.push(format!("{} = {}", key, value));
         }
 
         lines.join("\n")
@@ -190,10 +238,21 @@ impl HumanFormatterV3 {
         section: &DxSection,
         refs: &HashMap<String, String>,
     ) -> String {
-        let mut lines: Vec<String> = Vec::new();
         let section_name = self.section_id_to_name(id);
 
-        // Expand schema keys
+        // Check for nested sections (like stack.js, stack.python)
+        if let Some(nested_name) = self.detect_nested_section(id, section) {
+            return self.format_nested_section(&nested_name, section);
+        }
+
+        // Check if this is a multi-row table section (like rules)
+        if section.rows.len() > 1 && !self.config.use_list_format {
+            return self.format_table_section(id, section, refs);
+        }
+
+        let mut lines: Vec<String> = Vec::new();
+        lines.push(format!("[{}]", section_name));
+
         let expanded_schema: Vec<String> = section
             .schema
             .iter()
@@ -206,17 +265,14 @@ impl HumanFormatterV3 {
             })
             .collect();
 
-        lines.push(format!("[{}]", section_name));
-
         if section.rows.len() == 1 {
-            // Single row: vertical key-value pairs
             let row = &section.rows[0];
+            let mut scalars: Vec<(String, &DxLlmValue)> = Vec::new();
+            let mut arrays: Vec<(String, &DxLlmValue)> = Vec::new();
 
-            // Filter out 'name' field if redundant
-            let mut entries: Vec<(String, &DxLlmValue)> = Vec::new();
             for (i, key) in expanded_schema.iter().enumerate() {
                 if i < row.len() {
-                    // Skip 'name' if it matches section name
+                    // Skip 'name' field if it matches section name
                     if key == "name" {
                         if let DxLlmValue::Str(s) = &row[i] {
                             if s == &section_name || s == &id.to_string() {
@@ -224,51 +280,40 @@ impl HumanFormatterV3 {
                             }
                         }
                     }
-                    entries.push((key.clone(), &row[i]));
+                    
+                    if matches!(&row[i], DxLlmValue::Arr(_)) && self.config.use_list_format {
+                        arrays.push((key.clone(), &row[i]));
+                    } else {
+                        scalars.push((key.clone(), &row[i]));
+                    }
                 }
             }
 
-            let max_key_len = entries
-                .iter()
-                .map(|(k, _)| k.len())
-                .max()
-                .unwrap_or(0)
-                .max(self.config.key_padding);
-
-            for (key, value) in entries {
-                let padding = " ".repeat(max_key_len - key.len());
-                let formatted_value = self.format_value(value, refs);
-                lines.push(format!("{}{} = {}", key, padding, formatted_value));
+            // Format scalars first
+            for (key, value) in scalars {
+                lines.push(self.format_scalar_line(&key, value));
             }
-        } else if self.config.use_tables {
-            // Multiple rows: use Unicode table
-            lines.push(self.build_unicode_table(section, &expanded_schema, refs));
-        } else {
-            // Multiple rows without tables: first column as key
-            let max_key_len = section
-                .rows
-                .iter()
-                .filter_map(|row| row.first())
-                .map(|v| self.format_simple_value(v).len())
-                .max()
-                .unwrap_or(0)
-                .max(self.config.key_padding);
 
+            // Format arrays with list syntax
+            for (key, value) in arrays {
+                lines.push(String::new());
+                lines.push(self.format_array_lines(&key, value));
+            }
+        } else if section.rows.len() > 1 {
+            // Multiple rows with list format
             for row in &section.rows {
                 if !row.is_empty() {
-                    let row_name = self.format_simple_value(&row[0]);
-                    let row_values: Vec<String> = row
-                        .iter()
+                    let row_key = self.format_cell_value(&row[0]);
+                    let row_values: Vec<String> = row.iter()
                         .skip(1)
-                        .map(|v| self.format_value(v, refs))
+                        .map(|v| self.format_scalar_value(v))
                         .collect();
-                    let padding = " ".repeat(max_key_len - row_name.len());
-                    lines.push(format!(
-                        "{}{} = {}",
-                        row_name,
-                        padding,
-                        row_values.join(&self.config.array_separator)
-                    ));
+                    
+                    if row_values.is_empty() {
+                        lines.push(format!("- {}", row_key));
+                    } else {
+                        lines.push(format!("{} = {}", row_key, row_values.join(" | ")));
+                    }
                 }
             }
         }
@@ -276,119 +321,116 @@ impl HumanFormatterV3 {
         lines.join("\n")
     }
 
-
-    /// Build Unicode box-drawn table for multi-row sections
-    fn build_unicode_table(
+    /// Format a table section (multi-row with pipe separators)
+    fn format_table_section(
         &self,
+        id: char,
         section: &DxSection,
-        expanded_schema: &[String],
-        refs: &HashMap<String, String>,
+        _refs: &HashMap<String, String>,
     ) -> String {
-        let mut output = String::new();
+        let mut lines: Vec<String> = Vec::new();
+        let section_name = self.section_id_to_name(id);
+        lines.push(format!("[{}]", section_name));
 
-        // Maximum column width to prevent overly wide tables
-        const MAX_COL_WIDTH: usize = 30;
+        // Calculate column widths for alignment
+        let num_cols = section.schema.len();
+        let mut col_widths: Vec<usize> = vec![0; num_cols];
 
-        // Calculate column widths
-        let mut col_widths: Vec<usize> = expanded_schema
-            .iter()
-            .map(|col| col.chars().count())
-            .collect();
-
-        // Check row values for wider content
         for row in &section.rows {
             for (i, value) in row.iter().enumerate() {
                 if i < col_widths.len() {
-                    let cell_width = self.format_cell_value(value, refs).chars().count();
-                    col_widths[i] = col_widths[i].max(cell_width);
+                    let cell = self.format_cell_value(value);
+                    col_widths[i] = col_widths[i].max(cell.len());
                 }
             }
         }
 
-        // Ensure minimum width of 3 and maximum of MAX_COL_WIDTH
-        let col_widths: Vec<usize> = col_widths
+        // Calculate max key width (first column)
+        let max_key_len = section
+            .rows
             .iter()
-            .map(|w| (*w).max(3).min(MAX_COL_WIDTH))
-            .collect();
+            .filter_map(|row| row.first())
+            .map(|v| self.format_cell_value(v).len())
+            .max()
+            .unwrap_or(0)
+            .max(self.config.key_padding);
 
-        // Top border: ┌──────┬──────┬──────┐
-        output.push('┌');
-        for (i, width) in col_widths.iter().enumerate() {
-            output.push_str(&"─".repeat(*width + 2));
-            if i < col_widths.len() - 1 {
-                output.push('┬');
-            }
-        }
-        output.push_str("┐\n");
-
-        // Header row: │ Col1 │ Col2 │ Col3 │
-        output.push('│');
-        for (i, col) in expanded_schema.iter().enumerate() {
-            let width = col_widths[i];
-            let display = truncate_str(col, width);
-            let padding = width - display.chars().count();
-            output.push_str(&format!(" {}{} │", display, " ".repeat(padding)));
-        }
-        output.push('\n');
-
-        // Header separator: ├──────┼──────┼──────┤
-        output.push('├');
-        for (i, width) in col_widths.iter().enumerate() {
-            output.push_str(&"─".repeat(*width + 2));
-            if i < col_widths.len() - 1 {
-                output.push('┼');
-            }
-        }
-        output.push_str("┤\n");
-
-        // Data rows
         for row in &section.rows {
-            output.push('│');
-            for (i, value) in row.iter().enumerate() {
-                let cell = self.format_cell_value(value, refs);
-                let width = col_widths.get(i).copied().unwrap_or(3);
-                let display = truncate_str(&cell, width);
-                let cell_len = display.chars().count();
-                let padding = width.saturating_sub(cell_len);
+            if !row.is_empty() {
+                let row_key = self.format_cell_value(&row[0]);
+                let key_padding = " ".repeat(max_key_len - row_key.len());
 
-                // Right-align numbers, center booleans, left-align strings
-                match value {
-                    DxLlmValue::Num(_) => {
-                        output.push_str(&format!(" {}{} │", " ".repeat(padding), display));
-                    }
-                    DxLlmValue::Bool(_) | DxLlmValue::Null => {
-                        let left_pad = padding / 2;
-                        let right_pad = padding - left_pad;
-                        output.push_str(&format!(
-                            " {}{}{} │",
-                            " ".repeat(left_pad),
-                            display,
-                            " ".repeat(right_pad)
-                        ));
-                    }
-                    _ => {
-                        output.push_str(&format!(" {}{} │", display, " ".repeat(padding)));
-                    }
+                let mut values: Vec<String> = Vec::new();
+                for (i, value) in row.iter().skip(1).enumerate() {
+                    let cell = self.format_cell_value(value);
+                    let col_idx = i + 1;
+                    let width = col_widths.get(col_idx).copied().unwrap_or(cell.len());
+                    let cell_padding = " ".repeat(width.saturating_sub(cell.len()));
+                    values.push(format!("{}{}", cell, cell_padding));
                 }
-            }
-            output.push('\n');
-        }
 
-        // Bottom border: └──────┴──────┴──────┘
-        output.push('└');
-        for (i, width) in col_widths.iter().enumerate() {
-            output.push_str(&"─".repeat(*width + 2));
-            if i < col_widths.len() - 1 {
-                output.push('┴');
+                lines.push(format!("{}{} = {}", row_key, key_padding, values.join(" | ")));
             }
         }
-        output.push('┘');
 
-        output
+        lines.join("\n")
     }
 
-    /// Format cell value for table display
-    fn format_cell_value(&self, value: &DxLlmValue, _refs: &HashMap<String, String>) -> String {
+    /// Detect if section should be formatted as nested (e.g., [stack.js])
+    fn detect_nested_section(&self, id: char, section: &DxSection) -> Option<String> {
+        // Check for language-specific stack sections
+        match id {
+            'j' => {
+                if section.schema.iter().any(|s| 
+                    s.contains("runtime") || s.contains("bundler") || s.contains("framework")
+                ) {
+                    return Some("stack.js".to_string());
+                }
+            }
+            'p' => {
+                if section.schema.iter().any(|s| 
+                    s.contains("runtime") || s.contains("framework")
+                ) {
+                    return Some("stack.python".to_string());
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// Format a nested section like [stack.js]
+    fn format_nested_section(&self, name: &str, section: &DxSection) -> String {
+        let mut lines: Vec<String> = Vec::new();
+        lines.push(format!("[{}]", name));
+
+        let expanded_schema: Vec<String> = section
+            .schema
+            .iter()
+            .map(|col| {
+                // Strip prefix like "dependencies_" for nested sections
+                let col = col.strip_prefix("dependencies_").unwrap_or(col);
+                if self.config.expand_keys {
+                    self.expand_key(col)
+                } else {
+                    col.to_string()
+                }
+            })
+            .collect();
+
+        if let Some(row) = section.rows.first() {
+            for (i, key) in expanded_schema.iter().enumerate() {
+                if i < row.len() {
+                    lines.push(self.format_scalar_line(key, &row[i]));
+                }
+            }
+        }
+
+        lines.join("\n")
+    }
+
+    /// Format cell value for display (used in tables)
+    fn format_cell_value(&self, value: &DxLlmValue) -> String {
         match value {
             DxLlmValue::Bool(true) => "✓".to_string(),
             DxLlmValue::Bool(false) => "✗".to_string(),
@@ -401,27 +443,27 @@ impl HumanFormatterV3 {
                     format!("{}", n)
                 }
             }
-            DxLlmValue::Ref(key) => {
-                // Keep reference notation for all refs (^S, ^W, ^D/no-console, etc.)
-                // This keeps the table compact and references are defined in [stack]
-                format!("^{}", key)
-            }
+            DxLlmValue::Ref(key) => format!("^{}", key),
             DxLlmValue::Arr(items) => {
                 let formatted: Vec<String> = items
                     .iter()
-                    .map(|item| self.format_cell_value(item, _refs))
+                    .map(|item| self.format_cell_value(item))
                     .collect();
                 formatted.join(", ")
             }
         }
     }
 
-    /// Format a value for output (key-value pairs)
-    fn format_value(&self, value: &DxLlmValue, refs: &HashMap<String, String>) -> String {
+    /// Format a scalar value
+    fn format_scalar_value(&self, value: &DxLlmValue) -> String {
         match value {
             DxLlmValue::Str(s) => {
-                // Quote strings with spaces
-                if s.contains(' ') {
+                // Don't quote URLs
+                if s.starts_with("http://") || s.starts_with("https://") || s.starts_with("@/") {
+                    return s.clone();
+                }
+                // Quote strings with spaces or special characters that could break parsing
+                if s.contains(' ') || s.contains('#') || s.contains('=') {
                     format!("\"{}\"", s)
                 } else {
                     s.clone()
@@ -435,53 +477,23 @@ impl HumanFormatterV3 {
                 }
             }
             DxLlmValue::Bool(b) => if *b { "true" } else { "false" }.to_string(),
-            DxLlmValue::Null => "-".to_string(),
-            DxLlmValue::Ref(key) => {
-                // Keep reference notation
-                format!("^{}", key)
-            }
-            DxLlmValue::Arr(items) => {
-                let formatted: Vec<String> = items
-                    .iter()
-                    .map(|item| self.format_value(item, refs))
-                    .collect();
-                formatted.join(&self.config.array_separator)
-            }
-        }
-    }
-
-    /// Format a simple value (no quoting)
-    fn format_simple_value(&self, value: &DxLlmValue) -> String {
-        match value {
-            DxLlmValue::Str(s) => s.clone(),
-            DxLlmValue::Num(n) => {
-                if n.fract() == 0.0 {
-                    format!("{}", *n as i64)
-                } else {
-                    format!("{}", n)
-                }
-            }
-            DxLlmValue::Bool(b) => if *b { "true" } else { "false" }.to_string(),
-            DxLlmValue::Null => "-".to_string(),
+            DxLlmValue::Null => "none".to_string(),
             DxLlmValue::Ref(key) => format!("^{}", key),
             DxLlmValue::Arr(items) => {
+                // Inline array format with pipe separator
                 let formatted: Vec<String> = items
                     .iter()
-                    .map(|item| self.format_simple_value(item))
+                    .map(|item| self.format_scalar_value(item))
                     .collect();
                 formatted.join(" | ")
             }
         }
     }
 
-    /// Expand a key - if not in dictionary, return as-is (full key)
     fn expand_key(&self, key: &str) -> String {
-        let expanded = self.abbrev.expand(key, "");
-        // If expansion returns the same value, it's not in dictionary - use as-is
-        expanded
+        self.abbrev.expand(key, "")
     }
 
-    /// Convert section ID to human-readable name
     fn section_id_to_name(&self, id: char) -> String {
         match id {
             'c' => "config".to_string(),
@@ -515,19 +527,6 @@ impl Default for HumanFormatterV3 {
     }
 }
 
-/// Truncate a string to max_len characters, adding "…" if truncated
-fn truncate_str(s: &str, max_len: usize) -> String {
-    let char_count = s.chars().count();
-    if char_count <= max_len {
-        s.to_string()
-    } else if max_len <= 1 {
-        "…".to_string()
-    } else {
-        let truncated: String = s.chars().take(max_len - 1).collect();
-        format!("{}…", truncated)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -542,160 +541,123 @@ mod tests {
     }
 
     #[test]
-    fn test_format_config_no_header() {
+    fn test_format_scalar_values() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.context.insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
-
+        doc.context.insert("nm".to_string(), DxLlmValue::Str("dx".to_string()));
+        doc.context.insert("v".to_string(), DxLlmValue::Str("0.0.1".to_string()));
         let output = formatter.format(&doc);
-        // Should NOT have [config] header
-        assert!(!output.contains("[config]"));
-        // Should have expanded key
-        assert!(output.contains("name"));
-        assert!(output.contains("= Test"));
+        
+        assert!(output.contains("name = dx"));
+        assert!(output.contains("version = 0.0.1"));
+        assert!(!output.contains("[config]")); // No config header
     }
 
     #[test]
-    fn test_format_multi_row_with_table() {
+    fn test_format_array_with_list_syntax() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-
-        let mut section = DxSection::new(vec!["id".to_string(), "name".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
-        section.rows.push(vec![
-            DxLlmValue::Num(2.0),
-            DxLlmValue::Str("Beta".to_string()),
-        ]);
-        doc.sections.insert('d', section);
-
+        doc.context.insert("ed".to_string(), DxLlmValue::Arr(vec![
+            DxLlmValue::Str("neovim".to_string()),
+            DxLlmValue::Str("vscode".to_string()),
+        ]));
         let output = formatter.format(&doc);
-        // Should have Unicode table characters
-        assert!(output.contains("┌"));
-        assert!(output.contains("┐"));
-        assert!(output.contains("│"));
-        assert!(output.contains("─"));
+        
+        assert!(output.contains("editor:"), "Output should contain 'editor:': {}", output);
+        assert!(output.contains("- neovim"));
+        assert!(output.contains("- vscode"));
     }
 
     #[test]
-    fn test_format_single_row_no_table() {
-        let config = HumanFormatV3Config::new();
-        let formatter = HumanFormatterV3::with_config(config);
+    fn test_format_quoted_strings() {
+        let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-
-        let mut section = DxSection::new(vec!["id".to_string(), "name".to_string()]);
-        section.rows.push(vec![
-            DxLlmValue::Num(1.0),
-            DxLlmValue::Str("Alpha".to_string()),
-        ]);
-        doc.sections.insert('d', section);
-
+        doc.context.insert("tt".to_string(), DxLlmValue::Str("Enhanced Developing Experience".to_string()));
         let output = formatter.format(&doc);
-        // Single row should NOT have table
-        assert!(!output.contains("┌"));
-        // Should have key-value format
-        assert!(output.contains("= "));
+        
+        assert!(output.contains("title = \"Enhanced Developing Experience\""));
     }
 
     #[test]
-    fn test_format_key_alignment() {
+    fn test_format_section_with_arrays() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.context.insert("nm".to_string(), DxLlmValue::Str("Test".to_string()));
-        doc.context.insert("v".to_string(), DxLlmValue::Str("1.0".to_string()));
-
+        
+        let mut section = DxSection::new(vec![
+            "repository".to_string(),
+            "tools".to_string(),
+        ]);
+        section.rows.push(vec![
+            DxLlmValue::Str("https://github.com/user/repo".to_string()),
+            DxLlmValue::Arr(vec![
+                DxLlmValue::Str("cli".to_string()),
+                DxLlmValue::Str("docs".to_string()),
+            ]),
+        ]);
+        doc.sections.insert('f', section);
+        
         let output = formatter.format(&doc);
-        // All = should be aligned
-        let lines: Vec<&str> = output.lines().filter(|l| l.contains('=')).collect();
-        let positions: Vec<usize> = lines.iter().map(|l| l.find('=').unwrap()).collect();
-        assert!(positions.iter().all(|&p| p == positions[0]));
+        assert!(output.contains("[forge]"));
+        assert!(output.contains("repository = https://github.com/user/repo"));
+        assert!(output.contains("tools:"));
+        assert!(output.contains("- cli"));
+        assert!(output.contains("- docs"));
     }
 
     #[test]
     fn test_format_references_as_stack() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.refs.insert("A".to_string(), "value_a".to_string());
-
-        let output = formatter.format(&doc);
-        assert!(output.contains("[stack]"));
-        assert!(output.contains("A"));
-        assert!(output.contains("value_a"));
-    }
-
-    #[test]
-    fn test_format_boolean_symbols() {
-        let formatter = HumanFormatterV3::new();
-        let mut doc = DxDocument::new();
-
-        let mut section = DxSection::new(vec!["id".to_string(), "active".to_string()]);
-        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Bool(true)]);
-        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Bool(false)]);
-        doc.sections.insert('d', section);
-
-        let output = formatter.format(&doc);
-        assert!(output.contains("✓"));
-        assert!(output.contains("✗"));
-    }
-
-    #[test]
-    fn test_format_null_symbol() {
-        let formatter = HumanFormatterV3::new();
-        let mut doc = DxDocument::new();
-
-        let mut section = DxSection::new(vec!["id".to_string(), "value".to_string()]);
-        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Null]);
-        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Str("test".to_string())]);
-        doc.sections.insert('d', section);
-
-        let output = formatter.format(&doc);
-        assert!(output.contains("—"));
-    }
-
-    #[test]
-    fn test_format_reference_kept_as_notation() {
-        let formatter = HumanFormatterV3::new();
-        let mut doc = DxDocument::new();
         doc.refs.insert("S".to_string(), "suspicious".to_string());
-
-        let mut section = DxSection::new(vec!["id".to_string(), "category".to_string()]);
-        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("S".to_string())]);
-        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Ref("S".to_string())]);
-        doc.sections.insert('r', section);
-
+        doc.refs.insert("W".to_string(), "warn".to_string());
         let output = formatter.format(&doc);
-        // Simple references should be kept as ^S notation
+        
+        assert!(output.contains("[stack]"));
+        assert!(output.contains("S = suspicious"));
+        assert!(output.contains("W = warn"));
+    }
+
+    #[test]
+    fn test_format_table_section() {
+        let config = HumanFormatV3Config::for_tables();
+        let formatter = HumanFormatterV3::with_config(config);
+        let mut doc = DxDocument::new();
+        
+        let mut section = DxSection::new(vec![
+            "id".to_string(),
+            "name".to_string(),
+            "category".to_string(),
+        ]);
+        section.rows.push(vec![
+            DxLlmValue::Num(1.0),
+            DxLlmValue::Str("no-console".to_string()),
+            DxLlmValue::Ref("S".to_string()),
+        ]);
+        section.rows.push(vec![
+            DxLlmValue::Num(2.0),
+            DxLlmValue::Str("no-eval".to_string()),
+            DxLlmValue::Ref("X".to_string()),
+        ]);
+        doc.sections.insert('r', section);
+        
+        let output = formatter.format(&doc);
+        assert!(output.contains("[rules]"));
+        assert!(output.contains("1"));
+        assert!(output.contains("no-console"));
         assert!(output.contains("^S"));
+        assert!(output.contains(" | ")); // Pipe separator for tables
     }
 
     #[test]
-    fn test_format_compound_reference_kept_as_notation() {
+    fn test_null_value_as_none() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
-        doc.refs.insert("D".to_string(), "https://dx.dev/rules".to_string());
-
-        let mut section = DxSection::new(vec!["id".to_string(), "docs".to_string()]);
-        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("D/no-console".to_string())]);
-        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Ref("D/no-eval".to_string())]);
-        doc.sections.insert('r', section);
-
+        
+        let mut section = DxSection::new(vec!["container".to_string()]);
+        section.rows.push(vec![DxLlmValue::Null]);
+        doc.sections.insert('f', section);
+        
         let output = formatter.format(&doc);
-        // Compound references should be kept as notation to keep table compact
-        assert!(output.contains("^D/no-console"));
-        assert!(output.contains("^D/no-eval"));
-    }
-
-    #[test]
-    fn test_full_keys_preserved() {
-        let formatter = HumanFormatterV3::new();
-        let mut doc = DxDocument::new();
-        // Use a key that's NOT in the abbreviation dictionary
-        doc.context.insert("custom_key".to_string(), DxLlmValue::Str("value".to_string()));
-
-        let output = formatter.format(&doc);
-        // Full key should be preserved as-is
-        assert!(output.contains("custom_key"));
+        assert!(output.contains("container = none"));
     }
 }

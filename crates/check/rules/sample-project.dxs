@@ -1,0 +1,27 @@
+# DX Sample Project Configuration
+# Format: DX Serializer LLM v1
+
+# Context - project metadata
+nm|dx
+v|0.0.1
+tt|Enhanced Developing Experience
+ds|Orchestrate don't just own your code
+au|essensefromexistence
+
+# Workspace paths (array with * prefix)
+ws|*@/www,@/backend
+
+# Editors (array with * prefix)
+ed|*neovim,zed,vscode,cursor
+
+# Forge section
+#f(repository|container|pipeline|tasks|tools)
+https://dx.vercel.app/essensefromexistence/dx|~|~|~|*cli,docs,examples,packages,scripts,style,tests
+
+# Stack JS section
+#j(runtime|bundler|package-manager|project-manager|test-runner|framework)
+nodejs|bun|bun|pnpm|bun|react
+
+# Stack Python section
+#p(runtime|project-manager|test-runner|framework)
+cpython|uv|pytest|django
