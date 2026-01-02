@@ -379,7 +379,7 @@ impl HumanFormatterV3 {
     }
 
     /// Format cell value for table display
-    fn format_cell_value(&self, value: &DxLlmValue, refs: &HashMap<String, String>) -> String {
+    fn format_cell_value(&self, value: &DxLlmValue, _refs: &HashMap<String, String>) -> String {
         match value {
             DxLlmValue::Bool(true) => "✓".to_string(),
             DxLlmValue::Bool(false) => "✗".to_string(),
@@ -393,17 +393,14 @@ impl HumanFormatterV3 {
                 }
             }
             DxLlmValue::Ref(key) => {
-                // Resolve reference for display
-                if let Some(resolved) = refs.get(key) {
-                    resolved.clone()
-                } else {
-                    format!("^{}", key)
-                }
+                // Keep reference notation for all refs (^S, ^W, ^D/no-console, etc.)
+                // This keeps the table compact and references are defined in [stack]
+                format!("^{}", key)
             }
             DxLlmValue::Arr(items) => {
                 let formatted: Vec<String> = items
                     .iter()
-                    .map(|item| self.format_cell_value(item, refs))
+                    .map(|item| self.format_cell_value(item, _refs))
                     .collect();
                 formatted.join(", ")
             }
@@ -636,7 +633,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_reference_resolution() {
+    fn test_format_reference_kept_as_notation() {
         let formatter = HumanFormatterV3::new();
         let mut doc = DxDocument::new();
         doc.refs.insert("S".to_string(), "suspicious".to_string());
@@ -647,8 +644,25 @@ mod tests {
         doc.sections.insert('r', section);
 
         let output = formatter.format(&doc);
-        // References should be resolved in table cells
-        assert!(output.contains("suspicious"));
+        // Simple references should be kept as ^S notation
+        assert!(output.contains("^S"));
+    }
+
+    #[test]
+    fn test_format_compound_reference_kept_as_notation() {
+        let formatter = HumanFormatterV3::new();
+        let mut doc = DxDocument::new();
+        doc.refs.insert("D".to_string(), "https://dx.dev/rules".to_string());
+
+        let mut section = DxSection::new(vec!["id".to_string(), "docs".to_string()]);
+        section.rows.push(vec![DxLlmValue::Num(1.0), DxLlmValue::Ref("D/no-console".to_string())]);
+        section.rows.push(vec![DxLlmValue::Num(2.0), DxLlmValue::Ref("D/no-eval".to_string())]);
+        doc.sections.insert('r', section);
+
+        let output = formatter.format(&doc);
+        // Compound references should be kept as notation to keep table compact
+        assert!(output.contains("^D/no-console"));
+        assert!(output.contains("^D/no-eval"));
     }
 
     #[test]
