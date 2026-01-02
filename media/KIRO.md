@@ -1,3 +1,7 @@
+And also configure crates cli and crates seriliazer to use .dx serilaizer instead of ./dx/cache in the rust code!!!
+
+Here is the problem, currently dx seriliazer generate dx human old version but as you can sue in the latest human version its more clean toml file structure - so please remove the old yml comment like structure to be the latest toml clean strcture and remove the old human version from dx serializer!!! 
+
 So, for dx check - here is my plan:
 If we just use biome to create dx it will still be faster than real biome codebase as we will use incremental caching for linting and formatting with the helop of dx-cli, dx-extension and forge which will make even biome codebase check 10x faster than real biome - but then we will loose the indepence of putting all lint and formatter rules in our dx serializer and about dx serializer - currently even through dx serializer is complete but its just been used correctly - but it works - So, I have cloned biome codebase in the integrations biome folder and extract all 200+ formater and linter rules and create dx serializer .dxs file to store all details about that those rules for their javascript, typescript and other languages in the biome codebase - so in that way we will have all lint and formatter of biome now has so that we can compete against it!!!
 

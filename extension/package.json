@@ -33,12 +33,16 @@
     "onStartupFinished",
     "onFileSystem:dxlens",
     "onLanguage:dx",
+    "onLanguage:dx-machine",
     "onLanguage:typescript",
     "onLanguage:javascript",
     "onLanguage:typescriptreact",
     "onLanguage:javascriptreact",
     "workspaceContains:**/*.dx",
+    "workspaceContains:**/*.dxs",
     "workspaceContains:**/*.dxm",
+    "workspaceContains:**/*.human",
+    "workspaceContains:**/*.machine",
     "workspaceContains:dx",
     "onCommand:dx.refreshFromDisk",
     "onCommand:dx.forceSave",
@@ -59,12 +63,29 @@
           "dx"
         ],
         "extensions": [
-          ".dx"
+          ".dx",
+          ".dxs",
+          ".human"
         ],
         "filenames": [
           "dx"
         ],
         "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-machine",
+        "aliases": [
+          "DX Machine",
+          "dxm"
+        ],
+        "extensions": [
+          ".machine",
+          ".dxm"
+        ],
         "icon": {
           "light": "./media/dx-file-extension-light.png",
           "dark": "./media/dx-file-extension-dark.png"

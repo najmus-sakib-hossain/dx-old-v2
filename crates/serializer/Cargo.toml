@@ -76,3 +76,7 @@ full = ["converters", "compression", "async-io", "watch"]
 [[bench]]
 name = "dx_vs_toon"
 harness = false
+
+[[bin]]
+name = "dx-serialize"
+path = "src/bin/serialize.rs"

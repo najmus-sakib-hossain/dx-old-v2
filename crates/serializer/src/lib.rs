@@ -109,6 +109,12 @@ pub use llm::{
     machine_to_llm,
 };
 
+// Re-export Serializer Output types for .dx/serializer/ generation
+pub use llm::{
+    ManifestEntry, SerializerManifest, SerializerOutput, SerializerOutputConfig,
+    SerializerOutputError, SerializerPaths, SerializerResult,
+};
+
 // Re-export Human Format V2 types
 pub use llm::{
     CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, HumanFormatV2Config,

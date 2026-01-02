@@ -19,6 +19,7 @@ pub mod parser;
 pub mod pretty_printer;
 pub mod section_names;
 pub mod serializer;
+pub mod serializer_output;
 pub mod table_wrapper;
 pub mod types;
 
@@ -53,5 +54,9 @@ pub use parser::{LlmParser, ParseError};
 pub use pretty_printer::{PrettyPrintError, PrettyPrinter, PrettyPrinterConfig};
 pub use section_names::SectionNameDict;
 pub use serializer::LlmSerializer;
+pub use serializer_output::{
+    ManifestEntry, SerializerManifest, SerializerOutput, SerializerOutputConfig,
+    SerializerOutputError, SerializerPaths, SerializerResult,
+};
 pub use table_wrapper::{TableWrapper, TableWrapperConfig};
 pub use types::{DxDocument, DxLlmValue, DxSection};

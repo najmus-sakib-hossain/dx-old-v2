@@ -368,6 +368,20 @@ impl AbbrevDict {
         add("xml", "xml");
         add("csv", "csv");
 
+        // ============================================================
+        // LINT & CODE QUALITY (10 mappings)
+        // ============================================================
+        add("sev", "severity");
+        add("fix", "fixable");
+        add("recom", "recommended");
+        add("fmtr", "formatter");
+        add("pfx", "prefix");
+        add("cat", "category");
+        add("docs", "documentation");
+        add("warn", "warning");
+        add("err", "error");
+        add("lint", "linter");
+
         // Drop the `add` closure to release the mutable borrow
         drop(add);
 

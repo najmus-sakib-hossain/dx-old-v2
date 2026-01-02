@@ -5,6 +5,12 @@
 //! - All `.dxs` rule definition files
 //!
 //! Provides hot-reload capability for development mode.
+//! 
+//! ## Output Directory
+//! 
+//! When .dxs files change, outputs are generated to `.dx/serializer/`:
+//! - `{name}.human` - Human-readable format for editor display
+//! - `{name}.machine` - Binary format for runtime loading
 
 use std::path::PathBuf;
 
