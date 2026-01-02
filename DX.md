@@ -1,3 +1,37 @@
+And in the javascript-lint.dxs its showing llm version - llm version is designed for token efficiency so please remove all spaces and comments from llm version and update the dx serializer extension to show human version when I open all .dxs files!!!
+```dx
+# DX Check JavaScript Lint Rules
+# Format: DX Serializer LLM v1
+# Generated: 2025-01-02
+
+# Context - metadata about this rule file
+name|javascript-lint
+language|JavaScript
+source|dx-check
+version|0.1.0
+total|8
+
+# Reference definitions for repeated values
+#:S|suspicious
+#:C|correctness
+#:Y|style
+#:X|security
+#:W|warn
+#:E|error
+#:D|https://dx.dev/rules
+
+# Rules table: id|name|prefix|category|severity|recommended|description|docs
+#r(id|name|prefix|category|severity|recommended|description|docs)
+1|no-console|js/no-console|^S|^W|+|Disallow the use of console|^D/no-console
+2|no-debugger|js/no-debugger|^S|^E|+|Disallow the use of debugger|^D/no-debugger
+3|eqeqeq|js/eqeqeq|^S|^W|+|Require the use of === and !==|^D/eqeqeq
+4|no-unused-vars|js/no-unused-vars|^C|^W|-|Disallow unused variables|^D/no-unused-vars
+5|prefer-const|js/prefer-const|^Y|^W|+|Require const declarations for variables that are never reassigned|^D/prefer-const
+6|no-var|js/no-var|^Y|^W|+|Require let or const instead of var|^D/no-var
+7|no-eval|js/no-eval|^X|^E|-|Disallow the use of eval()|^D/no-eval
+8|no-with|js/no-with|^S|^E|-|Disallow with statements|^D/no-with
+```
+
 name = dx
 version = 0.0.1
 title = "Enhanced Developing Experience"
@@ -63,6 +97,7 @@ version = 0.1.0
 
 [rules.no-console]
 category = suspicious
+
 severity = warn
 recommended = yes
 description = Disallow the use of console

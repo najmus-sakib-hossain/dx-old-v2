@@ -18,13 +18,13 @@ total|8
 #:E|error
 #:D|https://dx.dev/rules
 
-# Rules table: id|name|prefix|category|severity|fixable|recommended|formatter|description|docs
-#r(id|name|prefix|category|severity|fixable|recommended|formatter|description|docs)
-1|no-console|js/no-console|^S|^W|+|+|-|Disallow the use of console|^D/no-console
-2|no-debugger|js/no-debugger|^S|^E|+|+|-|Disallow the use of debugger|^D/no-debugger
-3|eqeqeq|js/eqeqeq|^S|^W|+|+|-|Require the use of === and !==|^D/eqeqeq
-4|no-unused-vars|js/no-unused-vars|^C|^W|-|+|-|Disallow unused variables|^D/no-unused-vars
-5|prefer-const|js/prefer-const|^Y|^W|+|+|-|Require const declarations for variables that are never reassigned|^D/prefer-const
-6|no-var|js/no-var|^Y|^W|+|+|-|Require let or const instead of var|^D/no-var
-7|no-eval|js/no-eval|^X|^E|-|+|-|Disallow the use of eval()|^D/no-eval
-8|no-with|js/no-with|^S|^E|-|+|-|Disallow with statements|^D/no-with
+# Rules table: id|name|prefix|category|severity|recommended|description|docs
+#r(id|name|prefix|category|severity|recommended|description|docs)
+1|no-console|js/no-console|^S|^W|+|Disallow the use of console|^D/no-console
+2|no-debugger|js/no-debugger|^S|^E|+|Disallow the use of debugger|^D/no-debugger
+3|eqeqeq|js/eqeqeq|^S|^W|+|Require the use of === and !==|^D/eqeqeq
+4|no-unused-vars|js/no-unused-vars|^C|^W|-|Disallow unused variables|^D/no-unused-vars
+5|prefer-const|js/prefer-const|^Y|^W|+|Require const declarations for variables that are never reassigned|^D/prefer-const
+6|no-var|js/no-var|^Y|^W|+|Require let or const instead of var|^D/no-var
+7|no-eval|js/no-eval|^X|^E|-|Disallow the use of eval()|^D/no-eval
+8|no-with|js/no-with|^S|^E|-|Disallow with statements|^D/no-with
