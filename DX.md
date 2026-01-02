@@ -1,3 +1,23 @@
+
+
+
+How about this?
+Tokens
+77
+Characters
+243
+```dx
+dx3 J javascript-lint dx-check 0.1.0
+!console 111
+!debugger 121
+eqeqeq 111 === and !==
+!unused-vars 210 unused variables
+prefer-const 311 const if never reassigned
+!var 311 let or const instead of var
+!eval 420 eval()
+!with 120 with statements
+```
+
 So, for dx serializer I have two suggestions - And one question - llm can't read opcode right?? or not can it see opcode and it it be more accurate??
 Toon: 221 tokens 886 characters 58 words
 ```toon
