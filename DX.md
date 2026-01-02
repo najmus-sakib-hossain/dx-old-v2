@@ -1,6 +1,22 @@
+104 - 78 = 26 tokens | 104 % of 78 = -26.92% fewer tokens
+379 - 294 = 85 tokens | 379 % of 294 = -22.43% fewer tokens
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+509 - 379 = 130 tokens | 509 % of 379 = -25.96% fewer tokens
 How about this?
 Tokens
 77

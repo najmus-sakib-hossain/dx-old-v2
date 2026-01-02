@@ -1,0 +1,54 @@
+url=https//dx.dev/rules
+language=JavaScript
+name=javascript-lint
+source=dx-check
+total=8
+version=0.0.0
+"no-console"
+category=suspicious
+severity=warn
+recommended=yes
+description=Disallow the use of console
+reference="url/no-console"
+"no-debugger"
+category=suspicious
+severity=error
+recommended=yes
+description=Disallow the use of debugger
+reference="url/no-debugger"
+eqeqeq
+category=suspicious
+severity=warn
+recommended=yes
+description=Require the use of === and !==
+reference="url/eqeqeq"
+"no-unused-vars"
+category=correctness
+severity=warn
+recommended=no
+description=Disallow unused variables
+reference="url/no-unused-vars"
+"prefer-const"
+category=style
+severity=warn
+recommended=yes
+description=Require const declarations for variables that are never reassigned
+reference="url/prefer-const"
+"no-var"
+category=style
+severity=warn
+recommended=yes
+description=Require let or const instead of var
+reference="url/no-var"
+"no-eval"
+category=security
+severity=error
+recommended=no
+description=Disallow the use of eval()
+reference="url/no-eval"
+"no-with"
+category=suspicious
+severity=error
+recommended=no
+description=Disallow with statements
+reference="url/no-with"
