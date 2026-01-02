@@ -23,7 +23,8 @@ import * as vscode from 'vscode';
 import { loadDxCore, DxCore } from './dxCore';
 import { DxDocumentManager, DocumentManagerConfig } from './dxDocumentManager';
 import { DxLensFileSystem } from './dxLensFileSystem';
-import { DX_LENS_SCHEME, isExactlyDxFile, getLensUri } from './utils';
+import { DxsLensFileSystem } from './dxsLensFileSystem';
+import { DX_LENS_SCHEME, DXS_LENS_SCHEME, isExactlyDxFile, isDxsFile, getLensUri, getDxsLensUri } from './utils';
 import { detectFormat, isSourceFormat, DetectedFormat } from './formatDetector';
 import { convertJsonToDocument, convertYamlToDocument, convertTomlToDocument, convertCsvToDocument } from './converters';
 import { serializeToLlmV3, parseHumanV3 } from './humanParserV3';
@@ -104,7 +105,7 @@ let extensionContext: ExtensionContext | undefined;
  */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     console.log('DX Serializer: Activating extension...');
-    
+
     // Create output channel for debugging
     const outputChannel = vscode.window.createOutputChannel('DX Serializer');
     outputChannel.appendLine('DX Serializer: Starting activation...');
@@ -150,6 +151,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             })
         );
         outputChannel.appendLine('Step 5: FileSystemProvider registered');
+
+        // 5b. Register FileSystemProvider for 'dxslens' scheme (.dxs files)
+        outputChannel.appendLine('Step 5b: Registering DXS FileSystemProvider...');
+        const dxsLensFileSystem = new DxsLensFileSystem();
+        context.subscriptions.push(dxsLensFileSystem);
+        context.subscriptions.push(
+            vscode.workspace.registerFileSystemProvider(DXS_LENS_SCHEME, dxsLensFileSystem, {
+                isCaseSensitive: false,
+                isReadonly: false,
+            })
+        );
+        outputChannel.appendLine('Step 5b: DXS FileSystemProvider registered');
 
         // 6. Create status bar item
         outputChannel.appendLine('Step 6: Creating status bar...');
@@ -295,7 +308,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         const errorStack = error instanceof Error ? error.stack : '';
         console.error('DX Serializer: Activation failed:', error);
         vscode.window.showErrorMessage(`DX Serializer: Failed to activate: ${errorMsg}`);
-        
+
         // Log to output channel for debugging
         const outputChannel = vscode.window.createOutputChannel('DX Serializer');
         outputChannel.appendLine(`ACTIVATION FAILED: ${errorMsg}`);
@@ -539,23 +552,24 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
     // Track URIs we're currently redirecting to avoid loops
     const redirectingUris = new Set<string>();
 
-    console.log('DX Serializer: Setting up auto-redirect for .dx files');
+    console.log('DX Serializer: Setting up auto-redirect for .dx and .dxs files');
 
     // Listen for document opens
     context.subscriptions.push(
         vscode.workspace.onDidOpenTextDocument(async (document) => {
             console.log(`DX Serializer: Document opened - scheme: ${document.uri.scheme}, path: ${document.uri.fsPath}`);
 
-            // Only redirect file:// scheme .dx files
+            // Only redirect file:// scheme files
             if (document.uri.scheme !== 'file') {
                 console.log('DX Serializer: Skipping - not file:// scheme');
                 return;
             }
 
             const isDxFile = isExactlyDxFile(document.uri);
-            console.log(`DX Serializer: isExactlyDxFile result: ${isDxFile}`);
+            const isDxsFileCheck = isDxsFile(document.uri);
+            console.log(`DX Serializer: isExactlyDxFile: ${isDxFile}, isDxsFile: ${isDxsFileCheck}`);
 
-            if (!isDxFile) {
+            if (!isDxFile && !isDxsFileCheck) {
                 return;
             }
 
@@ -571,7 +585,38 @@ function setupAutoRedirect(context: vscode.ExtensionContext, dxCore: DxCore): vo
             console.log(`DX Serializer: Starting redirect for ${uriString}`);
 
             try {
-                // Detect format and convert if needed
+                // For .dxs files, redirect to dxslens:// to show human format
+                if (isDxsFileCheck) {
+                    const lensUri = getDxsLensUri(document.uri);
+                    console.log(`DX Serializer: Redirecting .dxs to ${lensUri.toString()}`);
+
+                    setTimeout(async () => {
+                        try {
+                            // Close all editors showing the file:// version
+                            for (const tabGroup of vscode.window.tabGroups.all) {
+                                for (const tab of tabGroup.tabs) {
+                                    if (tab.input instanceof vscode.TabInputText) {
+                                        if (tab.input.uri.toString() === uriString) {
+                                            await vscode.window.tabGroups.close(tab);
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Open with dxslens:// scheme
+                            const doc = await vscode.workspace.openTextDocument(lensUri);
+                            await vscode.window.showTextDocument(doc);
+                            console.log('DX Serializer: .dxs redirect completed successfully');
+                        } catch (error) {
+                            console.error('DX Serializer: .dxs auto-redirect failed:', error);
+                        } finally {
+                            redirectingUris.delete(uriString);
+                        }
+                    }, 50);
+                    return;
+                }
+
+                // For .dx files, detect format and convert if needed
                 const content = document.getText();
                 const detection = detectFormat(content);
                 console.log(`DX Serializer: Detected format: ${detection.format}`);

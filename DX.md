@@ -1,3 +1,12 @@
+And please update the llm version to put all # : S values in the top as its designed to be read by llms so putting them in top will force llm to understand all shorthands correctly from the start!!!
+
+```dx
+
+```
+
+
+
+And now please build the dx extension vsix and install it into kiro code editor!!!
 And in the javascript-lint.dxs its showing llm version - llm version is designed for token efficiency so please remove all spaces and comments from llm version and update the dx serializer extension to show human version when I open all .dxs files!!!
 ```dx
 # DX Check JavaScript Lint Rules

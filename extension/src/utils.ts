@@ -15,6 +15,11 @@ import * as vscode from 'vscode';
 export const DX_LENS_SCHEME = 'dxlens';
 
 /**
+ * The URI scheme for the DXS Lens virtual file system (shows human format for .dxs files)
+ */
+export const DXS_LENS_SCHEME = 'dxslens';
+
+/**
  * Check if a URI points to a DX file:
  * - Files ending with exactly .dx (not .dx.json, .dx.yml, etc.)
  * - Files named exactly "dx" (no extension, no prefix, no suffix)
@@ -79,6 +84,54 @@ export function isExactlyDxFile(uri: vscode.Uri): boolean {
     // which is already guaranteed by the endsWith check above
 
     return true;
+}
+
+/**
+ * Check if a URI points to a DXS file (LLM format source file)
+ * - Files ending with exactly .dxs
+ * 
+ * @param uri - The URI to check
+ * @returns true if the URI points to a DXS file
+ */
+export function isDxsFile(uri: vscode.Uri): boolean {
+    // Must be a file scheme (not git, untitled, etc.)
+    if (uri.scheme !== 'file' && uri.scheme !== DXS_LENS_SCHEME) {
+        return false;
+    }
+
+    const path = uri.fsPath || uri.path;
+    if (!path) {
+        return false;
+    }
+
+    const filename = path.split(/[/\\]/).pop() || '';
+    return filename.endsWith('.dxs');
+}
+
+/**
+ * Convert a disk URI (file://) to a DXS Lens URI (dxslens://)
+ * 
+ * @param diskUri - The file system URI
+ * @returns The corresponding DXS Lens virtual file system URI
+ */
+export function getDxsLensUri(diskUri: vscode.Uri): vscode.Uri {
+    if (diskUri.scheme === DXS_LENS_SCHEME) {
+        return diskUri;
+    }
+    return diskUri.with({ scheme: DXS_LENS_SCHEME });
+}
+
+/**
+ * Convert a DXS Lens URI (dxslens://) to a disk URI (file://)
+ * 
+ * @param lensUri - The DXS Lens virtual file system URI
+ * @returns The corresponding file system URI
+ */
+export function getDxsDiskUri(lensUri: vscode.Uri): vscode.Uri {
+    if (lensUri.scheme === 'file') {
+        return lensUri;
+    }
+    return vscode.Uri.file(lensUri.path);
 }
 
 /**

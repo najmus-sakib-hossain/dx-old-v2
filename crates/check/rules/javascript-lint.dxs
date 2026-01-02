@@ -1,15 +1,8 @@
-# DX Check JavaScript Lint Rules
-# Format: DX Serializer LLM v1
-# Generated: 2025-01-02
-
-# Context - metadata about this rule file
 name|javascript-lint
 language|JavaScript
 source|dx-check
 version|0.1.0
 total|8
-
-# Reference definitions for repeated values
 #:S|suspicious
 #:C|correctness
 #:Y|style
@@ -17,8 +10,6 @@ total|8
 #:W|warn
 #:E|error
 #:D|https://dx.dev/rules
-
-# Rules table: id|name|prefix|category|severity|recommended|description|docs
 #r(id|name|prefix|category|severity|recommended|description|docs)
 1|no-console|js/no-console|^S|^W|+|Disallow the use of console|^D/no-console
 2|no-debugger|js/no-debugger|^S|^E|+|Disallow the use of debugger|^D/no-debugger
