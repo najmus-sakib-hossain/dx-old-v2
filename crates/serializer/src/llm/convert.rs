@@ -5,7 +5,6 @@
 
 use crate::llm::human_formatter::{HumanFormatConfig, HumanFormatter};
 use crate::llm::human_parser::{HumanParseError, HumanParser};
-use crate::llm::human_v3_parser::{HumanV3ParseError, HumanV3Parser};
 use crate::llm::parser::{LlmParser, ParseError};
 use crate::llm::serializer::LlmSerializer;
 use crate::llm::types::DxDocument;
@@ -19,9 +18,6 @@ pub enum ConvertError {
 
     #[error("Human parse error: {0}")]
     HumanParse(#[from] HumanParseError),
-
-    #[error("Human parse error: {0}")]
-    HumanV3Parse(#[from] HumanV3ParseError),
 
     #[error("Machine format error: {msg}")]
     MachineFormat { msg: String },
@@ -58,9 +54,9 @@ pub fn llm_to_human_with_config(
 ///
 /// This function automatically detects the input format:
 /// - If input starts with `#c:`, `#:`, or `#` followed by a letter and `(`, it's LLM format
-/// - If input contains Unicode table characters (┌, │, etc.), it uses the old HumanParser
-/// - If input contains `[config]` section header, it uses the old HumanParser
-/// - Otherwise, it uses the HumanV3Parser for TOML-like format without `[config]`
+/// - If input contains Unicode table characters (┌, │, etc.), it uses the HumanParser
+/// - If input contains `[config]` section header, it uses the HumanParser
+/// - Otherwise, it uses the HumanParser for TOML-like format without `[config]`
 ///
 /// # Example
 /// ```
@@ -121,14 +117,14 @@ pub fn human_to_llm(human_input: &str) -> Result<String, ConvertError> {
         || trimmed.contains('┘');
 
     if has_config_header || has_unicode_tables {
-        // Use old HumanParser for format with [config] headers or Unicode tables
+        // Use HumanParser for format with [config] headers or Unicode tables
         let parser = HumanParser::new();
         let doc = parser.parse(human_input)?;
         let serializer = LlmSerializer::new();
         Ok(serializer.serialize(&doc))
     } else {
-        // Use HumanV3Parser for TOML-like format without [config]
-        let parser = HumanV3Parser::new();
+        // Use HumanParser for TOML-like format without [config]
+        let parser = HumanParser::new();
         let doc = parser.parse(human_input)?;
         let serializer = LlmSerializer::new();
         Ok(serializer.serialize(&doc))

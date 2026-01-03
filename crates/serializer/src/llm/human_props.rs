@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod property_tests {
     use crate::llm::human_formatter::HumanFormatter;
-    use crate::llm::human_v3_parser::HumanV3Parser;
+    use crate::llm::human_parser::HumanParser;
     use crate::llm::types::{DxDocument, DxLlmValue, DxSection};
     use proptest::prelude::*;
     use std::collections::HashMap;

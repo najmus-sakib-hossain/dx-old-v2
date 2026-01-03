@@ -5,8 +5,9 @@
 //! ## Core Principles
 //!
 //! - **Tight `key=value` binding** (no spaces around `=`)
-//! - **Space as item separator**
+//! - **Space as item separator** (when no text contains spaces)
 //! - **Quotes only for strings with spaces**
+//! - **Length prefix for arrays**: `name:3=a b c`
 //! - **camelCase keys**
 //! - **Zero indentation**
 
@@ -59,6 +60,22 @@ impl Serializer {
         s.output
     }
 
+    /// Serialize an array with length prefix: name:N=val1 val2 ... valN
+    pub fn serialize_array_with_length(name: &str, items: &[DxValue]) -> String {
+        let mut s = Serializer::new();
+        s.output.push_str(name);
+        s.output.push(':');
+        s.output.push_str(&items.len().to_string());
+        s.output.push('=');
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                s.output.push(' ');
+            }
+            s.write_value(item);
+        }
+        s.output
+    }
+
     /// Write a value to the output
     fn write_value(&mut self, value: &DxValue) {
         match value {
@@ -83,6 +100,15 @@ impl Serializer {
                     let (name, inner) = obj.iter().next().unwrap();
                     if let DxValue::Object(inner_obj) = inner {
                         self.write_named_object(name, inner_obj);
+                        return;
+                    }
+                    // Check if it's an array (for length-prefixed output)
+                    if let DxValue::Array(arr) = inner {
+                        self.output.push_str(name);
+                        self.output.push(':');
+                        self.output.push_str(&arr.len().to_string());
+                        self.output.push('=');
+                        self.write_array(arr);
                         return;
                     }
                 }
@@ -464,5 +490,17 @@ mod tests {
         assert!(serialized.contains("host=localhost"));
         assert!(serialized.contains("port=8080"));
         assert!(serialized.contains("debug=true"));
+    }
+
+    #[test]
+    fn test_serialize_array_with_length() {
+        let items = vec![
+            DxValue::String("ana".to_string()),
+            DxValue::String("luis".to_string()),
+            DxValue::String("sam".to_string()),
+        ];
+
+        let result = Serializer::serialize_array_with_length("friends", &items);
+        assert_eq!(result, "friends:3=ana luis sam");
     }
 }

@@ -1,16 +1,16 @@
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║           DX SERIALIZER V2 TOKEN EFFICIENCY BENCHMARK                        ║
+║              DX SERIALIZER TOKEN EFFICIENCY BENCHMARK                        ║
 ║                                                                              ║
-║  Comparing TOON (JSON) vs DX Serializer V2 (comma-separated, length prefix) ║
+║  Comparing TOON vs DX Serializer (space-separated, length prefix)           ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
 ┌─────────────────────────────┬────────────┬────────────┬────────────┬────────────┐
 │ Example                     │ Claude     │ OpenAI     │ Gemini     │ Other      │
 ├─────────────────────────────┼────────────┼────────────┼────────────┼────────────┤
-│ Example 1: Mixed Structure  │     59.2% │     58.9% │       59% │     58.7% │
-│ Example 2: Nested Objects   │     64.1% │     64.3% │     64.3% │     64.2% │
-│ Example 3: Deep Nesting     │     67.2% │     67.5% │     67.6% │     67.6% │
-│ Example 4: Simple Config    │     40.7% │     41.1% │     40.6% │       41% │
+│ Example 1: Mixed Structure  │      3.8% │      4.1% │      4.7% │      3.8% │
+│ Example 2: Nested Objects   │      6.4% │      5.6% │      5.9% │      7.2% │
+│ Example 3: Deep Nesting     │     20.5% │     20.3% │       20% │     20.9% │
+│ Example 4: Simple Config    │     16.7% │     17.5% │     15.6% │     16.3% │
 └─────────────────────────────┴────────────┴────────────┴────────────┴────────────┘
 
 ═══════════════════════════════════════════════════════════════════════════════
@@ -21,83 +21,83 @@
 ──────────────────────────────────────────────────────────────────────
 
   Character Count:
-    TOON: 699 chars
-    DX:   285 chars (59% smaller)
+    TOON: 296 chars
+    DX:   282 chars (5% smaller)
 
   Token Counts by Model:
   ┌──────────────┬──────────┬──────────┬──────────┐
   │ Model        │ TOON     │ DX       │ Savings  │
   ├──────────────┼──────────┼──────────┼──────────┤
-  │ Claude       │      184 │       75 │    59.2% │
-  │ OpenAI       │      175 │       72 │    58.9% │
-  │ Gemini       │      200 │       82 │      59% │
-  │ Other        │      189 │       78 │    58.7% │
+  │ Claude       │       78 │       75 │     3.8% │
+  │ OpenAI       │       74 │       71 │     4.1% │
+  │ Gemini       │       85 │       81 │     4.7% │
+  │ Other        │       80 │       77 │     3.8% │
   └──────────────┴──────────┴──────────┴──────────┘
 
 📊 Example 2: Nested Objects
 ──────────────────────────────────────────────────────────────────────
 
   Character Count:
-    TOON: 939 chars
-    DX:   335 chars (64% smaller)
+    TOON: 356 chars
+    DX:   333 chars (6% smaller)
 
   Token Counts by Model:
   ┌──────────────┬──────────┬──────────┬──────────┐
   │ Model        │ TOON     │ DX       │ Savings  │
   ├──────────────┼──────────┼──────────┼──────────┤
-  │ Claude       │      248 │       89 │    64.1% │
-  │ OpenAI       │      235 │       84 │    64.3% │
-  │ Gemini       │      269 │       96 │    64.3% │
-  │ Other        │      254 │       91 │    64.2% │
+  │ Claude       │       94 │       88 │     6.4% │
+  │ OpenAI       │       89 │       84 │     5.6% │
+  │ Gemini       │      102 │       96 │     5.9% │
+  │ Other        │       97 │       90 │     7.2% │
   └──────────────┴──────────┴──────────┴──────────┘
 
 📊 Example 3: Deep Nesting
 ──────────────────────────────────────────────────────────────────────
 
   Character Count:
-    TOON: 775 chars
-    DX:   251 chars (68% smaller)
+    TOON: 315 chars
+    DX:   250 chars (21% smaller)
 
   Token Counts by Model:
   ┌──────────────┬──────────┬──────────┬──────────┐
   │ Model        │ TOON     │ DX       │ Savings  │
   ├──────────────┼──────────┼──────────┼──────────┤
-  │ Claude       │      204 │       67 │    67.2% │
-  │ OpenAI       │      194 │       63 │    67.5% │
-  │ Gemini       │      222 │       72 │    67.6% │
-  │ Other        │      210 │       68 │    67.6% │
+  │ Claude       │       83 │       66 │    20.5% │
+  │ OpenAI       │       79 │       63 │    20.3% │
+  │ Gemini       │       90 │       72 │      20% │
+  │ Other        │       86 │       68 │    20.9% │
   └──────────────┴──────────┴──────────┴──────────┘
 
 📊 Example 4: Simple Config
 ──────────────────────────────────────────────────────────────────────
 
   Character Count:
-    TOON: 223 chars
-    DX:   131 chars (41% smaller)
+    TOON: 157 chars
+    DX:   131 chars (17% smaller)
 
   Token Counts by Model:
   ┌──────────────┬──────────┬──────────┬──────────┐
   │ Model        │ TOON     │ DX       │ Savings  │
   ├──────────────┼──────────┼──────────┼──────────┤
-  │ Claude       │       59 │       35 │    40.7% │
-  │ OpenAI       │       56 │       33 │    41.1% │
-  │ Gemini       │       64 │       38 │    40.6% │
-  │ Other        │       61 │       36 │      41% │
+  │ Claude       │       42 │       35 │    16.7% │
+  │ OpenAI       │       40 │       33 │    17.5% │
+  │ Gemini       │       45 │       38 │    15.6% │
+  │ Other        │       43 │       36 │    16.3% │
   └──────────────┴──────────┴──────────┴──────────┘
 
 ═══════════════════════════════════════════════════════════════════════════════
                               AVERAGE SAVINGS
 ═══════════════════════════════════════════════════════════════════════════════
 
-  Claude Sonnet 4:  57.8% token savings
-  GPT-4o (OpenAI):  58% token savings
-  Gemini 3:         57.9% token savings
-  Other Models:     57.9% token savings
+  Claude Sonnet 4:  11.9% token savings
+  GPT-4o (OpenAI):  11.9% token savings
+  Gemini 3:         11.6% token savings
+  Other Models:     12.1% token savings
 
 ═══════════════════════════════════════════════════════════════════════════════
 
-DX Serializer V2 Key Features:
-  • Comma separators instead of spaces
-  • Length prefixes with colon: friends:3=sumon,saif,arko
-  • No camelCase requirement (plain text works with commas)
-  • Quoted strings only for values with commas
+DX Serializer Key Features:
+  • Space separators (when no text contains spaces)
+  • Length prefixes: friends:3=ana luis sam
+  • Tight key=value binding (no spaces around =)
+  • Quoted strings only when needed

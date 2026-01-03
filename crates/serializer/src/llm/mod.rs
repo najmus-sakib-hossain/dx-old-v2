@@ -5,10 +5,11 @@
 //! ## dx Format (Token-Efficient LLM Format)
 //!
 //! The world's most token-efficient serialization format for LLMs:
-//! - **SPACE** separates items
+//! - **SPACE** separates items (when no text contains spaces)
 //! - **EQUALS** binds key to value tightly: `key=value` (no spaces!)
 //! - **QUOTES** only for strings with spaces
-//! - **NO** commas, NO colons, NO indentation
+//! - **LENGTH PREFIX** for arrays: `friends:3=ana luis sam`
+//! - **NO** commas, NO colons in separators, NO indentation
 //!
 //! ## Human Format (Clean TOML-like)
 //!
@@ -29,10 +30,8 @@ pub mod abbrev;
 pub mod cache_generator;
 pub mod convert;
 pub mod dx_format;
-pub mod dx_format_v2;
 pub mod human_formatter;
 pub mod human_parser;
-pub mod human_v3_parser;
 pub mod parser;
 pub mod pretty_printer;
 pub mod section_names;
@@ -49,8 +48,6 @@ mod convert_props;
 #[cfg(test)]
 mod human_props;
 #[cfg(test)]
-mod human_v3_props;
-#[cfg(test)]
 mod llm_props;
 #[cfg(test)]
 mod token_efficiency_props;
@@ -65,7 +62,6 @@ pub use convert::{
 };
 pub use human_formatter::{HumanFormatConfig, HumanFormatter};
 pub use human_parser::{HumanParseError, HumanParser};
-pub use human_v3_parser::{HumanV3ParseError, HumanV3Parser, SectionHeader};
 pub use parser::{LlmParser, ParseError};
 pub use pretty_printer::{PrettyPrintError, PrettyPrinter, PrettyPrinterConfig};
 pub use section_names::SectionNameDict;
@@ -78,14 +74,8 @@ pub use table_wrapper::{TableWrapper, TableWrapperConfig};
 pub use tokens::{ModelType, TokenCounter, TokenInfo};
 pub use types::{DxDocument, DxLlmValue, DxSection};
 
-// Re-export new dx format types
+// Re-export dx format types
 pub use dx_format::{
     DxError as DxFormatError, DxValue as DxFormatValue, FieldDef, Lexer as DxFormatLexer,
     Parser as DxFormatParser, Serializer as DxFormatSerializer, Token as DxFormatToken,
-};
-
-// Re-export dx format V2 types (LLM-optimized with commas and length prefixes)
-pub use dx_format_v2::{
-    DxV2Error, DxV2Value, FieldDefV2, LexerV2, ParserV2, SerializerV2, TokenV2,
-    parse_v2, parse_object_v2, serialize_v2, serialize_object_v2, serialize_statements_v2, serialize_table_v2,
 };

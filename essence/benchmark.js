@@ -1,7 +1,7 @@
 /**
  * Token Efficiency Benchmark
  * 
- * Compares token counts between TOON (JSON) and DX Serializer V2 formats
+ * Compares token counts between TOON and DX Serializer formats
  * using 4 different tokenizers: Claude, OpenAI, Gemini, and Other
  * 
  * Usage: node benchmark.js
@@ -74,9 +74,9 @@ function generateReport(results) {
     const lines = [];
 
     lines.push('╔══════════════════════════════════════════════════════════════════════════════╗');
-    lines.push('║           DX SERIALIZER V2 TOKEN EFFICIENCY BENCHMARK                        ║');
+    lines.push('║              DX SERIALIZER TOKEN EFFICIENCY BENCHMARK                        ║');
     lines.push('║                                                                              ║');
-    lines.push('║  Comparing TOON (JSON) vs DX Serializer V2 (comma-separated, length prefix) ║');
+    lines.push('║  Comparing TOON vs DX Serializer (space-separated, length prefix)           ║');
     lines.push('╚══════════════════════════════════════════════════════════════════════════════╝');
     lines.push('');
 
@@ -142,18 +142,18 @@ function generateReport(results) {
     lines.push('');
     lines.push('═══════════════════════════════════════════════════════════════════════════════');
     lines.push('');
-    lines.push('DX Serializer V2 Key Features:');
-    lines.push('  • Comma separators instead of spaces');
-    lines.push('  • Length prefixes with colon: friends:3=sumon,saif,arko');
-    lines.push('  • No camelCase requirement (plain text works with commas)');
-    lines.push('  • Quoted strings only for values with commas');
+    lines.push('DX Serializer Key Features:');
+    lines.push('  • Space separators (when no text contains spaces)');
+    lines.push('  • Length prefixes: friends:3=ana luis sam');
+    lines.push('  • Tight key=value binding (no spaces around =)');
+    lines.push('  • Quoted strings only when needed');
     lines.push('');
 
     return lines.join('\n');
 }
 
 function main() {
-    console.log('Running DX Serializer V2 Token Efficiency Benchmark...\n');
+    console.log('Running DX Serializer Token Efficiency Benchmark...\n');
 
     const results = runBenchmark();
     const report = generateReport(results);

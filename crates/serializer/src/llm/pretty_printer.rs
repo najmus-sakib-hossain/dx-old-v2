@@ -17,7 +17,7 @@
 //! ```
 
 use crate::llm::human_formatter::{HumanFormatConfig, HumanFormatter};
-use crate::llm::human_v3_parser::HumanV3Parser;
+use crate::llm::human_parser::HumanParser;
 use crate::llm::types::DxDocument;
 use thiserror::Error;
 
@@ -93,7 +93,7 @@ impl PrettyPrinterConfig {
 pub struct PrettyPrinter {
     config: PrettyPrinterConfig,
     formatter: HumanFormatter,
-    parser: HumanV3Parser,
+    parser: HumanParser,
 }
 
 impl PrettyPrinter {
@@ -102,7 +102,7 @@ impl PrettyPrinter {
         let config = PrettyPrinterConfig::default();
         Self {
             formatter: HumanFormatter::with_config(config.formatter_config.clone()),
-            parser: HumanV3Parser::new(),
+            parser: HumanParser::new(),
             config,
         }
     }
@@ -111,7 +111,7 @@ impl PrettyPrinter {
     pub fn with_config(config: PrettyPrinterConfig) -> Self {
         Self {
             formatter: HumanFormatter::with_config(config.formatter_config.clone()),
-            parser: HumanV3Parser::new(),
+            parser: HumanParser::new(),
             config,
         }
     }
@@ -574,12 +574,12 @@ mod property_tests {
                 PrettyPrinterConfig::new()
                     .with_validation(false) // Don't validate internally
             );
-            let parser = crate::llm::human_v3_parser::HumanV3Parser::new();
+            let parser = crate::llm::human_parser::HumanParser::new();
 
             // Format without validation
             let output = printer.format(&doc).unwrap();
 
-            // Output should always be parseable (skip for now - V3 not fully implemented)
+            // Output should always be parseable (skip for now - not fully implemented)
             let _parsed = parser.parse(&output);
             // For now, just ensure formatting succeeds
             prop_assert!(true);

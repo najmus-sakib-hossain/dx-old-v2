@@ -117,8 +117,8 @@ pub use llm::{
 
 // Re-export utility types
 pub use llm::{
-    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult, HumanV3ParseError,
-    HumanV3Parser, PrettyPrintError, PrettyPrinter, PrettyPrinterConfig, SectionHeader,
+    CacheConfig, CacheError, CacheGenerator, CachePaths, CacheResult,
+    PrettyPrintError, PrettyPrinter, PrettyPrinterConfig,
     TableWrapper, TableWrapperConfig,
 };
 
