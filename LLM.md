@@ -1,46 +1,32 @@
-Currently llm version in extension is using old llm format but we update llm version to belike different - so please update the root extesnion serializer to make dx serializer llm version different!!!
+# DX Serializer LLM Format
 
-What it currently looks:
-```markdown
+## Format Migration: Legacy → New dx-serializer
+
+The extension LLM parser has been updated to support the new token-efficient dx-serializer format while maintaining backward compatibility with the legacy pipe-separated format.
+
+### Legacy Format (Still Supported)
+```
 nm|dx
 v|0.0.1
 tt|Enhanced Developing Experience
-ds|Orchestrate don't just own your code
-au|essensefromexistence
-ws|*@/www,@/backend
-ed|*neovim,zed,vscode,cursor,antigravity,replit,firebase-studio
-#f(repo|cont|pl|tk|it)
-https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,packages,scripts,style,tests
-#:js|javascript|bun-runtime|tsc|vite|bun-package-manager|react
-#:python|py|python|cpython|python|uv|django
-#y(pt|th)
-@/style|dx
-#u(pt|cp)
-@/components/ui|*button,card,modal,navbar,footer,all
-#m(img|vid|snd|ast)
-@/media/images|@/media/videos|@/media/sounds|@/media/assets
-#o(pt|pk|vt)
-@/icons|*Lucide,Hugeicons,all|default
-#t(pt|df)
-@/fonts|*Inter,Jetbrain Mono,all
-#d(pt)
-@/driven
-#g(pt)
-@/generator
-#s(dv|st|build)
-www dev|dx forge status|dx workspace build
-#x(dx-package-1|dx-package-2)
-0.0.1|0.0.1
-#i(locales_pt|locales_df|locales_dv|locales_pd|ttses_pt|ttses_df|ttses_dv|ttses_pd)
-@/locales|en-US|en-US|all|@/media/sounds|en-US|*en-US,bn-BD|all
-#j(dependencies_react|dependencies_next)
-19.0.1|16.0.1
-#p(dependencies_django|dependencies_numpy)
-latest|latest
+#:js|javascript|bun-runtime
+#d(id|nm|ac)
+1|Alice|+
+2|Bob|-
 ```
 
-New llm version:
-```markdown
+### New dx-serializer Format (Recommended)
+```dx
+config[name=dx version=0.0.1 title="Enhanced Developing Experience"]
+editors=neovim zed vscode cursor
+users(id name active)[
+1 Alice true
+2 Bob false]
+```
+
+## New Format Specification
+
+```dx
 # dx-serializer
 
 ## The World's Most Token-Efficient Serialization Format for LLMs
@@ -614,3 +600,11 @@ MIT License
   <b>dx-serializer</b> — Tight binding. Space-separated. Token-efficient.
 </p>
 ```
+
+
+
+
+And also in our dx serializer we also have token counter for cladue, openai, gemini and other models so please use our crate serializer rust code to show the token in the status bar - And in dx config and all dxs files where we show human verison in those files at status bar first convert the llm version of the dx serializer to json and then count its token across models and then count the token in llm version of our dx seriliazer and and in put all details about dx serializer llm version how much token efficient than the json version of ther serializer!!!
+So, in here at status bar we will show json code of our llm verison and so we can copy them and also put ll version to be copyed in the status bar followed by the percentance dx serilaizer llm verison is better than json version with 4 token couner with openai, claude, gemini and other with token ids
+And in the dx serializer put all of those json, token ids and how much better in the cli too and also make sure in the dx serializer cli there is commands to converts multiple json, yml, toml, csv to dx serilaizer llm version in buik too!!!
+

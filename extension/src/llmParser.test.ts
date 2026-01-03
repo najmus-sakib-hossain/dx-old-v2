@@ -1,12 +1,19 @@
 /**
  * Property-based tests for LLM Parser
  * 
- * Feature: dx-serializer-extension-fix, Property 1: LLM to Human to LLM Round-Trip
+ * Tests both the new dx-serializer format and legacy pipe-separated format
  * 
- * For any valid LLM format content, parsing and re-serializing should preserve
- * the semantic content (though formatting may differ).
+ * New Format (dx-serializer):
+ * - Objects: name[key=value key2=value2]
+ * - Tabular: name(col1 col2)[row1 row2]
+ * - Arrays: items=val1 val2 val3
  * 
- * **Validates: Requirements 1.1-1.9**
+ * Legacy Format:
+ * - Context: key|value or #c:key|value
+ * - Refs: #:key|value
+ * - Sections: #<letter>(col1|col2)
+ * 
+ * **Validates: Requirements 2.0**
  */
 
 import * as fc from 'fast-check';
@@ -24,77 +31,217 @@ import {
     boolValue,
     nullValue,
     arrValue,
-    refValue,
     createDocument,
     createSection,
 } from './llmParser';
 
 // ============================================================================
-// Generators for LLM content
+// Generators
 // ============================================================================
 
-/**
- * Generate a valid key (alphanumeric with underscores)
- */
 const validKey = fc.stringOf(
     fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789_'),
     { minLength: 1, maxLength: 10 }
 ).filter((s: string) => /^[a-z]/.test(s));
 
-/**
- * Generate a simple string value (no special characters, must start with letter)
- */
 const simpleString = fc.stringOf(
     fc.constantFrom(...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'),
     { minLength: 2, maxLength: 15 }
-).filter((s: string) => /^[a-zA-Z]/.test(s)); // Must start with letter to avoid being parsed as number
+).filter((s: string) => /^[a-zA-Z]/.test(s));
 
-/**
- * Generate a number value
- */
 const numberValue = fc.oneof(
     fc.integer({ min: -10000, max: 10000 }),
     fc.float({ min: -1000, max: 1000, noNaN: true, noDefaultInfinity: true })
         .map((n: number) => Math.round(n * 100) / 100)
 );
 
-/**
- * Generate a simple LLM value (string, number, bool, null)
- */
-const simpleLlmValue = fc.oneof(
-    simpleString,
-    numberValue.map((n: number) => n.toString()),
-    fc.constant('+'),
-    fc.constant('-'),
-    fc.constant('~'),
-);
-
 // ============================================================================
-// Property Tests
+// New Format Tests
 // ============================================================================
 
 /**
- * Property 1.1: parseValue correctly parses boolean values
+ * Test 2.1: Parse object with key=value pairs
  */
+export function testParseNewFormatObject(): void {
+    const input = 'config[host=localhost port=8080 debug=true]';
+    const result = parseLlm(input);
+
+    if (!result.success) {
+        throw new Error(`Parse failed: ${result.error?.message}`);
+    }
+
+    const doc = result.document!;
+    if (!doc.context.has('config')) {
+        throw new Error('Missing config object');
+    }
+
+    const config = doc.context.get('config')!;
+    if (config.type !== 'object') {
+        throw new Error(`Expected object type, got ${config.type}`);
+    }
+
+    const obj = config.value as Map<string, DxValue>;
+    if (obj.get('host')?.value !== 'localhost') {
+        throw new Error('Missing or incorrect host value');
+    }
+    if (obj.get('port')?.value !== 8080) {
+        throw new Error('Missing or incorrect port value');
+    }
+    if (obj.get('debug')?.value !== true) {
+        throw new Error('Missing or incorrect debug value');
+    }
+
+    console.log('✓ Test 2.1: Parse object with key=value pairs');
+}
+
+/**
+ * Test 2.2: Parse tabular array with space-separated schema
+ */
+export function testParseNewFormatTabular(): void {
+    const input = `users(id name active)[
+1 Alice true
+2 Bob false]`;
+
+    const result = parseLlm(input);
+
+    if (!result.success) {
+        throw new Error(`Parse failed: ${result.error?.message}`);
+    }
+
+    const doc = result.document!;
+    if (!doc.sections.has('users')) {
+        throw new Error('Missing users section');
+    }
+
+    const section = doc.sections.get('users')!;
+    if (section.schema.length !== 3) {
+        throw new Error(`Expected 3 schema fields, got ${section.schema.length}`);
+    }
+    if (section.rows.length !== 2) {
+        throw new Error(`Expected 2 rows, got ${section.rows.length}`);
+    }
+
+    const row1 = section.rows[0];
+    if (row1[0].value !== 1) {
+        throw new Error(`Expected id=1, got ${row1[0].value}`);
+    }
+    if (row1[1].value !== 'Alice') {
+        throw new Error(`Expected name=Alice, got ${row1[1].value}`);
+    }
+    if (row1[2].value !== true) {
+        throw new Error(`Expected active=true, got ${row1[2].value}`);
+    }
+
+    console.log('✓ Test 2.2: Parse tabular array with space-separated schema');
+}
+
+/**
+ * Test 2.3: Parse simple array assignment
+ */
+export function testParseNewFormatArray(): void {
+    const input = 'colors=red green blue';
+    const result = parseLlm(input);
+
+    if (!result.success) {
+        throw new Error(`Parse failed: ${result.error?.message}`);
+    }
+
+    const doc = result.document!;
+    if (!doc.context.has('colors')) {
+        throw new Error('Missing colors array');
+    }
+
+    const colors = doc.context.get('colors')!;
+    if (colors.type !== 'array') {
+        throw new Error(`Expected array type, got ${colors.type}`);
+    }
+
+    const arr = colors.value as DxValue[];
+    if (arr.length !== 3) {
+        throw new Error(`Expected 3 items, got ${arr.length}`);
+    }
+
+    console.log('✓ Test 2.3: Parse simple array assignment');
+}
+
+/**
+ * Test 2.4: Parse quoted strings with spaces
+ */
+export function testParseNewFormatQuotedStrings(): void {
+    const input = 'context[task="Our favorite hikes together" location=Boulder]';
+    const result = parseLlm(input);
+
+    if (!result.success) {
+        throw new Error(`Parse failed: ${result.error?.message}`);
+    }
+
+    const doc = result.document!;
+    const context = doc.context.get('context')!;
+    const obj = context.value as Map<string, DxValue>;
+
+    if (obj.get('task')?.value !== 'Our favorite hikes together') {
+        throw new Error('Quoted string not parsed correctly');
+    }
+
+    console.log('✓ Test 2.4: Parse quoted strings with spaces');
+}
+
+/**
+ * Test 2.5: Parse nested schema in tabular arrays
+ */
+export function testParseNewFormatNestedSchema(): void {
+    const input = `logs(timestamp level error(message retryable))[
+"2025-01-15T10:00:00Z" info
+"2025-01-15T10:01:00Z" error ("Database timeout" true)]`;
+
+    const result = parseLlm(input);
+
+    if (!result.success) {
+        throw new Error(`Parse failed: ${result.error?.message}`);
+    }
+
+    const doc = result.document!;
+    const section = doc.sections.get('logs')!;
+
+    const errorField = section.schema.find(f => f.name === 'error');
+    if (!errorField || !errorField.nested) {
+        throw new Error('Missing nested error schema');
+    }
+    if (errorField.nested.length !== 2) {
+        throw new Error(`Expected 2 nested fields, got ${errorField.nested.length}`);
+    }
+
+    console.log('✓ Test 2.5: Parse nested schema in tabular arrays');
+}
+
+// ============================================================================
+// Legacy Format Tests (Backward Compatibility)
+// ============================================================================
+
 export function testParseValueBooleans(): void {
-    // Test true
-    const trueResult = parseValue('+');
+    const trueResult = parseValue('true');
     if (trueResult.type !== 'bool' || trueResult.value !== true) {
         throw new Error(`Expected bool true, got ${JSON.stringify(trueResult)}`);
     }
 
-    // Test false
-    const falseResult = parseValue('-');
+    const legacyTrue = parseValue('+');
+    if (legacyTrue.type !== 'bool' || legacyTrue.value !== true) {
+        throw new Error(`Expected bool true for '+', got ${JSON.stringify(legacyTrue)}`);
+    }
+
+    const falseResult = parseValue('false');
     if (falseResult.type !== 'bool' || falseResult.value !== false) {
         throw new Error(`Expected bool false, got ${JSON.stringify(falseResult)}`);
+    }
+
+    const legacyFalse = parseValue('-');
+    if (legacyFalse.type !== 'bool' || legacyFalse.value !== false) {
+        throw new Error(`Expected bool false for '-', got ${JSON.stringify(legacyFalse)}`);
     }
 
     console.log('✓ Property 1.1: parseValue correctly parses boolean values');
 }
 
-/**
- * Property 1.2: parseValue correctly parses null values
- */
 export function testParseValueNull(): void {
     const result = parseValue('~');
     if (result.type !== 'null' || result.value !== null) {
@@ -104,9 +251,6 @@ export function testParseValueNull(): void {
     console.log('✓ Property 1.2: parseValue correctly parses null values');
 }
 
-/**
- * Property 1.3: parseValue correctly parses numbers
- */
 export function testParseValueNumbers(): void {
     fc.assert(
         fc.property(numberValue, (num: number) => {
@@ -124,9 +268,6 @@ export function testParseValueNumbers(): void {
     console.log('✓ Property 1.3: parseValue correctly parses numbers');
 }
 
-/**
- * Property 1.4: parseValue correctly parses strings
- */
 export function testParseValueStrings(): void {
     fc.assert(
         fc.property(simpleString, (str: string) => {
@@ -144,18 +285,15 @@ export function testParseValueStrings(): void {
     console.log('✓ Property 1.4: parseValue correctly parses strings');
 }
 
-/**
- * Property 1.5: parseValue correctly parses references
- */
 export function testParseValueReferences(): void {
     fc.assert(
         fc.property(validKey, (key: string) => {
             const result = parseValue(`^${key}`);
-            if (result.type !== 'ref') {
-                throw new Error(`Expected ref type, got ${result.type}`);
+            if (result.type !== 'string') {
+                throw new Error(`Expected string type, got ${result.type}`);
             }
-            if (result.refKey !== key) {
-                throw new Error(`Expected refKey '${key}', got '${result.refKey}'`);
+            if (result.value !== `^${key}`) {
+                throw new Error(`Expected '^${key}', got '${result.value}'`);
             }
             return true;
         }),
@@ -164,9 +302,6 @@ export function testParseValueReferences(): void {
     console.log('✓ Property 1.5: parseValue correctly parses references');
 }
 
-/**
- * Property 1.6: parseValue correctly parses arrays
- */
 export function testParseValueArrays(): void {
     fc.assert(
         fc.property(
@@ -189,15 +324,11 @@ export function testParseValueArrays(): void {
     console.log('✓ Property 1.6: parseValue correctly parses arrays');
 }
 
-/**
- * Property 1.7: parseContextSection parses key-value pairs
- */
 export function testParseContextSection(): void {
     fc.assert(
         fc.property(
             fc.array(fc.tuple(validKey, simpleString), { minLength: 1, maxLength: 5 }),
             (pairs: [string, string][]) => {
-                // Ensure unique keys
                 const uniquePairs = new Map<string, string>();
                 for (const [k, v] of pairs) {
                     uniquePairs.set(k, v);
@@ -226,9 +357,6 @@ export function testParseContextSection(): void {
     console.log('✓ Property 1.7: parseContextSection parses key-value pairs');
 }
 
-/**
- * Property 1.8: parseDataSectionHeader parses section headers
- */
 export function testParseDataSectionHeader(): void {
     fc.assert(
         fc.property(
@@ -257,11 +385,7 @@ export function testParseDataSectionHeader(): void {
     console.log('✓ Property 1.8: parseDataSectionHeader parses section headers');
 }
 
-/**
- * Property 1.9: parseLlm parses complete documents
- */
-export function testParseLlmComplete(): void {
-    // Test a complete document with new format (root-level key|value pairs)
+export function testParseLlmLegacyComplete(): void {
     const input = `nm|Test
 ct|42
 #:A|CommonValue
@@ -277,7 +401,6 @@ ct|42
 
     const doc = result.document!;
 
-    // Check context
     if (!doc.context.has('nm')) {
         throw new Error('Missing context key "nm"');
     }
@@ -285,12 +408,10 @@ ct|42
         throw new Error('Missing context key "ct"');
     }
 
-    // Check refs
-    if (!doc.refs.has('A')) {
+    if (!(doc as any).refs?.has('A')) {
         throw new Error('Missing ref "A"');
     }
 
-    // Check sections
     if (!doc.sections.has('d')) {
         throw new Error('Missing section "d"');
     }
@@ -303,7 +424,7 @@ ct|42
         throw new Error(`Expected 2 rows, got ${section.rows.length}`);
     }
 
-    console.log('✓ Property 1.9: parseLlm parses complete documents');
+    console.log('✓ Property 1.9: parseLlm parses complete legacy documents');
 }
 
 // ============================================================================
@@ -374,17 +495,15 @@ export function runUnitTests(): void {
             }
         },
         {
-            name: 'parseLlm skips comments and parses legacy format',
+            name: 'parseLlm parses legacy format with #c: prefix',
             test: () => {
-                // Legacy format with #c: prefix (still supported)
                 const result = parseLlm('// comment\n#c:nm|Test');
                 return result.success && result.document!.context.has('nm');
             }
         },
         {
-            name: 'parseLlm parses new root-level format',
+            name: 'parseLlm parses legacy root-level format',
             test: () => {
-                // New format: root-level key|value pairs
                 const result = parseLlm('nm|Test\nv|1.0');
                 return result.success &&
                     result.document!.context.has('nm') &&
@@ -392,7 +511,7 @@ export function runUnitTests(): void {
             }
         },
         {
-            name: 'parseLlm handles multiple sections',
+            name: 'parseLlm handles multiple legacy sections',
             test: () => {
                 const input = '#a(x|y)\n1|2\n#b(p|q)\n3|4';
                 const result = parseLlm(input);
@@ -406,6 +525,27 @@ export function runUnitTests(): void {
             test: () => {
                 const result = parseLlm('#invalid(');
                 return !result.success && result.error !== undefined;
+            }
+        },
+        {
+            name: 'parseLlm parses new format object',
+            test: () => {
+                const result = parseLlm('config[host=localhost port=8080]');
+                return result.success && result.document!.context.has('config');
+            }
+        },
+        {
+            name: 'parseLlm parses new format tabular array',
+            test: () => {
+                const result = parseLlm('users(id name)[1 Alice\n2 Bob]');
+                return result.success && result.document!.sections.has('users');
+            }
+        },
+        {
+            name: 'parseLlm parses new format simple array',
+            test: () => {
+                const result = parseLlm('items=apple banana cherry');
+                return result.success && result.document!.context.has('items');
             }
         },
     ];
@@ -437,8 +577,16 @@ export function runUnitTests(): void {
 // ============================================================================
 
 export function runAllPropertyTests(): void {
-    console.log('Running Property 1: LLM Parser tests...\n');
+    console.log('Running Property Tests for LLM Parser...\n');
 
+    console.log('--- New dx-serializer Format Tests ---');
+    testParseNewFormatObject();
+    testParseNewFormatTabular();
+    testParseNewFormatArray();
+    testParseNewFormatQuotedStrings();
+    testParseNewFormatNestedSchema();
+
+    console.log('\n--- Legacy Format Tests (Backward Compatibility) ---');
     testParseValueBooleans();
     testParseValueNull();
     testParseValueNumbers();
@@ -447,12 +595,11 @@ export function runAllPropertyTests(): void {
     testParseValueArrays();
     testParseContextSection();
     testParseDataSectionHeader();
-    testParseLlmComplete();
+    testParseLlmLegacyComplete();
 
-    console.log('\n✓ All Property 1 tests passed!');
+    console.log('\n✓ All Property tests passed!');
 }
 
-// Run tests if this file is executed directly
 if (require.main === module) {
     try {
         runUnitTests();
