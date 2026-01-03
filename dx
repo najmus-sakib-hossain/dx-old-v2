@@ -7,8 +7,6 @@ ws|*@/www,@/backend
 ed|*neovim,zed,vscode,cursor,antigravity,replit,firebase-studio
 #f(repo|cont|pl|tk|it)
 https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,packages,scripts,style,tests
-#:js|javascript|bun-runtime|tsc|vite|bun-package-manager|react
-#:python|py|python|cpython|python|uv|django
 #y(pt|th)
 @/style|dx
 #u(pt|cp)
@@ -27,9 +25,9 @@ https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,
 www dev|dx forge status|dx workspace build
 #x(dx-package-1|dx-package-2)
 0.0.1|0.0.1
-#i(locales_pt|locales_df|locales_dv|locales_pd|ttses_pt|ttses_df|ttses_dv|ttses_pd)
-@/locales|en-US|en-US|all|@/media/sounds|en-US|*en-US,bn-BD|all
 #j(dependencies_react|dependencies_next)
 19.0.1|16.0.1
+#i(locales_pt|locales_df|locales_dv|locales_pd|ttses_pt|ttses_df|ttses_dv|ttses_pd)
+@/locales|en-US|en-US|all|@/media/sounds|en-US|*en-US,bn-BD|all
 #p(dependencies_django|dependencies_numpy)
 latest|latest
