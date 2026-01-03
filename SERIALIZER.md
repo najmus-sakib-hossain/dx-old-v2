@@ -570,3 +570,4 @@ MIT License
 <p align="center">
   <b>dx-serializer</b> — Tight binding. Space-separated. Token-efficient.
 </p>
+```
