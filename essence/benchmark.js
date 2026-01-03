@@ -1,8 +1,8 @@
 /**
- * Token Efficiency Benchmark
+ * DX Serializer Token Efficiency Benchmark
  * 
- * Compares token counts between TOON and DX Serializer formats
- * using 4 different tokenizers: Claude, OpenAI, Gemini, and Other
+ * Compares token counts between TOON and DX Serializer (.dsr) formats
+ * across 4 different tokenizers: Claude, OpenAI, Gemini, and Other
  * 
  * Usage: node benchmark.js
  */
@@ -11,158 +11,260 @@ const fs = require('fs');
 const path = require('path');
 
 // Character-per-token ratios for different models
-const CHARS_PER_TOKEN = {
-    claude: 3.8,   // Claude Sonnet 4
-    openai: 4.0,   // GPT-4o
-    gemini: 3.5,   // Gemini 3
-    other: 3.7,    // Average for other models
+const TOKENIZERS = {
+    claude: { name: 'Claude', ratio: 3.8 },
+    openai: { name: 'OpenAI (GPT-4)', ratio: 4.0 },
+    gemini: { name: 'Gemini', ratio: 3.5 },
+    other: { name: 'Other Models', ratio: 3.7 },
 };
 
-function countTokens(content) {
-    const len = content.length;
-    return {
-        claude: Math.max(1, Math.ceil(len / CHARS_PER_TOKEN.claude)),
-        openai: Math.max(1, Math.ceil(len / CHARS_PER_TOKEN.openai)),
-        gemini: Math.max(1, Math.ceil(len / CHARS_PER_TOKEN.gemini)),
-        other: Math.max(1, Math.ceil(len / CHARS_PER_TOKEN.other)),
-    };
+function countTokens(content, ratio) {
+    return Math.max(1, Math.ceil(content.length / ratio));
 }
 
-function calculateSavings(toon, dx) {
-    if (toon <= 0) return 0;
-    return Math.round(((toon - dx) / toon) * 100 * 10) / 10;
+function createBar(value, maxValue, width = 20) {
+    const filled = Math.round((value / maxValue) * width);
+    return '█'.repeat(filled) + '░'.repeat(width - filled);
 }
 
 function runBenchmark() {
-    const results = [];
     const examples = [
-        { name: 'Example 1: Mixed Structure', toon: 'example1_mixed.toon', dx: 'example1_mixed.dx' },
-        { name: 'Example 2: Nested Objects', toon: 'example2_nested.toon', dx: 'example2_nested.dx' },
-        { name: 'Example 3: Deep Nesting', toon: 'example3_deep.toon', dx: 'example3_deep.dx' },
-        { name: 'Example 4: Simple Config', toon: 'example4_config.toon', dx: 'example4_config.dx' },
+        {
+            name: 'Mixed structure (objects + arrays + tables)',
+            emoji: '🎯',
+            toon: 'example1_mixed.toon',
+            dsr: 'example1_mixed.dsr'
+        },
+        {
+            name: 'Nested objects in tables',
+            emoji: '🔗',
+            toon: 'example2_nested.toon',
+            dsr: 'example2_nested.dsr'
+        },
+        {
+            name: 'Deep nesting with embedded arrays',
+            emoji: '📦',
+            toon: 'example3_deep.toon',
+            dsr: 'example3_deep.dsr'
+        },
+        {
+            name: 'Simple configuration',
+            emoji: '⚙️',
+            toon: 'example4_config.toon',
+            dsr: 'example4_config.dsr'
+        },
     ];
+
+    const results = [];
 
     for (const example of examples) {
         const toonPath = path.join(__dirname, example.toon);
-        const dxPath = path.join(__dirname, example.dx);
+        const dsrPath = path.join(__dirname, example.dsr);
 
         const toonContent = fs.readFileSync(toonPath, 'utf-8');
-        const dxContent = fs.readFileSync(dxPath, 'utf-8');
+        const dsrContent = fs.readFileSync(dsrPath, 'utf-8');
 
-        const toonTokens = countTokens(toonContent);
-        const dxTokens = countTokens(dxContent);
+        const tokensByModel = {};
+        for (const [key, tokenizer] of Object.entries(TOKENIZERS)) {
+            tokensByModel[key] = {
+                toon: countTokens(toonContent, tokenizer.ratio),
+                dsr: countTokens(dsrContent, tokenizer.ratio),
+            };
+            tokensByModel[key].savings = ((tokensByModel[key].toon - tokensByModel[key].dsr) / tokensByModel[key].toon) * 100;
+        }
 
         results.push({
             name: example.name,
-            toonTokens,
-            dxTokens,
+            emoji: example.emoji,
             toonChars: toonContent.length,
-            dxChars: dxContent.length,
-            savings: {
-                claude: calculateSavings(toonTokens.claude, dxTokens.claude),
-                openai: calculateSavings(toonTokens.openai, dxTokens.openai),
-                gemini: calculateSavings(toonTokens.gemini, dxTokens.gemini),
-                other: calculateSavings(toonTokens.other, dxTokens.other),
-            },
+            dsrChars: dsrContent.length,
+            tokensByModel,
         });
     }
 
     return results;
 }
 
-function generateReport(results) {
+function generateMarkdownReport(results) {
     const lines = [];
 
-    lines.push('╔══════════════════════════════════════════════════════════════════════════════╗');
-    lines.push('║              DX SERIALIZER TOKEN EFFICIENCY BENCHMARK                        ║');
-    lines.push('║                                                                              ║');
-    lines.push('║  Comparing TOON vs DX Serializer (space-separated, length prefix)           ║');
-    lines.push('╚══════════════════════════════════════════════════════════════════════════════╝');
+    lines.push('# DX Serializer Token Efficiency Benchmark');
+    lines.push('');
+    lines.push('Comparing TOON format vs DX Serializer (.dsr) format on 4 example datasets.');
+    lines.push('');
+    lines.push('> **Key Rule:** Use commas as separators when text contains spaces, use spaces otherwise.');
     lines.push('');
 
-    // Summary table
-    lines.push('┌─────────────────────────────┬────────────┬────────────┬────────────┬────────────┐');
-    lines.push('│ Example                     │ Claude     │ OpenAI     │ Gemini     │ Other      │');
-    lines.push('├─────────────────────────────┼────────────┼────────────┼────────────┼────────────┤');
-
-    for (const result of results) {
-        const name = result.name.padEnd(27);
-        const claude = `${result.savings.claude}%`.padStart(10);
-        const openai = `${result.savings.openai}%`.padStart(10);
-        const gemini = `${result.savings.gemini}%`.padStart(10);
-        const other = `${result.savings.other}%`.padStart(10);
-        lines.push(`│ ${name} │${claude} │${openai} │${gemini} │${other} │`);
-    }
-
-    lines.push('└─────────────────────────────┴────────────┴────────────┴────────────┴────────────┘');
-    lines.push('');
-
-    // Detailed results
-    lines.push('═══════════════════════════════════════════════════════════════════════════════');
-    lines.push('                              DETAILED RESULTS');
-    lines.push('═══════════════════════════════════════════════════════════════════════════════');
-    lines.push('');
-
-    for (const result of results) {
-        lines.push(`📊 ${result.name}`);
-        lines.push('─'.repeat(70));
+    // Results by tokenizer
+    for (const [tokenizerKey, tokenizer] of Object.entries(TOKENIZERS)) {
+        lines.push(`## ${tokenizer.name} Tokenizer`);
         lines.push('');
-        lines.push('  Character Count:');
-        lines.push(`    TOON: ${result.toonChars} chars`);
-        lines.push(`    DX:   ${result.dxChars} chars (${Math.round((1 - result.dxChars / result.toonChars) * 100)}% smaller)`);
-        lines.push('');
-        lines.push('  Token Counts by Model:');
-        lines.push('  ┌──────────────┬──────────┬──────────┬──────────┐');
-        lines.push('  │ Model        │ TOON     │ DX       │ Savings  │');
-        lines.push('  ├──────────────┼──────────┼──────────┼──────────┤');
-        lines.push(`  │ Claude       │ ${String(result.toonTokens.claude).padStart(8)} │ ${String(result.dxTokens.claude).padStart(8)} │ ${String(result.savings.claude + '%').padStart(8)} │`);
-        lines.push(`  │ OpenAI       │ ${String(result.toonTokens.openai).padStart(8)} │ ${String(result.dxTokens.openai).padStart(8)} │ ${String(result.savings.openai + '%').padStart(8)} │`);
-        lines.push(`  │ Gemini       │ ${String(result.toonTokens.gemini).padStart(8)} │ ${String(result.dxTokens.gemini).padStart(8)} │ ${String(result.savings.gemini + '%').padStart(8)} │`);
-        lines.push(`  │ Other        │ ${String(result.toonTokens.other).padStart(8)} │ ${String(result.dxTokens.other).padStart(8)} │ ${String(result.savings.other + '%').padStart(8)} │`);
-        lines.push('  └──────────────┴──────────┴──────────┴──────────┘');
+        lines.push('```');
+
+        const maxTokens = Math.max(...results.map(r => Math.max(r.tokensByModel[tokenizerKey].toon, r.tokensByModel[tokenizerKey].dsr)));
+
+        for (const result of results) {
+            const tm = result.tokensByModel[tokenizerKey];
+            const savingsStr = tm.savings > 0
+                ? `(−${tm.savings.toFixed(1)}% vs TOON)`
+                : `(+${Math.abs(tm.savings).toFixed(1)}% vs TOON)`;
+
+            lines.push(`${result.emoji} ${result.name}`);
+            lines.push(`   │`);
+            lines.push(`   TOON               ${createBar(tm.toon, maxTokens)}    ${String(tm.toon).padStart(5)} tokens`);
+            lines.push(`   DX Serializer      ${createBar(tm.dsr, maxTokens)}    ${String(tm.dsr).padStart(5)} tokens   ${savingsStr}`);
+            lines.push('');
+        }
+
+        // Total for this tokenizer
+        const totalToon = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].toon, 0);
+        const totalDsr = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].dsr, 0);
+        const totalSavings = ((totalToon - totalDsr) / totalToon) * 100;
+
+        lines.push('──────────────────────────────────────────────────────────────────────');
+        lines.push(`📊 Total`);
+        lines.push(`   │`);
+        lines.push(`   TOON               ${createBar(totalToon, totalToon)}    ${String(totalToon).padStart(5)} tokens`);
+        lines.push(`   DX Serializer      ${createBar(totalDsr, totalToon)}    ${String(totalDsr).padStart(5)} tokens   (−${totalSavings.toFixed(1)}% vs TOON)`);
+        lines.push('```');
         lines.push('');
     }
 
-    // Average savings
-    const avgSavings = {
-        claude: Math.round(results.reduce((sum, r) => sum + r.savings.claude, 0) / results.length * 10) / 10,
-        openai: Math.round(results.reduce((sum, r) => sum + r.savings.openai, 0) / results.length * 10) / 10,
-        gemini: Math.round(results.reduce((sum, r) => sum + r.savings.gemini, 0) / results.length * 10) / 10,
-        other: Math.round(results.reduce((sum, r) => sum + r.savings.other, 0) / results.length * 10) / 10,
-    };
+    // Summary table across all tokenizers
+    lines.push('## Summary: Average Savings by Tokenizer');
+    lines.push('');
+    lines.push('| Tokenizer | TOON Total | DX Serializer Total | Savings |');
+    lines.push('|-----------|------------|---------------------|---------|');
 
-    lines.push('═══════════════════════════════════════════════════════════════════════════════');
-    lines.push('                              AVERAGE SAVINGS');
-    lines.push('═══════════════════════════════════════════════════════════════════════════════');
+    for (const [tokenizerKey, tokenizer] of Object.entries(TOKENIZERS)) {
+        const totalToon = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].toon, 0);
+        const totalDsr = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].dsr, 0);
+        const totalSavings = ((totalToon - totalDsr) / totalToon) * 100;
+        lines.push(`| ${tokenizer.name} | ${totalToon} tokens | ${totalDsr} tokens | **−${totalSavings.toFixed(1)}%** |`);
+    }
     lines.push('');
-    lines.push(`  Claude Sonnet 4:  ${avgSavings.claude}% token savings`);
-    lines.push(`  GPT-4o (OpenAI):  ${avgSavings.openai}% token savings`);
-    lines.push(`  Gemini 3:         ${avgSavings.gemini}% token savings`);
-    lines.push(`  Other Models:     ${avgSavings.other}% token savings`);
+
+    // Detailed per-example table
+    lines.push('## Detailed Comparison (OpenAI Tokenizer)');
     lines.push('');
-    lines.push('═══════════════════════════════════════════════════════════════════════════════');
+    lines.push('| Example | TOON | DX Serializer | Savings |');
+    lines.push('|---------|------|---------------|---------|');
+
+    for (const result of results) {
+        const tm = result.tokensByModel.openai;
+        const savingsStr = tm.savings > 0
+            ? `−${tm.savings.toFixed(1)}%`
+            : `+${Math.abs(tm.savings).toFixed(1)}%`;
+        lines.push(`| ${result.emoji} ${result.name} | ${tm.toon} tokens | ${tm.dsr} tokens | **${savingsStr}** |`);
+    }
+
+    const totalToon = results.reduce((sum, r) => sum + r.tokensByModel.openai.toon, 0);
+    const totalDsr = results.reduce((sum, r) => sum + r.tokensByModel.openai.dsr, 0);
+    const totalSavings = ((totalToon - totalDsr) / totalToon) * 100;
+    lines.push(`| **Total** | **${totalToon} tokens** | **${totalDsr} tokens** | **−${totalSavings.toFixed(1)}%** |`);
     lines.push('');
-    lines.push('DX Serializer Key Features:');
-    lines.push('  • Space separators (when no text contains spaces)');
-    lines.push('  • Length prefixes: friends:3=ana luis sam');
-    lines.push('  • Tight key=value binding (no spaces around =)');
-    lines.push('  • Quoted strings only when needed');
+
+    // Format examples
+    lines.push('## Format Examples');
+    lines.push('');
+    lines.push('<details>');
+    lines.push('<summary><strong>Show side-by-side examples</strong></summary>');
+    lines.push('');
+
+    const examples = [
+        { name: 'Mixed Structure', toon: 'example1_mixed.toon', dsr: 'example1_mixed.dsr' },
+        { name: 'Simple Config', toon: 'example4_config.toon', dsr: 'example4_config.dsr' },
+    ];
+
+    for (const ex of examples) {
+        const toonContent = fs.readFileSync(path.join(__dirname, ex.toon), 'utf-8').trim();
+        const dsrContent = fs.readFileSync(path.join(__dirname, ex.dsr), 'utf-8').trim();
+
+        lines.push(`### ${ex.name}`);
+        lines.push('');
+        lines.push('**TOON:**');
+        lines.push('```yaml');
+        lines.push(toonContent);
+        lines.push('```');
+        lines.push('');
+        lines.push('**DX Serializer (.dsr):**');
+        lines.push('```');
+        lines.push(dsrContent);
+        lines.push('```');
+        lines.push('');
+    }
+
+    lines.push('</details>');
+    lines.push('');
+
+    // Key differences
+    lines.push('## Key Differences');
+    lines.push('');
+    lines.push('| Feature | TOON | DX Serializer |');
+    lines.push('|---------|------|---------------|');
+    lines.push('| Separator (with spaces in text) | Comma `,` | Comma `,` |');
+    lines.push('| Separator (no spaces in text) | Comma `,` | Space ` ` |');
+    lines.push('| Array length | `[N]{fields}:` | `:N=` or `(schema)[` |');
+    lines.push('| Object syntax | YAML-like indentation | `name[key=value]` |');
+    lines.push('| Nested objects | `{key: value}` | `(value,value)` |');
+    lines.push('| Quotes | Always for strings with commas | Only when ambiguous |');
     lines.push('');
 
     return lines.join('\n');
+}
+
+function printConsoleReport(results) {
+    console.log('╔══════════════════════════════════════════════════════════════════════════════╗');
+    console.log('║              DX SERIALIZER vs TOON TOKEN EFFICIENCY                          ║');
+    console.log('╚══════════════════════════════════════════════════════════════════════════════╝');
+    console.log('');
+
+    // Print summary for each tokenizer
+    console.log('┌─────────────────────────────┬────────────┬────────────┬────────────┬────────────┐');
+    console.log('│ Example                     │ Claude     │ OpenAI     │ Gemini     │ Other      │');
+    console.log('├─────────────────────────────┼────────────┼────────────┼────────────┼────────────┤');
+
+    for (const result of results) {
+        const name = result.name.substring(0, 27).padEnd(27);
+        const claude = `−${result.tokensByModel.claude.savings.toFixed(1)}%`.padStart(10);
+        const openai = `−${result.tokensByModel.openai.savings.toFixed(1)}%`.padStart(10);
+        const gemini = `−${result.tokensByModel.gemini.savings.toFixed(1)}%`.padStart(10);
+        const other = `−${result.tokensByModel.other.savings.toFixed(1)}%`.padStart(10);
+        console.log(`│ ${name} │${claude} │${openai} │${gemini} │${other} │`);
+    }
+
+    console.log('├─────────────────────────────┼────────────┼────────────┼────────────┼────────────┤');
+
+    // Calculate totals
+    const totals = {};
+    for (const tokenizerKey of Object.keys(TOKENIZERS)) {
+        const totalToon = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].toon, 0);
+        const totalDsr = results.reduce((sum, r) => sum + r.tokensByModel[tokenizerKey].dsr, 0);
+        totals[tokenizerKey] = ((totalToon - totalDsr) / totalToon) * 100;
+    }
+
+    const totalClaude = `−${totals.claude.toFixed(1)}%`.padStart(10);
+    const totalOpenai = `−${totals.openai.toFixed(1)}%`.padStart(10);
+    const totalGemini = `−${totals.gemini.toFixed(1)}%`.padStart(10);
+    const totalOther = `−${totals.other.toFixed(1)}%`.padStart(10);
+    console.log(`│ ${'TOTAL SAVINGS'.padEnd(27)} │${totalClaude} │${totalOpenai} │${totalGemini} │${totalOther} │`);
+    console.log('└─────────────────────────────┴────────────┴────────────┴────────────┴────────────┘');
+    console.log('');
 }
 
 function main() {
     console.log('Running DX Serializer Token Efficiency Benchmark...\n');
 
     const results = runBenchmark();
-    const report = generateReport(results);
 
-    console.log(report);
+    // Print console report
+    printConsoleReport(results);
 
-    // Save report to file
-    const reportPath = path.join(__dirname, 'benchmark_report.txt');
+    // Generate and save markdown report
+    const report = generateMarkdownReport(results);
+    const reportPath = path.join(__dirname, 'token-efficiency.md');
     fs.writeFileSync(reportPath, report);
+
     console.log(`Report saved to: ${reportPath}`);
 }
 
