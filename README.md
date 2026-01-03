@@ -1304,3 +1304,7 @@ The `essence/` folder now contains a full benchmark suite matching TOON's method
 - 87 questions generated for accuracy testing
 
 Good, now please update all of our readme to put the toon vs dx serializer llm version real data and don't hype thing up just tell the professional benchmarks against toon vs our dx serializer!!!
+
+Good, now please create a readme about dx serializer new llm version at root LLM.md file!!! With all new changes and all details a professional readme!!!
+
+Good, now please run the benchmarks against correctly!!!
