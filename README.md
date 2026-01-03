@@ -1148,3 +1148,48 @@ Now, first understand my words carefully!!!
 so, in the integrations check/submodules/biome folder - I previouly created check using biome codebase - But now I I want to create my own formatter and linter to beat biome - but as I created check using that codebase - I integrated other languages like c, cpp, php, rust, python other language formatter and linter in that codebase - Now please study the check / submodules / biome codebase for those other languages connection that I did - As I want to put those into my own formatter and linter in rust at crates rust folder so please study my own check codebase and please put my other lanuages code into my new crates check folder!!!
 
 And create a spec for this task!!!
+
+Please study the crates serializer folder and please do these in llm version of dx serializer
+1. use commas instead of space for separators
+sumon, The smartest man on earth, 20
+2. show Length Prefixes with ":" sign like this:
+friends:3=sumon saif arko
+3. Please remove any camel case or other text as we use commas so we safely fix the text issue for which we were using camelcase anyway!!!
+
+After doing this please update the root extension vscode dx extension to use our latest llm version correctly and in the root create a folder called "essence" and in that folder please create 4 toon files where we will test our dx serializer!!! As convert these four examples to toon version and then count their tokens in and then create dx serilaizer version of those files and count those tokens with using our 4 tokenizer of claude, openai, gemini and other won and benchmark me which is more token efficient!!!
+
+```markdown
+### Example 1: Mixed Structure
+```dx
+context[task="Our favorite hikes together" location=Boulder season=spring_2025]
+friends=ana luis sam
+hikes(id name distanceKm elevationGain companion wasSunny)[
+1 "Blue Lake Trail" 7.5 320 ana true
+2 "Ridge Overlook" 9.2 540 luis false
+3 "Wildflower Loop" 5.1 180 sam true]
+```
+
+### Example 2: Nested Objects
+```dx
+logs(timestamp level endpoint statusCode responseTime error(message retryable))[
+"2025-01-15T10:23:45Z" info /api/users 200 45
+"2025-01-15T10:24:12Z" error /api/orders 500 120 ("Database timeout" true)
+"2025-01-15T10:25:03Z" info /api/products 200 32
+"2025-01-15T10:26:47Z" warn /api/payment 429 5 ("Rate limit exceeded" true)]
+```
+
+### Example 3: Deep Nesting with Embedded Arrays
+```dx
+orders(orderId customer(name email) items(sku quantity price)[] total status)[
+(ORD-001 ("Alice Chen" alice@example.com) [(WIDGET-A 2 29.99)(GADGET-B 1 49.99)] 109.97 shipped)
+(ORD-002 ("Bob Smith" bob@example.com) [(THING-C 3 15)] 45 delivered)]
+```
+
+### Example 4: Simple Config
+```dx
+config[host=localhost port=8080 debug=true maxConnections=100]
+database[url=postgres://localhost:5432/mydb pool=10 timeout=30]
+```
+```
+
+Create a spec about it!!!
