@@ -1,0 +1,25 @@
+environment=staging
+version=2.6.20
+database[host=db.example.com,port=5432,name=myapp_db,pool=min=2
+max=37
+idleTimeout=30000,replicas=(host,port,priority)[
+replica-1.example.com,5432,1
+replica-2.example.com,5432,2
+replica-3.example.com,5432,3]]
+features[darkMode=enabled=false
+rollout=17
+variants(name,weight,config(theme,animations))[
+default,70,(dark,true)
+minimal,30,(dark,false)],analytics=enabled=false
+rollout=71
+variants(name,weight,config(tracking,sampling))[
+full,100,(all,1)]]
+authentication[providers=(name,clientId,scopes[],config(authUrl,tokenUrl))[
+oauth2,abc-123-def,[read,write,admin],(https://auth.example.com,https://token.example.com)
+saml,xyz-789-uvw,[read],(https://saml.example.com,MIIC...)],session=secret=super-secret-key-12345
+duration=86400
+refreshThreshold=3600]
+permissions[roles=admin[permissions=read write delete manage_users manage_roles,inherits=[]]
+editor[permissions=read write,inherits=viewer]
+viewer[permissions=read,inherits=[]],groups=engineering[members=alice@example.com bob@example.com charlie@example.com,roles=admin editor]
+support[members=dave@example.com eve@example.com,roles=viewer]]

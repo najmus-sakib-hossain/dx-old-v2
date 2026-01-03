@@ -1,0 +1,643 @@
+logs:
+  -   timestamp: 2025-01-18T23:40:40Z
+  level: warn
+  endpoint: /api/users
+  statusCode: 288
+  responseTime: 3540
+  userId: 8447
+  -   timestamp: 2025-01-10T19:11:34Z
+  level: error
+  endpoint: /api/orders
+  statusCode: 441
+  responseTime: 3940
+  userId: 8841
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-11T06:22:55Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 241
+  responseTime: 2149
+  userId: 8377
+  -   timestamp: 2025-01-05T07:22:30Z
+  level: info
+  endpoint: /api/payments
+  statusCode: 246
+  responseTime: 3770
+  userId: 3027
+  -   timestamp: 2025-01-23T07:32:50Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 211
+  responseTime: 2950
+  userId: 1829
+  -   timestamp: 2025-01-12T16:15:22Z
+  level: error
+  endpoint: /api/products
+  statusCode: 483
+  responseTime: 4722
+  userId: 4874
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-19T00:17:16Z
+  level: info
+  endpoint: /api/products
+  statusCode: 221
+  responseTime: 4019
+  userId: 5314
+  -   timestamp: 2025-01-18T16:01:33Z
+  level: warn
+  endpoint: /api/products
+  statusCode: 251
+  responseTime: 3322
+  userId: 3626
+  -   timestamp: 2025-01-06T12:54:36Z
+  level: warn
+  endpoint: /api/users
+  statusCode: 263
+  responseTime: 3248
+  userId: 4591
+  -   timestamp: 2025-01-20T06:47:59Z
+  level: error
+  endpoint: /api/products
+  statusCode: 438
+  responseTime: 2849
+  userId: 7057
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-03T22:05:14Z
+  level: error
+  endpoint: /api/products
+  statusCode: 560
+  responseTime: 1556
+  userId: 8747
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-01T07:42:49Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 299
+  responseTime: 2962
+  userId: 8738
+  -   timestamp: 2025-01-01T06:31:38Z
+  level: info
+  endpoint: /api/auth
+  statusCode: 267
+  responseTime: 2446
+  userId: 6901
+  -   timestamp: 2025-01-20T03:34:12Z
+  level: error
+  endpoint: /api/auth
+  statusCode: 488
+  responseTime: 1610
+  userId: 7165
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-10T02:32:58Z
+  level: info
+  endpoint: /api/auth
+  statusCode: 251
+  responseTime: 4133
+  userId: 8200
+  -   timestamp: 2025-01-14T11:08:53Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 200
+  responseTime: 3048
+  userId: 4510
+  -   timestamp: 2025-01-04T02:07:46Z
+  level: info
+  endpoint: /api/auth
+  statusCode: 270
+  responseTime: 1779
+  userId: 2967
+  -   timestamp: 2025-01-09T02:53:21Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 222
+  responseTime: 1255
+  userId: 6237
+  -   timestamp: 2025-01-08T17:18:49Z
+  level: error
+  endpoint: /api/orders
+  statusCode: 504
+  responseTime: 3640
+  userId: 5730
+  error:
+    message: Internal server error
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-04T18:01:07Z
+  level: info
+  endpoint: /api/products
+  statusCode: 246
+  responseTime: 1833
+  userId: 7286
+  -   timestamp: 2025-01-10T10:26:35Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 293
+  responseTime: 4657
+  userId: 6533
+  -   timestamp: 2025-01-08T01:24:23Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 297
+  responseTime: 170
+  userId: 4740
+  -   timestamp: 2025-01-26T07:57:43Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 556
+  responseTime: 2341
+  userId: 7023
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-17T15:33:05Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 549
+  responseTime: 135
+  userId: 6905
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-27T12:53:12Z
+  level: error
+  endpoint: /api/users
+  statusCode: 444
+  responseTime: 4545
+  userId: 8189
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-22T16:42:11Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 564
+  responseTime: 3828
+  userId: 3029
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-10T11:29:03Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 262
+  responseTime: 4529
+  userId: 2680
+  -   timestamp: 2025-01-08T18:29:38Z
+  level: info
+  endpoint: /api/products
+  statusCode: 211
+  responseTime: 4049
+  userId: 4934
+  -   timestamp: 2025-01-09T02:35:33Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 242
+  responseTime: 227
+  userId: 9921
+  -   timestamp: 2025-01-23T05:11:40Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 481
+  responseTime: 2369
+  userId: 9741
+  error:
+    message: Internal server error
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-15T12:42:43Z
+  level: error
+  endpoint: /api/orders
+  statusCode: 452
+  responseTime: 253
+  userId: 2451
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-01T02:58:48Z
+  level: info
+  endpoint: /api/products
+  statusCode: 297
+  responseTime: 3966
+  userId: 7491
+  -   timestamp: 2025-01-28T15:40:08Z
+  level: error
+  endpoint: /api/auth
+  statusCode: 471
+  responseTime: 3340
+  userId: 5463
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-19T02:09:59Z
+  level: info
+  endpoint: /api/products
+  statusCode: 244
+  responseTime: 282
+  userId: 9323
+  -   timestamp: 2025-01-28T18:46:22Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 272
+  responseTime: 295
+  userId: 1232
+  -   timestamp: 2025-01-12T20:39:15Z
+  level: error
+  endpoint: /api/users
+  statusCode: 417
+  responseTime: 2957
+  userId: 6116
+  error:
+    message: Internal server error
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-08T02:10:06Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 284
+  responseTime: 532
+  userId: 5355
+  -   timestamp: 2025-01-02T16:40:24Z
+  level: error
+  endpoint: /api/users
+  statusCode: 427
+  responseTime: 1004
+  userId: 7275
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-14T05:46:01Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 231
+  responseTime: 1918
+  userId: 4806
+  -   timestamp: 2025-01-02T21:04:31Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 560
+  responseTime: 953
+  userId: 1565
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-10T23:18:05Z
+  level: error
+  endpoint: /api/orders
+  statusCode: 529
+  responseTime: 2451
+  userId: 5063
+  error:
+    message: Resource not found
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-16T21:45:52Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 495
+  responseTime: 723
+  userId: 5888
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-14T09:49:57Z
+  level: error
+  endpoint: /api/products
+  statusCode: 477
+  responseTime: 2158
+  userId: 8396
+  error:
+    message: Resource not found
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-27T02:35:42Z
+  level: error
+  endpoint: /api/orders
+  statusCode: 493
+  responseTime: 679
+  userId: 8571
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-24T04:00:45Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 289
+  responseTime: 1079
+  userId: 9631
+  -   timestamp: 2025-01-13T04:23:43Z
+  level: warn
+  endpoint: /api/products
+  statusCode: 548
+  responseTime: 3337
+  userId: 7286
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-21T02:35:15Z
+  level: info
+  endpoint: /api/products
+  statusCode: 203
+  responseTime: 4798
+  userId: 5604
+  -   timestamp: 2025-01-23T10:44:34Z
+  level: error
+  endpoint: /api/users
+  statusCode: 588
+  responseTime: 797
+  userId: 1052
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-11T11:34:47Z
+  level: info
+  endpoint: /api/products
+  statusCode: 200
+  responseTime: 4204
+  userId: 1164
+  -   timestamp: 2025-01-11T08:04:08Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 595
+  responseTime: 2924
+  userId: 8969
+  error:
+    message: Resource not found
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-22T10:26:18Z
+  level: info
+  endpoint: /api/auth
+  statusCode: 291
+  responseTime: 1573
+  userId: 6404
+  -   timestamp: 2025-01-18T11:33:01Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 231
+  responseTime: 4232
+  userId: 3040
+  -   timestamp: 2025-01-16T19:50:37Z
+  level: info
+  endpoint: /api/payments
+  statusCode: 214
+  responseTime: 4061
+  userId: 1945
+  -   timestamp: 2025-01-04T13:24:53Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 221
+  responseTime: 4307
+  userId: 3557
+  -   timestamp: 2025-01-19T20:44:01Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 599
+  responseTime: 3821
+  userId: 3662
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-10T21:21:42Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 227
+  responseTime: 3150
+  userId: 6363
+  -   timestamp: 2025-01-12T06:15:56Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 232
+  responseTime: 600
+  userId: 7089
+  -   timestamp: 2025-01-14T17:00:18Z
+  level: error
+  endpoint: /api/products
+  statusCode: 598
+  responseTime: 4480
+  userId: 8350
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-28T23:55:00Z
+  level: warn
+  endpoint: /api/payments
+  statusCode: 212
+  responseTime: 3305
+  userId: 8063
+  -   timestamp: 2025-01-19T08:17:57Z
+  level: error
+  endpoint: /api/auth
+  statusCode: 541
+  responseTime: 3627
+  userId: 2836
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-18T09:25:53Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 546
+  responseTime: 2611
+  userId: 2472
+  error:
+    message: Rate limit exceeded
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-04T16:54:54Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 278
+  responseTime: 3748
+  userId: 1572
+  -   timestamp: 2025-01-17T14:25:05Z
+  level: info
+  endpoint: /api/products
+  statusCode: 243
+  responseTime: 1827
+  userId: 2889
+  -   timestamp: 2025-01-02T16:50:06Z
+  level: warn
+  endpoint: /api/auth
+  statusCode: 293
+  responseTime: 3831
+  userId: 8028
+  -   timestamp: 2025-01-10T09:21:25Z
+  level: info
+  endpoint: /api/payments
+  statusCode: 211
+  responseTime: 4618
+  userId: 3114
+  -   timestamp: 2025-01-21T13:46:32Z
+  level: error
+  endpoint: /api/payments
+  statusCode: 576
+  responseTime: 1865
+  userId: 3150
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-23T07:43:22Z
+  level: info
+  endpoint: /api/auth
+  statusCode: 227
+  responseTime: 3681
+  userId: 6345
+  -   timestamp: 2025-01-07T15:28:13Z
+  level: error
+  endpoint: /api/users
+  statusCode: 593
+  responseTime: 3591
+  userId: 8161
+  error:
+    message: Resource not found
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false
+  -   timestamp: 2025-01-25T17:31:53Z
+  level: error
+  endpoint: /api/auth
+  statusCode: 552
+  responseTime: 4459
+  userId: 1101
+  error:
+    message: Database connection timeout
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-16T05:06:47Z
+  level: warn
+  endpoint: /api/orders
+  statusCode: 569
+  responseTime: 559
+  userId: 5726
+  error:
+    message: Invalid authentication token
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: true
+  -   timestamp: 2025-01-01T05:28:15Z
+  level: warn
+  endpoint: /api/products
+  statusCode: 268
+  responseTime: 2726
+  userId: 2580
+  -   timestamp: 2025-01-17T14:29:18Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 229
+  responseTime: 2957
+  userId: 8952
+  -   timestamp: 2025-01-17T22:32:33Z
+  level: info
+  endpoint: /api/users
+  statusCode: 252
+  responseTime: 180
+  userId: 9247
+  -   timestamp: 2025-01-08T01:52:00Z
+  level: info
+  endpoint: /api/orders
+  statusCode: 267
+  responseTime: 310
+  userId: 6253
+  -   timestamp: 2025-01-05T16:53:06Z
+  level: error
+  endpoint: /api/products
+  statusCode: 518
+  responseTime: 139
+  userId: 6286
+  error:
+    message: Resource not found
+    stack: "Error: Something went wrong
+  at handler
+  at process"
+    retryable: false

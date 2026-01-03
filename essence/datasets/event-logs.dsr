@@ -1,0 +1,76 @@
+logs(timestamp,level,endpoint,statusCode,responseTime,userId,error(message,stack,retryable))[
+2025-01-18T23:40:40Z,warn,/api/users,288,3540,8447,
+2025-01-10T19:11:34Z,error,/api/orders,441,3940,8841,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-11T06:22:55Z,warn,/api/payments,241,2149,8377,
+2025-01-05T07:22:30Z,info,/api/payments,246,3770,3027,
+2025-01-23T07:32:50Z,warn,/api/auth,211,2950,1829,
+2025-01-12T16:15:22Z,error,/api/products,483,4722,4874,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-19T00:17:16Z,info,/api/products,221,4019,5314,
+2025-01-18T16:01:33Z,warn,/api/products,251,3322,3626,
+2025-01-06T12:54:36Z,warn,/api/users,263,3248,4591,
+2025-01-20T06:47:59Z,error,/api/products,438,2849,7057,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-03T22:05:14Z,error,/api/products,560,1556,8747,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-01T07:42:49Z,warn,/api/auth,299,2962,8738,
+2025-01-01T06:31:38Z,info,/api/auth,267,2446,6901,
+2025-01-20T03:34:12Z,error,/api/auth,488,1610,7165,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-10T02:32:58Z,info,/api/auth,251,4133,8200,
+2025-01-14T11:08:53Z,info,/api/orders,200,3048,4510,
+2025-01-04T02:07:46Z,info,/api/auth,270,1779,2967,
+2025-01-09T02:53:21Z,warn,/api/payments,222,1255,6237,
+2025-01-08T17:18:49Z,error,/api/orders,504,3640,5730,(Internal server error,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-04T18:01:07Z,info,/api/products,246,1833,7286,
+2025-01-10T10:26:35Z,warn,/api/orders,293,4657,6533,
+2025-01-08T01:24:23Z,warn,/api/payments,297,170,4740,
+2025-01-26T07:57:43Z,warn,/api/payments,556,2341,7023,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-17T15:33:05Z,error,/api/payments,549,135,6905,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-27T12:53:12Z,error,/api/users,444,4545,8189,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-22T16:42:11Z,error,/api/payments,564,3828,3029,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-10T11:29:03Z,info,/api/orders,262,4529,2680,
+2025-01-08T18:29:38Z,info,/api/products,211,4049,4934,
+2025-01-09T02:35:33Z,warn,/api/auth,242,227,9921,
+2025-01-23T05:11:40Z,error,/api/payments,481,2369,9741,(Internal server error,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-15T12:42:43Z,error,/api/orders,452,253,2451,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-01T02:58:48Z,info,/api/products,297,3966,7491,
+2025-01-28T15:40:08Z,error,/api/auth,471,3340,5463,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-19T02:09:59Z,info,/api/products,244,282,9323,
+2025-01-28T18:46:22Z,warn,/api/orders,272,295,1232,
+2025-01-12T20:39:15Z,error,/api/users,417,2957,6116,(Internal server error,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-08T02:10:06Z,info,/api/orders,284,532,5355,
+2025-01-02T16:40:24Z,error,/api/users,427,1004,7275,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-14T05:46:01Z,info,/api/orders,231,1918,4806,
+2025-01-02T21:04:31Z,warn,/api/payments,560,953,1565,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-10T23:18:05Z,error,/api/orders,529,2451,5063,(Resource not found,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-16T21:45:52Z,warn,/api/orders,495,723,5888,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-14T09:49:57Z,error,/api/products,477,2158,8396,(Resource not found,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-27T02:35:42Z,error,/api/orders,493,679,8571,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-24T04:00:45Z,info,/api/orders,289,1079,9631,
+2025-01-13T04:23:43Z,warn,/api/products,548,3337,7286,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-21T02:35:15Z,info,/api/products,203,4798,5604,
+2025-01-23T10:44:34Z,error,/api/users,588,797,1052,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-11T11:34:47Z,info,/api/products,200,4204,1164,
+2025-01-11T08:04:08Z,warn,/api/orders,595,2924,8969,(Resource not found,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-22T10:26:18Z,info,/api/auth,291,1573,6404,
+2025-01-18T11:33:01Z,info,/api/orders,231,4232,3040,
+2025-01-16T19:50:37Z,info,/api/payments,214,4061,1945,
+2025-01-04T13:24:53Z,warn,/api/auth,221,4307,3557,
+2025-01-19T20:44:01Z,error,/api/payments,599,3821,3662,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-10T21:21:42Z,info,/api/orders,227,3150,6363,
+2025-01-12T06:15:56Z,warn,/api/auth,232,600,7089,
+2025-01-14T17:00:18Z,error,/api/products,598,4480,8350,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-28T23:55:00Z,warn,/api/payments,212,3305,8063,
+2025-01-19T08:17:57Z,error,/api/auth,541,3627,2836,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-18T09:25:53Z,error,/api/payments,546,2611,2472,(Rate limit exceeded,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-04T16:54:54Z,warn,/api/orders,278,3748,1572,
+2025-01-17T14:25:05Z,info,/api/products,243,1827,2889,
+2025-01-02T16:50:06Z,warn,/api/auth,293,3831,8028,
+2025-01-10T09:21:25Z,info,/api/payments,211,4618,3114,
+2025-01-21T13:46:32Z,error,/api/payments,576,1865,3150,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-23T07:43:22Z,info,/api/auth,227,3681,6345,
+2025-01-07T15:28:13Z,error,/api/users,593,3591,8161,(Resource not found,"Error: Something went wrong\n  at handler\n  at process",false)
+2025-01-25T17:31:53Z,error,/api/auth,552,4459,1101,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-16T05:06:47Z,warn,/api/orders,569,559,5726,(Invalid authentication token,"Error: Something went wrong\n  at handler\n  at process",true)
+2025-01-01T05:28:15Z,warn,/api/products,268,2726,2580,
+2025-01-17T14:29:18Z,info,/api/orders,229,2957,8952,
+2025-01-17T22:32:33Z,info,/api/users,252,180,9247,
+2025-01-08T01:52:00Z,info,/api/orders,267,310,6253,
+2025-01-05T16:53:06Z,error,/api/products,518,139,6286,(Resource not found,"Error: Something went wrong\n  at handler\n  at process",false)]

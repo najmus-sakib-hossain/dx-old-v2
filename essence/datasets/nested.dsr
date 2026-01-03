@@ -1,0 +1,51 @@
+orders(orderId,customer(id,name,email,phone),items(sku,name,quantity,price)[],subtotal,tax,total,status,orderDate)[
+ORD-0001,(1,Susan Miller,susan.miller@example.com,+1-835-272-6218),[(SKU-996292,Wireless Mouse,4,137.88)(SKU-255428,USB Cable,5,144.37)(SKU-844781,Laptop Stand,4,74.16)],1570.01,125.6,1695.61,pending,2025-03-06
+ORD-0002,(2,Jessica Moore,jessica.moore@example.com,+1-326-386-4392),[(SKU-200204,Wireless Mouse,3,148.94)(SKU-429412,USB Cable,2,79.96)(SKU-926851,Laptop Stand,5,89.65)(SKU-485789,Keyboard,5,42.81)],1269.04,101.52,1370.56,processing,2025-07-28
+ORD-0003,(3,Elizabeth Thomas,elizabeth.thomas@example.com,+1-446-582-8619),[(SKU-492415,Wireless Mouse,5,165.59)],827.95,66.24,894.19,shipped,2025-09-04
+ORD-0004,(4,Barbara Johnson,barbara.johnson@example.com,+1-401-219-7001),[(SKU-459631,Wireless Mouse,4,58.28)(SKU-444043,USB Cable,3,89.45)(SKU-949690,Laptop Stand,3,14.32)],544.43,43.55,587.98,delivered,2025-01-09
+ORD-0005,(5,Jennifer Rodriguez,jennifer.rodriguez@example.com,+1-878-651-7294),[(SKU-822975,Wireless Mouse,3,112.26)],336.78,26.94,363.72,cancelled,2025-01-16
+ORD-0006,(6,William Hernandez,william.hernandez@example.com,+1-719-459-8242),[(SKU-362659,Wireless Mouse,3,191.29)(SKU-281385,USB Cable,3,182.18)(SKU-648599,Laptop Stand,1,131.56)],1251.97,100.16,1352.13,pending,2025-09-08
+ORD-0007,(7,Jessica Martin,jessica.martin@example.com,+1-268-940-1787),[(SKU-271267,Wireless Mouse,3,137.86)(SKU-876142,USB Cable,3,141.67)],838.59,67.09,905.68,processing,2025-03-13
+ORD-0008,(8,Thomas Miller,thomas.miller@example.com,+1-445-105-3287),[(SKU-311251,Wireless Mouse,5,87.69)(SKU-487199,USB Cable,1,71.27)(SKU-737543,Laptop Stand,5,160.9)(SKU-997574,Keyboard,3,173.36)],1834.3,146.74,1981.04,shipped,2025-07-19
+ORD-0009,(9,Susan Wilson,susan.wilson@example.com,+1-741-498-3886),[(SKU-690157,Wireless Mouse,5,139.61)(SKU-217347,USB Cable,3,50.46)],849.43,67.95,917.38,delivered,2025-09-10
+ORD-0010,(10,Linda Jones,linda.jones@example.com,+1-840-387-5299),[(SKU-206866,Wireless Mouse,3,194.21)(SKU-730535,USB Cable,3,166.95)],1083.48,86.68,1170.16,cancelled,2025-06-04
+ORD-0011,(11,Sarah Miller,sarah.miller@example.com,+1-304-209-2111),[(SKU-647852,Wireless Mouse,2,28.39)],56.78,4.54,61.32,pending,2025-10-20
+ORD-0012,(12,Joseph Davis,joseph.davis@example.com,+1-276-897-4202),[(SKU-523914,Wireless Mouse,5,69.56)],347.8,27.82,375.62,processing,2025-12-07
+ORD-0013,(13,Robert Lopez,robert.lopez@example.com,+1-815-127-2167),[(SKU-328184,Wireless Mouse,4,67.95)(SKU-837068,USB Cable,2,109.62)(SKU-754708,Laptop Stand,3,142.05)(SKU-715181,Keyboard,2,35.89)],988.97,79.12,1068.09,shipped,2025-06-13
+ORD-0014,(14,Linda Wilson,linda.wilson@example.com,+1-521-896-3430),[(SKU-619296,Wireless Mouse,2,92.42)(SKU-490215,USB Cable,3,69.44)(SKU-939681,Laptop Stand,5,126.81)],1027.21,82.18,1109.39,delivered,2025-01-12
+ORD-0015,(15,Linda Jackson,linda.jackson@example.com,+1-916-376-8049),[(SKU-128915,Wireless Mouse,3,81.83)(SKU-254377,USB Cable,5,66.01)(SKU-958820,Laptop Stand,4,198.26)(SKU-805381,Keyboard,3,137.16)],1780.06,142.4,1922.46,cancelled,2025-08-18
+ORD-0016,(16,Barbara Johnson,barbara.johnson@example.com,+1-926-818-3424),[(SKU-770670,Wireless Mouse,1,134.67)(SKU-359310,USB Cable,5,148.59)(SKU-956098,Laptop Stand,3,178.56)(SKU-281722,Keyboard,1,52.64)],1465.94,117.28,1583.22,pending,2025-04-25
+ORD-0017,(17,Jessica Wilson,jessica.wilson@example.com,+1-582-545-1563),[(SKU-278957,Wireless Mouse,5,166.4)(SKU-788575,USB Cable,2,39.28)(SKU-176610,Laptop Stand,2,75.52)],1061.6,84.93,1146.53,processing,2025-04-18
+ORD-0018,(18,Charles Brown,charles.brown@example.com,+1-709-613-2036),[(SKU-327000,Wireless Mouse,4,104.73)],418.92,33.51,452.43,shipped,2025-10-13
+ORD-0019,(19,Richard Gonzalez,richard.gonzalez@example.com,+1-993-816-8195),[(SKU-205591,Wireless Mouse,3,114.93)(SKU-798056,USB Cable,3,18.28)],399.63,31.97,431.6,delivered,2025-03-06
+ORD-0020,(20,Susan Jackson,susan.jackson@example.com,+1-603-731-7458),[(SKU-525441,Wireless Mouse,5,138.11)(SKU-529149,USB Cable,4,110.46)],1132.39,90.59,1222.98,cancelled,2025-04-08
+ORD-0021,(1,James Brown,james.brown@example.com,+1-718-702-2202),[(SKU-545113,Wireless Mouse,2,10.81)(SKU-191929,USB Cable,5,162.69)(SKU-627796,Laptop Stand,5,160.61)(SKU-749149,Keyboard,5,196.72)],2621.72,209.74,2831.46,pending,2025-10-10
+ORD-0022,(2,Susan Martinez,susan.martinez@example.com,+1-985-809-7991),[(SKU-517814,Wireless Mouse,1,137.55)(SKU-207510,USB Cable,1,198.64)(SKU-463166,Laptop Stand,3,20.38)(SKU-932346,Keyboard,3,129.65)],786.28,62.9,849.18,processing,2025-05-07
+ORD-0023,(3,Joseph Johnson,joseph.johnson@example.com,+1-721-336-2364),[(SKU-859128,Wireless Mouse,3,173.66)],520.98,41.68,562.66,shipped,2025-02-17
+ORD-0024,(4,Barbara Wilson,barbara.wilson@example.com,+1-345-195-3551),[(SKU-349544,Wireless Mouse,2,27.45)],54.9,4.39,59.29,delivered,2025-11-03
+ORD-0025,(5,Elizabeth Jackson,elizabeth.jackson@example.com,+1-210-222-2792),[(SKU-734205,Wireless Mouse,4,88.17)],352.68,28.21,380.89,cancelled,2025-09-23
+ORD-0026,(6,Susan Jones,susan.jones@example.com,+1-538-484-1695),[(SKU-307678,Wireless Mouse,4,13.17)(SKU-342679,USB Cable,2,82.66)],218,17.44,235.44,pending,2025-01-26
+ORD-0027,(7,Mary Hernandez,mary.hernandez@example.com,+1-591-506-5262),[(SKU-824331,Wireless Mouse,1,21.93)(SKU-303297,USB Cable,5,158.77)(SKU-418086,Laptop Stand,5,67.09)(SKU-182228,Keyboard,2,133.13)],1417.49,113.4,1530.89,processing,2025-08-15
+ORD-0028,(8,James Lopez,james.lopez@example.com,+1-970-538-4497),[(SKU-781199,Wireless Mouse,5,78.84)(SKU-531164,USB Cable,1,113.2)(SKU-384335,Laptop Stand,3,163.06)(SKU-535767,Keyboard,3,166)],1494.58,119.57,1614.15,shipped,2025-06-24
+ORD-0029,(9,Barbara Jackson,barbara.jackson@example.com,+1-334-106-7777),[(SKU-965938,Wireless Mouse,1,123.11)(SKU-741178,USB Cable,2,98.86)(SKU-220694,Laptop Stand,5,62.25)(SKU-161297,Keyboard,1,167.58)],799.66,63.97,863.63,delivered,2025-04-26
+ORD-0030,(10,Robert Martin,robert.martin@example.com,+1-792-699-7286),[(SKU-300315,Wireless Mouse,3,49.14)(SKU-454707,USB Cable,4,100.46)],549.26,43.94,593.2,cancelled,2025-12-22
+ORD-0031,(11,Michael Anderson,michael.anderson@example.com,+1-225-963-5604),[(SKU-639756,Wireless Mouse,2,94.17)],188.34,15.07,203.41,pending,2025-10-23
+ORD-0032,(12,Elizabeth Anderson,elizabeth.anderson@example.com,+1-657-810-5804),[(SKU-136617,Wireless Mouse,5,39.97)(SKU-105251,USB Cable,2,83.07)(SKU-198225,Laptop Stand,2,99.08)],564.15,45.13,609.28,processing,2025-01-24
+ORD-0033,(13,James Lopez,james.lopez@example.com,+1-309-394-9789),[(SKU-423123,Wireless Mouse,2,23.35)],46.7,3.74,50.44,shipped,2025-08-25
+ORD-0034,(14,William Moore,william.moore@example.com,+1-445-814-9190),[(SKU-801379,Wireless Mouse,3,93.55)],280.65,22.45,303.1,delivered,2025-04-17
+ORD-0035,(15,Patricia Gonzalez,patricia.gonzalez@example.com,+1-345-610-8226),[(SKU-598109,Wireless Mouse,1,70.82)(SKU-381545,USB Cable,5,53.08)],336.22,26.9,363.12,cancelled,2025-11-18
+ORD-0036,(16,Thomas Williams,thomas.williams@example.com,+1-732-868-7683),[(SKU-194537,Wireless Mouse,4,159.99)(SKU-219664,USB Cable,3,88.97)(SKU-900025,Laptop Stand,4,51.49)(SKU-875010,Keyboard,2,181.54)],1475.91,118.07,1593.98,pending,2025-01-25
+ORD-0037,(17,Karen Thomas,karen.thomas@example.com,+1-766-303-3515),[(SKU-249888,Wireless Mouse,1,47.31)(SKU-414314,USB Cable,5,77.28)],433.71,34.7,468.41,processing,2025-08-17
+ORD-0038,(18,William Rodriguez,william.rodriguez@example.com,+1-741-845-5497),[(SKU-344267,Wireless Mouse,2,187.88)(SKU-751012,USB Cable,2,32.48)],440.72,35.26,475.98,shipped,2025-09-01
+ORD-0039,(19,Michael Martinez,michael.martinez@example.com,+1-728-806-8950),[(SKU-906058,Wireless Mouse,5,42.84)(SKU-701792,USB Cable,3,101.39)(SKU-990099,Laptop Stand,5,185.7)(SKU-110798,Keyboard,5,33.47)],1614.22,129.14,1743.36,delivered,2025-08-10
+ORD-0040,(20,Jennifer Martin,jennifer.martin@example.com,+1-914-908-7611),[(SKU-736121,Wireless Mouse,4,48.75)(SKU-410563,USB Cable,4,191.44)(SKU-663765,Laptop Stand,2,91.4)],1143.56,91.48,1235.04,cancelled,2025-07-05
+ORD-0041,(1,Karen Gonzalez,karen.gonzalez@example.com,+1-824-774-1572),[(SKU-545580,Wireless Mouse,1,138.17)(SKU-919615,USB Cable,5,58.41)],430.22,34.42,464.64,pending,2025-04-17
+ORD-0042,(2,Richard Rodriguez,richard.rodriguez@example.com,+1-367-577-9321),[(SKU-572458,Wireless Mouse,3,79.19)],237.57,19.01,256.58,processing,2025-01-20
+ORD-0043,(3,Thomas Williams,thomas.williams@example.com,+1-291-930-3114),[(SKU-943195,Wireless Mouse,4,158.37)(SKU-388863,USB Cable,2,83.74)(SKU-422286,Laptop Stand,3,169.62)],1309.82,104.79,1414.61,shipped,2025-11-21
+ORD-0044,(4,David Thomas,david.thomas@example.com,+1-777-430-6938),[(SKU-969911,Wireless Mouse,5,80.63)(SKU-315008,USB Cable,1,24.79)(SKU-221495,Laptop Stand,4,66.07)],692.22,55.38,747.6,delivered,2025-04-21
+ORD-0045,(5,Barbara Jackson,barbara.jackson@example.com,+1-221-972-7457),[(SKU-674008,Wireless Mouse,3,52.52)],157.56,12.6,170.16,cancelled,2025-10-12
+ORD-0046,(6,Charles Taylor,charles.taylor@example.com,+1-383-200-8182),[(SKU-756189,Wireless Mouse,3,178.98)(SKU-714919,USB Cable,4,179.37)(SKU-110191,Laptop Stand,1,100.09)(SKU-543036,Keyboard,1,113.73)],1468.24,117.46,1585.7,pending,2025-04-24
+ORD-0047,(7,John Hernandez,john.hernandez@example.com,+1-405-550-7143),[(SKU-247294,Wireless Mouse,2,145.4)(SKU-123327,USB Cable,2,101.68)],494.16,39.53,533.69,processing,2025-07-05
+ORD-0048,(8,Jennifer Lopez,jennifer.lopez@example.com,+1-628-608-1928),[(SKU-537877,Wireless Mouse,2,61.85)(SKU-365621,USB Cable,3,177.88)(SKU-249039,Laptop Stand,3,187.94)],1221.16,97.69,1318.85,shipped,2025-07-01
+ORD-0049,(9,Charles Johnson,charles.johnson@example.com,+1-667-800-2540),[(SKU-152625,Wireless Mouse,5,12.32)(SKU-388546,USB Cable,4,21.41)],147.24,11.78,159.02,delivered,2025-09-26
+ORD-0050,(10,John Martinez,john.martinez@example.com,+1-343-610-7504),[(SKU-123281,Wireless Mouse,3,106.49)(SKU-857232,USB Cable,4,35.69)(SKU-143918,Laptop Stand,2,169.99)],802.21,64.18,866.39,cancelled,2025-09-19]

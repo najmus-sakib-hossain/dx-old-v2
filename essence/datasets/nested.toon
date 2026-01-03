@@ -1,0 +1,725 @@
+orders:
+  -   orderId: ORD-0001
+  customer:
+    id: 1
+    name: Susan Miller
+    email: susan.miller@example.com
+    phone: +1-835-272-6218
+  items[3]{sku,name,quantity,price}:
+    SKU-996292,Wireless Mouse,4,137.88
+    SKU-255428,USB Cable,5,144.37
+    SKU-844781,Laptop Stand,4,74.16
+  subtotal: 1570.01
+  tax: 125.6
+  total: 1695.61
+  status: pending
+  orderDate: 2025-03-06
+  -   orderId: ORD-0002
+  customer:
+    id: 2
+    name: Jessica Moore
+    email: jessica.moore@example.com
+    phone: +1-326-386-4392
+  items[4]{sku,name,quantity,price}:
+    SKU-200204,Wireless Mouse,3,148.94
+    SKU-429412,USB Cable,2,79.96
+    SKU-926851,Laptop Stand,5,89.65
+    SKU-485789,Keyboard,5,42.81
+  subtotal: 1269.04
+  tax: 101.52
+  total: 1370.56
+  status: processing
+  orderDate: 2025-07-28
+  -   orderId: ORD-0003
+  customer:
+    id: 3
+    name: Elizabeth Thomas
+    email: elizabeth.thomas@example.com
+    phone: +1-446-582-8619
+  items[1]{sku,name,quantity,price}:
+    SKU-492415,Wireless Mouse,5,165.59
+  subtotal: 827.95
+  tax: 66.24
+  total: 894.19
+  status: shipped
+  orderDate: 2025-09-04
+  -   orderId: ORD-0004
+  customer:
+    id: 4
+    name: Barbara Johnson
+    email: barbara.johnson@example.com
+    phone: +1-401-219-7001
+  items[3]{sku,name,quantity,price}:
+    SKU-459631,Wireless Mouse,4,58.28
+    SKU-444043,USB Cable,3,89.45
+    SKU-949690,Laptop Stand,3,14.32
+  subtotal: 544.43
+  tax: 43.55
+  total: 587.98
+  status: delivered
+  orderDate: 2025-01-09
+  -   orderId: ORD-0005
+  customer:
+    id: 5
+    name: Jennifer Rodriguez
+    email: jennifer.rodriguez@example.com
+    phone: +1-878-651-7294
+  items[1]{sku,name,quantity,price}:
+    SKU-822975,Wireless Mouse,3,112.26
+  subtotal: 336.78
+  tax: 26.94
+  total: 363.72
+  status: cancelled
+  orderDate: 2025-01-16
+  -   orderId: ORD-0006
+  customer:
+    id: 6
+    name: William Hernandez
+    email: william.hernandez@example.com
+    phone: +1-719-459-8242
+  items[3]{sku,name,quantity,price}:
+    SKU-362659,Wireless Mouse,3,191.29
+    SKU-281385,USB Cable,3,182.18
+    SKU-648599,Laptop Stand,1,131.56
+  subtotal: 1251.97
+  tax: 100.16
+  total: 1352.13
+  status: pending
+  orderDate: 2025-09-08
+  -   orderId: ORD-0007
+  customer:
+    id: 7
+    name: Jessica Martin
+    email: jessica.martin@example.com
+    phone: +1-268-940-1787
+  items[2]{sku,name,quantity,price}:
+    SKU-271267,Wireless Mouse,3,137.86
+    SKU-876142,USB Cable,3,141.67
+  subtotal: 838.59
+  tax: 67.09
+  total: 905.68
+  status: processing
+  orderDate: 2025-03-13
+  -   orderId: ORD-0008
+  customer:
+    id: 8
+    name: Thomas Miller
+    email: thomas.miller@example.com
+    phone: +1-445-105-3287
+  items[4]{sku,name,quantity,price}:
+    SKU-311251,Wireless Mouse,5,87.69
+    SKU-487199,USB Cable,1,71.27
+    SKU-737543,Laptop Stand,5,160.9
+    SKU-997574,Keyboard,3,173.36
+  subtotal: 1834.3
+  tax: 146.74
+  total: 1981.04
+  status: shipped
+  orderDate: 2025-07-19
+  -   orderId: ORD-0009
+  customer:
+    id: 9
+    name: Susan Wilson
+    email: susan.wilson@example.com
+    phone: +1-741-498-3886
+  items[2]{sku,name,quantity,price}:
+    SKU-690157,Wireless Mouse,5,139.61
+    SKU-217347,USB Cable,3,50.46
+  subtotal: 849.43
+  tax: 67.95
+  total: 917.38
+  status: delivered
+  orderDate: 2025-09-10
+  -   orderId: ORD-0010
+  customer:
+    id: 10
+    name: Linda Jones
+    email: linda.jones@example.com
+    phone: +1-840-387-5299
+  items[2]{sku,name,quantity,price}:
+    SKU-206866,Wireless Mouse,3,194.21
+    SKU-730535,USB Cable,3,166.95
+  subtotal: 1083.48
+  tax: 86.68
+  total: 1170.16
+  status: cancelled
+  orderDate: 2025-06-04
+  -   orderId: ORD-0011
+  customer:
+    id: 11
+    name: Sarah Miller
+    email: sarah.miller@example.com
+    phone: +1-304-209-2111
+  items[1]{sku,name,quantity,price}:
+    SKU-647852,Wireless Mouse,2,28.39
+  subtotal: 56.78
+  tax: 4.54
+  total: 61.32
+  status: pending
+  orderDate: 2025-10-20
+  -   orderId: ORD-0012
+  customer:
+    id: 12
+    name: Joseph Davis
+    email: joseph.davis@example.com
+    phone: +1-276-897-4202
+  items[1]{sku,name,quantity,price}:
+    SKU-523914,Wireless Mouse,5,69.56
+  subtotal: 347.8
+  tax: 27.82
+  total: 375.62
+  status: processing
+  orderDate: 2025-12-07
+  -   orderId: ORD-0013
+  customer:
+    id: 13
+    name: Robert Lopez
+    email: robert.lopez@example.com
+    phone: +1-815-127-2167
+  items[4]{sku,name,quantity,price}:
+    SKU-328184,Wireless Mouse,4,67.95
+    SKU-837068,USB Cable,2,109.62
+    SKU-754708,Laptop Stand,3,142.05
+    SKU-715181,Keyboard,2,35.89
+  subtotal: 988.97
+  tax: 79.12
+  total: 1068.09
+  status: shipped
+  orderDate: 2025-06-13
+  -   orderId: ORD-0014
+  customer:
+    id: 14
+    name: Linda Wilson
+    email: linda.wilson@example.com
+    phone: +1-521-896-3430
+  items[3]{sku,name,quantity,price}:
+    SKU-619296,Wireless Mouse,2,92.42
+    SKU-490215,USB Cable,3,69.44
+    SKU-939681,Laptop Stand,5,126.81
+  subtotal: 1027.21
+  tax: 82.18
+  total: 1109.39
+  status: delivered
+  orderDate: 2025-01-12
+  -   orderId: ORD-0015
+  customer:
+    id: 15
+    name: Linda Jackson
+    email: linda.jackson@example.com
+    phone: +1-916-376-8049
+  items[4]{sku,name,quantity,price}:
+    SKU-128915,Wireless Mouse,3,81.83
+    SKU-254377,USB Cable,5,66.01
+    SKU-958820,Laptop Stand,4,198.26
+    SKU-805381,Keyboard,3,137.16
+  subtotal: 1780.06
+  tax: 142.4
+  total: 1922.46
+  status: cancelled
+  orderDate: 2025-08-18
+  -   orderId: ORD-0016
+  customer:
+    id: 16
+    name: Barbara Johnson
+    email: barbara.johnson@example.com
+    phone: +1-926-818-3424
+  items[4]{sku,name,quantity,price}:
+    SKU-770670,Wireless Mouse,1,134.67
+    SKU-359310,USB Cable,5,148.59
+    SKU-956098,Laptop Stand,3,178.56
+    SKU-281722,Keyboard,1,52.64
+  subtotal: 1465.94
+  tax: 117.28
+  total: 1583.22
+  status: pending
+  orderDate: 2025-04-25
+  -   orderId: ORD-0017
+  customer:
+    id: 17
+    name: Jessica Wilson
+    email: jessica.wilson@example.com
+    phone: +1-582-545-1563
+  items[3]{sku,name,quantity,price}:
+    SKU-278957,Wireless Mouse,5,166.4
+    SKU-788575,USB Cable,2,39.28
+    SKU-176610,Laptop Stand,2,75.52
+  subtotal: 1061.6
+  tax: 84.93
+  total: 1146.53
+  status: processing
+  orderDate: 2025-04-18
+  -   orderId: ORD-0018
+  customer:
+    id: 18
+    name: Charles Brown
+    email: charles.brown@example.com
+    phone: +1-709-613-2036
+  items[1]{sku,name,quantity,price}:
+    SKU-327000,Wireless Mouse,4,104.73
+  subtotal: 418.92
+  tax: 33.51
+  total: 452.43
+  status: shipped
+  orderDate: 2025-10-13
+  -   orderId: ORD-0019
+  customer:
+    id: 19
+    name: Richard Gonzalez
+    email: richard.gonzalez@example.com
+    phone: +1-993-816-8195
+  items[2]{sku,name,quantity,price}:
+    SKU-205591,Wireless Mouse,3,114.93
+    SKU-798056,USB Cable,3,18.28
+  subtotal: 399.63
+  tax: 31.97
+  total: 431.6
+  status: delivered
+  orderDate: 2025-03-06
+  -   orderId: ORD-0020
+  customer:
+    id: 20
+    name: Susan Jackson
+    email: susan.jackson@example.com
+    phone: +1-603-731-7458
+  items[2]{sku,name,quantity,price}:
+    SKU-525441,Wireless Mouse,5,138.11
+    SKU-529149,USB Cable,4,110.46
+  subtotal: 1132.39
+  tax: 90.59
+  total: 1222.98
+  status: cancelled
+  orderDate: 2025-04-08
+  -   orderId: ORD-0021
+  customer:
+    id: 1
+    name: James Brown
+    email: james.brown@example.com
+    phone: +1-718-702-2202
+  items[4]{sku,name,quantity,price}:
+    SKU-545113,Wireless Mouse,2,10.81
+    SKU-191929,USB Cable,5,162.69
+    SKU-627796,Laptop Stand,5,160.61
+    SKU-749149,Keyboard,5,196.72
+  subtotal: 2621.72
+  tax: 209.74
+  total: 2831.46
+  status: pending
+  orderDate: 2025-10-10
+  -   orderId: ORD-0022
+  customer:
+    id: 2
+    name: Susan Martinez
+    email: susan.martinez@example.com
+    phone: +1-985-809-7991
+  items[4]{sku,name,quantity,price}:
+    SKU-517814,Wireless Mouse,1,137.55
+    SKU-207510,USB Cable,1,198.64
+    SKU-463166,Laptop Stand,3,20.38
+    SKU-932346,Keyboard,3,129.65
+  subtotal: 786.28
+  tax: 62.9
+  total: 849.18
+  status: processing
+  orderDate: 2025-05-07
+  -   orderId: ORD-0023
+  customer:
+    id: 3
+    name: Joseph Johnson
+    email: joseph.johnson@example.com
+    phone: +1-721-336-2364
+  items[1]{sku,name,quantity,price}:
+    SKU-859128,Wireless Mouse,3,173.66
+  subtotal: 520.98
+  tax: 41.68
+  total: 562.66
+  status: shipped
+  orderDate: 2025-02-17
+  -   orderId: ORD-0024
+  customer:
+    id: 4
+    name: Barbara Wilson
+    email: barbara.wilson@example.com
+    phone: +1-345-195-3551
+  items[1]{sku,name,quantity,price}:
+    SKU-349544,Wireless Mouse,2,27.45
+  subtotal: 54.9
+  tax: 4.39
+  total: 59.29
+  status: delivered
+  orderDate: 2025-11-03
+  -   orderId: ORD-0025
+  customer:
+    id: 5
+    name: Elizabeth Jackson
+    email: elizabeth.jackson@example.com
+    phone: +1-210-222-2792
+  items[1]{sku,name,quantity,price}:
+    SKU-734205,Wireless Mouse,4,88.17
+  subtotal: 352.68
+  tax: 28.21
+  total: 380.89
+  status: cancelled
+  orderDate: 2025-09-23
+  -   orderId: ORD-0026
+  customer:
+    id: 6
+    name: Susan Jones
+    email: susan.jones@example.com
+    phone: +1-538-484-1695
+  items[2]{sku,name,quantity,price}:
+    SKU-307678,Wireless Mouse,4,13.17
+    SKU-342679,USB Cable,2,82.66
+  subtotal: 218
+  tax: 17.44
+  total: 235.44
+  status: pending
+  orderDate: 2025-01-26
+  -   orderId: ORD-0027
+  customer:
+    id: 7
+    name: Mary Hernandez
+    email: mary.hernandez@example.com
+    phone: +1-591-506-5262
+  items[4]{sku,name,quantity,price}:
+    SKU-824331,Wireless Mouse,1,21.93
+    SKU-303297,USB Cable,5,158.77
+    SKU-418086,Laptop Stand,5,67.09
+    SKU-182228,Keyboard,2,133.13
+  subtotal: 1417.49
+  tax: 113.4
+  total: 1530.89
+  status: processing
+  orderDate: 2025-08-15
+  -   orderId: ORD-0028
+  customer:
+    id: 8
+    name: James Lopez
+    email: james.lopez@example.com
+    phone: +1-970-538-4497
+  items[4]{sku,name,quantity,price}:
+    SKU-781199,Wireless Mouse,5,78.84
+    SKU-531164,USB Cable,1,113.2
+    SKU-384335,Laptop Stand,3,163.06
+    SKU-535767,Keyboard,3,166
+  subtotal: 1494.58
+  tax: 119.57
+  total: 1614.15
+  status: shipped
+  orderDate: 2025-06-24
+  -   orderId: ORD-0029
+  customer:
+    id: 9
+    name: Barbara Jackson
+    email: barbara.jackson@example.com
+    phone: +1-334-106-7777
+  items[4]{sku,name,quantity,price}:
+    SKU-965938,Wireless Mouse,1,123.11
+    SKU-741178,USB Cable,2,98.86
+    SKU-220694,Laptop Stand,5,62.25
+    SKU-161297,Keyboard,1,167.58
+  subtotal: 799.66
+  tax: 63.97
+  total: 863.63
+  status: delivered
+  orderDate: 2025-04-26
+  -   orderId: ORD-0030
+  customer:
+    id: 10
+    name: Robert Martin
+    email: robert.martin@example.com
+    phone: +1-792-699-7286
+  items[2]{sku,name,quantity,price}:
+    SKU-300315,Wireless Mouse,3,49.14
+    SKU-454707,USB Cable,4,100.46
+  subtotal: 549.26
+  tax: 43.94
+  total: 593.2
+  status: cancelled
+  orderDate: 2025-12-22
+  -   orderId: ORD-0031
+  customer:
+    id: 11
+    name: Michael Anderson
+    email: michael.anderson@example.com
+    phone: +1-225-963-5604
+  items[1]{sku,name,quantity,price}:
+    SKU-639756,Wireless Mouse,2,94.17
+  subtotal: 188.34
+  tax: 15.07
+  total: 203.41
+  status: pending
+  orderDate: 2025-10-23
+  -   orderId: ORD-0032
+  customer:
+    id: 12
+    name: Elizabeth Anderson
+    email: elizabeth.anderson@example.com
+    phone: +1-657-810-5804
+  items[3]{sku,name,quantity,price}:
+    SKU-136617,Wireless Mouse,5,39.97
+    SKU-105251,USB Cable,2,83.07
+    SKU-198225,Laptop Stand,2,99.08
+  subtotal: 564.15
+  tax: 45.13
+  total: 609.28
+  status: processing
+  orderDate: 2025-01-24
+  -   orderId: ORD-0033
+  customer:
+    id: 13
+    name: James Lopez
+    email: james.lopez@example.com
+    phone: +1-309-394-9789
+  items[1]{sku,name,quantity,price}:
+    SKU-423123,Wireless Mouse,2,23.35
+  subtotal: 46.7
+  tax: 3.74
+  total: 50.44
+  status: shipped
+  orderDate: 2025-08-25
+  -   orderId: ORD-0034
+  customer:
+    id: 14
+    name: William Moore
+    email: william.moore@example.com
+    phone: +1-445-814-9190
+  items[1]{sku,name,quantity,price}:
+    SKU-801379,Wireless Mouse,3,93.55
+  subtotal: 280.65
+  tax: 22.45
+  total: 303.1
+  status: delivered
+  orderDate: 2025-04-17
+  -   orderId: ORD-0035
+  customer:
+    id: 15
+    name: Patricia Gonzalez
+    email: patricia.gonzalez@example.com
+    phone: +1-345-610-8226
+  items[2]{sku,name,quantity,price}:
+    SKU-598109,Wireless Mouse,1,70.82
+    SKU-381545,USB Cable,5,53.08
+  subtotal: 336.22
+  tax: 26.9
+  total: 363.12
+  status: cancelled
+  orderDate: 2025-11-18
+  -   orderId: ORD-0036
+  customer:
+    id: 16
+    name: Thomas Williams
+    email: thomas.williams@example.com
+    phone: +1-732-868-7683
+  items[4]{sku,name,quantity,price}:
+    SKU-194537,Wireless Mouse,4,159.99
+    SKU-219664,USB Cable,3,88.97
+    SKU-900025,Laptop Stand,4,51.49
+    SKU-875010,Keyboard,2,181.54
+  subtotal: 1475.91
+  tax: 118.07
+  total: 1593.98
+  status: pending
+  orderDate: 2025-01-25
+  -   orderId: ORD-0037
+  customer:
+    id: 17
+    name: Karen Thomas
+    email: karen.thomas@example.com
+    phone: +1-766-303-3515
+  items[2]{sku,name,quantity,price}:
+    SKU-249888,Wireless Mouse,1,47.31
+    SKU-414314,USB Cable,5,77.28
+  subtotal: 433.71
+  tax: 34.7
+  total: 468.41
+  status: processing
+  orderDate: 2025-08-17
+  -   orderId: ORD-0038
+  customer:
+    id: 18
+    name: William Rodriguez
+    email: william.rodriguez@example.com
+    phone: +1-741-845-5497
+  items[2]{sku,name,quantity,price}:
+    SKU-344267,Wireless Mouse,2,187.88
+    SKU-751012,USB Cable,2,32.48
+  subtotal: 440.72
+  tax: 35.26
+  total: 475.98
+  status: shipped
+  orderDate: 2025-09-01
+  -   orderId: ORD-0039
+  customer:
+    id: 19
+    name: Michael Martinez
+    email: michael.martinez@example.com
+    phone: +1-728-806-8950
+  items[4]{sku,name,quantity,price}:
+    SKU-906058,Wireless Mouse,5,42.84
+    SKU-701792,USB Cable,3,101.39
+    SKU-990099,Laptop Stand,5,185.7
+    SKU-110798,Keyboard,5,33.47
+  subtotal: 1614.22
+  tax: 129.14
+  total: 1743.36
+  status: delivered
+  orderDate: 2025-08-10
+  -   orderId: ORD-0040
+  customer:
+    id: 20
+    name: Jennifer Martin
+    email: jennifer.martin@example.com
+    phone: +1-914-908-7611
+  items[3]{sku,name,quantity,price}:
+    SKU-736121,Wireless Mouse,4,48.75
+    SKU-410563,USB Cable,4,191.44
+    SKU-663765,Laptop Stand,2,91.4
+  subtotal: 1143.56
+  tax: 91.48
+  total: 1235.04
+  status: cancelled
+  orderDate: 2025-07-05
+  -   orderId: ORD-0041
+  customer:
+    id: 1
+    name: Karen Gonzalez
+    email: karen.gonzalez@example.com
+    phone: +1-824-774-1572
+  items[2]{sku,name,quantity,price}:
+    SKU-545580,Wireless Mouse,1,138.17
+    SKU-919615,USB Cable,5,58.41
+  subtotal: 430.22
+  tax: 34.42
+  total: 464.64
+  status: pending
+  orderDate: 2025-04-17
+  -   orderId: ORD-0042
+  customer:
+    id: 2
+    name: Richard Rodriguez
+    email: richard.rodriguez@example.com
+    phone: +1-367-577-9321
+  items[1]{sku,name,quantity,price}:
+    SKU-572458,Wireless Mouse,3,79.19
+  subtotal: 237.57
+  tax: 19.01
+  total: 256.58
+  status: processing
+  orderDate: 2025-01-20
+  -   orderId: ORD-0043
+  customer:
+    id: 3
+    name: Thomas Williams
+    email: thomas.williams@example.com
+    phone: +1-291-930-3114
+  items[3]{sku,name,quantity,price}:
+    SKU-943195,Wireless Mouse,4,158.37
+    SKU-388863,USB Cable,2,83.74
+    SKU-422286,Laptop Stand,3,169.62
+  subtotal: 1309.82
+  tax: 104.79
+  total: 1414.61
+  status: shipped
+  orderDate: 2025-11-21
+  -   orderId: ORD-0044
+  customer:
+    id: 4
+    name: David Thomas
+    email: david.thomas@example.com
+    phone: +1-777-430-6938
+  items[3]{sku,name,quantity,price}:
+    SKU-969911,Wireless Mouse,5,80.63
+    SKU-315008,USB Cable,1,24.79
+    SKU-221495,Laptop Stand,4,66.07
+  subtotal: 692.22
+  tax: 55.38
+  total: 747.6
+  status: delivered
+  orderDate: 2025-04-21
+  -   orderId: ORD-0045
+  customer:
+    id: 5
+    name: Barbara Jackson
+    email: barbara.jackson@example.com
+    phone: +1-221-972-7457
+  items[1]{sku,name,quantity,price}:
+    SKU-674008,Wireless Mouse,3,52.52
+  subtotal: 157.56
+  tax: 12.6
+  total: 170.16
+  status: cancelled
+  orderDate: 2025-10-12
+  -   orderId: ORD-0046
+  customer:
+    id: 6
+    name: Charles Taylor
+    email: charles.taylor@example.com
+    phone: +1-383-200-8182
+  items[4]{sku,name,quantity,price}:
+    SKU-756189,Wireless Mouse,3,178.98
+    SKU-714919,USB Cable,4,179.37
+    SKU-110191,Laptop Stand,1,100.09
+    SKU-543036,Keyboard,1,113.73
+  subtotal: 1468.24
+  tax: 117.46
+  total: 1585.7
+  status: pending
+  orderDate: 2025-04-24
+  -   orderId: ORD-0047
+  customer:
+    id: 7
+    name: John Hernandez
+    email: john.hernandez@example.com
+    phone: +1-405-550-7143
+  items[2]{sku,name,quantity,price}:
+    SKU-247294,Wireless Mouse,2,145.4
+    SKU-123327,USB Cable,2,101.68
+  subtotal: 494.16
+  tax: 39.53
+  total: 533.69
+  status: processing
+  orderDate: 2025-07-05
+  -   orderId: ORD-0048
+  customer:
+    id: 8
+    name: Jennifer Lopez
+    email: jennifer.lopez@example.com
+    phone: +1-628-608-1928
+  items[3]{sku,name,quantity,price}:
+    SKU-537877,Wireless Mouse,2,61.85
+    SKU-365621,USB Cable,3,177.88
+    SKU-249039,Laptop Stand,3,187.94
+  subtotal: 1221.16
+  tax: 97.69
+  total: 1318.85
+  status: shipped
+  orderDate: 2025-07-01
+  -   orderId: ORD-0049
+  customer:
+    id: 9
+    name: Charles Johnson
+    email: charles.johnson@example.com
+    phone: +1-667-800-2540
+  items[2]{sku,name,quantity,price}:
+    SKU-152625,Wireless Mouse,5,12.32
+    SKU-388546,USB Cable,4,21.41
+  subtotal: 147.24
+  tax: 11.78
+  total: 159.02
+  status: delivered
+  orderDate: 2025-09-26
+  -   orderId: ORD-0050
+  customer:
+    id: 10
+    name: John Martinez
+    email: john.martinez@example.com
+    phone: +1-343-610-7504
+  items[3]{sku,name,quantity,price}:
+    SKU-123281,Wireless Mouse,3,106.49
+    SKU-857232,USB Cable,4,35.69
+    SKU-143918,Laptop Stand,2,169.99
+  subtotal: 802.21
+  tax: 64.18
+  total: 866.39
+  status: cancelled
+  orderDate: 2025-09-19
