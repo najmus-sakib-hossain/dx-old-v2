@@ -6,6 +6,8 @@
 //! - `validate`: Validate content syntax with detailed error info
 //! - `is_saveable`: Check if content is complete enough to save
 //! - Security limits: max_input_size, max_recursion_depth, max_table_rows
+//! - Token counting: count_tokens, count_tokens_all
+//! - Format conversion: dx_to_json, dx_to_yaml, dx_to_toml, dx_to_toon
 //!
 //! ## Usage from JavaScript
 //!
@@ -36,6 +38,20 @@
 //! console.log(`Max input size: ${serializer.maxInputSize()} bytes`);
 //! console.log(`Max recursion depth: ${serializer.maxRecursionDepth()}`);
 //! console.log(`Max table rows: ${serializer.maxTableRows()}`);
+//!
+//! // Token counting
+//! const tokenResult = count_tokens('Hello, world!', 'gpt4o');
+//! console.log(`Token count: ${tokenResult.count}`);
+//!
+//! // Count tokens for all models
+//! const allTokens = count_tokens_all('Hello, world!');
+//! console.log(`GPT-4o: ${allTokens.gpt4o}, Claude: ${allTokens.claude}`);
+//!
+//! // Format conversion
+//! const json = dx_to_json('name:test\nversion:1.0.0');
+//! const yaml = dx_to_yaml('name:test\nversion:1.0.0');
+//! const toml = dx_to_toml('name:test\nversion:1.0.0');
+//! const toon = dx_to_toon('name:test\nversion:1.0.0');
 //! ```
 
 #[cfg(feature = "wasm")]
@@ -43,6 +59,9 @@ use wasm_bindgen::prelude::*;
 
 use crate::error::{MAX_INPUT_SIZE, MAX_RECURSION_DEPTH, MAX_TABLE_ROWS};
 use crate::llm::{human_to_llm, llm_to_human};
+
+#[cfg(feature = "wasm")]
+use crate::llm::tokens::{ModelType, TokenCounter};
 
 /// Result of a transformation operation
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
@@ -495,6 +514,386 @@ pub fn serializer_version() -> String {
     )
 }
 
+// ============================================================================
+// TOKEN COUNTING WASM EXPORTS
+// ============================================================================
+
+/// Result of token counting for a single model
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+#[derive(Debug, Clone)]
+pub struct TokenCountResult {
+    count: usize,
+    model: String,
+}
+
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl TokenCountResult {
+    /// Get the token count
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn count(&self) -> usize {
+        self.count
+    }
+
+    /// Get the model name
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn model(&self) -> String {
+        self.model.clone()
+    }
+}
+
+/// Result of token counting for all primary models
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+#[derive(Debug, Clone)]
+pub struct AllTokenCountsResult {
+    gpt4o: usize,
+    claude: usize,
+    gemini: usize,
+    other: usize,
+}
+
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl AllTokenCountsResult {
+    /// Get GPT-4o token count
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn gpt4o(&self) -> usize {
+        self.gpt4o
+    }
+
+    /// Get Claude Sonnet 4 token count
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn claude(&self) -> usize {
+        self.claude
+    }
+
+    /// Get Gemini 3 token count
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn gemini(&self) -> usize {
+        self.gemini
+    }
+
+    /// Get Other model token count
+    #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+    pub fn other(&self) -> usize {
+        self.other
+    }
+}
+
+/// Count tokens for a specific model
+///
+/// @param text - The text to tokenize
+/// @param model - The model name: "gpt4o", "claude", "gemini", or "other"
+/// @returns TokenCountResult with count and model name
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn count_tokens(text: &str, model: &str) -> TokenCountResult {
+    let counter = TokenCounter::new();
+    let model_type = match model.to_lowercase().as_str() {
+        "gpt4o" | "gpt-4o" | "openai" => ModelType::Gpt4o,
+        "claude" | "sonnet" | "claude-sonnet" => ModelType::ClaudeSonnet4,
+        "gemini" | "gemini3" | "gemini-3" => ModelType::Gemini3,
+        _ => ModelType::Other,
+    };
+
+    let info = counter.count(text, model_type);
+    TokenCountResult {
+        count: info.count,
+        model: format!("{}", model_type),
+    }
+}
+
+/// Count tokens for all primary models (GPT-4o, Claude, Gemini, Other)
+///
+/// @param text - The text to tokenize
+/// @returns AllTokenCountsResult with counts for all 4 models
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn count_tokens_all(text: &str) -> AllTokenCountsResult {
+    let counter = TokenCounter::new();
+    let counts = counter.count_primary_models(text);
+
+    AllTokenCountsResult {
+        gpt4o: counts.get(&ModelType::Gpt4o).map(|i| i.count).unwrap_or(0),
+        claude: counts.get(&ModelType::ClaudeSonnet4).map(|i| i.count).unwrap_or(0),
+        gemini: counts.get(&ModelType::Gemini3).map(|i| i.count).unwrap_or(0),
+        other: counts.get(&ModelType::Other).map(|i| i.count).unwrap_or(0),
+    }
+}
+
+// ============================================================================
+// FORMAT CONVERSION WASM EXPORTS
+// ============================================================================
+
+/// Convert DX format to JSON
+///
+/// @param dx - DX format string
+/// @returns JSON string or error
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn dx_to_json(dx: &str) -> Result<String, JsValue> {
+    use crate::parser::parse;
+    use crate::types::DxValue;
+
+    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    dx_value_to_json(&value).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Convert DX format to YAML
+///
+/// @param dx - DX format string
+/// @returns YAML string or error
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn dx_to_yaml(dx: &str) -> Result<String, JsValue> {
+    use crate::parser::parse;
+
+    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    dx_value_to_yaml(&value).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Convert DX format to TOML
+///
+/// @param dx - DX format string
+/// @returns TOML string or error
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn dx_to_toml(dx: &str) -> Result<String, JsValue> {
+    use crate::parser::parse;
+
+    let value = parse(dx.as_bytes()).map_err(|e| JsValue::from_str(&format!("Parse error: {}", e)))?;
+    dx_value_to_toml(&value).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Convert DX format to TOON
+///
+/// @param dx - DX format string
+/// @returns TOON string or error
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub fn dx_to_toon_wasm(dx: &str) -> Result<String, JsValue> {
+    crate::converters::dx_to_toon(dx).map_err(|e| JsValue::from_str(&e))
+}
+
+// Helper functions for format conversion (non-WASM)
+
+use crate::types::DxValue;
+
+/// Convert DxValue to JSON string
+fn dx_value_to_json(value: &DxValue) -> Result<String, String> {
+    let json_value = dx_value_to_serde_json(value)?;
+    serde_json::to_string_pretty(&json_value).map_err(|e| format!("JSON serialization error: {}", e))
+}
+
+/// Convert DxValue to serde_json::Value
+fn dx_value_to_serde_json(value: &DxValue) -> Result<serde_json::Value, String> {
+    match value {
+        DxValue::Null => Ok(serde_json::Value::Null),
+        DxValue::Bool(b) => Ok(serde_json::Value::Bool(*b)),
+        DxValue::Int(i) => Ok(serde_json::Value::Number(serde_json::Number::from(*i))),
+        DxValue::Float(f) => {
+            serde_json::Number::from_f64(*f)
+                .map(serde_json::Value::Number)
+                .ok_or_else(|| "Invalid float value".to_string())
+        }
+        DxValue::String(s) => Ok(serde_json::Value::String(s.clone())),
+        DxValue::Array(arr) => {
+            let items: Result<Vec<_>, _> = arr.values.iter().map(dx_value_to_serde_json).collect();
+            Ok(serde_json::Value::Array(items?))
+        }
+        DxValue::Object(obj) => {
+            let mut map = serde_json::Map::new();
+            for (k, v) in obj.iter() {
+                map.insert(k.clone(), dx_value_to_serde_json(v)?);
+            }
+            Ok(serde_json::Value::Object(map))
+        }
+        DxValue::Table(table) => {
+            // Convert table to array of objects
+            let mut rows = Vec::new();
+            for row in &table.rows {
+                let mut obj = serde_json::Map::new();
+                for (i, col) in table.schema.columns.iter().enumerate() {
+                    if let Some(val) = row.get(i) {
+                        obj.insert(col.name.clone(), dx_value_to_serde_json(val)?);
+                    }
+                }
+                rows.push(serde_json::Value::Object(obj));
+            }
+            Ok(serde_json::Value::Array(rows))
+        }
+        DxValue::Ref(id) => Ok(serde_json::Value::String(format!("@{}", id))),
+    }
+}
+
+/// Convert DxValue to YAML string
+fn dx_value_to_yaml(value: &DxValue) -> Result<String, String> {
+    let mut output = String::new();
+    dx_value_to_yaml_impl(value, &mut output, 0)?;
+    Ok(output)
+}
+
+fn dx_value_to_yaml_impl(value: &DxValue, output: &mut String, indent: usize) -> Result<(), String> {
+    let indent_str = "  ".repeat(indent);
+
+    match value {
+        DxValue::Null => output.push_str("null"),
+        DxValue::Bool(b) => output.push_str(if *b { "true" } else { "false" }),
+        DxValue::Int(i) => output.push_str(&i.to_string()),
+        DxValue::Float(f) => output.push_str(&f.to_string()),
+        DxValue::String(s) => {
+            // Quote strings that need it
+            if s.contains(':') || s.contains('#') || s.contains('\n') || s.starts_with(' ') || s.ends_with(' ') {
+                output.push('"');
+                output.push_str(&s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"));
+                output.push('"');
+            } else {
+                output.push_str(s);
+            }
+        }
+        DxValue::Array(arr) => {
+            if arr.values.is_empty() {
+                output.push_str("[]");
+            } else {
+                for (i, item) in arr.values.iter().enumerate() {
+                    if i > 0 {
+                        output.push('\n');
+                        output.push_str(&indent_str);
+                    }
+                    output.push_str("- ");
+                    dx_value_to_yaml_impl(item, output, indent + 1)?;
+                }
+            }
+        }
+        DxValue::Object(obj) => {
+            for (i, (k, v)) in obj.iter().enumerate() {
+                if i > 0 {
+                    output.push('\n');
+                    output.push_str(&indent_str);
+                }
+                output.push_str(k);
+                output.push_str(": ");
+                if matches!(v, DxValue::Object(_) | DxValue::Array(_)) {
+                    output.push('\n');
+                    output.push_str(&"  ".repeat(indent + 1));
+                }
+                dx_value_to_yaml_impl(v, output, indent + 1)?;
+            }
+        }
+        DxValue::Table(table) => {
+            // Convert table to array of objects in YAML
+            for (i, row) in table.rows.iter().enumerate() {
+                if i > 0 {
+                    output.push('\n');
+                    output.push_str(&indent_str);
+                }
+                output.push_str("- ");
+                for (j, col) in table.schema.columns.iter().enumerate() {
+                    if j > 0 {
+                        output.push('\n');
+                        output.push_str(&"  ".repeat(indent + 1));
+                    }
+                    output.push_str(&col.name);
+                    output.push_str(": ");
+                    if let Some(val) = row.get(j) {
+                        dx_value_to_yaml_impl(val, output, indent + 2)?;
+                    }
+                }
+            }
+        }
+        DxValue::Ref(id) => {
+            output.push_str(&format!("\"@{}\"", id));
+        }
+    }
+    Ok(())
+}
+
+/// Convert DxValue to TOML string
+fn dx_value_to_toml(value: &DxValue) -> Result<String, String> {
+    let mut output = String::new();
+    
+    match value {
+        DxValue::Object(obj) => {
+            // First pass: simple key-value pairs
+            for (k, v) in obj.iter() {
+                if !matches!(v, DxValue::Object(_) | DxValue::Array(_) | DxValue::Table(_)) {
+                    output.push_str(k);
+                    output.push_str(" = ");
+                    dx_value_to_toml_value(v, &mut output)?;
+                    output.push('\n');
+                }
+            }
+            
+            // Second pass: nested objects as sections
+            for (k, v) in obj.iter() {
+                if let DxValue::Object(nested) = v {
+                    output.push('\n');
+                    output.push('[');
+                    output.push_str(k);
+                    output.push_str("]\n");
+                    for (nk, nv) in nested.iter() {
+                        output.push_str(nk);
+                        output.push_str(" = ");
+                        dx_value_to_toml_value(nv, &mut output)?;
+                        output.push('\n');
+                    }
+                }
+            }
+            
+            // Third pass: arrays
+            for (k, v) in obj.iter() {
+                if let DxValue::Array(arr) = v {
+                    output.push_str(k);
+                    output.push_str(" = [");
+                    for (i, item) in arr.values.iter().enumerate() {
+                        if i > 0 {
+                            output.push_str(", ");
+                        }
+                        dx_value_to_toml_value(item, &mut output)?;
+                    }
+                    output.push_str("]\n");
+                }
+            }
+        }
+        _ => {
+            return Err("TOML root must be an object".to_string());
+        }
+    }
+    
+    Ok(output)
+}
+
+fn dx_value_to_toml_value(value: &DxValue, output: &mut String) -> Result<(), String> {
+    match value {
+        DxValue::Null => output.push_str("\"\""),
+        DxValue::Bool(b) => output.push_str(if *b { "true" } else { "false" }),
+        DxValue::Int(i) => output.push_str(&i.to_string()),
+        DxValue::Float(f) => output.push_str(&f.to_string()),
+        DxValue::String(s) => {
+            output.push('"');
+            output.push_str(&s.replace('\\', "\\\\").replace('"', "\\\""));
+            output.push('"');
+        }
+        DxValue::Array(arr) => {
+            output.push('[');
+            for (i, item) in arr.values.iter().enumerate() {
+                if i > 0 {
+                    output.push_str(", ");
+                }
+                dx_value_to_toml_value(item, output)?;
+            }
+            output.push(']');
+        }
+        DxValue::Object(_) => output.push_str("{}"),
+        DxValue::Table(_) => output.push_str("[[]]"),
+        DxValue::Ref(id) => {
+            output.push('"');
+            output.push('@');
+            output.push_str(&id.to_string());
+            output.push('"');
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -646,6 +1045,39 @@ mod tests {
         let dense = serializer.to_dense("");
         assert!(dense.success());
         assert!(dense.content().is_empty());
+    }
+
+    // Token counting tests
+    #[test]
+    fn test_dx_to_json() {
+        let dx = "name:test\nversion:100";
+        let result = dx_value_to_json(&crate::parser::parse(dx.as_bytes()).unwrap());
+        assert!(result.is_ok());
+        let json = result.unwrap();
+        assert!(json.contains("name"));
+        assert!(json.contains("test"));
+        assert!(json.contains("version"));
+        assert!(json.contains("100"));
+    }
+
+    #[test]
+    fn test_dx_to_yaml() {
+        let dx = "name:test\nversion:100";
+        let result = dx_value_to_yaml(&crate::parser::parse(dx.as_bytes()).unwrap());
+        assert!(result.is_ok());
+        let yaml = result.unwrap();
+        assert!(yaml.contains("name"));
+        assert!(yaml.contains("test"));
+    }
+
+    #[test]
+    fn test_dx_to_toml() {
+        let dx = "name:test\nversion:100";
+        let result = dx_value_to_toml(&crate::parser::parse(dx.as_bytes()).unwrap());
+        assert!(result.is_ok());
+        let toml = result.unwrap();
+        assert!(toml.contains("name"));
+        assert!(toml.contains("test"));
     }
 }
 

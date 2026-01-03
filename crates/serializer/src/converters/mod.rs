@@ -16,12 +16,15 @@ pub mod toml;
 pub mod toon;
 pub mod yaml;
 
+#[cfg(test)]
+mod converter_props;
+
 pub use dx_apex::{apex_text_equivalent, apex_to_text, encode_apex};
 pub use dx_hyper::{decode_hyper, encode_hyper};
 pub use dx_ultra::{decode_ultra, encode_ultra};
 pub use json::json_to_dx;
 pub use toml::toml_to_dx;
-pub use toon::toon_to_dx;
+pub use toon::{toon_to_dx, dx_to_toon};
 pub use yaml::yaml_to_dx;
 
 /// Common converter trait

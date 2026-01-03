@@ -36,6 +36,8 @@ pub enum ModelType {
     ClaudeOpus45,
     /// Anthropic Claude Sonnet 4 (uses BPE tokenizer)
     ClaudeSonnet4,
+    /// Generic "Other" model (uses average tokenization)
+    Other,
 }
 
 impl std::fmt::Display for ModelType {
@@ -47,6 +49,7 @@ impl std::fmt::Display for ModelType {
             ModelType::Gemini3 => write!(f, "Gemini 3"),
             ModelType::ClaudeOpus45 => write!(f, "Claude Opus 4.5"),
             ModelType::ClaudeSonnet4 => write!(f, "Claude Sonnet 4"),
+            ModelType::Other => write!(f, "Other"),
         }
     }
 }
@@ -111,6 +114,7 @@ impl TokenCounter {
             ModelType::Gpt4 => self.count_openai_cl100k(text, model),
             ModelType::Gemini3 => self.count_gemini(text, model),
             ModelType::ClaudeOpus45 | ModelType::ClaudeSonnet4 => self.count_claude(text, model),
+            ModelType::Other => self.count_other(text, model),
         }
     }
 
@@ -209,6 +213,12 @@ impl TokenCounter {
         self.approximate_token_count(text, model, 3.8)
     }
 
+    /// Count tokens using generic "Other" model (average tokenization)
+    fn count_other(&self, text: &str, model: ModelType) -> TokenInfo {
+        // Use an average of ~3.7 chars per token (between Claude and OpenAI)
+        self.approximate_token_count(text, model, 3.7)
+    }
+
     /// Approximate token count when tokenizer is not available
     fn approximate_token_count(
         &self,
@@ -229,6 +239,26 @@ impl TokenCounter {
             ModelType::Gemini3,
             ModelType::ClaudeOpus45,
             ModelType::ClaudeSonnet4,
+            ModelType::Other,
+        ];
+
+        models.iter().map(|&model| (model, self.count(text, model))).collect()
+    }
+
+    /// Count tokens for the 4 primary models (OpenAI, Claude, Gemini, Other)
+    /// as required by the token efficiency display feature.
+    ///
+    /// Returns counts for:
+    /// - OpenAI (GPT-4o)
+    /// - Claude (Sonnet 4)
+    /// - Gemini (Gemini 3)
+    /// - Other (generic model)
+    pub fn count_primary_models(&self, text: &str) -> HashMap<ModelType, TokenInfo> {
+        let models = [
+            ModelType::Gpt4o,      // OpenAI representative
+            ModelType::ClaudeSonnet4, // Claude representative
+            ModelType::Gemini3,   // Gemini representative
+            ModelType::Other,     // Generic model
         ];
 
         models.iter().map(|&model| (model, self.count(text, model))).collect()
@@ -338,6 +368,33 @@ mod tests {
         assert!(counts.contains_key(&ModelType::Gpt4o));
         assert!(counts.contains_key(&ModelType::Gemini3));
         assert!(counts.contains_key(&ModelType::ClaudeOpus45));
+        assert!(counts.contains_key(&ModelType::Other));
+    }
+
+    #[test]
+    fn test_count_primary_models() {
+        let counter = TokenCounter::new();
+        let counts = counter.count_primary_models("Hello, world!");
+
+        // Should have exactly 4 models
+        assert_eq!(counts.len(), 4);
+        assert!(counts.contains_key(&ModelType::Gpt4o));
+        assert!(counts.contains_key(&ModelType::ClaudeSonnet4));
+        assert!(counts.contains_key(&ModelType::Gemini3));
+        assert!(counts.contains_key(&ModelType::Other));
+
+        // All counts should be non-zero
+        for (_, info) in &counts {
+            assert!(info.count > 0, "Token count should be non-zero");
+        }
+    }
+
+    #[test]
+    fn test_other_model() {
+        let counter = TokenCounter::new();
+        let info = counter.count("Hello, world!", ModelType::Other);
+        assert!(info.count > 0);
+        assert_eq!(info.model, ModelType::Other);
     }
 
     #[test]

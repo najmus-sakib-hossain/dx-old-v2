@@ -1,5 +1,12 @@
 //! Property-based tests for LLM token efficiency
 //!
+//! **Property 1: Multi-Model Token Counting Completeness**
+//! **Validates: Requirements 1.1, 1.3**
+//!
+//! For any valid DX content string, counting tokens SHALL return non-zero counts
+//! for all four models (OpenAI, Claude, Gemini, Other), and when token IDs are
+//! available, they SHALL be included in the result.
+//!
 //! **Property 2: LLM Token Efficiency vs TOON**
 //! **Validates: Requirements 2.1**
 //!
@@ -9,6 +16,7 @@
 #[cfg(test)]
 mod property_tests {
     use crate::converters::dx_ultra::encode_ultra;
+    use crate::llm::tokens::{TokenCounter, ModelType};
     use crate::types::{DxArray, DxObject, DxValue};
     use proptest::prelude::*;
 
@@ -203,6 +211,39 @@ mod property_tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(20))] // Fewer cases due to large datasets
+
+        /// Property 1: Multi-Model Token Counting Completeness
+        /// For any valid DX content string, counting tokens SHALL return non-zero counts
+        /// for all four models (OpenAI, Claude, Gemini, Other), and when token IDs are
+        /// available, they SHALL be included in the result.
+        ///
+        /// **Property 1: Multi-Model Token Counting Completeness**
+        /// **Validates: Requirements 1.1, 1.3**
+        #[test]
+        fn prop_multi_model_token_counting_completeness(
+            content in "[a-zA-Z0-9 ]{10,200}"
+        ) {
+            let counter = TokenCounter::new();
+            let counts = counter.count_primary_models(&content);
+
+            // Should have exactly 4 models
+            prop_assert_eq!(counts.len(), 4, "Should return counts for exactly 4 models");
+
+            // All 4 primary models should be present
+            prop_assert!(counts.contains_key(&ModelType::Gpt4o), "Should have OpenAI (GPT-4o) count");
+            prop_assert!(counts.contains_key(&ModelType::ClaudeSonnet4), "Should have Claude (Sonnet 4) count");
+            prop_assert!(counts.contains_key(&ModelType::Gemini3), "Should have Gemini 3 count");
+            prop_assert!(counts.contains_key(&ModelType::Other), "Should have Other model count");
+
+            // All counts should be non-zero
+            for (model, info) in &counts {
+                prop_assert!(
+                    info.count > 0,
+                    "Token count for {} should be non-zero, got {}",
+                    model, info.count
+                );
+            }
+        }
 
         /// Property 2: LLM Token Efficiency vs TOON
         /// For any dataset with 100+ records, DX-Ultra SHALL be more compact than JSON

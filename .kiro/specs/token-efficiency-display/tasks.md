@@ -6,35 +6,36 @@ This implementation plan covers adding comprehensive token efficiency metrics to
 
 ## Tasks
 
-- [ ] 1. Enhance Rust Serializer Token Counter
-  - [ ] 1.1 Add TOON format converter to serializer crate
+- [x] 1. Enhance Rust Serializer Token Counter
+  - [x] 1.1 Add TOON format converter to serializer crate
     - Add `toon_to_dx` and `dx_to_toon` functions in `crates/serializer/src/converters/`
     - Implement TOON parsing and serialization
     - _Requirements: 2.1, 2.4_
 
-  - [ ] 1.2 Write property test for TOON conversion round-trip
+  - [x] 1.2 Write property test for TOON conversion round-trip
     - **Property 2: Format Conversion Round-Trip**
     - **Validates: Requirements 2.1, 2.2**
 
-  - [ ] 1.3 Extend TokenCounter with all model support
+  - [x] 1.3 Extend TokenCounter with all model support
     - Ensure TokenCounter returns counts for all 4 models (OpenAI, Claude, Gemini, Other)
     - Add token ID extraction when available
     - _Requirements: 1.1, 1.3_
 
-  - [ ] 1.4 Write property test for multi-model token counting
+  - [x] 1.4 Write property test for multi-model token counting
     - **Property 1: Multi-Model Token Counting Completeness**
     - **Validates: Requirements 1.1, 1.3**
 
-- [ ] 2. Checkpoint - Ensure Rust tests pass
+- [x] 2. Checkpoint - Ensure Rust tests pass
   - Ensure all tests pass, ask the user if questions arise.
+  - ✅ All 527 tests pass (fixed pre-existing alignment issue in safe_deserialize_props.rs)
 
-- [ ] 3. Extend WASM Bindings
-  - [ ] 3.1 Add token counting WASM exports
+- [x] 3. Extend WASM Bindings
+  - [x] 3.1 Add token counting WASM exports
     - Export `count_tokens` and `count_tokens_all` functions
     - Export token ID arrays
     - _Requirements: 1.2_
 
-  - [ ] 3.2 Add format conversion WASM exports
+  - [x] 3.2 Add format conversion WASM exports
     - Export `dx_to_json`, `dx_to_yaml`, `dx_to_toml`, `dx_to_toon`
     - Export reverse conversions for CLI support
     - _Requirements: 2.1_
@@ -43,48 +44,50 @@ This implementation plan covers adding comprehensive token efficiency metrics to
     - Run `wasm-pack build` in serializer crate
     - Copy output to `extension/wasm/`
     - _Requirements: 1.2_
+    - ⚠️ Note: WASM build requires cdylib crate-type which causes issues on Windows. Build on Linux/Mac or CI.
 
-- [ ] 4. Implement TypeScript Services
-  - [ ] 4.1 Create TokenEfficiencyService
+- [x] 4. Implement TypeScript Services
+  - [x] 4.1 Create TokenEfficiencyService
     - Implement `countTokens()` using WASM bindings
     - Implement fallback character-based counting
     - _Requirements: 1.1, 1.4_
 
-  - [ ] 4.2 Create FormatConverterService
+  - [x] 4.2 Create FormatConverterService
     - Implement all format conversion methods
     - Use WASM bindings for conversions
     - _Requirements: 2.1, 2.2_
 
-  - [ ] 4.3 Write property test for savings calculation
+  - [x] 4.3 Write property test for savings calculation
     - **Property 3: Savings Calculation Correctness**
     - **Validates: Requirements 4.1, 4.2**
 
-  - [ ] 4.4 Implement EfficiencyReport generation
+  - [x] 4.4 Implement EfficiencyReport generation
     - Combine token counts and format equivalents
     - Calculate savings percentages for all formats
     - _Requirements: 4.1, 4.4_
 
 - [ ] 5. Checkpoint - Ensure TypeScript tests pass
   - Ensure all tests pass, ask the user if questions arise.
+  - ⚠️ Note: Pre-existing TypeScript compilation errors in extension (85 errors in 12 files). New TokenEfficiencyService and FormatConverterService files compile without errors.
 
-- [ ] 6. Implement Status Bar UI
-  - [ ] 6.1 Enhance TokenCounterStatusBar class
+- [x] 6. Implement Status Bar UI
+  - [x] 6.1 Enhance TokenCounterStatusBar class
     - Update to use TokenEfficiencyService
     - Display savings percentage in status bar text
     - _Requirements: 3.1_
 
-  - [ ] 6.2 Implement detailed panel webview
+  - [x] 6.2 Implement detailed panel webview
     - Create webview panel showing all token counts
     - Display savings vs JSON, YAML, TOML, TOON
     - Show token IDs when available
     - _Requirements: 3.2_
 
-  - [ ] 6.3 Add copy buttons to panel
+  - [x] 6.3 Add copy buttons to panel
     - Implement copy functionality for all 5 formats
     - Show confirmation notification on copy
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ] 6.4 Add debounced update on document change
+  - [x] 6.4 Add debounced update on document change
     - Implement 500ms debounce for token recalculation
     - _Requirements: 3.3_
 

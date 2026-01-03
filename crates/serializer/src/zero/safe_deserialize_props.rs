@@ -96,17 +96,27 @@ mod property_tests {
             buffer_len in 0usize..100,
             count in 0usize..20,
         ) {
-            let buffer = vec![0u8; buffer_len];
-            let mut deserializer = SafeDeserializer::new(&buffer);
+            // Use an aligned buffer to avoid alignment issues
+            // Vec<u32> guarantees proper alignment for u32
+            let aligned_buffer: Vec<u32> = vec![0u32; (buffer_len + 3) / 4];
+            // SAFETY: Creating a byte view of the aligned buffer
+            let buffer = unsafe {
+                std::slice::from_raw_parts(
+                    aligned_buffer.as_ptr() as *const u8,
+                    buffer_len.min(aligned_buffer.len() * 4)
+                )
+            };
+            let actual_buffer_len = buffer.len();
+            let mut deserializer = SafeDeserializer::new(buffer);
 
             let result: Result<&[u32], _> = deserializer.read_slice(count);
             let needed = count * size_of::<u32>();
 
-            if buffer_len >= needed {
-                prop_assert!(result.is_ok(), "Expected Ok for buffer_len={}, count={}", buffer_len, count);
+            if actual_buffer_len >= needed {
+                prop_assert!(result.is_ok(), "Expected Ok for buffer_len={}, count={}", actual_buffer_len, count);
                 prop_assert_eq!(result.unwrap().len(), count);
             } else {
-                prop_assert!(result.is_err(), "Expected error for buffer_len={}, count={}", buffer_len, count);
+                prop_assert!(result.is_err(), "Expected error for buffer_len={}, count={}", actual_buffer_len, count);
             }
         }
 
