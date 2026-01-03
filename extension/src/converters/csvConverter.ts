@@ -17,6 +17,7 @@ import {
     numValue,
     boolValue,
     nullValue,
+    toFieldDefs,
 } from '../llmParser';
 import { compressKey, compressSectionName } from '../humanFormatterV3';
 import { ConversionResult } from './jsonConverter';
@@ -127,7 +128,7 @@ export function convertCsvToDocument(content: string, sectionName: string = 'dat
 
         // Create section
         const sectionId = compressSectionName(sectionName.toLowerCase());
-        const section = createSection(sectionId, schema);
+        const section = createSection(sectionId, toFieldDefs(schema));
 
         // Parse data rows
         for (let i = 1; i < lines.length; i++) {

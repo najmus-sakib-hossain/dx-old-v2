@@ -30,7 +30,7 @@
 /**
  * Value types in DX LLM format
  */
-export type DxValueType = 'string' | 'number' | 'bool' | 'null' | 'array' | 'object' | 'table';
+export type DxValueType = 'string' | 'number' | 'bool' | 'null' | 'array' | 'object' | 'table' | 'ref';
 
 /**
  * A value in the DX document
@@ -38,6 +38,7 @@ export type DxValueType = 'string' | 'number' | 'bool' | 'null' | 'array' | 'obj
 export interface DxValue {
     type: DxValueType;
     value: string | number | boolean | null | DxValue[] | Map<string, DxValue>;
+    refKey?: string;
 }
 
 /**
@@ -66,6 +67,7 @@ export interface DxDocument {
     objects: Map<string, Map<string, DxValue>>;
     sections: Map<string, DxSection>;
     arrays: Map<string, DxValue[]>;
+    refs: Map<string, string>;
     sectionOrder?: string[];
 }
 
@@ -131,6 +133,7 @@ export function createDocument(): DxDocument {
         objects: new Map(),
         sections: new Map(),
         arrays: new Map(),
+        refs: new Map(),
         sectionOrder: [],
     };
 }
@@ -141,6 +144,23 @@ export function createSection(id: string, schema: FieldDef[]): DxSection {
         schema,
         rows: [],
     };
+}
+
+/**
+ * Helper to get field name from FieldDef (handles both string and object forms)
+ */
+export function getFieldName(field: FieldDef | string): string {
+    if (typeof field === 'string') {
+        return field;
+    }
+    return field.name;
+}
+
+/**
+ * Helper to convert string array to FieldDef array
+ */
+export function toFieldDefs(schema: (string | FieldDef)[]): FieldDef[] {
+    return schema.map(f => typeof f === 'string' ? { name: f } : f);
 }
 
 // ============================================================================
@@ -792,8 +812,6 @@ export function parseLlm(input: string): ParseResult {
  */
 function parseLegacyLlm(input: string): ParseResult {
     const doc = createDocument();
-    // Add refs map for legacy compatibility
-    (doc as any).refs = new Map<string, string>();
 
     const lines = input.split('\n');
 
@@ -827,7 +845,7 @@ function parseLegacyLlm(input: string): ParseResult {
                 if (!trimmedRef) continue;
                 const ref = parseRefDefinition(trimmedRef);
                 if (ref) {
-                    (doc as any).refs.set(ref[0], ref[1]);
+                    doc.refs.set(ref[0], ref[1]);
                 }
             }
             if (doc.sectionOrder && !doc.sectionOrder.includes('stack')) {

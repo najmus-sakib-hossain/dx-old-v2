@@ -15,9 +15,10 @@ mod sample_cache;
 
 use commands::{
     branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
-    dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands, font::FontCommands,
-    forge::ForgeCommands, generate::GenCommands, icon::IconCommands, media::MediaCommands,
-    security::SecurityCommands, tools::ToolsCommands, www::WwwCommands,
+    convert::ConvertCommands, dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands,
+    font::FontCommands, forge::ForgeCommands, generate::GenCommands, icon::IconCommands,
+    media::MediaCommands, security::SecurityCommands, tokens::TokensCommands,
+    tools::ToolsCommands, www::WwwCommands,
 };
 
 // Internal crate imports
@@ -94,6 +95,14 @@ enum Commands {
     /// Security scanning and vulnerability detection
     #[command(subcommand)]
     Security(SecurityCommands),
+
+    /// Convert files to DX format (JSON, YAML, TOML, CSV, TOON → DX)
+    #[command(subcommand)]
+    Convert(ConvertCommands),
+
+    /// Token analysis and efficiency metrics
+    #[command(subcommand)]
+    Tokens(TokensCommands),
 
     /// Create a new DX project
     New {
@@ -173,6 +182,8 @@ async fn main() -> Result<()> {
         Commands::Dcp(cmd) => cmd.execute().await,
         Commands::Www(cmd) => cmd.execute().await,
         Commands::Security(cmd) => cmd.execute().await,
+        Commands::Convert(cmd) => cmd.execute().await,
+        Commands::Tokens(cmd) => cmd.execute().await,
 
         // Existing commands
         Commands::New { name, template } => {

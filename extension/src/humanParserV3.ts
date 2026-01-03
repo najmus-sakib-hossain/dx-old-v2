@@ -23,6 +23,9 @@ import {
     boolValue,
     nullValue,
     arrValue,
+    toFieldDefs,
+    getFieldName,
+    FieldDef,
 } from './llmParser';
 import { compressKey, compressSectionName, REVERSE_SECTION_NAMES } from './humanFormatterV3';
 
@@ -511,7 +514,7 @@ export function parseHumanV3(input: string, collectAllErrors: boolean = true): H
                 // Create a table section
                 const sectionId = `t${doc.sections.size + 1}`;
                 const schema = headers.map(h => compressKey(h.toLowerCase()));
-                const section = createSection(sectionId, schema);
+                const section = createSection(sectionId, toFieldDefs(schema));
 
                 for (const row of rows) {
                     const rowValues = row.map(cell => parseValueV3(cell));
@@ -608,7 +611,7 @@ export function parseHumanV3(input: string, collectAllErrors: boolean = true): H
                 currentSubsection = null;
                 currentNestedInfo = null;
                 const sectionId = compressSectionName(sectionName);
-                currentDataSection = createSection(sectionId, schema);
+                currentDataSection = createSection(sectionId, toFieldDefs(schema));
                 doc.sections.set(sectionId, currentDataSection);
                 if (!doc.sectionOrder.includes(sectionId)) {
                     doc.sectionOrder.push(sectionId);
@@ -669,7 +672,8 @@ export function parseHumanV3(input: string, collectAllErrors: boolean = true): H
                 } else {
                     // Single-row section - accumulate key-value pairs
                     // Store key as-is (preserve hyphens in package names)
-                    currentDataSection.schema.push(key.includes('-') ? key : compressedKey);
+                    const fieldName = key.includes('-') ? key : compressedKey;
+                    currentDataSection.schema.push({ name: fieldName });
                     if (currentDataSection.rows.length === 0) {
                         currentDataSection.rows.push([]);
                     }
@@ -701,7 +705,7 @@ export function parseHumanV3(input: string, collectAllErrors: boolean = true): H
         }
 
         if (schema.length > 0) {
-            const section = createSection(sectionId, schema);
+            const section = createSection(sectionId, toFieldDefs(schema));
             section.rows.push(row);
             doc.sections.set(sectionId, section);
             if (!doc.sectionOrder.includes(sectionId)) {
@@ -714,7 +718,7 @@ export function parseHumanV3(input: string, collectAllErrors: boolean = true): H
     const definedRefs = Array.from(doc.refs.keys());
     for (const usage of referenceUsages) {
         if (!doc.refs.has(usage.key)) {
-            const suggestions = findSimilarKeys(usage.key, definedRefs);
+            const suggestions = findSimilarKeys(usage.key, definedRefs as string[]);
             const hint = suggestions.length > 0
                 ? `Did you mean: ${suggestions.join(', ')}?`
                 : `Defined references: ${definedRefs.join(', ') || 'none'}`;

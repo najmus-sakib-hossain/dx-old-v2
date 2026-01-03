@@ -17,6 +17,7 @@ import {
     boolValue,
     nullValue,
     arrValue,
+    toFieldDefs,
 } from '../llmParser';
 import { compressKey, compressSectionName } from '../humanFormatterV3';
 
@@ -140,7 +141,7 @@ function convertArrayToSection(name: string, items: unknown[]): DxSection | null
 
     const schema = Array.from(allKeys).map(k => compressKey(k.toLowerCase()));
     const sectionId = compressSectionName(name.toLowerCase());
-    const section = createSection(sectionId, schema);
+    const section = createSection(sectionId, toFieldDefs(schema));
 
     // Convert each item to a row
     for (const item of items) {

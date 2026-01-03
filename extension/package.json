@@ -2,7 +2,7 @@
   "name": "vscode-dx",
   "displayName": "DX",
   "description": "The unified DX ecosystem extension - Serializer, Forge daemon integration, dx-check linting, and tool orchestration",
-  "version": "0.3.0",
+  "version": "0.0.1",
   "repository": "https://github.com/manfromexistence/dx",
   "license": "MIT",
   "publisher": "dx-runtime",

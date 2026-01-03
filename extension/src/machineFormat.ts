@@ -10,7 +10,7 @@
  * Requirements: 4.3
  */
 
-import { DxDocument, DxValue, DxSection, createDocument, createSection, strValue, numValue, boolValue, nullValue, arrValue } from './llmParser';
+import { DxDocument, DxValue, DxSection, createDocument, createSection, strValue, numValue, boolValue, nullValue, arrValue, toFieldDefs, getFieldName } from './llmParser';
 
 // ============================================================================
 // Machine Value Types (JSON-based for compatibility)
@@ -99,7 +99,7 @@ export function documentToMachine(doc: DxDocument): MachineDocument {
     for (const [id, section] of doc.sections) {
         sections[id] = {
             id: section.id,
-            schema: section.schema,
+            schema: section.schema.map(f => getFieldName(f)),
             rows: section.rows.map(row => row.map(dxValueToMachine)),
         };
     }
@@ -119,7 +119,7 @@ export function machineToDocument(machine: MachineDocument): DxDocument {
     }
 
     for (const [id, section] of Object.entries(machine.sections)) {
-        const dxSection = createSection(id, section.schema);
+        const dxSection = createSection(id, toFieldDefs(section.schema));
         for (const row of section.rows) {
             dxSection.rows.push(row.map(machineValueToDx));
         }
@@ -294,7 +294,7 @@ export function serializeToBinary(doc: DxDocument): Uint8Array {
         writer.writeByte(BinarySectionType.Data);
         writer.writeShortString(id);
         writer.writeU16(section.schema.length);
-        for (const col of section.schema) writer.writeShortString(col);
+        for (const col of section.schema) writer.writeShortString(getFieldName(col));
         writer.writeU16(section.rows.length);
         for (const row of section.rows) {
             for (const cell of row) writeBinaryValue(writer, cell);

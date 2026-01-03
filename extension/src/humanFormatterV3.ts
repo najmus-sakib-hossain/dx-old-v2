@@ -12,7 +12,7 @@
  * Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7
  */
 
-import { DxDocument, DxValue, DxSection } from './llmParser';
+import { DxDocument, DxValue, DxSection, getFieldName, FieldDef } from './llmParser';
 import { DxDocumentWithOrder } from './humanParserV3';
 
 // ============================================================================
@@ -347,10 +347,10 @@ export function formatDataSectionV3(
 ): string {
     const lines: string[] = [];
     const fullSectionName = expandSectionName(section.id);
-    const expandedSchema = section.schema.map(col => expandKey(col));
+    const expandedSchema = section.schema.map(col => expandKey(getFieldName(col)));
 
     // Check for nested dependency sections (js.dependencies, python.dependencies, rust.dependencies)
-    const nestedInfo = detectNestedDependencySection(section.id, section.schema);
+    const nestedInfo = detectNestedDependencySection(section.id, section.schema.map(f => getFieldName(f)));
     if (nestedInfo && section.rows.length === 1) {
         return formatNestedDependencySection(section, nestedInfo, config);
     }
@@ -368,9 +368,10 @@ export function formatDataSectionV3(
     // Check for special sections that need sub-sections (like i18n)
     // Only use special formatting if the schema has the expected prefixes
     if (section.id === 'i' && section.rows.length === 1) {
-        const hasI18nPrefixes = section.schema.some(s =>
-            s.startsWith('locales_') || s.startsWith('ttses_')
-        );
+        const hasI18nPrefixes = section.schema.some(s => {
+            const name = getFieldName(s);
+            return name.startsWith('locales_') || name.startsWith('ttses_');
+        });
         if (hasI18nPrefixes) {
             return formatI18nSection(section, config);
         }
@@ -379,9 +380,10 @@ export function formatDataSectionV3(
     // Check for media section (special handling)
     // Only use special formatting if the schema has the expected prefixes
     if (section.id === 'm' && section.rows.length === 1) {
-        const hasMediaPrefixes = section.schema.some(s =>
-            s.endsWith('_path') || ['images', 'videos', 'sounds', 'assets', 'img', 'vid', 'snd', 'ast'].includes(s)
-        );
+        const hasMediaPrefixes = section.schema.some(s => {
+            const name = getFieldName(s);
+            return name.endsWith('_path') || ['images', 'videos', 'sounds', 'assets', 'img', 'vid', 'snd', 'ast'].includes(name);
+        });
         if (hasMediaPrefixes) {
             return formatMediaSection(section, config);
         }
@@ -457,7 +459,7 @@ function formatScriptsSection(
     // Collect entries
     const entries: Array<{ key: string; value: DxValue }> = [];
     for (let i = 0; i < schema.length && i < row.length; i++) {
-        const key = expandKey(schema[i]);
+        const key = expandKey(getFieldName(schema[i]));
         const value = row[i];
         entries.push({ key, value });
     }
@@ -499,7 +501,8 @@ function formatDependenciesSection(
     const entries: Array<{ key: string; value: DxValue }> = [];
     for (let i = 0; i < schema.length && i < row.length; i++) {
         // Don't expand keys that contain hyphens (package names)
-        const key = schema[i].includes('-') ? schema[i] : expandKey(schema[i]);
+        const fieldName = getFieldName(schema[i]);
+        const key = fieldName.includes('-') ? fieldName : expandKey(fieldName);
         const value = row[i];
         entries.push({ key, value });
     }
@@ -544,7 +547,7 @@ function formatI18nSection(
     };
 
     for (let i = 0; i < schema.length && i < row.length; i++) {
-        const key = schema[i];
+        const key = getFieldName(schema[i]);
         const value = row[i];
 
         if (key.startsWith('locales_')) {
@@ -617,7 +620,7 @@ function formatMediaSection(
     const mediaGroups: Map<string, DxValue> = new Map();
 
     for (let i = 0; i < schema.length && i < row.length; i++) {
-        const key = schema[i];
+        const key = getFieldName(schema[i]);
         const value = row[i];
 
         // Map abbreviated or full key to display name
@@ -693,11 +696,11 @@ export function formatNestedDependencySection(
     const entries: Array<{ key: string; value: DxValue }> = [];
 
     for (let i = 0; i < schema.length && i < row.length; i++) {
-        const schemaKey = schema[i];
+        const schemaKey = getFieldName(schema[i]);
         const value = row[i];
 
         // Strip prefix if present
-        let displayKey = schemaKey;
+        let displayKey: string = schemaKey;
         if (schemaKey.startsWith(prefix)) {
             displayKey = schemaKey.substring(prefix.length);
         }
@@ -811,7 +814,7 @@ function formatDataSectionAsConfig(
     config: HumanFormatV3Config = DEFAULT_CONFIG
 ): string {
     const lines: string[] = [];
-    const expandedSchema = section.schema.map(col => expandKey(col));
+    const expandedSchema = section.schema.map(col => expandKey(getFieldName(col)));
 
     // Use a different name to avoid conflict with [stack] refs section
     lines.push('[stack.config]');

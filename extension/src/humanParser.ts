@@ -22,6 +22,8 @@ import {
     nullValue,
     arrValue,
     refValue,
+    toFieldDefs,
+    getFieldName,
 } from './llmParser';
 import { compressKey, compressSectionName, REVERSE_SECTION_NAMES } from './humanFormatter';
 
@@ -337,7 +339,7 @@ export function parseHuman(input: string): HumanParseResult {
         // Parse schema comment
         const schema = parseSchemaComment(trimmed);
         if (schema && currentDataSection) {
-            currentDataSection.schema = schema;
+            currentDataSection.schema = toFieldDefs(schema);
             isHeaderRow = false; // Schema comment counts as header
             continue;
         }
@@ -368,7 +370,7 @@ export function parseHuman(input: string): HumanParseResult {
             if (isHeaderRow) {
                 // First row is header - extract schema if not already set
                 if (currentDataSection.schema.length === 0) {
-                    currentDataSection.schema = cells.map(cell => compressKey(cell.toLowerCase()));
+                    currentDataSection.schema = toFieldDefs(cells.map(cell => compressKey(cell.toLowerCase())));
                 }
                 isHeaderRow = false;
             } else {
@@ -389,7 +391,7 @@ export function parseHuman(input: string): HumanParseResult {
                 if (isHeaderRow) {
                     // First row is header
                     if (currentDataSection.schema.length === 0) {
-                        currentDataSection.schema = cells.map(cell => compressKey(cell.toLowerCase()));
+                        currentDataSection.schema = toFieldDefs(cells.map(cell => compressKey(cell.toLowerCase())));
                     }
                     isHeaderRow = false;
                 } else {
@@ -473,7 +475,7 @@ export function serializeToLlm(doc: DxDocument): string {
     // Data sections
     for (const [id, section] of doc.sections) {
         if (section.schema.length > 0) {
-            lines.push(`#${id}(${section.schema.join('|')})`);
+            lines.push(`#${id}(${section.schema.map(f => getFieldName(f)).join('|')})`);
 
             for (const row of section.rows) {
                 const cells = row.map(v => serializeValue(v));

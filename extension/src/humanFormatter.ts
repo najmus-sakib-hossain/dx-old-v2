@@ -9,7 +9,7 @@
  * - Comma-separated arrays without brackets
  */
 
-import { DxDocument, DxValue, DxSection } from './llmParser';
+import { DxDocument, DxValue, DxSection, getFieldName } from './llmParser';
 
 // ============================================================================
 // Abbreviation Dictionary
@@ -218,7 +218,7 @@ export function formatDataSection(section: DxSection, refs?: Map<string, string>
     }
 
     // Expand schema column names
-    const expandedSchema = section.schema.map(col => expandKey(col));
+    const expandedSchema = section.schema.map(col => expandKey(getFieldName(col)));
 
     // Calculate column widths for alignment
     const widths: number[] = expandedSchema.map(col => col.length);

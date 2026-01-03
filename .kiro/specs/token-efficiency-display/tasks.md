@@ -91,71 +91,71 @@ This implementation plan covers adding comprehensive token efficiency metrics to
     - Implement 500ms debounce for token recalculation
     - _Requirements: 3.3_
 
-- [ ] 7. Checkpoint - Test extension manually
+- [x] 7. Checkpoint - Test extension manually
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Implement CLI Convert Command
-  - [ ] 8.1 Create convert command structure
+- [x] 8. Implement CLI Convert Command
+  - [x] 8.1 Create convert command structure
     - Add `convert` subcommand to CLI
     - Parse glob pattern, --output-dir, --dry-run, --format flags
     - _Requirements: 5.1, 5.4, 5.5, 5.7_
 
-  - [ ] 8.2 Implement file discovery and filtering
+  - [x] 8.2 Implement file discovery and filtering
     - Use glob crate for pattern matching
     - Filter by format when --format specified
     - _Requirements: 5.1, 5.7_
 
-  - [ ] 8.3 Write property test for glob pattern matching
+  - [x] 8.3 Write property test for glob pattern matching
     - **Property 4: Glob Pattern File Matching**
     - **Validates: Requirements 5.1**
 
-  - [ ] 8.4 Implement bulk conversion logic
+  - [x] 8.4 Implement bulk conversion logic
     - Convert each file using serializer crate
     - Write output with .dx extension
     - _Requirements: 5.2, 5.3_
 
-  - [ ] 8.5 Write property test for format conversion support
+  - [x] 8.5 Write property test for format conversion support
     - **Property 5: Format-Specific Conversion Support**
     - **Validates: Requirements 5.2, 5.3**
 
-  - [ ] 8.6 Implement conversion summary output
+  - [x] 8.6 Implement conversion summary output
     - Display file count, success/failure counts
     - Show total token savings
     - _Requirements: 5.6_
 
-- [ ] 9. Implement CLI Tokens Command
-  - [ ] 9.1 Create tokens command structure
+- [x] 9. Implement CLI Tokens Command
+  - [x] 9.1 Create tokens command structure
     - Add `tokens` subcommand to CLI
     - Parse file/pattern, --json, --compare flags
     - _Requirements: 6.1_
 
-  - [ ] 9.2 Implement single file token analysis
+  - [x] 9.2 Implement single file token analysis
     - Display token counts for all models
     - Show token IDs when available
     - _Requirements: 6.1_
 
-  - [ ] 9.3 Implement JSON output mode
+  - [x] 9.3 Implement JSON output mode
     - Output valid JSON with tokenCounts, tokenIds, savings
     - _Requirements: 6.2_
 
-  - [ ] 9.4 Write property test for JSON output schema
+  - [x] 9.4 Write property test for JSON output schema
     - **Property 7: JSON Output Schema Validity**
     - **Validates: Requirements 6.2**
 
-  - [ ] 9.5 Implement compare mode
+  - [x] 9.5 Implement compare mode
     - Show side-by-side DX vs other formats
     - _Requirements: 6.3_
 
-  - [ ] 9.6 Implement multi-file aggregation
+  - [x] 9.6 Implement multi-file aggregation
     - Sum token counts across files
     - Calculate total savings
     - _Requirements: 6.4_
 
-  - [ ] 9.7 Write property test for aggregation correctness
+  - [x] 9.7 Write property test for aggregation correctness
     - **Property 8: Multi-File Aggregation Correctness**
     - **Validates: Requirements 6.4**
 
-- [ ] 10. Final Checkpoint
+- [x] 10. Final Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
