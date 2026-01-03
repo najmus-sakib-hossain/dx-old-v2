@@ -1,0 +1,484 @@
+{
+  "metrics": [
+    {
+      "date": "2025-01-01",
+      "views": 4836,
+      "clicks": 193,
+      "conversions": 19,
+      "revenue": 1852.5,
+      "bounceRate": 0.49
+    },
+    {
+      "date": "2025-01-02",
+      "views": 6525,
+      "clicks": 196,
+      "conversions": 25,
+      "revenue": 1542.5,
+      "bounceRate": 0.64
+    },
+    {
+      "date": "2025-01-03",
+      "views": 7927,
+      "clicks": 238,
+      "conversions": 31,
+      "revenue": 3857.33,
+      "bounceRate": 0.61
+    },
+    {
+      "date": "2025-01-04",
+      "views": 3049,
+      "clicks": 61,
+      "conversions": 8,
+      "revenue": 2256.4,
+      "bounceRate": 0.52
+    },
+    {
+      "date": "2025-01-05",
+      "views": 6087,
+      "clicks": 426,
+      "conversions": 38,
+      "revenue": 3725.14,
+      "bounceRate": 0.36
+    },
+    {
+      "date": "2025-01-06",
+      "views": 7735,
+      "clicks": 541,
+      "conversions": 65,
+      "revenue": 4633.2,
+      "bounceRate": 0.69
+    },
+    {
+      "date": "2025-01-07",
+      "views": 5501,
+      "clicks": 220,
+      "conversions": 33,
+      "revenue": 9636.33,
+      "bounceRate": 0.59
+    },
+    {
+      "date": "2025-01-08",
+      "views": 7900,
+      "clicks": 474,
+      "conversions": 57,
+      "revenue": 7494.36,
+      "bounceRate": 0.42
+    },
+    {
+      "date": "2025-01-09",
+      "views": 7794,
+      "clicks": 234,
+      "conversions": 23,
+      "revenue": 2074.83,
+      "bounceRate": 0.48
+    },
+    {
+      "date": "2025-01-10",
+      "views": 5794,
+      "clicks": 232,
+      "conversions": 28,
+      "revenue": 2161.6,
+      "bounceRate": 0.58
+    },
+    {
+      "date": "2025-01-11",
+      "views": 3817,
+      "clicks": 229,
+      "conversions": 21,
+      "revenue": 1529.85,
+      "bounceRate": 0.55
+    },
+    {
+      "date": "2025-01-12",
+      "views": 4114,
+      "clicks": 206,
+      "conversions": 19,
+      "revenue": 1458.06,
+      "bounceRate": 0.47
+    },
+    {
+      "date": "2025-01-13",
+      "views": 5135,
+      "clicks": 308,
+      "conversions": 46,
+      "revenue": 4432.1,
+      "bounceRate": 0.36
+    },
+    {
+      "date": "2025-01-14",
+      "views": 6691,
+      "clicks": 335,
+      "conversions": 50,
+      "revenue": 6928.5,
+      "bounceRate": 0.35
+    },
+    {
+      "date": "2025-01-15",
+      "views": 7339,
+      "clicks": 147,
+      "conversions": 10,
+      "revenue": 2862.7,
+      "bounceRate": 0.37
+    },
+    {
+      "date": "2025-01-16",
+      "views": 5652,
+      "clicks": 396,
+      "conversions": 48,
+      "revenue": 3126.24,
+      "bounceRate": 0.63
+    },
+    {
+      "date": "2025-01-17",
+      "views": 4285,
+      "clicks": 129,
+      "conversions": 14,
+      "revenue": 3130.96,
+      "bounceRate": 0.45
+    },
+    {
+      "date": "2025-01-18",
+      "views": 4223,
+      "clicks": 127,
+      "conversions": 19,
+      "revenue": 1747.05,
+      "bounceRate": 0.62
+    },
+    {
+      "date": "2025-01-19",
+      "views": 5263,
+      "clicks": 368,
+      "conversions": 33,
+      "revenue": 5657.19,
+      "bounceRate": 0.3
+    },
+    {
+      "date": "2025-01-20",
+      "views": 6908,
+      "clicks": 207,
+      "conversions": 27,
+      "revenue": 1604.07,
+      "bounceRate": 0.58
+    },
+    {
+      "date": "2025-01-21",
+      "views": 6649,
+      "clicks": 465,
+      "conversions": 42,
+      "revenue": 7160.16,
+      "bounceRate": 0.53
+    },
+    {
+      "date": "2025-01-22",
+      "views": 7322,
+      "clicks": 513,
+      "conversions": 62,
+      "revenue": 14689.04,
+      "bounceRate": 0.45
+    },
+    {
+      "date": "2025-01-23",
+      "views": 5940,
+      "clicks": 356,
+      "conversions": 18,
+      "revenue": 1499.58,
+      "bounceRate": 0.58
+    },
+    {
+      "date": "2025-01-24",
+      "views": 7044,
+      "clicks": 423,
+      "conversions": 51,
+      "revenue": 11048.64,
+      "bounceRate": 0.5
+    },
+    {
+      "date": "2025-01-25",
+      "views": 4333,
+      "clicks": 173,
+      "conversions": 24,
+      "revenue": 5868,
+      "bounceRate": 0.61
+    },
+    {
+      "date": "2025-01-26",
+      "views": 5607,
+      "clicks": 224,
+      "conversions": 29,
+      "revenue": 6848.35,
+      "bounceRate": 0.63
+    },
+    {
+      "date": "2025-01-27",
+      "views": 5741,
+      "clicks": 172,
+      "conversions": 12,
+      "revenue": 3304.56,
+      "bounceRate": 0.38
+    },
+    {
+      "date": "2025-01-28",
+      "views": 7980,
+      "clicks": 399,
+      "conversions": 48,
+      "revenue": 2682.72,
+      "bounceRate": 0.56
+    },
+    {
+      "date": "2025-01-29",
+      "views": 7282,
+      "clicks": 291,
+      "conversions": 41,
+      "revenue": 2757.25,
+      "bounceRate": 0.42
+    },
+    {
+      "date": "2025-01-30",
+      "views": 7782,
+      "clicks": 467,
+      "conversions": 42,
+      "revenue": 10105.2,
+      "bounceRate": 0.49
+    },
+    {
+      "date": "2025-01-31",
+      "views": 5044,
+      "clicks": 101,
+      "conversions": 8,
+      "revenue": 584.4,
+      "bounceRate": 0.48
+    },
+    {
+      "date": "2025-02-01",
+      "views": 3560,
+      "clicks": 142,
+      "conversions": 17,
+      "revenue": 4318.68,
+      "bounceRate": 0.63
+    },
+    {
+      "date": "2025-02-02",
+      "views": 5609,
+      "clicks": 168,
+      "conversions": 17,
+      "revenue": 5039.82,
+      "bounceRate": 0.43
+    },
+    {
+      "date": "2025-02-03",
+      "views": 5841,
+      "clicks": 117,
+      "conversions": 14,
+      "revenue": 2971.64,
+      "bounceRate": 0.54
+    },
+    {
+      "date": "2025-02-04",
+      "views": 5403,
+      "clicks": 378,
+      "conversions": 53,
+      "revenue": 15830.04,
+      "bounceRate": 0.62
+    },
+    {
+      "date": "2025-02-05",
+      "views": 6803,
+      "clicks": 408,
+      "conversions": 41,
+      "revenue": 6257.01,
+      "bounceRate": 0.53
+    },
+    {
+      "date": "2025-02-06",
+      "views": 5788,
+      "clicks": 347,
+      "conversions": 28,
+      "revenue": 5273.52,
+      "bounceRate": 0.57
+    },
+    {
+      "date": "2025-02-07",
+      "views": 6273,
+      "clicks": 251,
+      "conversions": 20,
+      "revenue": 5313.6,
+      "bounceRate": 0.45
+    },
+    {
+      "date": "2025-02-08",
+      "views": 6095,
+      "clicks": 427,
+      "conversions": 56,
+      "revenue": 12774.16,
+      "bounceRate": 0.44
+    },
+    {
+      "date": "2025-02-09",
+      "views": 2517,
+      "clicks": 50,
+      "conversions": 4,
+      "revenue": 482.88,
+      "bounceRate": 0.42
+    },
+    {
+      "date": "2025-02-10",
+      "views": 6785,
+      "clicks": 271,
+      "conversions": 16,
+      "revenue": 3771.2,
+      "bounceRate": 0.54
+    },
+    {
+      "date": "2025-02-11",
+      "views": 5888,
+      "clicks": 177,
+      "conversions": 16,
+      "revenue": 4472.64,
+      "bounceRate": 0.41
+    },
+    {
+      "date": "2025-02-12",
+      "views": 6470,
+      "clicks": 324,
+      "conversions": 26,
+      "revenue": 6495.84,
+      "bounceRate": 0.45
+    },
+    {
+      "date": "2025-02-13",
+      "views": 7939,
+      "clicks": 159,
+      "conversions": 21,
+      "revenue": 2900.52,
+      "bounceRate": 0.56
+    },
+    {
+      "date": "2025-02-14",
+      "views": 4307,
+      "clicks": 258,
+      "conversions": 23,
+      "revenue": 2636.26,
+      "bounceRate": 0.39
+    },
+    {
+      "date": "2025-02-15",
+      "views": 3193,
+      "clicks": 224,
+      "conversions": 18,
+      "revenue": 3429.54,
+      "bounceRate": 0.68
+    },
+    {
+      "date": "2025-02-16",
+      "views": 3857,
+      "clicks": 309,
+      "conversions": 25,
+      "revenue": 3694.75,
+      "bounceRate": 0.57
+    },
+    {
+      "date": "2025-02-17",
+      "views": 4897,
+      "clicks": 343,
+      "conversions": 31,
+      "revenue": 2410.56,
+      "bounceRate": 0.36
+    },
+    {
+      "date": "2025-02-18",
+      "views": 4523,
+      "clicks": 181,
+      "conversions": 25,
+      "revenue": 2552.25,
+      "bounceRate": 0.48
+    },
+    {
+      "date": "2025-02-19",
+      "views": 7514,
+      "clicks": 301,
+      "conversions": 18,
+      "revenue": 913.68,
+      "bounceRate": 0.67
+    },
+    {
+      "date": "2025-02-20",
+      "views": 5230,
+      "clicks": 418,
+      "conversions": 59,
+      "revenue": 7582.68,
+      "bounceRate": 0.62
+    },
+    {
+      "date": "2025-02-21",
+      "views": 4642,
+      "clicks": 279,
+      "conversions": 25,
+      "revenue": 3568,
+      "bounceRate": 0.43
+    },
+    {
+      "date": "2025-02-22",
+      "views": 5500,
+      "clicks": 165,
+      "conversions": 10,
+      "revenue": 1122.2,
+      "bounceRate": 0.32
+    },
+    {
+      "date": "2025-02-23",
+      "views": 3054,
+      "clicks": 214,
+      "conversions": 28,
+      "revenue": 4337.48,
+      "bounceRate": 0.45
+    },
+    {
+      "date": "2025-02-24",
+      "views": 4486,
+      "clicks": 314,
+      "conversions": 28,
+      "revenue": 2358.72,
+      "bounceRate": 0.57
+    },
+    {
+      "date": "2025-02-25",
+      "views": 4451,
+      "clicks": 312,
+      "conversions": 25,
+      "revenue": 2781.25,
+      "bounceRate": 0.6
+    },
+    {
+      "date": "2025-02-26",
+      "views": 5435,
+      "clicks": 109,
+      "conversions": 13,
+      "revenue": 3556.28,
+      "bounceRate": 0.32
+    },
+    {
+      "date": "2025-02-27",
+      "views": 6330,
+      "clicks": 253,
+      "conversions": 25,
+      "revenue": 3670,
+      "bounceRate": 0.66
+    },
+    {
+      "date": "2025-02-28",
+      "views": 5846,
+      "clicks": 351,
+      "conversions": 18,
+      "revenue": 2948.76,
+      "bounceRate": 0.65
+    },
+    {
+      "date": "2025-03-01",
+      "views": 6277,
+      "clicks": 126,
+      "conversions": 9,
+      "revenue": 771.84,
+      "bounceRate": 0.35
+    }
+  ]
+}

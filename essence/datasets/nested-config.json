@@ -1,0 +1,153 @@
+{
+  "environment": "development",
+  "version": "2.2.16",
+  "database": {
+    "host": "db.example.com",
+    "port": 5432,
+    "name": "myapp_db",
+    "pool": {
+      "min": 2,
+      "max": 19,
+      "idleTimeout": 30000
+    },
+    "replicas": [
+      {
+        "host": "replica-1.example.com",
+        "port": 5432,
+        "priority": 1
+      },
+      {
+        "host": "replica-2.example.com",
+        "port": 5432,
+        "priority": 2
+      },
+      {
+        "host": "replica-3.example.com",
+        "port": 5432,
+        "priority": 3
+      }
+    ]
+  },
+  "features": {
+    "darkMode": {
+      "enabled": false,
+      "rollout": 71,
+      "variants": [
+        {
+          "name": "default",
+          "weight": 70,
+          "config": {
+            "theme": "dark",
+            "animations": true
+          }
+        },
+        {
+          "name": "minimal",
+          "weight": 30,
+          "config": {
+            "theme": "dark",
+            "animations": false
+          }
+        }
+      ]
+    },
+    "analytics": {
+      "enabled": true,
+      "rollout": 13,
+      "variants": [
+        {
+          "name": "full",
+          "weight": 100,
+          "config": {
+            "tracking": "all",
+            "sampling": 1
+          }
+        }
+      ]
+    }
+  },
+  "authentication": {
+    "providers": [
+      {
+        "name": "oauth2",
+        "clientId": "abc-123-def",
+        "scopes": [
+          "read",
+          "write",
+          "admin"
+        ],
+        "config": {
+          "authUrl": "https://auth.example.com",
+          "tokenUrl": "https://token.example.com"
+        }
+      },
+      {
+        "name": "saml",
+        "clientId": "xyz-789-uvw",
+        "scopes": [
+          "read"
+        ],
+        "config": {
+          "entryPoint": "https://saml.example.com",
+          "cert": "MIIC..."
+        }
+      }
+    ],
+    "session": {
+      "secret": "super-secret-key-12345",
+      "duration": 86400,
+      "refreshThreshold": 3600
+    }
+  },
+  "permissions": {
+    "roles": {
+      "admin": {
+        "permissions": [
+          "read",
+          "write",
+          "delete",
+          "manage_users",
+          "manage_roles"
+        ],
+        "inherits": []
+      },
+      "editor": {
+        "permissions": [
+          "read",
+          "write"
+        ],
+        "inherits": [
+          "viewer"
+        ]
+      },
+      "viewer": {
+        "permissions": [
+          "read"
+        ],
+        "inherits": []
+      }
+    },
+    "groups": {
+      "engineering": {
+        "members": [
+          "alice@example.com",
+          "bob@example.com",
+          "charlie@example.com"
+        ],
+        "roles": [
+          "admin",
+          "editor"
+        ]
+      },
+      "support": {
+        "members": [
+          "dave@example.com",
+          "eve@example.com"
+        ],
+        "roles": [
+          "viewer"
+        ]
+      }
+    }
+  }
+}

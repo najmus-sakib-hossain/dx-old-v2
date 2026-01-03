@@ -1,12 +1,12 @@
-environment: staging
-version: 2.6.20
+environment: development
+version: 2.2.16
 database:
   host: db.example.com
   port: 5432
   name: myapp_db
   pool:
     min: 2
-    max: 37
+    max: 19
     idleTimeout: 30000
   replicas[3]{host,port,priority}:
     replica-1.example.com,5432,1
@@ -15,7 +15,7 @@ database:
 features:
   darkMode:
     enabled: false
-    rollout: 17
+    rollout: 71
     variants:
       -       name: default
       weight: 70
@@ -28,8 +28,8 @@ features:
         theme: dark
         animations: false
   analytics:
-    enabled: false
-    rollout: 71
+    enabled: true
+    rollout: 13
     variants:
       -       name: full
       weight: 100

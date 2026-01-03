@@ -1,0 +1,698 @@
+[
+  {
+    "id": "q1",
+    "prompt": "What is the salary of Susan Miller?",
+    "groundTruth": "111411",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q2",
+    "prompt": "What department does Susan Miller work in?",
+    "groundTruth": "Engineering",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q3",
+    "prompt": "What is the email address of Susan Miller?",
+    "groundTruth": "susan.miller@example.com",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q4",
+    "prompt": "What is the salary of William Moore?",
+    "groundTruth": "130989",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q5",
+    "prompt": "What department does William Moore work in?",
+    "groundTruth": "Marketing",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q6",
+    "prompt": "What is the email address of William Moore?",
+    "groundTruth": "william.moore@example.com",
+    "type": "field-retrieval",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q7",
+    "prompt": "How many employees work in Engineering?",
+    "groundTruth": "17",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q8",
+    "prompt": "How many employees work in Sales?",
+    "groundTruth": "17",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q9",
+    "prompt": "How many employees work in Marketing?",
+    "groundTruth": "17",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q10",
+    "prompt": "How many employees have a salary greater than 60000?",
+    "groundTruth": "85",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q11",
+    "prompt": "How many employees have a salary greater than 80000?",
+    "groundTruth": "65",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q12",
+    "prompt": "How many employees have a salary greater than 100000?",
+    "groundTruth": "46",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q13",
+    "prompt": "How many employees are in the dataset?",
+    "groundTruth": "100",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q14",
+    "prompt": "What is the average salary across all employees?",
+    "groundTruth": "95921",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q15",
+    "prompt": "How many employees are active?",
+    "groundTruth": "82",
+    "type": "aggregation",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q16",
+    "prompt": "How many employees in Engineering have a salary greater than 80000?",
+    "groundTruth": "10",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q17",
+    "prompt": "How many employees in Sales have a salary greater than 80000?",
+    "groundTruth": "8",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q18",
+    "prompt": "How many employees in Marketing have a salary greater than 80000?",
+    "groundTruth": "11",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q19",
+    "prompt": "How many active employees have more than 5 years of experience?",
+    "groundTruth": "64",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q20",
+    "prompt": "How many active employees have more than 10 years of experience?",
+    "groundTruth": "52",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q21",
+    "prompt": "How many active employees have more than 15 years of experience?",
+    "groundTruth": "34",
+    "type": "filtering",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q22",
+    "prompt": "What is the total for order ORD-0001?",
+    "groundTruth": "691.77",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "number"
+  },
+  {
+    "id": "q23",
+    "prompt": "What is the status of order ORD-0001?",
+    "groundTruth": "pending",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "string"
+  },
+  {
+    "id": "q24",
+    "prompt": "What is the customer name for order ORD-0001?",
+    "groundTruth": "Barbara Smith",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "string"
+  },
+  {
+    "id": "q25",
+    "prompt": "How many items are in order ORD-0001?",
+    "groundTruth": "2",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q26",
+    "prompt": "What is the total for order ORD-0007?",
+    "groundTruth": "1120.86",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "number"
+  },
+  {
+    "id": "q27",
+    "prompt": "What is the status of order ORD-0007?",
+    "groundTruth": "processing",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "string"
+  },
+  {
+    "id": "q28",
+    "prompt": "What is the customer name for order ORD-0007?",
+    "groundTruth": "Joseph Smith",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "string"
+  },
+  {
+    "id": "q29",
+    "prompt": "How many items are in order ORD-0007?",
+    "groundTruth": "2",
+    "type": "field-retrieval",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q30",
+    "prompt": "How many orders have status \"pending\"?",
+    "groundTruth": "10",
+    "type": "aggregation",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q31",
+    "prompt": "How many orders have status \"processing\"?",
+    "groundTruth": "10",
+    "type": "aggregation",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q32",
+    "prompt": "How many orders have status \"shipped\"?",
+    "groundTruth": "10",
+    "type": "aggregation",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q33",
+    "prompt": "How many orders are in the dataset?",
+    "groundTruth": "50",
+    "type": "aggregation",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q34",
+    "prompt": "What is the total revenue across all orders?",
+    "groundTruth": "40702.45",
+    "type": "aggregation",
+    "dataset": "nested",
+    "answerType": "number"
+  },
+  {
+    "id": "q35",
+    "prompt": "How many orders have a total greater than 200?",
+    "groundTruth": "46",
+    "type": "filtering",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q36",
+    "prompt": "How many orders have a total greater than 400?",
+    "groundTruth": "42",
+    "type": "filtering",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q37",
+    "prompt": "How many orders have a total greater than 600?",
+    "groundTruth": "34",
+    "type": "filtering",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q38",
+    "prompt": "What are the views for 2025-01-01?",
+    "groundTruth": "4836",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q39",
+    "prompt": "What is the revenue for 2025-01-01?",
+    "groundTruth": "1852.5",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "number"
+  },
+  {
+    "id": "q40",
+    "prompt": "How many conversions were there on 2025-01-01?",
+    "groundTruth": "19",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q41",
+    "prompt": "What are the views for 2025-01-08?",
+    "groundTruth": "7900",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q42",
+    "prompt": "What is the revenue for 2025-01-08?",
+    "groundTruth": "7494.36",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "number"
+  },
+  {
+    "id": "q43",
+    "prompt": "How many conversions were there on 2025-01-08?",
+    "groundTruth": "57",
+    "type": "field-retrieval",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q44",
+    "prompt": "How many days of data are in the dataset?",
+    "groundTruth": "60",
+    "type": "aggregation",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q45",
+    "prompt": "What is the total number of views across all dates?",
+    "groundTruth": "341812",
+    "type": "aggregation",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q46",
+    "prompt": "What is the total revenue across all dates?",
+    "groundTruth": "262494.61",
+    "type": "aggregation",
+    "dataset": "analytics",
+    "answerType": "number"
+  },
+  {
+    "id": "q47",
+    "prompt": "How many days had more than 6000 views and more than 15 conversions?",
+    "groundTruth": "22",
+    "type": "filtering",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q48",
+    "prompt": "How many days had more than 7000 views and more than 15 conversions?",
+    "groundTruth": "11",
+    "type": "filtering",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q49",
+    "prompt": "How many stars does freeCodeCamp/freeCodeCamp have?",
+    "groundTruth": "430886",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q50",
+    "prompt": "How many forks does freeCodeCamp/freeCodeCamp have?",
+    "groundTruth": "42146",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q51",
+    "prompt": "What is the main branch of freeCodeCamp/freeCodeCamp?",
+    "groundTruth": "main",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "string"
+  },
+  {
+    "id": "q52",
+    "prompt": "How many stars does awesome-selfhosted/awesome-selfhosted have?",
+    "groundTruth": "255143",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q53",
+    "prompt": "How many forks does awesome-selfhosted/awesome-selfhosted have?",
+    "groundTruth": "11802",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q54",
+    "prompt": "What is the main branch of awesome-selfhosted/awesome-selfhosted?",
+    "groundTruth": "master",
+    "type": "field-retrieval",
+    "dataset": "github",
+    "answerType": "string"
+  },
+  {
+    "id": "q55",
+    "prompt": "How many repositories are in the dataset?",
+    "groundTruth": "100",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q56",
+    "prompt": "What is the total number of stars across all repositories?",
+    "groundTruth": "15413563",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q57",
+    "prompt": "What is the total number of forks across all repositories?",
+    "groundTruth": "2528243",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q58",
+    "prompt": "How many repositories have more than 100000 stars?",
+    "groundTruth": "77",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q59",
+    "prompt": "How many repositories have more than 150000 stars?",
+    "groundTruth": "37",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q60",
+    "prompt": "How many repositories have more than 200000 stars?",
+    "groundTruth": "16",
+    "type": "aggregation",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q61",
+    "prompt": "How many repositories have more than 100000 stars and more than 20000 forks?",
+    "groundTruth": "43",
+    "type": "filtering",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q62",
+    "prompt": "How many repositories have more than 150000 stars and more than 30000 forks?",
+    "groundTruth": "25",
+    "type": "filtering",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q63",
+    "prompt": "What is the status code for the log at 2025-01-08T23:41:02Z?",
+    "groundTruth": "269",
+    "type": "field-retrieval",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q64",
+    "prompt": "What endpoint was called at 2025-01-08T23:41:02Z?",
+    "groundTruth": "/api/users",
+    "type": "field-retrieval",
+    "dataset": "event-logs",
+    "answerType": "string"
+  },
+  {
+    "id": "q65",
+    "prompt": "What is the status code for the log at 2025-01-10T02:00:54Z?",
+    "groundTruth": "252",
+    "type": "field-retrieval",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q66",
+    "prompt": "What endpoint was called at 2025-01-10T02:00:54Z?",
+    "groundTruth": "/api/payments",
+    "type": "field-retrieval",
+    "dataset": "event-logs",
+    "answerType": "string"
+  },
+  {
+    "id": "q67",
+    "prompt": "How many log entries are in the dataset?",
+    "groundTruth": "75",
+    "type": "aggregation",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q68",
+    "prompt": "How many error logs are there?",
+    "groundTruth": "28",
+    "type": "aggregation",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q69",
+    "prompt": "How many warning logs are there?",
+    "groundTruth": "24",
+    "type": "aggregation",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q70",
+    "prompt": "How many error logs have retryable errors?",
+    "groundTruth": "16",
+    "type": "filtering",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  },
+  {
+    "id": "q71",
+    "prompt": "What is the environment setting?",
+    "groundTruth": "development",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "string"
+  },
+  {
+    "id": "q72",
+    "prompt": "What is the version?",
+    "groundTruth": "2.2.16",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "string"
+  },
+  {
+    "id": "q73",
+    "prompt": "What is the database host?",
+    "groundTruth": "db.example.com",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "string"
+  },
+  {
+    "id": "q74",
+    "prompt": "What is the database port?",
+    "groundTruth": "5432",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q75",
+    "prompt": "What is the max pool size?",
+    "groundTruth": "19",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q76",
+    "prompt": "How many database replicas are configured?",
+    "groundTruth": "3",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q77",
+    "prompt": "Is dark mode enabled?",
+    "groundTruth": "no",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "boolean"
+  },
+  {
+    "id": "q78",
+    "prompt": "What is the session duration?",
+    "groundTruth": "86400",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q79",
+    "prompt": "How many authentication providers are configured?",
+    "groundTruth": "2",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q80",
+    "prompt": "How many permission roles are defined?",
+    "groundTruth": "3",
+    "type": "field-retrieval",
+    "dataset": "nested-config",
+    "answerType": "integer"
+  },
+  {
+    "id": "q81",
+    "prompt": "How many employee records are in the dataset?",
+    "groundTruth": "100",
+    "type": "structure-awareness",
+    "dataset": "tabular",
+    "answerType": "integer"
+  },
+  {
+    "id": "q82",
+    "prompt": "List the field names for employees (comma-separated)",
+    "groundTruth": "id,name,email,department,salary,yearsExperience,active",
+    "type": "structure-awareness",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q83",
+    "prompt": "What is the department of the last employee?",
+    "groundTruth": "HR",
+    "type": "structure-awareness",
+    "dataset": "tabular",
+    "answerType": "string"
+  },
+  {
+    "id": "q84",
+    "prompt": "How many order records are in the dataset?",
+    "groundTruth": "50",
+    "type": "structure-awareness",
+    "dataset": "nested",
+    "answerType": "integer"
+  },
+  {
+    "id": "q85",
+    "prompt": "How many analytics records are in the dataset?",
+    "groundTruth": "60",
+    "type": "structure-awareness",
+    "dataset": "analytics",
+    "answerType": "integer"
+  },
+  {
+    "id": "q86",
+    "prompt": "How many repository records are in the dataset?",
+    "groundTruth": "100",
+    "type": "structure-awareness",
+    "dataset": "github",
+    "answerType": "integer"
+  },
+  {
+    "id": "q87",
+    "prompt": "How many log entries are in the dataset?",
+    "groundTruth": "75",
+    "type": "structure-awareness",
+    "dataset": "event-logs",
+    "answerType": "integer"
+  }
+]
