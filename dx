@@ -1,76 +1,35 @@
-name                = dx
-version             = 0.0.1
-title               = "Enhanced Developing Experience"
-description         = "Orchestrate don't just own your code"
-author              = essensefromexistence
-workspace           = @/www | @/backend
-editors             = neovim | zed | vscode | cursor | antigravity | replit | firebase-studio
-
-[forge]
-repository          = https://dx.vercel.app/essensefromexistence/dx
-container           = none
-pipeline            = none
-tasks               = none
-items               = cli | docs | examples | packages | scripts | style | tests
-
-[stack]
-js                  = javascript | bun-runtime | tsc     | vite   | bun-package-manager | react 
-python              = py         | python      | cpython | python | uv                  | django
-
-[style]
-path                = @/style
-themes              = dx
-
-[ui]
-path                = @/components/ui
-components          = button | card | modal | navbar | footer | all
-
-[media]
-images              = @/media/images
-videos              = @/media/videos
-sounds              = @/media/sounds
-assets              = @/media/assets
-
-[icon]
-path                = @/icons
-pack                = Lucide | Hugeicons | all
-variant             = default
-
-[font]
-path                = @/fonts
-default             = Inter | "Jetbrain Mono" | all
-
-[driven]
-path                = @/driven
-
-[generator]
-path                = @/generator
-
-[scripts]
-dev                 = www dev
-status              = dx forge status
-build               = dx workspace build
-
-[dependencies]
-dx-package-1        = 0.0.1
-dx-package-2        = 0.0.1
-
-[i18n.locales]
-path                = @/locales
-default             = en-US
-dev                 = en-US
-prod                = all
-
-[i18n.ttses]
-path                = @/media/sounds
-default             = en-US
-dev                 = en-US | bn-BD
-prod                = all
-
-[js.dependencies]
-react               = 19.0.1
-next                = 16.0.1
-
-[python.dependencies]
-django              = latest
-numpy               = latest
+nm|dx
+v|0.0.1
+tt|Enhanced Developing Experience
+ds|Orchestrate don't just own your code
+au|essensefromexistence
+ws|*@/www,@/backend
+ed|*neovim,zed,vscode,cursor,antigravity,replit,firebase-studio
+#f(repo|cont|pl|tk|it)
+https://dx.vercel.app/essensefromexistence/dx|none|none|none|*cli,docs,examples,packages,scripts,style,tests
+#:js|javascript|bun-runtime|tsc|vite|bun-package-manager|react
+#:python|py|python|cpython|python|uv|django
+#y(pt|th)
+@/style|dx
+#u(pt|cp)
+@/components/ui|*button,card,modal,navbar,footer,all
+#m(img|vid|snd|ast)
+@/media/images|@/media/videos|@/media/sounds|@/media/assets
+#o(pt|pk|vt)
+@/icons|*Lucide,Hugeicons,all|default
+#t(pt|df)
+@/fonts|*Inter,Jetbrain Mono,all
+#d(pt)
+@/driven
+#g(pt)
+@/generator
+#s(dv|st|build)
+www dev|dx forge status|dx workspace build
+#x(dx-package-1|dx-package-2)
+0.0.1|0.0.1
+#i(locales_pt|locales_df|locales_dv|locales_pd|ttses_pt|ttses_df|ttses_dv|ttses_pd)
+@/locales|en-US|en-US|all|@/media/sounds|en-US|*en-US,bn-BD|all
+#j(dependencies_react|dependencies_next)
+19.0.1|16.0.1
+#p(dependencies_django|dependencies_numpy)
+latest|latest
