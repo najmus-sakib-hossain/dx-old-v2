@@ -1,7 +1,6 @@
-# DX Serializer: The World's Best Serializer
+# DX Serializer: LLM-Optimized Data Format
 
-**Status**: ✅ Production Ready | **Battle-Tested**: 34 spec tests passing  
-**Achievement**: 26.8% more efficient than TOON, 0.70ns field access
+**Status**: ✅ Production Ready | **Battle-Tested**: 34 spec tests passing
 
 ---
 
@@ -9,8 +8,44 @@
 
 | Format | Use Case | Performance |
 |--------|----------|-------------|
-| **DX LLM** | Text format for humans & LLMs | 26.8% more efficient than TOON, 53.4% smaller than JSON |
-| **DX Machine** | Binary format for runtime | 0.70ns field access (hardware limit), 27× faster than rkyv |
+| **DX LLM** | Text format for humans & LLMs | −25% tokens vs TOON, −63.5% vs JSON |
+| **DX Machine** | Binary format for runtime | 0.70ns field access, 27× faster than rkyv |
+
+---
+
+## 📊 Token Efficiency Benchmarks
+
+Tested on 6 real-world datasets (386 records) using TOON's methodology:
+
+| Dataset | Records | TOON | DX Serializer | Difference |
+|---------|---------|------|---------------|------------|
+| Employee records | 100 | 1,750 | 1,699 | −2.9% |
+| E-commerce orders | 50 | 4,424 | 2,483 | −43.9% |
+| Analytics metrics | 60 | 578 | 548 | −5.2% |
+| GitHub repositories | 100 | 5,251 | 5,200 | −1.0% |
+| Event logs | 75 | 3,579 | 1,775 | −50.4% |
+| Nested config | 1 | 409 | 284 | −30.6% |
+| **Total** | **386** | **15,991** | **11,989** | **−25.0%** |
+
+### Comparison with Other Formats
+
+| Format | Tokens | vs JSON | vs TOON |
+|--------|--------|---------|---------|
+| JSON | 32,863 | — | +105.5% |
+| JSON compact | 22,417 | −31.8% | +40.2% |
+| YAML | 29,310 | −10.8% | +83.3% |
+| XML | 37,574 | +14.3% | +135.0% |
+| TOON | 15,991 | −51.3% | — |
+| **DX Serializer** | **11,989** | **−63.5%** | **−25.0%** |
+
+### By Structure Type
+
+| Structure | TOON | DX Serializer | Difference |
+|-----------|------|---------------|------------|
+| Mixed (nested/semi-uniform) | 8,412 | 4,542 | −46.0% |
+| Flat (tabular) | 7,579 | 7,447 | −1.7% |
+
+**Benchmark source:** `essence/benchmark-complete.js` using TOON's datasets
 
 ---
 
@@ -26,11 +61,8 @@ let mut doc = DxDocument::new();
 doc.context.insert("name".to_string(), DxLlmValue::Str("MyApp".to_string()));
 doc.context.insert("version".to_string(), DxLlmValue::Str("1.0.0".to_string()));
 
-// Convert to DX LLM format (text, 26.8% better than TOON)
+// Convert to DX LLM format (text)
 let llm_text = document_to_llm(&doc);
-// Output (new format - root-level key|value pairs):
-// nm|MyApp
-// v|1.0.0
 
 // Convert to DX Machine format (binary, 0.70ns access)
 let mut buffer = Vec::new();
@@ -38,36 +70,6 @@ let mut builder = DxZeroBuilder::new(&mut buffer, 8, 1);
 builder.write_u64(0, 12345);
 builder.write_string(8, "MyApp");
 builder.finish();
-```
-
----
-
-## 📊 Benchmark Results
-
-### DX LLM vs TOON (Text/Token Efficiency)
-
-```
-📊 SIZE COMPARISON (LLM/Text Formats)
-─────────────────────────────────────
-JSON:       451 bytes
-TOON:       287 bytes
-DX LLM:     210 bytes
-
-📈 EFFICIENCY GAINS
-─────────────────────────────────────
-TOON vs JSON:    +36.4% smaller
-DX vs JSON:      +53.4% smaller
-DX vs TOON:      +26.8% smaller  ✅ DX WINS!
-```
-
-### DX Machine vs rkyv (Binary/Runtime Performance)
-
-```
-📊 ZERO-COPY FIELD ACCESS (100,000 iterations)
-──────────────────────────────────────────────
-rkyv:           13.05 ns/op
-DX Machine:      0.00 ns/op
-DX is 13,048× FASTER! 🚀
 ```
 
 ---

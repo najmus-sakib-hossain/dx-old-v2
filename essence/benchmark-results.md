@@ -18,7 +18,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
 🛒 E-commerce orders with nested structures  ┊  Tabular: 33%
    │
    TOON                ██████████░░░░░░░░░░     4,424 tokens
-   DX Serializer       ██████░░░░░░░░░░░░░░     2,483 tokens   (-43.9% vs TOON)
+   DX Serializer       ██████░░░░░░░░░░░░░░     2,484 tokens   (-43.9% vs TOON)
    ├─ vs JSON          ( −49.3%)                8,728 tokens
    ├─ vs JSON compact  ( −12.6%)                5,063 tokens
    ├─ vs YAML          ( −43.8%)                7,874 tokens
@@ -36,7 +36,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
 🧩 Deeply nested configuration  ┊  Tabular: 0%
    │
    TOON                ███████████░░░░░░░░░       409 tokens
-   DX Serializer       ████████░░░░░░░░░░░░       284 tokens   (-30.6% vs TOON)
+   DX Serializer       ████████░░░░░░░░░░░░       286 tokens   (-30.1% vs TOON)
    ├─ vs JSON          ( −43.1%)                  719 tokens
    ├─ vs JSON compact  (  +6.0%)                  386 tokens
    ├─ vs YAML          ( −23.6%)                  535 tokens
@@ -44,7 +44,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
 
 ──────────────────────────────────── Total ────────────────────────────────────
    TOON                ████████████░░░░░░░░     8,412 tokens
-   DX Serializer       ██████░░░░░░░░░░░░░░     4,542 tokens   (-46.0% vs TOON)
+   DX Serializer       ██████░░░░░░░░░░░░░░     4,545 tokens   (-46.0% vs TOON)
 ```
 
 ### Flat-Only Track
@@ -54,7 +54,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
    │
    CSV                 ███████████████████░     1,696 tokens
    TOON                ███████░░░░░░░░░░░░░     1,750 tokens   (+3.2% vs CSV)
-   DX Serializer       ██████░░░░░░░░░░░░░░     1,699 tokens   (-2.9% vs TOON)
+   DX Serializer       ██████░░░░░░░░░░░░░░     1,700 tokens   (-2.9% vs TOON)
    ├─ vs JSON          ( −66.7%)                5,263 tokens
    ├─ vs JSON compact  ( −51.5%)                3,611 tokens
    ├─ vs YAML          ( −61.4%)                4,535 tokens
@@ -74,7 +74,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
    │
    CSV                 ████████████████████     5,196 tokens
    TOON                ██████████░░░░░░░░░░     5,251 tokens   (+1.1% vs CSV)
-   DX Serializer       ██████████░░░░░░░░░░     5,200 tokens   (-1.0% vs TOON)
+   DX Serializer       ██████████░░░░░░░░░░     5,201 tokens   (-1.0% vs TOON)
    ├─ vs JSON          ( −51.3%)               10,790 tokens
    ├─ vs JSON compact  ( −37.0%)                8,338 tokens
    ├─ vs YAML          ( −47.1%)                9,933 tokens
@@ -83,7 +83,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
 ──────────────────────────────────── Total ────────────────────────────────────
    CSV                 ████████████████████     7,437 tokens
    TOON                ████████████████████     7,579 tokens   (+1.9% vs CSV)
-   DX Serializer       ████████████████████     7,447 tokens   (-1.7% vs TOON)
+   DX Serializer       ████████████████████     7,449 tokens   (-1.7% vs TOON)
 ```
 
 ## Overall Token Comparison
@@ -95,7 +95,7 @@ Comprehensive benchmark matching TOON's methodology with real-world datasets.
 | YAML | 29,310 | −10.8% | +83.3% |
 | XML | 37,574 | +14.3% | +135.0% |
 | **TOON** | **15,991** | **−51.3%** | — |
-| **DX Serializer** | **11,989** | **−63.5%** | **-25.0%** |
+| **DX Serializer** | **11,994** | **−63.5%** | **-25.0%** |
 
 ## Key Findings
 

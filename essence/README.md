@@ -57,7 +57,7 @@ metrics[2]{date,views,clicks,conversions,revenue,bounceRate}:
 
 ### DX Serializer
 ```
-metrics(date,views,clicks,conversions,revenue,bounceRate)[
+metrics:2(date,views,clicks,conversions,revenue,bounceRate)[
 2025-01-01,6621,265,29,8669.84,0.57
 2025-01-02,6693,201,28,6350.68,0.63]
 ```

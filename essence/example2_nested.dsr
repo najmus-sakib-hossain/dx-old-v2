@@ -1,4 +1,4 @@
-logs(timestamp,level,endpoint,statusCode,responseTime,error(message,retryable))[
+logs:4(timestamp,level,endpoint,statusCode,responseTime,error(message,retryable))[
 2025-01-15T10:23:45Z,info,/api/users,200,45
 2025-01-15T10:24:12Z,error,/api/orders,500,120,(Database timeout,true)
 2025-01-15T10:25:03Z,info,/api/products,200,32

@@ -1,4 +1,4 @@
-orders(orderId,customer(id,name,email,phone),items(sku,name,quantity,price)[],subtotal,tax,total,status,orderDate)[
+orders:50(orderId,customer(id,name,email,phone),items(sku,name,quantity,price)[],subtotal,tax,total,status,orderDate)[
 ORD-0001,(1,Barbara Smith,barbara.smith@example.com,+1-908-476-8892),[(SKU-404484,Wireless Mouse,1,35.88)(SKU-394266,USB Cable,5,120.93)],640.53,51.24,691.77,pending,2025-01-22
 ORD-0002,(2,William Rodriguez,william.rodriguez@example.com,+1-594-598-1234),[(SKU-814122,Wireless Mouse,5,69.51)(SKU-640487,USB Cable,1,129.94)],477.49,38.2,515.69,processing,2025-04-09
 ORD-0003,(3,Thomas Jones,thomas.jones@example.com,+1-706-855-2335),[(SKU-610229,Wireless Mouse,5,168.42)],842.1,67.37,909.47,shipped,2025-10-03

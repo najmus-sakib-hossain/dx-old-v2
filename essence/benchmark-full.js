@@ -530,7 +530,7 @@ function serializeDsrTable(arr, name) {
         return values.join(',');
     });
 
-    return `${name}(${schema})[\n${rows.join('\n')}]`;
+    return `${name}:${arr.length}(${schema})[\n${rows.join('\n')}]`;
 }
 
 

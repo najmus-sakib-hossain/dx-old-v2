@@ -1,4 +1,4 @@
-metrics(date,views,clicks,conversions,revenue,bounceRate)[
+metrics:60(date,views,clicks,conversions,revenue,bounceRate)[
 2025-01-01,4836,193,19,1852.5,0.49
 2025-01-02,6525,196,25,1542.5,0.64
 2025-01-03,7927,238,31,3857.33,0.61

@@ -1,4 +1,4 @@
-logs(timestamp,level,endpoint,statusCode,responseTime,userId,error(message,stack,retryable))[
+logs:75(timestamp,level,endpoint,statusCode,responseTime,userId,error(message,stack,retryable))[
 2025-01-08T23:41:02Z,info,/api/users,269,3221,9039,
 2025-01-01T19:59:25Z,error,/api/auth,543,4752,6936,(Database connection timeout,"Error: Something went wrong\n  at handler\n  at process",true)
 2025-01-25T10:10:59Z,info,/api/auth,246,1587,5164,

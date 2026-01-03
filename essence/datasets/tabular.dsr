@@ -1,4 +1,4 @@
-employees(id,name,email,department,salary,yearsExperience,active)[
+employees:100(id,name,email,department,salary,yearsExperience,active)[
 1,Susan Miller,susan.miller@example.com,Engineering,111411,25,true
 2,Susan Brown,susan.brown@example.com,Sales,137733,18,false
 3,Joseph Miller,joseph.miller@example.com,Marketing,128359,5,true

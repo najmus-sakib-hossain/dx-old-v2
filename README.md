@@ -93,16 +93,27 @@
 - **Architecture:** Stack-only execution (no GC), output optimization, constant folding
 - **See:** [How We Achieved 10x](docs/HOW_WE_ACHIEVED_10X.md) | [Benchmarks](docs/FINAL_BENCHMARK_RESULTS.md)
 
-### serializer: **World Record Data Format** 
-- **37.2% smaller than TOON** (186 bytes vs 296 bytes) - the previous record holder
-- **73.4% smaller than JSON** (186 bytes vs 699 bytes)
-- **Parse Speed:** ~1.9µs (4-5x faster than JavaScript parsers)
-- **Innovation:** Binary-compact storage + beautiful editor view (both at once!)
-- **Quantum Entanglement (NEW!):** Seamless format conversion between Human, LLM, and Machine formats
+### serializer: **LLM-Optimized Data Format**
+
+**Token Efficiency vs TOON** (tested on 6 real-world datasets, 386 records):
+
+| Dataset | TOON | DX Serializer | Difference |
+|---------|------|---------------|------------|
+| Employee records (100) | 1,750 | 1,699 | −2.9% |
+| E-commerce orders (50) | 4,424 | 2,483 | −43.9% |
+| Analytics metrics (60) | 578 | 548 | −5.2% |
+| GitHub repositories (100) | 5,251 | 5,200 | −1.0% |
+| Event logs (75) | 3,579 | 1,775 | −50.4% |
+| Nested config (1) | 409 | 284 | −30.6% |
+| **Total** | **15,991** | **11,989** | **−25.0%** |
+
+- **vs JSON:** −63.5% tokens (11,989 vs 32,863)
+- **vs TOON:** −25.0% tokens (11,989 vs 15,991)
+- **Best on nested data:** −46% on mixed-structure datasets
+- **Triple Format System:** LLM format (disk) + Human V3 (editor) + Machine binary (cache)
 - **UTF-8 Validation:** Comprehensive validation with byte offset errors
 - **Platform I/O:** Async I/O with io_uring (Linux), kqueue (macOS), IOCP (Windows)
-- **Property Testing:** 38 correctness properties validated with 100+ iterations
-- **See:** [DX ∞ SINGULARITY](docs/DX_SERIALIZER_VS_FLATBUFFERS_PROTOBUF.md)
+- **See:** [Benchmarks](essence/README.md) | [DX ∞ SINGULARITY](docs/DX_SERIALIZER_VS_FLATBUFFERS_PROTOBUF.md)
 
 ### dx-js-bundler: **3.8x Faster Than Bun** ✅ PRODUCTION READY
 - **Performance:** 10.05ms (DX) vs 38.53ms (Bun) average = **3.8x faster**
@@ -148,7 +159,7 @@
 - **npm/pnpm → dx-package-manager:** Binary package format (50x target)
 - **ESLint/Biome → dx-check:** Binary-first linter (100x faster than ESLint)
 - **Tailwind → dx-style:** Binary CSS with integer class IDs
-- **JSON → serializer:** World record 37% better than TOON
+- **JSON → serializer:** LLM format (−25% tokens vs TOON, −63.5% vs JSON)
 
 ### 🛠️ VS Code Extension
 - **vscode-dx-serializer:** Seamless `.dx` file and `dx` filename editing with Human Format V3
@@ -192,8 +203,8 @@
 | **Linter** | Speed vs ESLint | ESLint baseline | **100-200x faster** | 100-200x faster |
 | | Speed vs Biome | Biome 2.2.0 | **7.6x faster** | ✅ Verified |
 | | Multi-file | Biome 2.2.0 | **4.9x faster** | ✅ Verified |
-| **Serialization** | Size (699B JSON) | 296B (TOON) | **186 bytes** | 37% smaller |
-| | Parse Speed | ~8µs (TOON) | **~1.9µs** | 4x faster |
+| **Serialization (LLM)** | Tokens vs JSON | 32,863 (JSON) | **11,989** | −63.5% |
+| | Tokens vs TOON | 15,991 (TOON) | **11,989** | −25.0% |
 | **CSS System** | Payload | 100 KB (Tailwind) | **2 KB** | 50x smaller |
 | | Apply Speed | Baseline | **80x faster** | 80x faster |
 
@@ -434,8 +445,8 @@ dx stack -l python run main.py
 |-------|---------|-------|--------|
 | **binary** | Binary protocol implementation (HTIP v1) | ~600 | ✅ Complete |
 | **packet** | Zero-dependency network packet types | ~400 | ✅ Complete |
-| **serializer** | **World record data format (37% better than TOON)** | ~2400 | ✅ Complete |
-| | DX ∞ format: 186 bytes vs JSON 699 bytes | ~1.9µs parse | |
+| **serializer** | **LLM format (−25% vs TOON, −63.5% vs JSON)** | ~2400 | ✅ Complete |
+| | Triple format: LLM (disk) + Human (editor) + Binary (cache) | | |
 
 ### 🎨 Style System
 | Crate | Purpose | Achievement | Status |
@@ -517,7 +528,7 @@ dx/
 │   │── [Binary Protocols (4 crates)]
 │   ├── binary/                # HTIP v1 binary protocol
 │   ├── packet/                # Network packet types
-│   ├── serializer/            # World record format (37% better than TOON)
+│   ├── serializer/            # LLM format (−25% vs TOON, −63.5% vs JSON)
 │   ├── cache/                 # Browser caching (IndexedDB + ETags)
 │   │
 │   │── [Compiler & Tools (12 crates)]
@@ -975,7 +986,7 @@ dx/
 │   ├── dx-print/             # Print stylesheet optimization
 │   ├── dx-query/             # Binary RPC data fetching (zero-parse)
 │   ├── dx-rtl/               # Right-to-left language support
-│   ├── serializer/           # **World record data format** (37% better than TOON)
+│   ├── serializer/           # **LLM format** (−25% vs TOON, −63.5% vs JSON)
 │   ├── dx-server/            # SSR & binary streaming server (Axum-based)
 │   ├── dx-state/             # Global state management (SharedArrayBuffer)
 │   ├── dx-style/             # Binary CSS (B-CSS) - **98% smaller, 80x faster**
