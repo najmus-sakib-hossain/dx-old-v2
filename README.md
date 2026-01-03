@@ -99,16 +99,16 @@
 
 | Dataset | TOON | DX Serializer | Difference |
 |---------|------|---------------|------------|
-| Employee records (100) | 1,750 | 1,699 | −2.9% |
-| E-commerce orders (50) | 4,424 | 2,483 | −43.9% |
+| Employee records (100) | 1,750 | 1,700 | −2.9% |
+| E-commerce orders (50) | 4,424 | 2,484 | −43.9% |
 | Analytics metrics (60) | 578 | 548 | −5.2% |
-| GitHub repositories (100) | 5,251 | 5,200 | −1.0% |
+| GitHub repositories (100) | 5,251 | 5,201 | −1.0% |
 | Event logs (75) | 3,579 | 1,775 | −50.4% |
-| Nested config (1) | 409 | 284 | −30.6% |
-| **Total** | **15,991** | **11,989** | **−25.0%** |
+| Nested config (1) | 409 | 286 | −30.1% |
+| **Total** | **15,991** | **11,994** | **−25.0%** |
 
-- **vs JSON:** −63.5% tokens (11,989 vs 32,863)
-- **vs TOON:** −25.0% tokens (11,989 vs 15,991)
+- **vs JSON:** −63.5% tokens (11,994 vs 32,863)
+- **vs TOON:** −25.0% tokens (11,994 vs 15,991)
 - **Best on nested data:** −46% on mixed-structure datasets
 - **Triple Format System:** LLM format (disk) + Human V3 (editor) + Machine binary (cache)
 - **UTF-8 Validation:** Comprehensive validation with byte offset errors
@@ -203,8 +203,8 @@
 | **Linter** | Speed vs ESLint | ESLint baseline | **100-200x faster** | 100-200x faster |
 | | Speed vs Biome | Biome 2.2.0 | **7.6x faster** | ✅ Verified |
 | | Multi-file | Biome 2.2.0 | **4.9x faster** | ✅ Verified |
-| **Serialization (LLM)** | Tokens vs JSON | 32,863 (JSON) | **11,989** | −63.5% |
-| | Tokens vs TOON | 15,991 (TOON) | **11,989** | −25.0% |
+| **Serialization (LLM)** | Tokens vs JSON | 32,863 (JSON) | **11,994** | −63.5% |
+| | Tokens vs TOON | 15,991 (TOON) | **11,994** | −25.0% |
 | **CSS System** | Payload | 100 KB (Tailwind) | **2 KB** | 50x smaller |
 | | Apply Speed | Baseline | **80x faster** | 80x faster |
 
@@ -1308,3 +1308,41 @@ Good, now please update all of our readme to put the toon vs dx serializer llm v
 Good, now please create a readme about dx serializer new llm version at root LLM.md file!!! With all new changes and all details a professional readme!!!
 
 Good, now please run the benchmarks against correctly!!!
+
+Let me compare the benchmark results with what's in the READMEs:
+
+I see some differences. The actual benchmark results are:
+- Employee records: **1,700** (READMEs say 1,699)
+- E-commerce orders: **2,484** (READMEs say 2,483)
+- GitHub repos: **5,201** (READMEs say 5,200)
+- Nested config: **286** (READMEs say 284)
+- Total: **11,994** (READMEs say 11,989)
+
+Let me update all the READMEs with the correct numbers:
+
+Now update the crates/serializer/README.md:
+
+Now update essence/README.md:
+
+Now check and update essence/token-efficiency-full.md:
+
+This file has older numbers from a different benchmark run. Let me update it with the correct numbers from the latest benchmark:
+
+All READMEs updated with the correct benchmark numbers:
+
+| Dataset | TOON | DSR | Difference |
+|---------|------|-----|------------|
+| Employee records | 1,750 | 1,700 | −2.9% |
+| E-commerce orders | 4,424 | 2,484 | −43.9% |
+| Analytics metrics | 578 | 548 | −5.2% |
+| GitHub repositories | 5,251 | 5,201 | −1.0% |
+| Event logs | 3,579 | 1,775 | −50.4% |
+| Nested config | 409 | 286 | −30.1% |
+| **Total** | **15,991** | **11,994** | **−25.0%** |
+
+Updated files:
+- `README.md`
+- `LLM.md`
+- `crates/serializer/README.md`
+- `essence/README.md`
+- `essence/token-efficiency-full.md`

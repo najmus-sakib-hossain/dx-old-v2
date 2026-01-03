@@ -14,38 +14,38 @@ Datasets with nested or semi-uniform structures. CSV excluded as it cannot prope
 ```
 🛒 E-commerce orders with nested structures  ┊  Tabular: 33%
    │
-   TOON                ██████████░░░░░░░░░░     4,432 tokens
-   DX Serializer       ██████░░░░░░░░░░░░░░     2,491 tokens   (-43.8% vs TOON)
-   ├─ vs JSON          ( −49.1%)                8,710 tokens
-   ├─ vs JSON compact  ( −12.4%)                5,062 tokens
-   ├─ vs YAML          ( −43.6%)                7,858 tokens
-   └─ vs XML           ( −52.0%)                9,233 tokens
+   TOON                ██████████░░░░░░░░░░     4,424 tokens
+   DX Serializer       ██████░░░░░░░░░░░░░░     2,484 tokens   (-43.9% vs TOON)
+   ├─ vs JSON          ( −49.3%)                8,728 tokens
+   ├─ vs JSON compact  ( −12.6%)                5,063 tokens
+   ├─ vs YAML          ( −43.8%)                7,874 tokens
+   └─ vs XML           ( −52.2%)                9,251 tokens
 
 🧾 Semi-uniform event logs  ┊  Tabular: 50%
    │
-   TOON                ██████████████░░░░░░     3,518 tokens
-   DX Serializer       ███████░░░░░░░░░░░░░     1,737 tokens   (-50.6% vs TOON)
-   ├─ vs JSON          ( −28.2%)                4,900 tokens
-   ├─ vs JSON compact  (  +2.0%)                3,450 tokens
-   ├─ vs YAML          ( −18.9%)                4,337 tokens
-   └─ vs XML           ( −37.9%)                5,669 tokens
+   TOON                ██████████████░░░░░░     3,579 tokens
+   DX Serializer       ███████░░░░░░░░░░░░░     1,775 tokens   (-50.4% vs TOON)
+   ├─ vs JSON          ( −28.1%)                4,980 tokens
+   ├─ vs JSON compact  (  +2.0%)                3,508 tokens
+   ├─ vs YAML          ( −18.9%)                4,413 tokens
+   └─ vs XML           ( −37.8%)                5,754 tokens
 
 🧩 Deeply nested configuration  ┊  Tabular: 0%
    │
-   TOON                ███████████░░░░░░░░░       408 tokens
-   DX Serializer       ████████░░░░░░░░░░░░       283 tokens   (-30.6% vs TOON)
-   ├─ vs JSON          ( −43.2%)                  718 tokens
-   ├─ vs JSON compact  (  +6.0%)                  385 tokens
-   ├─ vs YAML          ( −23.6%)                  534 tokens
-   └─ vs XML           ( −55.7%)                  922 tokens
+   TOON                ███████████░░░░░░░░░       409 tokens
+   DX Serializer       ████████░░░░░░░░░░░░       286 tokens   (-30.1% vs TOON)
+   ├─ vs JSON          ( −43.1%)                  719 tokens
+   ├─ vs JSON compact  (  +6.0%)                  386 tokens
+   ├─ vs YAML          ( −23.6%)                  535 tokens
+   └─ vs XML           ( −55.7%)                  923 tokens
 
 ──────────────────────────────────── Total ────────────────────────────────────
-   TOON                ████████████░░░░░░░░     8,358 tokens
-   DX Serializer       ██████░░░░░░░░░░░░░░     4,511 tokens   (-46.0% vs TOON)
-   ├─ vs JSON          ( −41.7%)               14,328 tokens
-   ├─ vs JSON compact  (  −6.1%)                8,897 tokens
-   ├─ vs YAML          ( −34.3%)               12,729 tokens
-   └─ vs XML           ( −47.2%)               15,824 tokens
+   TOON                ████████████░░░░░░░░     8,412 tokens
+   DX Serializer       ██████░░░░░░░░░░░░░░     4,545 tokens   (-46.0% vs TOON)
+   ├─ vs JSON          ( −41.7%)               14,427 tokens
+   ├─ vs JSON compact  (  −6.1%)                8,957 tokens
+   ├─ vs YAML          ( −34.3%)               12,822 tokens
+   └─ vs XML           ( −47.2%)               15,928 tokens
 ```
 
 ## Flat-Only Track
@@ -55,54 +55,54 @@ Datasets with flat tabular structures where CSV is applicable.
 ```
 👥 Uniform employee records  ┊  Tabular: 100%
    │
-   CSV                 ███████████████████░     1,682 tokens
-   TOON                ███████░░░░░░░░░░░░░     1,736 tokens   (+3.2% vs CSV)
-   DX Serializer       ██████░░░░░░░░░░░░░░     1,685 tokens   (-2.9% vs TOON)
-   ├─ vs JSON          ( −66.9%)                5,249 tokens
-   ├─ vs JSON compact  ( −51.7%)                3,597 tokens
-   ├─ vs YAML          ( −61.6%)                4,521 tokens
-   └─ vs XML           ( −72.6%)                6,329 tokens
+   CSV                 ███████████████████░     1,696 tokens
+   TOON                ███████░░░░░░░░░░░░░     1,750 tokens   (+3.2% vs CSV)
+   DX Serializer       ██████░░░░░░░░░░░░░░     1,700 tokens   (-2.9% vs TOON)
+   ├─ vs JSON          ( −66.7%)                5,263 tokens
+   ├─ vs JSON compact  ( −51.5%)                3,611 tokens
+   ├─ vs YAML          ( −61.4%)                4,535 tokens
+   └─ vs XML           ( −72.4%)                6,343 tokens
 
 📈 Time-series analytics data  ┊  Tabular: 100%
    │
-   CSV                 ███████████████████░       546 tokens
-   TOON                █████░░░░░░░░░░░░░░░       580 tokens   (+6.2% vs CSV)
-   DX Serializer       █████░░░░░░░░░░░░░░░       549 tokens   (-5.3% vs TOON)
-   ├─ vs JSON          ( −75.7%)                2,385 tokens
-   ├─ vs JSON compact  ( −61.7%)                1,513 tokens
-   ├─ vs YAML          ( −71.3%)                2,021 tokens
-   └─ vs XML           ( −80.6%)                2,989 tokens
+   CSV                 ███████████████████░       545 tokens
+   TOON                █████░░░░░░░░░░░░░░░       578 tokens   (+6.1% vs CSV)
+   DX Serializer       █████░░░░░░░░░░░░░░░       548 tokens   (-5.2% vs TOON)
+   ├─ vs JSON          ( −75.7%)                2,383 tokens
+   ├─ vs JSON compact  ( −61.7%)                1,511 tokens
+   ├─ vs YAML          ( −71.4%)                2,020 tokens
+   └─ vs XML           ( −80.7%)                2,988 tokens
 
 ⭐ Top 100 GitHub repositories  ┊  Tabular: 100%
    │
    CSV                 ████████████████████     5,196 tokens
    TOON                ██████████░░░░░░░░░░     5,251 tokens   (+1.1% vs CSV)
-   DX Serializer       ██████████░░░░░░░░░░     5,200 tokens   (-1.0% vs TOON)
+   DX Serializer       ██████████░░░░░░░░░░     5,201 tokens   (-1.0% vs TOON)
    ├─ vs JSON          ( −51.3%)               10,790 tokens
    ├─ vs JSON compact  ( −37.0%)                8,338 tokens
-   ├─ vs YAML          ( −47.1%)                9,920 tokens
+   ├─ vs YAML          ( −47.1%)                9,933 tokens
    └─ vs XML           ( −57.4%)               12,315 tokens
 
 ──────────────────────────────────── Total ────────────────────────────────────
-   CSV                 ████████████████████     7,424 tokens
-   TOON                ████████████████████     7,567 tokens   (+1.9% vs CSV)
-   DX Serializer       ████████████████████     7,434 tokens   (-1.8% vs TOON)
-   ├─ vs JSON          ( −58.9%)               18,424 tokens
-   ├─ vs JSON compact  ( −43.7%)               13,448 tokens
-   ├─ vs YAML          ( −54.0%)               16,462 tokens
-   └─ vs XML           ( −65.0%)               21,633 tokens
+   CSV                 ████████████████████     7,437 tokens
+   TOON                ████████████████████     7,579 tokens   (+1.9% vs CSV)
+   DX Serializer       ████████████████████     7,449 tokens   (-1.7% vs TOON)
+   ├─ vs JSON          ( −58.9%)               18,436 tokens
+   ├─ vs JSON compact  ( −43.7%)               13,460 tokens
+   ├─ vs YAML          ( −54.0%)               16,488 tokens
+   └─ vs XML           ( −65.0%)               21,646 tokens
 ```
 
 ## Overall Summary
 
 | Format | Total Tokens | vs JSON | vs TOON |
 |--------|-------------|---------|---------|
-| JSON | 32,752 | — | +105.7% |
-| JSON compact | 22,345 | −31.8% | +40.3% |
-| YAML | 29,191 | −10.9% | +83.3% |
-| XML | 37,457 | +14.4% | +135.2% |
-| **TOON** | **15,925** | **−51.4%** | — |
-| **DX Serializer** | **11,945** | **−63.5%** | **-25.0%** |
+| JSON | 32,863 | — | +105.5% |
+| JSON compact | 22,417 | −31.8% | +40.2% |
+| YAML | 29,310 | −10.8% | +83.3% |
+| XML | 37,574 | +14.3% | +135.0% |
+| **TOON** | **15,991** | **−51.3%** | — |
+| **DX Serializer** | **11,994** | **−63.5%** | **−25.0%** |
 
 ## Key Findings
 

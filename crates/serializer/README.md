@@ -19,13 +19,13 @@ Tested on 6 real-world datasets (386 records) using TOON's methodology:
 
 | Dataset | Records | TOON | DX Serializer | Difference |
 |---------|---------|------|---------------|------------|
-| Employee records | 100 | 1,750 | 1,699 | −2.9% |
-| E-commerce orders | 50 | 4,424 | 2,483 | −43.9% |
+| Employee records | 100 | 1,750 | 1,700 | −2.9% |
+| E-commerce orders | 50 | 4,424 | 2,484 | −43.9% |
 | Analytics metrics | 60 | 578 | 548 | −5.2% |
-| GitHub repositories | 100 | 5,251 | 5,200 | −1.0% |
+| GitHub repositories | 100 | 5,251 | 5,201 | −1.0% |
 | Event logs | 75 | 3,579 | 1,775 | −50.4% |
-| Nested config | 1 | 409 | 284 | −30.6% |
-| **Total** | **386** | **15,991** | **11,989** | **−25.0%** |
+| Nested config | 1 | 409 | 286 | −30.1% |
+| **Total** | **386** | **15,991** | **11,994** | **−25.0%** |
 
 ### Comparison with Other Formats
 
@@ -36,7 +36,7 @@ Tested on 6 real-world datasets (386 records) using TOON's methodology:
 | YAML | 29,310 | −10.8% | +83.3% |
 | XML | 37,574 | +14.3% | +135.0% |
 | TOON | 15,991 | −51.3% | — |
-| **DX Serializer** | **11,989** | **−63.5%** | **−25.0%** |
+| **DX Serializer** | **11,994** | **−63.5%** | **−25.0%** |
 
 ### By Structure Type
 

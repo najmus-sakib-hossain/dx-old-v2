@@ -19,18 +19,18 @@ Tested on 6 datasets (386 total records):
 | YAML | 29,310 | −10.8% | +83.3% |
 | XML | 37,574 | +14.3% | +135.0% |
 | TOON | 15,991 | −51.3% | — |
-| DX Serializer | 11,989 | −63.5% | −25.0% |
+| DX Serializer | 11,994 | −63.5% | −25.0% |
 
 ### By Dataset
 
 | Dataset | Rows | TOON | DSR | Difference |
 |---------|------|------|-----|------------|
-| Uniform employee records | 100 | 1,750 | 1,699 | −2.9% |
-| E-commerce orders (nested) | 50 | 4,424 | 2,483 | −43.9% |
+| Uniform employee records | 100 | 1,750 | 1,700 | −2.9% |
+| E-commerce orders (nested) | 50 | 4,424 | 2,484 | −43.9% |
 | Time-series analytics | 60 | 578 | 548 | −5.2% |
-| GitHub repositories | 100 | 5,251 | 5,200 | −1.0% |
+| GitHub repositories | 100 | 5,251 | 5,201 | −1.0% |
 | Semi-uniform event logs | 75 | 3,579 | 1,775 | −50.4% |
-| Deeply nested config | 1 | 409 | 284 | −30.6% |
+| Deeply nested config | 1 | 409 | 286 | −30.1% |
 
 ### By Structure Type
 
