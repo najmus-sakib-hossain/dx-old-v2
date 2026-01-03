@@ -29,6 +29,7 @@ pub mod abbrev;
 pub mod cache_generator;
 pub mod convert;
 pub mod dx_format;
+pub mod dx_format_v2;
 pub mod human_formatter;
 pub mod human_parser;
 pub mod human_v3_parser;
@@ -81,4 +82,10 @@ pub use types::{DxDocument, DxLlmValue, DxSection};
 pub use dx_format::{
     DxError as DxFormatError, DxValue as DxFormatValue, FieldDef, Lexer as DxFormatLexer,
     Parser as DxFormatParser, Serializer as DxFormatSerializer, Token as DxFormatToken,
+};
+
+// Re-export dx format V2 types (LLM-optimized with commas and length prefixes)
+pub use dx_format_v2::{
+    DxV2Error, DxV2Value, FieldDefV2, LexerV2, ParserV2, SerializerV2, TokenV2,
+    parse_v2, parse_object_v2, serialize_v2, serialize_object_v2, serialize_statements_v2, serialize_table_v2,
 };
