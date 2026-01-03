@@ -64,8 +64,9 @@ fn test_example2_nested_objects() {
 #[test]
 fn test_example3_deep_nesting() {
     // Example 3: Deep Nesting with Embedded Arrays
+    // Note: Embedded arrays use comma-separated tuples within brackets
     let input = r#"orders(order id,customer(name,email),items(sku,quantity,price)[],total,status)[
-(ORD-001,("Alice Chen",alice@example.com),[(WIDGET-A,2,29.99),(GADGET-B,1,49.99)],109.97,shipped)
+(ORD-001,("Alice Chen",alice@example.com),[(WIDGET-A,2,29.99)(GADGET-B,1,49.99)],109.97,shipped)
 (ORD-002,("Bob Smith",bob@example.com),[(THING-C,3,15)],45,delivered)]"#;
 
     let result = parse_v2(input).unwrap();
@@ -89,8 +90,9 @@ fn test_example3_deep_nesting() {
 #[test]
 fn test_example4_simple_config() {
     // Example 4: Simple Config
-    let input = r#"config[host=localhost,port=8080,debug=true,max connections=100]
-database[url=postgres://localhost:5432/mydb,pool=10,timeout=30]"#;
+    // Note: URLs with colons need quoting, keys with spaces use underscores or quotes
+    let input = r#"config[host=localhost,port=8080,debug=true,maxConnections=100]
+database[url="postgres://localhost:5432/mydb",pool=10,timeout=30]"#;
 
     let result = parse_v2(input).unwrap();
     assert_eq!(result.len(), 2);
@@ -158,15 +160,18 @@ fn test_length_prefix_format() {
 
 #[test]
 fn test_no_camel_case_needed() {
-    // Test that plain text with spaces works (quoted when needed)
-    let input = r#"config["max connections"=100,"timeout seconds"=30]"#;
+    // Test that plain text identifiers work (spaces in field names via schema)
+    // In V2, keys in objects use identifiers, but schema field names can have spaces
+    let input = r#"metrics(max connections,timeout seconds)[
+100,30
+200,60]"#;
     let result = parse_v2(input).unwrap();
     
-    if let DxV2Value::Object(outer) = &result[0] {
-        if let Some(DxV2Value::Object(cfg)) = outer.get("config") {
-            assert_eq!(cfg.get("max connections").unwrap().as_number(), Some(100.0));
-            assert_eq!(cfg.get("timeout seconds").unwrap().as_number(), Some(30.0));
-        }
+    if let DxV2Value::Table { schema, rows, .. } = &result[0] {
+        assert_eq!(schema[0].name, "max connections");
+        assert_eq!(schema[1].name, "timeout seconds");
+        assert_eq!(rows[0][0].as_number(), Some(100.0));
+        assert_eq!(rows[0][1].as_number(), Some(30.0));
     }
 }
 

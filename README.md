@@ -1194,6 +1194,8 @@ database[url=postgres://localhost:5432/mydb pool=10 timeout=30]
 
 Create a spec about it!!!
 
+Please study the root integrations toon folder and convert to toon examples in essence folder correctly!!!
+
 And if there is no text with spaces then we can use spaces as separators in llm verions!!!
 
 Ohh, and please remove the v2 and other specification its the the version 1 replace the old one and also make sure that human version of dx serializer also have only one latest v3 as the v1 as creating version is creating mess so please fix that!!!

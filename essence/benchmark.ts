@@ -7,8 +7,8 @@
  * Usage: npx ts-node benchmark.ts
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
+const fs = require('fs');
+const path = require('path');
 
 // ============================================================================
 // Token Estimation (Character-based approximation)
