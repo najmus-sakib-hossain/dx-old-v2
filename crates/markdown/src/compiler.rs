@@ -522,11 +522,11 @@ fn collapse_multiple_newlines(text: &str) -> String {
     result
 }
 
-/// Remove ASCII art boxes and diagrams (they waste tokens).
+/// Convert ASCII art boxes to DX Serializer format.
 fn strip_ascii_art(text: &str) -> String {
     let mut result = String::with_capacity(text.len());
     let mut in_code_block = false;
-    let mut skip_block = false;
+    let mut code_block_lang = String::new();
     let mut code_block_content = String::new();
     
     for line in text.lines() {
@@ -535,30 +535,32 @@ fn strip_ascii_art(text: &str) -> String {
         // Track code blocks
         if trimmed.starts_with("```") {
             if in_code_block {
-                // End of code block
-                if !skip_block {
-                    result.push_str(&code_block_content);
-                    result.push_str(line);
+                // End of code block - check if it was ASCII art
+                if has_ascii_art(&code_block_content) {
+                    // Convert ASCII art to DX Serializer format
+                    let converted = convert_ascii_art_to_dsr(&code_block_content);
+                    result.push_str(&converted);
                     result.push('\n');
+                } else {
+                    result.push_str("```");
+                    result.push_str(&code_block_lang);
+                    result.push('\n');
+                    result.push_str(&code_block_content);
+                    result.push_str("```\n");
                 }
                 in_code_block = false;
-                skip_block = false;
+                code_block_lang.clear();
                 code_block_content.clear();
             } else {
-                // Start of code block - check if it's ASCII art
+                // Start of code block
                 in_code_block = true;
+                code_block_lang = trimmed[3..].to_string();
                 code_block_content.clear();
-                code_block_content.push_str(line);
-                code_block_content.push('\n');
             }
             continue;
         }
         
         if in_code_block {
-            // Check if this code block contains ASCII art
-            if is_ascii_art_line(trimmed) {
-                skip_block = true;
-            }
             code_block_content.push_str(line);
             code_block_content.push('\n');
         } else {
@@ -568,23 +570,99 @@ fn strip_ascii_art(text: &str) -> String {
     }
     
     // Handle unclosed code block
-    if in_code_block && !skip_block {
-        result.push_str(&code_block_content);
+    if in_code_block {
+        if has_ascii_art(&code_block_content) {
+            let converted = convert_ascii_art_to_dsr(&code_block_content);
+            result.push_str(&converted);
+        } else {
+            result.push_str("```");
+            result.push_str(&code_block_lang);
+            result.push('\n');
+            result.push_str(&code_block_content);
+            result.push_str("```\n");
+        }
     }
     
     result
 }
 
-/// Check if a line looks like ASCII art.
-fn is_ascii_art_line(line: &str) -> bool {
-    // Box drawing characters
+/// Check if content contains ASCII art box characters.
+fn has_ascii_art(content: &str) -> bool {
     let box_chars = ['┌', '┐', '└', '┘', '├', '┤', '┬', '┴', '┼', '─', '│', '═', '║', '╔', '╗', '╚', '╝', '╠', '╣', '╦', '╩', '╬'];
+    let box_count: usize = content.chars().filter(|c| box_chars.contains(c)).count();
+    box_count > 10
+}
+
+/// Convert ASCII art box diagram to DX Serializer format.
+fn convert_ascii_art_to_dsr(content: &str) -> String {
+    let mut sections: Vec<(String, Vec<String>)> = Vec::new();
+    let mut current_section: Option<String> = None;
+    let mut current_items: Vec<String> = Vec::new();
     
-    // Count box drawing characters
-    let box_count = line.chars().filter(|c| box_chars.contains(c)).count();
+    for line in content.lines() {
+        let trimmed = line.trim();
+        
+        // Skip box border lines
+        if trimmed.chars().all(|c| "┌┐└┘├┤┬┴┼─│═║╔╗╚╝╠╣╦╩╬ ".contains(c)) {
+            continue;
+        }
+        
+        // Remove box characters from content
+        let clean: String = trimmed
+            .chars()
+            .filter(|c| !"┌┐└┘├┤┬┴┼─│═║╔╗╚╝╠╣╦╩╬".contains(*c))
+            .collect::<String>()
+            .trim()
+            .to_string();
+        
+        if clean.is_empty() {
+            continue;
+        }
+        
+        // Check if this is a section header (all caps or contains "PASS")
+        if clean.chars().filter(|c| c.is_alphabetic()).all(|c| c.is_uppercase()) 
+            || clean.contains("PASS") 
+            || clean.ends_with(':') {
+            // Save previous section
+            if let Some(name) = current_section.take() {
+                if !current_items.is_empty() {
+                    sections.push((name, current_items.clone()));
+                    current_items.clear();
+                }
+            }
+            current_section = Some(clean.trim_end_matches(':').to_string());
+        } else if clean.starts_with('•') || clean.starts_with('-') || clean.starts_with('*') {
+            // This is a bullet item
+            let item = clean.trim_start_matches(|c| c == '•' || c == '-' || c == '*' || c == ' ');
+            current_items.push(item.to_string());
+        } else if current_section.is_some() {
+            // Content line under a section
+            current_items.push(clean);
+        }
+    }
     
-    // If more than 5 box chars or line is mostly box chars, it's ASCII art
-    box_count > 5 || (line.len() > 10 && box_count as f64 / line.len() as f64 > 0.3)
+    // Save last section
+    if let Some(name) = current_section {
+        if !current_items.is_empty() {
+            sections.push((name, current_items));
+        }
+    }
+    
+    // Convert to DX Serializer format
+    if sections.is_empty() {
+        return String::new();
+    }
+    
+    let mut output = String::new();
+    output.push_str(&format!("steps:{}(name,tasks)[\n", sections.len()));
+    
+    for (name, items) in &sections {
+        let tasks = items.join("; ");
+        output.push_str(&format!("{},{}\n", name, tasks));
+    }
+    
+    output.push(']');
+    output
 }
 
 /// Remove empty sections (headers with no content).
@@ -681,22 +759,46 @@ fn post_process(text: &str) -> String {
     let text = clean_broken_urls_outside_code(&text);
     let text = collapse_multiple_newlines(&text);
     
-    // Final cleanup: remove multiple spaces
+    // Final cleanup: remove unnecessary spaces and newlines
     let mut result = String::with_capacity(text.len());
-    let mut prev_space = false;
-    for c in text.chars() {
-        if c == ' ' {
-            if !prev_space {
-                result.push(c);
-            }
-            prev_space = true;
-        } else {
-            result.push(c);
-            prev_space = false;
+    let mut prev_was_newline = false;
+    let mut prev_was_space = false;
+    let mut in_code_block = false;
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        // Track code blocks
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
         }
+        
+        // In code blocks, preserve formatting but remove trailing spaces
+        if in_code_block {
+            result.push_str(line.trim_end());
+            result.push('\n');
+            prev_was_newline = true;
+            prev_was_space = false;
+            continue;
+        }
+        
+        // Skip empty lines after newlines (collapse to single newline)
+        if trimmed.is_empty() {
+            if !prev_was_newline {
+                result.push('\n');
+                prev_was_newline = true;
+            }
+            continue;
+        }
+        
+        // Add the line content
+        result.push_str(trimmed);
+        result.push('\n');
+        prev_was_newline = true;
+        prev_was_space = false;
     }
     
-    result
+    result.trim().to_string()
 }
 
 /// Clean broken URLs but preserve code blocks.

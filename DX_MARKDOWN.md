@@ -12,7 +12,6 @@ Target Savings: 25-50% token reduction on typical documentation.
 Input (150 tokens):
 ```markdown
 # MyLib
-
 Check the [installation guide](docs.example.com/guides/installation/v2) for details.
 ```
 Output (55 tokens):
@@ -48,7 +47,11 @@ import init,{optimize,optimize_with_stats }from 'dx-markdown';await init();const
 ```
 ## Architecture
 DX Markdown uses a three-pass compiler:
-passes:3(name,tasks)[ ANALYSIS,Parse Markdown to AST (pulldown-cmark); Build frequency map; Detect heavy structures; Calculate token costs OPTIMIZATION,Calculate dictionary hoisting; Generate variable definitions; Plan table conversions; Plan code minification CODE GENERATION,Emit dictionary header; Transform AST nodes; Strip URLs/images/badges; Convert tables; Minify code; Collapse whitespace]
+steps:3(name,tasks)[
+PASS 1: ANALYSIS,Parse Markdown to AST (pulldown-cmark); Build frequency map of words/phrases; Detect heavy structures (tables, badge blocks); Calculate token costs using tiktoken-rs
+PASS 2: OPTIMIZATION,Calculate dictionary hoisting (semantic deduplication); Generate variable definitions ($A, $B, $C...); Plan table conversions (Markdown → TSV); Plan code minification by language
+PASS 3: CODE GENERATION,Emit dictionary header; Transform AST nodes with optimizations; Strip URLs, images, badges; Convert tables to TSV; Minify code blocks; Collapse whitespace
+]
 ## Performance
 t:4(Metric,Target,Notes)[
 Parse throughput,100 MB/s,SIMD-accelerated

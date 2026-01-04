@@ -74,6 +74,11 @@ fn strip_markdown_overhead(code: &str) -> String {
     for line in code.lines() {
         let trimmed = line.trim();
         
+        // Skip empty lines entirely
+        if trimmed.is_empty() {
+            continue;
+        }
+        
         // Skip badge lines ([![...](...)
         if trimmed.starts_with("[![") {
             continue;
@@ -94,24 +99,21 @@ fn strip_markdown_overhead(code: &str) -> String {
             continue;
         }
         
-        // For table rows, convert to simple comma-separated
+        // For table rows, skip them entirely
         if in_table && trimmed.starts_with('|') {
             // Check if table ended
             if !trimmed.contains('|') || trimmed == "|" {
                 in_table = false;
-                result.push_str(line);
-                result.push('\n');
-                continue;
             }
-            // Skip table rows - they'll be shown in the output format
+            // Skip table rows
             continue;
         }
         
-        result.push_str(line);
+        result.push_str(trimmed);
         result.push('\n');
     }
     
-    result.trim_end().to_string()
+    result.trim().to_string()
 }
 
 /// Minify JavaScript/TypeScript code.
