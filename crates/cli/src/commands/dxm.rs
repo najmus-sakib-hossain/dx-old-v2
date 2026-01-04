@@ -16,6 +16,7 @@ use dx_markdown::{
     git::{find_repo_root, bundle_directory, process_directory, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
     to_markdown, BinaryBuilder, CompilerConfig, CompilerMode, DxMarkdown, HumanSerializer, LlmSerializer,
     ReferenceGraph, TokenDistribution, TokenizerType,
+    BenchmarkRunner, BenchmarkReporter, BenchmarkTokenizer, FileCategory,
 };
 
 /// DXM (DX Markdown) commands
@@ -178,6 +179,29 @@ pub enum DxmCommands {
         #[arg(short, long)]
         verbose: bool,
     },
+
+    /// Run multi-tokenizer benchmarks on input files
+    Benchmark {
+        /// Input file or directory
+        input: PathBuf,
+
+        /// Output format: markdown, json, ascii
+        #[arg(short, long, default_value = "markdown")]
+        output: String,
+
+        /// Specific tokenizers to benchmark (comma-separated)
+        /// Options: cl100k, o200k, p50k, claude, gemini, llama, mistral, cohere
+        #[arg(short, long)]
+        tokenizer: Option<String>,
+
+        /// Output file (stdout if omitted)
+        #[arg(short = 'f', long)]
+        file: Option<PathBuf>,
+
+        /// Run only OpenAI tokenizers (faster)
+        #[arg(long)]
+        openai_only: bool,
+    },
 }
 
 impl DxmCommands {
@@ -234,6 +258,14 @@ impl DxmCommands {
                 keep_filler,
                 verbose,
             ).await,
+            // Benchmark command
+            DxmCommands::Benchmark {
+                input,
+                output,
+                tokenizer,
+                file,
+                openai_only,
+            } => run_benchmark(&input, &output, tokenizer.as_deref(), file.as_ref(), openai_only).await,
         }
     }
 }
@@ -1374,4 +1406,164 @@ fn print_compile_stats(tokens_before: &usize, tokens_after: &usize, input: Optio
         style(format!("{} ({:.1}%)", saved, percent)).yellow()
     };
     eprintln!("  Tokens saved:  {}", savings_style);
+}
+
+// === Benchmark Command Implementation ===
+
+/// Run multi-tokenizer benchmarks
+async fn run_benchmark(
+    input: &PathBuf,
+    output_format: &str,
+    tokenizer_filter: Option<&str>,
+    output_file: Option<&PathBuf>,
+    openai_only: bool,
+) -> Result<()> {
+    println!("{} Running multi-tokenizer benchmark...", style("📊").cyan());
+
+    // Determine which tokenizers to use
+    let tokenizers = if openai_only {
+        BenchmarkTokenizer::openai_only()
+    } else if let Some(filter) = tokenizer_filter {
+        // Parse comma-separated tokenizer list
+        filter
+            .split(',')
+            .filter_map(|s| BenchmarkTokenizer::from_str(s.trim()))
+            .collect()
+    } else {
+        BenchmarkTokenizer::all()
+    };
+
+    if tokenizers.is_empty() {
+        return Err(anyhow::anyhow!("No valid tokenizers specified"));
+    }
+
+    println!("  Tokenizers: {}", tokenizers.iter().map(|t| t.short_name()).collect::<Vec<_>>().join(", "));
+
+    // Create benchmark runner
+    let runner = BenchmarkRunner::with_tokenizers(tokenizers)
+        .map_err(|e| anyhow::anyhow!("Failed to create benchmark runner: {}", e))?;
+
+    // Collect files to benchmark
+    let files = collect_benchmark_files(input)?;
+    
+    if files.is_empty() {
+        return Err(anyhow::anyhow!("No markdown files found in {}", input.display()));
+    }
+
+    println!("  Files: {}", files.len());
+    println!();
+
+    // Run benchmarks
+    let result = runner.benchmark_suite(&files)
+        .map_err(|e| anyhow::anyhow!("Benchmark failed: {}", e))?;
+
+    // Generate report
+    let report = match output_format.to_lowercase().as_str() {
+        "json" => BenchmarkReporter::to_json(&result),
+        "ascii" => BenchmarkReporter::to_ascii_chart(&result),
+        "markdown" | "md" | _ => BenchmarkReporter::to_markdown(&result),
+    };
+
+    // Output report
+    if let Some(out_path) = output_file {
+        fs::write(out_path, &report)
+            .with_context(|| format!("Failed to write report: {}", out_path.display()))?;
+        println!("{} Report written to {}", style("✓").green(), style(out_path.display()).cyan());
+    } else {
+        println!("{}", report);
+    }
+
+    // Print summary
+    println!();
+    println!("{} Benchmark Summary", style("📊").cyan());
+    println!("  Files benchmarked: {}", result.file_results.len());
+    
+    if let Some(summary) = result.tokenizer_summaries.get(&BenchmarkTokenizer::OpenAiCl100k) {
+        println!("  Average savings (cl100k): {:.1}%", summary.average_savings_percent);
+    }
+
+    Ok(())
+}
+
+/// Collect markdown files for benchmarking
+fn collect_benchmark_files(path: &PathBuf) -> Result<Vec<(String, String, FileCategory)>> {
+    let mut files = Vec::new();
+
+    if path.is_file() {
+        // Single file
+        let content = fs::read_to_string(path)
+            .with_context(|| format!("Failed to read file: {}", path.display()))?;
+        let name = path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("input.md")
+            .to_string();
+        let category = detect_file_category(&content);
+        files.push((name, content, category));
+    } else if path.is_dir() {
+        // Directory - find all markdown files
+        collect_markdown_files_recursive(path, path, &mut files)?;
+    } else {
+        return Err(anyhow::anyhow!("Path does not exist: {}", path.display()));
+    }
+
+    Ok(files)
+}
+
+/// Recursively collect markdown files from a directory
+fn collect_markdown_files_recursive(
+    root: &PathBuf,
+    current: &PathBuf,
+    files: &mut Vec<(String, String, FileCategory)>,
+) -> Result<()> {
+    if let Ok(entries) = fs::read_dir(current) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            
+            if path.is_dir() {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                // Skip hidden directories and common non-source directories
+                if !name.starts_with('.') && name != "node_modules" && name != "target" {
+                    collect_markdown_files_recursive(root, &path, files)?;
+                }
+            } else if path.is_file() {
+                if let Some(ext) = path.extension() {
+                    if ext == "md" || ext == "markdown" {
+                        if let Ok(content) = fs::read_to_string(&path) {
+                            let relative = path.strip_prefix(root).unwrap_or(&path);
+                            let name = relative.to_string_lossy().to_string();
+                            let category = detect_file_category(&content);
+                            files.push((name, content, category));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Detect the category of a markdown file based on its content
+fn detect_file_category(content: &str) -> FileCategory {
+    let badge_count = content.matches("[![").count() + content.matches("![").count();
+    let table_count = content.matches("|---").count() + content.matches("| ---").count();
+    let code_block_count = content.matches("```").count() / 2;
+    let total_lines = content.lines().count();
+    
+    // Calculate ratios
+    let badge_ratio = badge_count as f64 / total_lines.max(1) as f64;
+    let table_ratio = table_count as f64 / total_lines.max(1) as f64;
+    let code_ratio = code_block_count as f64 / total_lines.max(1) as f64;
+
+    // Determine category based on dominant feature
+    if badge_ratio > 0.05 || badge_count >= 3 {
+        FileCategory::BadgeHeavy
+    } else if table_ratio > 0.02 || table_count >= 3 {
+        FileCategory::TableHeavy
+    } else if code_ratio > 0.03 || code_block_count >= 5 {
+        FileCategory::CodeHeavy
+    } else if code_block_count == 0 && table_count == 0 && badge_count == 0 {
+        FileCategory::ProseHeavy
+    } else {
+        FileCategory::Mixed
+    }
 }

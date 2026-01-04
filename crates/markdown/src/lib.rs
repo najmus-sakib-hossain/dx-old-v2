@@ -24,6 +24,7 @@
 // Core modules
 pub mod analysis;
 pub mod auto_formatter;
+pub mod benchmark;
 pub mod binary;
 pub mod compiler;
 pub mod convert;
@@ -80,6 +81,10 @@ pub use table::{table_to_csv, table_to_tsv, table_to_tsv_raw, parse_markdown_tab
 pub use minify::minify_code;
 pub use filler::{strip_filler, starts_with_filler, contains_filler};
 pub use table_renderer::{box_chars, Alignment, TableRenderer, TableRendererConfig};
+pub use benchmark::{
+    BenchmarkRunner, BenchmarkReporter, BenchmarkSuiteResult, BenchmarkTokenizer,
+    FileBenchmarkResult, FileCategory, TokenizerResult, TokenizerSummary, CategorySummary,
+};
 pub use token::{compare_efficiency, TokenCounter, TokenDistribution, TokenEfficiency};
 pub use tokenizer::{LazyTokenizer, Tokenizer};
 pub use types::*;
