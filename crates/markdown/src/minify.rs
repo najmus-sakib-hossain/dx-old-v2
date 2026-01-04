@@ -15,7 +15,7 @@
 /// # Returns
 /// Minified code string
 pub fn minify_code(code: &str, language: &str) -> String {
-    match language.to_lowercase().as_str() {
+    let minified = match language.to_lowercase().as_str() {
         "javascript" | "js" | "typescript" | "ts" | "jsx" | "tsx" => minify_js(code),
         "python" | "py" => minify_python(code),
         "json" => minify_json(code),
@@ -24,12 +24,94 @@ pub fn minify_code(code: &str, language: &str) -> String {
         "html" | "htm" | "xml" => minify_html(code),
         "yaml" | "yml" => minify_yaml(code),
         "toml" => minify_toml(code),
-        // Don't minify markdown code blocks - they're documentation examples
-        "markdown" | "md" => code.to_string(),
+        // For markdown code blocks - strip URLs and tables but preserve content
+        "markdown" | "md" => strip_markdown_overhead(code),
         // Don't minify plain text or unknown formats
         "text" | "txt" | "plain" | "" => code.to_string(),
         _ => strip_comments_generic(code),
+    };
+    
+    // Strip https:// from all URLs in all code blocks
+    strip_url_protocols(&minified)
+}
+
+/// Strip https:// and http:// from URLs - they're redundant.
+/// Only strips from actual URLs (containing domain patterns), not file paths.
+fn strip_url_protocols(code: &str) -> String {
+    // Only strip https:// when followed by a domain-like pattern
+    let mut result = code.to_string();
+    
+    // Strip https:// only when followed by domain (contains . after protocol)
+    while let Some(pos) = result.find("https://") {
+        let after = &result[pos + 8..];
+        // Check if this looks like a URL (has a dot within reasonable distance)
+        if after.chars().take(50).any(|c| c == '.') {
+            result = format!("{}{}", &result[..pos], &result[pos + 8..]);
+        } else {
+            break;
+        }
     }
+    
+    while let Some(pos) = result.find("http://") {
+        let after = &result[pos + 7..];
+        if after.chars().take(50).any(|c| c == '.') {
+            result = format!("{}{}", &result[..pos], &result[pos + 7..]);
+        } else {
+            break;
+        }
+    }
+    
+    result
+}
+
+/// Strip markdown overhead from markdown code blocks.
+/// Removes tables (keeping only the data), badges, and other visual elements.
+fn strip_markdown_overhead(code: &str) -> String {
+    let mut result = String::new();
+    let mut in_table = false;
+    let mut skip_line = false;
+    
+    for line in code.lines() {
+        let trimmed = line.trim();
+        
+        // Skip badge lines ([![...](...)
+        if trimmed.starts_with("[![") {
+            continue;
+        }
+        
+        // Detect table start (line with |)
+        if trimmed.starts_with('|') && trimmed.ends_with('|') {
+            // Check if it's a separator line (|---|---|)
+            if trimmed.chars().all(|c| c == '|' || c == '-' || c == ':' || c.is_whitespace()) {
+                skip_line = true;
+                continue;
+            }
+            in_table = true;
+        }
+        
+        if skip_line {
+            skip_line = false;
+            continue;
+        }
+        
+        // For table rows, convert to simple comma-separated
+        if in_table && trimmed.starts_with('|') {
+            // Check if table ended
+            if !trimmed.contains('|') || trimmed == "|" {
+                in_table = false;
+                result.push_str(line);
+                result.push('\n');
+                continue;
+            }
+            // Skip table rows - they'll be shown in the output format
+            continue;
+        }
+        
+        result.push_str(line);
+        result.push('\n');
+    }
+    
+    result.trim_end().to_string()
 }
 
 /// Minify JavaScript/TypeScript code.

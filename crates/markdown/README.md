@@ -227,9 +227,9 @@ fn main() {
 }
 @
 
-t(id name score)[
-1 Alice 95.5
-2 Bob 87.0]
+t:2(id,name,score)[
+1,Alice,95.5
+2,Bob,87.0]
 
 #!This is a warning block
 #?This is a FAQ block
@@ -250,7 +250,7 @@ t(id name score)[
 | Reference Def | `#:key\|value` | `[key]: value` |
 | Reference Use | `^key` | `[key]` |
 | Code Block | `@lang ... @` | ` ```lang ... ``` ` |
-| Table | `t(cols)[rows]` | GFM table |
+| Table | `t:N(cols)[rows]` | GFM table |
 | Warning | `#!text` | `> **Warning:** text` |
 | FAQ | `#?text` | `> **FAQ:** text` |
 | Quote | `#>text` | `> text` |

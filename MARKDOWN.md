@@ -36,12 +36,10 @@ Check the [installation guide](https://docs.example.com/guides/installation/v2) 
 **Output (55 tokens):**
 ```
 # MyLib
-
 Check the installation guide for details.
-
-t(Name Role Salary)[
-Alice Engineer 150000
-Bob Designer 120000]
+t:2(Name,Role,Salary)[
+Alice,Engineer,150000
+Bob,Designer,120000]
 ```
 
 **Savings: 63%**
@@ -108,31 +106,10 @@ console.log(`Saved ${result.savings_percent}% tokens`);
 
 DX Markdown uses a three-pass compiler:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    DX Markdown Context Compiler                  │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 1: ANALYSIS                                               │
-│  • Parse Markdown to AST (pulldown-cmark)                       │
-│  • Build frequency map of words/phrases                         │
-│  • Detect heavy structures (tables, badge blocks)               │
-│  • Calculate token costs using tiktoken-rs                      │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 2: OPTIMIZATION                                           │
-│  • Calculate dictionary hoisting (semantic deduplication)       │
-│  • Generate variable definitions ($A, $B, $C...)                │
-│  • Plan table conversions (Markdown → TSV)                      │
-│  • Plan code minification by language                           │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 3: CODE GENERATION                                        │
-│  • Emit dictionary header                                       │
-│  • Transform AST nodes with optimizations                       │
-│  • Strip URLs, images, badges                                   │
-│  • Convert tables to TSV                                        │
-│  • Minify code blocks                                           │
-│  • Collapse whitespace                                          │
-└─────────────────────────────────────────────────────────────────┘
-```
+passes:3(name,tasks)[
+ANALYSIS,Parse Markdown to AST (pulldown-cmark); Build frequency map; Detect heavy structures; Calculate token costs
+OPTIMIZATION,Calculate dictionary hoisting; Generate variable definitions; Plan table conversions; Plan code minification
+CODE GENERATION,Emit dictionary header; Transform AST nodes; Strip URLs/images/badges; Convert tables; Minify code; Collapse whitespace]
 
 ## Performance
 

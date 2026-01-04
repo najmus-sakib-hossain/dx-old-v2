@@ -5,15 +5,16 @@
 //!
 //! DX Serializer LLM Table Format:
 //! ```
-//! tableName(col1 col2 col3)[
-//! val1 val2 val3
-//! val1 val2 val3]
+//! t:3(col1,col2,col3)[
+//! val1,val2,val3
+//! val1,val2,val3]
 //! ```
 //!
 //! Key rules:
-//! - Space separates columns in schema and values in rows
-//! - Values with spaces must be quoted: "Hello World"
-//! - No commas, no pipes - spaces are the separator
+//! - Comma separates columns in schema and values in rows
+//! - `:N` prefix indicates row count (e.g., `t:3` = 3 rows)
+//! - No quotes needed for text with spaces (commas handle separation)
+//! - Quotes only for escaped characters (\n, \,, \\)
 
 use crate::types::TableInfo;
 
@@ -21,9 +22,9 @@ use crate::types::TableInfo;
 ///
 /// DX Serializer LLM format is the most token-efficient table serialization:
 /// ```
-/// t(col1 col2 col3)[
-/// val1 val2 val3
-/// val1 val2 val3]
+/// t:3(col1,col2,col3)[
+/// val1,val2,val3
+/// val1,val2,val3]
 /// ```
 ///
 /// # Arguments
@@ -34,21 +35,23 @@ use crate::types::TableInfo;
 pub fn table_to_tsv(table: &TableInfo) -> String {
     let mut output = String::new();
     
-    // DX Serializer LLM format: t(col1 col2 col3)[
-    output.push_str("t(");
+    // DX Serializer LLM format: t:N(col1,col2,col3)[
+    output.push_str("t:");
+    output.push_str(&table.rows.len().to_string());
+    output.push('(');
     output.push_str(&table.headers.iter()
         .map(|h| escape_dsr_value(h))
         .collect::<Vec<_>>()
-        .join(" "));
+        .join(","));
     output.push_str(")[");
     
-    // Add data rows with space separator
+    // Add data rows with comma separator
     for row in &table.rows {
         output.push('\n');
         output.push_str(&row.iter()
             .map(|v| escape_dsr_value(v))
             .collect::<Vec<_>>()
-            .join(" "));
+            .join(","));
     }
     
     output.push(']');
@@ -56,19 +59,23 @@ pub fn table_to_tsv(table: &TableInfo) -> String {
 }
 
 /// Escape a value for DX Serializer format.
-/// Values with spaces, parentheses, brackets, or equals need quotes.
+/// In DSR LLM format, commas separate values so no quotes needed for spaces.
+/// Quotes only needed for escape sequences (\n, \,, \\, \(, \), \[, \]).
 fn escape_dsr_value(value: &str) -> String {
-    if value.is_empty() 
-        || value.contains(' ')
-        || value.contains('(')
-        || value.contains(')')
-        || value.contains('[')
-        || value.contains(']')
-        || value.contains('=')
-        || value.contains('\n')
-        || value.contains('"')
+    // Only escape if contains special characters that need escaping
+    if value.contains(',') || value.contains('\n') || value.contains('\\')
+        || value.contains('(') || value.contains(')') 
+        || value.contains('[') || value.contains(']')
     {
-        format!("\"{}\"", value.replace('"', "\\\""))
+        let escaped = value
+            .replace('\\', "\\\\")
+            .replace(',', "\\,")
+            .replace('\n', "\\n")
+            .replace('(', "\\(")
+            .replace(')', "\\)")
+            .replace('[', "\\[")
+            .replace(']', "\\]");
+        escaped
     } else {
         value.to_string()
     }
@@ -238,11 +245,11 @@ mod tests {
         let table = sample_table();
         let tsv = table_to_tsv(&table);
         
-        // DX Serializer format: t(col1 col2 col3)[rows]
-        assert!(tsv.starts_with("t("));
-        assert!(tsv.contains("Name Age City"));
-        assert!(tsv.contains("Alice 30 NYC"));
-        assert!(tsv.contains("Bob 25 LA"));
+        // DX Serializer LLM format: t:N(col1,col2,col3)[rows]
+        assert!(tsv.starts_with("t:2("));
+        assert!(tsv.contains("Name,Age,City"));
+        assert!(tsv.contains("Alice,30,NYC"));
+        assert!(tsv.contains("Bob,25,LA"));
         assert!(tsv.ends_with("]"));
     }
 
@@ -251,7 +258,7 @@ mod tests {
         let table = sample_table();
         let tsv = table_to_tsv_raw(&table);
         
-        assert!(!tsv.contains("#t("));
+        assert!(!tsv.contains("t:"));
         assert!(tsv.contains("Name\tAge\tCity"));
     }
 
@@ -368,7 +375,7 @@ mod prop_tests {
         fn prop_table_integrity(table in table_strategy()) {
             let output = table_to_tsv(&table);
             
-            // Parse DX Serializer format: t(headers)[row1\nrow2]
+            // Parse DX Serializer LLM format: t:N(headers)[row1\nrow2]
             // Count lines inside brackets
             let bracket_start = output.find('[').unwrap();
             let bracket_end = output.rfind(']').unwrap();
@@ -378,12 +385,12 @@ mod prop_tests {
             // Should have same number of data rows
             prop_assert_eq!(data_lines.len(), table.rows.len());
             
-            // First part should be t(col1 col2 ...)
-            prop_assert!(output.starts_with("t("));
+            // First part should be t:N(col1,col2,...)
+            prop_assert!(output.starts_with("t:"));
             
-            // Data lines should have correct number of columns (space-separated)
+            // Data lines should have correct number of columns (comma-separated)
             for line in data_lines {
-                let cols: Vec<&str> = line.split_whitespace().collect();
+                let cols: Vec<&str> = line.split(',').collect();
                 prop_assert_eq!(cols.len(), table.headers.len());
             }
         }
@@ -394,11 +401,11 @@ mod prop_tests {
         fn prop_header_preservation(table in table_strategy()) {
             let output = table_to_tsv(&table);
             
-            // Extract schema from t(col1 col2 ...)[
+            // Extract schema from t:N(col1,col2,...)[
             let paren_start = output.find('(').unwrap();
             let paren_end = output.find(')').unwrap();
             let schema = &output[paren_start + 1..paren_end];
-            let headers: Vec<&str> = schema.split_whitespace().collect();
+            let headers: Vec<&str> = schema.split(',').collect();
             
             // Headers should match
             prop_assert_eq!(headers.len(), table.headers.len());
