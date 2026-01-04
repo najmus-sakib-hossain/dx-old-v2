@@ -39,9 +39,9 @@ Check the [installation guide](https://docs.example.com/guides/installation/v2) 
 
 Check the installation guide for details.
 
-#t(Name|Role|Salary)
-Alice|Engineer|150000
-Bob|Designer|120000
+t(Name Role Salary)[
+Alice Engineer 150000
+Bob Designer 120000]
 ```
 
 **Savings: 63%**

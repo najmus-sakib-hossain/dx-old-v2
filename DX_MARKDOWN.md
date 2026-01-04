@@ -29,20 +29,20 @@ Output (55 tokens):
 
 Check the installation guide for details.
 
-#t(Name|Role|Salary)
-Alice|Engineer|150000
-Bob|Designer|120000
+t(Name Role Salary)[
+Alice Engineer 150000
+Bob Designer 120000]
 ```
 Savings: 63%
 ## Optimizations
-#t(Optimization|Typical Savings|Description)
-Tables → TSV|40-60%|Remove borders, alignment, padding
-URL stripping|30-50%|Keep link text, remove URLs
-Badge removal|100%|Remove CI/status badges entirely
-Dictionary|10-30%|Replace repeated phrases with variables
-Code minification|20-35%|Remove comments, collapse whitespace
-Whitespace collapse|5-10%|Remove excessive newlines
-Filler removal|5-15%|Remove "..." phrases
+t(Optimization "Typical Savings" Description)[
+"Tables → TSV" 40-60% "Remove borders, alignment, padding"
+"URL stripping" 30-50% "Keep link text, remove URLs"
+"Badge removal" 100% "Remove CI/status badges entirely"
+Dictionary 10-30% "Replace repeated phrases with variables"
+"Code minification" 20-35% "Remove comments, collapse whitespace"
+"Whitespace collapse" 5-10% "Remove excessive newlines"
+"Filler removal" 5-15% "Remove \"...\" phrases"]
 ## Usage
 ### Rust API
 ```rust
@@ -59,16 +59,16 @@ import init,{optimize,optimize_with_stats }from 'dx-markdown';await init();const
 ## Architecture
 DX Markdown uses a three-pass compiler:
 ## Performance
-#t(Metric|Target|Notes)
-Parse throughput|100 MB/s|SIMD-accelerated
-Compile throughput|50 MB/s|Single thread
-Token counting|10 MB/s|tiktoken-rs
-Memory usage|2x input|Streaming available
+t(Metric Target Notes)[
+"Parse throughput" "100 MB/s" SIMD-accelerated
+"Compile throughput" "50 MB/s" "Single thread"
+"Token counting" "10 MB/s" tiktoken-rs
+"Memory usage" "2x input" "Streaming available"]
 ## Security
-#t(Limit|Value|Purpose)
-Max input size|100 MB|Prevent memory exhaustion
-Max recursion|1000 levels|Prevent stack overflow
-UTF-8 validation|Always|Prevent encoding attacks
+t(Limit Value Purpose)[
+"Max input size" "100 MB" "Prevent memory exhaustion"
+"Max recursion" "1000 levels" "Prevent stack overflow"
+"UTF-8 validation" Always "Prevent encoding attacks"]
 ## Integration
 ### Git Repository Processing
 ```rust

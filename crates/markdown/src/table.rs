@@ -1,42 +1,77 @@
 //! Table conversion for the DX Markdown Context Compiler.
 //!
-//! This module converts Markdown tables to DX LLM format
+//! This module converts Markdown tables to DX Serializer LLM format
 //! for significant token savings (40-60% per table).
 //!
-//! DX LLM Table Format: `#t(col1|col2|col3)\nval1|val2|val3`
+//! DX Serializer LLM Table Format:
+//! ```
+//! tableName(col1 col2 col3)[
+//! val1 val2 val3
+//! val1 val2 val3]
+//! ```
+//!
+//! Key rules:
+//! - Space separates columns in schema and values in rows
+//! - Values with spaces must be quoted: "Hello World"
+//! - No commas, no pipes - spaces are the separator
 
 use crate::types::TableInfo;
 
-/// Convert a table to DX LLM format.
+/// Convert a table to DX Serializer LLM format.
 ///
-/// DX LLM format is the most token-efficient table serialization:
-/// `#t(col1|col2|col3)\nval1|val2|val3`
+/// DX Serializer LLM format is the most token-efficient table serialization:
+/// ```
+/// t(col1 col2 col3)[
+/// val1 val2 val3
+/// val1 val2 val3]
+/// ```
 ///
 /// # Arguments
 /// * `table` - The table information from analysis
 ///
 /// # Returns
-/// DX LLM formatted string.
+/// DX Serializer LLM formatted string.
 pub fn table_to_tsv(table: &TableInfo) -> String {
     let mut output = String::new();
     
-    // DX LLM format: #t(col1|col2|col3)
-    output.push_str("#t(");
-    output.push_str(&table.headers.join("|"));
-    output.push_str(")\n");
+    // DX Serializer LLM format: t(col1 col2 col3)[
+    output.push_str("t(");
+    output.push_str(&table.headers.iter()
+        .map(|h| escape_dsr_value(h))
+        .collect::<Vec<_>>()
+        .join(" "));
+    output.push_str(")[");
     
-    // Add data rows with pipe separator
+    // Add data rows with space separator
     for row in &table.rows {
-        output.push_str(&row.join("|"));
         output.push('\n');
+        output.push_str(&row.iter()
+            .map(|v| escape_dsr_value(v))
+            .collect::<Vec<_>>()
+            .join(" "));
     }
     
-    // Remove trailing newline
-    if output.ends_with('\n') {
-        output.pop();
-    }
-    
+    output.push(']');
     output
+}
+
+/// Escape a value for DX Serializer format.
+/// Values with spaces, parentheses, brackets, or equals need quotes.
+fn escape_dsr_value(value: &str) -> String {
+    if value.is_empty() 
+        || value.contains(' ')
+        || value.contains('(')
+        || value.contains(')')
+        || value.contains('[')
+        || value.contains(']')
+        || value.contains('=')
+        || value.contains('\n')
+        || value.contains('"')
+    {
+        format!("\"{}\"", value.replace('"', "\\\""))
+    } else {
+        value.to_string()
+    }
 }
 
 /// Convert a table to TSV format without markers.
@@ -203,10 +238,12 @@ mod tests {
         let table = sample_table();
         let tsv = table_to_tsv(&table);
         
-        assert!(tsv.starts_with("#t("));
-        assert!(tsv.contains("Name|Age|City"));
-        assert!(tsv.contains("Alice|30|NYC"));
-        assert!(tsv.contains("Bob|25|LA"));
+        // DX Serializer format: t(col1 col2 col3)[rows]
+        assert!(tsv.starts_with("t("));
+        assert!(tsv.contains("Name Age City"));
+        assert!(tsv.contains("Alice 30 NYC"));
+        assert!(tsv.contains("Bob 25 LA"));
+        assert!(tsv.ends_with("]"));
     }
 
     #[test]
@@ -325,24 +362,28 @@ mod prop_tests {
     }
 
     proptest! {
-        /// Property: Table integrity - DX LLM output contains same number of rows and columns.
+        /// Property: Table integrity - DX Serializer output contains same number of rows and columns.
         /// Validates: Requirements 2.4 (preserve header row as first line)
         #[test]
         fn prop_table_integrity(table in table_strategy()) {
             let output = table_to_tsv(&table);
             
-            // Parse DX LLM format: #t(headers)\nrow1\nrow2
-            let lines: Vec<&str> = output.lines().collect();
+            // Parse DX Serializer format: t(headers)[row1\nrow2]
+            // Count lines inside brackets
+            let bracket_start = output.find('[').unwrap();
+            let bracket_end = output.rfind(']').unwrap();
+            let rows_content = &output[bracket_start + 1..bracket_end];
+            let data_lines: Vec<&str> = rows_content.lines().filter(|l| !l.is_empty()).collect();
             
-            // Should have header line + data rows
-            prop_assert_eq!(lines.len(), table.rows.len() + 1);
+            // Should have same number of data rows
+            prop_assert_eq!(data_lines.len(), table.rows.len());
             
-            // First line should be #t(col1|col2|...)
-            prop_assert!(lines[0].starts_with("#t("));
+            // First part should be t(col1 col2 ...)
+            prop_assert!(output.starts_with("t("));
             
-            // Data lines should have correct number of columns
-            for line in lines.iter().skip(1) {
-                let cols: Vec<&str> = line.split('|').collect();
+            // Data lines should have correct number of columns (space-separated)
+            for line in data_lines {
+                let cols: Vec<&str> = line.split_whitespace().collect();
                 prop_assert_eq!(cols.len(), table.headers.len());
             }
         }
@@ -353,10 +394,11 @@ mod prop_tests {
         fn prop_header_preservation(table in table_strategy()) {
             let output = table_to_tsv(&table);
             
-            // Extract schema from #t(col1|col2|...)
-            let first_line = output.lines().next().unwrap();
-            let schema = first_line.strip_prefix("#t(").unwrap().strip_suffix(")").unwrap();
-            let headers: Vec<&str> = schema.split('|').collect();
+            // Extract schema from t(col1 col2 ...)[
+            let paren_start = output.find('(').unwrap();
+            let paren_end = output.find(')').unwrap();
+            let schema = &output[paren_start + 1..paren_end];
+            let headers: Vec<&str> = schema.split_whitespace().collect();
             
             // Headers should match
             prop_assert_eq!(headers.len(), table.headers.len());

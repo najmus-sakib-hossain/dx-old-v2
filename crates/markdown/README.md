@@ -213,9 +213,11 @@ dx-markdown = { path = "crates/markdown" }
 
 ### LLM Format (Token-Optimized)
 
+Uses DX Serializer LLM format - the most token-efficient serialization:
+
 ```
 1|Document Title !!!
-#:doc|https://docs.example.com
+#:doc|docs.example.com
 
 This is a paragraph with bold! and italic/ text.
 
@@ -225,9 +227,9 @@ fn main() {
 }
 @
 
-#t(id|name|score)
-1|Alice|95.5
-2|Bob|87.0
+t(id name score)[
+1 Alice 95.5
+2 Bob 87.0]
 
 #!This is a warning block
 #?This is a FAQ block
@@ -248,7 +250,7 @@ fn main() {
 | Reference Def | `#:key\|value` | `[key]: value` |
 | Reference Use | `^key` | `[key]` |
 | Code Block | `@lang ... @` | ` ```lang ... ``` ` |
-| Table | `#t(cols)` + rows | GFM table |
+| Table | `t(cols)[rows]` | GFM table |
 | Warning | `#!text` | `> **Warning:** text` |
 | FAQ | `#?text` | `> **FAQ:** text` |
 | Quote | `#>text` | `> text` |
