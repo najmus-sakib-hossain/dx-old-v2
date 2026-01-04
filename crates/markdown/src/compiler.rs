@@ -164,7 +164,11 @@ impl DxMarkdown {
         let mut link_text = String::new();
         let mut in_image = false;
         let mut in_table = false;
-        let mut table_content = String::new();
+        let mut in_table_head = false;
+        let mut table_headers: Vec<String> = Vec::new();
+        let mut table_rows: Vec<Vec<String>> = Vec::new();
+        let mut table_row: Vec<String> = Vec::new();
+        let mut table_cell = String::new();
         let mut in_code_block = false;
         let mut code_block_lang = String::new();
         let mut code_block_content = String::new();
@@ -229,21 +233,67 @@ impl DxMarkdown {
                 Event::Start(Tag::Table(_)) => {
                     if self.config.tables_to_tsv {
                         in_table = true;
-                        table_content.clear();
+                        in_table_head = false;
+                        table_headers.clear();
+                        table_rows.clear();
+                        table_row.clear();
+                        table_cell.clear();
                     }
                 }
                 Event::End(TagEnd::Table) => {
                     if in_table {
-                        // Parse and convert the table
-                        if let Some(table_info) = crate::table::parse_markdown_table(&table_content) {
-                            if should_keep_inline(&table_info) {
-                                output.push_str(&table_to_inline(&table_info));
-                            } else {
-                                output.push_str(&table_to_tsv(&table_info));
-                            }
+                        // Build TableInfo and convert
+                        let table_info = crate::types::TableInfo {
+                            headers: table_headers.clone(),
+                            rows: table_rows.clone(),
+                            start_line: 0,
+                            end_line: 0,
+                            original: String::new(),
+                        };
+                        if should_keep_inline(&table_info) {
+                            output.push_str(&table_to_inline(&table_info));
+                        } else {
+                            output.push_str(&table_to_tsv(&table_info));
                         }
+                        output.push('\n');
                         in_table = false;
-                        table_content.clear();
+                        table_headers.clear();
+                        table_rows.clear();
+                    }
+                }
+                Event::Start(Tag::TableHead) => {
+                    if in_table {
+                        in_table_head = true;
+                        table_row.clear();
+                    }
+                }
+                Event::End(TagEnd::TableHead) => {
+                    if in_table {
+                        in_table_head = false;
+                        table_headers = table_row.clone();
+                        table_row.clear();
+                    }
+                }
+                Event::Start(Tag::TableRow) => {
+                    if in_table {
+                        table_row.clear();
+                    }
+                }
+                Event::End(TagEnd::TableRow) => {
+                    if in_table && !in_table_head {
+                        table_rows.push(table_row.clone());
+                        table_row.clear();
+                    }
+                }
+                Event::Start(Tag::TableCell) => {
+                    if in_table {
+                        table_cell.clear();
+                    }
+                }
+                Event::End(TagEnd::TableCell) => {
+                    if in_table {
+                        table_row.push(table_cell.clone());
+                        table_cell.clear();
                     }
                 }
 
@@ -300,7 +350,7 @@ impl DxMarkdown {
                     if in_link {
                         link_text.push_str(&text);
                     } else if in_table {
-                        table_content.push_str(&text);
+                        table_cell.push_str(&text);
                     } else if in_code_block {
                         code_block_content.push_str(&text);
                     } else if !in_image {
@@ -319,9 +369,9 @@ impl DxMarkdown {
                         link_text.push_str(&code);
                         link_text.push('`');
                     } else if in_table {
-                        table_content.push('`');
-                        table_content.push_str(&code);
-                        table_content.push('`');
+                        table_cell.push('`');
+                        table_cell.push_str(&code);
+                        table_cell.push('`');
                     } else if in_code_block {
                         code_block_content.push('`');
                         code_block_content.push_str(&code);
@@ -337,7 +387,7 @@ impl DxMarkdown {
                     if in_link {
                         link_text.push(' ');
                     } else if in_table {
-                        table_content.push(' ');
+                        table_cell.push(' ');
                     } else if in_code_block {
                         code_block_content.push('\n');
                     } else if !in_image {
@@ -803,6 +853,19 @@ mod tests {
         let result = compiler.compile(input).unwrap();
         assert!(result.output.contains("fn main()"));
         assert!(result.output.contains("```rust"));
+    }
+
+    #[test]
+    fn test_compiler_preserves_markdown_code_block_urls() {
+        // Code blocks with markdown language should preserve URLs even with minification enabled
+        let compiler = DxMarkdown::default_compiler().unwrap();
+        let input = r#"```markdown
+[![Build](https://img.shields.io/badge/build-passing-green)](https://ci.example.com)
+```"#;
+        let result = compiler.compile(input).unwrap();
+        println!("OUTPUT: {}", result.output);
+        // The URL should be preserved inside the code block
+        assert!(result.output.contains("https://img.shields.io"), "URL should be preserved in markdown code block");
     }
 
     #[test]

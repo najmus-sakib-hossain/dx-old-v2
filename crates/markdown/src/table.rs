@@ -1,40 +1,40 @@
 //! Table conversion for the DX Markdown Context Compiler.
 //!
-//! This module converts Markdown tables to TSV (Tab-Separated Values) format
+//! This module converts Markdown tables to DX LLM format
 //! for significant token savings (40-60% per table).
+//!
+//! DX LLM Table Format: `#t(col1|col2|col3)\nval1|val2|val3`
 
 use crate::types::TableInfo;
 
-/// Marker for data blocks in output.
-pub const DX_DATA_START: &str = "<DX_DATA>";
-pub const DX_DATA_END: &str = "</DX_DATA>";
-
-/// Convert a table to TSV format.
+/// Convert a table to DX LLM format.
+///
+/// DX LLM format is the most token-efficient table serialization:
+/// `#t(col1|col2|col3)\nval1|val2|val3`
 ///
 /// # Arguments
 /// * `table` - The table information from analysis
 ///
 /// # Returns
-/// TSV-formatted string with DX_DATA markers.
+/// DX LLM formatted string.
 pub fn table_to_tsv(table: &TableInfo) -> String {
     let mut output = String::new();
     
-    // Add start marker
-    output.push_str(DX_DATA_START);
-    output.push('\n');
+    // DX LLM format: #t(col1|col2|col3)
+    output.push_str("#t(");
+    output.push_str(&table.headers.join("|"));
+    output.push_str(")\n");
     
-    // Add header row
-    output.push_str(&table.headers.join("\t"));
-    output.push('\n');
-    
-    // Add data rows
+    // Add data rows with pipe separator
     for row in &table.rows {
-        output.push_str(&row.join("\t"));
+        output.push_str(&row.join("|"));
         output.push('\n');
     }
     
-    // Add end marker
-    output.push_str(DX_DATA_END);
+    // Remove trailing newline
+    if output.ends_with('\n') {
+        output.pop();
+    }
     
     output
 }
@@ -203,11 +203,10 @@ mod tests {
         let table = sample_table();
         let tsv = table_to_tsv(&table);
         
-        assert!(tsv.starts_with(DX_DATA_START));
-        assert!(tsv.ends_with(DX_DATA_END));
-        assert!(tsv.contains("Name\tAge\tCity"));
-        assert!(tsv.contains("Alice\t30\tNYC"));
-        assert!(tsv.contains("Bob\t25\tLA"));
+        assert!(tsv.starts_with("#t("));
+        assert!(tsv.contains("Name|Age|City"));
+        assert!(tsv.contains("Alice|30|NYC"));
+        assert!(tsv.contains("Bob|25|LA"));
     }
 
     #[test]
@@ -215,7 +214,7 @@ mod tests {
         let table = sample_table();
         let tsv = table_to_tsv_raw(&table);
         
-        assert!(!tsv.contains(DX_DATA_START));
+        assert!(!tsv.contains("#t("));
         assert!(tsv.contains("Name\tAge\tCity"));
     }
 
@@ -326,42 +325,38 @@ mod prop_tests {
     }
 
     proptest! {
-        /// Property: Table integrity - TSV output contains same number of rows and columns.
+        /// Property: Table integrity - DX LLM output contains same number of rows and columns.
         /// Validates: Requirements 2.4 (preserve header row as first line)
         #[test]
         fn prop_table_integrity(table in table_strategy()) {
-            let tsv = table_to_tsv(&table);
+            let output = table_to_tsv(&table);
             
-            // Remove markers and parse
-            let content = tsv
-                .strip_prefix(DX_DATA_START)
-                .unwrap()
-                .strip_suffix(DX_DATA_END)
-                .unwrap()
-                .trim();
+            // Parse DX LLM format: #t(headers)\nrow1\nrow2
+            let lines: Vec<&str> = output.lines().collect();
             
-            let lines: Vec<&str> = content.lines().collect();
-            
-            // Should have header + data rows
+            // Should have header line + data rows
             prop_assert_eq!(lines.len(), table.rows.len() + 1);
             
-            // Each line should have correct number of columns
-            for line in &lines {
-                let cols: Vec<&str> = line.split('\t').collect();
+            // First line should be #t(col1|col2|...)
+            prop_assert!(lines[0].starts_with("#t("));
+            
+            // Data lines should have correct number of columns
+            for line in lines.iter().skip(1) {
+                let cols: Vec<&str> = line.split('|').collect();
                 prop_assert_eq!(cols.len(), table.headers.len());
             }
         }
 
-        /// Property: Header preservation - headers appear in first line of TSV.
+        /// Property: Header preservation - headers appear in schema definition.
         /// Validates: Requirements 2.4
         #[test]
         fn prop_header_preservation(table in table_strategy()) {
-            let tsv = table_to_tsv(&table);
+            let output = table_to_tsv(&table);
             
-            // Extract first data line (after marker)
-            let content = tsv.strip_prefix(DX_DATA_START).unwrap().trim();
-            let first_line = content.lines().next().unwrap();
-            let headers: Vec<&str> = first_line.split('\t').collect();
+            // Extract schema from #t(col1|col2|...)
+            let first_line = output.lines().next().unwrap();
+            let schema = first_line.strip_prefix("#t(").unwrap().strip_suffix(")").unwrap();
+            let headers: Vec<&str> = schema.split('|').collect();
             
             // Headers should match
             prop_assert_eq!(headers.len(), table.headers.len());
@@ -370,30 +365,30 @@ mod prop_tests {
             }
         }
 
-        /// Property: Data preservation - all cell values are preserved in TSV.
+        /// Property: Data preservation - all cell values are preserved.
         /// Validates: Requirements 2.1
         #[test]
         fn prop_data_preservation(table in table_strategy()) {
-            let tsv = table_to_tsv(&table);
+            let output = table_to_tsv(&table);
             
             // All cell values should appear in output
             for row in &table.rows {
                 for cell in row {
-                    prop_assert!(tsv.contains(cell.as_str()));
+                    prop_assert!(output.contains(cell.as_str()));
                 }
             }
         }
 
-        /// Property: No alignment row - TSV should not contain alignment markers.
+        /// Property: No alignment row - output should not contain alignment markers.
         /// Validates: Requirements 2.2
         #[test]
         fn prop_no_alignment_row(table in table_strategy()) {
-            let tsv = table_to_tsv(&table);
+            let output = table_to_tsv(&table);
             
             // Should not contain alignment patterns
-            prop_assert!(!tsv.contains("|---"));
-            prop_assert!(!tsv.contains(":---"));
-            prop_assert!(!tsv.contains("---:"));
+            prop_assert!(!output.contains("|---"));
+            prop_assert!(!output.contains(":---"));
+            prop_assert!(!output.contains("---:"));
         }
     }
 }

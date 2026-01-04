@@ -24,6 +24,10 @@ pub fn minify_code(code: &str, language: &str) -> String {
         "html" | "htm" | "xml" => minify_html(code),
         "yaml" | "yml" => minify_yaml(code),
         "toml" => minify_toml(code),
+        // Don't minify markdown code blocks - they're documentation examples
+        "markdown" | "md" => code.to_string(),
+        // Don't minify plain text or unknown formats
+        "text" | "txt" | "plain" | "" => code.to_string(),
         _ => strip_comments_generic(code),
     }
 }
