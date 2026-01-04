@@ -51,31 +51,6 @@ import init,{optimize,optimize_with_stats }from 'dx-markdown';await init();const
 ```
 ## Architecture
 DX Markdown uses a three-pass compiler:
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    DX Markdown Context Compiler                  │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 1: ANALYSIS                                               │
-│  • Parse Markdown to AST (pulldown-cmark)                       │
-│  • Build frequency map of words/phrases                         │
-│  • Detect heavy structures (tables, badge blocks)               │
-│  • Calculate token costs using tiktoken-rs                      │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 2: OPTIMIZATION                                           │
-│  • Calculate dictionary hoisting (semantic deduplication)       │
-│  • Generate variable definitions ($A, $B, $C...)                │
-│  • Plan table conversions (Markdown → TSV)                      │
-│  • Plan code minification by language                           │
-├─────────────────────────────────────────────────────────────────┤
-│  PASS 3: CODE GENERATION                                        │
-│  • Emit dictionary header                                       │
-│  • Transform AST nodes with optimizations                       │
-│  • Strip URLs, images, badges                                   │
-│  • Convert tables to TSV                                        │
-│  • Minify code blocks                                           │
-│  • Collapse whitespace                                          │
-└─────────────────────────────────────────────────────────────────┘
-```
 ## Performance
 ## Security
 ## Integration

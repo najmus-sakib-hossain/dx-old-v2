@@ -409,6 +409,9 @@ impl DxMarkdown {
             output
         };
 
+        // Final post-processing to clean up remaining issues
+        let output = post_process(&output);
+
         Ok((output.trim().to_string(), breakdown))
     }
 }
@@ -450,6 +453,217 @@ fn collapse_multiple_newlines(text: &str) -> String {
         }
     }
 
+    result
+}
+
+/// Remove ASCII art boxes and diagrams (they waste tokens).
+fn strip_ascii_art(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut in_code_block = false;
+    let mut skip_block = false;
+    let mut code_block_content = String::new();
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        // Track code blocks
+        if trimmed.starts_with("```") {
+            if in_code_block {
+                // End of code block
+                if !skip_block {
+                    result.push_str(&code_block_content);
+                    result.push_str(line);
+                    result.push('\n');
+                }
+                in_code_block = false;
+                skip_block = false;
+                code_block_content.clear();
+            } else {
+                // Start of code block - check if it's ASCII art
+                in_code_block = true;
+                code_block_content.clear();
+                code_block_content.push_str(line);
+                code_block_content.push('\n');
+            }
+            continue;
+        }
+        
+        if in_code_block {
+            // Check if this code block contains ASCII art
+            if is_ascii_art_line(trimmed) {
+                skip_block = true;
+            }
+            code_block_content.push_str(line);
+            code_block_content.push('\n');
+        } else {
+            result.push_str(line);
+            result.push('\n');
+        }
+    }
+    
+    // Handle unclosed code block
+    if in_code_block && !skip_block {
+        result.push_str(&code_block_content);
+    }
+    
+    result
+}
+
+/// Check if a line looks like ASCII art.
+fn is_ascii_art_line(line: &str) -> bool {
+    // Box drawing characters
+    let box_chars = ['┌', '┐', '└', '┘', '├', '┤', '┬', '┴', '┼', '─', '│', '═', '║', '╔', '╗', '╚', '╝', '╠', '╣', '╦', '╩', '╬'];
+    
+    // Count box drawing characters
+    let box_count = line.chars().filter(|c| box_chars.contains(c)).count();
+    
+    // If more than 5 box chars or line is mostly box chars, it's ASCII art
+    box_count > 5 || (line.len() > 10 && box_count as f64 / line.len() as f64 > 0.3)
+}
+
+/// Remove empty sections (headers with no content).
+fn remove_empty_sections(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut result = String::with_capacity(text.len());
+    let mut i = 0;
+    
+    while i < lines.len() {
+        let line = lines[i];
+        let trimmed = line.trim();
+        
+        // Check if this is a header (but not inside a code block marker)
+        if trimmed.starts_with('#') && !trimmed.starts_with("```") && trimmed.contains(' ') {
+            // Look ahead to see if there's content before the next header
+            let mut has_content = false;
+            let mut j = i + 1;
+            
+            while j < lines.len() {
+                let next_line = lines[j].trim();
+                
+                // Skip empty lines
+                if next_line.is_empty() {
+                    j += 1;
+                    continue;
+                }
+                
+                // If we hit another header at same or higher level, check if this section is empty
+                if next_line.starts_with('#') && !next_line.starts_with("```") && next_line.contains(' ') {
+                    break;
+                }
+                
+                // Found content
+                has_content = true;
+                break;
+            }
+            
+            // Only include header if it has content OR if it's the last header
+            if has_content || j >= lines.len() {
+                result.push_str(line);
+                result.push('\n');
+            }
+        } else {
+            result.push_str(line);
+            result.push('\n');
+        }
+        
+        i += 1;
+    }
+    
+    result
+}
+
+/// Clean up broken/truncated URLs.
+fn clean_broken_urls(text: &str) -> String {
+    use regex::Regex;
+    
+    // Remove truncated URLs like "https:" or "http:" alone
+    let re_truncated = Regex::new(r"https?:\s*\n?").unwrap();
+    let result = re_truncated.replace_all(text, "");
+    
+    // Remove badge patterns like [![text](url)](url) - these become [![text](
+    let re_badge = Regex::new(r"\[!\[[^\]]*\]\([^)]*\)?\]?\([^)]*\)?").unwrap();
+    let result = re_badge.replace_all(&result, "");
+    
+    // Remove broken image links like ![text](
+    let re_broken_img = Regex::new(r"!\[[^\]]*\]\([^)]*$").unwrap();
+    let result = re_broken_img.replace_all(&result, "");
+    
+    // Remove leftover link syntax like "[text](" at end of line
+    let re_broken_link = Regex::new(r"\[[^\]]*\]\([^)]*$").unwrap();
+    let result = re_broken_link.replace_all(&result, "");
+    
+    // Remove patterns like "[![text](" which are broken badges
+    let re_broken_badge = Regex::new(r"\[!\[[^\]]*\]\(").unwrap();
+    let result = re_broken_badge.replace_all(&result, "");
+    
+    // Remove empty links like "[]()"
+    let re_empty_link = Regex::new(r"\[\]\(\)").unwrap();
+    let result = re_empty_link.replace_all(&result, "");
+    
+    // Remove orphaned brackets
+    let re_orphan_open = Regex::new(r"\[\s*\(").unwrap();
+    let result = re_orphan_open.replace_all(&result, "");
+    
+    result.to_string()
+}
+
+/// Post-process the output to clean up remaining issues.
+fn post_process(text: &str) -> String {
+    let text = strip_ascii_art(text);
+    // Note: remove_empty_sections is disabled as it's too aggressive for some use cases
+    // let text = remove_empty_sections(&text);
+    let text = clean_broken_urls_outside_code(&text);
+    let text = collapse_multiple_newlines(&text);
+    
+    // Final cleanup: remove multiple spaces
+    let mut result = String::with_capacity(text.len());
+    let mut prev_space = false;
+    for c in text.chars() {
+        if c == ' ' {
+            if !prev_space {
+                result.push(c);
+            }
+            prev_space = true;
+        } else {
+            result.push(c);
+            prev_space = false;
+        }
+    }
+    
+    result
+}
+
+/// Clean broken URLs but preserve code blocks.
+fn clean_broken_urls_outside_code(text: &str) -> String {
+    let mut result = String::new();
+    let mut in_code_block = false;
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            result.push_str(line);
+            result.push('\n');
+            continue;
+        }
+        
+        if in_code_block {
+            // Don't process code blocks
+            result.push_str(line);
+            result.push('\n');
+        } else {
+            // Clean URLs outside code blocks
+            let cleaned = clean_broken_urls(line);
+            // Skip lines that become empty or just whitespace after cleaning
+            let cleaned_trimmed = cleaned.trim();
+            if !cleaned_trimmed.is_empty() && cleaned_trimmed != ":" {
+                result.push_str(&cleaned);
+                result.push('\n');
+            }
+        }
+    }
+    
     result
 }
 

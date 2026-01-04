@@ -28,6 +28,9 @@ pulldown-cmark = "0.10"
 # Tokenizer for token counting
 tiktoken-rs = "0.5"
 
+# Regex for text processing
+regex = "1.10"
+
 # WASM support (optional)
 wasm-bindgen = { version = "0.2", optional = true }
 console_error_panic_hook = { version = "0.1", optional = true }
