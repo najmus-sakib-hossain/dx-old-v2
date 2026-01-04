@@ -70,16 +70,16 @@ This implementation plan builds DX Markdown as a Context Compiler for the AI era
   - [x] 15.1 Implement SIMD acceleration
   - [x] 15.2 Write benchmarks
 
-- [-] 16. Security Hardening
-  - [-] 16.1 Implement input limits
-  - [ ] 16.2 Fuzz testing
+- [x] 16. Security Hardening
+  - [x] 16.1 Implement input limits
+  - [x] 16.2 Fuzz testing
 
-- [ ] 17. Documentation
-  - [ ] 17.1 Write README.md
-  - [ ] 17.2 Write MARKDOWN.md at repo root
+- [x] 17. Documentation
+  - [x] 17.1 Write README.md
+  - [x] 17.2 Write MARKDOWN.md at repo root
 
-- [ ] 18. dx-cli Integration
-  - [ ] 18.1 Add dx markdown subcommand
+- [-] 18. dx-cli Integration
+  - [-] 18.1 Add dx markdown subcommand
 
 - [ ] 19. Multi-Tokenizer Benchmarks
   - [ ] 19.1 Implement benchmark suite for all major LLM tokenizers

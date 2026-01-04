@@ -1,25 +1,176 @@
 # DX Markdown (DXM)
 
-**Next-generation documentation format optimized for AI, machines, and humans.**
+**Context Compiler for the AI Era — Token-optimized documentation for LLMs.**
 
 [![Rust](https://img.shields.io/badge/Rust-2024_Edition-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%2FApache--2.0-blue.svg)](LICENSE)
 
-DXM achieves **73% token reduction** compared to standard Markdown while providing **sub-nanosecond field access** through its binary format. Built for the AI era, DXM is designed to give LLMs more accurate information using fewer tokens.
+DXM is a **Context Compiler** that transforms standard Markdown into token-optimized output for LLMs. It achieves **25-50% token reduction** on typical documentation through semantic deduplication, table conversion, URL stripping, and code minification.
 
 ## Why DXM?
 
 In the era of AI-assisted development, token efficiency matters. Standard Markdown wastes tokens on verbose syntax that doesn't add semantic value. DXM solves this with:
 
-| Metric | Markdown | DXM | Improvement |
-|--------|----------|-----|-------------|
-| Token Count | 100% | ~27% | **73% reduction** |
-| Parse Speed | ~8µs | ~1.9µs | **4x faster** |
-| Field Access | N/A | 0.70ns | **Hardware limit** |
+| Optimization | Typical Savings |
+|--------------|-----------------|
+| Tables → TSV | 40-60% per table |
+| URL stripping | 30-50% per link |
+| Badge removal | 100% per badge |
+| Dictionary | 10-30% on verbose docs |
+| Code minification | 20-35% per block |
+| Whitespace collapse | 5-10% |
+| **Combined** | **25-50%** |
+
+## Quick Start
+
+```rust
+use dx_markdown::compiler::DxMarkdown;
+use dx_markdown::types::CompilerConfig;
+
+// Create compiler with default settings
+let compiler = DxMarkdown::default_compiler()?;
+
+// Compile markdown
+let result = compiler.compile(input)?;
+
+println!("Before: {} tokens", result.tokens_before);
+println!("After: {} tokens", result.tokens_after);
+println!("Saved: {:.1}%", result.savings_percent());
+```
+
+## Installation
+
+Add to your `Cargo.toml`:
+
+```toml
+[dependencies]
+dx-markdown = { path = "crates/markdown" }
+```
+
+## Context Compiler Features
+
+### Optimization Modes
+
+```rust
+use dx_markdown::types::{CompilerConfig, CompilerMode};
+
+// Full optimization (default)
+let config = CompilerConfig::default();
+
+// Code-focused: keep code, minimal prose
+let config = CompilerConfig::code();
+
+// Docs-focused: keep explanations, minimal code
+let config = CompilerConfig::docs();
+
+// Data-focused: keep tables/lists, strip narrative
+let config = CompilerConfig::data();
+
+// Aggressive: maximum compression
+let config = CompilerConfig::aggressive();
+```
+
+### Table Conversion
+
+Tables are converted to TSV format for 40-60% token savings:
+
+**Input (67 tokens):**
+```markdown
+| Name | Role | Salary |
+|------|------|--------|
+| Alice | Engineer | 150000 |
+| Bob | Designer | 120000 |
+```
+
+**Output (24 tokens):**
+```
+<DX_DATA>
+Name	Role	Salary
+Alice	Engineer	150000
+Bob	Designer	120000
+</DX_DATA>
+```
+
+### URL Stripping
+
+URLs are stripped from links, keeping only the text:
+
+**Input:** `Check the [documentation](https://docs.example.com/guides/installation/v2)`
+**Output:** `Check the documentation`
+
+### Semantic Deduplication (Dictionary)
+
+Repeated phrases are replaced with variables:
+
+**Input:**
+```
+The AuthenticationMiddleware handles all authentication.
+When AuthenticationMiddleware receives a request...
+```
+
+**Output:**
+```
+$A="AuthenticationMiddleware"
+The $A handles all authentication.
+When $A receives a request...
+```
+
+### Code Minification
+
+Code blocks are minified by language:
+
+```rust
+let config = CompilerConfig {
+    minify_code: true,
+    ..Default::default()
+};
+```
+
+Supports: JavaScript, TypeScript, Python, Rust, JSON
+
+### Streaming Support
+
+Process large files efficiently:
+
+```rust
+use std::io::Cursor;
+
+let reader = Cursor::new(large_input);
+let mut output = Vec::new();
+let result = compiler.compile_streaming(reader, &mut output)?;
+```
+
+### Git Repository Processing
+
+Process entire repositories:
+
+```rust
+use dx_markdown::git::{process_directory, bundle_directory};
+
+// Process all markdown files
+let result = process_directory(path, &config)?;
+
+// Bundle into single file
+let bundle = bundle_directory(path, &config)?;
+```
+
+### WASM Support
+
+Use in browsers with WebAssembly:
+
+```javascript
+import init, { optimize, optimize_with_stats } from 'dx-markdown';
+
+await init();
+
+const output = optimize(markdownInput, 'full');
+const result = optimize_with_stats(markdownInput, 'full');
+console.log(`Saved ${result.savings_percent}% tokens`);
+```
 
 ## Three Formats, One Document
 
-DXM provides three interchangeable formats optimized for different audiences:
+DXM also provides three interchangeable formats optimized for different audiences:
 
 | Format | Audience | Use Case |
 |--------|----------|----------|

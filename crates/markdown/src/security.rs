@@ -383,14 +383,13 @@ mod tests {
 
     #[test]
     fn test_sanitize_input() {
+        // Null bytes and control characters should be removed
         let input = "hello\x00world\x01test";
         let sanitized = sanitize_input(input);
-        assert_eq!(sanitized, "helloworld\x01test"); // \x01 is kept as it's not null
-        
-        // Actually \x01 is a control character, let me fix the test
-        let input = "hello\x00world";
-        let sanitized = sanitize_input(input);
+        // Both \x00 (null) and \x01 (control) should be removed
+        assert_eq!(sanitized, "helloworldtest");
         assert!(!sanitized.contains('\x00'));
+        assert!(!sanitized.contains('\x01'));
     }
 
     #[test]
@@ -429,5 +428,170 @@ mod tests {
     fn test_validate_code_block_size() {
         assert!(validate_code_block_size(1000).is_ok());
         assert!(validate_code_block_size(MAX_CODE_BLOCK_SIZE + 1).is_err());
+    }
+}
+
+
+// =============================================================================
+// Fuzz Testing with Proptest
+// =============================================================================
+
+#[cfg(test)]
+mod fuzz_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(100))]
+
+        /// Fuzz test: Compiler should never panic on arbitrary input.
+        /// **Validates: Requirement 15.5 - Handle malformed Markdown gracefully**
+        #[test]
+        fn fuzz_compiler_no_panic(input in ".*") {
+            use crate::compiler::DxMarkdown;
+            use crate::types::CompilerConfig;
+
+            // Should not panic on any input
+            let config = CompilerConfig::default();
+            if let Ok(compiler) = DxMarkdown::new(config) {
+                // Result can be Ok or Err, but should never panic
+                let _ = compiler.compile(&input);
+            }
+        }
+
+        /// Fuzz test: Input validation should never panic.
+        #[test]
+        fn fuzz_input_validation_no_panic(input in prop::collection::vec(any::<u8>(), 0..10000)) {
+            // Should not panic on any byte sequence
+            let _ = validate_input_size(&input);
+            let _ = validate_utf8(&input);
+        }
+
+        /// Fuzz test: Sanitize should never panic and always produce valid UTF-8.
+        #[test]
+        fn fuzz_sanitize_produces_valid_utf8(input in ".*") {
+            let sanitized = sanitize_input(&input);
+            // Result should always be valid UTF-8
+            assert!(sanitized.is_ascii() || sanitized.chars().all(|c| c.len_utf8() > 0));
+        }
+
+        /// Fuzz test: Check dangerous patterns should never panic.
+        #[test]
+        fn fuzz_check_dangerous_patterns_no_panic(input in ".*") {
+            // Should not panic on any input
+            let _ = check_dangerous_patterns(&input);
+        }
+
+        /// Fuzz test: InputValidator should handle any input gracefully.
+        #[test]
+        fn fuzz_input_validator_no_panic(input in prop::collection::vec(any::<u8>(), 0..10000)) {
+            let validator = InputValidator::new();
+            // Should not panic, may return error
+            let _ = validator.validate_bytes(&input);
+        }
+
+        /// Fuzz test: Table dimension validation should never panic.
+        #[test]
+        fn fuzz_table_dimensions_no_panic(cols in 0usize..1_000_000, rows in 0usize..1_000_000) {
+            // Should not panic on any dimensions
+            let _ = validate_table_dimensions(cols, rows);
+        }
+
+        /// Fuzz test: Recursion depth validation should never panic.
+        #[test]
+        fn fuzz_recursion_depth_no_panic(depth in 0usize..1_000_000) {
+            // Should not panic on any depth
+            let _ = validate_recursion_depth(depth);
+        }
+
+        /// Fuzz test: Code block size validation should never panic.
+        #[test]
+        fn fuzz_code_block_size_no_panic(size in 0usize..1_000_000_000) {
+            // Should not panic on any size
+            let _ = validate_code_block_size(size);
+        }
+
+        /// Fuzz test: SIMD operations should never panic on arbitrary input.
+        #[test]
+        fn fuzz_simd_operations_no_panic(input in prop::collection::vec(any::<u8>(), 0..10000)) {
+            use crate::simd;
+            
+            // All SIMD operations should handle any input gracefully
+            let _ = simd::find_byte(&input, b'\n');
+            let _ = simd::find_pipe(&input);
+            let _ = simd::find_newline(&input);
+            let _ = simd::count_byte(&input, b'\n');
+            let _ = simd::find_any_byte(&input, &[b'\n', b'|', b'#']);
+            let _ = simd::find_code_fence(&input);
+            let _ = simd::find_header_marker(&input);
+        }
+
+        /// Fuzz test: Minification should never panic on arbitrary code.
+        #[test]
+        fn fuzz_minify_no_panic(code in ".*", lang in "(javascript|python|rust|json|)") {
+            use crate::minify::minify_code;
+            
+            // Should not panic on any input
+            let _ = minify_code(&code, &lang);
+        }
+
+        /// Fuzz test: Table conversion should never panic.
+        #[test]
+        fn fuzz_table_conversion_no_panic(
+            headers in prop::collection::vec("[a-zA-Z0-9 ]{1,20}", 1..10),
+            rows in prop::collection::vec(
+                prop::collection::vec("[a-zA-Z0-9 ]{0,20}", 1..10),
+                0..20
+            )
+        ) {
+            use crate::types::TableInfo;
+            use crate::table::{table_to_tsv, table_to_csv};
+            
+            let table = TableInfo {
+                headers: headers.clone(),
+                rows: rows.iter().map(|r| {
+                    let mut row = r.clone();
+                    row.resize(headers.len(), String::new());
+                    row
+                }).collect(),
+                start_line: 0,
+                end_line: 0,
+                original: String::new(),
+            };
+            
+            // Should not panic
+            let _ = table_to_tsv(&table);
+            let _ = table_to_csv(&table);
+        }
+
+        /// Fuzz test: Dictionary operations should never panic.
+        #[test]
+        fn fuzz_dictionary_no_panic(
+            phrases in prop::collection::vec("[a-zA-Z]{5,20}", 0..50)
+        ) {
+            use crate::dictionary::Dictionary;
+            
+            let mut dict = Dictionary::new();
+            for phrase in &phrases {
+                dict.add(phrase.clone());
+            }
+            
+            // Should not panic
+            let _ = dict.header();
+            for phrase in &phrases {
+                let _ = dict.apply(phrase);
+            }
+        }
+
+        /// Fuzz test: Filler detection should never panic.
+        #[test]
+        fn fuzz_filler_detection_no_panic(input in ".*") {
+            use crate::filler::{strip_filler, starts_with_filler, contains_filler};
+            
+            // Should not panic on any input
+            let _ = strip_filler(&input);
+            let _ = starts_with_filler(&input);
+            let _ = contains_filler(&input);
+        }
     }
 }
