@@ -335,3 +335,136 @@ mod tests {
         assert!(matches!(convert_err, ConvertError::Parse(_)));
     }
 }
+
+// =============================================================================
+// Context Compiler Error Types
+// =============================================================================
+
+/// Compilation error for the context compiler.
+#[derive(Debug, Clone, Error)]
+pub enum CompileError {
+    /// Input too large
+    #[error("input size {size} bytes exceeds maximum {max} bytes")]
+    InputTooLarge { size: usize, max: usize },
+
+    /// Invalid UTF-8 encoding
+    #[error("invalid UTF-8 at byte position {position}")]
+    InvalidUtf8 { position: usize },
+
+    /// IO error (for streaming)
+    #[error("IO error: {message}")]
+    Io { message: String },
+
+    /// Git error
+    #[error("git error: {message}")]
+    Git { message: String },
+
+    /// Tokenizer error
+    #[error("tokenizer error: {message}")]
+    Tokenizer { message: String },
+
+    /// Recursion limit exceeded
+    #[error("recursion depth {depth} exceeds maximum {max}")]
+    RecursionLimit { depth: usize, max: usize },
+
+    /// Code minification error
+    #[error("code minification error for {language}: {message}")]
+    Minification { language: String, message: String },
+}
+
+impl CompileError {
+    /// Create an input too large error.
+    pub fn input_too_large(size: usize, max: usize) -> Self {
+        Self::InputTooLarge { size, max }
+    }
+
+    /// Create an invalid UTF-8 error.
+    pub fn invalid_utf8(position: usize) -> Self {
+        Self::InvalidUtf8 { position }
+    }
+
+    /// Create an IO error.
+    pub fn io(message: impl Into<String>) -> Self {
+        Self::Io {
+            message: message.into(),
+        }
+    }
+
+    /// Create a git error.
+    pub fn git(message: impl Into<String>) -> Self {
+        Self::Git {
+            message: message.into(),
+        }
+    }
+
+    /// Create a tokenizer error.
+    pub fn tokenizer(message: impl Into<String>) -> Self {
+        Self::Tokenizer {
+            message: message.into(),
+        }
+    }
+
+    /// Create a recursion limit error.
+    pub fn recursion_limit(depth: usize, max: usize) -> Self {
+        Self::RecursionLimit { depth, max }
+    }
+
+    /// Create a minification error.
+    pub fn minification(language: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::Minification {
+            language: language.into(),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<std::io::Error> for CompileError {
+    fn from(err: std::io::Error) -> Self {
+        Self::Io {
+            message: err.to_string(),
+        }
+    }
+}
+
+impl From<std::str::Utf8Error> for CompileError {
+    fn from(err: std::str::Utf8Error) -> Self {
+        Self::InvalidUtf8 {
+            position: err.valid_up_to(),
+        }
+    }
+}
+
+/// Result type alias for compilation operations.
+pub type CompilerResult<T> = Result<T, CompileError>;
+
+#[cfg(test)]
+mod compile_error_tests {
+    use super::*;
+
+    #[test]
+    fn test_input_too_large_error() {
+        let err = CompileError::input_too_large(200_000_000, 100_000_000);
+        assert!(err.to_string().contains("200000000"));
+        assert!(err.to_string().contains("100000000"));
+    }
+
+    #[test]
+    fn test_invalid_utf8_error() {
+        let err = CompileError::invalid_utf8(42);
+        assert!(err.to_string().contains("42"));
+    }
+
+    #[test]
+    fn test_io_error_conversion() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let compile_err: CompileError = io_err.into();
+        assert!(matches!(compile_err, CompileError::Io { .. }));
+    }
+
+    #[test]
+    fn test_minification_error() {
+        let err = CompileError::minification("javascript", "syntax error");
+        assert!(err.to_string().contains("javascript"));
+        assert!(err.to_string().contains("syntax error"));
+    }
+}

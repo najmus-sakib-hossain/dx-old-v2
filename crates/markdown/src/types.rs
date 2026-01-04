@@ -316,3 +316,367 @@ mod tests {
         assert!(header.priority.is_none());
     }
 }
+
+// =============================================================================
+// Context Compiler Types (DX Markdown as Context Compiler)
+// =============================================================================
+
+/// Compiler configuration for token optimization.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompilerConfig {
+    /// Optimization mode
+    pub mode: CompilerMode,
+    /// Strip URLs from links
+    pub strip_urls: bool,
+    /// Strip images entirely
+    pub strip_images: bool,
+    /// Strip badge patterns
+    pub strip_badges: bool,
+    /// Convert tables to TSV
+    pub tables_to_tsv: bool,
+    /// Enable semantic deduplication (dictionary)
+    pub dictionary: bool,
+    /// Minify code blocks
+    pub minify_code: bool,
+    /// Collapse whitespace
+    pub collapse_whitespace: bool,
+    /// Strip filler phrases
+    pub strip_filler: bool,
+    /// Tokenizer type for counting
+    pub tokenizer: TokenizerType,
+}
+
+impl Default for CompilerConfig {
+    fn default() -> Self {
+        Self {
+            mode: CompilerMode::Full,
+            strip_urls: true,
+            strip_images: true,
+            strip_badges: true,
+            tables_to_tsv: true,
+            dictionary: true,
+            minify_code: true,
+            collapse_whitespace: true,
+            strip_filler: true,
+            tokenizer: TokenizerType::Cl100k,
+        }
+    }
+}
+
+impl CompilerConfig {
+    /// Create config for code-focused optimization.
+    pub fn code() -> Self {
+        Self {
+            mode: CompilerMode::Code,
+            strip_urls: true,
+            strip_images: true,
+            strip_badges: true,
+            tables_to_tsv: true,
+            dictionary: true,
+            minify_code: false, // Keep code readable
+            collapse_whitespace: true,
+            strip_filler: true,
+            tokenizer: TokenizerType::Cl100k,
+        }
+    }
+
+    /// Create config for docs-focused optimization.
+    pub fn docs() -> Self {
+        Self {
+            mode: CompilerMode::Docs,
+            strip_urls: true,
+            strip_images: true,
+            strip_badges: true,
+            tables_to_tsv: true,
+            dictionary: true,
+            minify_code: true,
+            collapse_whitespace: true,
+            strip_filler: false, // Keep explanatory text
+            tokenizer: TokenizerType::Cl100k,
+        }
+    }
+
+    /// Create config for data-focused optimization.
+    pub fn data() -> Self {
+        Self {
+            mode: CompilerMode::Data,
+            strip_urls: true,
+            strip_images: true,
+            strip_badges: true,
+            tables_to_tsv: true,
+            dictionary: true,
+            minify_code: true,
+            collapse_whitespace: true,
+            strip_filler: true,
+            tokenizer: TokenizerType::Cl100k,
+        }
+    }
+
+    /// Create config for aggressive optimization.
+    pub fn aggressive() -> Self {
+        Self {
+            mode: CompilerMode::Aggressive,
+            strip_urls: true,
+            strip_images: true,
+            strip_badges: true,
+            tables_to_tsv: true,
+            dictionary: true,
+            minify_code: true,
+            collapse_whitespace: true,
+            strip_filler: true,
+            tokenizer: TokenizerType::Cl100k,
+        }
+    }
+}
+
+/// Optimization modes for the compiler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CompilerMode {
+    /// Strip obvious waste (badges, images, URLs) - default
+    #[default]
+    Full,
+    /// Keep code, minimal prose
+    Code,
+    /// Keep explanations, minimal code
+    Docs,
+    /// Keep tables/lists, strip narrative
+    Data,
+    /// Maximum compression
+    Aggressive,
+}
+
+impl CompilerMode {
+    /// Parse mode from string.
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s.to_lowercase().as_str() {
+            "full" => Some(Self::Full),
+            "code" => Some(Self::Code),
+            "docs" => Some(Self::Docs),
+            "data" => Some(Self::Data),
+            "aggressive" => Some(Self::Aggressive),
+            _ => None,
+        }
+    }
+
+    /// Convert mode to string.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Code => "code",
+            Self::Docs => "docs",
+            Self::Data => "data",
+            Self::Aggressive => "aggressive",
+        }
+    }
+}
+
+/// Tokenizer types for token counting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TokenizerType {
+    /// GPT-4, Claude (cl100k_base) - default
+    #[default]
+    Cl100k,
+    /// GPT-4o, GPT-5 (o200k_base)
+    O200k,
+    /// GPT-3.5 (p50k_base)
+    P50k,
+}
+
+impl TokenizerType {
+    /// Parse tokenizer type from string.
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s.to_lowercase().as_str() {
+            "cl100k" | "cl100k_base" => Some(Self::Cl100k),
+            "o200k" | "o200k_base" => Some(Self::O200k),
+            "p50k" | "p50k_base" => Some(Self::P50k),
+            _ => None,
+        }
+    }
+
+    /// Convert tokenizer type to string.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Cl100k => "cl100k_base",
+            Self::O200k => "o200k_base",
+            Self::P50k => "p50k_base",
+        }
+    }
+}
+
+/// Compilation result with statistics.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CompileResult {
+    /// Optimized output
+    pub output: String,
+    /// Token count before optimization
+    pub tokens_before: usize,
+    /// Token count after optimization
+    pub tokens_after: usize,
+    /// Savings breakdown by optimization type
+    pub breakdown: SavingsBreakdown,
+}
+
+impl CompileResult {
+    /// Calculate savings percentage.
+    pub fn savings_percent(&self) -> f64 {
+        if self.tokens_before == 0 {
+            return 0.0;
+        }
+        let saved = self.tokens_before.saturating_sub(self.tokens_after);
+        (saved as f64 / self.tokens_before as f64) * 100.0
+    }
+
+    /// Get total tokens saved.
+    pub fn tokens_saved(&self) -> usize {
+        self.tokens_before.saturating_sub(self.tokens_after)
+    }
+}
+
+/// Breakdown of token savings by optimization type.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SavingsBreakdown {
+    /// Tokens saved from table conversion
+    pub tables: usize,
+    /// Tokens saved from URL stripping
+    pub urls: usize,
+    /// Tokens saved from image/badge removal
+    pub images: usize,
+    /// Tokens saved from dictionary deduplication
+    pub dictionary: usize,
+    /// Tokens saved from code minification
+    pub code: usize,
+    /// Tokens saved from whitespace collapse
+    pub whitespace: usize,
+    /// Tokens saved from filler removal
+    pub filler: usize,
+}
+
+impl SavingsBreakdown {
+    /// Get total tokens saved across all optimizations.
+    pub fn total(&self) -> usize {
+        self.tables + self.urls + self.images + self.dictionary + self.code + self.whitespace + self.filler
+    }
+}
+
+/// Information about a detected table.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TableInfo {
+    /// Column headers
+    pub headers: Vec<String>,
+    /// Table rows (each row is a vector of cell strings)
+    pub rows: Vec<Vec<String>>,
+    /// Start line in source
+    pub start_line: usize,
+    /// End line in source
+    pub end_line: usize,
+    /// Original markdown text
+    pub original: String,
+}
+
+/// Information about a detected code block.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CodeBlockInfo {
+    /// Programming language annotation
+    pub language: Option<String>,
+    /// Code content
+    pub content: String,
+    /// Start line in source
+    pub start_line: usize,
+    /// End line in source
+    pub end_line: usize,
+}
+
+/// Information about a detected badge/image.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BadgeInfo {
+    /// Alt text
+    pub alt: String,
+    /// URL
+    pub url: String,
+    /// Whether this is a badge (linked image)
+    pub is_badge: bool,
+    /// Line number in source
+    pub line: usize,
+}
+
+/// Analysis result from the first compiler pass.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AnalysisResult {
+    /// Word/phrase frequency map
+    pub frequencies: std::collections::HashMap<String, usize>,
+    /// Detected tables
+    pub tables: Vec<TableInfo>,
+    /// Detected code blocks
+    pub code_blocks: Vec<CodeBlockInfo>,
+    /// Detected badges/images
+    pub badges: Vec<BadgeInfo>,
+    /// Total token count of input
+    pub token_count: usize,
+    /// Detected URLs
+    pub urls: Vec<UrlInfo>,
+}
+
+/// Information about a detected URL.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UrlInfo {
+    /// Link text
+    pub text: String,
+    /// URL
+    pub url: String,
+    /// Line number in source
+    pub line: usize,
+}
+
+#[cfg(test)]
+mod compiler_type_tests {
+    use super::*;
+
+    #[test]
+    fn test_compiler_config_default() {
+        let config = CompilerConfig::default();
+        assert_eq!(config.mode, CompilerMode::Full);
+        assert!(config.strip_urls);
+        assert!(config.dictionary);
+    }
+
+    #[test]
+    fn test_compiler_mode_from_str() {
+        assert_eq!(CompilerMode::from_str("full"), Some(CompilerMode::Full));
+        assert_eq!(CompilerMode::from_str("CODE"), Some(CompilerMode::Code));
+        assert_eq!(CompilerMode::from_str("aggressive"), Some(CompilerMode::Aggressive));
+        assert_eq!(CompilerMode::from_str("invalid"), None);
+    }
+
+    #[test]
+    fn test_tokenizer_type_from_str() {
+        assert_eq!(TokenizerType::from_str("cl100k"), Some(TokenizerType::Cl100k));
+        assert_eq!(TokenizerType::from_str("o200k_base"), Some(TokenizerType::O200k));
+        assert_eq!(TokenizerType::from_str("invalid"), None);
+    }
+
+    #[test]
+    fn test_compile_result_savings() {
+        let result = CompileResult {
+            output: String::new(),
+            tokens_before: 100,
+            tokens_after: 60,
+            breakdown: SavingsBreakdown::default(),
+        };
+        assert_eq!(result.tokens_saved(), 40);
+        assert!((result.savings_percent() - 40.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_savings_breakdown_total() {
+        let breakdown = SavingsBreakdown {
+            tables: 10,
+            urls: 20,
+            images: 5,
+            dictionary: 15,
+            code: 8,
+            whitespace: 3,
+            filler: 4,
+        };
+        assert_eq!(breakdown.total(), 65);
+    }
+}

@@ -6,32 +6,32 @@ This implementation plan builds DX Markdown as a Context Compiler for the AI era
 
 ## Tasks
 
-- [ ] 1. Project Setup
-  - [ ] 1.1 Create crate structure at crates/markdown/
-  - [ ] 1.2 Implement core types in src/types.rs
-  - [ ] 1.3 Implement error types in src/error.rs
+- [x] 1. Project Setup
+  - [x] 1.1 Create crate structure at crates/markdown/
+  - [x] 1.2 Implement core types in src/types.rs
+  - [x] 1.3 Implement error types in src/error.rs
 
-- [ ] 2. Tokenizer Integration
-  - [ ] 2.1 Implement tokenizer wrapper in src/tokenizer.rs
-  - [ ] 2.2 Write unit tests for tokenizer
+- [x] 2. Tokenizer Integration
+  - [x] 2.1 Implement tokenizer wrapper in src/tokenizer.rs
+  - [x] 2.2 Write unit tests for tokenizer
 
-- [ ] 3. Markdown Parser Integration
-  - [ ] 3.1 Implement analysis pass in src/analysis.rs
-  - [ ] 3.2 Write unit tests for analysis
+- [x] 3. Markdown Parser Integration
+  - [x] 3.1 Implement analysis pass in src/analysis.rs
+  - [x] 3.2 Write unit tests for analysis
 
-- [ ] 4. Table Conversion
-  - [ ] 4.1 Implement table converter in src/table.rs
-  - [ ] 4.2 Write property test for table conversion
-  - [ ] 4.3 Write unit tests for table conversion
+- [x] 4. Table Conversion
+  - [x] 4.1 Implement table converter in src/table.rs
+  - [x] 4.2 Write property test for table conversion
+  - [x] 4.3 Write unit tests for table conversion
 
-- [ ] 5. URL and Image Stripping
-  - [ ] 5.1 Implement URL stripper in src/compiler.rs
-  - [ ] 5.2 Write unit tests for URL stripping
+- [x] 5. URL and Image Stripping
+  - [x] 5.1 Implement URL stripper in src/compiler.rs
+  - [x] 5.2 Write unit tests for URL stripping
 
-- [ ] 6. Semantic Deduplication (Dictionary)
-  - [ ] 6.1 Implement dictionary in src/dictionary.rs
-  - [ ] 6.2 Write property test for dictionary
-  - [ ] 6.3 Write unit tests for dictionary
+- [x] 6. Semantic Deduplication (Dictionary)
+  - [x] 6.1 Implement dictionary in src/dictionary.rs
+  - [x] 6.2 Write property test for dictionary
+  - [x] 6.3 Write unit tests for dictionary
 
 - [ ] 7. Code Minification
   - [ ] 7.1 Implement code minifier in src/minify.rs
