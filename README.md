@@ -1366,3 +1366,6 @@ logs:4(timestamp,level,endpoint,statusCode,responseTime,error(message,retryable)
 2025-01-15T10:26:47Z,warn,/api/payment,429,5,(Rate limit exceeded,true)]
 
 ```
+
+
+Without changes the sources - Is it the practical limit or can we get even further - I just want to get on average more than 30% better so please figure out a way!!!

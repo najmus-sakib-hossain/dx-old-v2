@@ -13,7 +13,7 @@ use std::collections::HashMap;
 const MIN_WORD_LENGTH: usize = 5;
 
 /// Minimum occurrences to consider for dictionary hoisting.
-const MIN_OCCURRENCES: usize = 3;
+const MIN_OCCURRENCES: usize = 2;
 
 /// Analyze markdown input for optimization opportunities.
 pub fn analyze(input: &str, tokenizer_type: TokenizerType) -> Result<AnalysisResult, CompileError> {
@@ -173,10 +173,31 @@ pub fn analyze(input: &str, tokenizer_type: TokenizerType) -> Result<AnalysisRes
 }
 
 fn analyze_text_frequencies(text: &str, frequencies: &mut HashMap<String, usize>) {
-    for word in text.split_whitespace() {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    
+    // Single words
+    for word in &words {
         let cleaned = word.trim_matches(|c: char| !c.is_alphanumeric());
         if cleaned.len() >= MIN_WORD_LENGTH {
-            *frequencies.entry(cleaned.to_lowercase()).or_insert(0) += 1;
+            *frequencies.entry(cleaned.to_string()).or_insert(0) += 1;
+        }
+    }
+    
+    // 2-word phrases (bigrams)
+    for window in words.windows(2) {
+        let phrase = format!("{} {}", window[0], window[1]);
+        let cleaned = phrase.trim_matches(|c: char| !c.is_alphanumeric() && c != ' ');
+        if cleaned.len() >= MIN_WORD_LENGTH && cleaned.contains(' ') {
+            *frequencies.entry(cleaned.to_string()).or_insert(0) += 1;
+        }
+    }
+    
+    // 3-word phrases (trigrams) for longer repeated phrases
+    for window in words.windows(3) {
+        let phrase = format!("{} {} {}", window[0], window[1], window[2]);
+        let cleaned = phrase.trim_matches(|c: char| !c.is_alphanumeric() && c != ' ');
+        if cleaned.len() >= 10 && cleaned.contains(' ') {
+            *frequencies.entry(cleaned.to_string()).or_insert(0) += 1;
         }
     }
 }

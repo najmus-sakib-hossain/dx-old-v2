@@ -2,9 +2,9 @@
 DX Markdown (DXM) is a Context Compiler that transforms standard Markdown into token-optimized output for LLMs. While TOON optimizes structured data (JSON), DX Markdown optimizes unstructured context (documentation, codebases, wikis) — which represents 90% of what we feed to LLMs.
 ## The Problem
 Traditional Markdown was designed for human readability and HTML rendering. Every badge, table border, URL, and indentation costs tokens. This "token tax" adds up quickly:
-- A typical README with badges: 40-60% wasted tokens
-- Documentation with tables: 30-50% wasted tokens
-- Code-heavy docs: 20-35% wasted tokens
+-A typical README with badges: 40-60% wasted tokens
+-Documentation with tables: 30-50% wasted tokens
+-Code-heavy docs: 20-35% wasted tokens
 ## The Solution
 DX Markdown compiles "Source Markdown" into "Machine Markdown" — stripping visual formatting overhead while preserving 100% semantic content.
 Target Savings: 25-50% token reduction on typical documentation.

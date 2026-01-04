@@ -330,7 +330,7 @@ impl DxMarkdown {
                         code_block_content.clone()
                     };
                     
-                    // Output code block
+                    // Output code block - standard markdown format is token-efficient
                     output.push_str("```");
                     output.push_str(&code_block_lang);
                     output.push('\n');
@@ -347,6 +347,7 @@ impl DxMarkdown {
 
                 // Handle headers
                 Event::Start(Tag::Heading { level, .. }) => {
+                    // Keep standard markdown headers - they're already token-efficient
                     let hashes = "#".repeat(level as usize);
                     output.push_str(&hashes);
                     output.push(' ');
@@ -358,7 +359,8 @@ impl DxMarkdown {
                 // Handle paragraphs
                 Event::Start(Tag::Paragraph) => {}
                 Event::End(TagEnd::Paragraph) => {
-                    output.push_str("\n\n");
+                    // Use single newline to save tokens (LLMs don't need double newlines)
+                    output.push('\n');
                 }
 
                 // Handle text
@@ -430,7 +432,7 @@ impl DxMarkdown {
                 }
 
                 Event::Start(Tag::Item) => {
-                    output.push_str("- ");
+                    output.push('-');
                 }
                 Event::End(TagEnd::Item) => {
                     output.push('\n');
@@ -751,6 +753,13 @@ fn clean_broken_urls(text: &str) -> String {
     result.to_string()
 }
 
+/// Shorten verbose phrases to save tokens.
+/// NOTE: We do NOT modify text content - only formatting/structure optimizations are safe.
+fn shorten_verbose_phrases(_text: &str) -> String {
+    // Disabled - modifying text content is too risky and can break meaning
+    _text.to_string()
+}
+
 /// Post-process the output to clean up remaining issues.
 fn post_process(text: &str) -> String {
     let text = strip_ascii_art(text);
@@ -758,6 +767,7 @@ fn post_process(text: &str) -> String {
     // let text = remove_empty_sections(&text);
     let text = clean_broken_urls_outside_code(&text);
     let text = collapse_multiple_newlines(&text);
+    let text = shorten_verbose_phrases(&text);
     
     // Final cleanup: remove unnecessary spaces and newlines
     let mut result = String::with_capacity(text.len());

@@ -62,12 +62,15 @@ pub fn table_to_tsv(table: &TableInfo) -> String {
 /// In DSR LLM format, commas separate values so no quotes needed for spaces.
 /// Quotes only needed for escape sequences (\n, \,, \\, \(, \), \[, \]).
 fn escape_dsr_value(value: &str) -> String {
+    // Trim and collapse multiple spaces to single space
+    let trimmed: String = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    
     // Only escape if contains special characters that need escaping
-    if value.contains(',') || value.contains('\n') || value.contains('\\')
-        || value.contains('(') || value.contains(')') 
-        || value.contains('[') || value.contains(']')
+    if trimmed.contains(',') || trimmed.contains('\n') || trimmed.contains('\\')
+        || trimmed.contains('(') || trimmed.contains(')') 
+        || trimmed.contains('[') || trimmed.contains(']')
     {
-        let escaped = value
+        let escaped = trimmed
             .replace('\\', "\\\\")
             .replace(',', "\\,")
             .replace('\n', "\\n")
@@ -77,7 +80,7 @@ fn escape_dsr_value(value: &str) -> String {
             .replace(']', "\\]");
         escaped
     } else {
-        value.to_string()
+        trimmed
     }
 }
 

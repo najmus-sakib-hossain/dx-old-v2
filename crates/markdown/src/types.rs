@@ -342,6 +342,8 @@ pub struct CompilerConfig {
     pub collapse_whitespace: bool,
     /// Strip filler phrases
     pub strip_filler: bool,
+    /// Use LLM-optimized header format (N|Header instead of ### Header)
+    pub llm_headers: bool,
     /// Tokenizer type for counting
     pub tokenizer: TokenizerType,
 }
@@ -358,6 +360,7 @@ impl Default for CompilerConfig {
             minify_code: true,
             collapse_whitespace: true,
             strip_filler: true,
+            llm_headers: true,
             tokenizer: TokenizerType::Cl100k,
         }
     }
@@ -376,6 +379,7 @@ impl CompilerConfig {
             minify_code: false, // Keep code readable
             collapse_whitespace: true,
             strip_filler: true,
+            llm_headers: true,
             tokenizer: TokenizerType::Cl100k,
         }
     }
@@ -392,6 +396,7 @@ impl CompilerConfig {
             minify_code: true,
             collapse_whitespace: true,
             strip_filler: false, // Keep explanatory text
+            llm_headers: true,
             tokenizer: TokenizerType::Cl100k,
         }
     }
@@ -408,6 +413,7 @@ impl CompilerConfig {
             minify_code: true,
             collapse_whitespace: true,
             strip_filler: true,
+            llm_headers: true,
             tokenizer: TokenizerType::Cl100k,
         }
     }
@@ -424,6 +430,7 @@ impl CompilerConfig {
             minify_code: true,
             collapse_whitespace: true,
             strip_filler: true,
+            llm_headers: true,
             tokenizer: TokenizerType::Cl100k,
         }
     }
