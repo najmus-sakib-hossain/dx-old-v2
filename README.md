@@ -160,6 +160,7 @@
 - **ESLint/Biome → dx-check:** Binary-first linter (100x faster than ESLint)
 - **Tailwind → dx-style:** Binary CSS with integer class IDs
 - **JSON → serializer:** LLM format (−25% tokens vs TOON, −63.5% vs JSON)
+- **Markdown → dx-markdown:** Context Compiler for LLMs (−27% tokens)
 
 ### 🛠️ VS Code Extension
 - **vscode-dx-serializer:** Seamless `.dx` file and `dx` filename editing with Human Format V3
@@ -447,6 +448,8 @@ dx stack -l python run main.py
 | **packet** | Zero-dependency network packet types | ~400 | ✅ Complete |
 | **serializer** | **LLM format (−25% vs TOON, −63.5% vs JSON)** | ~2400 | ✅ Complete |
 | | Triple format: LLM (disk) + Human (editor) + Binary (cache) | | |
+| **dx-markdown** | **Context Compiler (−27% tokens)** | ~1500 | ✅ Complete |
+| | Tables → DX Serializer, URL stripping, code minification | | |
 
 ### 🎨 Style System
 | Crate | Purpose | Achievement | Status |
@@ -525,10 +528,11 @@ dx/
 │   ├── dx-client/             # Full WASM runtime (Macro, 7.5KB)
 │   ├── client-tiny/           # Minimal runtime (Micro, 338 bytes)
 │   │
-│   │── [Binary Protocols (4 crates)]
+│   │── [Binary Protocols (5 crates)]
 │   ├── binary/                # HTIP v1 binary protocol
 │   ├── packet/                # Network packet types
 │   ├── serializer/            # LLM format (−25% vs TOON, −63.5% vs JSON)
+│   ├── markdown/              # Context Compiler (−27% tokens for docs)
 │   ├── cache/                 # Browser caching (IndexedDB + ETags)
 │   │
 │   │── [Compiler & Tools (12 crates)]
@@ -986,6 +990,7 @@ dx/
 │   ├── dx-print/             # Print stylesheet optimization
 │   ├── dx-query/             # Binary RPC data fetching (zero-parse)
 │   ├── dx-rtl/               # Right-to-left language support
+│   ├── markdown/             # **Context Compiler** (−27% tokens for docs)
 │   ├── serializer/           # **LLM format** (−25% vs TOON, −63.5% vs JSON)
 │   ├── dx-server/            # SSR & binary streaming server (Axum-based)
 │   ├── dx-state/             # Global state management (SharedArrayBuffer)
