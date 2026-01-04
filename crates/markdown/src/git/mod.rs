@@ -26,6 +26,7 @@
 pub mod clean;
 pub mod detect;
 pub mod init;
+pub mod repo;
 pub mod smudge;
 pub mod sync;
 
@@ -36,5 +37,6 @@ mod integration_tests;
 pub use clean::{CleanFilter, FilterError};
 pub use detect::{detect_format, DetectedFormat};
 pub use init::{find_repo_root, InitError, InitResult, RepoInitializer};
+pub use repo::{bundle_directory, process_directory, BundleResult, FileResult, RepoCompileResult};
 pub use smudge::SmudgeFilter;
 pub use sync::SyncManager;

@@ -2351,6 +2351,7 @@ dependencies = [
  "memchr",
  "proptest",
  "pulldown-cmark 0.10.3",
+ "tempfile",
  "thiserror 2.0.17",
  "tiktoken-rs 0.5.9",
 ]

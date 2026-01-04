@@ -1,6 +1,7 @@
 //! DXM (DX Markdown) Commands
 //!
-//! Commands for working with DX Markdown files, including Git filter integration.
+//! Commands for working with DX Markdown files, including Git filter integration
+//! and the Context Compiler for token-optimized LLM output.
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
@@ -12,8 +13,9 @@ use std::path::PathBuf;
 
 use dx_markdown::{
     auto_parse, compare_efficiency, detect_format,
-    git::{find_repo_root, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
-    to_markdown, BinaryBuilder, HumanSerializer, LlmSerializer, ReferenceGraph, TokenDistribution,
+    git::{find_repo_root, bundle_directory, process_directory, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
+    to_markdown, BinaryBuilder, CompilerConfig, CompilerMode, DxMarkdown, HumanSerializer, LlmSerializer,
+    ReferenceGraph, TokenDistribution, TokenizerType,
 };
 
 /// DXM (DX Markdown) commands
@@ -121,6 +123,61 @@ pub enum DxmCommands {
         #[arg(short, long)]
         input: Option<PathBuf>,
     },
+
+    // === Context Compiler Commands ===
+    /// Compile Markdown to token-optimized output for LLMs
+    Compile {
+        /// Input file or directory (stdin if omitted)
+        input: Option<PathBuf>,
+
+        /// Output file (stdout if omitted)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+
+        /// Optimization mode: full, code, docs, data, aggressive
+        #[arg(short, long, default_value = "full")]
+        mode: String,
+
+        /// Tokenizer for counting: cl100k, o200k, p50k
+        #[arg(short, long, default_value = "cl100k")]
+        tokenizer: String,
+
+        /// Show before/after token counts
+        #[arg(long)]
+        stats: bool,
+
+        /// Stream processing for large files
+        #[arg(long)]
+        stream: bool,
+
+        /// Process git repository (all markdown files)
+        #[arg(long)]
+        git: bool,
+
+        /// Bundle all files into single output
+        #[arg(long)]
+        bundle: bool,
+
+        /// Keep URLs in links
+        #[arg(long)]
+        keep_urls: bool,
+
+        /// Disable semantic deduplication (dictionary)
+        #[arg(long)]
+        no_dictionary: bool,
+
+        /// Keep code blocks as-is (no minification)
+        #[arg(long)]
+        no_minify_code: bool,
+
+        /// Keep filler phrases
+        #[arg(long)]
+        keep_filler: bool,
+
+        /// Verbose output
+        #[arg(short, long)]
+        verbose: bool,
+    },
 }
 
 impl DxmCommands {
@@ -147,6 +204,36 @@ impl DxmCommands {
             DxmCommands::Status => run_status().await,
             DxmCommands::Doctor => run_doctor().await,
             DxmCommands::TextView { input } => run_text_view(input.as_ref()).await,
+            // Context Compiler command
+            DxmCommands::Compile {
+                input,
+                output,
+                mode,
+                tokenizer,
+                stats,
+                stream,
+                git,
+                bundle,
+                keep_urls,
+                no_dictionary,
+                no_minify_code,
+                keep_filler,
+                verbose,
+            } => run_compile(
+                input.as_ref(),
+                output.as_ref(),
+                &mode,
+                &tokenizer,
+                stats,
+                stream,
+                git,
+                bundle,
+                keep_urls,
+                no_dictionary,
+                no_minify_code,
+                keep_filler,
+                verbose,
+            ).await,
         }
     }
 }
@@ -939,4 +1026,352 @@ async fn run_text_view(input: Option<&PathBuf>) -> Result<()> {
     io::stdout().write_all(output.as_bytes()).context("Failed to write to stdout")?;
 
     Ok(())
+}
+
+// === Context Compiler Implementation ===
+
+/// Run the context compiler
+#[allow(clippy::too_many_arguments)]
+async fn run_compile(
+    input: Option<&PathBuf>,
+    output: Option<&PathBuf>,
+    mode: &str,
+    tokenizer: &str,
+    stats: bool,
+    stream: bool,
+    git: bool,
+    bundle: bool,
+    keep_urls: bool,
+    no_dictionary: bool,
+    no_minify_code: bool,
+    keep_filler: bool,
+    verbose: bool,
+) -> Result<()> {
+    // Parse mode
+    let compile_mode = match mode.to_lowercase().as_str() {
+        "full" => CompilerMode::Full,
+        "code" => CompilerMode::Code,
+        "docs" => CompilerMode::Docs,
+        "data" => CompilerMode::Data,
+        "aggressive" => CompilerMode::Aggressive,
+        _ => {
+            return Err(anyhow::anyhow!(
+                "Unknown mode: {}. Use: full, code, docs, data, aggressive",
+                mode
+            ));
+        }
+    };
+
+    // Parse tokenizer
+    let tokenizer_type = match tokenizer.to_lowercase().as_str() {
+        "cl100k" => TokenizerType::Cl100k,
+        "o200k" => TokenizerType::O200k,
+        "p50k" => TokenizerType::P50k,
+        _ => {
+            return Err(anyhow::anyhow!(
+                "Unknown tokenizer: {}. Use: cl100k, o200k, p50k",
+                tokenizer
+            ));
+        }
+    };
+
+    // Build config
+    let config = CompilerConfig {
+        mode: compile_mode,
+        strip_urls: !keep_urls,
+        strip_images: true,
+        strip_badges: true,
+        tables_to_tsv: true,
+        dictionary: !no_dictionary,
+        minify_code: !no_minify_code,
+        collapse_whitespace: true,
+        strip_filler: !keep_filler,
+        tokenizer: tokenizer_type,
+    };
+
+    if verbose {
+        println!("{} Compiler configuration:", style("⚙").cyan());
+        println!("  Mode: {:?}", config.mode);
+        println!("  Tokenizer: {:?}", config.tokenizer);
+        println!("  Strip URLs: {}", config.strip_urls);
+        println!("  Dictionary: {}", config.dictionary);
+        println!("  Minify code: {}", config.minify_code);
+        println!("  Strip filler: {}", config.strip_filler);
+        println!();
+    }
+
+    // Handle git repository processing
+    if git {
+        let path = input
+            .map(|p| p.clone())
+            .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+
+        if bundle {
+            return run_compile_git_bundle(&path, &config, output, stats, verbose).await;
+        } else {
+            return run_compile_git_directory(&path, &config, output, stats, verbose).await;
+        }
+    }
+
+    // Handle streaming mode
+    if stream {
+        return run_compile_streaming(input, output, &config, stats, verbose).await;
+    }
+
+    // Standard single-file compilation
+    run_compile_single(input, output, &config, stats, verbose).await
+}
+
+/// Compile a single file or stdin
+async fn run_compile_single(
+    input: Option<&PathBuf>,
+    output: Option<&PathBuf>,
+    config: &CompilerConfig,
+    stats: bool,
+    verbose: bool,
+) -> Result<()> {
+    // Read input
+    let content = if let Some(path) = input {
+        if verbose {
+            println!("{} Reading {}...", style("⚙").cyan(), style(path.display()).cyan());
+        }
+        fs::read_to_string(path)
+            .with_context(|| format!("Failed to read input file: {}", path.display()))?
+    } else {
+        if verbose {
+            println!("{} Reading from stdin...", style("⚙").cyan());
+        }
+        let mut buffer = String::new();
+        io::stdin().read_to_string(&mut buffer).context("Failed to read from stdin")?;
+        buffer
+    };
+
+    // Create compiler and compile
+    let compiler = DxMarkdown::new(config.clone())
+        .map_err(|e| anyhow::anyhow!("Failed to create compiler: {}", e))?;
+
+    let result = compiler
+        .compile(&content)
+        .map_err(|e| anyhow::anyhow!("Compilation failed: {}", e))?;
+
+    // Output result
+    if let Some(out_path) = output {
+        fs::write(out_path, &result.output)
+            .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
+        if verbose {
+            println!("{} Written to {}", style("✓").green(), style(out_path.display()).cyan());
+        }
+    } else {
+        io::stdout()
+            .write_all(result.output.as_bytes())
+            .context("Failed to write to stdout")?;
+    }
+
+    // Show stats if requested
+    if stats {
+        print_compile_stats(&result.tokens_before, &result.tokens_after, input);
+    }
+
+    Ok(())
+}
+
+/// Compile using streaming mode
+async fn run_compile_streaming(
+    input: Option<&PathBuf>,
+    output: Option<&PathBuf>,
+    config: &CompilerConfig,
+    stats: bool,
+    verbose: bool,
+) -> Result<()> {
+    use std::io::BufReader;
+
+    let compiler = DxMarkdown::new(config.clone())
+        .map_err(|e| anyhow::anyhow!("Failed to create compiler: {}", e))?;
+
+    let (tokens_before, tokens_after) = if let Some(in_path) = input {
+        if verbose {
+            println!("{} Streaming {}...", style("⚙").cyan(), style(in_path.display()).cyan());
+        }
+
+        let file = fs::File::open(in_path)
+            .with_context(|| format!("Failed to open input file: {}", in_path.display()))?;
+        let reader = BufReader::new(file);
+
+        if let Some(out_path) = output {
+            let mut writer = fs::File::create(out_path)
+                .with_context(|| format!("Failed to create output file: {}", out_path.display()))?;
+            let result = compiler
+                .compile_streaming(reader, &mut writer)
+                .map_err(|e| anyhow::anyhow!("Streaming compilation failed: {}", e))?;
+            (result.tokens_before, result.tokens_after)
+        } else {
+            let mut stdout = io::stdout();
+            let result = compiler
+                .compile_streaming(reader, &mut stdout)
+                .map_err(|e| anyhow::anyhow!("Streaming compilation failed: {}", e))?;
+            (result.tokens_before, result.tokens_after)
+        }
+    } else {
+        if verbose {
+            println!("{} Streaming from stdin...", style("⚙").cyan());
+        }
+
+        let stdin = io::stdin();
+        let reader = BufReader::new(stdin.lock());
+
+        if let Some(out_path) = output {
+            let mut writer = fs::File::create(out_path)
+                .with_context(|| format!("Failed to create output file: {}", out_path.display()))?;
+            let result = compiler
+                .compile_streaming(reader, &mut writer)
+                .map_err(|e| anyhow::anyhow!("Streaming compilation failed: {}", e))?;
+            (result.tokens_before, result.tokens_after)
+        } else {
+            let mut stdout = io::stdout();
+            let result = compiler
+                .compile_streaming(reader, &mut stdout)
+                .map_err(|e| anyhow::anyhow!("Streaming compilation failed: {}", e))?;
+            (result.tokens_before, result.tokens_after)
+        }
+    };
+
+    if stats {
+        print_compile_stats(&tokens_before, &tokens_after, input);
+    }
+
+    Ok(())
+}
+
+/// Compile all markdown files in a git repository
+async fn run_compile_git_directory(
+    path: &PathBuf,
+    config: &CompilerConfig,
+    output: Option<&PathBuf>,
+    stats: bool,
+    verbose: bool,
+) -> Result<()> {
+    if verbose {
+        println!("{} Processing directory {}...", style("⚙").cyan(), style(path.display()).cyan());
+    }
+
+    let result = process_directory(path, config)
+        .map_err(|e| anyhow::anyhow!("Failed to process directory: {}", e))?;
+
+    // Output each file's result
+    if let Some(out_dir) = output {
+        fs::create_dir_all(out_dir)
+            .with_context(|| format!("Failed to create output directory: {}", out_dir.display()))?;
+
+        for file_result in &result.files {
+            let relative = file_result.path.strip_prefix(path).unwrap_or(&file_result.path);
+            let out_path = out_dir.join(relative);
+
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+
+            fs::write(&out_path, &file_result.output)
+                .with_context(|| format!("Failed to write: {}", out_path.display()))?;
+
+            if verbose {
+                println!(
+                    "  {} {} ({:.1}% saved)",
+                    style("✓").green(),
+                    relative.display(),
+                    file_result.savings_percent()
+                );
+            }
+        }
+    } else {
+        // Output to stdout with file headers
+        for file_result in &result.files {
+            let relative = file_result.path.strip_prefix(path).unwrap_or(&file_result.path);
+            println!("\n# FILE: {}\n", relative.display());
+            println!("{}", file_result.output);
+        }
+    }
+
+    if stats {
+        println!();
+        println!("{} Repository Statistics", style("📊").cyan());
+        println!("  Files processed: {}", result.files.len());
+        println!("  Tokens before:   {}", result.total_tokens_before);
+        println!("  Tokens after:    {}", result.total_tokens_after);
+        println!(
+            "  Tokens saved:    {} ({:.1}%)",
+            result.tokens_saved(),
+            result.savings_percent()
+        );
+    }
+
+    Ok(())
+}
+
+/// Bundle all markdown files into a single output
+async fn run_compile_git_bundle(
+    path: &PathBuf,
+    config: &CompilerConfig,
+    output: Option<&PathBuf>,
+    stats: bool,
+    verbose: bool,
+) -> Result<()> {
+    if verbose {
+        println!("{} Bundling directory {}...", style("⚙").cyan(), style(path.display()).cyan());
+    }
+
+    let result = bundle_directory(path, config)
+        .map_err(|e| anyhow::anyhow!("Failed to bundle directory: {}", e))?;
+
+    // Output bundled result
+    if let Some(out_path) = output {
+        fs::write(out_path, &result.output)
+            .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
+        if verbose {
+            println!("{} Bundled to {}", style("✓").green(), style(out_path.display()).cyan());
+        }
+    } else {
+        io::stdout()
+            .write_all(result.output.as_bytes())
+            .context("Failed to write to stdout")?;
+    }
+
+    if stats {
+        println!();
+        println!("{} Bundle Statistics", style("📊").cyan());
+        println!("  Files bundled:   {}", result.file_count);
+        println!("  Tokens before:   {}", result.total_tokens_before);
+        println!("  Tokens after:    {}", result.total_tokens_after);
+        println!(
+            "  Tokens saved:    {} ({:.1}%)",
+            result.total_tokens_before.saturating_sub(result.total_tokens_after),
+            result.savings_percent()
+        );
+    }
+
+    Ok(())
+}
+
+/// Print compilation statistics
+fn print_compile_stats(tokens_before: &usize, tokens_after: &usize, input: Option<&PathBuf>) {
+    let saved = tokens_before.saturating_sub(*tokens_after);
+    let percent = if *tokens_before > 0 {
+        (saved as f64 / *tokens_before as f64) * 100.0
+    } else {
+        0.0
+    };
+
+    eprintln!();
+    eprintln!("{} Compilation Statistics", style("📊").cyan());
+    if let Some(path) = input {
+        eprintln!("  File:          {}", path.display());
+    }
+    eprintln!("  Tokens before: {}", tokens_before);
+    eprintln!("  Tokens after:  {}", tokens_after);
+
+    let savings_style = if percent > 0.0 {
+        style(format!("{} ({:.1}%)", saved, percent)).green()
+    } else {
+        style(format!("{} ({:.1}%)", saved, percent)).yellow()
+    };
+    eprintln!("  Tokens saved:  {}", savings_style);
 }

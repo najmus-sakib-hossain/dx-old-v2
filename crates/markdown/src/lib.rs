@@ -29,10 +29,12 @@ pub mod compiler;
 pub mod convert;
 pub mod dictionary;
 pub mod error;
+pub mod filler;
 pub mod format_detector;
 pub mod human_formatter;
 pub mod human_parser;
 pub mod markdown;
+pub mod minify;
 pub mod parser;
 pub mod refs;
 pub mod serializer;
@@ -45,6 +47,9 @@ pub mod types;
 
 // Git integration (Holographic Git)
 pub mod git;
+
+// Re-export git repo processing
+pub use git::{bundle_directory, process_directory, BundleResult, FileResult, RepoCompileResult};
 
 #[cfg(test)]
 mod round_trip_tests;
@@ -68,6 +73,8 @@ pub use parser::DxmParser;
 pub use refs::*;
 pub use serializer::{HumanSerializer, LlmSerializer};
 pub use table::{table_to_csv, table_to_tsv, table_to_tsv_raw, parse_markdown_table};
+pub use minify::minify_code;
+pub use filler::{strip_filler, starts_with_filler, contains_filler};
 pub use table_renderer::{box_chars, Alignment, TableRenderer, TableRendererConfig};
 pub use token::{compare_efficiency, TokenCounter, TokenDistribution, TokenEfficiency};
 pub use tokenizer::{LazyTokenizer, Tokenizer};

@@ -23,6 +23,7 @@ tiktoken-rs = "0.5"
 
 [dev-dependencies]
 proptest = "1.4"
+tempfile = "3.10"
 
 [lints]
 workspace = true

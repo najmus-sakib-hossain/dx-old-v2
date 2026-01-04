@@ -33,34 +33,34 @@ This implementation plan builds DX Markdown as a Context Compiler for the AI era
   - [x] 6.2 Write property test for dictionary
   - [x] 6.3 Write unit tests for dictionary
 
-- [ ] 7. Code Minification
-  - [ ] 7.1 Implement code minifier in src/minify.rs
-  - [ ] 7.2 Write property test for code minification
-  - [ ] 7.3 Write unit tests for code minification
+- [x] 7. Code Minification
+  - [x] 7.1 Implement code minifier in src/minify.rs
+  - [x] 7.2 Write property test for code minification
+  - [x] 7.3 Write unit tests for code minification
 
-- [ ] 8. Whitespace and Filler
-  - [ ] 8.1 Implement whitespace collapse
-  - [ ] 8.2 Implement filler detection in src/filler.rs
-  - [ ] 8.3 Write unit tests for whitespace/filler
+- [x] 8. Whitespace and Filler
+  - [x] 8.1 Implement whitespace collapse
+  - [x] 8.2 Implement filler detection in src/filler.rs
+  - [x] 8.3 Write unit tests for whitespace/filler
 
-- [ ] 9. Main Compiler
-  - [ ] 9.1 Implement compiler in src/compiler.rs
-  - [ ] 9.2 Write property tests for compiler
-  - [ ] 9.3 Write integration tests
+- [x] 9. Main Compiler
+  - [x] 9.1 Implement compiler in src/compiler.rs
+  - [x] 9.2 Write property tests for compiler
+  - [x] 9.3 Write integration tests
 
-- [ ] 10. Checkpoint - Core Compiler Complete
+- [x] 10. Checkpoint - Core Compiler Complete
 
-- [ ] 11. Streaming Support
-  - [ ] 11.1 Implement streaming compiler
-  - [ ] 11.2 Write tests for streaming
+- [x] 11. Streaming Support
+  - [x] 11.1 Implement streaming compiler
+  - [x] 11.2 Write tests for streaming
 
-- [ ] 12. Git Integration
-  - [ ] 12.1 Implement git processing in src/git.rs
-  - [ ] 12.2 Write tests for git integration
+- [x] 12. Git Integration
+  - [x] 12.1 Implement git processing in src/git.rs
+  - [x] 12.2 Write tests for git integration
 
-- [ ] 13. CLI Implementation
-  - [ ] 13.1 Implement CLI in src/main.rs
-  - [ ] 13.2 Write CLI integration tests
+- [x] 13. CLI Implementation
+  - [x] 13.1 Implement CLI in src/main.rs
+  - [x] 13.2 Write CLI integration tests
 
 - [ ] 14. WASM Build
   - [ ] 14.1 Implement WASM bindings in src/wasm.rs
