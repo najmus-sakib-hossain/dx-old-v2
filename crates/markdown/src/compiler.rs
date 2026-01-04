@@ -162,6 +162,7 @@ impl DxMarkdown {
         let mut skip_until_end: Option<TagEnd> = None;
         let mut in_link = false;
         let mut link_text = String::new();
+        let mut current_link_url = String::new();
         let mut in_image = false;
         let mut in_table = false;
         let mut in_table_head = false;
@@ -186,22 +187,37 @@ impl DxMarkdown {
 
             match event {
                 // Handle links
-                Event::Start(Tag::Link { .. }) => {
-                    if self.config.strip_urls {
+                Event::Start(Tag::Link { dest_url, .. }) => {
+                    let url = dest_url.to_string();
+                    // Check if it's a file path (no protocol, or relative path)
+                    let is_file_path = !url.contains("://") && !url.starts_with("//");
+                    
+                    if self.config.strip_urls && !is_file_path {
                         in_link = true;
                         link_text.clear();
+                        current_link_url.clear();
                     } else {
-                        // Keep the link as-is (would need to reconstruct)
+                        // Keep file paths
                         in_link = true;
                         link_text.clear();
+                        current_link_url = url;
                     }
                 }
                 Event::End(TagEnd::Link) => {
                     if in_link {
-                        // Output just the link text
-                        output.push_str(&link_text);
+                        if !current_link_url.is_empty() {
+                            // Output link with file path preserved
+                            output.push_str(&link_text);
+                            output.push_str(" (");
+                            output.push_str(&current_link_url);
+                            output.push(')');
+                        } else {
+                            // Output just the link text
+                            output.push_str(&link_text);
+                        }
                         in_link = false;
                         link_text.clear();
+                        current_link_url.clear();
                     }
                 }
 

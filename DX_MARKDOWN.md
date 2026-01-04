@@ -48,6 +48,7 @@ import init,{optimize,optimize_with_stats }from 'dx-markdown';await init();const
 ```
 ## Architecture
 DX Markdown uses a three-pass compiler:
+passes:3(name,tasks)[ ANALYSIS,Parse Markdown to AST (pulldown-cmark); Build frequency map; Detect heavy structures; Calculate token costs OPTIMIZATION,Calculate dictionary hoisting; Generate variable definitions; Plan table conversions; Plan code minification CODE GENERATION,Emit dictionary header; Transform AST nodes; Strip URLs/images/badges; Convert tables; Minify code; Collapse whitespace]
 ## Performance
 t:4(Metric,Target,Notes)[
 Parse throughput,100 MB/s,SIMD-accelerated
@@ -70,6 +71,6 @@ let reader =File::open("large.md")?;let mut output =File::create("optimized.md")
 ```
 ## Crate Location
 The DX Markdown crate is located at `crates/markdown/`.
-See the crate README for detailed API documentation.
+See the crate README (crates/markdown/README.md) for detailed API documentation.
 ## License
 MIT / Apache-2.0
