@@ -81,7 +81,40 @@ This implementation plan builds DX Markdown as a Context Compiler for the AI era
 - [ ] 18. dx-cli Integration
   - [ ] 18.1 Add dx markdown subcommand
 
-- [ ] 19. Final Checkpoint
+- [ ] 19. Multi-Tokenizer Benchmarks
+  - [ ] 19.1 Implement benchmark suite for all major LLM tokenizers
+    - OpenAI: cl100k_base (GPT-4), o200k_base (GPT-4o/GPT-5), p50k_base (GPT-3.5)
+    - Anthropic: Claude tokenizer
+    - Google: Gemini tokenizer
+    - Meta: LLaMA tokenizer
+    - Mistral: Mistral tokenizer
+    - Cohere: Command tokenizer
+  - [ ] 19.2 Create benchmark datasets
+    - Badge-heavy READMEs (10 files)
+    - Table-heavy documentation (10 files)
+    - Code-heavy documentation (10 files)
+    - Prose-heavy documentation (10 files)
+    - Mixed real-world files (20 files from popular repos)
+  - [ ] 19.3 Implement benchmark runner
+    - Measure tokens before/after for each tokenizer
+    - Calculate savings percentage per tokenizer
+    - Generate comparison tables
+    - Output JSON results for CI integration
+  - [ ] 19.4 Create benchmark report generator
+    - Generate markdown report with tables
+    - Generate ASCII charts for CLI output
+    - Compare savings across tokenizers
+    - Identify tokenizer-specific optimizations
+  - [ ] 19.5 Add benchmark CLI command
+    - `dxmd benchmark <input>` - Run all tokenizers
+    - `dxmd benchmark --tokenizer=openai,claude` - Specific tokenizers
+    - `dxmd benchmark --output=json` - Machine-readable output
+  - [ ] 19.6 Document tokenizer differences
+    - Which optimizations work best for each tokenizer
+    - Tokenizer-specific recommendations
+    - Cost calculations per provider
+
+- [ ] 20. Final Checkpoint
 
 ## Token Savings Targets
 

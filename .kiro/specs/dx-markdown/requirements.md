@@ -198,3 +198,22 @@ Traditional Markdown was designed for human readability and HTML rendering. DX M
 3. THE DXM_Compiler SHALL validate UTF-8 encoding
 4. THE DXM_Compiler SHALL not execute any code from input
 5. THE DXM_Compiler SHALL handle malformed Markdown gracefully (no panics)
+
+### Requirement 16: Multi-Tokenizer Benchmarks
+
+**User Story:** As a developer, I want to see token savings across all major LLM providers, so that I can make informed decisions about optimization.
+
+#### Acceptance Criteria
+
+1. THE DXM_Benchmark SHALL support OpenAI tokenizers (cl100k_base, o200k_base, p50k_base)
+2. THE DXM_Benchmark SHALL support Anthropic Claude tokenizer
+3. THE DXM_Benchmark SHALL support Google Gemini tokenizer
+4. THE DXM_Benchmark SHALL support Meta LLaMA tokenizer
+5. THE DXM_Benchmark SHALL support Mistral tokenizer
+6. THE DXM_Benchmark SHALL support Cohere Command tokenizer
+7. WHEN running `dxmd benchmark <input>`, THE CLI SHALL output token counts for all supported tokenizers
+8. WHEN running `dxmd benchmark --tokenizer=openai,claude`, THE CLI SHALL output only specified tokenizers
+9. THE DXM_Benchmark SHALL generate comparison tables showing savings per tokenizer
+10. THE DXM_Benchmark SHALL output JSON format with `--output=json` flag
+11. THE DXM_Benchmark SHALL include cost estimates based on provider pricing
+12. THE DXM_Benchmark SHALL identify which optimizations are most effective per tokenizer
