@@ -1,46 +1,50 @@
-# Design Document: DX Markdown (DXM)
+# Design Document: DX Markdown Context Compiler
 
 ## Overview
 
-DX Markdown (DXM) is a next-generation documentation format that achieves 73% token reduction compared to standard Markdown while providing sub-nanosecond field access through its binary format. Built on the proven DX Serializer architecture, DXM follows the same "hub and spoke" model where all formats convert through a common internal representation (`DxmDocument`).
+DX Markdown is a **Context Compiler** that transforms standard Markdown into token-optimized output for LLMs. Unlike formatters that make things pretty for humans, DX Markdown compiles "Source Markdown" into "Machine Markdown" — achieving 25-50% token savings while preserving 100% semantic content.
 
-The crate will be located at `crates/markdown/` and will integrate with the existing `dx-serializer` crate for binary format support and the `dx-cli` crate for command-line tools.
+**The Insight:** 90% of what we feed LLMs is unstructured context (docs, code, wikis). TOON optimizes the 10% (structured data). DX Markdown optimizes the 90%.
+
+**The Architecture:** Three-pass compiler with AST-based transformation, semantic deduplication, and language-aware code minification.
 
 ## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                           DXM Architecture                                   │
+│                    DX Markdown Context Compiler                              │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
-│  ┌─────────────┐     ┌─────────────┐     ┌─────────────┐                   │
-│  │  Markdown   │     │  DXM Text   │     │  DXM Human  │                   │
-│  │   Input     │     │   (LLM)     │     │   Format    │                   │
-│  └──────┬──────┘     └──────┬──────┘     └──────┬──────┘                   │
-│         │                   │                   │                           │
-│         ▼                   ▼                   ▼                           │
-│  ┌─────────────┐     ┌─────────────┐     ┌─────────────┐                   │
-│  │  MD Parser  │     │ DXM Parser  │     │Human Parser │                   │
-│  └──────┬──────┘     └──────┬──────┘     └──────┬──────┘                   │
-│         │                   │                   │                           │
-│         └───────────────────┼───────────────────┘                           │
-│                             ▼                                               │
-│                    ┌─────────────────┐                                      │
-│                    │   DxmDocument   │  ◄── Internal Representation (Hub)  │
-│                    │      (AST)      │                                      │
-│                    └────────┬────────┘                                      │
-│                             │                                               │
-│         ┌───────────────────┼───────────────────┐                           │
-│         ▼                   ▼                   ▼                           │
-│  ┌─────────────┐     ┌─────────────┐     ┌─────────────┐                   │
-│  │LLM Serializer│    │Human Formatter│   │Binary Builder│                  │
-│  └──────┬──────┘     └──────┬──────┘     └──────┬──────┘                   │
-│         │                   │                   │                           │
-│         ▼                   ▼                   ▼                           │
-│  ┌─────────────┐     ┌─────────────┐     ┌─────────────┐                   │
-│  │  DXM Text   │     │  DXM Human  │     │ DXM Binary  │                   │
-│  │   (LLM)     │     │   Format    │     │  (Machine)  │                   │
-│  └─────────────┘     └─────────────┘     └─────────────┘                   │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                        PASS 1: ANALYSIS                              │   │
+│  │  • Parse Markdown to AST (pulldown-cmark)                           │   │
+│  │  • Build frequency map of words/phrases                             │   │
+│  │  • Detect heavy structures (tables, badge blocks)                   │   │
+│  │  • Calculate token costs using tiktoken-rs                          │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                     PASS 2: OPTIMIZATION                             │   │
+│  │  • Calculate dictionary hoisting (semantic deduplication)           │   │
+│  │  • Generate variable definitions ($A, $B, $C...)                    │   │
+│  │  • Plan table conversions (Markdown → TSV)                          │   │
+│  │  • Plan code minification by language                               │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                      PASS 3: CODE GENERATION                         │   │
+│  │  • Emit dictionary header                                           │   │
+│  │  • Transform AST nodes with optimizations                           │   │
+│  │  • Strip URLs, images, badges                                       │   │
+│  │  • Convert tables to TSV                                            │   │
+│  │  • Minify code blocks                                               │   │
+│  │  • Collapse whitespace                                              │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+│                         Token-Optimized Output                              │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -50,597 +54,434 @@ The crate will be located at `crates/markdown/` and will integrate with the exis
 ### Core Types (`src/types.rs`)
 
 ```rust
-/// The internal document representation (AST hub)
-pub struct DxmDocument {
-    /// Document metadata (Brain Header)
-    pub meta: DxmMeta,
-    /// Reference definitions
-    pub refs: HashMap<String, String>,
-    /// Document content nodes
-    pub nodes: Vec<DxmNode>,
+/// Compiler configuration
+pub struct Config {
+    /// Optimization mode
+    pub mode: Mode,
+    /// Strip URLs from links
+    pub strip_urls: bool,
+    /// Strip images entirely
+    pub strip_images: bool,
+    /// Strip badge patterns
+    pub strip_badges: bool,
+    /// Convert tables to TSV
+    pub tables_to_tsv: bool,
+    /// Enable semantic deduplication
+    pub dictionary: bool,
+    /// Minify code blocks
+    pub minify_code: bool,
+    /// Collapse whitespace
+    pub collapse_whitespace: bool,
+    /// Strip filler phrases
+    pub strip_filler: bool,
+    /// Tokenizer for counting
+    pub tokenizer: TokenizerType,
 }
 
-/// Document metadata for AI query planning
-pub struct DxmMeta {
-    /// DXM format version
-    pub version: String,
-    /// Total token count (LLM format)
+/// Optimization modes
+pub enum Mode {
+    /// Strip obvious waste (badges, images, URLs)
+    Full,
+    /// Keep code, minimal prose
+    Code,
+    /// Keep explanations, minimal code
+    Docs,
+    /// Keep tables/lists, strip narrative
+    Data,
+    /// Maximum compression
+    Aggressive,
+}
+
+/// Tokenizer types
+pub enum TokenizerType {
+    /// GPT-4, Claude (cl100k_base)
+    Cl100k,
+    /// GPT-4o, GPT-5 (o200k_base)
+    O200k,
+    /// GPT-3.5 (p50k_base)
+    P50k,
+}
+
+/// Compilation result
+pub struct CompileResult {
+    /// Optimized output
+    pub output: String,
+    /// Token count before optimization
+    pub tokens_before: usize,
+    /// Token count after optimization
+    pub tokens_after: usize,
+    /// Savings breakdown by type
+    pub breakdown: SavingsBreakdown,
+}
+
+/// Savings breakdown
+pub struct SavingsBreakdown {
+    pub tables: usize,
+    pub urls: usize,
+    pub images: usize,
+    pub dictionary: usize,
+    pub code: usize,
+    pub whitespace: usize,
+    pub filler: usize,
+}
+```
+
+### Compiler Module (`src/compiler.rs`)
+
+```rust
+/// The main compiler
+pub struct DxMarkdown {
+    config: Config,
+    tokenizer: Tokenizer,
+}
+
+impl DxMarkdown {
+    /// Create compiler with config
+    pub fn new(config: Config) -> Self;
+    
+    /// Compile markdown to optimized output
+    pub fn compile(&self, input: &str) -> CompileResult;
+    
+    /// Compile with streaming for large files
+    pub fn compile_streaming<R: Read, W: Write>(
+        &self,
+        reader: R,
+        writer: &mut W,
+    ) -> io::Result<CompileResult>;
+}
+```
+
+### Analysis Pass (`src/analysis.rs`)
+
+```rust
+/// Analysis result from pass 1
+pub struct Analysis {
+    /// AST from markdown parser
+    pub ast: Vec<Event>,
+    /// Word/phrase frequency map
+    pub frequencies: HashMap<String, usize>,
+    /// Detected tables
+    pub tables: Vec<TableInfo>,
+    /// Detected code blocks
+    pub code_blocks: Vec<CodeBlockInfo>,
+    /// Detected badges/images
+    pub badges: Vec<BadgeInfo>,
+    /// Total token count
     pub token_count: usize,
-    /// Section hierarchy with byte offsets
-    pub sections: Vec<SectionInfo>,
-    /// Priority distribution
-    pub priorities: PriorityDistribution,
 }
 
-/// A single node in the document tree
-pub enum DxmNode {
-    /// Header with level 1-6
-    Header(HeaderNode),
-    /// Paragraph with inline content
-    Paragraph(Vec<InlineNode>),
-    /// Code block with language
-    CodeBlock(CodeBlockNode),
-    /// Table with schema
-    Table(TableNode),
-    /// List (ordered or unordered)
-    List(ListNode),
-    /// Semantic block (warning, FAQ, quote, etc.)
-    SemanticBlock(SemanticBlockNode),
-    /// Horizontal rule
-    HorizontalRule,
-}
-
-/// Header node with level and priority
-pub struct HeaderNode {
-    pub level: u8,  // 1-6
-    pub content: Vec<InlineNode>,
-    pub priority: Option<Priority>,
-}
-
-/// Inline content types
-pub enum InlineNode {
-    /// Plain text
-    Text(String),
-    /// Bold text (!)
-    Bold(Vec<InlineNode>),
-    /// Italic text (/)
-    Italic(Vec<InlineNode>),
-    /// Strikethrough (~)
-    Strikethrough(Vec<InlineNode>),
-    /// Inline code (@)
-    Code(String),
-    /// Reference usage (^key)
-    Reference(String),
-    /// Link with optional title
-    Link { text: Vec<InlineNode>, url: String, title: Option<String> },
-    /// Image
-    Image { alt: String, url: String, title: Option<String> },
-}
-
-/// Code block with language annotation
-pub struct CodeBlockNode {
-    pub language: Option<String>,
-    pub content: String,
-    pub priority: Option<Priority>,
-}
-
-/// Table with typed schema
-pub struct TableNode {
-    pub schema: Vec<ColumnDef>,
-    pub rows: Vec<Vec<CellValue>>,
-}
-
-/// Column definition
-pub struct ColumnDef {
-    pub name: String,
-    pub type_hint: Option<TypeHint>,
-}
-
-/// List node
-pub struct ListNode {
-    pub ordered: bool,
-    pub items: Vec<ListItem>,
-}
-
-/// Semantic block types
-pub enum SemanticBlockType {
-    Warning,  // #!
-    FAQ,      // #?
-    Quote,    // #>
-    Info,     // #i
-    Example,  // #x
-}
-
-/// Priority levels
-pub enum Priority {
-    Critical,  // !!!
-    Important, // !!
-    Low,       // !
-}
+/// Analyze markdown input
+pub fn analyze(input: &str, tokenizer: &Tokenizer) -> Analysis;
 ```
 
-### Parser Module (`src/parser.rs`)
+### Dictionary Module (`src/dictionary.rs`)
 
 ```rust
-/// DXM text parser
-pub struct DxmParser {
-    /// Current position in input
-    pos: usize,
-    /// Current line number
-    line: usize,
-    /// Current column number
-    col: usize,
-    /// Reference graph for resolution
-    refs: HashMap<String, String>,
+/// Semantic deduplication dictionary
+pub struct Dictionary {
+    /// Variable definitions ($A -> "AuthenticationMiddleware")
+    definitions: HashMap<String, String>,
+    /// Reverse lookup (phrase -> $A)
+    reverse: HashMap<String, String>,
+    /// Next variable name
+    next_var: VarGenerator,
 }
 
-impl DxmParser {
-    /// Parse DXM text into document AST
-    pub fn parse(input: &str) -> Result<DxmDocument, ParseError>;
+impl Dictionary {
+    /// Build dictionary from frequency analysis
+    pub fn build(frequencies: &HashMap<String, usize>, tokenizer: &Tokenizer) -> Self;
     
-    /// Parse with SIMD acceleration (when available)
-    #[cfg(target_arch = "x86_64")]
-    pub fn parse_simd(input: &str) -> Result<DxmDocument, ParseError>;
+    /// Check if phrase should be replaced
+    pub fn should_replace(&self, phrase: &str) -> Option<&str>;
+    
+    /// Generate dictionary header
+    pub fn header(&self) -> String;
 }
 
-/// Parse error with location information
-pub struct ParseError {
-    pub message: String,
-    pub line: usize,
-    pub column: usize,
-    pub snippet: String,
-    pub suggestions: Vec<String>,
+/// Variable name generator ($A, $B, ... $Z, $AA, $AB, ...)
+struct VarGenerator {
+    current: usize,
 }
 ```
 
-### Serializer Module (`src/serializer.rs`)
+### Table Converter (`src/table.rs`)
 
 ```rust
-/// LLM format serializer (token-optimized)
-pub struct LlmSerializer {
-    /// Whether to include brain header
-    pub include_brain_header: bool,
-    /// Priority filter level
-    pub priority_filter: Option<Priority>,
-    /// Whether to auto-generate references
-    pub auto_refs: bool,
-}
+/// Convert markdown table to TSV
+pub fn table_to_tsv(table: &TableInfo) -> String;
 
-impl LlmSerializer {
-    /// Serialize document to LLM format
-    pub fn serialize(&self, doc: &DxmDocument) -> String;
-    
-    /// Serialize with token counting
-    pub fn serialize_with_tokens(&self, doc: &DxmDocument) -> (String, usize);
-}
-
-/// Human format serializer (beautiful display)
-pub struct HumanSerializer {
-    /// Indentation width
-    pub indent: usize,
-    /// Whether to use Unicode box drawing
-    pub unicode_tables: bool,
-}
-
-impl HumanSerializer {
-    /// Serialize document to human-readable format
-    pub fn serialize(&self, doc: &DxmDocument) -> String;
+/// Table information
+pub struct TableInfo {
+    pub headers: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    pub start_line: usize,
+    pub end_line: usize,
 }
 ```
 
-### Binary Module (`src/binary.rs`)
+### Code Minifier (`src/minify.rs`)
 
 ```rust
-/// Binary format builder (zero-copy)
-pub struct BinaryBuilder {
-    buffer: Vec<u8>,
-    string_heap: Vec<u8>,
-}
+/// Minify code block by language
+pub fn minify_code(code: &str, language: &str) -> String;
 
-impl BinaryBuilder {
-    /// Build binary representation
-    pub fn build(doc: &DxmDocument) -> Vec<u8>;
-}
+/// JavaScript/TypeScript minification
+fn minify_js(code: &str) -> String;
 
-/// Binary format reader (zero-copy)
-pub struct BinaryReader<'a> {
-    data: &'a [u8],
-}
+/// Python minification (preserve indentation)
+fn minify_python(code: &str) -> String;
 
-impl<'a> BinaryReader<'a> {
-    /// Create reader from bytes
-    pub fn new(data: &'a [u8]) -> Result<Self, BinaryError>;
-    
-    /// Get field by index (0.70ns access)
-    pub fn get_field(&self, index: usize) -> Option<&'a [u8]>;
-    
-    /// Get document metadata
-    pub fn get_meta(&self) -> DxmMeta;
-}
+/// JSON minification
+fn minify_json(code: &str) -> String;
+
+/// Rust minification
+fn minify_rust(code: &str) -> String;
+
+/// Generic comment stripping
+fn strip_comments(code: &str) -> String;
 ```
 
-### Converter Module (`src/convert.rs`)
+### Tokenizer Module (`src/tokenizer.rs`)
 
 ```rust
-/// Convert Markdown to DXM
-pub fn markdown_to_dxm(input: &str) -> Result<DxmDocument, ConvertError>;
+use tiktoken_rs::{cl100k_base, o200k_base, p50k_base};
 
-/// Convert DXM to Markdown
-pub fn dxm_to_markdown(doc: &DxmDocument) -> String;
+/// Tokenizer wrapper
+pub struct Tokenizer {
+    bpe: CoreBPE,
+}
 
-/// Convert between DXM formats
-pub fn convert(
-    input: &str,
-    from: Format,
-    to: Format,
-) -> Result<String, ConvertError>;
-
-pub enum Format {
-    Llm,
-    Human,
-    Machine,
-    Markdown,
+impl Tokenizer {
+    /// Create tokenizer by type
+    pub fn new(typ: TokenizerType) -> Self;
+    
+    /// Count tokens in text
+    pub fn count(&self, text: &str) -> usize;
+    
+    /// Count tokens for a phrase (for dictionary decisions)
+    pub fn count_phrase(&self, phrase: &str) -> usize;
 }
 ```
 
-### Reference Graph (`src/refs.rs`)
+### Filler Detection (`src/filler.rs`)
 
 ```rust
-/// Reference graph for URL/entity deduplication
-pub struct ReferenceGraph {
-    /// Key to value mappings
-    refs: HashMap<String, String>,
-    /// Usage counts for optimization
-    usage_counts: HashMap<String, usize>,
-}
+/// Filler phrases to strip
+const FILLER_PATTERNS: &[&str] = &[
+    "in this section",
+    "as mentioned",
+    "please note",
+    "it is important to",
+    "it's worth noting",
+    "let's take a look",
+    "we will discuss",
+    "as you can see",
+    "for more information",
+    "refer to the documentation",
+    "in order to",
+    "at the end of the day",
+    "that being said",
+    "first and foremost",
+];
 
-impl ReferenceGraph {
-    /// Define a reference
-    pub fn define(&mut self, key: &str, value: &str);
-    
-    /// Resolve a reference
-    pub fn resolve(&self, key: &str) -> Option<&str>;
-    
-    /// Auto-generate references for repeated content
-    pub fn auto_generate(&mut self, doc: &DxmDocument);
-    
-    /// Generate sequential keys (A, B, C, ...)
-    fn next_key(&mut self) -> String;
-}
+/// Check if sentence is filler
+pub fn is_filler(sentence: &str) -> bool;
+
+/// Strip filler sentences from text
+pub fn strip_filler(text: &str) -> String;
 ```
 
-## Data Models
-
-### DXM LLM Format Syntax
-
-```
-# Document structure
-@dxm|1.0                    # Version header
-@meta|tokens:1234|sections:5 # Brain header (optional)
-
-# Reference definitions
-#:doc|https://docs.example.com
-#:repo|https://github.com/example
-
-# Headers (1-6 levels)
-1|Main Title !!!            # Level 1, critical priority
-2|Section !!                # Level 2, important priority
-3|Subsection !              # Level 3, low priority
-
-# Inline styles
-This is bold! text          # Bold (postfix !)
-This is italic/ text        # Italic (postfix /)
-This is struck~ text        # Strikethrough (postfix ~)
-This is code@ text          # Inline code (postfix @)
-
-# References
-See the ^doc for details    # Reference usage
-
-# Code blocks
-@rust
-fn main() {
-    println!("Hello");
-}
-@
-
-# Tables
-#t(id|name|score)
-1|Alice|95.5
-2|Bob|87.0
-
-# Lists
-*First item
-*Second item
-*Third item
-
-# Semantic blocks
-#!This is a warning
-#?This is a FAQ item
-#>This is a quote
-#iThis is info
-#xThis is an example
-```
-
-### DXM Human Format Syntax
-
-```
-[meta]
-version = 1.0
-tokens = 1234
-
-[refs]
-doc = https://docs.example.com
-repo = https://github.com/example
-
-# Main Title [!!!]
-
-This is **bold** text and *italic* text.
-
-See the [docs](^doc) for details.
+### Git Integration (`src/git.rs`)
 
 ```rust
-fn main() {
-    println!("Hello");
+use git2::Repository;
+
+/// Process git repository
+pub fn process_repo(
+    path: &Path,
+    config: &Config,
+    diff_ref: Option<&str>,
+) -> io::Result<CompileResult>;
+
+/// Bundle all markdown files
+pub fn bundle_repo(
+    path: &Path,
+    config: &Config,
+) -> io::Result<String>;
+```
+
+### WASM Bindings (`src/wasm.rs`)
+
+```rust
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn optimize(input: &str, mode: &str) -> String;
+
+#[wasm_bindgen]
+pub fn optimize_with_stats(input: &str, mode: &str) -> JsValue;
+
+#[wasm_bindgen]
+pub fn count_tokens(input: &str, tokenizer: &str) -> usize;
+```
+
+## Data Flow Examples
+
+### Example 1: Table Conversion
+
+**Input (67 tokens):**
+```markdown
+| Name | Role | Salary |
+|------|------|--------|
+| Alice | Engineer | 150000 |
+| Bob | Designer | 120000 |
+```
+
+**Output (24 tokens):**
+```
+<DX_DATA>
+Name	Role	Salary
+Alice	Engineer	150000
+Bob	Designer	120000
+</DX_DATA>
+```
+
+**Savings: 64%**
+
+### Example 2: URL Stripping
+
+**Input (31 tokens):**
+```markdown
+Check the [installation guide](https://docs.example.com/guides/installation/v2) for details.
+```
+
+**Output (8 tokens):**
+```
+Check the installation guide for details.
+```
+
+**Savings: 74%**
+
+### Example 3: Semantic Deduplication
+
+**Input (150 tokens):**
+```markdown
+The AuthenticationMiddleware handles all authentication.
+When AuthenticationMiddleware receives a request...
+The AuthenticationMiddleware validates tokens...
+Configure AuthenticationMiddleware in your app...
+```
+
+**Output (55 tokens):**
+```
+$A="AuthenticationMiddleware"
+The $A handles all authentication.
+When $A receives a request...
+The $A validates tokens...
+Configure $A in your app...
+```
+
+**Savings: 63%**
+
+### Example 4: Code Minification
+
+**Input (38 tokens):**
+```javascript
+// Fetch user data from API
+async function fetchUser(userId) {
+  const response = await fetch(`/api/users/${userId}`);
+  return response.json();
 }
 ```
 
-┌─────┬───────┬───────┐
-│ id  │ name  │ score │
-├─────┼───────┼───────┤
-│ 1   │ Alice │ 95.5  │
-│ 2   │ Bob   │ 87.0  │
-└─────┴───────┴───────┘
-
-> [!WARNING]
-> This is a warning
-
-> [?FAQ]
-> This is a FAQ item
+**Output (26 tokens):**
+```javascript
+async function fetchUser(id){return(await fetch(`/api/users/${id}`)).json()}
 ```
 
-### DXM Binary Format
+**Savings: 32%**
 
+### Example 5: Mode-Based Optimization
+
+**Input (500 tokens):**
+```markdown
+# MyLib
+
+MyLib is a powerful library for doing things efficiently.
+
+## Installation
+
+To install, run the following command:
+
+```bash
+npm install mylib
 ```
-┌─────────────────────────────────────────┐
-│ HEADER (8 bytes)                        │
-│ - Magic: 0x44 0x58 0x4D 0x42 ("DXMB")   │
-│ - Version: u16                          │
-│ - Flags: u16 (endianness, compression)  │
-├─────────────────────────────────────────┤
-│ META SECTION (variable)                 │
-│ - Token count: u32                      │
-│ - Section count: u16                    │
-│ - Ref count: u16                        │
-│ - Section offsets: [u32; section_count] │
-├─────────────────────────────────────────┤
-│ REFS SECTION (variable)                 │
-│ - Key-value pairs with length prefixes  │
-├─────────────────────────────────────────┤
-│ NODES SECTION (variable)                │
-│ - Node type tags + data                 │
-│ - Inline strings (≤14 bytes)            │
-│ - Heap pointers (>14 bytes)             │
-├─────────────────────────────────────────┤
-│ STRING HEAP (variable)                  │
-│ - Contiguous packed strings             │
-└─────────────────────────────────────────┘
+
+## Usage
+
+Here's how to use it:
+
+```js
+import { thing } from 'mylib'
+thing()
 ```
+```
+
+**Output with `--mode=code` (85 tokens):**
+```markdown
+# MyLib
+## Installation
+npm install mylib
+## Usage
+import{thing}from'mylib';thing()
+```
+
+**Savings: 83%**
 
 ## Correctness Properties
 
-*A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+### Property 1: Semantic Preservation
 
-### Property 1: DXM Parse-Print Round Trip
+*For any* valid Markdown input, the compiled output SHALL contain all semantic content (text, headers, code logic) from the input.
 
-*For any* valid DXM text document, parsing it into a DxmDocument AST and then printing it back to DXM text, then parsing again SHALL produce an equivalent AST.
+### Property 2: Token Reduction
 
-**Validates: Requirements 2.2**
+*For any* Markdown input with tables, URLs, or repeated phrases, the compiled output SHALL have fewer tokens than the input.
 
-### Property 2: Binary Format Round Trip
+### Property 3: Dictionary Correctness
 
-*For any* valid DxmDocument, serializing to Machine_Format (binary) and then deserializing SHALL produce an equivalent document.
+*For any* dictionary variable `$X` in the output, there SHALL exist a definition `$X="value"` in the dictionary header.
 
-**Validates: Requirements 5.7**
+### Property 4: Table Integrity
 
-### Property 3: Markdown Conversion Round Trip
+*For any* table converted to TSV, the output SHALL contain the same number of rows and columns as the input.
 
-*For any* valid CommonMark Markdown document, converting to DXM and then back to Markdown SHALL preserve all semantic content (headers, paragraphs, code blocks, links, images, lists, tables).
+### Property 5: Code Validity
 
-**Validates: Requirements 6.6**
+*For any* minified code block, the output SHALL be syntactically valid in the source language (where determinable).
 
-### Property 4: Three-Format Equivalence
+### Property 6: Idempotence
 
-*For any* valid DxmDocument, converting through any chain of format conversions (LLM → Human → Machine → LLM, etc.) SHALL preserve semantic content.
+*For any* input, compiling twice SHALL produce the same output as compiling once.
 
-**Validates: Requirements 11.7**
+### Property 7: UTF-8 Preservation
 
-### Property 5: Header Level Preservation
-
-*For any* header with level L (1-6) in DXM format, parsing SHALL create a HeaderNode with level exactly equal to L.
-
-**Validates: Requirements 1.2**
-
-### Property 6: Inline Style Preservation
-
-*For any* text with inline style markers (!, /, ~, @), parsing SHALL create the corresponding style nodes (Bold, Italic, Strikethrough, Code) with the correct content.
-
-**Validates: Requirements 1.3**
-
-### Property 7: Reference Resolution
-
-*For any* document with reference definitions (#:key|value) and usages (^key), all usages SHALL resolve to their defined values, and undefined references SHALL produce errors.
-
-**Validates: Requirements 7.1, 7.2, 7.3**
-
-### Property 8: Token Efficiency
-
-*For any* document with repeated URLs (appearing 2+ times), the LLM format output with auto-refs enabled SHALL have fewer tokens than the equivalent Markdown.
-
-**Validates: Requirements 3.1, 3.3**
-
-### Property 9: Priority Marker Attachment
-
-*For any* node with a priority marker (!!!, !!, !), parsing SHALL attach the correct Priority enum value to that node.
-
-**Validates: Requirements 1.9, 8.1**
-
-### Property 10: Semantic Block Type Parsing
-
-*For any* semantic block with prefix (#!, #?, #>, #i, #x), parsing SHALL create a SemanticBlockNode with the correct SemanticBlockType.
-
-**Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
-
-### Property 11: Table Schema Preservation
-
-*For any* table with schema (#t(col1|col2|...)) and data rows, parsing SHALL create a TableNode with the correct column definitions and row data.
-
-**Validates: Requirements 1.7**
-
-### Property 12: Error Location Accuracy
-
-*For any* parse error, the reported line and column numbers SHALL accurately point to the location of the error in the input.
-
-**Validates: Requirements 13.1, 13.2**
-
-### Property 13: UTF-8 Validation
-
-*For any* input containing invalid UTF-8 sequences, the parser SHALL reject the input with an appropriate error.
-
-**Validates: Requirements 1.12, 15.5**
-
-### Property 14: String Inlining
-
-*For any* string of 14 bytes or less in the binary format, the string SHALL be stored inline (not on the heap).
-
-**Validates: Requirements 5.3**
-
-### Property 15: Brain Header Completeness
-
-*For any* document serialized with brain header enabled, the header SHALL contain token count, section hierarchy, reference list, and priority distribution.
-
-**Validates: Requirements 10.1, 10.2, 10.3, 10.4**
+*For any* UTF-8 input, the output SHALL be valid UTF-8 with all non-ASCII characters preserved.
 
 ## Error Handling
 
-### Parse Errors
-
 ```rust
-pub enum ParseError {
-    /// Invalid syntax at location
-    InvalidSyntax {
-        message: String,
-        line: usize,
-        column: usize,
-        snippet: String,
-    },
-    /// Undefined reference
-    UndefinedReference {
-        key: String,
-        line: usize,
-        defined_refs: Vec<String>,
-    },
-    /// Invalid header level
-    InvalidHeaderLevel {
-        level: u8,
-        line: usize,
-    },
-    /// Table column mismatch
-    TableColumnMismatch {
-        expected: usize,
-        actual: usize,
-        line: usize,
-    },
-    /// Invalid UTF-8
-    InvalidUtf8 {
-        position: usize,
-    },
+pub enum CompileError {
     /// Input too large
-    InputTooLarge {
-        size: usize,
-        max: usize,
-    },
-    /// Recursion limit exceeded
-    RecursionLimitExceeded {
-        depth: usize,
-        max: usize,
-    },
+    InputTooLarge { size: usize, max: usize },
+    /// Invalid UTF-8
+    InvalidUtf8 { position: usize },
+    /// IO error
+    Io(std::io::Error),
+    /// Git error
+    Git(git2::Error),
 }
 ```
-
-### Conversion Errors
-
-```rust
-pub enum ConvertError {
-    /// Parse error during conversion
-    Parse(ParseError),
-    /// Unsupported Markdown feature
-    UnsupportedFeature {
-        feature: String,
-        suggestion: String,
-    },
-    /// Binary format error
-    BinaryError {
-        message: String,
-    },
-}
-```
-
-## Testing Strategy
-
-### Unit Tests
-
-Unit tests will cover specific examples and edge cases:
-
-- Empty documents
-- Single-node documents (header only, paragraph only, etc.)
-- Escape sequences and special characters
-- Unicode edge cases (emoji, RTL text, combining characters)
-- Maximum nesting depth
-- Large tables (boundary testing)
-- Invalid inputs (malformed syntax, undefined refs)
-
-### Property-Based Tests
-
-Property-based tests will use the `proptest` crate with minimum 100 iterations per property:
-
-1. **Round-trip properties** (Properties 1, 2, 3, 4)
-   - Generate random valid documents
-   - Convert through format chain
-   - Verify equivalence
-
-2. **Structural properties** (Properties 5, 6, 9, 10, 11)
-   - Generate random nodes with specific attributes
-   - Parse and verify attributes are preserved
-
-3. **Reference properties** (Property 7)
-   - Generate documents with random refs
-   - Verify resolution and error handling
-
-4. **Token efficiency** (Property 8)
-   - Generate documents with repeated URLs
-   - Compare token counts
-
-5. **Error properties** (Properties 12, 13)
-   - Generate invalid inputs
-   - Verify error locations and messages
-
-### Benchmark Tests
-
-Performance benchmarks using `criterion`:
-
-- Parse throughput (target: 100MB/s)
-- Binary field access (target: 0.70ns)
-- LLM serialization throughput (target: 50MB/s)
-- Memory usage during parsing
-
-### Fuzzing
-
-Security fuzzing using `cargo-fuzz`:
-
-- Random byte sequences
-- Malformed UTF-8
-- Deeply nested structures
-- Large inputs
 
 ## File Structure
 
@@ -649,29 +490,92 @@ crates/markdown/
 ├── Cargo.toml
 ├── README.md
 ├── src/
-│   ├── lib.rs           # Public API exports
-│   ├── types.rs         # Core data types (DxmDocument, DxmNode, etc.)
-│   ├── parser.rs        # DXM text parser
-│   ├── serializer.rs    # LLM and Human format serializers
-│   ├── binary.rs        # Binary format builder/reader
-│   ├── convert.rs       # Format conversion functions
-│   ├── refs.rs          # Reference graph
-│   ├── markdown.rs      # Markdown parser/converter
-│   ├── error.rs         # Error types
-│   ├── simd.rs          # SIMD-accelerated parsing
-│   └── token.rs         # Token counting utilities
+│   ├── lib.rs           # Public API
+│   ├── compiler.rs      # Main compiler
+│   ├── analysis.rs      # Pass 1: Analysis
+│   ├── dictionary.rs    # Semantic deduplication
+│   ├── table.rs         # Table → TSV conversion
+│   ├── minify.rs        # Code minification
+│   ├── tokenizer.rs     # Token counting
+│   ├── filler.rs        # Filler phrase detection
+│   ├── git.rs           # Git integration
+│   ├── wasm.rs          # WASM bindings
+│   └── error.rs         # Error types
 ├── tests/
-│   ├── parser_tests.rs
-│   ├── serializer_tests.rs
-│   ├── binary_tests.rs
-│   ├── convert_tests.rs
-│   ├── props/           # Property-based tests
-│   │   ├── round_trip_props.rs
-│   │   ├── structure_props.rs
-│   │   └── error_props.rs
-│   └── fixtures/        # Test fixtures
-│       ├── valid/
-│       └── invalid/
+│   ├── compiler_tests.rs
+│   ├── dictionary_tests.rs
+│   ├── table_tests.rs
+│   ├── minify_tests.rs
+│   └── props/           # Property tests
 └── benches/
-    └── dxm_bench.rs
+    └── compiler_bench.rs
 ```
+
+## CLI Design
+
+```
+dxmd 1.0.0
+Token-optimized markdown for LLMs
+
+USAGE:
+    dxmd [OPTIONS] [INPUT]
+
+ARGS:
+    <INPUT>    Input file (or stdin if omitted)
+
+OPTIONS:
+    -o, --output <FILE>      Output file (stdout if omitted)
+    -m, --mode <MODE>        Optimization mode [default: full]
+                             [possible values: full, code, docs, data, aggressive]
+    -t, --tokenizer <TOK>    Tokenizer for counting [default: cl100k]
+                             [possible values: cl100k, o200k, p50k]
+        --stats              Show before/after token counts
+        --stream             Stream processing for large files
+        --git <PATH>         Process git repository
+        --git-diff <REF>     Process only changed files since ref
+        --bundle             Bundle all files into single output
+        --keep-urls          Keep URLs in links
+        --no-dictionary      Disable semantic deduplication
+        --no-minify-code     Keep code blocks as-is
+        --keep-filler        Keep filler phrases
+    -v, --verbose            Verbose output
+    -h, --help               Print help
+    -V, --version            Print version
+
+EXAMPLES:
+    dxmd README.md --stats
+    dxmd --mode=code src/ --bundle -o context.md
+    cat docs.md | dxmd --mode=aggressive | llm
+    dxmd --git . --git-diff main --bundle | pbcopy
+```
+
+## Benchmarks
+
+### Target Performance
+
+| Operation | Target | Measurement |
+|-----------|--------|-------------|
+| Parse throughput | 100 MB/s | criterion |
+| Compile throughput | 50 MB/s | criterion |
+| Token counting | 10 MB/s | criterion |
+| Memory usage | 2x input | heaptrack |
+
+### Token Savings Targets
+
+| Optimization | Typical Savings |
+|--------------|-----------------|
+| Tables → TSV | 40-60% per table |
+| URL stripping | 30-50% per link |
+| Image/badge removal | 100% per badge |
+| Dictionary | 10-30% on verbose docs |
+| Code minification | 20-35% per block |
+| Whitespace collapse | 5-10% |
+| Filler removal | 5-15% |
+| **Combined** | **25-50%** |
+
+## Integration with DX Ecosystem
+
+- **dx-cli**: Add `dx markdown` subcommand
+- **dx-serializer**: Share tokenizer utilities
+- **VS Code extension**: Real-time token count display
+- **CI/CD**: Pre-commit hook for context optimization

@@ -1346,3 +1346,5 @@ Updated files:
 - `crates/serializer/README.md`
 - `essence/README.md`
 - `essence/token-efficiency-full.md`
+
+Dx serializer accuracy - Toon, Markdown KV

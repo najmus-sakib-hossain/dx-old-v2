@@ -1,337 +1,94 @@
-# Implementation Plan: DX Markdown (DXM)
+# Implementation Plan: DX Markdown Context Compiler
 
 ## Overview
 
-This implementation plan breaks down the DXM crate into discrete, incremental tasks. Each task builds on previous work, ensuring no orphaned code. The implementation follows the architecture defined in the design document, using Rust as the implementation language to integrate with the existing dx-serializer crate.
+This implementation plan builds DX Markdown as a Context Compiler for the AI era. The compiler transforms standard Markdown into token-optimized output, achieving 25-50% savings through semantic deduplication, table conversion, URL stripping, and code minification.
 
 ## Tasks
 
-- [x] 1. Project Setup and Core Types
-  - [x] 1.1 Create crate structure at `crates/markdown/`
-    - Create `Cargo.toml` with dependencies (dx-serializer, memchr, thiserror, proptest)
-    - Add crate to workspace `Cargo.toml`
-    - Create `src/lib.rs` with module declarations
-    - _Requirements: 1.1, 14.1_
+- [ ] 1. Project Setup
+  - [ ] 1.1 Create crate structure at crates/markdown/
+  - [ ] 1.2 Implement core types in src/types.rs
+  - [ ] 1.3 Implement error types in src/error.rs
 
-  - [x] 1.2 Implement core AST types in `src/types.rs`
-    - Define `DxmDocument`, `DxmMeta`, `DxmNode` enum
-    - Define `HeaderNode`, `InlineNode`, `CodeBlockNode`, `TableNode`, `ListNode`
-    - Define `SemanticBlockType`, `Priority`, `ColumnDef`, `CellValue`
-    - Implement `Default`, `Clone`, `Debug`, `PartialEq` traits
-    - _Requirements: 1.2, 1.3, 1.6, 1.7, 1.8, 1.9, 1.10_
+- [ ] 2. Tokenizer Integration
+  - [ ] 2.1 Implement tokenizer wrapper in src/tokenizer.rs
+  - [ ] 2.2 Write unit tests for tokenizer
 
-  - [x] 1.3 Implement error types in `src/error.rs`
-    - Define `ParseError` with line, column, snippet, suggestions
-    - Define `ConvertError` for format conversion errors
-    - Define `BinaryError` for binary format errors
-    - Implement `std::error::Error` and `Display` traits
-    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
+- [ ] 3. Markdown Parser Integration
+  - [ ] 3.1 Implement analysis pass in src/analysis.rs
+  - [ ] 3.2 Write unit tests for analysis
 
-- [x] 2. Reference Graph System
-  - [x] 2.1 Implement reference graph in `src/refs.rs`
-    - Create `ReferenceGraph` struct with HashMap storage
-    - Implement `define()`, `resolve()`, `contains()` methods
-    - Implement `auto_generate()` for repeated content detection
-    - Implement sequential key generation (A, B, C, ..., AA, AB, ...)
-    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
+- [ ] 4. Table Conversion
+  - [ ] 4.1 Implement table converter in src/table.rs
+  - [ ] 4.2 Write property test for table conversion
+  - [ ] 4.3 Write unit tests for table conversion
 
-  - [x] 2.2 Write property test for reference resolution
-    - **Property 7: Reference Resolution**
-    - **Validates: Requirements 7.1, 7.2, 7.3**
+- [ ] 5. URL and Image Stripping
+  - [ ] 5.1 Implement URL stripper in src/compiler.rs
+  - [ ] 5.2 Write unit tests for URL stripping
 
-- [x] 3. DXM Text Parser
-  - [x] 3.1 Implement tokenizer in `src/parser.rs`
-    - Create `Token` enum for all syntax elements
-    - Implement byte-level scanner with position tracking
-    - Handle UTF-8 validation using dx-serializer utilities
-    - _Requirements: 1.12, 15.5_
+- [ ] 6. Semantic Deduplication (Dictionary)
+  - [ ] 6.1 Implement dictionary in src/dictionary.rs
+  - [ ] 6.2 Write property test for dictionary
+  - [ ] 6.3 Write unit tests for dictionary
 
-  - [x] 3.2 Implement header parsing
-    - Parse level syntax (`1|` to `6|`)
-    - Parse priority markers (`!!!`, `!!`, `!`)
-    - Create `HeaderNode` with correct level and priority
-    - _Requirements: 1.2, 1.9_
+- [ ] 7. Code Minification
+  - [ ] 7.1 Implement code minifier in src/minify.rs
+  - [ ] 7.2 Write property test for code minification
+  - [ ] 7.3 Write unit tests for code minification
 
-  - [x] 3.3 Write property test for header parsing
-    - **Property 5: Header Level Preservation**
-    - **Validates: Requirements 1.2**
+- [ ] 8. Whitespace and Filler
+  - [ ] 8.1 Implement whitespace collapse
+  - [ ] 8.2 Implement filler detection in src/filler.rs
+  - [ ] 8.3 Write unit tests for whitespace/filler
 
-  - [x] 3.4 Implement inline style parsing
-    - Parse bold (`text!`), italic (`text/`), strikethrough (`text~`), code (`text@`)
-    - Handle nested styles
-    - Create appropriate `InlineNode` variants
-    - _Requirements: 1.3_
+- [ ] 9. Main Compiler
+  - [ ] 9.1 Implement compiler in src/compiler.rs
+  - [ ] 9.2 Write property tests for compiler
+  - [ ] 9.3 Write integration tests
 
-  - [x] 3.5 Write property test for inline styles
-    - **Property 6: Inline Style Preservation**
-    - **Validates: Requirements 1.3**
+- [ ] 10. Checkpoint - Core Compiler Complete
 
-  - [x] 3.6 Implement reference parsing
-    - Parse reference definitions (`#:key|value`)
-    - Parse reference usages (`^key`)
-    - Integrate with `ReferenceGraph`
-    - Report errors for undefined references
-    - _Requirements: 1.4, 1.5, 7.1, 7.2, 7.3_
+- [ ] 11. Streaming Support
+  - [ ] 11.1 Implement streaming compiler
+  - [ ] 11.2 Write tests for streaming
 
-  - [x] 3.7 Implement code block parsing
-    - Parse `@lang ... @` syntax
-    - Extract language annotation
-    - Preserve code content exactly
-    - _Requirements: 1.6_
+- [ ] 12. Git Integration
+  - [ ] 12.1 Implement git processing in src/git.rs
+  - [ ] 12.2 Write tests for git integration
 
-  - [x] 3.8 Implement table parsing
-    - Parse schema line `#t(col1|col2|...)`
-    - Parse data rows with `|` separator
-    - Validate column count matches schema
-    - _Requirements: 1.7_
+- [ ] 13. CLI Implementation
+  - [ ] 13.1 Implement CLI in src/main.rs
+  - [ ] 13.2 Write CLI integration tests
 
-  - [x] 3.9 Write property test for table parsing
-    - **Property 11: Table Schema Preservation**
-    - **Validates: Requirements 1.7**
+- [ ] 14. WASM Build
+  - [ ] 14.1 Implement WASM bindings in src/wasm.rs
+  - [ ] 14.2 Test WASM build
 
-  - [x] 3.10 Implement semantic block parsing
-    - Parse `#!` (Warning), `#?` (FAQ), `#>` (Quote), `#i` (Info), `#x` (Example)
-    - Create `SemanticBlockNode` with correct type
-    - _Requirements: 1.8, 9.1, 9.2, 9.3, 9.4, 9.5_
+- [ ] 15. Performance Optimization
+  - [ ] 15.1 Implement SIMD acceleration
+  - [ ] 15.2 Write benchmarks
 
-  - [x] 3.11 Write property test for semantic blocks
-    - **Property 10: Semantic Block Type Parsing**
-    - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5**
+- [ ] 16. Security Hardening
+  - [ ] 16.1 Implement input limits
+  - [ ] 16.2 Fuzz testing
 
-  - [x] 3.12 Implement list parsing
-    - Parse unordered lists (`*item`)
-    - Parse ordered lists (`1.item`)
-    - Handle nested lists
-    - _Requirements: 1.10_
+- [ ] 17. Documentation
+  - [ ] 17.1 Write README.md
+  - [ ] 17.2 Write MARKDOWN.md at repo root
 
-  - [x] 3.13 Implement error recovery and diagnostics
-    - Collect all errors (not just first)
-    - Include line, column, snippet in errors
-    - Suggest defined references for undefined usage
-    - _Requirements: 1.11, 13.1, 13.2, 13.3, 13.4, 13.5_
+- [ ] 18. dx-cli Integration
+  - [ ] 18.1 Add dx markdown subcommand
 
-  - [x] 3.14 Write property test for error locations
-    - **Property 12: Error Location Accuracy**
-    - **Validates: Requirements 13.1, 13.2**
+- [ ] 19. Final Checkpoint
 
-- [x] 4. Checkpoint - Parser Complete
-  - Ensure all parser tests pass, ask the user if questions arise.
+## Token Savings Targets
 
-- [x] 5. DXM Pretty Printer (LLM Format Serializer)
-  - [x] 5.1 Implement LLM serializer in `src/serializer.rs`
-    - Create `LlmSerializer` struct with configuration
-    - Implement `serialize()` method
-    - Output headers as `N|content`
-    - Output inline styles with postfix notation
-    - _Requirements: 3.2, 3.4_
-
-  - [x] 5.2 Implement reference serialization
-    - Output definitions before usages
-    - Use `#:key|value` syntax
-    - Replace inline content with `^key` references
-    - _Requirements: 2.5, 3.3, 7.4_
-
-  - [x] 5.3 Implement table serialization
-    - Output schema as `#t(col1|col2|...)`
-    - Output rows with `|` separator
-    - _Requirements: 3.5_
-
-  - [x] 5.4 Implement list serialization
-    - Use compressed array notation for simple lists (`*a,b,c`)
-    - Use multi-line for complex lists
-    - _Requirements: 3.6_
-
-  - [x] 5.5 Implement priority and semantic block serialization
-    - Preserve priority markers
-    - Preserve semantic block prefixes
-    - _Requirements: 3.7, 9.6_
-
-  - [x] 5.6 Implement brain header generation
-    - Calculate token count
-    - Build section hierarchy with offsets
-    - Include reference list
-    - Include priority distribution
-    - _Requirements: 3.8, 10.1, 10.2, 10.3, 10.4_
-
-  - [x] 5.7 Write property test for brain header
-    - **Property 15: Brain Header Completeness**
-    - **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
-
-  - [x] 5.8 Write property test for parse-print round trip
-    - **Property 1: DXM Parse-Print Round Trip**
-    - **Validates: Requirements 2.2**
-
-- [x] 6. Human Format Serializer
-  - [x] 6.1 Implement human serializer in `src/serializer.rs`
-    - Create `HumanSerializer` struct
-    - Output readable format with indentation
-    - Use Markdown-like syntax for headers
-    - _Requirements: 4.1_
-
-  - [x] 6.2 Implement Unicode table rendering
-    - Use box-drawing characters (┌, │, ├, └, ─, etc.)
-    - Calculate column widths
-    - Align content
-    - _Requirements: 4.2_
-
-  - [x] 6.3 Implement semantic block rendering
-    - Use descriptive labels (Warning, FAQ, Quote, Info, Example)
-    - Use blockquote syntax with type markers
-    - _Requirements: 4.3, 4.4_
-
-  - [x] 6.4 Implement reference expansion
-    - Expand references inline for readability
-    - Preserve reference IDs in comments or annotations
-    - _Requirements: 4.5_
-
-- [x] 7. Human Format Parser
-  - [x] 7.1 Implement human format parser
-    - Parse TOML-like sections ([meta], [refs])
-    - Parse Markdown-style headers and content
-    - Parse Unicode tables
-    - _Requirements: 11.2_
-
-- [x] 8. Checkpoint - Text Formats Complete
-  - Ensure all text format tests pass, ask the user if questions arise.
-
-- [x] 9. Binary Format (Machine Format)
-  - [x] 9.1 Implement binary builder in `src/binary.rs`
-    - Create `BinaryBuilder` struct
-    - Write DXMB magic header
-    - Write meta section (token count, section count, ref count)
-    - _Requirements: 5.1, 5.5_
-
-  - [x] 9.2 Implement string inlining
-    - Inline strings ≤14 bytes
-    - Use heap allocation for larger strings
-    - Track heap offsets
-    - _Requirements: 5.3, 5.4_
-
-  - [x] 9.3 Write property test for string inlining
-    - **Property 14: String Inlining**
-    - **Validates: Requirements 5.3**
-
-  - [x] 9.4 Implement node serialization
-    - Write node type tags
-    - Serialize node data
-    - Handle nested structures
-    - _Requirements: 5.1_
-
-  - [x] 9.5 Implement binary reader
-    - Create `BinaryReader` struct
-    - Validate magic header
-    - Implement zero-copy field access
-    - _Requirements: 5.2, 5.6_
-
-  - [x] 9.6 Implement binary to document conversion
-    - Parse binary format back to DxmDocument
-    - Validate structure integrity
-    - _Requirements: 5.7_
-
-  - [x] 9.7 Write property test for binary round trip
-    - **Property 2: Binary Format Round Trip**
-    - **Validates: Requirements 5.7**
-
-- [x] 10. Checkpoint - Binary Format Complete
-  - Ensure all binary format tests pass, ask the user if questions arise.
-
-- [x] 11. Markdown Compatibility
-  - [x] 11.1 Implement Markdown parser in `src/markdown.rs`
-    - Parse CommonMark headers, paragraphs, code blocks
-    - Parse links, images, emphasis
-    - Parse lists (ordered and unordered)
-    - _Requirements: 6.1_
-
-  - [x] 11.2 Implement GFM extensions
-    - Parse GFM tables
-    - Parse task lists
-    - Parse strikethrough
-    - _Requirements: 6.2_
-
-  - [x] 11.3 Implement URL hoisting
-    - Detect repeated URLs
-    - Auto-generate references
-    - Replace inline URLs with references
-    - _Requirements: 6.3_
-
-  - [x] 11.4 Implement DXM to Markdown conversion
-    - Convert DxmDocument to CommonMark
-    - Expand all references
-    - Convert tables to GFM format
-    - _Requirements: 6.5_
-
-  - [x] 11.5 Write property test for Markdown round trip
-    - **Property 3: Markdown Conversion Round Trip**
-    - **Validates: Requirements 6.6**
-
-- [x] 12. Three-Format Conversion
-  - [x] 12.1 Implement format conversion functions in `src/convert.rs`
-    - `llm_to_human()`, `human_to_llm()`
-    - `llm_to_machine()`, `machine_to_llm()`
-    - `human_to_machine()`, `machine_to_human()`
-    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
-
-  - [x] 12.2 Write property test for three-format equivalence
-    - **Property 4: Three-Format Equivalence**
-    - **Validates: Requirements 11.7**
-
-- [x] 13. Token Efficiency
-  - [x] 13.1 Implement token counting in `src/token.rs`
-    - Count tokens using tiktoken-compatible algorithm
-    - Compare DXM vs Markdown token counts
-    - _Requirements: 3.1_
-
-  - [x] 13.2 Write property test for token efficiency
-    - **Property 8: Token Efficiency**
-    - **Validates: Requirements 3.1, 3.3**
-
-- [x] 14. Priority-Based Filtering
-  - [x] 14.1 Implement priority filtering in serializer
-    - Filter by priority level
-    - Collapse low-priority sections to summaries
-    - Include full content for high-priority
-    - _Requirements: 8.2, 8.3, 8.4_
-
-  - [x] 14.2 Write property test for priority markers
-    - **Property 9: Priority Marker Attachment**
-    - **Validates: Requirements 1.9, 8.1**
-
-- [x] 15. SIMD Acceleration (Optional)
-  - [x] 15.1 Implement SIMD-accelerated parsing
-    - Use AVX2 for byte scanning on x86_64
-    - Implement fallback for other platforms
-    - _Requirements: 14.4_
-
-- [x] 16. Security Limits
-  - [x] 16.1 Implement input size limits
-    - Reject inputs > 100MB
-    - Limit recursion depth to 1000
-    - Limit table rows to 10 million
-    - _Requirements: 15.1, 15.2, 15.3_
-
-  - [x] 16.2 Write property test for UTF-8 validation
-    - **Property 13: UTF-8 Validation**
-    - **Validates: Requirements 1.12, 15.5**
-
-- [x] 17. CLI Integration
-  - [x] 17.1 Add DXM commands to dx-cli
-    - `dx dxm convert <input>` - Markdown to DXM
-    - `dx dxm render <input>` - DXM to HTML
-    - `dx dxm validate <input>` - Syntax check
-    - `dx dxm tokens <input>` - Token count comparison
-    - `dx dxm optimize <input>` - Auto-generate references
-    - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
-
-- [x] 18. Final Checkpoint
-  - Ensure all tests pass, ask the user if questions arise.
-  - Run benchmarks to verify performance targets
-  - Run fuzzing to verify security
-
-## Notes
-
-- Tasks are all required for comprehensive validation
-- Each task references specific requirements for traceability
-- Checkpoints ensure incremental validation
-- Property tests validate universal correctness properties
-- Unit tests validate specific examples and edge cases
-- The implementation uses Rust to integrate with the existing dx-serializer crate
+| File Type | Expected Savings |
+|-----------|-----------------|
+| Badge-heavy README | 40-60% |
+| Table-heavy docs | 30-50% |
+| Code-heavy docs | 20-35% |
+| Prose-heavy docs | 15-25% |
+| Mixed documentation | 25-40% |
