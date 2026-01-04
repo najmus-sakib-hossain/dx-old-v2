@@ -7,6 +7,13 @@ license.workspace = true
 repository.workspace = true
 description = "DX Markdown (DXM) - Next-generation documentation format optimized for AI, machines, and humans"
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+wasm = ["wasm-bindgen", "console_error_panic_hook"]
+
 [dependencies]
 # Internal dependencies
 dx-serializer = { path = "../serializer" }
@@ -20,6 +27,10 @@ pulldown-cmark = "0.10"
 
 # Tokenizer for token counting
 tiktoken-rs = "0.5"
+
+# WASM support (optional)
+wasm-bindgen = { version = "0.2", optional = true }
+console_error_panic_hook = { version = "0.1", optional = true }
 
 [dev-dependencies]
 proptest = "1.4"

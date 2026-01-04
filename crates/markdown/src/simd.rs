@@ -5,6 +5,13 @@
 //! achieve significant speedups (2x or more) compared to scalar implementations.
 //!
 //! On platforms without SIMD support, fallback scalar implementations are used.
+//!
+//! # Performance Targets
+//!
+//! - Parse throughput: 100 MB/s
+//! - Compile throughput: 50 MB/s
+//! - Token counting: 10 MB/s
+//! - Memory usage: 2x input size
 
 /// Find the first occurrence of a byte in a slice using SIMD when available.
 ///
@@ -14,6 +21,12 @@
 pub fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
     // Use memchr for optimized byte searching (it uses SIMD internally)
     memchr::memchr(needle, haystack)
+}
+
+/// Find the last occurrence of a byte in a slice using SIMD when available.
+#[inline]
+pub fn rfind_byte(haystack: &[u8], needle: u8) -> Option<usize> {
+    memchr::memrchr(needle, haystack)
 }
 
 /// Find the first occurrence of any byte in a set using SIMD when available.
@@ -62,6 +75,154 @@ pub fn find_delimiter(haystack: &[u8]) -> Option<usize> {
 pub fn is_simd_available() -> bool {
     // memchr uses SIMD automatically on supported platforms
     cfg!(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64"))
+}
+
+/// Fast whitespace trimming using SIMD-accelerated byte searching.
+///
+/// Returns a slice with leading and trailing whitespace removed.
+#[inline]
+pub fn trim_whitespace(input: &[u8]) -> &[u8] {
+    let start = input.iter().position(|&b| !is_whitespace_byte(b)).unwrap_or(input.len());
+    let end = input.iter().rposition(|&b| !is_whitespace_byte(b)).map(|i| i + 1).unwrap_or(start);
+    &input[start..end]
+}
+
+/// Check if a byte is ASCII whitespace.
+#[inline]
+pub const fn is_whitespace_byte(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\n' | b'\r')
+}
+
+/// Count consecutive whitespace bytes from the start.
+#[inline]
+pub fn count_leading_whitespace(input: &[u8]) -> usize {
+    input.iter().take_while(|&&b| is_whitespace_byte(b)).count()
+}
+
+/// Count consecutive whitespace bytes from the end.
+#[inline]
+pub fn count_trailing_whitespace(input: &[u8]) -> usize {
+    input.iter().rev().take_while(|&&b| is_whitespace_byte(b)).count()
+}
+
+/// Fast line counting using SIMD-accelerated newline search.
+#[inline]
+pub fn count_lines(input: &[u8]) -> usize {
+    if input.is_empty() {
+        return 0;
+    }
+    count_byte(input, b'\n') + 1
+}
+
+/// Find all occurrences of a byte in a slice.
+///
+/// Returns an iterator over the positions of all occurrences.
+#[inline]
+pub fn find_all_bytes(haystack: &[u8], needle: u8) -> impl Iterator<Item = usize> + '_ {
+    memchr::memchr_iter(needle, haystack)
+}
+
+/// Find the first occurrence of a two-byte sequence.
+#[inline]
+pub fn find_two_bytes(haystack: &[u8], first: u8, second: u8) -> Option<usize> {
+    let mut pos = 0;
+    while pos < haystack.len().saturating_sub(1) {
+        if let Some(idx) = memchr::memchr(first, &haystack[pos..]) {
+            let abs_idx = pos + idx;
+            if abs_idx + 1 < haystack.len() && haystack[abs_idx + 1] == second {
+                return Some(abs_idx);
+            }
+            pos = abs_idx + 1;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
+/// Find markdown code fence (```) using SIMD.
+#[inline]
+pub fn find_code_fence(haystack: &[u8]) -> Option<usize> {
+    let mut pos = 0;
+    while pos < haystack.len().saturating_sub(2) {
+        if let Some(idx) = memchr::memchr(b'`', &haystack[pos..]) {
+            let abs_idx = pos + idx;
+            if abs_idx + 2 < haystack.len() 
+                && haystack[abs_idx + 1] == b'`' 
+                && haystack[abs_idx + 2] == b'`' 
+            {
+                return Some(abs_idx);
+            }
+            pos = abs_idx + 1;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
+/// Find markdown header marker (#) at the start of a line.
+#[inline]
+pub fn find_header_marker(haystack: &[u8]) -> Option<usize> {
+    // Check if starts with #
+    if haystack.first() == Some(&b'#') {
+        return Some(0);
+    }
+    // Find \n# pattern
+    let mut pos = 0;
+    while pos < haystack.len().saturating_sub(1) {
+        if let Some(idx) = memchr::memchr(b'\n', &haystack[pos..]) {
+            let abs_idx = pos + idx;
+            if abs_idx + 1 < haystack.len() && haystack[abs_idx + 1] == b'#' {
+                return Some(abs_idx + 1);
+            }
+            pos = abs_idx + 1;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
+/// Fast check if input contains any of the specified bytes.
+#[inline]
+pub fn contains_any_byte(haystack: &[u8], needles: &[u8]) -> bool {
+    find_any_byte(haystack, needles).is_some()
+}
+
+/// Split input by newlines efficiently.
+///
+/// Returns an iterator over lines (without the newline characters).
+pub fn split_lines(input: &[u8]) -> impl Iterator<Item = &[u8]> {
+    SplitLines { remaining: input }
+}
+
+/// Iterator for splitting by newlines.
+pub struct SplitLines<'a> {
+    remaining: &'a [u8],
+}
+
+impl<'a> Iterator for SplitLines<'a> {
+    type Item = &'a [u8];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.remaining.is_empty() {
+            return None;
+        }
+        
+        match find_newline(self.remaining) {
+            Some(idx) => {
+                let line = &self.remaining[..idx];
+                self.remaining = &self.remaining[idx + 1..];
+                Some(line)
+            }
+            None => {
+                let line = self.remaining;
+                self.remaining = &[];
+                Some(line)
+            }
+        }
+    }
 }
 
 // ============================================================================
@@ -169,5 +330,110 @@ mod tests {
         let available = is_simd_available();
         // Just verify it doesn't panic
         println!("SIMD available: {}", available);
+    }
+
+    #[test]
+    fn test_rfind_byte() {
+        assert_eq!(rfind_byte(b"hello", b'l'), Some(3));
+        assert_eq!(rfind_byte(b"hello", b'h'), Some(0));
+        assert_eq!(rfind_byte(b"hello", b'x'), None);
+        assert_eq!(rfind_byte(b"", b'x'), None);
+    }
+
+    #[test]
+    fn test_trim_whitespace() {
+        assert_eq!(trim_whitespace(b"  hello  "), b"hello");
+        assert_eq!(trim_whitespace(b"\t\nhello\n\t"), b"hello");
+        assert_eq!(trim_whitespace(b"hello"), b"hello");
+        assert_eq!(trim_whitespace(b"   "), b"");
+        assert_eq!(trim_whitespace(b""), b"");
+    }
+
+    #[test]
+    fn test_is_whitespace_byte() {
+        assert!(is_whitespace_byte(b' '));
+        assert!(is_whitespace_byte(b'\t'));
+        assert!(is_whitespace_byte(b'\n'));
+        assert!(is_whitespace_byte(b'\r'));
+        assert!(!is_whitespace_byte(b'a'));
+        assert!(!is_whitespace_byte(b'0'));
+    }
+
+    #[test]
+    fn test_count_leading_whitespace() {
+        assert_eq!(count_leading_whitespace(b"  hello"), 2);
+        assert_eq!(count_leading_whitespace(b"\t\nhello"), 2);
+        assert_eq!(count_leading_whitespace(b"hello"), 0);
+        assert_eq!(count_leading_whitespace(b"   "), 3);
+        assert_eq!(count_leading_whitespace(b""), 0);
+    }
+
+    #[test]
+    fn test_count_trailing_whitespace() {
+        assert_eq!(count_trailing_whitespace(b"hello  "), 2);
+        assert_eq!(count_trailing_whitespace(b"hello\t\n"), 2);
+        assert_eq!(count_trailing_whitespace(b"hello"), 0);
+        assert_eq!(count_trailing_whitespace(b"   "), 3);
+        assert_eq!(count_trailing_whitespace(b""), 0);
+    }
+
+    #[test]
+    fn test_count_lines() {
+        assert_eq!(count_lines(b""), 0);
+        assert_eq!(count_lines(b"hello"), 1);
+        assert_eq!(count_lines(b"hello\nworld"), 2);
+        assert_eq!(count_lines(b"a\nb\nc"), 3);
+        assert_eq!(count_lines(b"a\nb\nc\n"), 4);
+    }
+
+    #[test]
+    fn test_find_two_bytes() {
+        assert_eq!(find_two_bytes(b"hello->world", b'-', b'>'), Some(5));
+        assert_eq!(find_two_bytes(b"hello-world", b'-', b'>'), None);
+        assert_eq!(find_two_bytes(b"->start", b'-', b'>'), Some(0));
+        assert_eq!(find_two_bytes(b"", b'-', b'>'), None);
+    }
+
+    #[test]
+    fn test_find_code_fence() {
+        assert_eq!(find_code_fence(b"```rust\ncode\n```"), Some(0));
+        assert_eq!(find_code_fence(b"text\n```rust"), Some(5));
+        assert_eq!(find_code_fence(b"no fence here"), None);
+        assert_eq!(find_code_fence(b"``not enough"), None);
+    }
+
+    #[test]
+    fn test_find_header_marker() {
+        assert_eq!(find_header_marker(b"# Hello"), Some(0));
+        assert_eq!(find_header_marker(b"text\n# Hello"), Some(5));
+        assert_eq!(find_header_marker(b"no header"), None);
+    }
+
+    #[test]
+    fn test_contains_any_byte() {
+        assert!(contains_any_byte(b"hello|world", &[b'|', b'\n']));
+        assert!(contains_any_byte(b"hello\nworld", &[b'|', b'\n']));
+        assert!(!contains_any_byte(b"hello world", &[b'|', b'\n']));
+    }
+
+    #[test]
+    fn test_split_lines() {
+        let lines: Vec<_> = split_lines(b"a\nb\nc").collect();
+        assert_eq!(lines, vec![b"a".as_slice(), b"b".as_slice(), b"c".as_slice()]);
+
+        let lines: Vec<_> = split_lines(b"single").collect();
+        assert_eq!(lines, vec![b"single".as_slice()]);
+
+        let lines: Vec<_> = split_lines(b"").collect();
+        assert!(lines.is_empty());
+
+        // When input ends with newline, we get "a" then empty remaining
+        let lines: Vec<_> = split_lines(b"a\n").collect();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0], b"a".as_slice());
+
+        // Multiple lines without trailing newline
+        let lines: Vec<_> = split_lines(b"a\nb\nc").collect();
+        assert_eq!(lines.len(), 3);
     }
 }

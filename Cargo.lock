@@ -2347,6 +2347,7 @@ dependencies = [
 name = "dx-markdown"
 version = "0.1.0"
 dependencies = [
+ "console_error_panic_hook",
  "dx-serializer",
  "memchr",
  "proptest",
@@ -2354,6 +2355,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.17",
  "tiktoken-rs 0.5.9",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -48,6 +48,9 @@ pub mod types;
 // Git integration (Holographic Git)
 pub mod git;
 
+// WASM bindings
+pub mod wasm;
+
 // Re-export git repo processing
 pub use git::{bundle_directory, process_directory, BundleResult, FileResult, RepoCompileResult};
 
