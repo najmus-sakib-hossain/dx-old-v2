@@ -2348,6 +2348,7 @@ name = "dx-markdown"
 version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
+ "criterion",
  "dx-serializer",
  "memchr",
  "proptest",

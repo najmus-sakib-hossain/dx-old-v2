@@ -66,12 +66,12 @@ This implementation plan builds DX Markdown as a Context Compiler for the AI era
   - [x] 14.1 Implement WASM bindings in src/wasm.rs
   - [x] 14.2 Test WASM build
 
-- [-] 15. Performance Optimization
+- [x] 15. Performance Optimization
   - [x] 15.1 Implement SIMD acceleration
-  - [-] 15.2 Write benchmarks
+  - [x] 15.2 Write benchmarks
 
-- [ ] 16. Security Hardening
-  - [ ] 16.1 Implement input limits
+- [-] 16. Security Hardening
+  - [-] 16.1 Implement input limits
   - [ ] 16.2 Fuzz testing
 
 - [ ] 17. Documentation

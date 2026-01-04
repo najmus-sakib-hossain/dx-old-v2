@@ -37,6 +37,7 @@ pub mod markdown;
 pub mod minify;
 pub mod parser;
 pub mod refs;
+pub mod security;
 pub mod serializer;
 pub mod simd;
 pub mod table;
