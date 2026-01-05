@@ -708,6 +708,7 @@ mod tests {
         let output = formatter.format_table_ascii(&table);
         assert!(output.contains('|'));
         assert!(output.contains('-'));
+        assert!(output.contains('+'));
         assert!(!output.contains('┌'));
     }
 }

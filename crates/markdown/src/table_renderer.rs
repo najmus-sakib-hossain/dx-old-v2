@@ -289,41 +289,50 @@ impl TableRenderer {
         }
     }
 
-    /// Render a table with ASCII characters (GFM-style).
+    /// Render a table with ASCII characters (GFM-style with proper spacing).
     pub fn render_ascii(&self, table: &TableNode) -> String {
         let widths = self.calculate_column_widths(table);
         let mut output = String::new();
+        let padding = self.config.padding;
 
-        // Header row
-        output.push_str("| ");
-        for (i, col) in table.schema.iter().enumerate() {
-            let width = widths.get(i).copied().unwrap_or(0);
-            output.push_str(&format!("{:<width$}", col.name, width = width));
-            output.push_str(" | ");
-        }
-        // Remove trailing space
-        if output.ends_with(" ") {
-            output.pop();
+        // Top border
+        output.push('+');
+        for (i, _) in table.schema.iter().enumerate() {
+            let width = widths.get(i).copied().unwrap_or(3);
+            output.push_str(&"-".repeat(width + padding * 2));
+            output.push('+');
         }
         output.push('\n');
 
-        // Separator row
+        // Header row
         output.push('|');
+        for (i, col) in table.schema.iter().enumerate() {
+            let width = widths.get(i).copied().unwrap_or(0);
+            output.push_str(&" ".repeat(padding));
+            output.push_str(&format!("{:<width$}", col.name, width = width));
+            output.push_str(&" ".repeat(padding));
+            output.push('|');
+        }
+        output.push('\n');
+
+        // Header separator
+        output.push('+');
         for (i, _) in table.schema.iter().enumerate() {
             let width = widths.get(i).copied().unwrap_or(3);
-            output.push_str(&"-".repeat(width + 2));
-            output.push('|');
+            output.push_str(&"-".repeat(width + padding * 2));
+            output.push('+');
         }
         output.push('\n');
 
         // Data rows
         for row in &table.rows {
-            output.push_str("| ");
+            output.push('|');
             for (i, cell) in row.iter().enumerate() {
                 let width = widths.get(i).copied().unwrap_or(0);
                 let cell_str = self.cell_to_string(cell);
                 let alignment = self.get_cell_alignment(cell, table.schema.get(i));
 
+                output.push_str(&" ".repeat(padding));
                 match alignment {
                     Alignment::Left => {
                         output.push_str(&format!("{:<width$}", cell_str, width = width));
@@ -340,18 +349,18 @@ impl TableRenderer {
                         output.push_str(&" ".repeat(right_pad));
                     }
                 }
-                output.push_str(" | ");
-            }
-            // Remove trailing space
-            if output.ends_with(" ") {
-                output.pop();
+                output.push_str(&" ".repeat(padding));
+                output.push('|');
             }
             output.push('\n');
         }
 
-        // Remove trailing newline
-        if output.ends_with('\n') {
-            output.pop();
+        // Bottom border
+        output.push('+');
+        for (i, _) in table.schema.iter().enumerate() {
+            let width = widths.get(i).copied().unwrap_or(3);
+            output.push_str(&"-".repeat(width + padding * 2));
+            output.push('+');
         }
 
         output
@@ -445,12 +454,14 @@ mod tests {
         });
         let output = renderer.render(&table);
 
-        // Check for GFM-style pipe table
-        assert!(output.contains("|"));
+        // Check for ASCII box table with + corners
+        assert!(output.contains("+"));
         assert!(output.contains("-"));
+        assert!(output.contains("|"));
         assert!(output.contains("id"));
         assert!(output.contains("name"));
         assert!(output.contains("Alice"));
+        assert!(!output.contains('┌'));
     }
 
     #[test]
