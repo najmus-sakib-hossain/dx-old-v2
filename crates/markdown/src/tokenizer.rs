@@ -131,7 +131,7 @@ impl Tokenizer {
         let var_tokens = self.count(var_name);
         
         // Minimum phrase length to consider (avoid replacing short words)
-        if phrase.len() < 6 {
+        if phrase.len() < 4 {
             return false;
         }
         

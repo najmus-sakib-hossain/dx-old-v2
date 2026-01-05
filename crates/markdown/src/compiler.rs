@@ -827,12 +827,96 @@ fn strip_orphan_parens(text: &str) -> String {
     result
 }
 
+/// Strip decorative emojis from list items and headers.
+/// LLMs don't need visual decorations - they understand context without them.
+fn strip_decorative_emojis(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut in_code_block = false;
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        // Track code blocks - don't modify content inside them
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            result.push_str(line);
+            result.push('\n');
+            continue;
+        }
+        
+        if in_code_block {
+            result.push_str(line);
+            result.push('\n');
+            continue;
+        }
+        
+        // Strip leading emojis from list items (e.g., "-📊 Token-Efficient" -> "-Token-Efficient")
+        if trimmed.starts_with('-') || trimmed.starts_with('*') {
+            let prefix = &trimmed[..1];
+            let rest = trimmed[1..].trim_start();
+            // Check if the rest starts with an emoji (common decorative emojis)
+            let cleaned = strip_leading_emoji(rest);
+            result.push_str(prefix);
+            result.push_str(cleaned);
+            result.push('\n');
+        } else {
+            result.push_str(line);
+            result.push('\n');
+        }
+    }
+    
+    result
+}
+
+/// Strip leading emoji from text.
+fn strip_leading_emoji(text: &str) -> &str {
+    let mut chars = text.chars().peekable();
+    let mut byte_offset = 0;
+    
+    // Skip leading emojis and variation selectors
+    while let Some(&c) = chars.peek() {
+        // Check if it's an emoji or emoji-related character
+        if is_emoji_char(c) {
+            byte_offset += c.len_utf8();
+            chars.next();
+        } else {
+            break;
+        }
+    }
+    
+    // Skip any space after the emoji
+    if let Some(&c) = chars.peek() {
+        if c == ' ' {
+            byte_offset += 1;
+        }
+    }
+    
+    &text[byte_offset..]
+}
+
+/// Check if a character is an emoji or emoji-related.
+fn is_emoji_char(c: char) -> bool {
+    // Common emoji ranges
+    matches!(c,
+        '\u{1F300}'..='\u{1F9FF}' | // Miscellaneous Symbols and Pictographs, Emoticons, etc.
+        '\u{2600}'..='\u{26FF}' |   // Miscellaneous Symbols
+        '\u{2700}'..='\u{27BF}' |   // Dingbats
+        '\u{FE00}'..='\u{FE0F}' |   // Variation Selectors
+        '\u{1F000}'..='\u{1F02F}' | // Mahjong Tiles
+        '\u{1F0A0}'..='\u{1F0FF}' | // Playing Cards
+        '\u{200D}' |               // Zero Width Joiner
+        '\u{20E3}' |               // Combining Enclosing Keycap
+        '\u{1F1E0}'..='\u{1F1FF}'   // Regional Indicator Symbols
+    )
+}
+
 /// Post-process the output to clean up remaining issues.
 fn post_process(text: &str) -> String {
     let text = strip_ascii_art(text);
     let text = clean_broken_urls_outside_code(&text);
     let text = strip_admonition_markers(&text);
     let text = strip_orphan_parens(&text);
+    let text = strip_decorative_emojis(&text);
     let text = collapse_multiple_newlines(&text);
     let text = shorten_verbose_phrases(&text);
     

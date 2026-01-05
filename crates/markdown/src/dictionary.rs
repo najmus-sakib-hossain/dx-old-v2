@@ -7,7 +7,7 @@ use crate::tokenizer::Tokenizer;
 use std::collections::HashMap;
 
 /// Minimum phrase length to consider for dictionary hoisting.
-const MIN_PHRASE_LENGTH: usize = 6;
+const MIN_PHRASE_LENGTH: usize = 4;
 
 /// Minimum occurrences to consider for dictionary hoisting.
 const MIN_OCCURRENCES: usize = 2;

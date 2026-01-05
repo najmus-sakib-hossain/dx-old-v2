@@ -10,7 +10,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::collections::HashMap;
 
 /// Minimum word length to consider for frequency analysis.
-const MIN_WORD_LENGTH: usize = 5;
+const MIN_WORD_LENGTH: usize = 4;
 
 /// Minimum occurrences to consider for dictionary hoisting.
 const MIN_OCCURRENCES: usize = 2;
@@ -163,6 +163,10 @@ pub fn analyze(input: &str, tokenizer_type: TokenizerType) -> Result<AnalysisRes
                 let code_str = code.to_string();
                 if in_link { current_link_text.push_str(&code_str); }
                 if in_table { current_cell.push_str(&code_str); }
+                // Also analyze inline code for frequency (e.g., repeated format names like `json-compact`)
+                if !in_code_block && code_str.len() >= MIN_WORD_LENGTH {
+                    *result.frequencies.entry(code_str.clone()).or_insert(0) += 1;
+                }
             }
             Event::SoftBreak | Event::HardBreak => { line_number += 1; }
             _ => {}

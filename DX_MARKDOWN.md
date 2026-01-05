@@ -1,8 +1,12 @@
-$A="Correct/Total"
-$B="Example: \"How many"
-$C="Example: \"How"
-$D="Example: \"What is"
-$E="TOON with LLMs"
+$A="json-pretty"
+$B="json-compact"
+$C="Correct/Total"
+$D="100.0"
+$E="Example: \"How many"
+$F="claude-haiku-4-5-20251001"
+$G="Example: \"How"
+$H="Example: \"What is"
+$I="TOON with LLMs"
 # Token-Oriented Object Notation (TOON)
 Token-Oriented Object Notation is a compact, human-readable encoding of the JSON data model that minimizes tokens and makes structure easy for models to follow. It's intended for LLM input as a drop-in, lossless representation of your existing JSON.
 TOON combines YAML's indentation-based structure for nested objects with a CSV-style tabular layout for uniform arrays. TOON's sweet spot is uniform arrays of objects (multiple fields per row, same structure across items), achieving CSV-like compactness while adding explicit structure that helps LLMs parse and validate data reliably. For deeply nested or non-uniform data, JSON may be more efficient.
@@ -19,10 +23,10 @@ The TOON format is stable, but also an idea in progress. Nothing's set in stone 
 -Editor Support
 -CLI
 -Format Overview
--Using $E
+-Using $I
 -Documentation
 -Other Implementations
--📋 Full Specification
+-Full Specification
 ## Why TOON?
 AI is becoming cheaper and more accessible, but larger context windows allow for larger data inputs as well. LLM tokens still cost money – and standard JSON is verbose and token-expensive:
 ```json
@@ -70,12 +74,12 @@ hikes[3]{id,name,distanceKm,elevationGain,companion,wasSunny}:
 3,Wildflower Loop,5.1,180,sam,true
 ```
 ## Key Features
--📊 Token-Efficient & Accurate: TOON reaches 74% accuracy (vs JSON's 70%) while using ~40% fewer tokens in mixed-structure benchmarks across 4 models.
--🔁 JSON Data Model: Encodes the same objects, arrays, and primitives as JSON with deterministic, lossless round-trips.
--🛤️ LLM-Friendly Guardrails: Explicit [N] lengths and {fields} headers give models a clear schema to follow, improving parsing reliability.
--📐 Minimal Syntax: Uses indentation instead of braces and minimizes quoting, giving YAML-like readability with CSV-style compactness.
--🧺 Tabular Arrays: Uniform arrays of objects collapse into tables that declare fields once and stream row values line by line.
--🌐 Multi-Language Ecosystem: Spec-driven implementations in TypeScript, Python, Go, Rust,.NET, and other languages.
+-Token-Efficient & Accurate: TOON reaches 74% accuracy (vs JSON's 70%) while using ~40% fewer tokens in mixed-structure benchmarks across 4 models.
+-JSON Data Model: Encodes the same objects, arrays, and primitives as JSON with deterministic, lossless round-trips.
+-LLM-Friendly Guardrails: Explicit [N] lengths and {fields} headers give models a clear schema to follow, improving parsing reliability.
+-Minimal Syntax: Uses indentation instead of braces and minimizes quoting, giving YAML-like readability with CSV-style compactness.
+-Tabular Arrays: Uniform arrays of objects collapse into tables that declare fields once and stream row values line by line.
+-Multi-Language Ecosystem: Spec-driven implementations in TypeScript, Python, Go, Rust,.NET, and other languages.
 ## Media Type & File Extension
 By convention, TOON files use the `.toon` extension and the provisional media type `text/toon` for HTTP and content-type–aware contexts. TOON documents are always UTF-8 encoded; the `charset=utf-8` parameter may be specified but defaults to UTF-8 when omitted. See SPEC.md §18.2 for normative details.
 ## When Not to Use TOON
@@ -126,7 +130,7 @@ Note on CSV: Excluded from ranking as it only supports 109 of 209 questions (fla
 #### Per-Model Accuracy
 Accuracy across 4 LLMs on 209 data retrieval questions:
 ```
-claude-haiku-4-5-20251001
+$F
 → TOON           ████████████░░░░░░░░    59.8% (125/209)
 JSON           ███████████░░░░░░░░░    57.4% (120/209)
 YAML           ███████████░░░░░░░░░    56.0% (117/209)
@@ -158,127 +162,127 @@ CSV            ██████████░░░░░░░░░░    5
 TOON achieves 73.9% accuracy (vs JSON's 69.7%) while using 39.6% fewer tokens on these datasets.
 #### Performance by Question Type
 t:5(Question Type,TOON,JSON compact,JSON,CSV,YAML,XML)[
-Field Retrieval,99.6%,99.3%,99.3%,100.0%,98.2%,98.9%
+Field Retrieval,99.6%,99.3%,99.3%,$D%,98.2%,98.9%
 Aggregation,54.4%,47.2%,48.8%,44.0%,47.6%,41.3%
 Filtering,56.3%,57.3%,50.5%,49.1%,51.0%,47.9%
 Structure Awareness,88.0%,83.0%,83.0%,85.9%,80.0%,80.0%
 Structural Validation,70.0%,45.0%,50.0%,80.0%,60.0%,80.0%]
 #### Performance by Dataset
 ##### Uniform employee records
-t:6(Format,Accuracy,Tokens,$A)[
+t:6(Format,Accuracy,Tokens,$C)[
 `csv`,72.0%,2\,352,118/164
 `toon`,73.8%,2\,518,121/164
-`json-compact`,69.5%,3\,953,114/164
+`$B`,69.5%,3\,953,114/164
 `yaml`,68.3%,4\,982,112/164
-`json-pretty`,68.3%,6\,360,112/164
+`$A`,68.3%,6\,360,112/164
 `xml`,69.5%,7\,324,114/164]
 ##### E-commerce orders with nested structures
-t:5(Format,Accuracy,Tokens,$A)[
+t:5(Format,Accuracy,Tokens,$C)[
 `toon`,81.1%,7\,232,133/164
-`json-compact`,76.8%,6\,794,126/164
+`$B`,76.8%,6\,794,126/164
 `yaml`,75.6%,8\,347,124/164
-`json-pretty`,76.2%,10\,713,125/164
+`$A`,76.2%,10\,713,125/164
 `xml`,74.4%,12\,023,122/164]
 ##### Time-series analytics data
-t:6(Format,Accuracy,Tokens,$A)[
+t:6(Format,Accuracy,Tokens,$C)[
 `csv`,73.3%,1\,406,88/120
 `toon`,72.5%,1\,548,87/120
-`json-compact`,71.7%,2\,349,86/120
+`$B`,71.7%,2\,349,86/120
 `yaml`,71.7%,2\,949,86/120
-`json-pretty`,68.3%,3\,676,82/120
+`$A`,68.3%,3\,676,82/120
 `xml`,68.3%,4\,384,82/120]
 ##### Top 100 GitHub repositories
-t:6(Format,Accuracy,Tokens,$A)[
+t:6(Format,Accuracy,Tokens,$C)[
 `toon`,62.9%,8\,779,83/132
 `csv`,61.4%,8\,527,81/132
 `yaml`,59.8%,13\,141,79/132
-`json-compact`,55.3%,11\,464,73/132
-`json-pretty`,56.1%,15\,157,74/132
+`$B`,55.3%,11\,464,73/132
+`$A`,56.1%,15\,157,74/132
 `xml`,48.5%,17\,105,64/132]
 ##### Semi-uniform event logs
-t:5(Format,Accuracy,Tokens,$A)[
-`json-compact`,63.3%,4\,819,76/120
+t:5(Format,Accuracy,Tokens,$C)[
+`$B`,63.3%,4\,819,76/120
 `toon`,57.5%,5\,799,69/120
-`json-pretty`,59.2%,6\,797,71/120
+`$A`,59.2%,6\,797,71/120
 `yaml`,48.3%,5\,827,58/120
 `xml`,46.7%,7\,709,56/120]
 ##### Deeply nested configuration
-t:5(Format,Accuracy,Tokens,$A)[
-`json-compact`,92.2%,574,107/116
+t:5(Format,Accuracy,Tokens,$C)[
+`$B`,92.2%,574,107/116
 `toon`,95.7%,666,111/116
 `yaml`,91.4%,686,106/116
-`json-pretty`,94.0%,932,109/116
+`$A`,94.0%,932,109/116
 `xml`,92.2%,1\,018,107/116]
 ##### Valid complete dataset (control)
-t:6(Format,Accuracy,Tokens,$A)[
-`toon`,100.0%,544,4/4
-`json-compact`,100.0%,795,4/4
-`yaml`,100.0%,1\,003,4/4
-`json-pretty`,100.0%,1\,282,4/4
+t:6(Format,Accuracy,Tokens,$C)[
+`toon`,$D%,544,4/4
+`$B`,$D%,795,4/4
+`yaml`,$D%,1\,003,4/4
+`$A`,$D%,1\,282,4/4
 `csv`,25.0%,492,1/4
 `xml`,0.0%,1\,467,0/4]
 ##### Array truncated: 3 rows removed from end
-t:6(Format,Accuracy,Tokens,$A)[
-`csv`,100.0%,425,4/4
-`xml`,100.0%,1\,251,4/4
+t:6(Format,Accuracy,Tokens,$C)[
+`csv`,$D%,425,4/4
+`xml`,$D%,1\,251,4/4
 `toon`,0.0%,474,0/4
-`json-compact`,0.0%,681,0/4
-`json-pretty`,0.0%,1\,096,0/4
+`$B`,0.0%,681,0/4
+`$A`,0.0%,1\,096,0/4
 `yaml`,0.0%,859,0/4]
 ##### Extra rows added beyond declared length
-t:6(Format,Accuracy,Tokens,$A)[
-`csv`,100.0%,566,4/4
+t:6(Format,Accuracy,Tokens,$C)[
+`csv`,$D%,566,4/4
 `toon`,75.0%,621,3/4
-`xml`,100.0%,1\,692,4/4
+`xml`,$D%,1\,692,4/4
 `yaml`,75.0%,1\,157,3/4
-`json-compact`,50.0%,917,2/4
-`json-pretty`,50.0%,1\,476,2/4]
+`$B`,50.0%,917,2/4
+`$A`,50.0%,1\,476,2/4]
 ##### Inconsistent field count (missing salary in row 10)
-t:6(Format,Accuracy,Tokens,$A)[
+t:6(Format,Accuracy,Tokens,$C)[
 `csv`,75.0%,489,3/4
-`yaml`,100.0%,996,4/4
-`toon`,100.0%,1\,019,4/4
-`json-compact`,75.0%,790,3/4
-`xml`,100.0%,1\,458,4/4
-`json-pretty`,75.0%,1\,274,3/4]
+`yaml`,$D%,996,4/4
+`toon`,$D%,1\,019,4/4
+`$B`,75.0%,790,3/4
+`xml`,$D%,1\,458,4/4
+`$A`,75.0%,1\,274,3/4]
 ##### Missing required fields (no email in multiple rows)
-t:6(Format,Accuracy,Tokens,$A)[
-`csv`,100.0%,329,4/4
-`xml`,100.0%,1\,411,4/4
+t:6(Format,Accuracy,Tokens,$C)[
+`csv`,$D%,329,4/4
+`xml`,$D%,1\,411,4/4
 `toon`,75.0%,983,3/4
 `yaml`,25.0%,960,1/4
-`json-pretty`,25.0%,1\,230,1/4
-`json-compact`,0.0%,755,0/4]
+`$A`,25.0%,1\,230,1/4
+`$B`,0.0%,755,0/4]
 #### Performance by Model
-##### claude-haiku-4-5-20251001
-t:6(Format,Accuracy,$A)[
+##### $F
+t:6(Format,Accuracy,$C)[
 `toon`,59.8%,125/209
-`json-pretty`,57.4%,120/209
+`$A`,57.4%,120/209
 `yaml`,56.0%,117/209
 `xml`,55.5%,116/209
-`json-compact`,55.0%,115/209
+`$B`,55.0%,115/209
 `csv`,50.5%,55/109]
 ##### gemini-2.5-flash
-t:6(Format,Accuracy,$A)[
+t:6(Format,Accuracy,$C)[
 `toon`,87.6%,183/209
 `csv`,86.2%,94/109
-`json-compact`,82.3%,172/209
+`$B`,82.3%,172/209
 `yaml`,79.4%,166/209
 `xml`,79.4%,166/209
-`json-pretty`,77.0%,161/209]
+`$A`,77.0%,161/209]
 ##### gpt-5-nano
-t:6(Format,Accuracy,$A)[
+t:6(Format,Accuracy,$C)[
 `toon`,90.9%,190/209
-`json-compact`,90.9%,190/209
-`json-pretty`,89.0%,186/209
+`$B`,90.9%,190/209
+`$A`,89.0%,186/209
 `csv`,89.0%,97/109
 `yaml`,87.1%,182/209
 `xml`,80.9%,169/209]
 ##### grok-4-fast-non-reasoning
-t:6(Format,Accuracy,$A)[
+t:6(Format,Accuracy,$C)[
 `toon`,57.4%,120/209
-`json-pretty`,55.5%,116/209
-`json-compact`,54.5%,114/209
+`$A`,55.5%,116/209
+`$B`,54.5%,114/209
 `yaml`,53.6%,112/209
 `xml`,52.6%,110/209
 `csv`,52.3%,57/109]
@@ -302,20 +306,20 @@ Structural validation datasets:
 #### Question Types
 209 questions are generated dynamically across five categories:
 -Field retrieval (33%): Direct value lookups or values that can be read straight off a record (including booleans and simple counts such as array lengths)
--$D Alice's salary?" → `75000`
--$B items are in order ORD-0042?" → `3`
--$D the customer name for order ORD-0042?" → `John Doe`
+-$H Alice's salary?" → `75000`
+-$E items are in order ORD-0042?" → `3`
+-$H the customer name for order ORD-0042?" → `John Doe`
 -Aggregation (30%): Dataset-level totals and averages plus single-condition filters (counts, sums, min/max comparisons)
--$B employees work in Engineering?" → `17`
--$D the total revenue across all orders?" → `45123.50`
--$B employees have salary > 80000?" → `23`
+-$E employees work in Engineering?" → `17`
+-$H the total revenue across all orders?" → `45123.50`
+-$E employees have salary > 80000?" → `23`
 -Filtering (23%): Multi-condition queries requiring compound logic (AND constraints across fields)
--$B employees in Sales have salary > 80000?" → `5`
--$B active employees have more than 10 years of experience?" → `8`
+-$E employees in Sales have salary > 80000?" → `5`
+-$E active employees have more than 10 years of experience?" → `8`
 -Structure awareness (12%): Tests format-native structural affordances (TOON's `[N]` count and `{fields}`, CSV's header row)
--$B employees are in the dataset?" → `100`
+-$E employees are in the dataset?" → `100`
 -Example: "List the field names for employees" → `id, name, email, department, salary, yearsExperience, active`
--$D the department of the last employee?" → `Sales`
+-$H the department of the last employee?" → `Sales`
 -Structural validation (2%): Tests ability to detect incomplete, truncated, or corrupted data using structural metadata
 -Example: "Is this data complete and valid?" → `YES` (control dataset) or `NO` (corrupted datasets)
 -Tests TOON's `[N]` length validation and `{fields}` consistency checking
@@ -325,7 +329,7 @@ Structural validation datasets:
 -Query LLM: Each model receives formatted data + question in a prompt and extracts the answer.
 -Validate deterministically: Answers are validated using type-aware comparison (e.g., `50000` = `$50,000`, `Engineering` = `engineering`, `2025-01-01` = `January 1, 2025`) without requiring an LLM judge.
 #### Models & Configuration
--Models tested: `claude-haiku-4-5-20251001`, `gemini-2.5-flash`, `gpt-5-nano`, `grok-4-fast-non-reasoning`
+-Models tested: `$F`, `gemini-2.5-flash`, `gpt-5-nano`, `grok-4-fast-non-reasoning`
 -Token counting: Using `gpt-tokenizer` with `o200k_base` encoding (GPT-5 tokenizer)
 -Temperature: Not set (models use their defaults)
 -Total evaluations: 209 questions × 6 formats × 4 models = 5,016 LLM calls
@@ -427,7 +431,7 @@ Detailed syntax references, implementation guides, and quick lookups for underst
 -Format Overview – Complete syntax documentation
 -Syntax Cheatsheet – Quick reference
 -API Reference – Encode/decode usage (TypeScript)
-## Using $E
+## Using $I
 TOON works best when you show the format instead of describing it. The structure is self-documenting – models parse it naturally once they see the pattern. Wrap data in ` ```toon` code blocks for input, and show the expected header template when asking models to generate TOON. Use tab delimiters for even better token efficiency.
 Follow the detailed LLM integration guide for strategies, examples, and validation techniques.
 ## Documentation
@@ -438,7 +442,7 @@ Comprehensive guides, references, and resources to help you get the most out of 
 -Benchmarks – Accuracy & token efficiency results
 ### Tools & Integration
 -CLI – Command-line tool for JSON↔TOON conversions
--Using $E – Prompting strategies & validation
+-Using $I – Prompting strategies & validation
 -Playgrounds – Interactive tools
 ### References
 -API Reference – TypeScript/JavaScript encode/decode API
