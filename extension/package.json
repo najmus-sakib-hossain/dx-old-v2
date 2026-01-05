@@ -33,6 +33,14 @@
     "onStartupFinished",
     "onFileSystem:dxlens",
     "onLanguage:dx",
+    "onLanguage:dx-serializer",
+    "onLanguage:dx-serializer-llm",
+    "onLanguage:dx-serializer-human",
+    "onLanguage:dx-serializer-machine",
+    "onLanguage:dx-markdown",
+    "onLanguage:dx-markdown-llm",
+    "onLanguage:dx-markdown-human",
+    "onLanguage:dx-markdown-machine",
     "onLanguage:dx-machine",
     "onLanguage:typescript",
     "onLanguage:javascript",
@@ -40,6 +48,7 @@
     "onLanguage:javascriptreact",
     "workspaceContains:**/*.dx",
     "workspaceContains:**/*.dxs",
+    "workspaceContains:**/*.dxr",
     "workspaceContains:**/*.dxm",
     "workspaceContains:**/*.human",
     "workspaceContains:**/*.machine",
@@ -51,7 +60,10 @@
     "onCommand:dx.setColorTheme",
     "onCommand:dxm.convertToHuman",
     "onCommand:dxm.convertToLlm",
-    "onCommand:dxm.toggleTableStyle"
+    "onCommand:dxm.toggleTableStyle",
+    "onCommand:dxs.convertToHuman",
+    "onCommand:dxs.convertToLlm",
+    "onCommand:dxs.showTokens"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -61,17 +73,79 @@
         "aliases": [
           "DX",
           "dx",
-          "DX Serializer"
+          "DX Config"
         ],
         "extensions": [
           ".dx",
-          ".dxs",
           ".human"
         ],
         "filenames": [
           "dx"
         ],
         "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-serializer",
+        "aliases": [
+          "DX Serializer",
+          "DXS"
+        ],
+        "extensions": [
+          ".dxs",
+          ".dxr"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-serializer-llm",
+        "aliases": [
+          "DX Serializer LLM",
+          "DXS LLM"
+        ],
+        "extensions": [
+          ".dxs.llm",
+          ".dxr.llm"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-serializer-human",
+        "aliases": [
+          "DX Serializer Human",
+          "DXS Human"
+        ],
+        "extensions": [
+          ".dxs.human",
+          ".dxr.human"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-serializer-machine",
+        "aliases": [
+          "DX Serializer Machine",
+          "DXS Machine"
+        ],
+        "extensions": [
+          ".dxs.machine",
+          ".dxr.machine"
+        ],
         "icon": {
           "light": "./media/dx-file-extension-light.png",
           "dark": "./media/dx-file-extension-dark.png"
@@ -87,6 +161,50 @@
           ".dxm"
         ],
         "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-markdown-llm",
+        "aliases": [
+          "DX Markdown LLM",
+          "DXM LLM"
+        ],
+        "extensions": [
+          ".dxm.llm"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-markdown-human",
+        "aliases": [
+          "DX Markdown Human",
+          "DXM Human"
+        ],
+        "extensions": [
+          ".dxm.human"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
+        "id": "dx-markdown-machine",
+        "aliases": [
+          "DX Markdown Machine",
+          "DXM Machine"
+        ],
+        "extensions": [
+          ".dxm.machine"
+        ],
         "icon": {
           "light": "./media/dx-file-extension-light.png",
           "dark": "./media/dx-file-extension-dark.png"
@@ -110,6 +228,36 @@
     "grammars": [
       {
         "language": "dx",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-serializer",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-serializer-llm",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-serializer-human",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-markdown",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-markdown-llm",
+        "scopeName": "source.dx",
+        "path": "./syntaxes/dx.tmLanguage.json"
+      },
+      {
+        "language": "dx-markdown-human",
         "scopeName": "source.dx",
         "path": "./syntaxes/dx.tmLanguage.json"
       }
@@ -247,6 +395,26 @@
         "command": "dxm.toggleTableStyle",
         "title": "DXM: Toggle Table Style (Unicode/ASCII)",
         "icon": "$(table)"
+      },
+      {
+        "command": "dxs.convertToHuman",
+        "title": "DXS: Convert to Human Format",
+        "icon": "$(file-text)"
+      },
+      {
+        "command": "dxs.convertToLlm",
+        "title": "DXS: Convert to LLM Format",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "dxs.showTokens",
+        "title": "DXS: Show Token Comparison",
+        "icon": "$(symbol-number)"
+      },
+      {
+        "command": "dxs.benchmark",
+        "title": "DXS: Run Benchmark",
+        "icon": "$(dashboard)"
       },
       {
         "command": "dx.togglePhantomMode",
@@ -434,6 +602,21 @@
         {
           "command": "dx.refreshFromDisk",
           "when": "resourceExtname == .dx || resourceFilename == dx",
+          "group": "navigation"
+        },
+        {
+          "command": "dxs.convertToHuman",
+          "when": "resourceExtname == .dxs || resourceExtname == .dxr",
+          "group": "navigation"
+        },
+        {
+          "command": "dxs.showTokens",
+          "when": "resourceExtname == .dxs || resourceExtname == .dxr",
+          "group": "navigation"
+        },
+        {
+          "command": "dxm.convertToHuman",
+          "when": "resourceExtname == .dxm",
           "group": "navigation"
         }
       ],

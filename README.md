@@ -1374,3 +1374,5 @@ logs:4(timestamp,level,endpoint,statusCode,responseTime,error(message,retryable)
 
 
 Without changes the sources - Is it the practical limit or can we get even further - I just want to get on average more than 30% better so please figure out a way!!!
+
+As DX serializer DX Markdown will also have LLM version, human version and machine version. In DX Markdown, we successfully created the LLM version, and the human version will be the main source of the Markdown that we converted to our LLM version. In the DX extension, like the DX serializer, when we click on.dmd files, it will show the human version, but under the hood it will be in LLM version. And all the features of DX serializer will also be in DX Markdown. I can see that in DX extension currently we can detect just DX config files, but DX serializer has.dsr file extension. Also detect those files in the extension, and also detect the new.dmd files in the DX extension.
