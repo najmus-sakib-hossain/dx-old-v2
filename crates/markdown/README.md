@@ -27,6 +27,51 @@ DXM compiles "Source Markdown" into "Machine Markdown" — stripping visual form
 | Whitespace collapse | 5-10% | Single newlines, compact list markers |
 | **Combined** | **21-40%** | Safe optimizations only |
 
+## Benchmark Results
+
+Benchmarks run on the `essence/` folder with 6 markdown files across 8 tokenizers:
+
+### Tokenizer Summary
+
+| Tokenizer | Files | Tokens Before | Tokens After | Saved | Savings % | Cost Savings |
+|-----------|-------|---------------|--------------|-------|-----------|--------------|
+| cl100k    | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0888      |
+| o200k     | 6     | 20,724        | 11,628       | 9,096 | 43.9%     | $0.0227      |
+| p50k      | 6     | 23,474        | 13,096       | 10,378| 44.2%     | $0.0052      |
+| claude    | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0267      |
+| gemini    | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0007      |
+| llama     | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0018      |
+| mistral   | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0022      |
+| cohere    | 6     | 20,696        | 11,811       | 8,885 | 42.9%     | $0.0044      |
+
+### Category Performance
+
+| Category     | Files | Avg Savings | Target   | Met Target |
+|--------------|-------|-------------|----------|------------|
+| Badge-heavy  | 2     | 29.7%       | 40-60%   | No         |
+| Table-heavy  | 4     | 50.8%       | 30-50%   | Yes        |
+
+### Per-File Results (cl100k tokenizer)
+
+| File                    | Category     | Before | After | Savings |
+|-------------------------|--------------|--------|-------|---------|
+| benchmark-results.md    | Table-heavy  | 2,267  | 875   | 61.4%   |
+| token-efficiency-full.md| Table-heavy  | 2,508  | 948   | 62.2%   |
+| token-efficiency.md     | Table-heavy  | 2,026  | 717   | 64.6%   |
+| TOON.md                 | Badge-heavy  | 11,586 | 7,397 | 36.2%   |
+| MARKDOWN.md             | Badge-heavy  | 1,344  | 1,055 | 21.5%   |
+| README.md               | Table-heavy  | 965    | 819   | 15.1%   |
+
+### Run Benchmarks
+
+```bash
+# Run DX Markdown benchmark
+dx dxm benchmark essence/
+
+# Run with specific tokenizer
+dx dxm benchmark essence/ --tokenizer cl100k
+```
+
 ## Quick Example
 
 **Input (1344 tokens):**
@@ -175,6 +220,79 @@ DX Markdown uses a three-pass compiler:
 1. **PASS 1: ANALYSIS** — Parse Markdown to AST, build frequency map, detect heavy structures, calculate token costs
 2. **PASS 2: OPTIMIZATION** — Plan table conversions, URL stripping, code minification, ASCII art detection
 3. **PASS 3: CODE GENERATION** — Emit optimized output with all transformations applied
+
+## Output Formats
+
+DX Markdown supports three output formats:
+
+### LLM Format (Token-Optimized)
+
+Compact format optimized for AI consumption with minimal tokens:
+
+```
+1|DX Markdown — Context Compiler
+DX Markdown (DXM) is a Context Compiler!
+#t(Optimization|Savings|Description)
+Tables → TSV|40-60%|Remove borders
+```
+
+### Human Format (Readable)
+
+Beautiful, readable format with Unicode box-drawing and proper spacing:
+
+```
+╔══════════════════════════════════════════════════════════════════╗
+║                     DX MARKDOWN DOCUMENT                         ║
+╚══════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────┐
+│  [meta]                             │
+├─────────────────────────────────────┤
+│  version    = 1.0                   │
+│  tokens     = 1055                  │
+└─────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│  [refs] Symbol Table                                            │
+├─────────────────────────────────────────────────────────────────┤
+│  $A  =  Context Compiler                                        │
+│  $B  =  token-optimized                                         │
+└─────────────────────────────────────────────────────────────────┘
+
+# DX Markdown — Context Compiler
+
+┌─── rust ──────────────────────────────────────────────┐
+│ fn main() {                                           │
+│     println!("Hello");                                │
+│ }                                                     │
+└───────────────────────────────────────────────────────┘
+
+┌─ ⚠ WARNING ───────────────────────────────────────────┐
+│  This is a warning message                            │
+└───────────────────────────────────────────────────────┘
+```
+
+### Machine Format (Binary)
+
+Compact binary format for fast loading and caching:
+
+- Magic header: `DXMB`
+- Zero-copy deserialization
+- Memory-mapped file support
+- Used for `.dx/markdown/` cache files
+
+### Format Conversion
+
+```bash
+# Convert markdown to LLM format (default)
+dx dxm convert input.md --format llm
+
+# Convert to human-readable format
+dx dxm convert input.md --format human
+
+# Convert to binary machine format
+dx dxm convert input.md --format machine
+```
 
 ## Performance
 

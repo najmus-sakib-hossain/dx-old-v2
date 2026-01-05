@@ -10,7 +10,7 @@ use crate::filler::strip_filler;
 use crate::minify::minify_code;
 use crate::table::{should_keep_inline, table_to_inline, table_to_tsv};
 use crate::tokenizer::Tokenizer;
-use crate::types::{CompileResult, CompilerConfig, SavingsBreakdown};
+use crate::types::{CompileResult, CompilerConfig, CompilerMode, SavingsBreakdown};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::io::{BufRead, BufReader, Read, Write};
 

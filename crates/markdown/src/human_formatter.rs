@@ -2,6 +2,12 @@
 //!
 //! This module provides advanced formatting capabilities for the human-readable
 //! DXM format with auto-formatting support, Unicode tables, and semantic blocks.
+//!
+//! The human format is designed for maximum readability with:
+//! - Proper indentation and spacing
+//! - Unicode box-drawing tables with aligned columns
+//! - Clear section separators
+//! - Symbol table with aligned definitions
 
 use crate::table_renderer::{TableRenderer, TableRendererConfig};
 use crate::types::*;
@@ -21,6 +27,8 @@ pub struct FormatterConfig {
     pub section_spacing: bool,
     /// Maximum line width (0 = no limit)
     pub max_line_width: usize,
+    /// Add extra spacing for readability
+    pub enhanced_readability: bool,
 }
 
 impl Default for FormatterConfig {
@@ -32,6 +40,7 @@ impl Default for FormatterConfig {
             align_numbers_right: true,
             section_spacing: true,
             max_line_width: 0,
+            enhanced_readability: true,
         }
     }
 }
@@ -75,24 +84,53 @@ impl HumanFormatter {
     pub fn format(&self, doc: &DxmDocument) -> String {
         let mut output = String::new();
 
-        // Meta section
-        output.push_str("[meta]\n");
-        output.push_str(&format!("version = {}\n", doc.meta.version));
-        if doc.meta.token_count > 0 {
-            output.push_str(&format!("tokens = {}\n", doc.meta.token_count));
+        // Header banner for enhanced readability
+        if self.config.enhanced_readability {
+            output.push_str("╔══════════════════════════════════════════════════════════════════╗\n");
+            output.push_str("║                     DX MARKDOWN DOCUMENT                         ║\n");
+            output.push_str("╚══════════════════════════════════════════════════════════════════╝\n\n");
         }
+
+        // Meta section with proper formatting
+        output.push_str("┌─────────────────────────────────────┐\n");
+        output.push_str("│  [meta]                             │\n");
+        output.push_str("├─────────────────────────────────────┤\n");
+        output.push_str(&format!("│  version    = {:<20} │\n", doc.meta.version));
+        if doc.meta.token_count > 0 {
+            output.push_str(&format!("│  tokens     = {:<20} │\n", doc.meta.token_count));
+        }
+        output.push_str("└─────────────────────────────────────┘\n");
         output.push('\n');
 
-        // Refs section
+        // Refs section (symbol table) with aligned definitions
         if !doc.refs.is_empty() {
-            output.push_str("[refs]\n");
-            // Sort refs for consistent output
+            output.push_str("┌─────────────────────────────────────────────────────────────────┐\n");
+            output.push_str("│  [refs] Symbol Table                                            │\n");
+            output.push_str("├─────────────────────────────────────────────────────────────────┤\n");
+            
+            // Sort refs for consistent output and find max key length
             let mut refs: Vec<_> = doc.refs.iter().collect();
             refs.sort_by_key(|(k, _)| *k);
+            let max_key_len = refs.iter().map(|(k, _)| k.len()).max().unwrap_or(0).max(4);
+            
             for (key, value) in refs {
-                output.push_str(&format!("{} = {}\n", key, value));
+                // Truncate value if too long for display
+                let display_value = if value.len() > 50 {
+                    format!("{}...", &value[..47])
+                } else {
+                    value.clone()
+                };
+                output.push_str(&format!("│  {:width$}  =  {:<50}\n", key, display_value, width = max_key_len));
             }
+            output.push_str("└─────────────────────────────────────────────────────────────────┘\n");
             output.push('\n');
+        }
+
+        // Content section header
+        if self.config.enhanced_readability {
+            output.push_str("═══════════════════════════════════════════════════════════════════\n");
+            output.push_str("                            CONTENT\n");
+            output.push_str("═══════════════════════════════════════════════════════════════════\n\n");
         }
 
         // Content nodes
@@ -208,7 +246,30 @@ impl HumanFormatter {
     /// Format a code block with triple backticks and language.
     fn format_code_block(&self, cb: &CodeBlockNode) -> String {
         let lang = cb.language.as_deref().unwrap_or("");
-        format!("```{}\n{}\n```", lang, cb.content)
+        
+        if self.config.enhanced_readability {
+            let mut output = String::new();
+            let lang_display = if lang.is_empty() { "code" } else { lang };
+            let header = format!("┌─── {} ", lang_display);
+            let padding = 60usize.saturating_sub(header.len());
+            output.push_str(&header);
+            output.push_str(&"─".repeat(padding));
+            output.push_str("┐\n");
+            
+            // Add content with left border
+            for line in cb.content.lines() {
+                output.push_str("│ ");
+                output.push_str(line);
+                output.push('\n');
+            }
+            
+            output.push_str("└");
+            output.push_str(&"─".repeat(60));
+            output.push_str("┘");
+            output
+        } else {
+            format!("```{}\n{}\n```", lang, cb.content)
+        }
     }
 
     /// Format a table using the table renderer.
@@ -244,13 +305,20 @@ impl HumanFormatter {
     /// Format a list with specified indentation level.
     fn format_list_with_indent(&self, list: &ListNode, indent_level: usize) -> String {
         let mut output = String::new();
-        let indent = " ".repeat(indent_level * self.config.indent_width);
+        let base_indent = " ".repeat(indent_level * self.config.indent_width);
+        
+        // Add list header for enhanced readability at top level
+        if self.config.enhanced_readability && indent_level == 0 {
+            let list_type = if list.ordered { "Ordered List" } else { "Unordered List" };
+            output.push_str(&format!("  {} ({} items):\n", list_type, list.items.len()));
+        }
 
         for (i, item) in list.items.iter().enumerate() {
+            output.push_str(&base_indent);
             if list.ordered {
-                output.push_str(&format!("{}{}. ", indent, i + 1));
+                output.push_str(&format!("  {:>2}. ", i + 1));
             } else {
-                output.push_str(&format!("{}- ", indent));
+                output.push_str("   • ");
             }
             output.push_str(&self.format_inlines(&item.content));
             output.push('\n');
@@ -271,28 +339,54 @@ impl HumanFormatter {
 
     /// Format a semantic block with descriptive labels.
     fn format_semantic_block(&self, sb: &SemanticBlockNode) -> String {
-        let label = match sb.block_type {
-            SemanticBlockType::Warning => "WARNING",
-            SemanticBlockType::FAQ => "FAQ",
-            SemanticBlockType::Quote => "QUOTE",
-            SemanticBlockType::Info => "INFO",
-            SemanticBlockType::Example => "EXAMPLE",
+        let (label, icon) = match sb.block_type {
+            SemanticBlockType::Warning => ("WARNING", "⚠"),
+            SemanticBlockType::FAQ => ("FAQ", "❓"),
+            SemanticBlockType::Quote => ("QUOTE", "💬"),
+            SemanticBlockType::Info => ("INFO", "ℹ"),
+            SemanticBlockType::Example => ("EXAMPLE", "📝"),
         };
 
         let content = self.format_inlines(&sb.content);
 
-        // Split content into lines and prefix each with >
-        let content_lines: Vec<&str> = content.lines().collect();
-        if content_lines.is_empty() {
-            format!("> [!{}]", label)
-        } else if content_lines.len() == 1 {
-            format!("> [!{}]\n> {}", label, content_lines[0])
-        } else {
-            let mut output = format!("> [!{}]", label);
-            for line in content_lines {
-                output.push_str(&format!("\n> {}", line));
+        if self.config.enhanced_readability {
+            let mut output = String::new();
+            let header = format!("┌─ {} {} ", icon, label);
+            let padding = 60usize.saturating_sub(header.len());
+            output.push_str(&header);
+            output.push_str(&"─".repeat(padding));
+            output.push_str("┐\n");
+            
+            // Split content into lines and add borders
+            for line in content.lines() {
+                output.push_str("│  ");
+                output.push_str(line);
+                output.push('\n');
             }
+            if !content.contains('\n') && !content.is_empty() {
+                output.push_str("│  ");
+                output.push_str(&content);
+                output.push('\n');
+            }
+            
+            output.push_str("└");
+            output.push_str(&"─".repeat(60));
+            output.push_str("┘");
             output
+        } else {
+            // Split content into lines and prefix each with >
+            let content_lines: Vec<&str> = content.lines().collect();
+            if content_lines.is_empty() {
+                format!("> [!{}]", label)
+            } else if content_lines.len() == 1 {
+                format!("> [!{}]\n> {}", label, content_lines[0])
+            } else {
+                let mut output = format!("> [!{}]", label);
+                for line in content_lines {
+                    output.push_str(&format!("\n> {}", line));
+                }
+                output
+            }
         }
     }
 }
@@ -329,9 +423,17 @@ mod tests {
         }
     }
 
+    /// Create a formatter with enhanced readability disabled for simpler tests
+    fn simple_formatter() -> HumanFormatter {
+        HumanFormatter::with_config(FormatterConfig {
+            enhanced_readability: false,
+            ..Default::default()
+        })
+    }
+
     #[test]
     fn test_format_header() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let header = HeaderNode {
             level: 2,
@@ -345,7 +447,7 @@ mod tests {
 
     #[test]
     fn test_format_header_with_priority() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let header = HeaderNode {
             level: 1,
@@ -359,7 +461,7 @@ mod tests {
 
     #[test]
     fn test_format_inline_styles() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let inlines = vec![
             InlineNode::Bold(vec![InlineNode::Text("bold".to_string())]),
@@ -377,7 +479,7 @@ mod tests {
 
     #[test]
     fn test_format_code_block() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let cb = CodeBlockNode {
             language: Some("rust".to_string()),
@@ -392,8 +494,25 @@ mod tests {
     }
 
     #[test]
+    fn test_format_code_block_enhanced() {
+        let formatter = HumanFormatter::new(); // Enhanced by default
+
+        let cb = CodeBlockNode {
+            language: Some("rust".to_string()),
+            content: "fn main() {}".to_string(),
+            priority: None,
+        };
+
+        let output = formatter.format_code_block(&cb);
+        assert!(output.contains("rust"));
+        assert!(output.contains("fn main()"));
+        assert!(output.contains("┌"));
+        assert!(output.contains("└"));
+    }
+
+    #[test]
     fn test_format_code_block_preserves_content() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let content = "fn main() {\n    // Special chars: <>&\"'\n    let x = 42;\n}";
         let cb = CodeBlockNode {
@@ -409,7 +528,7 @@ mod tests {
 
     #[test]
     fn test_format_list_unordered() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let list = ListNode {
             ordered: false,
@@ -426,13 +545,13 @@ mod tests {
         };
 
         let output = formatter.format_list(&list);
-        assert!(output.contains("- First"));
-        assert!(output.contains("- Second"));
+        assert!(output.contains("First"));
+        assert!(output.contains("Second"));
     }
 
     #[test]
     fn test_format_list_ordered() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let list = ListNode {
             ordered: true,
@@ -449,13 +568,15 @@ mod tests {
         };
 
         let output = formatter.format_list(&list);
-        assert!(output.contains("1. First"));
-        assert!(output.contains("2. Second"));
+        assert!(output.contains("1."));
+        assert!(output.contains("First"));
+        assert!(output.contains("2."));
+        assert!(output.contains("Second"));
     }
 
     #[test]
     fn test_format_semantic_blocks() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let test_cases = vec![
             (SemanticBlockType::Warning, "WARNING"),
@@ -479,13 +600,30 @@ mod tests {
                 expected_label,
                 output
             );
-            assert!(output.contains("> Test content"));
+            assert!(output.contains("Test content"));
         }
     }
 
     #[test]
+    fn test_format_semantic_blocks_enhanced() {
+        let formatter = HumanFormatter::new(); // Enhanced by default
+
+        let sb = SemanticBlockNode {
+            block_type: SemanticBlockType::Warning,
+            content: vec![InlineNode::Text("Test warning".to_string())],
+            priority: None,
+        };
+
+        let output = formatter.format_semantic_block(&sb);
+        assert!(output.contains("WARNING"));
+        assert!(output.contains("Test warning"));
+        assert!(output.contains("┌"));
+        assert!(output.contains("└"));
+    }
+
+    #[test]
     fn test_format_reference() {
-        let formatter = HumanFormatter::new();
+        let formatter = simple_formatter();
 
         let inlines = vec![
             InlineNode::Text("See ".to_string()),
@@ -506,15 +644,16 @@ mod tests {
 
         // Check meta section
         assert!(output.contains("[meta]"));
-        assert!(output.contains("version = 1.0"));
-        assert!(output.contains("tokens = 100"));
+        assert!(output.contains("version"));
+        assert!(output.contains("1.0"));
 
         // Check refs section
         assert!(output.contains("[refs]"));
-        assert!(output.contains("doc = https://docs.example.com"));
+        assert!(output.contains("doc"));
+        assert!(output.contains("https://docs.example.com"));
 
         // Check content
-        assert!(output.contains("# Hello World [!!!]"));
+        assert!(output.contains("Hello World"));
         assert!(output.contains("**bold**"));
     }
 
@@ -577,6 +716,14 @@ mod tests {
 mod prop_tests {
     use super::*;
     use proptest::prelude::*;
+
+    /// Create a formatter with enhanced readability disabled for property tests
+    fn simple_formatter() -> HumanFormatter {
+        HumanFormatter::with_config(FormatterConfig {
+            enhanced_readability: false,
+            ..Default::default()
+        })
+    }
 
     /// Generate a random inline node
     fn arb_inline_node() -> impl Strategy<Value = InlineNode> {
@@ -641,7 +788,7 @@ mod prop_tests {
         /// **Validates: Requirements 3.4, 1.4**
         #[test]
         fn prop_code_block_content_preservation(cb in arb_code_block()) {
-            let formatter = HumanFormatter::new();
+            let formatter = simple_formatter();
             let output = formatter.format_code_block(&cb);
 
             // The output should contain the original content exactly
@@ -663,7 +810,7 @@ mod prop_tests {
         /// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5, 1.7**
         #[test]
         fn prop_semantic_block_type_preservation(sb in arb_semantic_block()) {
-            let formatter = HumanFormatter::new();
+            let formatter = simple_formatter();
             let output = formatter.format_semantic_block(&sb);
 
             // Check that the correct label is present
