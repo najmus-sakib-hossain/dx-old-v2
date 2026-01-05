@@ -910,6 +910,49 @@ fn is_emoji_char(c: char) -> bool {
     )
 }
 
+/// Strip ASCII progress bars from code blocks.
+/// These are visual decorations (█░) that waste tokens - LLMs don't need them.
+fn strip_ascii_progress_bars(text: &str) -> String {
+    use regex::Regex;
+    
+    let mut result = String::with_capacity(text.len());
+    let mut in_code_block = false;
+    
+    // Pattern to match ASCII progress bars: sequences of █ and ░ characters
+    let bar_pattern = Regex::new(r"[█░]{3,}\s*").unwrap();
+    // Also match the arrow prefix commonly used with bars
+    let arrow_pattern = Regex::new(r"→\s*").unwrap();
+    
+    for line in text.lines() {
+        let trimmed = line.trim();
+        
+        // Track code blocks
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            result.push_str(line);
+            result.push('\n');
+            continue;
+        }
+        
+        if in_code_block {
+            // Strip progress bars from code block lines
+            let cleaned = bar_pattern.replace_all(line, "");
+            let cleaned = arrow_pattern.replace_all(&cleaned, "");
+            // Collapse multiple spaces that might result
+            let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !cleaned.trim().is_empty() {
+                result.push_str(&cleaned);
+                result.push('\n');
+            }
+        } else {
+            result.push_str(line);
+            result.push('\n');
+        }
+    }
+    
+    result
+}
+
 /// Post-process the output to clean up remaining issues.
 fn post_process(text: &str) -> String {
     let text = strip_ascii_art(text);
@@ -917,6 +960,7 @@ fn post_process(text: &str) -> String {
     let text = strip_admonition_markers(&text);
     let text = strip_orphan_parens(&text);
     let text = strip_decorative_emojis(&text);
+    let text = strip_ascii_progress_bars(&text);
     let text = collapse_multiple_newlines(&text);
     let text = shorten_verbose_phrases(&text);
     
