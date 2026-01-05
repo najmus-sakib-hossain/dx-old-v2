@@ -33,8 +33,8 @@ export const DXS_LENS_SCHEME = 'dxslens';
  * Requirements: 4.1-4.7
  */
 export function isExactlyDxFile(uri: vscode.Uri): boolean {
-    // Must be a file scheme (not git, untitled, etc.)
-    if (uri.scheme !== 'file' && uri.scheme !== DX_LENS_SCHEME) {
+    // Must be a file scheme, dxlens scheme, or dxslens scheme
+    if (uri.scheme !== 'file' && uri.scheme !== DX_LENS_SCHEME && uri.scheme !== DXS_LENS_SCHEME) {
         return false;
     }
 
@@ -88,7 +88,7 @@ export function isExactlyDxFile(uri: vscode.Uri): boolean {
 
 /**
  * Check if a URI points to a DXS file (LLM format source file)
- * - Files ending with exactly .dxs
+ * - Files ending with exactly .dxs, .dxr, or .dsr
  * 
  * @param uri - The URI to check
  * @returns true if the URI points to a DXS file
@@ -105,7 +105,7 @@ export function isDxsFile(uri: vscode.Uri): boolean {
     }
 
     const filename = path.split(/[/\\]/).pop() || '';
-    return filename.endsWith('.dxs');
+    return filename.endsWith('.dxs') || filename.endsWith('.dxr') || filename.endsWith('.dsr');
 }
 
 /**
