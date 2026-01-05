@@ -139,7 +139,7 @@ fn main() -> Result<()> {
                 CleanupAction::Remove(path) => {
                     fs::remove_file(path)
                         .with_context(|| format!("Failed to remove {}", path.display()))?;
-                    println!("  {} {}", "✓".green(), path.display());
+                    println!("  {} {}", "[OK]".green(), path.display());
                 }
                 CleanupAction::Relocate(src, dest) => {
                     if let Some(parent) = dest.parent() {
@@ -147,7 +147,7 @@ fn main() -> Result<()> {
                     }
                     fs::rename(src, dest)
                         .with_context(|| format!("Failed to move {} to {}", src.display(), dest.display()))?;
-                    println!("  {} {} → {}", "✓".green(), src.display(), dest.display());
+                    println!("  {} {} -> {}", "[OK]".green(), src.display(), dest.display());
                 }
             }
         }

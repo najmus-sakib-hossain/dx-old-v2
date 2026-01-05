@@ -33,7 +33,7 @@ fn main() {
 
     let doc_roundtrip = llm_to_document(&llm2).expect("LLM parse failed");
     let success = compare_documents(&doc, &doc_roundtrip);
-    println!("Round-trip result: {}\n", if success { "✓ PASS" } else { "✗ FAIL" });
+    println!("Round-trip result: {}\n", if success { "[OK] PASS" } else { "[ERR] FAIL" });
 
     // Test 2: Human → LLM → Human round-trip
     println!("┌─────────────────────────────────────────────────────────────────────────────┐");
@@ -51,7 +51,7 @@ fn main() {
 
     let doc_roundtrip = human_to_document(&human2).expect("Human parse failed");
     let success = compare_documents(&doc, &doc_roundtrip);
-    println!("Round-trip result: {}\n", if success { "✓ PASS" } else { "✗ FAIL" });
+    println!("Round-trip result: {}\n", if success { "[OK] PASS" } else { "[ERR] FAIL" });
 
     // Test 3: LLM → Machine → LLM round-trip
     println!("┌─────────────────────────────────────────────────────────────────────────────┐");
@@ -69,7 +69,7 @@ fn main() {
 
     let doc_roundtrip = llm_to_document(&llm2).expect("LLM parse failed");
     let success = compare_documents(&doc, &doc_roundtrip);
-    println!("Round-trip result: {}\n", if success { "✓ PASS" } else { "✗ FAIL" });
+    println!("Round-trip result: {}\n", if success { "[OK] PASS" } else { "[ERR] FAIL" });
 
     // Test 4: Machine → Human round-trip
     println!("┌─────────────────────────────────────────────────────────────────────────────┐");
@@ -84,7 +84,7 @@ fn main() {
 
     let doc_roundtrip = human_to_document(&human).expect("Human parse failed");
     let success = compare_documents(&doc, &doc_roundtrip);
-    println!("Round-trip result: {}\n", if success { "✓ PASS" } else { "✗ FAIL" });
+    println!("Round-trip result: {}\n", if success { "[OK] PASS" } else { "[ERR] FAIL" });
 
     // Test 5: Special values preservation
     println!("┌─────────────────────────────────────────────────────────────────────────────┐");
@@ -175,9 +175,9 @@ fn test_special_values() {
     let null_ok = doc2.context.get("null_val").map(|v| v.is_null()) == Some(true);
 
     println!("Round-trip preservation:");
-    println!("  Boolean true: {}", if bool_true_ok { "✓" } else { "✗" });
-    println!("  Boolean false: {}", if bool_false_ok { "✓" } else { "✗" });
-    println!("  Null value: {}", if null_ok { "✓" } else { "✗" });
+    println!("  Boolean true: {}", if bool_true_ok { "[OK]" } else { "[ERR]" });
+    println!("  Boolean false: {}", if bool_false_ok { "[OK]" } else { "[ERR]" });
+    println!("  Null value: {}", if null_ok { "[OK]" } else { "[ERR]" });
     println!();
 }
 

@@ -19,7 +19,7 @@ DXM compiles "Source Markdown" into "Machine Markdown" — stripping visual form
 
 | Optimization | Typical Savings | Description |
 |--------------|-----------------|-------------|
-| Tables → DX Serializer | 40-60% | Comma-separated with `:N` length prefix |
+| Tables → DX Serializer | 40-60% | Space-separated with `:N` length prefix |
 | URL stripping | 30-50% | Remove `https://` prefix from URLs |
 | Badge removal | 100% | Remove CI/status badges entirely |
 | ASCII art → DX format | 20-40% | Convert box diagrams to structured format |
@@ -47,9 +47,9 @@ Check the [documentation](https://docs.example.com/guides/installation/v2) for d
 ```
 # MyLib
 Check the documentation (docs.example.com/guides/installation/v2) for details.
-t:2(Name,Role,Salary)[
-Alice,Engineer,150000
-Bob,Designer,120000]
+t:2(Name Role Salary)[
+Alice Engineer 150000
+Bob Designer 120000]
 ```
 
 **Savings: 27.3%**
@@ -107,7 +107,7 @@ console.log(`Saved ${result.savings_percent}% tokens`);
 
 ### Table Conversion (DX Serializer LLM Format)
 
-Tables are converted to DX Serializer format with comma separators and `:N` length prefix:
+Tables are converted to DX Serializer format with SPACE separators and `:N` length prefix:
 
 **Input:**
 ```markdown
@@ -119,9 +119,9 @@ Tables are converted to DX Serializer format with comma separators and `:N` leng
 
 **Output:**
 ```
-t:2(Name,Role,Salary)[
-Alice,Engineer,150000
-Bob,Designer,120000]
+t:2(Name Role Salary)[
+Alice Engineer 150000
+Bob Designer 120000]
 ```
 
 ### URL Stripping
@@ -146,7 +146,7 @@ ASCII box diagrams are automatically converted to DX Serializer format:
 
 **Output:**
 ```
-t:1(Header1,Header2)[Value1,Value2]
+t:1(Header1 Header2)[Value1 Value2]
 ```
 
 ### Code Minification

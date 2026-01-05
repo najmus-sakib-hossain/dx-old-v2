@@ -275,7 +275,7 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Converting {}...", style("⚙").cyan(), style(input.display()).cyan());
+    println!("{} Converting {}...", style("[*]").cyan(), style(input.display()).cyan());
 
     // Detect input format and parse
     let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
@@ -298,7 +298,7 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
                     .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
                 println!(
                     "{} Written {} bytes to {}",
-                    style("✓").green(),
+                    style("[OK]").green(),
                     bytes.len(),
                     style(out_path.display()).cyan()
                 );
@@ -320,7 +320,7 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
     if let Some(out_path) = output {
         fs::write(out_path, &result)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
-        println!("{} Written to {}", style("✓").green(), style(out_path.display()).cyan());
+        println!("{} Written to {}", style("[OK]").green(), style(out_path.display()).cyan());
     } else {
         println!();
         println!("{}", result);
@@ -334,7 +334,7 @@ async fn render_file(input: &PathBuf, output: Option<&PathBuf>) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Rendering {}...", style("⚙").cyan(), style(input.display()).cyan());
+    println!("{} Rendering {}...", style("[*]").cyan(), style(input.display()).cyan());
 
     let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
@@ -344,7 +344,7 @@ async fn render_file(input: &PathBuf, output: Option<&PathBuf>) -> Result<()> {
     if let Some(out_path) = output {
         fs::write(out_path, &html)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
-        println!("{} Rendered to {}", style("✓").green(), style(out_path.display()).cyan());
+        println!("{} Rendered to {}", style("[OK]").green(), style(out_path.display()).cyan());
     } else {
         println!();
         println!("{}", html);
@@ -358,7 +358,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Validating {}...", style("⚙").cyan(), style(input.display()).cyan());
+    println!("{} Validating {}...", style("[*]").cyan(), style(input.display()).cyan());
 
     // Detect format
     let format = detect_format(&content);
@@ -369,7 +369,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
     // Try to parse
     match auto_parse(&content) {
         Ok(doc) => {
-            println!("{} Valid DXM document", style("✓").green());
+            println!("{} Valid DXM document", style("[OK]").green());
 
             if verbose {
                 println!();
@@ -382,7 +382,7 @@ async fn validate_file(input: &PathBuf, verbose: bool) -> Result<()> {
             Ok(())
         }
         Err(err) => {
-            println!("{} Validation failed", style("✗").red());
+            println!("{} Validation failed", style("[ERR]").red());
             println!();
             println!("  Error: {}", err);
 
@@ -396,7 +396,7 @@ async fn show_tokens(input: &PathBuf, detailed: bool) -> Result<()> {
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Analyzing tokens in {}...", style("⚙").cyan(), style(input.display()).cyan());
+    println!("{} Analyzing tokens in {}...", style("[*]").cyan(), style(input.display()).cyan());
 
     let doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
@@ -404,13 +404,13 @@ async fn show_tokens(input: &PathBuf, detailed: bool) -> Result<()> {
     let efficiency = compare_efficiency(&doc);
 
     println!();
-    println!("  {} Token Comparison", style("📊").cyan());
+    println!("  {} Token Comparison", style("[#]").cyan());
     println!();
     println!("  {:<20} {:>10}", style("Format").bold(), style("Tokens").bold());
-    println!("  {}", "─".repeat(32));
+    println!("  {}", "-".repeat(32));
     println!("  {:<20} {:>10}", "DXM (LLM format)", efficiency.dxm_tokens);
     println!("  {:<20} {:>10}", "Markdown equivalent", efficiency.markdown_tokens);
-    println!("  {}", "─".repeat(32));
+    println!("  {}", "-".repeat(32));
 
     let savings = efficiency.reduction_percent;
     let savings_style = if savings > 0.0 {
@@ -445,7 +445,7 @@ async fn optimize_file(
     let content = fs::read(input)
         .with_context(|| format!("Failed to read input file: {}", input.display()))?;
 
-    println!("{} Optimizing {}...", style("⚙").cyan(), style(input.display()).cyan());
+    println!("{} Optimizing {}...", style("[*]").cyan(), style(input.display()).cyan());
 
     let mut doc = auto_parse(&content).with_context(|| "Failed to parse input file")?;
 
@@ -473,7 +473,7 @@ async fn optimize_file(
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
         println!(
             "{} Optimized to {} ({} references added)",
-            style("✓").green(),
+            style("[OK]").green(),
             style(out_path.display()).cyan(),
             refs_added
         );
@@ -481,7 +481,7 @@ async fn optimize_file(
         println!();
         println!("{}", result);
         println!();
-        println!("{} {} references added", style("ℹ").blue(), refs_added);
+        println!("{} {} references added", style("[i]").blue(), refs_added);
     }
 
     Ok(())
@@ -739,7 +739,7 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
 
     println!(
         "{} Initializing DXM support{}...",
-        style("⚙").cyan(),
+        style("[*]").cyan(),
         if global { " (global)" } else { "" }
     );
 
@@ -748,20 +748,20 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
     match initializer.init() {
         Ok(result) => {
             println!();
-            println!("{} DXM initialized successfully!", style("✓").green());
+            println!("{} DXM initialized successfully!", style("[OK]").green());
             println!();
 
             if result.filters_configured {
-                println!("  {} Git filters configured", style("✓").green());
+                println!("  {} Git filters configured", style("[OK]").green());
             }
             if result.gitattributes_updated {
-                println!("  {} .gitattributes updated", style("✓").green());
+                println!("  {} .gitattributes updated", style("[OK]").green());
             }
             if result.dx_config_created {
-                println!("  {} .dx/config created", style("✓").green());
+                println!("  {} .dx/config created", style("[OK]").green());
             }
             if result.hooks_installed {
-                println!("  {} Pre-commit hook installed", style("✓").green());
+                println!("  {} Pre-commit hook installed", style("[OK]").green());
             }
 
             println!();
@@ -773,7 +773,7 @@ async fn run_init(global: bool, hooks: bool) -> Result<()> {
             Ok(())
         }
         Err(e) => {
-            println!("{} Initialization failed: {}", style("✗").red(), e);
+            println!("{} Initialization failed: {}", style("[ERR]").red(), e);
             Err(anyhow::anyhow!("Initialization failed: {}", e))
         }
     }
@@ -789,25 +789,25 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 
     if files.is_empty() {
         // Sync all .dxm files
-        println!("{} Syncing all .dxm files...", style("⚙").cyan());
+        println!("{} Syncing all .dxm files...", style("[*]").cyan());
 
         match manager.sync_all() {
             Ok(synced) => {
                 println!();
-                println!("{} Synced {} files", style("✓").green(), synced.len());
+                println!("{} Synced {} files", style("[OK]").green(), synced.len());
                 for path in &synced {
                     println!("  {}", style(path.display()).dim());
                 }
                 Ok(())
             }
             Err(e) => {
-                println!("{} Sync failed: {}", style("✗").red(), e);
+                println!("{} Sync failed: {}", style("[ERR]").red(), e);
                 Err(anyhow::anyhow!("Sync failed: {}", e))
             }
         }
     } else {
         // Sync specific files
-        println!("{} Syncing {} files...", style("⚙").cyan(), files.len());
+        println!("{} Syncing {} files...", style("[*]").cyan(), files.len());
 
         let mut synced = Vec::new();
         let mut errors = Vec::new();
@@ -821,7 +821,7 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 
         println!();
         if !synced.is_empty() {
-            println!("{} Synced {} files", style("✓").green(), synced.len());
+            println!("{} Synced {} files", style("[OK]").green(), synced.len());
             for path in &synced {
                 println!("  {}", style(path.display()).dim());
             }
@@ -829,7 +829,7 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 
         if !errors.is_empty() {
             println!();
-            println!("{} {} files failed:", style("✗").red(), errors.len());
+            println!("{} {} files failed:", style("[ERR]").red(), errors.len());
             for (path, err) in &errors {
                 println!("  {}: {}", path.display(), err);
             }
@@ -844,7 +844,7 @@ async fn run_sync(files: &[PathBuf]) -> Result<()> {
 async fn run_status() -> Result<()> {
     use std::process::Command;
 
-    println!("{} DXM Configuration Status", style("📋").cyan());
+    println!("{} DXM Configuration Status", style("[#]").cyan());
     println!();
 
     // Check git filter configuration
@@ -873,27 +873,27 @@ async fn run_status() -> Result<()> {
     if let Ok(output) = clean_filter {
         if output.status.success() {
             let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            println!("    {} filter.dxm.clean = {}", style("✓").green(), value);
+            println!("    {} filter.dxm.clean = {}", style("[OK]").green(), value);
         } else {
-            println!("    {} filter.dxm.clean not configured", style("✗").red());
+            println!("    {} filter.dxm.clean not configured", style("[ERR]").red());
         }
     }
 
     if let Ok(output) = smudge_filter {
         if output.status.success() {
             let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            println!("    {} filter.dxm.smudge = {}", style("✓").green(), value);
+            println!("    {} filter.dxm.smudge = {}", style("[OK]").green(), value);
         } else {
-            println!("    {} filter.dxm.smudge not configured", style("✗").red());
+            println!("    {} filter.dxm.smudge not configured", style("[ERR]").red());
         }
     }
 
     if let Ok(output) = diff_textconv {
         if output.status.success() {
             let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            println!("    {} diff.dxm.textconv = {}", style("✓").green(), value);
+            println!("    {} diff.dxm.textconv = {}", style("[OK]").green(), value);
         } else {
-            println!("    {} diff.dxm.textconv not configured", style("✗").red());
+            println!("    {} diff.dxm.textconv not configured", style("[ERR]").red());
         }
     }
 
@@ -901,15 +901,15 @@ async fn run_status() -> Result<()> {
     println!("  Repository Files:");
 
     if has_gitattributes {
-        println!("    {} .gitattributes has DXM rules", style("✓").green());
+        println!("    {} .gitattributes has DXM rules", style("[OK]").green());
     } else {
-        println!("    {} .gitattributes missing DXM rules", style("✗").red());
+        println!("    {} .gitattributes missing DXM rules", style("[ERR]").red());
     }
 
     if has_dx_config {
-        println!("    {} .dx/config exists", style("✓").green());
+        println!("    {} .dx/config exists", style("[OK]").green());
     } else {
-        println!("    {} .dx/config not found", style("✗").red());
+        println!("    {} .dx/config not found", style("[ERR]").red());
     }
 
     println!();
@@ -922,7 +922,7 @@ async fn run_status() -> Result<()> {
 async fn run_doctor() -> Result<()> {
     use std::process::Command;
 
-    println!("{} DXM Doctor - Diagnosing configuration...", style("🔍").cyan());
+    println!("{} DXM Doctor - Diagnosing configuration...", style("[?]").cyan());
     println!();
 
     let mut issues = Vec::new();
@@ -950,7 +950,7 @@ async fn run_doctor() -> Result<()> {
     match git_version {
         Ok(output) if output.status.success() => {
             let version = String::from_utf8_lossy(&output.stdout);
-            println!("  {} Git: {}", style("✓").green(), version.trim());
+            println!("  {} Git: {}", style("[OK]").green(), version.trim());
         }
         _ => {
             issues.push("Git not found or not working");
@@ -964,7 +964,7 @@ async fn run_doctor() -> Result<()> {
     if repo_root.is_none() {
         warnings.push("Not in a git repository");
     } else {
-        println!("  {} In git repository", style("✓").green());
+        println!("  {} In git repository", style("[OK]").green());
     }
 
     // Check filter configuration
@@ -982,26 +982,26 @@ async fn run_doctor() -> Result<()> {
     if let Some(root) = &repo_root {
         let has_dxm_files = walkdir_has_dxm(root);
         if has_dxm_files {
-            println!("  {} Found .dxm files in repository", style("✓").green());
+            println!("  {} Found .dxm files in repository", style("[OK]").green());
         } else {
-            println!("  {} No .dxm files found", style("ℹ").blue());
+            println!("  {} No .dxm files found", style("[i]").blue());
         }
     }
 
     // Report issues
     println!();
     if issues.is_empty() && warnings.is_empty() {
-        println!("{} No issues found!", style("✓").green());
+        println!("{} No issues found!", style("[OK]").green());
     } else {
         if !issues.is_empty() {
-            println!("{} Issues:", style("✗").red());
+            println!("{} Issues:", style("[ERR]").red());
             for issue in &issues {
                 println!("  - {}", issue);
             }
         }
         if !warnings.is_empty() {
             println!();
-            println!("{} Warnings:", style("⚠").yellow());
+            println!("{} Warnings:", style("[!]").yellow());
             for warning in &warnings {
                 println!("  - {}", warning);
             }
@@ -1123,7 +1123,7 @@ async fn run_compile(
     };
 
     if verbose {
-        println!("{} Compiler configuration:", style("⚙").cyan());
+        println!("{} Compiler configuration:", style("[*]").cyan());
         println!("  Mode: {:?}", config.mode);
         println!("  Tokenizer: {:?}", config.tokenizer);
         println!("  Strip URLs: {}", config.strip_urls);
@@ -1166,13 +1166,13 @@ async fn run_compile_single(
     // Read input
     let content = if let Some(path) = input {
         if verbose {
-            println!("{} Reading {}...", style("⚙").cyan(), style(path.display()).cyan());
+            println!("{} Reading {}...", style("[*]").cyan(), style(path.display()).cyan());
         }
         fs::read_to_string(path)
             .with_context(|| format!("Failed to read input file: {}", path.display()))?
     } else {
         if verbose {
-            println!("{} Reading from stdin...", style("⚙").cyan());
+            println!("{} Reading from stdin...", style("[*]").cyan());
         }
         let mut buffer = String::new();
         io::stdin().read_to_string(&mut buffer).context("Failed to read from stdin")?;
@@ -1192,7 +1192,7 @@ async fn run_compile_single(
         fs::write(out_path, &result.output)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
         if verbose {
-            println!("{} Written to {}", style("✓").green(), style(out_path.display()).cyan());
+            println!("{} Written to {}", style("[OK]").green(), style(out_path.display()).cyan());
         }
     } else {
         io::stdout()
@@ -1223,7 +1223,7 @@ async fn run_compile_streaming(
 
     let (tokens_before, tokens_after) = if let Some(in_path) = input {
         if verbose {
-            println!("{} Streaming {}...", style("⚙").cyan(), style(in_path.display()).cyan());
+            println!("{} Streaming {}...", style("[*]").cyan(), style(in_path.display()).cyan());
         }
 
         let file = fs::File::open(in_path)
@@ -1246,7 +1246,7 @@ async fn run_compile_streaming(
         }
     } else {
         if verbose {
-            println!("{} Streaming from stdin...", style("⚙").cyan());
+            println!("{} Streaming from stdin...", style("[*]").cyan());
         }
 
         let stdin = io::stdin();
@@ -1284,7 +1284,7 @@ async fn run_compile_git_directory(
     verbose: bool,
 ) -> Result<()> {
     if verbose {
-        println!("{} Processing directory {}...", style("⚙").cyan(), style(path.display()).cyan());
+        println!("{} Processing directory {}...", style("[*]").cyan(), style(path.display()).cyan());
     }
 
     let result = process_directory(path, config)
@@ -1309,7 +1309,7 @@ async fn run_compile_git_directory(
             if verbose {
                 println!(
                     "  {} {} ({:.1}% saved)",
-                    style("✓").green(),
+                    style("[OK]").green(),
                     relative.display(),
                     file_result.savings_percent()
                 );
@@ -1326,7 +1326,7 @@ async fn run_compile_git_directory(
 
     if stats {
         println!();
-        println!("{} Repository Statistics", style("📊").cyan());
+        println!("{} Repository Statistics", style("[#]").cyan());
         println!("  Files processed: {}", result.files.len());
         println!("  Tokens before:   {}", result.total_tokens_before);
         println!("  Tokens after:    {}", result.total_tokens_after);
@@ -1349,7 +1349,7 @@ async fn run_compile_git_bundle(
     verbose: bool,
 ) -> Result<()> {
     if verbose {
-        println!("{} Bundling directory {}...", style("⚙").cyan(), style(path.display()).cyan());
+        println!("{} Bundling directory {}...", style("[*]").cyan(), style(path.display()).cyan());
     }
 
     let result = bundle_directory(path, config)
@@ -1360,7 +1360,7 @@ async fn run_compile_git_bundle(
         fs::write(out_path, &result.output)
             .with_context(|| format!("Failed to write output: {}", out_path.display()))?;
         if verbose {
-            println!("{} Bundled to {}", style("✓").green(), style(out_path.display()).cyan());
+            println!("{} Bundled to {}", style("[OK]").green(), style(out_path.display()).cyan());
         }
     } else {
         io::stdout()
@@ -1370,7 +1370,7 @@ async fn run_compile_git_bundle(
 
     if stats {
         println!();
-        println!("{} Bundle Statistics", style("📊").cyan());
+        println!("{} Bundle Statistics", style("[#]").cyan());
         println!("  Files bundled:   {}", result.file_count);
         println!("  Tokens before:   {}", result.total_tokens_before);
         println!("  Tokens after:    {}", result.total_tokens_after);
@@ -1394,7 +1394,7 @@ fn print_compile_stats(tokens_before: &usize, tokens_after: &usize, input: Optio
     };
 
     eprintln!();
-    eprintln!("{} Compilation Statistics", style("📊").cyan());
+    eprintln!("{} Compilation Statistics", style("[#]").cyan());
     if let Some(path) = input {
         eprintln!("  File:          {}", path.display());
     }
@@ -1419,7 +1419,7 @@ async fn run_benchmark(
     output_file: Option<&PathBuf>,
     openai_only: bool,
 ) -> Result<()> {
-    println!("{} Running multi-tokenizer benchmark...", style("📊").cyan());
+    println!("{} Running multi-tokenizer benchmark...", style("[#]").cyan());
 
     // Determine which tokenizers to use
     let tokenizers = if openai_only {
@@ -1469,14 +1469,14 @@ async fn run_benchmark(
     if let Some(out_path) = output_file {
         fs::write(out_path, &report)
             .with_context(|| format!("Failed to write report: {}", out_path.display()))?;
-        println!("{} Report written to {}", style("✓").green(), style(out_path.display()).cyan());
+        println!("{} Report written to {}", style("[OK]").green(), style(out_path.display()).cyan());
     } else {
         println!("{}", report);
     }
 
     // Print summary
     println!();
-    println!("{} Benchmark Summary", style("📊").cyan());
+    println!("{} Benchmark Summary", style("[#]").cyan());
     println!("  Files benchmarked: {}", result.file_results.len());
     
     if let Some(summary) = result.tokenizer_summaries.get(&BenchmarkTokenizer::OpenAiCl100k) {

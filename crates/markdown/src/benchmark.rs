@@ -585,20 +585,23 @@ impl BenchmarkReporter {
     pub fn to_ascii_chart(result: &BenchmarkSuiteResult) -> String {
         let mut chart = String::new();
         
-        chart.push_str("\n📊 DX Markdown Context Compiler Benchmark\n\n");
+        chart.push_str("\n  DX Markdown Context Compiler Benchmark\n");
+        chart.push_str("  ======================================\n\n");
         
         let max_savings = result.tokenizer_summaries.values()
             .map(|s| s.average_savings_percent)
             .fold(0.0_f64, |a, b| a.max(b));
         
-        let bar_width = 20;
+        let bar_width = 18;
         
         // Group by file
         for file_result in &result.file_results {
             let size_kb = file_result.original_size as f64 / 1024.0;
-            chart.push_str("─────────────────────────────────────────────────────────────────\n");
-            chart.push_str(&format!("  {} ({:.1} KB)\n", file_result.file_name, size_kb));
-            chart.push_str("─────────────────────────────────────────────────────────────────\n");
+            chart.push_str("  +---------------------------------------------------------------------+\n");
+            chart.push_str(&format!("  | {:67} |\n", format!("{} ({:.1} KB)", file_result.file_name, size_kb)));
+            chart.push_str("  +---------------------------------------------------------------------+\n");
+            chart.push_str(&format!("  | {:<22} | {:^20} | {:>7} | {:>13} |\n", "Tokenizer", "Progress", "Saved", "Tokens"));
+            chart.push_str("  +------------------------+----------------------+---------+---------------+\n");
             
             for tok_result in &file_result.tokenizer_results {
                 let bar_len = if max_savings > 0.0 {
@@ -607,10 +610,11 @@ impl BenchmarkReporter {
                     0
                 };
                 
-                let bar: String = "█".repeat(bar_len) + &"░".repeat(bar_width - bar_len);
+                let bar_len = bar_len.min(bar_width);  // Clamp to prevent overflow
+                let bar: String = "#".repeat(bar_len) + &"-".repeat(bar_width - bar_len);
                 
                 chart.push_str(&format!(
-                    "  {:<14} {}  {:>5.1}% saved │ {:>5} → {:>5} tokens\n",
+                    "  | {:<22} | [{}] | {:>5.1}%  | {:>5} -> {:>5} |\n",
                     tok_result.tokenizer.name(),
                     bar,
                     tok_result.savings_percent,
@@ -619,7 +623,9 @@ impl BenchmarkReporter {
                 ));
             }
             
-            chart.push_str(&format!("\n  Average: {:.1}%\n\n", file_result.average_savings()));
+            chart.push_str("  +------------------------+----------------------+---------+---------------+\n");
+            chart.push_str(&format!("  | {:<22} | {:^20} | {:>5.1}%  | {:>13} |\n", "Average", "", file_result.average_savings(), ""));
+            chart.push_str("  +------------------------+----------------------+---------+---------------+\n\n");
         }
         
         chart
@@ -972,7 +978,7 @@ mod tests {
         let result = runner.benchmark_suite(&samples).unwrap();
         
         let chart = BenchmarkReporter::to_ascii_chart(&result);
-        assert!(chart.contains("Token Savings by Tokenizer"));
-        assert!(chart.contains("█"));
+        assert!(chart.contains("DX Markdown Context Compiler Benchmark"));
+        assert!(chart.contains("[#"));  // ASCII progress bar
     }
 }

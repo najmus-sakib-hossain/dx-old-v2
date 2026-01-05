@@ -48,19 +48,19 @@ fn main() -> Result<()> {
             .collect();
 
         if !errors.is_empty() || !warnings.is_empty() {
-            println!("{}", format!("📦 {}", crate_info.path.display()).cyan().bold());
+            println!("{}", format!("[*] {}", crate_info.path.display()).cyan().bold());
             
             for issue in &errors {
-                println!("  {} {}", "✗".red(), issue.message);
+                println!("  {} {}", "[ERR]".red(), issue.message);
                 if let Some(fix) = &issue.fix_suggestion {
-                    println!("    {} {}", "→".yellow(), fix);
+                    println!("    {} {}", "->".yellow(), fix);
                 }
             }
             
             for issue in &warnings {
-                println!("  {} {}", "⚠".yellow(), issue.message);
+                println!("  {} {}", "[!]".yellow(), issue.message);
                 if let Some(fix) = &issue.fix_suggestion {
-                    println!("    {} {}", "→".yellow(), fix);
+                    println!("    {} {}", "->".yellow(), fix);
                 }
             }
             println!();

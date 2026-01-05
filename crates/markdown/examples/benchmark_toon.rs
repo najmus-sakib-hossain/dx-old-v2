@@ -11,7 +11,10 @@ use dx_markdown::{
 use std::fs;
 
 fn main() {
-    println!("\n📊 DX Markdown Context Compiler Benchmark\n");
+    println!();
+    println!("  DX Markdown Context Compiler Benchmark");
+    println!("  ======================================");
+    println!();
 
     // Benchmark both files
     let files = vec![
@@ -41,15 +44,17 @@ fn main() {
         let content = match fs::read_to_string(input_file) {
             Ok(c) => c,
             Err(_) => {
-                println!("⚠ Skipping {} (file not found)\n", input_file);
+                println!("  [!] Skipping {} (file not found)\n", input_file);
                 continue;
             }
         };
 
         let size_kb = content.len() as f64 / 1024.0;
-        println!("─────────────────────────────────────────────────────────────────");
-        println!("  {} ({:.1} KB) → {}", input_file, size_kb, output_file);
-        println!("─────────────────────────────────────────────────────────────────");
+        println!("  +---------------------------------------------------------------------+");
+        println!("  | {:67} |", format!("{} ({:.1} KB) -> {}", input_file, size_kb, output_file));
+        println!("  +---------------------------------------------------------------------+");
+        println!("  | {:<22} | {:^20} | {:>7} | {:>13} |", "Tokenizer", "Progress", "Saved", "Tokens");
+        println!("  +------------------------+----------------------+---------+---------------+");
 
         // Run benchmark with all tokenizers
         let result = runner.benchmark_content(&content, input_file, *category)
@@ -60,15 +65,15 @@ fn main() {
             .map(|r| r.savings_percent)
             .fold(0.0f64, f64::max);
 
-        // Print TOON-style efficiency ranking with ASCII bars
+        // Print efficiency ranking with ASCII bars in table format
         for tok_result in &result.tokenizer_results {
-            let bar_width = 20;
+            let bar_width = 18;
             let filled = ((tok_result.savings_percent / max_savings) * bar_width as f64).round() as usize;
             let empty = bar_width - filled;
             
-            let bar: String = "█".repeat(filled) + &"░".repeat(empty);
+            let bar: String = "#".repeat(filled) + &"-".repeat(empty);
             
-            println!("  {:<14} {}  {:>5.1}% saved │ {:>5} → {:>5} tokens",
+            println!("  | {:<22} | [{}] | {:>5.1}%  | {:>5} -> {:>5} |",
                 tok_result.tokenizer.name(),
                 bar,
                 tok_result.savings_percent,
@@ -76,8 +81,12 @@ fn main() {
                 tok_result.tokens_after);
         }
 
-        println!("\n  Average: {:.1}%\n", result.average_savings());
+        println!("  +------------------------+----------------------+---------+---------------+");
+        println!("  | {:<22} | {:^20} | {:>5.1}%  | {:>13} |", "Average", "", result.average_savings(), "");
+        println!("  +------------------------+----------------------+---------+---------------+");
+        println!();
     }
 
-    println!("✓ Output files saved.\n");
+    println!("  [OK] Output files saved.");
+    println!();
 }

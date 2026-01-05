@@ -1,33 +1,37 @@
 # DX Serializer: LLM-Optimized Data Format
 
-**Status**: ✅ Production Ready | **Battle-Tested**: 34 spec tests passing
+**Status**: Production Ready | **Battle-Tested**: 34 spec tests passing
 
 ---
 
-## 🎯 Two Simple Formats
+## Two Simple Formats
 
 | Format | Use Case | Performance |
 |--------|----------|-------------|
-| **DX LLM** | Text format for humans & LLMs | −25% tokens vs TOON, −63.5% vs JSON |
-| **DX Machine** | Binary format for runtime | 0.70ns field access, 27× faster than rkyv |
+| **DX LLM** | Text format for humans & LLMs | -25% tokens vs TOON, -63.5% vs JSON |
+| **DX Machine** | Binary format for runtime | 0.70ns field access, 27x faster than rkyv |
 
 ---
 
-## 🔗 Related: DX Markdown Context Compiler
+## Related: DX Markdown Context Compiler
 
 DX Serializer powers the table format in **DX Markdown**, a Context Compiler that achieves **21-40% token savings** on Markdown documents:
 
 ```
-📊 DX Markdown Context Compiler Benchmark
+  DX Markdown Context Compiler Benchmark
+  ======================================
 
-─────────────────────────────────────────────────────────────────
-  TOON.md (28.5 KB) → DX_MARKDOWN.md
-─────────────────────────────────────────────────────────────────
-  cl100k (GPT-4)   ████████████████████  36.2% saved │ 11586 → 7397 tokens
-  o200k (GPT-4o)   ████████████████████  37.1% saved │ 11584 → 7285 tokens
-  p50k (GPT-3.5)   ████████████████████  40.5% saved │ 13599 → 8093 tokens
-
-  Average: 36.8%
+  +---------------------------------------------------------------------+
+  | TOON.md (28.5 KB) -> DX_MARKDOWN.md                                 |
+  +---------------------------------------------------------------------+
+  | Tokenizer              |       Progress       |  Saved  |    Tokens     |
+  +------------------------+----------------------+---------+---------------+
+  | OpenAI cl100k (GPT-4)  | [################--] |  36.2%  | 11586 ->  7397 |
+  | OpenAI o200k (GPT-4o)  | [################--] |  37.1%  | 11584 ->  7285 |
+  | OpenAI p50k (GPT-3.5)  | [##################] |  40.5%  | 13599 ->  8093 |
+  +------------------------+----------------------+---------+---------------+
+  | Average                |                      |  36.8%  |               |
+  +------------------------+----------------------+---------+---------------+
 ```
 
 Tables in Markdown are converted to DX Serializer LLM format with SPACE separators:
@@ -51,43 +55,43 @@ See: [DX Markdown README](../markdown/README.md)
 
 ---
 
-## 📊 Token Efficiency Benchmarks
+## Token Efficiency Benchmarks
 
 Tested on 6 real-world datasets (386 records) using TOON's methodology:
 
 | Dataset | Records | TOON | DX Serializer | Difference |
 |---------|---------|------|---------------|------------|
-| Employee records | 100 | 1,750 | 1,700 | −2.9% |
-| E-commerce orders | 50 | 4,424 | 2,484 | −43.9% |
-| Analytics metrics | 60 | 578 | 548 | −5.2% |
-| GitHub repositories | 100 | 5,251 | 5,201 | −1.0% |
-| Event logs | 75 | 3,579 | 1,775 | −50.4% |
-| Nested config | 1 | 409 | 286 | −30.1% |
-| **Total** | **386** | **15,991** | **11,994** | **−25.0%** |
+| Employee records | 100 | 1,750 | 1,700 | -2.9% |
+| E-commerce orders | 50 | 4,424 | 2,484 | -43.9% |
+| Analytics metrics | 60 | 578 | 548 | -5.2% |
+| GitHub repositories | 100 | 5,251 | 5,201 | -1.0% |
+| Event logs | 75 | 3,579 | 1,775 | -50.4% |
+| Nested config | 1 | 409 | 286 | -30.1% |
+| **Total** | **386** | **15,991** | **11,994** | **-25.0%** |
 
 ### Comparison with Other Formats
 
 | Format | Tokens | vs JSON | vs TOON |
 |--------|--------|---------|---------|
-| JSON | 32,863 | — | +105.5% |
-| JSON compact | 22,417 | −31.8% | +40.2% |
-| YAML | 29,310 | −10.8% | +83.3% |
+| JSON | 32,863 | -- | +105.5% |
+| JSON compact | 22,417 | -31.8% | +40.2% |
+| YAML | 29,310 | -10.8% | +83.3% |
 | XML | 37,574 | +14.3% | +135.0% |
-| TOON | 15,991 | −51.3% | — |
-| **DX Serializer** | **11,994** | **−63.5%** | **−25.0%** |
+| TOON | 15,991 | -51.3% | -- |
+| **DX Serializer** | **11,994** | **-63.5%** | **-25.0%** |
 
 ### By Structure Type
 
 | Structure | TOON | DX Serializer | Difference |
 |-----------|------|---------------|------------|
-| Mixed (nested/semi-uniform) | 8,412 | 4,542 | −46.0% |
-| Flat (tabular) | 7,579 | 7,447 | −1.7% |
+| Mixed (nested/semi-uniform) | 8,412 | 4,542 | -46.0% |
+| Flat (tabular) | 7,579 | 7,447 | -1.7% |
 
 **Benchmark source:** `essence/benchmark-complete.js` using TOON's datasets
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
 ```rust
 use serializer::{DxDocument, DxLlmValue, DxSection};
@@ -112,7 +116,7 @@ builder.finish();
 
 ---
 
-## 🔧 Format Details
+## Format Details
 
 ### DX LLM Format (Text)
 
@@ -135,7 +139,7 @@ ac|+
 - `^ref` for references
 - `#:key|value` for reference definitions
 - `#<letter>(schema)` for data sections
-- Abbreviated keys (`nm` → name, `v` → version)
+- Abbreviated keys (`nm` -> name, `v` -> version)
 
 **Legacy Support:**
 - `#c:key|val;key|val` format is still supported for backward compatibility
@@ -145,33 +149,33 @@ ac|+
 Zero-copy binary format for runtime:
 
 ```
-┌─────────────────────────────────────────┐
-│ HEADER (4 bytes)                        │
-│ - Magic: 0x5A 0x44 ("ZD")               │
-│ - Version: 0x01                         │
-│ - Flags: endianness, heap, etc.         │
-├─────────────────────────────────────────┤
-│ FIXED SECTION (variable size)           │
-│ - Primitive fields packed               │
-├─────────────────────────────────────────┤
-│ VARIABLE SLOTS (16 bytes × N)           │
-│ - Inline (≤14 bytes): [len, data, 0x00] │
-│ - Heap (>14 bytes): [offset, len, 0xFF] │
-├─────────────────────────────────────────┤
-│ HEAP SECTION (variable size)            │
-│ - Contiguous packed data                │
-└─────────────────────────────────────────┘
++-------------------------------------------+
+| HEADER (4 bytes)                          |
+| - Magic: 0x5A 0x44 ("ZD")                 |
+| - Version: 0x01                           |
+| - Flags: endianness, heap, etc.           |
++-------------------------------------------+
+| FIXED SECTION (variable size)             |
+| - Primitive fields packed                 |
++-------------------------------------------+
+| VARIABLE SLOTS (16 bytes x N)             |
+| - Inline (<=14 bytes): [len, data, 0x00]  |
+| - Heap (>14 bytes): [offset, len, 0xFF]   |
++-------------------------------------------+
+| HEAP SECTION (variable size)              |
+| - Contiguous packed data                  |
++-------------------------------------------+
 ```
 
 **Features:**
 - 0.70ns field access (hardware limit)
 - Zero-copy deserialization
-- Inline strings (≤14 bytes, no pointer chase)
+- Inline strings (<=14 bytes, no pointer chase)
 - Little-endian encoding
 
 ---
 
-## 🧪 Battle-Tested Specification
+## Battle-Tested Specification
 
 34 comprehensive tests ensure DX works correctly everywhere:
 
@@ -180,7 +184,7 @@ Zero-copy binary format for runtime:
 | LLM Format | 8 | Empty, strings, numbers, booleans, nulls, arrays, tables, round-trip |
 | Machine Format | 6 | Empty, all types, header, round-trip, tables, unicode |
 | Zero-Copy | 6 | Primitives, floats, inline strings, heap strings, memory access |
-| Cross-Format | 2 | LLM↔Machine conversion, data preservation |
+| Cross-Format | 2 | LLM to Machine conversion, data preservation |
 | Edge Cases | 5 | Empty strings, large numbers, many fields, large tables, nested arrays |
 | Platform | 3 | Endianness, alignment, UTF-8 encoding |
 | Performance | 3 | LLM speed, Machine speed, Zero-copy speed |
@@ -192,7 +196,7 @@ cargo test --package serializer --test dx_format_spec
 
 ---
 
-## 📦 Installation
+## Installation
 
 ```toml
 [dependencies]
@@ -201,7 +205,7 @@ serializer = { path = "crates/serializer" }
 
 ---
 
-## 🆕 dx Format (Token-Efficient LLM Format)
+## dx Format (Token-Efficient LLM Format)
 
 The new **dx format** is the world's most token-efficient serialization format for LLMs:
 
@@ -234,12 +238,12 @@ logs(timestamp level error(message retryable))[
 ### Token Savings
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  key = value    →  3+ tokens  (key, space, =, space, value) │
-│  key=value      →  1-2 tokens (often single token!)         │
-│                                                             │
-│  Savings: ~50% on key-value pairs                           │
-└─────────────────────────────────────────────────────────────┘
++-------------------------------------------------------------+
+|  key = value    ->  3+ tokens  (key, space, =, space, value)|
+|  key=value      ->  1-2 tokens (often single token!)        |
+|                                                             |
+|  Savings: ~50% on key-value pairs                           |
++-------------------------------------------------------------+
 ```
 
 ### Usage
@@ -263,7 +267,7 @@ let output = serializer::llm::dx_format::serialize_object("config", &obj);
 
 ---
 
-## 🔗 Format Conversion
+## Format Conversion
 
 Seamless conversion between all formats:
 
@@ -280,18 +284,18 @@ use serializer::{
     llm_to_machine, machine_to_llm,
 };
 
-// LLM ↔ Human (for editors)
+// LLM <-> Human (for editors)
 let human = llm_to_human(&llm_input)?;
 let llm = human_to_llm(&human_input)?;
 
-// LLM ↔ Machine (for runtime)
+// LLM <-> Machine (for runtime)
 let machine = llm_to_machine(&llm_input)?;
 let llm = machine_to_llm(&machine)?;
 ```
 
 ---
 
-## 🛡️ Security & Robustness
+## Security & Robustness
 
 | Limit | Value | Purpose |
 |-------|-------|---------|
@@ -301,20 +305,20 @@ let llm = machine_to_llm(&machine)?;
 
 ---
 
-## 🎯 Summary
+## Summary
 
 **DX Serializer is the world's best serializer because it's optimized for ALL THREE audiences:**
 
 | Audience | Format | Why It Wins |
 |----------|--------|-------------|
-| 👤 **Humans** | DX LLM | Readable, editable, keyboard-only characters |
-| 🤖 **LLMs** | DX LLM | 26.8% more token-efficient than TOON |
-| ⚙️ **Machines** | DX Machine | 0.70ns field access (hardware limit) |
+| **Humans** | DX LLM | Readable, editable, keyboard-only characters |
+| **LLMs** | DX LLM | 26.8% more token-efficient than TOON |
+| **Machines** | DX Machine | 0.70ns field access (hardware limit) |
 
 **The future is here. Text for humans & LLMs. Binary for machines. One serializer for everything.**
 
 ---
 
-## 📄 License
+## License
 
 MIT License
