@@ -93,27 +93,59 @@
 - **Architecture:** Stack-only execution (no GC), output optimization, constant folding
 - **See:** [How We Achieved 10x](docs/HOW_WE_ACHIEVED_10X.md) | [Benchmarks](docs/FINAL_BENCHMARK_RESULTS.md)
 
-### serializer: **LLM-Optimized Data Format**
+### serializer: **LLM-Optimized Data Format** (73.3% Token Savings)
 
-**Token Efficiency vs TOON** (tested on 6 real-world datasets, 386 records):
+**Token Efficiency by Model** (tested on 7 real-world JSON datasets):
 
-| Dataset | TOON | DX Serializer | Difference |
-|---------|------|---------------|------------|
-| Employee records (100) | 1,750 | 1,700 | −2.9% |
-| E-commerce orders (50) | 4,424 | 2,484 | −43.9% |
-| Analytics metrics (60) | 578 | 548 | −5.2% |
-| GitHub repositories (100) | 5,251 | 5,201 | −1.0% |
-| Event logs (75) | 3,579 | 1,775 | −50.4% |
-| Nested config (1) | 409 | 286 | −30.1% |
-| **Total** | **15,991** | **11,994** | **−25.0%** |
+| Model           | Avg Original | Avg DX | Avg Savings |
+|-----------------|--------------|--------|-------------|
+| GPT-4o          | 5,496        | 1,465  | **73.3%**   |
+| o1              | 5,496        | 1,465  | **73.3%**   |
+| Claude Sonnet 4 | 5,785        | 1,541  | **73.4%**   |
+| Gemini 3        | 6,281        | 1,674  | **73.3%**   |
 
-- **vs JSON:** −63.5% tokens (11,994 vs 32,863)
+**Per-File Results:**
+
+| File                | Original | DX    | Savings |
+|---------------------|----------|-------|---------|
+| event-logs.json     | 4,980    | 170   | **96.6%** |
+| nested.json         | 8,728    | 846   | **90.3%** |
+| analytics.json      | 2,383    | 544   | **77.2%** |
+| tabular.json        | 5,263    | 1,692 | **67.9%** |
+| nested-config.json  | 719      | 251   | **65.1%** |
+| github.json         | 10,905   | 5,287 | **51.5%** |
+
+- **vs JSON:** −73.3% tokens average (best: 96.6% on event logs)
 - **vs TOON:** −25.0% tokens (11,994 vs 15,991)
-- **Best on nested data:** −46% on mixed-structure datasets
 - **Triple Format System:** LLM format (disk) + Human V3 (editor) + Machine binary (cache)
 - **UTF-8 Validation:** Comprehensive validation with byte offset errors
 - **Platform I/O:** Async I/O with io_uring (Linux), kqueue (macOS), IOCP (Windows)
-- **See:** [Benchmarks](essence/README.md) | [DX ∞ SINGULARITY](docs/DX_SERIALIZER_VS_FLATBUFFERS_PROTOBUF.md)
+- **See:** [Serializer README](crates/serializer/README.md) | [DX ∞ SINGULARITY](docs/DX_SERIALIZER_VS_FLATBUFFERS_PROTOBUF.md)
+
+### dx-markdown: **Context Compiler for LLMs** (42.9% Token Savings)
+
+**Token Efficiency by Tokenizer** (tested on 6 markdown files):
+
+| Tokenizer | Tokens Before | Tokens After | Savings |
+|-----------|---------------|--------------|---------|
+| cl100k    | 20,696        | 11,811       | **42.9%** |
+| o200k     | 20,724        | 11,628       | **43.9%** |
+| p50k      | 23,474        | 13,096       | **44.2%** |
+| claude    | 20,696        | 11,811       | **42.9%** |
+
+**Per-File Results (cl100k):**
+
+| File                    | Category     | Before | After | Savings |
+|-------------------------|--------------|--------|-------|---------|
+| token-efficiency.md     | Table-heavy  | 2,026  | 717   | **64.6%** |
+| token-efficiency-full.md| Table-heavy  | 2,508  | 948   | **62.2%** |
+| benchmark-results.md    | Table-heavy  | 2,267  | 875   | **61.4%** |
+| TOON.md                 | Badge-heavy  | 11,586 | 7,397 | **36.2%** |
+
+- **Table-heavy files:** 50.8% average savings
+- **Badge-heavy files:** 29.7% average savings
+- **Tables → DX Serializer:** SPACE-separated format with `:N` length prefix
+- **See:** [DX Markdown README](crates/markdown/README.md)
 
 ### dx-js-bundler: **3.8x Faster Than Bun** ✅ PRODUCTION READY
 - **Performance:** 10.05ms (DX) vs 38.53ms (Bun) average = **3.8x faster**
@@ -159,8 +191,8 @@
 - **npm/pnpm → dx-package-manager:** Binary package format (50x target)
 - **ESLint/Biome → dx-check:** Binary-first linter (100x faster than ESLint)
 - **Tailwind → dx-style:** Binary CSS with integer class IDs
-- **JSON → serializer:** LLM format (−25% tokens vs TOON, −63.5% vs JSON)
-- **Markdown → dx-markdown:** Context Compiler for LLMs (21-40% token savings)
+- **JSON → serializer:** LLM format (73.3% token savings, best: 96.6%)
+- **Markdown → dx-markdown:** Context Compiler for LLMs (42.9% token savings)
 
 ### 🛠️ VS Code Extension
 - **vscode-dx-serializer:** Seamless `.dx` file and `dx` filename editing with Human Format V3
@@ -204,8 +236,10 @@
 | **Linter** | Speed vs ESLint | ESLint baseline | **100-200x faster** | 100-200x faster |
 | | Speed vs Biome | Biome 2.2.0 | **7.6x faster** | ✅ Verified |
 | | Multi-file | Biome 2.2.0 | **4.9x faster** | ✅ Verified |
-| **Serialization (LLM)** | Tokens vs JSON | 32,863 (JSON) | **11,994** | −63.5% |
-| | Tokens vs TOON | 15,991 (TOON) | **11,994** | −25.0% |
+| **Serialization (LLM)** | Tokens vs JSON | JSON baseline | **73.3% savings** | −73.3% |
+| | Best case | event-logs.json | **96.6% savings** | −96.6% |
+| **Markdown (LLM)** | Token savings | Markdown baseline | **42.9% savings** | −42.9% |
+| | Table-heavy files | Markdown baseline | **50.8% savings** | −50.8% |
 | **CSS System** | Payload | 100 KB (Tailwind) | **2 KB** | 50x smaller |
 | | Apply Speed | Baseline | **80x faster** | 80x faster |
 

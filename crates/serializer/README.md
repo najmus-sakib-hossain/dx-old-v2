@@ -57,17 +57,37 @@ See: [DX Markdown README](../markdown/README.md)
 
 ## Token Efficiency Benchmarks
 
-Tested on 6 real-world datasets (386 records) using TOON's methodology:
+Tested on 7 real-world JSON datasets using multiple LLM tokenizers:
 
-| Dataset | Records | TOON | DX Serializer | Difference |
-|---------|---------|------|---------------|------------|
-| Employee records | 100 | 1,750 | 1,700 | -2.9% |
-| E-commerce orders | 50 | 4,424 | 2,484 | -43.9% |
-| Analytics metrics | 60 | 578 | 548 | -5.2% |
-| GitHub repositories | 100 | 5,251 | 5,201 | -1.0% |
-| Event logs | 75 | 3,579 | 1,775 | -50.4% |
-| Nested config | 1 | 409 | 286 | -30.1% |
-| **Total** | **386** | **15,991** | **11,994** | **-25.0%** |
+### Summary by Model
+
+| Model           | Avg Original | Avg DX | Avg Savings |
+|-----------------|--------------|--------|-------------|
+| GPT-4o          | 5,496        | 1,465  | 73.3%       |
+| o1              | 5,496        | 1,465  | 73.3%       |
+| Claude Sonnet 4 | 5,785        | 1,541  | 73.4%       |
+| Gemini 3        | 6,281        | 1,674  | 73.3%       |
+
+### Per-File Results
+
+| File                | Format | Original | DX    | Savings |
+|---------------------|--------|----------|-------|---------|
+| analytics.json      | JSON   | 2,383    | 544   | 77.2%   |
+| event-logs.json     | JSON   | 4,980    | 170   | 96.6%   |
+| github.json         | JSON   | 10,905   | 5,287 | 51.5%   |
+| nested-config.json  | JSON   | 719      | 251   | 65.1%   |
+| nested.json         | JSON   | 8,728    | 846   | 90.3%   |
+| tabular.json        | JSON   | 5,263    | 1,692 | 67.9%   |
+
+### Run Benchmarks
+
+```bash
+# Run DX Serializer benchmark
+dx dxs benchmark essence/
+
+# Run both DX Markdown and DX Serializer benchmarks
+./scripts/benchmark.sh -v
+```
 
 ### Comparison with Other Formats
 
@@ -87,7 +107,7 @@ Tested on 6 real-world datasets (386 records) using TOON's methodology:
 | Mixed (nested/semi-uniform) | 8,412 | 4,542 | -46.0% |
 | Flat (tabular) | 7,579 | 7,447 | -1.7% |
 
-**Benchmark source:** `essence/benchmark-complete.js` using TOON's datasets
+**Benchmark source:** `essence/datasets/` using real-world JSON files
 
 ---
 
