@@ -11,7 +11,7 @@ use dx_markdown::{
 use std::fs;
 
 fn main() {
-    println!("=== DX Markdown Multi-Tokenizer Benchmark ===\n");
+    println!("\n📊 DX Markdown Context Compiler Benchmark\n");
 
     // Benchmark both files
     let files = vec![
@@ -41,28 +41,26 @@ fn main() {
         let content = match fs::read_to_string(input_file) {
             Ok(c) => c,
             Err(_) => {
-                println!("Skipping {} (file not found)\n", input_file);
+                println!("⚠ Skipping {} (file not found)\n", input_file);
                 continue;
             }
         };
 
-        println!("=== {} ===\n", input_file);
-        println!("Size: {} bytes ({:.1} KB)", content.len(), content.len() as f64 / 1024.0);
-        println!("Output: {}\n", output_file);
+        let size_kb = content.len() as f64 / 1024.0;
+        println!("─────────────────────────────────────────────────────────────────");
+        println!("  {} ({:.1} KB) → {}", input_file, size_kb, output_file);
+        println!("─────────────────────────────────────────────────────────────────");
 
         // Run benchmark with all tokenizers
         let result = runner.benchmark_content(&content, input_file, *category)
             .expect("Benchmark failed");
 
-        // Print TOON-style efficiency ranking
-        println!("Token Efficiency Ranking:");
-        println!("```");
-        
         // Find max savings for bar scaling
         let max_savings = result.tokenizer_results.iter()
             .map(|r| r.savings_percent)
             .fold(0.0f64, f64::max);
 
+        // Print TOON-style efficiency ranking with ASCII bars
         for tok_result in &result.tokenizer_results {
             let bar_width = 20;
             let filled = ((tok_result.savings_percent / max_savings) * bar_width as f64).round() as usize;
@@ -70,35 +68,16 @@ fn main() {
             
             let bar: String = "█".repeat(filled) + &"░".repeat(empty);
             
-            println!("{:<14} {}   {:.1}% saved  │  {} → {} tokens",
+            println!("  {:<14} {}  {:>5.1}% saved │ {:>5} → {:>5} tokens",
                 tok_result.tokenizer.name(),
                 bar,
                 tok_result.savings_percent,
                 tok_result.tokens_before,
                 tok_result.tokens_after);
         }
-        
-        println!("```\n");
 
-        // Print detailed table
-        println!("Detailed Token Counts:");
-        println!("{:<20} {:>10} {:>10} {:>8} {:>10}", 
-            "Tokenizer", "Before", "After", "Saved", "Savings");
-        println!("{}", "-".repeat(62));
-
-        for tok_result in &result.tokenizer_results {
-            println!("{:<20} {:>10} {:>10} {:>8} {:>9.1}%",
-                tok_result.tokenizer.name(),
-                tok_result.tokens_before,
-                tok_result.tokens_after,
-                tok_result.tokens_saved,
-                tok_result.savings_percent);
-        }
-
-        println!("\nAverage savings: {:.1}%\n", result.average_savings());
-        println!("{}", "=".repeat(62));
-        println!();
+        println!("\n  Average: {:.1}%\n", result.average_savings());
     }
 
-    println!("Output files saved.");
+    println!("✓ Output files saved.\n");
 }

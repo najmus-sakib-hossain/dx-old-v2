@@ -160,7 +160,7 @@
 - **ESLint/Biome → dx-check:** Binary-first linter (100x faster than ESLint)
 - **Tailwind → dx-style:** Binary CSS with integer class IDs
 - **JSON → serializer:** LLM format (−25% tokens vs TOON, −63.5% vs JSON)
-- **Markdown → dx-markdown:** Context Compiler for LLMs (−27% tokens)
+- **Markdown → dx-markdown:** Context Compiler for LLMs (21-40% token savings)
 
 ### 🛠️ VS Code Extension
 - **vscode-dx-serializer:** Seamless `.dx` file and `dx` filename editing with Human Format V3
@@ -448,7 +448,7 @@ dx stack -l python run main.py
 | **packet** | Zero-dependency network packet types | ~400 | ✅ Complete |
 | **serializer** | **LLM format (−25% vs TOON, −63.5% vs JSON)** | ~2400 | ✅ Complete |
 | | Triple format: LLM (disk) + Human (editor) + Binary (cache) | | |
-| **dx-markdown** | **Context Compiler (−27% tokens)** | ~1500 | ✅ Complete |
+| **dx-markdown** | **Context Compiler (21-40% token savings)** | ~1500 | ✅ Complete |
 | | Tables → DX Serializer, URL stripping, code minification | | |
 
 ### 🎨 Style System

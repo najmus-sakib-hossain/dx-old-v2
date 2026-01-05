@@ -585,34 +585,41 @@ impl BenchmarkReporter {
     pub fn to_ascii_chart(result: &BenchmarkSuiteResult) -> String {
         let mut chart = String::new();
         
-        chart.push_str("Token Savings by Tokenizer\n");
-        chart.push_str("==========================\n\n");
+        chart.push_str("\n📊 DX Markdown Context Compiler Benchmark\n\n");
         
         let max_savings = result.tokenizer_summaries.values()
             .map(|s| s.average_savings_percent)
             .fold(0.0_f64, |a, b| a.max(b));
         
-        let bar_width = 40;
+        let bar_width = 20;
         
-        for tok in BenchmarkTokenizer::all() {
-            if let Some(summary) = result.tokenizer_summaries.get(&tok) {
+        // Group by file
+        for file_result in &result.file_results {
+            let size_kb = file_result.original_size as f64 / 1024.0;
+            chart.push_str("─────────────────────────────────────────────────────────────────\n");
+            chart.push_str(&format!("  {} ({:.1} KB)\n", file_result.file_name, size_kb));
+            chart.push_str("─────────────────────────────────────────────────────────────────\n");
+            
+            for tok_result in &file_result.tokenizer_results {
                 let bar_len = if max_savings > 0.0 {
-                    ((summary.average_savings_percent / max_savings) * bar_width as f64) as usize
+                    ((tok_result.savings_percent / max_savings) * bar_width as f64).round() as usize
                 } else {
                     0
                 };
                 
-                let bar: String = "█".repeat(bar_len);
-                let padding: String = " ".repeat(bar_width - bar_len);
+                let bar: String = "█".repeat(bar_len) + &"░".repeat(bar_width - bar_len);
                 
                 chart.push_str(&format!(
-                    "{:>12} |{}{}| {:.1}%\n",
-                    tok.short_name(),
+                    "  {:<14} {}  {:>5.1}% saved │ {:>5} → {:>5} tokens\n",
+                    tok_result.tokenizer.name(),
                     bar,
-                    padding,
-                    summary.average_savings_percent
+                    tok_result.savings_percent,
+                    tok_result.tokens_before,
+                    tok_result.tokens_after
                 ));
             }
+            
+            chart.push_str(&format!("\n  Average: {:.1}%\n\n", file_result.average_savings()));
         }
         
         chart

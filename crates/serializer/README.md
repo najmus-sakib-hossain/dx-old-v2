@@ -13,6 +13,44 @@
 
 ---
 
+## 🔗 Related: DX Markdown Context Compiler
+
+DX Serializer powers the table format in **DX Markdown**, a Context Compiler that achieves **21-40% token savings** on Markdown documents:
+
+```
+📊 DX Markdown Context Compiler Benchmark
+
+─────────────────────────────────────────────────────────────────
+  TOON.md (28.5 KB) → DX_MARKDOWN.md
+─────────────────────────────────────────────────────────────────
+  cl100k (GPT-4)   ████████████████████  36.2% saved │ 11586 → 7397 tokens
+  o200k (GPT-4o)   ████████████████████  37.1% saved │ 11584 → 7285 tokens
+  p50k (GPT-3.5)   ████████████████████  40.5% saved │ 13599 → 8093 tokens
+
+  Average: 36.8%
+```
+
+Tables in Markdown are converted to DX Serializer LLM format with SPACE separators:
+
+**Input:**
+```markdown
+| Name | Role | Salary |
+|------|------|--------|
+| Alice | Engineer | 150000 |
+| Bob | Designer | 120000 |
+```
+
+**Output:**
+```
+t:2(Name Role Salary)[
+Alice Engineer 150000
+Bob Designer 120000]
+```
+
+See: [DX Markdown README](../markdown/README.md)
+
+---
+
 ## 📊 Token Efficiency Benchmarks
 
 Tested on 6 real-world datasets (386 records) using TOON's methodology:

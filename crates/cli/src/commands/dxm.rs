@@ -1118,6 +1118,7 @@ async fn run_compile(
         minify_code: !no_minify_code,
         collapse_whitespace: true,
         strip_filler: !keep_filler,
+        llm_headers: true,
         tokenizer: tokenizer_type,
     };
 
