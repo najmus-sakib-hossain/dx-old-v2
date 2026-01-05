@@ -12,8 +12,9 @@ use std::fs;
 
 fn main() {
     println!();
-    println!("  DX Markdown Context Compiler Benchmark");
-    println!("  ======================================");
+    println!("  +---------------------------------------------------------------------------+");
+    println!("  |                  DX Markdown Context Compiler Benchmark                  |");
+    println!("  +---------------------------------------------------------------------------+");
     println!();
 
     // Benchmark both files

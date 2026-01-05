@@ -60,7 +60,8 @@
         "id": "dx",
         "aliases": [
           "DX",
-          "dx"
+          "dx",
+          "DX Serializer"
         ],
         "extensions": [
           ".dx",
@@ -77,14 +78,28 @@
         }
       },
       {
+        "id": "dx-markdown",
+        "aliases": [
+          "DX Markdown",
+          "DXM"
+        ],
+        "extensions": [
+          ".dxm"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/dx-file-extension-light.png",
+          "dark": "./media/dx-file-extension-dark.png"
+        }
+      },
+      {
         "id": "dx-machine",
         "aliases": [
           "DX Machine",
-          "dxm"
+          "dxm-binary"
         ],
         "extensions": [
-          ".machine",
-          ".dxm"
+          ".machine"
         ],
         "icon": {
           "light": "./media/dx-file-extension-light.png",

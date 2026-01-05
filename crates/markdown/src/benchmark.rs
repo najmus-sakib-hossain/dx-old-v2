@@ -585,8 +585,10 @@ impl BenchmarkReporter {
     pub fn to_ascii_chart(result: &BenchmarkSuiteResult) -> String {
         let mut chart = String::new();
         
-        chart.push_str("\n  DX Markdown Context Compiler Benchmark\n");
-        chart.push_str("  ======================================\n\n");
+        chart.push_str("\n");
+        chart.push_str("  +---------------------------------------------------------------------------+\n");
+        chart.push_str("  |                  DX Markdown Context Compiler Benchmark                  |\n");
+        chart.push_str("  +---------------------------------------------------------------------------+\n\n");
         
         let max_savings = result.tokenizer_summaries.values()
             .map(|s| s.average_savings_percent)
@@ -980,5 +982,6 @@ mod tests {
         let chart = BenchmarkReporter::to_ascii_chart(&result);
         assert!(chart.contains("DX Markdown Context Compiler Benchmark"));
         assert!(chart.contains("[#"));  // ASCII progress bar
+        assert!(chart.contains("+-"));  // ASCII table border
     }
 }
