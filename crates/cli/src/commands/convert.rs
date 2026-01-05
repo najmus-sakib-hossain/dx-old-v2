@@ -26,7 +26,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serializer::{
-    convert_to_dx, json_to_dx, toml_to_dx, toon_to_dx, yaml_to_dx,
+    convert_to_dx,
     TokenCounter, ModelType,
 };
 
@@ -297,7 +297,7 @@ async fn convert_files(
     summary.total_files = paths.len();
 
     for path in &paths {
-        let format = detect_format(path).unwrap_or_else(|| "unknown".to_string());
+        let _format = detect_format(path).unwrap_or_else(|| "unknown".to_string());
         
         if dry_run {
             let output_path = if let Some(dir) = output_dir {

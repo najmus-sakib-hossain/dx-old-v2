@@ -10,6 +10,7 @@ use crate::types::*;
 const MAX_INPUT_SIZE: usize = 100 * 1024 * 1024;
 
 /// Maximum recursion depth
+#[allow(dead_code)]
 const MAX_RECURSION_DEPTH: usize = 1000;
 
 /// Token types for the DXM lexer.
@@ -65,7 +66,8 @@ pub struct DxmParser<'a> {
     refs: ReferenceGraph,
     /// Collected errors (for multi-error reporting)
     errors: Vec<ParseError>,
-    /// Current recursion depth
+    /// Current recursion depth (reserved for future use)
+    #[allow(dead_code)]
     depth: usize,
 }
 

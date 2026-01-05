@@ -475,6 +475,7 @@ fn estimate_tokens(s: &str) -> usize {
     since = "0.2.0",
     note = "Use HumanFormatter from human_formatter module instead"
 )]
+#[allow(deprecated)]
 pub struct HumanSerializer {
     /// Indentation width (spaces)
     pub indent: usize,
@@ -482,6 +483,7 @@ pub struct HumanSerializer {
     pub unicode_tables: bool,
 }
 
+#[allow(deprecated)]
 impl Default for HumanSerializer {
     fn default() -> Self {
         Self {
@@ -491,6 +493,7 @@ impl Default for HumanSerializer {
     }
 }
 
+#[allow(deprecated)]
 impl HumanSerializer {
     /// Create a new human serializer with default settings.
     pub fn new() -> Self {

@@ -8,7 +8,7 @@ use console::style;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use dx_check::{CheckResult, Checker, CheckerConfig, DiagnosticSeverity, FixEngine};
+use dx_check::{Checker, CheckerConfig, DiagnosticSeverity, FixEngine};
 
 /// Output format for check results
 #[derive(Clone, Copy, Debug, ValueEnum, Default)]

@@ -76,7 +76,9 @@ pub use human_parser::HumanParser;
 pub use markdown::{to_markdown, MarkdownParser};
 pub use parser::DxmParser;
 pub use refs::*;
-pub use serializer::{HumanSerializer, LlmSerializer};
+pub use serializer::LlmSerializer;
+#[allow(deprecated)]
+pub use serializer::HumanSerializer;  // Deprecated: use HumanFormatter instead
 pub use table::{table_to_csv, table_to_tsv, table_to_tsv_raw, parse_markdown_table};
 pub use minify::minify_code;
 pub use filler::{strip_filler, starts_with_filler, contains_filler};

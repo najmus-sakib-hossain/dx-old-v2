@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use dx_markdown::{
     auto_parse, compare_efficiency, detect_format,
     git::{find_repo_root, bundle_directory, process_directory, CleanFilter, RepoInitializer, SmudgeFilter, SyncManager},
-    to_markdown, BinaryBuilder, CompilerConfig, CompilerMode, DxMarkdown, HumanSerializer, LlmSerializer,
+    to_markdown, BinaryBuilder, CompilerConfig, CompilerMode, DxMarkdown, HumanFormatter, LlmSerializer,
     ReferenceGraph, TokenDistribution, TokenizerType,
     BenchmarkRunner, BenchmarkReporter, BenchmarkTokenizer, FileCategory,
 };
@@ -287,8 +287,8 @@ async fn convert_file(input: &PathBuf, output: Option<&PathBuf>, format: &str) -
             serializer.serialize(&doc)
         }
         "human" => {
-            let serializer = HumanSerializer::default();
-            serializer.serialize(&doc)
+            let formatter = HumanFormatter::new();
+            formatter.format(&doc)
         }
         "machine" | "binary" => {
             let bytes = BinaryBuilder::build(&doc);
@@ -1050,9 +1050,9 @@ async fn run_text_view(input: Option<&PathBuf>) -> Result<()> {
     // Parse the document
     let doc = auto_parse(&content).context("Failed to parse DXM document")?;
 
-    // Use human serializer for readable output
-    let serializer = HumanSerializer::default();
-    let output = serializer.serialize(&doc);
+    // Use human formatter for readable output
+    let formatter = HumanFormatter::new();
+    let output = formatter.format(&doc);
 
     // Write to stdout
     io::stdout().write_all(output.as_bytes()).context("Failed to write to stdout")?;

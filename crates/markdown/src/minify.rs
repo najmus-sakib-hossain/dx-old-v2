@@ -72,6 +72,7 @@ fn strip_url_protocols(code: &str) -> String {
 
 /// Strip markdown overhead from markdown code blocks.
 /// Removes tables (keeping only the data) but preserves other content including badges.
+#[allow(dead_code)]
 fn strip_markdown_overhead(code: &str) -> String {
     let mut result = String::new();
     let mut in_table = false;

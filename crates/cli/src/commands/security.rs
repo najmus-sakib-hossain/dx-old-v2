@@ -450,7 +450,6 @@ async fn generate_report(path: PathBuf, output: PathBuf, format: OutputFormat) -
             MarkdownReportGenerator::export(&report, &output)?;
         }
         OutputFormat::Json => {
-            let json = output_json(&result);
             // Write to file instead of stdout
             let json_str = serde_json::to_string_pretty(&serde_json::json!({
                 "score": result.score,

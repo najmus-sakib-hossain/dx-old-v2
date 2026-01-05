@@ -709,7 +709,7 @@ async fn run_sync(
     editor: Option<String>,
     format: &OutputFormat,
 ) -> Result<()> {
-    use driven::{DrivenConfig, Editor, RuleSet, SyncEngine};
+    use driven::{DrivenConfig, Editor, RuleSet};
 
     let start = std::time::Instant::now();
 

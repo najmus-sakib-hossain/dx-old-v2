@@ -67,7 +67,6 @@ pub fn bundle_directory(
     let compiler = DxMarkdown::new(config.clone())?;
     let mut bundled_output = String::new();
     let mut total_tokens_before = 0;
-    let mut total_tokens_after = 0;
     let mut file_count = 0;
 
     // Find all markdown files
@@ -87,7 +86,6 @@ pub fn bundle_directory(
         bundled_output.push_str("\n\n");
         
         total_tokens_before += result.tokens_before;
-        total_tokens_after += result.tokens_after;
         file_count += 1;
     }
 

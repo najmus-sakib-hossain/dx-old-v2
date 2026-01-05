@@ -10,7 +10,7 @@ use crate::filler::strip_filler;
 use crate::minify::minify_code;
 use crate::table::{should_keep_inline, table_to_inline, table_to_tsv};
 use crate::tokenizer::Tokenizer;
-use crate::types::{CompileResult, CompilerConfig, CompilerMode, SavingsBreakdown};
+use crate::types::{CompileResult, CompilerConfig, SavingsBreakdown};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::io::{BufRead, BufReader, Read, Write};
 
@@ -93,9 +93,6 @@ impl DxMarkdown {
         writer: &mut W,
     ) -> Result<CompileResult, CompileError> {
         let buf_reader = BufReader::with_capacity(DEFAULT_CHUNK_SIZE, reader);
-        let mut total_output = String::new();
-        let mut tokens_before = 0;
-        let mut tokens_after = 0;
         let breakdown = SavingsBreakdown::default();
 
         // Collect all lines first (for proper markdown parsing)
@@ -122,14 +119,11 @@ impl DxMarkdown {
         
         // Write output
         writer.write_all(result.output.as_bytes())?;
-        total_output = result.output;
-        tokens_before = result.tokens_before;
-        tokens_after = result.tokens_after;
 
         Ok(CompileResult {
-            output: total_output,
-            tokens_before,
-            tokens_after,
+            output: result.output,
+            tokens_before: result.tokens_before,
+            tokens_after: result.tokens_after,
             breakdown,
         })
     }
@@ -141,7 +135,7 @@ impl DxMarkdown {
         dictionary_candidates: &[(String, usize)],
     ) -> Result<(String, SavingsBreakdown), CompileError> {
         let mut output = String::with_capacity(input.len());
-        let mut breakdown = SavingsBreakdown::default();
+        let breakdown = SavingsBreakdown::default();
 
         // Build dictionary from candidates
         let dictionary = if self.config.dictionary && !dictionary_candidates.is_empty() {
@@ -679,6 +673,7 @@ fn convert_ascii_art_to_dsr(content: &str) -> String {
 }
 
 /// Remove empty sections (headers with no content).
+#[allow(dead_code)]
 fn remove_empty_sections(text: &str) -> String {
     let lines: Vec<&str> = text.lines().collect();
     let mut result = String::with_capacity(text.len());

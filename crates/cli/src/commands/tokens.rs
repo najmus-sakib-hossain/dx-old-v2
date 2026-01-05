@@ -28,8 +28,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use serializer::{
-    convert_to_dx, document_to_llm, llm_to_document,
-    ModelType, TokenCounter, TokenInfo,
+    llm_to_document,
+    ModelType, TokenCounter,
 };
 
 /// Tokens commands for token analysis
@@ -224,8 +224,8 @@ fn calculate_format_savings(dx_content: &str, counter: &TokenCounter) -> Option<
         Err(_) => return None,
     };
 
-    // Convert to other formats for comparison
-    let json_content = serde_json::to_string_pretty(&doc.context).ok()?;
+    // Convert to other formats for comparison - use simple string representation
+    let json_content = format_context_as_json(&doc.context);
     
     // Simple YAML-like representation
     let yaml_content = format_as_yaml(&doc.context);
@@ -245,6 +245,25 @@ fn calculate_format_savings(dx_content: &str, counter: &TokenCounter) -> Option<
     })
 }
 
+/// Format context as JSON-like string
+fn format_context_as_json(context: &HashMap<String, serializer::DxLlmValue>) -> String {
+    use serializer::DxLlmValue;
+    
+    let mut parts = Vec::new();
+    for (key, value) in context {
+        let val_str = match value {
+            DxLlmValue::Str(s) => format!("\"{}\"", s),
+            DxLlmValue::Num(n) => n.to_string(),
+            DxLlmValue::Bool(b) => b.to_string(),
+            DxLlmValue::Null => "null".to_string(),
+            DxLlmValue::Arr(arr) => format!("{:?}", arr),
+            DxLlmValue::Ref(r) => format!("\"^{}\"", r),
+        };
+        parts.push(format!("  \"{}\": {}", key, val_str));
+    }
+    format!("{{\n{}\n}}", parts.join(",\n"))
+}
+
 /// Format context as YAML-like string
 fn format_as_yaml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     use serializer::DxLlmValue;
@@ -253,22 +272,16 @@ fn format_as_yaml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     for (key, value) in context {
         match value {
             DxLlmValue::Str(s) => lines.push(format!("{}: \"{}\"", key, s)),
-            DxLlmValue::Int(n) => lines.push(format!("{}: {}", key, n)),
-            DxLlmValue::Float(n) => lines.push(format!("{}: {}", key, n)),
+            DxLlmValue::Num(n) => lines.push(format!("{}: {}", key, n)),
             DxLlmValue::Bool(b) => lines.push(format!("{}: {}", key, b)),
             DxLlmValue::Null => lines.push(format!("{}: null", key)),
-            DxLlmValue::Array(arr) => {
+            DxLlmValue::Arr(arr) => {
                 lines.push(format!("{}:", key));
                 for item in arr {
                     lines.push(format!("  - {:?}", item));
                 }
             }
-            DxLlmValue::Object(obj) => {
-                lines.push(format!("{}:", key));
-                for (k, v) in obj {
-                    lines.push(format!("  {}: {:?}", k, v));
-                }
-            }
+            DxLlmValue::Ref(r) => lines.push(format!("{}: ^{}", key, r)),
         }
     }
     lines.join("\n")
@@ -282,20 +295,14 @@ fn format_as_toml(context: &HashMap<String, serializer::DxLlmValue>) -> String {
     for (key, value) in context {
         match value {
             DxLlmValue::Str(s) => lines.push(format!("{} = \"{}\"", key, s)),
-            DxLlmValue::Int(n) => lines.push(format!("{} = {}", key, n)),
-            DxLlmValue::Float(n) => lines.push(format!("{} = {}", key, n)),
+            DxLlmValue::Num(n) => lines.push(format!("{} = {}", key, n)),
             DxLlmValue::Bool(b) => lines.push(format!("{} = {}", key, b)),
             DxLlmValue::Null => lines.push(format!("# {} = null", key)),
-            DxLlmValue::Array(arr) => {
+            DxLlmValue::Arr(arr) => {
                 let items: Vec<String> = arr.iter().map(|v| format!("{:?}", v)).collect();
                 lines.push(format!("{} = [{}]", key, items.join(", ")));
             }
-            DxLlmValue::Object(obj) => {
-                lines.push(format!("[{}]", key));
-                for (k, v) in obj {
-                    lines.push(format!("{} = {:?}", k, v));
-                }
-            }
+            DxLlmValue::Ref(r) => lines.push(format!("{} = \"^{}\"", key, r)),
         }
     }
     lines.join("\n")
