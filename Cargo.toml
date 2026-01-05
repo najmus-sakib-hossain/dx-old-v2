@@ -264,10 +264,6 @@ dx-www-db-teleport = { path = "crates/www/db-teleport" }
 [profile.dev]
 panic = "unwind" # Use unwind for dev to allow tests to run properly
 
-# Test profile needs unwind for proper test execution
-[profile.test]
-panic = "unwind"
-
 [profile.release]
 opt-level = "z"   # Optimize for size (not speed)
 lto = true        # Link Time Optimization (removes unused code)

@@ -16,8 +16,8 @@ mod sample_cache;
 use commands::{
     branch::BranchCommands, cache::CacheCommands, check::CheckCommands, config::ConfigCommands,
     convert::ConvertCommands, dcp::DcpCommands, driven::DrivenCommands, dxm::DxmCommands,
-    font::FontCommands, forge::ForgeCommands, generate::GenCommands, icon::IconCommands,
-    media::MediaCommands, security::SecurityCommands, tokens::TokensCommands,
+    dxs::DxsCommands, font::FontCommands, forge::ForgeCommands, generate::GenCommands,
+    icon::IconCommands, media::MediaCommands, security::SecurityCommands, tokens::TokensCommands,
     tools::ToolsCommands, www::WwwCommands,
 };
 
@@ -63,6 +63,10 @@ enum Commands {
     /// DX Markdown commands (convert, render, validate, tokens, optimize)
     #[command(subcommand)]
     Dxm(DxmCommands),
+
+    /// DX Serializer commands (convert, tokens, benchmark, validate, format, analyze)
+    #[command(subcommand)]
+    Dxs(DxsCommands),
 
     /// Icon commands (search, list, get, component, stats)
     #[command(subcommand)]
@@ -174,6 +178,7 @@ async fn main() -> Result<()> {
         Commands::Cache(cmd) => cmd.execute().await,
         Commands::Check(cmd) => cmd.execute().await,
         Commands::Dxm(cmd) => cmd.execute().await,
+        Commands::Dxs(cmd) => cmd.execute().await,
         Commands::Icon(cmd) => cmd.execute().await,
         Commands::Font(cmd) => cmd.execute().await,
         Commands::Media(cmd) => cmd.execute().await,

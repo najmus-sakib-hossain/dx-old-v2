@@ -10,6 +10,7 @@ pub mod convert;
 pub mod dcp;
 pub mod driven;
 pub mod dxm;
+pub mod dxs;
 pub mod font;
 pub mod forge;
 pub mod generate;
