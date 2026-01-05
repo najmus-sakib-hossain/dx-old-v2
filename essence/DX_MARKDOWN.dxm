@@ -1,0 +1,91 @@
+$A="Correct/Total"
+$B="json-compact"
+$C="json-pretty"
+$D="100.0"
+$E="Example: \"How many"
+$F="claude-haiku-4-5-20251001"
+$G="Example: \"How"
+$H="Example: \"What is"
+$I="TOON with LLMs"
+# Token-Oriented Object Notation (TOON)
+Token-Oriented Object Notation is a compact, human-readable encoding of the JSON data model that minimizes tokens and makes structure easy for models to follow. It's intended for LLM input as a drop-in, lossless representation of your existing JSON.
+TOON combines YAML's indentation-based structure for nested objects with a CSV-style tabular layout for uniform arrays. TOON's sweet spot is uniform arrays of objects (multiple fields per row, same structure across items), achieving CSV-like compactness while adding explicit structure that helps LLMs parse and validate data reliably. For deeply nested or non-uniform data, JSON may be more efficient.
+The similarity to CSV is intentional: CSV is simple and ubiquitous, and TOON aims to keep that familiarity while remaining a lossless, drop-in representation of JSON for Large Language Models.
+Think of it as a translation layer: use JSON programmatically, and encode it ON for LLM input.
+The TOON format is stable, but also an idea in progress. Nothing's set in stone – help shape where it goes by contributing to the spec or sharing feedback.
+## Table of Contents
+-Why TOON?
+-Key Features
+-When Not to Use TOON
+-Benchmarks
+-Installation & Quick Start
+-Playgrounds
+-Editor Support
+-CLI
+-Format Overview
+-Using $I
+-Documentation
+-Other Implementations
+-Full Specification
+## Why TOON?
+AI is becoming cheaper and more accessible, but larger context windows allow for larger data inputs as well. LLM tokens still cost money – and standard JSON is verbose and token-expensive:
+```json
+{"context":{"task":"Our favorite hikes together","location":"Boulder","season":"spring_2025"},"friends":["ana","luis","sam"],"hikes":[{"id":1,"name":"Blue Lake Trail","distanceKm":7.5,"elevationGain":320,"companion":"ana","wasSunny":true},{"id":2,"name":"Ridge Overlook","distanceKm":9.2,"elevationGain":540,"companion":"luis","wasSunny":false},{"id":3,"name":"Wildflower Loop","distanceKm":5.1,"elevationGain":180,"companion":"sam","wasSunny":true}]}
+```
+```yaml
+context:
+task: Our favorite hikes together
+location: Boulder
+season: spring_2025
+friends:
+-ana
+-luis
+-sam
+hikes:
+-id: 1
+name: Blue Lake Trail
+distanceKm: 7.5
+elevationGain: 320
+companion: ana
+wasSunny: true
+-id: 2
+name: Ridge Overlook
+distanceKm: 9.2
+elevationGain: 540
+companion: luis
+wasSunny: false
+-id: 3
+name: Wildflower Loop
+distanceKm: 5.1
+elevationGain: 180
+companion: sam
+wasSunny: true
+```
+TOON conveys the same information with even fewer tokens – combining YAML-like indentation with CSV-style tabular arrays:
+```yaml
+context:
+task: Our favorite hikes together
+location: Boulder
+season: spring_2025
+friends[3]: ana,luis,sam
+hikes[3]{id,name,distanceKm,elevationGain,companion,wasSunny}:
+1,Blue Lake Trail,7.5,320,ana,true
+2,Ridge Overlook,9.2,540,luis,false
+3,Wildflower Loop,5.1,180,sam,true
+```
+## Key Features
+-Token-Efficient & Accurate: TOON reaches 74% accuracy (vs JSON's 70%) while using ~40% fewer tokens in mixed-structure benchmarks across 4 models.
+-JSON Data Model: Encodes the same objects, arrays, and primitives as JSON with deterministic, lossless round-trips.
+-LLM-Friendly Guardrails: Explicit [N] lengths and {fields} headers give models a clear schema to follow, improving parsing reliability.
+-Minimal Syntax: Uses indentation instead of braces and minimizes quoting, giving YAML-like readability with CSV-style compactness.
+-Tabular Arrays: Uniform arrays of objects collapse into tables that declare fields once and stream row values line by line.
+-Multi-Language Ecosystem: Spec-driven implementations in TypeScript, Python, Go, Rust,.NET, and other languages.
+## Media Type & File Extension
+By convention, TOON files use the `.toon` extension and the provisional media type `text/toon` for HTTP and content-type–aware contexts. TOON documents are always UTF-8 encoded; the `charset=utf-8` parameter may be specified but defaults to UTF-8 when omitted. See SPEC.md §18.2 for normative details.
+## When Not to Use TOON
+TOON excels with uniform arrays of objects, but there are cases where other formats are better:
+-Deeply nested or non-uniform structures (tabular eligibility ≈ 0%): JSON-compact often uses fewer tokens. Example: complex configuration objects with many nested levels.
+-Semi-uniform arrays (~40–60% tabular eligibility): Token savings diminish. Prefer JSON if your pipelines already rely on it.
+-Pure tabular data: CSV is smaller than TOON for flat tables. TOON adds minimal overhead (~5-10%) to provide structure (array length declarations, field headers, delimiter scoping) that improves LLM reliability.
+-Latency-critical applications: If end-to-end response time is your top priority, benchmark on your exact setup. Some deployments (especially local/quantized models like Ollama) may process compact JSON faster despite TOON's lower token count. Measure TTFT, tokens/sec, and total time for both formats and use whichever is faster.
+See benchmarks for concrete comparisons across different data structures.
