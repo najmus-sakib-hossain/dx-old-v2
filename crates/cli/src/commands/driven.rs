@@ -2122,6 +2122,7 @@ async fn run_hooks_delete(name: &str, force: bool, format: &OutputFormat) -> Res
 /// Hook trigger types
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[allow(dead_code)]
 pub enum TriggerType {
     FileSave,
     Manual,
@@ -2157,6 +2158,7 @@ impl std::str::FromStr for TriggerType {
 /// Hook action types
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[allow(dead_code)]
 pub enum ActionType {
     Shell,
     Message,
@@ -2185,6 +2187,7 @@ impl std::str::FromStr for ActionType {
 
 /// Hook definition structure
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[allow(dead_code)]
 pub struct Hook {
     pub name: String,
     pub description: Option<String>,
@@ -2195,6 +2198,7 @@ pub struct Hook {
 
 /// Hook trigger configuration
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[allow(dead_code)]
 pub struct HookTrigger {
     #[serde(rename = "type")]
     pub trigger_type: String,
@@ -2203,6 +2207,7 @@ pub struct HookTrigger {
 
 /// Hook action configuration
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[allow(dead_code)]
 pub struct HookAction {
     #[serde(rename = "type")]
     pub action_type: String,
@@ -2212,6 +2217,7 @@ pub struct HookAction {
 
 /// Hook execution result
 #[derive(Debug, Clone, serde::Serialize)]
+#[allow(dead_code)]
 pub struct HookExecutionResult {
     pub hook_name: String,
     pub success: bool,
@@ -2221,10 +2227,12 @@ pub struct HookExecutionResult {
 }
 
 /// Hook trigger execution engine
+#[allow(dead_code)]
 pub struct HookEngine {
     hooks_dir: PathBuf,
 }
 
+#[allow(dead_code)]
 impl HookEngine {
     pub fn new(hooks_dir: PathBuf) -> Self {
         Self { hooks_dir }
@@ -2431,6 +2439,7 @@ impl HookEngine {
 
 /// Context for hook execution
 #[derive(Debug, Clone, Default)]
+#[allow(dead_code)]
 pub struct HookContext {
     pub file_path: Option<String>,
     pub message: Option<String>,
@@ -2438,6 +2447,7 @@ pub struct HookContext {
 }
 
 /// Simple glob pattern matching
+#[allow(dead_code)]
 fn glob_match(pattern: &str, path: &str) -> bool {
     // Handle common glob patterns
     if pattern == "**/*" {
@@ -2451,6 +2461,7 @@ fn glob_match(pattern: &str, path: &str) -> bool {
     glob_match_parts(&pattern_parts, &path_parts)
 }
 
+#[allow(dead_code)]
 fn glob_match_parts(pattern: &[&str], path: &[&str]) -> bool {
     if pattern.is_empty() {
         return path.is_empty();
@@ -2479,6 +2490,7 @@ fn glob_match_parts(pattern: &[&str], path: &[&str]) -> bool {
     false
 }
 
+#[allow(dead_code)]
 fn glob_match_segment(pattern: &str, segment: &str) -> bool {
     if pattern == "*" {
         return true;
@@ -2505,6 +2517,7 @@ fn glob_match_segment(pattern: &str, segment: &str) -> bool {
 
 /// Resolve file references in steering file content
 /// Parses `#[[file:<path>]]` syntax and inlines referenced content
+#[allow(dead_code)]
 pub fn resolve_file_references(content: &str, base_dir: &PathBuf) -> Result<String> {
     let mut result = content.to_string();
     let re = regex::Regex::new(r"#\[\[file:([^\]]+)\]\]")?;
@@ -2545,6 +2558,7 @@ pub fn resolve_file_references(content: &str, base_dir: &PathBuf) -> Result<Stri
 
 /// Steering file with resolved content
 #[derive(Debug, Clone, serde::Serialize)]
+#[allow(dead_code)]
 pub struct ResolvedSteeringFile {
     pub name: String,
     pub inclusion: String,
@@ -2555,6 +2569,7 @@ pub struct ResolvedSteeringFile {
 }
 
 /// Load and resolve a steering file
+#[allow(dead_code)]
 pub fn load_steering_file(path: &PathBuf) -> Result<ResolvedSteeringFile> {
     let content = std::fs::read_to_string(path)?;
     let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown").to_string();
@@ -2584,6 +2599,7 @@ pub fn load_steering_file(path: &PathBuf) -> Result<ResolvedSteeringFile> {
 }
 
 /// Parse steering file frontmatter
+#[allow(dead_code)]
 fn parse_steering_frontmatter(content: &str) -> (String, Option<String>, String) {
     if !content.starts_with("---") {
         return ("always".to_string(), None, content.to_string());
@@ -2612,6 +2628,7 @@ fn parse_steering_frontmatter(content: &str) -> (String, Option<String>, String)
 }
 
 /// Check if a steering file should be included based on its mode and context
+#[allow(dead_code)]
 pub fn should_include_steering(
     steering: &ResolvedSteeringFile,
     current_file: Option<&str>,

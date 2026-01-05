@@ -553,6 +553,7 @@ impl DxConfig {
     }
 
     /// Load configuration from a specific path
+    #[allow(dead_code)]
     pub fn load_from(path: &PathBuf) -> Result<Self> {
         if path.extension().map(|e| e == "toml").unwrap_or(false) {
             Self::parse_toml_file(path)
@@ -676,6 +677,7 @@ impl DxConfig {
     }
 
     /// Validate the configuration
+    #[allow(dead_code)]
     pub fn validate(&self) -> Result<Vec<String>> {
         let mut warnings = Vec::new();
 

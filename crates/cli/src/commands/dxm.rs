@@ -202,6 +202,16 @@ pub enum DxmCommands {
         #[arg(long)]
         openai_only: bool,
     },
+
+    /// Generate cache files in .dx/markdown/
+    Cache {
+        /// Input file or directory
+        input: PathBuf,
+
+        /// Force regeneration even if cache exists
+        #[arg(short, long)]
+        force: bool,
+    },
 }
 
 impl DxmCommands {
@@ -266,6 +276,8 @@ impl DxmCommands {
                 file,
                 openai_only,
             } => run_benchmark(&input, &output, tokenizer.as_deref(), file.as_ref(), openai_only).await,
+            // Cache command
+            DxmCommands::Cache { input, force } => run_cache(&input, force).await,
         }
     }
 }
@@ -1567,4 +1579,107 @@ fn detect_file_category(content: &str) -> FileCategory {
     } else {
         FileCategory::Mixed
     }
+}
+
+// ============================================================================
+// Cache Command Implementation
+// ============================================================================
+
+/// Generate cache files in .dx/markdown/
+async fn run_cache(input: &PathBuf, force: bool) -> Result<()> {
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    let cache_dir = cwd.join(".dx").join("markdown");
+    
+    // Ensure cache directory exists
+    fs::create_dir_all(&cache_dir)
+        .with_context(|| format!("Failed to create cache directory: {}", cache_dir.display()))?;
+
+    println!("{} Generating DXM cache files...", style("[*]").cyan());
+    println!("  Cache directory: {}", style(cache_dir.display()).dim());
+    println!();
+
+    if input.is_file() {
+        generate_dxm_cache_for_file(input, &cache_dir, force).await?;
+    } else if input.is_dir() {
+        let files = collect_dxm_files(input)?;
+        println!("  Found {} .dxm files", files.len());
+        println!();
+        
+        for file in &files {
+            if let Err(e) = generate_dxm_cache_for_file(file, &cache_dir, force).await {
+                println!("  {} {}: {}", style("[ERR]").red(), file.display(), e);
+            }
+        }
+    }
+
+    println!();
+    println!("{} Cache generation complete!", style("[OK]").green());
+    println!();
+    println!("  Cache files stored in .dx/markdown/");
+    println!("    *.human   - Human-readable format");
+    println!("    *.machine - Binary format for runtime");
+
+    Ok(())
+}
+
+async fn generate_dxm_cache_for_file(input: &PathBuf, cache_dir: &PathBuf, force: bool) -> Result<()> {
+    let content = fs::read(input)
+        .with_context(|| format!("Failed to read: {}", input.display()))?;
+
+    let filename = input.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("unknown");
+
+    // Parse the DXM document
+    let doc = auto_parse(&content)
+        .with_context(|| format!("Failed to parse DXM: {}", input.display()))?;
+
+    // Generate human format cache
+    let human_path = cache_dir.join(format!("{}.human", filename));
+    if force || !human_path.exists() {
+        let formatter = HumanFormatter::new();
+        let human_content = formatter.format(&doc);
+        fs::write(&human_path, &human_content)
+            .with_context(|| format!("Failed to write: {}", human_path.display()))?;
+        println!("  {} {} -> {}", style("[OK]").green(), filename, style("human").cyan());
+    }
+
+    // Generate machine format cache
+    let machine_path = cache_dir.join(format!("{}.machine", filename));
+    if force || !machine_path.exists() {
+        let machine_content = BinaryBuilder::build(&doc);
+        fs::write(&machine_path, &machine_content)
+            .with_context(|| format!("Failed to write: {}", machine_path.display()))?;
+        println!("  {} {} -> {}", style("[OK]").green(), filename, style("machine").cyan());
+    }
+
+    Ok(())
+}
+
+fn collect_dxm_files(dir: &PathBuf) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    collect_dxm_files_recursive(dir, &mut files)?;
+    Ok(files)
+}
+
+fn collect_dxm_files_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> Result<()> {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            
+            if path.is_dir() {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if !name.starts_with('.') && name != "node_modules" && name != "target" {
+                    collect_dxm_files_recursive(&path, files)?;
+                }
+            } else if path.is_file() {
+                if let Some(ext) = path.extension() {
+                    if ext == "dxm" {
+                        files.push(path);
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }

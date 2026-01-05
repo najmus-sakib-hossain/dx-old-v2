@@ -428,7 +428,7 @@ async fn analyze_glob(pattern: &str, json_output: bool, verbose: bool) -> Result
         println!("  {}", "─".repeat(32));
 
         let mut sorted_totals: Vec<_> = total_tokens.iter().collect();
-        sorted_totals.sort_by_key(|(model, _)| model.clone());
+        sorted_totals.sort_by_key(|(model, _)| *model);
 
         for (model, count) in sorted_totals {
             println!("  {:<20} {:>10}", model, count);

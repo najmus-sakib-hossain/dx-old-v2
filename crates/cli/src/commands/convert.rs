@@ -62,6 +62,7 @@ pub enum ConvertCommands {
 
 /// Result of a single file conversion
 #[derive(Debug)]
+#[allow(dead_code)]
 pub struct ConversionResult {
     pub input_file: PathBuf,
     pub output_file: PathBuf,
@@ -75,6 +76,7 @@ pub struct ConversionResult {
 
 /// Summary of bulk conversion
 #[derive(Debug, Default)]
+#[allow(dead_code)]
 pub struct ConversionSummary {
     pub total_files: usize,
     pub success_count: usize,

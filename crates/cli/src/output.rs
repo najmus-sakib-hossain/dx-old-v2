@@ -25,6 +25,7 @@ pub enum OutputFormat {
 ///
 /// All successful JSON responses follow this structure for consistency.
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct SuccessResponse<T: Serialize> {
     /// Whether the operation succeeded
     pub success: bool,
@@ -42,6 +43,7 @@ pub struct SuccessResponse<T: Serialize> {
     pub message: Option<String>,
 }
 
+#[allow(dead_code)]
 impl<T: Serialize> SuccessResponse<T> {
     /// Create a new success response with results array
     pub fn with_results(results: T, total: usize) -> Self {
@@ -81,6 +83,7 @@ impl<T: Serialize> SuccessResponse<T> {
 ///
 /// All error JSON responses follow this structure for consistency.
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct ErrorResponse {
     /// Error message
     pub error: String,
@@ -94,6 +97,7 @@ pub struct ErrorResponse {
     pub details: Option<serde_json::Value>,
 }
 
+#[allow(dead_code)]
 impl ErrorResponse {
     /// Create a new error response
     pub fn new(error: impl Into<String>, code: impl Into<String>) -> Self {
@@ -119,6 +123,7 @@ impl ErrorResponse {
 }
 
 /// Error codes used across all asset commands.
+#[allow(dead_code)]
 pub mod error_codes {
     /// Invalid command arguments
     pub const INVALID_ARG: &str = "INVALID_ARG";
@@ -143,6 +148,7 @@ pub mod error_codes {
 /// - `name`: Human-readable display name
 /// - `provider`: Source provider (icon set prefix, font provider, media provider)
 /// - `type`: Asset type (icon, font, image, video, etc.)
+#[allow(dead_code)]
 pub mod field_names {
     /// Unique identifier field
     pub const ID: &str = "id";
@@ -155,12 +161,14 @@ pub mod field_names {
 }
 
 /// Print JSON output with proper formatting.
+#[allow(dead_code)]
 pub fn print_json<T: Serialize>(value: &T) -> anyhow::Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
 }
 
 /// Print error in the requested format.
+#[allow(dead_code)]
 pub fn print_error(error: &ErrorResponse, format: &OutputFormat) -> anyhow::Result<()> {
     match format {
         OutputFormat::Json => {

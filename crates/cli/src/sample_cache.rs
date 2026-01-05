@@ -39,6 +39,7 @@ impl<T> CacheEntry<T> {
     }
 
     /// Create a new cache entry with custom TTL
+    #[allow(dead_code)]
     pub fn with_ttl(data: T, ttl: Duration) -> Self {
         Self {
             data,
@@ -79,6 +80,7 @@ impl SampleCache {
     }
 
     /// Create a sample cache with a specific cache directory
+    #[allow(dead_code)]
     pub fn with_dir(cache_dir: impl AsRef<Path>) -> Result<Self> {
         let cache_dir = cache_dir.as_ref().to_path_buf();
         std::fs::create_dir_all(&cache_dir)?;
@@ -120,6 +122,7 @@ impl SampleCache {
     }
 
     /// Set cached data with custom TTL
+    #[allow(dead_code)]
     pub fn set_with_ttl<T: Serialize>(&self, key: &str, data: &T, ttl: Duration) -> Result<()> {
         let entry = CacheEntry::with_ttl(data, ttl);
         let content = serde_json::to_string_pretty(&entry)?;
@@ -130,6 +133,7 @@ impl SampleCache {
     }
 
     /// Clear a specific cache entry
+    #[allow(dead_code)]
     pub fn clear(&self, key: &str) -> Result<()> {
         let path = self.cache_path(key);
         if path.exists() {
@@ -139,6 +143,7 @@ impl SampleCache {
     }
 
     /// Clear all sample caches
+    #[allow(dead_code)]
     pub fn clear_all(&self) -> Result<()> {
         for entry in std::fs::read_dir(&self.cache_dir)? {
             let entry = entry?;

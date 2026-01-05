@@ -3,6 +3,14 @@
 //! Commands for working with DX Serializer format - the token-efficient
 //! data serialization format optimized for Humans, LLMs, AND Machines.
 //!
+//! ## Three Formats
+//!
+//! | Format | Extension | Use Case |
+//! |--------|-----------|----------|
+//! | **LLM** | .dxs, .dsr | Token-efficient, stored on disk |
+//! | **Human** | .dxs.human | Readable, shown in editors |
+//! | **Machine** | .dxs.machine | Binary, runtime performance |
+//!
 //! ## Features
 //!
 //! - `dx dxs convert` - Convert JSON/YAML/TOML/CSV to DX format
@@ -10,11 +18,14 @@
 //! - `dx dxs benchmark` - Run multi-tokenizer benchmarks
 //! - `dx dxs validate` - Validate DX syntax
 //! - `dx dxs format` - Format DX files (human/llm/machine)
+//! - `dx dxs cache` - Generate cache files in .dx/serializer/
+//! - `dx dxs init` - Initialize DX Serializer in repository
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
 use console::style;
 use std::collections::HashMap;
+use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -23,6 +34,8 @@ use std::time::Instant;
 use serializer::{
     convert_to_dx, parse, encode, format_human,
     ModelType, TokenCounter,
+    document_to_human, document_to_machine,
+    llm_to_document,
 };
 
 /// DXS (DX Serializer) commands
@@ -112,6 +125,26 @@ pub enum DxsCommands {
         #[arg(short, long)]
         detailed: bool,
     },
+
+    /// Initialize DX Serializer in repository
+    Init {
+        /// Configure at user level (global)
+        #[arg(long)]
+        global: bool,
+    },
+
+    /// Generate cache files in .dx/serializer/
+    Cache {
+        /// Input file or directory
+        input: PathBuf,
+
+        /// Force regeneration even if cache exists
+        #[arg(short, long)]
+        force: bool,
+    },
+
+    /// Show DX Serializer status
+    Status,
 }
 
 impl DxsCommands {
@@ -134,6 +167,15 @@ impl DxsCommands {
             }
             DxsCommands::Analyze { input, detailed } => {
                 analyze_efficiency(&input, detailed).await
+            }
+            DxsCommands::Init { global } => {
+                run_init(global).await
+            }
+            DxsCommands::Cache { input, force } => {
+                generate_cache(&input, force).await
+            }
+            DxsCommands::Status => {
+                run_status().await
             }
         }
     }
@@ -231,7 +273,7 @@ async fn show_tokens(input: &PathBuf, detailed: bool, compare: Option<&str>) -> 
 
     let (original_content, dx_content) = if is_dx {
         // Already DX, compare with JSON equivalent
-        let compare_fmt = compare.unwrap_or("json");
+        let _compare_fmt = compare.unwrap_or("json");
         let json_equiv = estimate_json_equivalent(&content);
         (json_equiv, content.clone())
     } else {
@@ -673,6 +715,7 @@ fn print_token_table_footer() {
     println!("  {}", "-".repeat(50));
 }
 
+#[allow(dead_code)]
 fn print_progress_bar(current: usize, total: usize, width: usize) {
     let progress = if total > 0 { current * width / total } else { 0 };
     let bar = "#".repeat(progress) + &"-".repeat(width - progress);
@@ -737,7 +780,7 @@ fn generate_ascii_report(results: &[BenchmarkResult], models: &[ModelType]) -> S
         "File", "Format", "Original", "DX", "Savings"));
     report.push_str(&format!("{}\n", "-".repeat(62)));
     
-    for (i, result) in results.iter().take(10).enumerate() {
+    for result in results.iter().take(10) {
         if let Some((orig, dx)) = result.model_results.get(&ModelType::Gpt4o) {
             let savings = calculate_savings(*orig, *dx);
             let short_name = if result.name.len() > 23 {
@@ -863,4 +906,226 @@ fn generate_json_report(results: &[BenchmarkResult], models: &[ModelType]) -> St
     });
     
     serde_json::to_string_pretty(&report).unwrap_or_default()
+}
+
+// ============================================================================
+// Init Command
+// ============================================================================
+
+async fn run_init(global: bool) -> Result<()> {
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    
+    println!(
+        "{} Initializing DX Serializer{}...",
+        style("[*]").cyan(),
+        if global { " (global)" } else { "" }
+    );
+
+    // Create .dx/serializer directory
+    let dx_dir = cwd.join(".dx");
+    let serializer_dir = dx_dir.join("serializer");
+    
+    fs::create_dir_all(&serializer_dir)
+        .with_context(|| format!("Failed to create directory: {}", serializer_dir.display()))?;
+
+    // Create config file
+    let config_path = serializer_dir.join("config.json");
+    if !config_path.exists() {
+        let config = r#"{
+  "version": "1.0.0",
+  "formats": {
+    "llm": { "extension": ".dxs", "stored": true },
+    "human": { "extension": ".dxs.human", "cached": true },
+    "machine": { "extension": ".dxs.machine", "cached": true }
+  },
+  "autoCache": true,
+  "cacheOnSave": true
+}"#;
+        fs::write(&config_path, config)
+            .with_context(|| format!("Failed to write config: {}", config_path.display()))?;
+        println!("  {} Created {}", style("[OK]").green(), style("config.json").cyan());
+    }
+
+    // Create .gitignore for cache files
+    let gitignore_path = serializer_dir.join(".gitignore");
+    if !gitignore_path.exists() {
+        let gitignore = "# DX Serializer cache files\n*.human\n*.machine\n";
+        fs::write(&gitignore_path, gitignore)
+            .with_context(|| format!("Failed to write .gitignore: {}", gitignore_path.display()))?;
+        println!("  {} Created {}", style("[OK]").green(), style(".gitignore").cyan());
+    }
+
+    println!();
+    println!("{} DX Serializer initialized!", style("[OK]").green());
+    println!();
+    println!("  Directory structure:");
+    println!("    .dx/serializer/");
+    println!("      config.json     - Configuration");
+    println!("      .gitignore      - Ignore cache files");
+    println!("      *.human         - Human format cache");
+    println!("      *.machine       - Machine format cache");
+    println!();
+    println!("  Usage:");
+    println!("    Store .dxs files (LLM format) in your project");
+    println!("    Editors will show human format automatically");
+    println!("    Cache files are generated in .dx/serializer/");
+
+    Ok(())
+}
+
+// ============================================================================
+// Cache Command
+// ============================================================================
+
+async fn generate_cache(input: &PathBuf, force: bool) -> Result<()> {
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    let cache_dir = cwd.join(".dx").join("serializer");
+    
+    // Ensure cache directory exists
+    fs::create_dir_all(&cache_dir)
+        .with_context(|| format!("Failed to create cache directory: {}", cache_dir.display()))?;
+
+    if input.is_file() {
+        generate_cache_for_file(input, &cache_dir, force).await?;
+    } else if input.is_dir() {
+        let files = collect_dxs_files(input)?;
+        println!("{} Generating cache for {} files...", style("[*]").cyan(), files.len());
+        
+        for file in &files {
+            if let Err(e) = generate_cache_for_file(file, &cache_dir, force).await {
+                println!("  {} {}: {}", style("[ERR]").red(), file.display(), e);
+            }
+        }
+    }
+
+    println!();
+    println!("{} Cache generation complete!", style("[OK]").green());
+
+    Ok(())
+}
+
+async fn generate_cache_for_file(input: &PathBuf, cache_dir: &PathBuf, force: bool) -> Result<()> {
+    let content = fs::read_to_string(input)
+        .with_context(|| format!("Failed to read: {}", input.display()))?;
+
+    let filename = input.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("unknown");
+
+    // Parse the LLM format
+    let doc = llm_to_document(&content)
+        .map_err(|e| anyhow::anyhow!("Failed to parse LLM format: {}", e))?;
+
+    // Generate human format cache
+    let human_path = cache_dir.join(format!("{}.human", filename));
+    if force || !human_path.exists() {
+        let human_content = document_to_human(&doc);
+        fs::write(&human_path, &human_content)
+            .with_context(|| format!("Failed to write: {}", human_path.display()))?;
+        println!("  {} {}", style("[OK]").green(), human_path.display());
+    }
+
+    // Generate machine format cache
+    let machine_path = cache_dir.join(format!("{}.machine", filename));
+    if force || !machine_path.exists() {
+        let machine_format = document_to_machine(&doc);
+        fs::write(&machine_path, &machine_format.data)
+            .with_context(|| format!("Failed to write: {}", machine_path.display()))?;
+        println!("  {} {}", style("[OK]").green(), machine_path.display());
+    }
+
+    Ok(())
+}
+
+fn collect_dxs_files(dir: &PathBuf) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    collect_dxs_files_recursive(dir, &mut files)?;
+    Ok(files)
+}
+
+fn collect_dxs_files_recursive(dir: &PathBuf, files: &mut Vec<PathBuf>) -> Result<()> {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            
+            if path.is_dir() {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if !name.starts_with('.') && name != "node_modules" && name != "target" {
+                    collect_dxs_files_recursive(&path, files)?;
+                }
+            } else if path.is_file() {
+                if let Some(ext) = path.extension() {
+                    let ext_str = ext.to_str().unwrap_or("");
+                    if matches!(ext_str, "dxs" | "dsr" | "dx") {
+                        files.push(path);
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+// ============================================================================
+// Status Command
+// ============================================================================
+
+async fn run_status() -> Result<()> {
+    let cwd = env::current_dir().context("Failed to get current directory")?;
+    
+    println!("{} DX Serializer Status", style("[#]").cyan());
+    println!();
+
+    // Check .dx/serializer directory
+    let serializer_dir = cwd.join(".dx").join("serializer");
+    
+    if serializer_dir.exists() {
+        println!("  {} .dx/serializer/ exists", style("[OK]").green());
+        
+        // Check config
+        let config_path = serializer_dir.join("config.json");
+        if config_path.exists() {
+            println!("  {} config.json found", style("[OK]").green());
+        } else {
+            println!("  {} config.json not found", style("[ERR]").red());
+        }
+
+        // Count cache files
+        let human_count = count_files_with_ext(&serializer_dir, "human");
+        let machine_count = count_files_with_ext(&serializer_dir, "machine");
+        
+        println!();
+        println!("  Cache files:");
+        println!("    Human format:   {} files", human_count);
+        println!("    Machine format: {} files", machine_count);
+    } else {
+        println!("  {} .dx/serializer/ not found", style("[ERR]").red());
+        println!();
+        println!("  Run {} to initialize.", style("dx dxs init").cyan());
+    }
+
+    // Count DXS files in project
+    let dxs_files = collect_dxs_files(&cwd).unwrap_or_default();
+    println!();
+    println!("  Project files:");
+    println!("    DXS files: {}", dxs_files.len());
+
+    Ok(())
+}
+
+fn count_files_with_ext(dir: &PathBuf, ext: &str) -> usize {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| {
+                    e.path()
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| e == ext)
+                        .unwrap_or(false)
+                })
+                .count()
+        })
+        .unwrap_or(0)
 }

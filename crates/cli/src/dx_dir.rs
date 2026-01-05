@@ -74,66 +74,86 @@ impl DxDir {
     }
 
     // Convenience methods for each subdirectory
+    #[allow(dead_code)]
     pub fn www(&self) -> PathBuf {
         self.subdir("www")
     }
+    #[allow(dead_code)]
     pub fn extension(&self) -> PathBuf {
         self.subdir("extension")
     }
+    #[allow(dead_code)]
     pub fn cli(&self) -> PathBuf {
         self.subdir("cli")
     }
     pub fn cache(&self) -> PathBuf {
         self.subdir("cache")
     }
+    #[allow(dead_code)]
     pub fn runtime(&self) -> PathBuf {
         self.subdir("runtime")
     }
+    #[allow(dead_code)]
     pub fn package_manager(&self) -> PathBuf {
         self.subdir("package-manager")
     }
+    #[allow(dead_code)]
     pub fn workspace(&self) -> PathBuf {
         self.subdir("workspace")
     }
+    #[allow(dead_code)]
     pub fn test_runner(&self) -> PathBuf {
         self.subdir("test-runner")
     }
+    #[allow(dead_code)]
     pub fn compatibility(&self) -> PathBuf {
         self.subdir("compatibility")
     }
+    #[allow(dead_code)]
     pub fn serializer(&self) -> PathBuf {
         self.subdir("serializer")
     }
+    #[allow(dead_code)]
     pub fn forge(&self) -> PathBuf {
         self.subdir("forge")
     }
+    #[allow(dead_code)]
     pub fn style(&self) -> PathBuf {
         self.subdir("style")
     }
+    #[allow(dead_code)]
     pub fn ui(&self) -> PathBuf {
         self.subdir("ui")
     }
+    #[allow(dead_code)]
     pub fn font(&self) -> PathBuf {
         self.subdir("font")
     }
+    #[allow(dead_code)]
     pub fn media(&self) -> PathBuf {
         self.subdir("media")
     }
+    #[allow(dead_code)]
     pub fn icon(&self) -> PathBuf {
         self.subdir("icon")
     }
+    #[allow(dead_code)]
     pub fn i18n(&self) -> PathBuf {
         self.subdir("i18n")
     }
+    #[allow(dead_code)]
     pub fn auth(&self) -> PathBuf {
         self.subdir("auth")
     }
+    #[allow(dead_code)]
     pub fn test(&self) -> PathBuf {
         self.subdir("test")
     }
+    #[allow(dead_code)]
     pub fn driven(&self) -> PathBuf {
         self.subdir("driven")
     }
+    #[allow(dead_code)]
     pub fn generator(&self) -> PathBuf {
         self.subdir("generator")
     }

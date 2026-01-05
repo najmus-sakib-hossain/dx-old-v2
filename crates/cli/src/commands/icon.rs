@@ -202,6 +202,7 @@ struct IconSamplesResult {
 }
 
 #[derive(Serialize)]
+#[allow(dead_code)]
 struct ErrorResponse {
     error: String,
     code: String,
