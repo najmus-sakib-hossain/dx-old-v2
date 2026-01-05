@@ -3,7 +3,7 @@
 [![Rust](https://img.shields.io/badge/Rust-2024_Edition-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT%2FApache--2.0-blue.svg)](LICENSE)
 
-DX Markdown (DXM) is a **Context Compiler** that transforms standard Markdown into token-optimized output for LLMs. It achieves **21-33% token reduction** through safe, formatting-only optimizations that preserve 100% semantic content.
+DX Markdown (DXM) is a **Context Compiler** that transforms standard Markdown into token-optimized output for LLMs. It achieves **21-38% token reduction** through safe, formatting-only optimizations that preserve 100% semantic content.
 
 ## Why DXM?
 
@@ -25,7 +25,7 @@ DXM compiles "Source Markdown" into "Machine Markdown" — stripping visual form
 | ASCII art → DX format | 20-40% | Convert box diagrams to structured format |
 | Code minification | 20-35% | Remove comments, collapse whitespace |
 | Whitespace collapse | 5-10% | Single newlines, compact list markers |
-| **Combined** | **21-33%** | Safe optimizations only |
+| **Combined** | **21-38%** | Safe optimizations only |
 
 ## Quick Example
 

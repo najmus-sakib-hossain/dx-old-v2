@@ -735,7 +735,12 @@ fn minify_yaml(code: &str) -> String {
         let indent_str: String = " ".repeat(indent);
 
         // Remove inline comments
-        let processed = remove_yaml_inline_comment(trimmed);
+        let mut processed = remove_yaml_inline_comment(trimmed);
+        
+        // Compact list items: "- value" -> "-value" (saves 1 token per list item)
+        if processed.starts_with("- ") && !processed.starts_with("- -") {
+            processed = format!("-{}", &processed[2..]);
+        }
 
         if !processed.is_empty() {
             result.push_str(&indent_str);

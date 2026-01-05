@@ -1,5 +1,5 @@
-$A="json-pretty"
-$B="json-compact"
+$A="json-compact"
+$B="json-pretty"
 $C="Correct/Total"
 $D="100.0"
 $E="Example: \"How many"
@@ -38,23 +38,23 @@ task: Our favorite hikes together
 location: Boulder
 season: spring_2025
 friends:
-- ana
-- luis
-- sam
+-ana
+-luis
+-sam
 hikes:
-- id: 1
+-id: 1
 name: Blue Lake Trail
 distanceKm: 7.5
 elevationGain: 320
 companion: ana
 wasSunny: true
-- id: 2
+-id: 2
 name: Ridge Overlook
 distanceKm: 9.2
 elevationGain: 540
 companion: luis
 wasSunny: false
-- id: 3
+-id: 3
 name: Wildflower Loop
 distanceKm: 5.1
 elevationGain: 180
@@ -172,53 +172,53 @@ Structural Validation,70.0%,45.0%,50.0%,80.0%,60.0%,80.0%]
 t:6(Format,Accuracy,Tokens,$C)[
 `csv`,72.0%,2\,352,118/164
 `toon`,73.8%,2\,518,121/164
-`$B`,69.5%,3\,953,114/164
+`$A`,69.5%,3\,953,114/164
 `yaml`,68.3%,4\,982,112/164
-`$A`,68.3%,6\,360,112/164
+`$B`,68.3%,6\,360,112/164
 `xml`,69.5%,7\,324,114/164]
 ##### E-commerce orders with nested structures
 t:5(Format,Accuracy,Tokens,$C)[
 `toon`,81.1%,7\,232,133/164
-`$B`,76.8%,6\,794,126/164
+`$A`,76.8%,6\,794,126/164
 `yaml`,75.6%,8\,347,124/164
-`$A`,76.2%,10\,713,125/164
+`$B`,76.2%,10\,713,125/164
 `xml`,74.4%,12\,023,122/164]
 ##### Time-series analytics data
 t:6(Format,Accuracy,Tokens,$C)[
 `csv`,73.3%,1\,406,88/120
 `toon`,72.5%,1\,548,87/120
-`$B`,71.7%,2\,349,86/120
+`$A`,71.7%,2\,349,86/120
 `yaml`,71.7%,2\,949,86/120
-`$A`,68.3%,3\,676,82/120
+`$B`,68.3%,3\,676,82/120
 `xml`,68.3%,4\,384,82/120]
 ##### Top 100 GitHub repositories
 t:6(Format,Accuracy,Tokens,$C)[
 `toon`,62.9%,8\,779,83/132
 `csv`,61.4%,8\,527,81/132
 `yaml`,59.8%,13\,141,79/132
-`$B`,55.3%,11\,464,73/132
-`$A`,56.1%,15\,157,74/132
+`$A`,55.3%,11\,464,73/132
+`$B`,56.1%,15\,157,74/132
 `xml`,48.5%,17\,105,64/132]
 ##### Semi-uniform event logs
 t:5(Format,Accuracy,Tokens,$C)[
-`$B`,63.3%,4\,819,76/120
+`$A`,63.3%,4\,819,76/120
 `toon`,57.5%,5\,799,69/120
-`$A`,59.2%,6\,797,71/120
+`$B`,59.2%,6\,797,71/120
 `yaml`,48.3%,5\,827,58/120
 `xml`,46.7%,7\,709,56/120]
 ##### Deeply nested configuration
 t:5(Format,Accuracy,Tokens,$C)[
-`$B`,92.2%,574,107/116
+`$A`,92.2%,574,107/116
 `toon`,95.7%,666,111/116
 `yaml`,91.4%,686,106/116
-`$A`,94.0%,932,109/116
+`$B`,94.0%,932,109/116
 `xml`,92.2%,1\,018,107/116]
 ##### Valid complete dataset (control)
 t:6(Format,Accuracy,Tokens,$C)[
 `toon`,$D%,544,4/4
-`$B`,$D%,795,4/4
+`$A`,$D%,795,4/4
 `yaml`,$D%,1\,003,4/4
-`$A`,$D%,1\,282,4/4
+`$B`,$D%,1\,282,4/4
 `csv`,25.0%,492,1/4
 `xml`,0.0%,1\,467,0/4]
 ##### Array truncated: 3 rows removed from end
@@ -226,8 +226,8 @@ t:6(Format,Accuracy,Tokens,$C)[
 `csv`,$D%,425,4/4
 `xml`,$D%,1\,251,4/4
 `toon`,0.0%,474,0/4
-`$B`,0.0%,681,0/4
-`$A`,0.0%,1\,096,0/4
+`$A`,0.0%,681,0/4
+`$B`,0.0%,1\,096,0/4
 `yaml`,0.0%,859,0/4]
 ##### Extra rows added beyond declared length
 t:6(Format,Accuracy,Tokens,$C)[
@@ -235,54 +235,54 @@ t:6(Format,Accuracy,Tokens,$C)[
 `toon`,75.0%,621,3/4
 `xml`,$D%,1\,692,4/4
 `yaml`,75.0%,1\,157,3/4
-`$B`,50.0%,917,2/4
-`$A`,50.0%,1\,476,2/4]
+`$A`,50.0%,917,2/4
+`$B`,50.0%,1\,476,2/4]
 ##### Inconsistent field count (missing salary in row 10)
 t:6(Format,Accuracy,Tokens,$C)[
 `csv`,75.0%,489,3/4
 `yaml`,$D%,996,4/4
 `toon`,$D%,1\,019,4/4
-`$B`,75.0%,790,3/4
+`$A`,75.0%,790,3/4
 `xml`,$D%,1\,458,4/4
-`$A`,75.0%,1\,274,3/4]
+`$B`,75.0%,1\,274,3/4]
 ##### Missing required fields (no email in multiple rows)
 t:6(Format,Accuracy,Tokens,$C)[
 `csv`,$D%,329,4/4
 `xml`,$D%,1\,411,4/4
 `toon`,75.0%,983,3/4
 `yaml`,25.0%,960,1/4
-`$A`,25.0%,1\,230,1/4
-`$B`,0.0%,755,0/4]
+`$B`,25.0%,1\,230,1/4
+`$A`,0.0%,755,0/4]
 #### Performance by Model
 ##### $F
 t:6(Format,Accuracy,$C)[
 `toon`,59.8%,125/209
-`$A`,57.4%,120/209
+`$B`,57.4%,120/209
 `yaml`,56.0%,117/209
 `xml`,55.5%,116/209
-`$B`,55.0%,115/209
+`$A`,55.0%,115/209
 `csv`,50.5%,55/109]
 ##### gemini-2.5-flash
 t:6(Format,Accuracy,$C)[
 `toon`,87.6%,183/209
 `csv`,86.2%,94/109
-`$B`,82.3%,172/209
+`$A`,82.3%,172/209
 `yaml`,79.4%,166/209
 `xml`,79.4%,166/209
-`$A`,77.0%,161/209]
+`$B`,77.0%,161/209]
 ##### gpt-5-nano
 t:6(Format,Accuracy,$C)[
 `toon`,90.9%,190/209
-`$B`,90.9%,190/209
-`$A`,89.0%,186/209
+`$A`,90.9%,190/209
+`$B`,89.0%,186/209
 `csv`,89.0%,97/109
 `yaml`,87.1%,182/209
 `xml`,80.9%,169/209]
 ##### grok-4-fast-non-reasoning
 t:6(Format,Accuracy,$C)[
 `toon`,57.4%,120/209
-`$A`,55.5%,116/209
-`$B`,54.5%,114/209
+`$B`,55.5%,116/209
+`$A`,54.5%,114/209
 `yaml`,53.6%,112/209
 `xml`,52.6%,110/209
 `csv`,52.3%,57/109]
